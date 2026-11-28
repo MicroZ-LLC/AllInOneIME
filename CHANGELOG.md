@@ -153,6 +153,10 @@ English | [中文](CHANGELOG.zh-CN.md)
   typed into the field as keys, so AllInOneIME sees them as it sees your typing; an example clicked while the @ list is
   open replaces what was typed there instead of going on after it, and the keys come out right on keyboard layouts
   other than U.S.; Return there no longer closes the guide (Done is a click) (#198).
+- The `@` list works right in Slack's empty message field. Slack tells an empty field as one line break, all of it
+  selected, and `@` took that for selected text: `@3*7` listed what to do with "the selection" instead of `= 21`, and
+  Esc after `@tr` put nothing in the field. A selection of nothing but spaces, tabs and line breaks is now no selection,
+  in every app; one with anything else in it is worked on as before.
 
 ## 0.7.5 (2026-11-25)
 
