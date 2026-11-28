@@ -32,7 +32,7 @@ extension AllInOneIMEInputController {
         guard session.keepsDraft, !keptBefore else { return }
         if !keeper.readers.sourceIsOurs() { return dropKeptDraft("another input source") }
         guard let element = keeper.elementTypedIn(by: self) else { return dropKeptDraft("the field can't be told again") }
-        keeper.keep(for: self, element: element, caret: client?.selectedRange())
+        keeper.keep(for: self, element: element.identity, caret: client?.selectedRange())
         log.notice("the focus lost while composing: what is being typed is kept for the field")
         if let other = Self.activeController, other !== self { keeper.watchFocus(of: other) }
     }
@@ -48,7 +48,7 @@ extension AllInOneIMEInputController {
         let keeper = DraftKeeper.shared
         if let owner = keeper.owner, owner !== self { keeper.watchFocus(of: self) }
         if session.keepsDraft {
-            if keeper.owner !== self || keeper.element == nil {
+            if keeper.owner !== self {
                 dropKeptDraft("the field can't be told again")
             } else if services.secureInputActive() {
                 dropKeptDraft("secure input is on")
@@ -136,6 +136,9 @@ struct DraftKeeperReaders {
     var distributed: NotificationCenter = DistributedNotificationCenter.default()
 }
 
+/// What Accessibility told of the field a draft was started in: no field at all (`identity` nil) is an answer too.
+struct TypedIn { let identity: FieldIdentity? }
+
 /// The one draft kept for a field that lost the focus (`AllInOneIMEInputController.leaveFocus`): whose it is, the
 /// element and the caret it was left in, and what ends it without the field (`watch`, `watchFocus`, `life`).
 @MainActor
@@ -159,7 +162,13 @@ final class DraftKeeper {
     var verifying = 0
     private var waited: Int?
     /// The element told while a draft was started: by which controller, in which of its activations.
-    private var typing: (by: WeakBox<AllInOneIMEInputController>, session: Int, element: FieldIdentity?)?
+    private var typing: Typing?
+    private struct Typing {
+        let by: WeakBox<AllInOneIMEInputController>
+        let session: Int
+        var told: Bool
+        var element: FieldIdentity?
+    }
     private var expiry: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
 
@@ -167,13 +176,14 @@ final class DraftKeeper {
     /// the field is still the one typed in when it is told.
     func typedIn(by controller: AllInOneIMEInputController) {
         let (box, session, read) = (WeakBox(controller), controller.fieldSession, readers.identity)
-        typing = (box, session, nil)
+        typing = Typing(by: box, session: session, told: false, element: nil)
         DispatchQueue.global(qos: .userInitiated).async {
             let element = read()
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let controller = box.value, controller.fieldSession == session,
                           let typing = self.typing, typing.by === box else { return }
+                    self.typing?.told = true
                     self.typing?.element = element
                 }
             }
@@ -181,16 +191,18 @@ final class DraftKeeper {
     }
 
     /// The element `controller`'s field was told to be while what it composes was started, in this activation of it.
-    /// Nil: not told (yet), no text field, a password field.
-    func elementTypedIn(by controller: AllInOneIMEInputController) -> FieldIdentity? {
-        guard let typing, typing.by.value === controller, typing.session == controller.fieldSession,
-              typing.element?.secure == false else { return nil }
-        return typing.element
+    /// Its `identity` is nil where Accessibility told no field (WeChat's whole window: no focused element): the draft is
+    /// then kept for that controller's field as it can't be told from another there (`verify`, `watchFocus`). The
+    /// result is nil where the answer is not in yet, or a password field was told.
+    func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
+        guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
+              typing.element?.secure != true else { return nil }
+        return TypedIn(identity: typing.element)
     }
 
     /// `controller`'s session keeps a draft for the field `element` is, left with `caret`: until it is back there, or
     /// `life` went by. A draft another controller still kept goes.
-    func keep(for controller: AllInOneIMEInputController, element: FieldIdentity, caret: NSRange?) {
+    func keep(for controller: AllInOneIMEInputController, element: FieldIdentity?, caret: NSRange?) {
         if let owner, owner !== controller { owner.dropKeptDraft("another field keeps a draft") }
         (owner, self.element, self.caret) = (controller, element, caret)
         keeping += 1
@@ -245,12 +257,13 @@ final class DraftKeeper {
                     self.waited = nil
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
-                    guard let now, now == self.element, !now.secure, !controller.services.secureInputActive() else {
+                    // A field Accessibility never told (`element` nil) is back where it tells none again.
+                    guard now == self.element, now?.secure != true, !controller.services.secureInputActive() else {
                         return controller.dropKeptDraft("another element has the focus, or none told")
                     }
                     self.forget()
                     // Typed in again, in this activation: told as the same field should it lose the focus again.
-                    self.typing = (box, controller.fieldSession, now)
+                    self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now)
                     controller.showKeptDraft(client: held.value)
                 }
             }
@@ -269,7 +282,7 @@ final class DraftKeeper {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard draft == self.keeping, let controller = box.value, controller.fieldSession == session,
-                          let now, now != self.element else { return }
+                          let kept = self.element, let now, now != kept else { return }  // none told for it: not comparable
                     self.drop("another field took the focus")
                 }
             }
