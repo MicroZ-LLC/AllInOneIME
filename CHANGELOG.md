@@ -50,6 +50,7 @@ English | [中文](CHANGELOG.zh-CN.md)
 
 ### Fixed
 
+- A draft kept when the focus is lost (`⌘Tab` and back) now comes back in WeChat too: its Accessibility tells no field, so the draft was dropped as you left; it now stays for the chat box and shows again when you return to it (a key typed in another app, another input source, a locked screen or ten minutes still drop it).
 - In Chinese mode, `.` `,` and `:` read only the character before the caret to tell whether they follow a digit, no
   longer the text around it: in a slow page (a busy web app, an Electron app) these keys no longer wait on it for many
   reads.
