@@ -461,7 +461,7 @@ extension Composer {
         guard draft.hasPrefix(commandTrigger) else { return [] }
         // A selection: the list is for it, worked out again. Nothing selected: the list as it is, the highlight on the row
         // ↑↓ moved it to meanwhile.
-        if let selected, !selected.text.isEmpty {
+        if let selected, !Selection.isNone(selected.text) {
             selection = selected
             selectionFits = selected.text.count <= Self.maxSelectionLength
             oneAtCache = nil
@@ -503,5 +503,14 @@ extension Composer {
         if event.key == .tab { return modifiers.subtracting(.shift).isEmpty }
         let enter = (event.key == .enter || event.key == .keypadEnter) && modifiers.isEmpty
         return enter || isActionKey(event)
+    }
+}
+
+extension Composer.Selection {
+    /// Whether `text`, read as a field's selection, is none: nothing, or nothing but spaces, tabs and line breaks,
+    /// wherever a selection is read (told with the key, read after it, by the text input protocol or Accessibility).
+    /// Slack's empty message field tells "\n", all of it selected. One with anything else in it is kept as read.
+    public static func isNone(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }

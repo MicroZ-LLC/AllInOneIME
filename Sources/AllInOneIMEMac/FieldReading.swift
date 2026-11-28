@@ -149,7 +149,8 @@ public struct FieldReading {
     /// The text selected in `client`'s field and its range, as the text input protocol tells them: the client's
     /// `selectedRange()` and the text in it (`attributedSubstring`), which Cocoa (NSTextView), WebKit and most fields
     /// answer (Chromium and Electron apps often report none: the input method reads Accessibility's then, after the key).
-    /// Nil when there is none, it can't be read, or it is longer than `maxSelection`. Only how long it is is logged.
+    /// Nil when there is none (nothing but blanks is none: `Composer.Selection.isNone`), it can't be read, or it is longer
+    /// than `maxSelection`. Only how long it is is logged.
     nonisolated public static func selection(in client: IMKTextInput?) -> (text: String, range: NSRange)? {
         guard let client else { return nil }
         let range = client.selectedRange()
@@ -162,6 +163,11 @@ public struct FieldReading {
             return nil
         }
         guard let text = client.attributedSubstring(from: range)?.string, !text.isEmpty else { return nil }
+        // Slack's empty message field tells "\n", all of it selected.
+        guard !Composer.Selection.isNone(text) else {
+            fieldLog.notice("selection not read: only blanks, \(range.length) UTF-16 units")
+            return nil
+        }
         return (text, range)
     }
 }

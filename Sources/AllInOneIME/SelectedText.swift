@@ -37,8 +37,9 @@ enum SelectedText {
         return element
     }
 
-    /// The focused element's selected text (`kAXSelectedTextAttribute`), no longer than `maxRead`. Any thread: after the
-    /// "@" key it's read off the main one (up to four calls of a quarter of a second each).
+    /// The focused element's selected text (`kAXSelectedTextAttribute`), no longer than `maxRead`; nil for nothing but
+    /// blanks (`Composer.Selection.isNone`). Any thread: after the "@" key it's read off the main one (up to four calls
+    /// of a quarter of a second each).
     static func readWithAccessibility() -> String? {
         guard let element = focusedElement() else { return nil }
         // How long first: a huge selection isn't read at all.
@@ -49,6 +50,11 @@ enum SelectedText {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &value) == .success,
               let text = value as? String, !text.isEmpty, text.utf16.count <= maxRead else { return nil }
+        // Slack's empty message field tells "\n", all of it selected.
+        guard !Composer.Selection.isNone(text) else {
+            log.notice("selection not read (AX): only blanks, \(text.utf16.count) UTF-16 units")
+            return nil
+        }
         return text
     }
 
