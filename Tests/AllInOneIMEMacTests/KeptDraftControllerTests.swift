@@ -36,14 +36,6 @@ struct KeptDraftControllerTests {
         #expect(report["typed"] == "s" && report["first"] == "", "the other field holds \(report["typed"] ?? "?"): \(report)")
     }
 
-    /// Review #1: where the field can't be told again (Accessibility not allowed, the element no text field), the draft
-    /// goes as the field is left, as before #180, rather than risk another field.
-    @Test func aFieldThatCantBeToldAgainKeepsNothing() throws {
-        let report = try Self.run("unknown")
-        #expect(report["keptOnLeave"] == "false" && report["composing"] == "false", "\(report)")
-        #expect(report["restored"] == "false" && report["typed"] == "", "\(report)")
-    }
-
     /// Review #1 (password field): secure input on when the focus is back (a password field of the same client), or
     /// Accessibility telling a password field: the draft goes, and the password's first key puts nothing of it in.
     @Test(arguments: ["secure-input", "secure-field"]) func aPasswordFieldNeverGetsTheDraft(_ way: String) throws {
@@ -264,18 +256,69 @@ struct KeptDraftControllerTests {
             OffMain.say("first", first.document)
         }
 
-        static func unknown() {
+        /// WeChat: Accessibility tells no field (identity nil) while the draft starts. `back` is told when the controller is
+        /// activated again: "nil" (still none), a text field name, or a password field ("secure"); `moveCaret` types into
+        /// the field meanwhile; `secureInput` has secure input on at the return.
+        static func unidentified(back: String?, moveCaret: Bool = false, secureInput: Bool = false) {
             make()
             element.set(nil)
             let field = OffMainField()
             draft(in: field)
             controller.deactivateServer(field)
             OffMain.say("keptOnLeave", controller.session.keepsDraft)
-            OffMain.say("composing", controller.composer.isComposing)
+            OffMain.say("panelOnLeave", panel)
+            if moveCaret { field.insertText("zz", replacementRange: NSRange(location: NSNotFound, length: 0)) }
+            if secureInput { controller.services.secureInputActive = { true } }
+            if back == "secure" { element.set("A", secure: true) } else { element.set(back) }
             controller.activateServer(field)
             OffMain.pump(0.3)
             OffMain.say("restored", restored)
+            OffMain.say("input", controller.session.panelModel().input?.text ?? "")
+            OffMain.say("composing", controller.composer.isComposing)
+            OffMain.say("kept", controller.session.keepsDraft)
+            OffMain.say("panel", panel)
+            controller.services.secureInputActive = { false }
+            press("s", code: 1, on: controller, into: field)
+            OffMain.pump(0.1)
             OffMain.say("typed", field.document)
+        }
+
+        /// A password field (identity secure) when the draft starts: nothing is kept.
+        static func secureAtStart() {
+            make()
+            element.set("A", secure: true)
+            let field = OffMainField()
+            draft(in: field)
+            controller.deactivateServer(field)
+            OffMain.say("keptOnLeave", controller.session.keepsDraft)
+            OffMain.say("composing", controller.composer.isComposing)
+        }
+
+        /// An unidentified draft kept; a second controller (another app) activates with Accessibility telling `told` there,
+        /// and `key` is typed in it or not; then back in the first.
+        static func unidentifiedOther(told: String?, key: Bool) {
+            make()
+            element.set(nil)
+            let (first, firstField, secondField) = (controller, OffMainField(), OffMainField())
+            draft(in: firstField)
+            first.deactivateServer(firstField)
+            OffMain.say("keptOnLeave", first.session.keepsDraft)
+            let second = second()
+            element.set(told)
+            second.activateServer(secondField)
+            OffMain.pump(0.3)
+            OffMain.say("keptAfterSettle", first.session.keepsDraft)
+            if key {
+                press("s", code: 1, on: second, into: secondField)
+                OffMain.pump(0.1)
+            }
+            OffMain.say("keptAfterKey", first.session.keepsDraft)
+            second.deactivateServer(secondField)
+            element.set(nil)
+            first.activateServer(firstField)
+            OffMain.pump(0.3)
+            OffMain.say("firstRestored", restored)
+            OffMain.say("typed", firstField.document + secondField.document)
         }
 
         static func password(securInput: Bool) {
@@ -582,7 +625,14 @@ struct KeptDraftControllerTests {
             case "kept-subrole": subrole()
             case "kept-same": same()
             case "kept-other-field": otherField()
-            case "kept-unknown": unknown()
+            case "kept-wx-same": unidentified(back: nil)
+            case "kept-wx-text-field": unidentified(back: "B")
+            case "kept-wx-secure-field": unidentified(back: "secure")
+            case "kept-wx-secure-input": unidentified(back: nil, secureInput: true)
+            case "kept-wx-caret": unidentified(back: nil, moveCaret: true)
+            case "kept-wx-secure-start": secureAtStart()
+            case "kept-wx-finder": unidentifiedOther(told: "F", key: false)
+            case "kept-wx-key-elsewhere": unidentifiedOther(told: "F", key: true)
             case "kept-secure-input": password(securInput: true)
             case "kept-secure-field": password(securInput: false)
             case "kept-source": source()
