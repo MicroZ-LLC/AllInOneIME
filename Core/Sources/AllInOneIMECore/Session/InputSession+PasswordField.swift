@@ -72,18 +72,27 @@ extension InputSession {
     /// owner's decision, 2026-11-26). A field is asked about as it takes the focus (`passwordFieldFocused`); one not
     /// asked about yet is asked before anything reads it (`fieldWants`, `fieldMayBeReadOrAsks`), and what would have
     /// read it goes on without. What the user typed for the command is theirs to send
-    /// (`nothingLeavesDevice` is no wider), and autocomplete's own read is its own (`fieldIsPrivate`).
+    /// (`nothingLeavesDevice` is no wider), and autocomplete's own read is its own (`fieldIsPrivate`). The one exception:
+    /// an app that tells no field (`FieldInfo.tellsNoField`: WeChat), where unknown is all the shell can ever answer,
+    /// reads as one told none (`mayBeRead`).
     func fieldMayNotBeRead() -> Bool {
-        secureInputActive() || passwordField != .no
+        secureInputActive() || !Self.mayBeRead(passwordField, in: keyContext?.field ?? field)
     }
 
     /// Whether a command may read the field once `context` (a key's reads so far) is taken (`takePasswordField`): told
-    /// to be no password field before, or by `context`. What `fieldWants` goes by, before the key is handled.
+    /// to be no password field before, or by `context` (`mayBeRead`). What `fieldWants` goes by, before the key is handled.
     func fieldMayBeRead(given context: FieldContext) -> Bool {
         guard !secureInputActive(), !context.secure else { return false }
-        let known = passwordField(for: context)
-        guard let told = told(by: context) else { return known == .no }
-        return Self.passwordField(told: told, over: known) == .no
+        let known = passwordField(for: context), current = context.field ?? field
+        guard let told = told(by: context) else { return Self.mayBeRead(known, in: current) }
+        return Self.mayBeRead(Self.passwordField(told: told, over: known), in: current)
+    }
+
+    /// Whether a command may read `current`, told so (secure input off): told to be no password field, or, in an app that
+    /// tells no field (`FieldInfo.tellsNoField`), one the shell couldn't tell. Never one told to be a password field, nor
+    /// one not told yet.
+    private static func mayBeRead(_ told: PasswordField?, in current: FieldInfo) -> Bool {
+        told == .no || told == .unknown && current.tellsNoField
     }
 
     /// What is told of the field `context` comes for: `passwordField`, or nothing yet where it comes for another field
@@ -148,7 +157,8 @@ extension InputSession {
         /// None.
         case no
         /// The shell was asked and couldn't tell (the Mac: no Accessibility, nothing focused, no answer in time, the read
-        /// failed): not asked again in this field.
+        /// failed): not asked again in this field. Read for a command only in an app that tells no field
+        /// (`FieldInfo.tellsNoField`).
         case unknown
     }
 

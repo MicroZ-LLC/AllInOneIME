@@ -51,6 +51,10 @@ English | [中文](CHANGELOG.zh-CN.md)
 ### Fixed
 
 - A draft kept when the focus is lost (`⌘Tab` and back) now comes back in WeChat too: its Accessibility tells no field, so the draft was dropped as you left; it now stays for the chat box and shows again when you return to it (a key typed in another app, another input source, a locked screen or ten minutes still drop it).
+- In WeChat, `@` (or the magic key you set, such as `~`) with text selected takes the selection, as in other apps,
+  and Esc leaves the selected text as it is: WeChat's Accessibility tells no field, so the Mac can never say whether
+  it is a password field, and the key listed only the commands and replaced the selected text. With secure input on,
+  or in a field the Mac tells is a password field, the selection is still not read.
 - In Chinese mode, `.` `,` and `:` read only the character before the caret to tell whether they follow a digit, no
   longer the text around it: in a slow page (a busy web app, an Electron app) these keys no longer wait on it for many
   reads.
