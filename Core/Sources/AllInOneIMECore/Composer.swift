@@ -2258,7 +2258,7 @@ public final class Composer {
                     if let before = characterBeforeCaret(), Self.continuesWord(before) { return .passThrough }
                     // Text selected in the field: the command works on it, written in the panel (the field keeps it selected).
                     // Where the field reads it after the key, the draft waits in the panel for it (`selectionPending`).
-                    selection = readSelection().flatMap { $0.text.isEmpty ? nil : $0 }
+                    selection = readSelection().flatMap { Selection.isNone($0.text) ? nil : $0 }
                     selectionFits = (selection?.text.count ?? 0) <= Self.maxSelectionLength
                     selectionPending = selection == nil && selectionFollows()
                     parkedForSelection = nil
