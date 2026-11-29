@@ -165,6 +165,15 @@ struct KeptDraftControllerTests {
         #expect(report["roleNotRead"] == "nil" && report["noTextField"] == "nil", "\(report)")
     }
 
+    /// A live draft's field is watched (`DraftKeeper.watchField`; FieldChangeEndsDraftAcceptanceTests): a field of
+    /// another app told to have the focus (the app switched to, before its `deactivateServer`, which keeps the draft)
+    /// leaves it live; another field of its own app ends it, nothing of it in.
+    @Test func anotherAppsFieldLeavesALiveDraftToTheAppSwitch() throws {
+        let report = try Self.run("another-app")
+        #expect(report["liveWithAnotherApps"] == "true", "\(report)")
+        #expect(report["liveWithItsOwnApps"] == "false" && report["typed"] == "", "\(report)")
+    }
+
     /// After `OffMain`'s declarations in the child (ControllerOffMainTests' harness): the ways named "kept-…".
     static let harness = #"""
 
@@ -173,9 +182,12 @@ struct KeptDraftControllerTests {
         private let lock = NSLock()
         private var name: String?
         private var secure = false
-        func set(_ name: String?, secure: Bool = false) { lock.withLock { (self.name, self.secure) = (name, secure) } }
+        private var process: pid_t?
+        func set(_ name: String?, secure: Bool = false, process: pid_t? = nil) {
+            lock.withLock { (self.name, self.secure, self.process) = (name, secure, process) }
+        }
         var identity: FieldIdentity? {
-            lock.withLock { name.map { FieldIdentity(element: $0 as CFString, secure: secure) } }
+            lock.withLock { name.map { FieldIdentity(element: $0 as CFString, secure: secure, process: process) } }
         }
     }
 
@@ -586,6 +598,22 @@ struct KeptDraftControllerTests {
             OffMain.say("typed", field.document)
         }
 
+        /// "@q" live in field "A" of one app; a field of another app told a while, then another field of the same app.
+        static func anotherApp() {
+            make()
+            element.set("A", process: 101)
+            let field = OffMainField()
+            draft(in: field)
+            OffMain.pump(0.3)
+            element.set("B", process: 202)
+            OffMain.pump(0.6)
+            OffMain.say("liveWithAnotherApps", controller.composer.isComposing && panel)
+            element.set("B", process: 101)
+            OffMain.pump(1) { !controller.composer.isComposing && !panel }
+            OffMain.say("liveWithItsOwnApps", controller.composer.isComposing || panel)
+            OffMain.say("typed", field.document)
+        }
+
         static func newDraft() {
             make()
             DraftKeeper.shared.settle = 0.15
@@ -631,6 +659,7 @@ struct KeptDraftControllerTests {
             case "kept-stray-deactivate": strayDeactivate()
             case "kept-stale": stale()
             case "kept-new-draft": newDraft()
+            case "kept-another-app": anotherApp()
             case "kept-subrole": subrole()
             case "kept-same": same()
             case "kept-other-field": otherField()

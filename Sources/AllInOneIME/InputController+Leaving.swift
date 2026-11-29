@@ -67,4 +67,13 @@ extension AllInOneIMEInputController {
         if composer.isComposing { log.notice("a mouse down while composing: what is being typed is dropped") }
         leaveField(.pointerDown, client: nil, insertingRest: true)
     }
+
+    /// Accessibility told another field of the app has the focus while a draft is live, with no click and nothing told
+    /// by the app (`DraftKeeper.watchField`): what is being typed is left as a click leaves it (`pointerDown`), nothing
+    /// of it in and the panel hidden, and the rest of a result still being typed out isn't typed into that field.
+    @MainActor
+    func fieldChanged() {
+        log.notice("another field has the focus while composing: what is being typed is dropped")
+        leaveField(.pointerDown, client: nil, insertingRest: false)
+    }
 }
