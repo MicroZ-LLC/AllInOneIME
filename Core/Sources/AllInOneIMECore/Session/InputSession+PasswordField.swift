@@ -76,14 +76,14 @@ extension InputSession {
     /// an app that tells no field (`FieldInfo.tellsNoField`: WeChat), where unknown is all the shell can ever answer,
     /// reads as one told none (`mayBeRead`).
     func fieldMayNotBeRead() -> Bool {
-        secureInputActive() || !Self.mayBeRead(passwordField, in: keyContext?.field ?? field)
+        secureInputActive() || !Self.mayBeRead(passwordField, in: keyContext?.field ?? keyField ?? field)
     }
 
     /// Whether a command may read the field once `context` (a key's reads so far) is taken (`takePasswordField`): told
     /// to be no password field before, or by `context` (`mayBeRead`). What `fieldWants` goes by, before the key is handled.
     func fieldMayBeRead(given context: FieldContext) -> Bool {
         guard !secureInputActive(), !context.secure else { return false }
-        let known = passwordField(for: context), current = context.field ?? field
+        let known = passwordField(for: context), current = context.field ?? keyField ?? field
         guard let told = told(by: context) else { return Self.mayBeRead(known, in: current) }
         return Self.mayBeRead(Self.passwordField(told: told, over: known), in: current)
     }

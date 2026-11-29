@@ -284,7 +284,7 @@ public struct FieldInfo: Equatable, Sendable {
     /// no focused element), while the text input protocol reads the selection fine (`appsTellingNoField`). The answer
     /// there is always unknown (`InputSession.PasswordField.unknown`), which, with secure input off, counts as none for
     /// a command's reads of the field (`InputSession.fieldMayNotBeRead`); a field told to be a password field stays one.
-    var tellsNoField: Bool { app.map { Self.appsTellingNoField.contains($0.lowercased()) } ?? false }
+    public var tellsNoField: Bool { app.map { Self.appsTellingNoField.contains($0.lowercased()) } ?? false }
 
     /// The apps that tell no field (`tellsNoField`), by bundle id in small letters: WeChat 4.2 (`com.tencent.xinWeChat`),
     /// where "@" and the command trigger would otherwise never take the selection (0.7.6).

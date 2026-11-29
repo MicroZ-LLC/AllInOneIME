@@ -1003,9 +1003,9 @@ public final class InputSession {
         if composer.pendingAccent == nil { deadKeys.reset() }
         let key = deadKeys.compose(event, in: services.keyTranslator())
         // The selection a command is written on changed (a click, the app's own keys): the command is given up, and the
-        // key acts as it would. Collapsed to a caret at its end by the shell's mark of the trigger key, it hasn't.
+        // key acts as it would. Collapsed to a caret at its end by the shell's mark of the trigger key (WeChat), it hasn't.
         if composer.draftInPanel, let reported = selectionReported, context.read.contains(.selectedRange),
-           !SessionText.selectionUnchanged(context.selectedRange, reported: reported) {
+           !SessionText.selectionUnchanged(context.selectedRange, reported: reported, in: context.field ?? keyField ?? field) {
             log.notice("the selection changed while a command was written on it: given up")
             perform(composer.selectionMoved())
         }
