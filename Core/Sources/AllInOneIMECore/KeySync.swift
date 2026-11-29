@@ -96,6 +96,15 @@ public enum KeySync {
     @discardableResult
     public static func merge(from: APIKeys.Keychain, into: APIKeys.Keychain, aside: APIKeys.Keychain,
                              only: Set<String>? = nil) throws -> Moves {
+        try merge(from: from, into: into, aside: aside, only: only, changedHere: ChangedHere())
+    }
+
+    /// `merge`, leaving as it is each account Remove… or a save changes on this Mac while it runs (`changedHere`, which
+    /// `Stores.store` marks): `mismatched`, tried again only while it is still to be moved (the sync controller takes one
+    /// changed here off the copy-back's list). Every key is read first, outside its lock (a read may wait for the
+    /// password or a slow keychain); the account's writes then go under it (`place`).
+    static func merge(from: APIKeys.Keychain, into: APIKeys.Keychain, aside: APIKeys.Keychain, only: Set<String>?,
+                      changedHere: ChangedHere) throws -> Moves {
         var moves = Moves()
         let keepsFrom = from.kind == .synced
         for account in try from.listedAccounts() where !APIKeys.neverSynced.contains(account) && only?.contains(account) != false {
@@ -111,57 +120,107 @@ public enum KeySync {
                 }
                 current = key
             }
-            if !wins {
-                if !keepsFrom, let key = from.read(account), !key.isEmpty {
-                    if key == current, into.kind != .synced || aside.attributes(account) != nil {
-                        _ = from.delete(account)  // the same key twice (and kept aside already, if it leaves for a synced store)
-                    } else if setAside(account, key: key, attributes: theirs, in: aside) {
-                        _ = from.delete(account)
-                        moves.setAside.append(account)
-                    } else {
-                        moves.mismatched.append(account)
-                    }
-                }
+            guard wins || !keepsFrom else {
                 moves.superseded.append(account)
                 continue
             }
-            guard let key = from.read(account), !key.isEmpty else {
-                moves.waiting.append(account)
-                continue
-            }
-            if let ours, let current, current != key {
-                // Written over: `into`'s kept first.
-                guard setAside(account, key: current, attributes: ours, in: aside) else {
-                    moves.mismatched.append(account)
-                    continue
-                }
-                moves.setAside.append(account)
-            } else if !keepsFrom, into.kind == .synced, ours == nil || aside.attributes(account) == nil {
-                // Into a synced store that had none (or the same key, an earlier attempt's, unless that kept it aside
-                // already): another Mac may be moving a different key there unseen.
-                guard setAside(account, key: key, attributes: theirs, in: aside) else {
-                    moves.mismatched.append(account)
-                    continue
-                }
-                moves.setAside.append(account)
-            }
-            switch try copy(account, key: key, attributes: theirs, into: into, hadOne: ours != nil) {
-            case .copied:
-                if !keepsFrom {
-                    let deleted = from.delete(account)
-                    if deleted != .ok && deleted != .notFound {
-                        APIKeys.log.error("key moved but not deleted where it was: \(account) (\(deleted.code))")
-                    }
-                }
-                moves.moved.append(account)
-            case .mismatched, .taken:
+            let found = Found(account: account, theirs: theirs, ours: ours, key: from.read(account).flatMap { $0.isEmpty ? nil : $0 },
+                              current: current, wins: wins)
+            guard try changedHere.unlessChanged(account, { try place(found, from: from, into: into, aside: aside, moves: &moves) }) else {
+                APIKeys.log.notice("key left as it is: \(account): removed or saved on this Mac while keys moved")
                 moves.mismatched.append(account)
+                continue
             }
         }
         if !moves.moved.isEmpty || !moves.waiting.isEmpty || !moves.mismatched.isEmpty || !moves.setAside.isEmpty {
             APIKeys.log.notice("keys merged from \(String(describing: from.kind)) into \(String(describing: into.kind)): \(moves.moved.joined(separator: ", ")) moved; waiting for their first use (they ask for the password): \(moves.waiting.joined(separator: ", ")); \(moves.superseded.count) newer there already, \(moves.setAside.count) replaced copies kept, \(moves.mismatched.count) tried again later")
         }
         return moves
+    }
+
+    /// One account as a merge read it, before anything is written: `from`'s attributes and key (nil: it couldn't be read
+    /// without asking), `into`'s attributes and key (read when there is one to compare), and whether `from`'s wins.
+    struct Found {
+        let account: String
+        let theirs: APIKeys.ItemAttributes, ours: APIKeys.ItemAttributes?
+        let key: String?, current: String?
+        let wins: Bool
+    }
+
+    /// The writes of one account's merge (`merge`), its keys read: `from`'s that loses is kept aside or deleted (only
+    /// from the login keychain: a synced one that loses changes nothing); one that wins is copied, `into`'s different key
+    /// kept aside first.
+    private static func place(_ found: Found, from: APIKeys.Keychain, into: APIKeys.Keychain, aside: APIKeys.Keychain,
+                              moves: inout Moves) throws {
+        let account = found.account, keepsFrom = from.kind == .synced
+        guard found.wins else {
+            if let key = found.key {
+                if key == found.current, into.kind != .synced || aside.attributes(account) != nil {
+                    _ = from.delete(account)  // the same key twice (and kept aside already, if it leaves for a synced store)
+                } else if setAside(account, key: key, attributes: found.theirs, in: aside) {
+                    _ = from.delete(account)
+                    moves.setAside.append(account)
+                } else {
+                    moves.mismatched.append(account)
+                }
+            }
+            moves.superseded.append(account)
+            return
+        }
+        guard let key = found.key else {
+            moves.waiting.append(account)
+            return
+        }
+        if let ours = found.ours, let current = found.current, current != key {
+            // Written over: `into`'s kept first.
+            guard setAside(account, key: current, attributes: ours, in: aside) else {
+                moves.mismatched.append(account)
+                return
+            }
+            moves.setAside.append(account)
+        } else if !keepsFrom, into.kind == .synced, found.ours == nil || aside.attributes(account) == nil {
+            // Into a synced store that had none (or the same key, an earlier attempt's, unless that kept it aside
+            // already): another Mac may be moving a different key there unseen.
+            guard setAside(account, key: key, attributes: found.theirs, in: aside) else {
+                moves.mismatched.append(account)
+                return
+            }
+            moves.setAside.append(account)
+        }
+        switch try copy(account, key: key, attributes: found.theirs, into: into, hadOne: found.ours != nil) {
+        case .copied:
+            if !keepsFrom {
+                let deleted = from.delete(account)
+                if deleted != .ok && deleted != .notFound {
+                    APIKeys.log.error("key moved but not deleted where it was: \(account) (\(deleted.code))")
+                }
+            }
+            moves.moved.append(account)
+        case .mismatched, .taken:
+            moves.mismatched.append(account)
+        }
+    }
+
+    /// The accounts Remove… removed, or a save wrote, on this Mac while keys move (`Stores.turn`; `Stores.store` marks
+    /// them): the move leaves each as it is, so that a key removed meanwhile isn't put back, nor one saved here written
+    /// over by a stale copy. An account is marked before the change is made, and a move writes an account only under the
+    /// same lock, once it sees it unmarked: a change comes either before the move's writes (and the account is left
+    /// alone) or after them (and stands). Marks are kept only while a move runs (`begin`, `end`).
+    final class ChangedHere: Sendable {
+        private let accounts = Locked<Set<String>?>(initialState: nil)
+
+        func begin() { accounts.withLock { $0 = [] } }
+        func end() { accounts.withLock { $0 = nil } }
+        func mark(_ account: String) { accounts.withLock { _ = $0?.insert(account) } }
+
+        /// `write` run under the lock unless `account` was changed here since the move began: false then, nothing run.
+        func unlessChanged(_ account: String, _ write: () throws -> Void) rethrows -> Bool {
+            try accounts.withLock { changed in
+                guard changed?.contains(account) != true else { return false }
+                try write()
+                return true
+            }
+        }
     }
 
     /// How a copy went: it read back as written; it didn't (`mismatched`); or an item arrived meanwhile in the store
@@ -287,6 +346,8 @@ public enum KeySync {
         let quietReplaced: APIKeys.Keychain
         private let on: Locked<Bool>
         private let removedHere = Locked<(@Sendable (String) -> Void)?>(initialState: nil)
+        /// What Remove… and a save change here while keys move (`turn`): the move leaves them as they are.
+        private let changedHere = ChangedHere()
 
         public init(login: APIKeys.Keychain, synced: APIKeys.Keychain, replaced: APIKeys.Keychain,
                     quietLogin: APIKeys.Keychain? = nil, quietReplaced: APIKeys.Keychain? = nil, syncing: Bool = false) {
@@ -302,11 +363,22 @@ public enum KeySync {
         public var syncing: Bool { on.withLock { $0 } }
 
         /// The store `APIKeys` uses (`Platform.secrets`): routed over the login keychain and the synced items, following
-        /// the switch.
+        /// the switch. A save or Remove… marks its account first (`ChangedHere`): keys moving meanwhile (`turn`) leave it
+        /// as this Mac has it.
         public var store: APIKeys.Keychain {
-            let on = self.on, removedHere = self.removedHere
-            return .routed(login: login, synced: synced, replaced: replaced, syncs: { on.withLock { $0 } },
-                           removedHere: { account in removedHere.withLock { $0 }?(account) })
+            let on = self.on, removedHere = self.removedHere, changedHere = self.changedHere
+            var store = APIKeys.Keychain.routed(login: login, synced: synced, replaced: replaced, syncs: { on.withLock { $0 } },
+                                                removedHere: { account in removedHere.withLock { $0 }?(account) })
+            let (write, delete) = (store.write, store.delete)
+            store.write = { account, key, label, comment, ending, saved in
+                changedHere.mark(account)
+                return write(account, key, label, comment, ending, saved)
+            }
+            store.delete = { account in
+                changedHere.mark(account)
+                return delete(account)
+            }
+            return store
         }
 
         /// Told of each account Remove… removed, or a save wrote, on this Mac while key sync was off (`routed`'s
@@ -336,19 +408,20 @@ public enum KeySync {
         }
 
         /// The switch changed (turned on: the login keychain's keys move into iCloud Keychain; off: the synced ones are
-        /// copied back into the login keychain); the routed store follows it even when a move fails (the error is thrown,
-        /// to be tried again). Turned on, it follows first (reads try the synced store, then the login keychain, so a key
-        /// is found while it moves); turned off, once the synced keys are copied back (until then reads still find them).
+        /// copied back into the login keychain); the routed store follows it first, even when the move then fails (the
+        /// error is thrown, to be tried again). Turned on, reads try the synced store, then the login keychain, so a key is
+        /// found while it moves. Turned off, everything is the login keychain's at once, as in 0.7.5: a save or Remove…
+        /// while the copy-back runs never touches the synced store (a key not copied back yet is found once it is). An
+        /// account Remove… or a save changes here while keys move is left as it is by the move (`ChangedHere`).
         ///
         /// `only` (turned off): the copy-back of these accounts alone, the ones an incomplete one left (`Moves.remaining`).
         @discardableResult
         public func turn(syncing: Bool, only: Set<String>? = nil) throws -> Moves {
-            if syncing {
-                on.withLock { $0 = true }
-                return try KeySync.merge(from: quietLogin, into: synced, aside: quietReplaced)
-            }
-            defer { on.withLock { $0 = false } }
-            return try KeySync.merge(from: synced, into: quietLogin, aside: quietReplaced, only: only)
+            changedHere.begin()
+            defer { changedHere.end() }
+            on.withLock { $0 = syncing }
+            if syncing { return try KeySync.merge(from: quietLogin, into: synced, aside: quietReplaced, only: nil, changedHere: changedHere) }
+            return try KeySync.merge(from: synced, into: quietLogin, aside: quietReplaced, only: only, changedHere: changedHere)
         }
     }
 

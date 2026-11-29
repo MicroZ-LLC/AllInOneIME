@@ -12,6 +12,13 @@ extension ICloudSyncController {
 
     var keysSynced: KeysSynced? { KeySync.Marker.read(at: keysSyncedURL) }
 
+    /// The config as the file has it now, nil while it doesn't parse (`LiveConfig.currentIfValid`, which every key reads;
+    /// the self-test's own file read anew): what turning key sync off goes by on the main thread (`keySyncOnQueue`). A
+    /// file that doesn't parse changes nothing, as on the queue.
+    private var configIfValid: Config? {
+        engine.configURL == Config.defaultURL ? LiveConfig.currentIfValid : LiveConfig.read(engine.configURL)?.config
+    }
+
     /// The marker's file changed only under this lock: Remove… (`dropFromCopyBack`) may come from any thread.
     private nonisolated static let markerLock = NSLock()
 
@@ -107,10 +114,10 @@ extension ICloudSyncController {
     /// synced keys back whenever there is a marker, even one left "moving" (keys moved before a move stopped are in iCloud
     /// Keychain alone), and removes it only once every key is copied. Before a copy-back that starts from "moving" or
     /// "done" copies a key, the marker lists every synced account ("copying back", `KeySync.Stores.listCopyBack`); when
-    /// that list can't be made or written, nothing is copied back (the routing as it was), to be tried again on the next
-    /// run. A move that failed, or left a key behind (one that couldn't be read, whose copy didn't read back as written,
-    /// whose replaced copy couldn't be kept, or that would have gone over a key that couldn't be read), is tried again on
-    /// the next run; a copy-back that throws midway keeps its list, and one that left keys behind lists their accounts:
+    /// that list can't be made or written, nothing is copied back (the routing as it was: the login keychain's already
+    /// when `keySyncOnQueue` asked for it), to be tried again on the next run. A move that failed, or left a key behind
+    /// (one that couldn't be read, whose copy didn't read back as written, whose replaced copy couldn't be kept, or that
+    /// would have gone over a key that couldn't be read), is tried again on the next run; a copy-back that throws midway keeps its list, and one that left keys behind lists their accounts:
     /// it is tried again for the listed accounts alone (Remove… or a save on this Mac takes one off the list). At launch
     /// (`atLaunch`) with key sync on, the move is made even when the marker says "done": a key left behind for its first
     /// use, or one an earlier version saved in the login keychain since, moves then. When the config can't be read (a
@@ -122,7 +129,10 @@ extension ICloudSyncController {
     }
 
     /// `applyKeySync` on the sync queue (`queue`), ahead of the run it is asked with: the keychain and the config file are
-    /// never waited on on the main thread, where typing is.
+    /// never waited on on the main thread, where typing is. Key sync turned off, the routed store is the login keychain's
+    /// at once, here (as in 0.7.5, where all of it ran here): a save or Remove… made before the queue gets to the
+    /// copy-back (behind a run, a retry or a slow keychain) never touches iCloud Keychain, whose keys stay for the other
+    /// Macs. The copy-back itself stays on the queue.
     func keySyncOnQueue(atLaunch: Bool = false) {
         guard let keys else { return }
         let (configURL, markerURL) = (engine.configURL, keysSyncedURL)
@@ -130,6 +140,7 @@ extension ICloudSyncController {
         // input method just started, the queue behind a run) isn't copied back from iCloud Keychain.
         Self.changedHere.withLock { $0.asked += 1 }
         keys.whenRemovedHere(Self.removedHere(markerURL: markerURL))
+        if keys.syncing, configIfValid?.iCloudSync.syncsKeys == false { keys.start(syncing: false) }
         queue.async {
             // What was removed or saved here meanwhile, and from now until the next run, is kept until a run has made the
             // copy-back's list without it, or found none to make: one that couldn't (iCloud Keychain locked at login,

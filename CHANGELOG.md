@@ -107,6 +107,9 @@ English | [中文](CHANGELOG.zh-CN.md)
   no longer comes back from iCloud Keychain a moment later (the copy-back that was still waiting to run leaves it out,
   also when iCloud Keychain couldn't be listed the first time and it runs again later, for a key removed or saved in
   between too).
+- Turning "API keys and passwords" sync off takes effect at once, also while a sync is still running: a key saved or
+  removed (Remove…) right after stays on this Mac, never written into or deleted from iCloud Keychain (your other Macs
+  keep theirs), and a key removed while the keys are being copied back from iCloud Keychain is no longer copied back.
 - `@agent` (and continuing a conversation in Terminal): when Terminal doesn't answer in time whether its new window is
   ready, the command is opened with Terminal directly instead of being dropped with nothing run.
 - With a CLI chosen as the AI, the autocomplete switch in the input menu and the menu bar panel names the fast fallback
