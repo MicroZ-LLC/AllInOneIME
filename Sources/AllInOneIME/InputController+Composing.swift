@@ -40,11 +40,15 @@ extension AllInOneIMEInputController {
     /// the place of (marked text replaces the selection: Esc on a command on it took the selected text out), one that
     /// isn't as read or that Accessibility may still read: a key that reaches the field rather than text lost. Anywhere
     /// else no text is marked in its place (a page's would lose its formatting: Slack, Google Docs, Notion): a space at
-    /// a caret, else nothing.
+    /// a caret, else nothing; nothing for a key that ends or goes on with the command (`draftInPanelBeforeKey`), as a
+    /// Chromium or Electron app may tell a caret or `NSNotFound` with text still selected (read by Accessibility), which
+    /// a marked space would take out: a key that reaches the page rather than text lost.
     @MainActor
     func draftKeyMark(in target: IMKTextInput) -> ChromiumApps.KeyMark? {
         let selected = target.selectedRange()
-        guard FieldInfo(app: target.bundleIdentifier()).tellsNoField else { return selected.length == 0 ? .space : nil }
+        guard FieldInfo(app: target.bundleIdentifier()).tellsNoField else {
+            return !draftInPanelBeforeKey && selected.length == 0 ? .space : nil
+        }
         if !draftInPanelBeforeKey, composer.draftInPanel, let mark = selectionKeyMark, selected == mark.range,
            target.attributedSubstring(from: mark.range)?.string == mark.text {
             return .selection(mark.range, mark.text)
