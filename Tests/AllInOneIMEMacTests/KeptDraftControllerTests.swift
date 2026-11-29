@@ -165,9 +165,10 @@ struct KeptDraftControllerTests {
         #expect(report["roleNotRead"] == "nil" && report["noTextField"] == "nil", "\(report)")
     }
 
-    /// A live draft's field is watched (`DraftKeeper.watchField`; FieldChangeEndsDraftAcceptanceTests): a field of
-    /// another app told to have the focus (the app switched to, before its `deactivateServer`, which keeps the draft)
-    /// leaves it live; another field of its own app ends it, nothing of it in.
+    /// A live draft's field is watched (`DraftKeeper.watchField`; FieldChangeEndsDraftAcceptanceTests), its app told to
+    /// be in front (`readers.frontmostProcess`): a field of another app told to have the focus (the app switched to,
+    /// before its `deactivateServer`, which keeps the draft) leaves it live; another field of its own app ends it,
+    /// nothing of it in.
     @Test func anotherAppsFieldLeavesALiveDraftToTheAppSwitch() throws {
         let report = try Self.run("another-app")
         #expect(report["liveWithAnotherApps"] == "true", "\(report)")
@@ -598,9 +599,11 @@ struct KeptDraftControllerTests {
             OffMain.say("typed", field.document)
         }
 
-        /// "@q" live in field "A" of one app; a field of another app told a while, then another field of the same app.
+        /// "@q" live in field "A" of one app, in front; a field of another app told a while, then another field of the
+        /// same app.
         static func anotherApp() {
             make()
+            DraftKeeper.shared.readers.frontmostProcess = { 101 }  // the draft's app, not the Mac's own app in front
             element.set("A", process: 101)
             let field = OffMainField()
             draft(in: field)
