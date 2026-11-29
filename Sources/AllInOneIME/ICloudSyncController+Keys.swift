@@ -178,7 +178,7 @@ extension ICloudSyncController {
         }
         let wanted = config.iCloudSync.syncsKeys
         let marker = markerLock.withLock { KeySync.Marker.read(at: url) }
-        guard wanted ? marker != .done || atLaunch : marker != nil else {
+        guard wanted ? marker != .done || atLaunch || !keys.syncing : marker != nil else {
             // Turned on only when it wasn't turned off since the config was read (`keySyncAtOnce`, on the main thread).
             if keys.syncing != wanted, !keys.start(syncing: wanted, since: moment) {
                 log.notice("key sync not turned on: it was turned off meanwhile")
