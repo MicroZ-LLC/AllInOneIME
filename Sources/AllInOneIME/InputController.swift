@@ -162,6 +162,10 @@ final class AllInOneIMEInputController: IMKInputController {
     /// back as it was (`markBeforeCaret`), so the caret is after it while the panel shows; what a row of the panel puts in
     /// goes in its place, as a paste over a selection does (`takePastedOver`). Only while that panel shows, in that field.
     private var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
+    /// The selected text the key that started a command on it marked in its own place, in an app that tells no field
+    /// (`markKeyAddingNothing`: WeChat, whose selection is a caret after it since): what replaces it is marked in its
+    /// place too (`replaceRange`), which takes it.
+    var selectionMarked: (range: NSRange, text: String, fieldSession: Int)?
     /// Kept while the session waits for a web page a request takes along (`InputSession.waitsForPage`): the request
     /// starts even if the field is gone by then.
     private var keepAlive: AllInOneIMEInputController?
@@ -458,11 +462,13 @@ final class AllInOneIMEInputController: IMKInputController {
     /// Remembers the app (`LearnedShared`) when its field didn't take `text` in place of `selection`, read back at each of
     /// `replacementChecks` (`SessionText.selectionNotReplaced`: the selection's text still where it was, not the result):
     /// its selection isn't used again, as an app that can't take a typo back gets none (Privacy → Learned… lists it).
-    /// Nothing is learned where it can't be told (no range, the field doesn't say).
+    /// Nothing is learned where it can't be told (no range, the field doesn't say), nor in an app that tells no field
+    /// (WeChat), where a result not taken would come of the key's own mark of the selection (`selectionMarked`: the
+    /// field's selection a caret after it since), not of the app.
     @MainActor
     private func rememberIfNotReplaced(_ text: String, _ selection: Composer.Selection, in client: IMKTextInput) {
         let app = client.bundleIdentifier() ?? ""
-        guard !app.isEmpty, selection.range != nil else { return }
+        guard !app.isEmpty, selection.range != nil, !FieldInfo(app: app).tellsNoField else { return }
         Task { @MainActor in
             var waited: TimeInterval = 0
             for check in Self.replacementChecks {
@@ -478,10 +484,7 @@ final class AllInOneIMEInputController: IMKInputController {
         }
     }
 
-    /// What of `text` goes in after `selection` and where (an empty range at its end): `SessionText.afterSelection`.
-    static func afterSelection(_ text: String, _ selection: Composer.Selection) -> (String, NSRange)? {
-        SessionText.afterSelection(text, selection).map { ($0.text, NSRange(location: $0.at, length: 0)) }
-    }
+    // What of a result goes in after the selection (`afterSelection`): InputController+Composing.swift.
 
     // Typing a result out (`typeOut`), a snippet's caret after it (`moveCaret`), a stop that settles later
     // (`settleStop`): InputController+TypeOut.swift.
@@ -797,7 +800,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 if let next = check, let range, let target {
                     replaceToken(text, range: range, check: next, marking: rowByKey == true, in: target)
                 } else {
-                    target?.insertText(text, replacementRange: range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound)
+                    replaceRange(text, range: range, in: target)
                 }
                 (check, rowByKey) = (nil, nil)
             case let .typeOut(text):

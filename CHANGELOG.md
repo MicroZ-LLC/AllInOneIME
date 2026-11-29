@@ -55,7 +55,8 @@ English | [中文](CHANGELOG.zh-CN.md)
   and Esc leaves the selected text as it is: WeChat's Accessibility tells no field, so the Mac can never say whether
   it is a password field, and the key listed only the commands and replaced the selected text. The key itself no
   longer reaches WeChat either, which typed it over the selection (`~` in place of `hello`): the selected text stays
-  as it is, the cursor right after it, and the command still works on it. With secure input on, or in a field the
+  as it is, the cursor right after it, and the command still works on it. The result you pick then replaces the
+  selected text; before, it went in after it (`hello wroldHello, world.`). With secure input on, or in a field the
   Mac tells is a password field, the selection is still not read.
 - In Chinese mode, `.` `,` and `:` read only the character before the caret to tell whether they follow a digit, no
   longer the text around it: in a slow page (a busy web app, an Electron app) these keys no longer wait on it for many
