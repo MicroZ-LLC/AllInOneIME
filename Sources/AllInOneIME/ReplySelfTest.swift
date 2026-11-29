@@ -208,12 +208,12 @@ extension SelfTest {
         quoted.document = "Lunch tomorrow? Bye"
         let message = Composer.Selection(text: "Lunch tomorrow?", range: 0..<("Lunch tomorrow?" as NSString).length)
         quoted.selection = NSRange(location: 0, length: message.range!.count)
-        controller.replaceSelection("Lunch tomorrow?\nSure!", message, in: quoted)
+        controller.perform([.replaceSelection("Lunch tomorrow?\nSure!", message)], client: quoted)
         check(quoted.document == "Lunch tomorrow?\nSure! Bye" && quoted.inserted == ["\nSure!"],
               "only the reply goes in, at the selection's end (\(quoted.document.debugDescription) | \(quoted.inserted))")
         let unknown = Composer.Selection(text: "Lunch tomorrow?")
-        check(AllInOneIMEInputController.afterSelection("Lunch tomorrow?\nSure!", unknown) == nil
-              && AllInOneIMEInputController.afterSelection("Sure!", message) == nil,
+        check(SessionText.afterSelection("Lunch tomorrow?\nSure!", unknown) == nil
+              && SessionText.afterSelection("Sure!", message) == nil,
               "without its range, or a result that doesn't start with it: the selection is replaced, as before")
 
         section("@reply: nothing read during secure input", needs: .composing)

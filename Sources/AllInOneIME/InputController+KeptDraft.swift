@@ -11,9 +11,11 @@ import InputMethodKit
 // (#200). The same controller's (a page's fields share one, and so do a window's text fields) only where Accessibility
 // tells the same element, a text field or area, has the focus as when the draft was started, with the caret where it
 // was left; where that can't be told (Accessibility not allowed, the element not a text field: a page whose app doesn't
-// tell its fields), the draft goes, as before #180, rather than show in another field. Never in a password field or
-// while secure input is on. It goes too when another input source is selected, the screen locks or sleeps, and after
-// ten minutes (the owner, 2026-11-26, after the review of PR #188).
+// tell its fields), the draft goes, as before #180, rather than show in another field. The one exception is an app
+// that tells no field at all (`FieldInfo.tellsNoField`: WeChat) with Accessibility allowed: no element told there is
+// its field, each time (the review of 0.7.6, fix 1). Never in a password field or while secure input is on. It goes
+// too when another input source is selected, the screen locks or sleeps, and after ten minutes (the owner, 2026-11-26,
+// after the review of PR #188).
 
 extension AllInOneIMEInputController {
     /// `deactivateServer`: the field lost the focus without a click (a click came first, as `pointerDown`). What was
@@ -57,7 +59,7 @@ extension AllInOneIMEInputController {
                 dropKeptDraft("the caret is elsewhere: another field of the app")
             } else {
                 session.holdKeptDraft()
-                keeper.verify(self, client: client)
+                keeper.verify(self, client: client, field: field)
             }
         }
         apply(session.handle(.focus(field)).outputs, client: client)
@@ -128,11 +130,13 @@ struct FieldIdentity: Equatable, @unchecked Sendable {
 }
 
 /// What keeping a draft asks of this Mac, or of a test: the element with the focus (off the main thread: it may wait on
-/// an app), whether the input source selected is this input method's, and where the system tells every process of
-/// the screen locked and of another input source selected.
+/// an app), whether the input source selected is this input method's, whether Accessibility is allowed (without it no
+/// element is told, in any app), and where the system tells every process of the screen locked and of another input
+/// source selected.
 struct DraftKeeperReaders {
     var identity: @Sendable () -> FieldIdentity? = { FocusedField.identity() }
     var sourceIsOurs: @MainActor () -> Bool = { InputSourceRegistrar.currentSourceID() == InputSourceRegistrar.sourceID }
+    var trusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
     var distributed: NotificationCenter = DistributedNotificationCenter.default()
 }
 
@@ -191,9 +195,10 @@ final class DraftKeeper {
     }
 
     /// The element `controller`'s field was told to be while what it composes was started, in this activation of it.
-    /// Its `identity` is nil where Accessibility told no field (WeChat's whole window: no focused element): the draft is
-    /// then kept for that controller's field as it can't be told from another there (`verify`, `watchFocus`). The
-    /// result is nil where the answer is not in yet, or a password field was told.
+    /// Its `identity` is nil where Accessibility told no field (WeChat's whole window, Accessibility not allowed, a page
+    /// whose focus is no text element): the draft is kept, and comes back only in an app that tells no field with
+    /// Accessibility allowed (`verify`); another app's field typed in drops it (`watchFocus` can't tell one from it).
+    /// The result is nil where the answer is not in yet, or a password field was told.
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
         guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
               typing.element?.secure != true else { return nil }
@@ -238,10 +243,12 @@ final class DraftKeeper {
         forget()
     }
 
-    /// `controller`'s field took the focus with its draft held: the element with the focus is asked once the focus
-    /// settled, off the main thread, and the draft shows if it is the one it was kept for, no password field, with
-    /// secure input still off; else it goes. Not once the field was left again or the draft went meanwhile.
-    func verify(_ controller: AllInOneIMEInputController, client: IMKTextInput?) {
+    /// `controller`'s field (`field`) took the focus with its draft held: the element with the focus is asked once the
+    /// focus settled, off the main thread, and the draft shows if it is the one it was kept for, no password field, with
+    /// secure input still off; else it goes. No element told, then and now, is that one only in an app that tells no
+    /// field (`FieldInfo.tellsNoField`) with Accessibility allowed: elsewhere it is any field of the app. Not once the
+    /// field was left again or the draft went meanwhile.
+    func verify(_ controller: AllInOneIMEInputController, client: IMKTextInput?, field: FieldInfo) {
         verifying += 1
         waited = verifying
         let (token, box, held, read) = (verifying, WeakBox(controller), MainThreadBox(client), readers.identity)
@@ -257,8 +264,10 @@ final class DraftKeeper {
                     self.waited = nil
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
-                    // A field Accessibility never told (`element` nil) is back where it tells none again.
-                    guard now == self.element, now?.secure != true, !controller.services.secureInputActive() else {
+                    // A field Accessibility never told (`element` nil) is back where it tells none again only in an app
+                    // that tells no field, Accessibility allowed: elsewhere none told is any field (no Accessibility).
+                    guard now == self.element, now != nil || field.tellsNoField && self.readers.trusted(),
+                          now?.secure != true, !controller.services.secureInputActive() else {
                         return controller.dropKeptDraft("another element has the focus, or none told")
                     }
                     self.forget()

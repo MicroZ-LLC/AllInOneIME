@@ -12,6 +12,8 @@ extension AllInOneIMEInputController {
     @MainActor
     func leaveField(_ event: SessionEvent, client target: IMKTextInput?, insertingRest: Bool) {
         commitRow()
+        // A result waiting for WeChat's field to select the text again: given up, nothing of it in (`replaceRange`).
+        cancelPendingReplace("the field left, or the app asked for what is composed")
         // A stop still settling when the field is left drops its rest, whatever the stop asked (a click outside asks for
         // the rest in), and goes on settling by itself (`settleStop`, which takes its typo out a moment later): nothing
         // is put into the field at the moment it is left.

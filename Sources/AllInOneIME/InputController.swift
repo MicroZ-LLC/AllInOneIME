@@ -166,6 +166,11 @@ final class AllInOneIMEInputController: IMKInputController {
     /// (`markKeyAddingNothing`: WeChat, whose selection is a caret after it since): the field selects it again before
     /// what replaces it goes in (`replaceRange`).
     var selectionMarked: (range: NSRange, text: String)?
+    /// The result waiting for that field to select the text again (`replaceRange`), given up on a click, Esc, a key, the
+    /// focus moving (`cancelPendingReplace`); and what waits for a result to be in place of the selection, in order
+    /// (`onceReplaced`: typing it out, a snippet's caret). Nil: nothing waits.
+    var pendingReplace: Task<Void, Never>?
+    var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
     /// Kept while the session waits for a web page a request takes along (`InputSession.waitsForPage`): the request
     /// starts even if the field is gone by then.
     private var keepAlive: AllInOneIMEInputController?
@@ -444,51 +449,8 @@ final class AllInOneIMEInputController: IMKInputController {
         markRow(" ", replacing: nil, in: target, for: "a key the rows took in a terminal", takenOut: true)
     }
 
-    /// A result in place of the selection the command worked on (`Composer.Effect.replaceSelection`): by its range, which
-    /// the text input protocol has fields honor; one that ignores it still has the text selected, and an insert replaces
-    /// what is selected. A result that starts with the selection (`@reply`'s, after the message selected) only has the
-    /// rest inserted after it (`afterSelection`): the selection is never rewritten, its formatting, links and images kept.
-    /// A field that doesn't take the result in its place is remembered (`rememberIfNotReplaced`).
-    @MainActor
-    func replaceSelection(_ text: String, _ selection: Composer.Selection, in client: IMKTextInput?) {
-        guard let client else { return }
-        if let (rest, end) = Self.afterSelection(text, selection) {
-            client.insertText(rest, replacementRange: end)
-            log.notice("inserted after the selection (\(rest.count) characters)")
-            return
-        }
-        let range = selection.range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound
-        client.insertText(text, replacementRange: range)
-        log.notice("selection replaced (\(selection.range == nil ? "what is selected" : "its range", privacy: .public), \(text.count) characters)")
-        rememberIfNotReplaced(text, selection, in: client)
-    }
-
-    /// Remembers the app (`LearnedShared`) when its field didn't take `text` in place of `selection`, read back at each of
-    /// `replacementChecks` (`SessionText.selectionNotReplaced`: the selection's text still where it was, not the result):
-    /// its selection isn't used again, as an app that can't take a typo back gets none (Privacy → Learned… lists it).
-    /// Nothing is learned where it can't be told (no range, the field doesn't say), nor in an app that tells no field
-    /// (WeChat), where a result not taken would come of the key's own mark of the selection (`selectionMarked`: the
-    /// field's selection a caret after it since), not of the app.
-    @MainActor
-    private func rememberIfNotReplaced(_ text: String, _ selection: Composer.Selection, in client: IMKTextInput) {
-        let app = client.bundleIdentifier() ?? ""
-        guard !app.isEmpty, selection.range != nil, !FieldInfo(app: app).tellsNoField else { return }
-        Task { @MainActor in
-            var waited: TimeInterval = 0
-            for check in Self.replacementChecks {
-                try? await Task.sleep(nanoseconds: UInt64((check - waited) * 1_000_000_000))
-                waited = check
-                let notReplaced = SessionText.selectionNotReplaced(selection, by: text) { range in
-                    client.attributedSubstring(from: NSRange(location: range.lowerBound, length: range.count))?.string
-                }
-                guard notReplaced == true else { return }
-            }
-            guard LearnedShared.store.turnSelectionOff(in: app) else { return }
-            log.error("\(app, privacy: .public) didn't take a result in place of the selection; its selection isn't used there again")
-        }
-    }
-
-    // What of a result goes in after the selection (`afterSelection`): InputController+Composing.swift.
+    // A result in place of the selection the command worked on (`SessionOutput.replace`), and an app whose field doesn't
+    // take it there learned (`replaceRange`, `learnIfNotReplaced`): InputController+Composing.swift.
 
     // Typing a result out (`typeOut`), a snippet's caret after it (`moveCaret`), a stop that settles later
     // (`settleStop`): InputController+TypeOut.swift.
@@ -500,6 +462,7 @@ final class AllInOneIMEInputController: IMKInputController {
     /// the keys typed meanwhile go on (`keysWhileStopping`), in the order typed.
     @MainActor @discardableResult
     func stopTyping(insertingRest: Bool, waiting: Bool = true) -> Bool {
+        cancelPendingReplace("typing out stopped")  // a result still waiting to go in before it is typed out: never typed
         guard let task = typingTask else { return true }
         task.cancel()
         let insertingRest = stopsInsertingRest ?? insertingRest
@@ -654,6 +617,8 @@ final class AllInOneIMEInputController: IMKInputController {
     /// A key down handed over for the first time (or held while typing out stopped, now that it has: `typeHeldKeys`).
     @MainActor
     func handleNewKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
+        // A result waiting for WeChat's field to select the text again: given up (`cancelPendingReplace`), Esc taken with it.
+        if cancelPendingReplace("a key"), event.keyCode == VirtualKey.escape { return true }
         // A result still being typed out: Esc stops it there; any other key types the rest at once,
         // then goes on as usual (`keyWhileTypingOut`).
         translateModeKeyDown()
@@ -761,8 +726,8 @@ final class AllInOneIMEInputController: IMKInputController {
         insertedDuringKey = false
         // ⌃V opening clipboard history's panel (its read of the clipboard), and whether the panel changed yet: a row of it
         // goes in before it hides; a key that hides it and goes on puts its text in after.
-        // A result in place of the selection still going in (`replaceRange`): a result typed out waits for it.
-        var opensHistory = false, panelChanged = false, replacing: Task<Bool, Never>?
+        // A result in place of the selection still going in (`replaceRange`): a result typed out, a snippet's caret wait for it.
+        var opensHistory = false, panelChanged = false, waits = false
         for output in outputs {
             switch output {
             case .rowByKey:
@@ -805,20 +770,13 @@ final class AllInOneIMEInputController: IMKInputController {
                 if let next = check, let range, let target {
                     replaceToken(text, range: range, check: next, marking: rowByKey == true, in: target)
                 } else {
-                    replacing = replaceRange(text, range: range, in: target, duringKey: keyComposes)
+                    waits = replaceRange(text, range: range, in: target, duringKey: keyComposes, marking: rowByKey == true)
                 }
                 (check, rowByKey) = (nil, nil)
             case let .typeOut(text):
-                if let target { typeOut(text, into: target, after: replacing) }
+                if let target { onceReplaced(waits) { $0.typeOut(text, into: target) } }
             case let .moveCaret(back, inserted):
-                // A result being typed out: once it's all in; a row marked during the key: once it's committed.
-                if isTypingOut {
-                    caretAfterTyping = back
-                } else if markedRow != nil {
-                    markedRow?.caret = (back, inserted)
-                } else {
-                    moveCaret(back: back, after: inserted, in: target)
-                }
+                onceReplaced(waits) { $0.placeCaret(back: back, after: inserted, in: target) }
             case let .panel(model):
                 panelChanged = true
                 showPanel(model, target)
@@ -961,6 +919,19 @@ final class AllInOneIMEInputController: IMKInputController {
         DispatchQueue.main.async { [weak self] in self?.commitRow() }
         let place = range.map { " in place of \($0.length)" } ?? " at the caret"
         log.notice("\(what, privacy: .public): marked until the key is done (\(length, privacy: .public) UTF-16 units\(place, privacy: .public))")
+    }
+
+    /// A snippet's caret (`SessionOutput.moveCaret`): a result being typed out, once it's all in; a row marked during the
+    /// key, once it's committed; else now (`moveCaret`).
+    @MainActor
+    func placeCaret(back: Int, after inserted: String?, in target: IMKTextInput?) {
+        if isTypingOut {
+            caretAfterTyping = back
+        } else if markedRow != nil {
+            markedRow?.caret = (back, inserted)
+        } else {
+            moveCaret(back: back, after: inserted, in: target)
+        }
     }
 
     /// The row marked during its key (`markRow`) committed, and a snippet's caret moved in it (`moveCaret`): on the run

@@ -6,8 +6,10 @@ enum WeChatReplaceHarness {
 #include <stdint.h>
 // No Accessibility (nothing is read of the Mac's own apps); secure input off (a login window elsewhere would keep the
 // field from composing); no key ever posted; no key tap made.
-unsigned char AXIsProcessTrusted(void) { return 0; }
-unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 0; }
+// Accessibility is allowed only when the child sets AIO_WX_AX (a kept draft in WeChat comes back only with it).
+extern char *getenv(const char *name);
+unsigned char AXIsProcessTrusted(void) { return getenv("AIO_WX_AX") ? 1 : 0; }
+unsigned char AXIsProcessTrustedWithOptions(const void *options) { return getenv("AIO_WX_AX") ? 1 : 0; }
 unsigned char IsSecureEventInputEnabled(void) { return 0; }
 void CGEventPost(uint32_t tap, void *event) {}
 void CGEventPostToPid(int pid, void *event) {}
@@ -325,6 +327,7 @@ enum WeChatReplace {
             say("againRead", controller.composer.selection?.text ?? "")
             say("againInPanel", controller.composer.draftInPanel)
         case "wechat-kept":
+            setenv("AIO_WX_AX", "1", 1)
             make(app: weChat)
             command()
             leaveAndComeBack()
