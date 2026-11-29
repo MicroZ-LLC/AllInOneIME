@@ -132,12 +132,12 @@ extension AllInOneIMEInputController {
     /// key instead: the result after the selected text, nothing taken out. Anywhere else it is inserted with its range as
     /// before. During a key that has to be kept from the app with marked text (`marking`, `marksRow`: ⏎ Slack's page or
     /// WeChat hands over, with a result in the selection's place or after it, `{15, 0}`), an insert with a range goes in
-    /// as it comes and the page gets the key (Slack and WeChat send the message): something is marked after it during
-    /// the key (`markAfterResult`), the result itself never (a long one, lines and all, as a page's composition), and the
-    /// field read back as before (`learnIfNotReplaced`, the mark committed by then). A click on the panel, or a result
-    /// that comes later, answers no key: nothing marked. Nothing in its place (a result typed out after it) during such a
-    /// key: `clearDuringKey`. Whether the result goes in later: what follows it in the session's outputs waits for it
-    /// then (`onceReplaced`).
+    /// as it comes and the page gets the key (Slack and WeChat send the message): in WeChat, a space marked at the caret
+    /// after it during the key and taken out once the key is done, as for a key that composes there; anywhere else the
+    /// result goes in once the key is done (`putInAfterKey`). The result itself is never marked (a long one, lines and
+    /// all, as a page's composition). A click on the panel, or a result that comes later, answers no key: nothing marked.
+    /// Nothing in its place (a result typed out after it) during such a key: `clearDuringKey`. Whether the result goes in
+    /// later: what follows it in the session's outputs waits for it then (`onceReplaced`).
     @MainActor @discardableResult
     func replaceRange(_ text: String, range: Range<Int>?, in target: IMKTextInput?, duringKey: Bool, marking: Bool) -> Bool {
         cancelPendingReplace("another result in place of the selection")
@@ -148,12 +148,16 @@ extension AllInOneIMEInputController {
         guard let marked, marked.range == range,
               target.selectedRange() == NSRange(location: NSMaxRange(range), length: 0),
               target.attributedSubstring(from: range)?.string == marked.text else {
-            if text.isEmpty, marking { return clearDuringKey(range, in: target, atCaret: false) }
+            if marking, text.isEmpty || !FieldInfo(app: target.bundleIdentifier()).tellsNoField {
+                return putInAfterKey(text, range: range, in: target)
+            }
             // Never where the selection was the one the key that started the command marked (`selectionMarked`).
             let replaced = marked == nil ? Self.replacedSelection(text, range: range, in: target) : nil
-            let start = marking && range.location == NSNotFound ? target.selectedRange().location : range.location
             target.insertText(text, replacementRange: range)
-            if marking { markAfterResult(text, at: start, in: target) }
+            if marking {
+                let what = "a key that puts a result in place of the selection, or after it, at the caret"
+                markRow(" ", replacing: nil, in: target, for: what, takenOut: true)
+            }
             if let replaced { learnIfNotReplaced(text, replaced, in: target) }
             return false
         }
@@ -186,30 +190,27 @@ extension AllInOneIMEInputController {
         return true
     }
 
-    /// What is marked during a key an app built on Chromium or Electron would act on with nothing marked during it
-    /// (`marksRow`: Slack and WeChat send the message on ⏎), once `text`, a result, went in with its range at `start`: an
-    /// insert with a range goes in as it comes, and the page gets the key. In an app that tells no field (WeChat, which
-    /// takes a range only where it is what is selected), a space at the caret after it, taken out once the key is done,
-    /// as for a key that composes there. Anywhere else the result's last character, whole, in its own place, committed as
-    /// it was (`markRow`), as for a key that adds nothing (`markBeforeCaret`): where the range put the result, not read
-    /// back (a page tells its text late during the key); never a space at the caret, which a page that still tells the
-    /// selection there would take out (`draftKeyMark`), nor the result itself over the range. Nothing (said in the log)
-    /// where the field told no place for it.
+    /// A result in place of `range` (`replaceRange`) during a key an app built on Chromium or Electron would act on with
+    /// nothing marked during it (`marksRow`: Slack sends the message on ⏎), but in an app that tells no field (WeChat:
+    /// `replaceRange`'s space at the caret). Never inserted with its range during the key (it goes in as it comes, and the
+    /// page gets the key), nor anything marked at a place worked out from where the result should have gone: a field that
+    /// puts it elsewhere (after the selected text: `learnIfNotReplaced`) or changes it on the way in (a line break dropped
+    /// or made another) would have its own text marked over and lost. So the selected text itself, read just before, is
+    /// marked in its own place during the key and committed as it was, and the result goes in with its range once the key
+    /// is done (`clearDuringKey`). With no range (a selection read by Accessibility), the result goes in during the key
+    /// with none, which keeps the key from the page from two UTF-16 units on; a single unit is marked at the caret and
+    /// committed once the key is done, as a row a key puts in is (`markRow`). Nothing (a result typed out after it):
+    /// `clearDuringKey`. Whether the result goes in later.
     @MainActor
-    private func markAfterResult(_ text: String, at start: Int, in target: IMKTextInput) {
-        let what = "a key that puts a result in place of the selection, or after it"
-        if FieldInfo(app: target.bundleIdentifier()).tellsNoField {
-            markRow(" ", replacing: nil, in: target, for: what + ", at the caret", takenOut: true)
-            return
+    private func putInAfterKey(_ text: String, range: NSRange, in target: IMKTextInput) -> Bool {
+        guard !text.isEmpty else { return clearDuringKey(range, in: target, atCaret: false) }
+        guard range.location == NSNotFound else { return clearDuringKey(range, in: target, atCaret: false, then: text) }
+        if text.utf16.count < 2 {
+            markRow(text, replacing: nil, in: target, for: "a key that puts a result in place of what is selected")
+        } else {
+            target.insertText(text, replacementRange: Self.notFound)
         }
-        guard start != NSNotFound else {
-            log.notice("\(what, privacy: .public): nothing marked (the field told no selection)")
-            return
-        }
-        let result = text as NSString
-        let last = result.rangeOfComposedCharacterSequence(at: result.length - 1)
-        markRow(result.substring(with: last), replacing: NSRange(location: start + last.location, length: last.length),
-                in: target, for: what + ", its last character")
+        return false
     }
 
     /// Nothing in place of `range` (a result typed out after it: `SessionOutput.typeOut`) during a key an app built on
@@ -219,18 +220,32 @@ extension AllInOneIMEInputController {
     /// (committed as it was where it isn't taken out, nothing of it lost), or a space there where it doesn't read back,
     /// which taking it out takes the selection out with; `atCaret` (WeChat without the keys that select the text again:
     /// its field selects a caret after it, and nothing of it can be taken out there), a space at the caret, the result
-    /// typed out after the selected text, as PR #213 puts it in. True.
+    /// typed out after the selected text, as PR #213 puts it in. `then`, a result to put in with the range
+    /// (`putInAfterKey`): the selected text, read whole, is committed as it was, not taken out, and the result goes in
+    /// with its range first thing once the key is done, the field read back as before (`learnIfNotReplaced`); where it
+    /// doesn't read back whole, the space there is taken out with the selection, and the result goes in at the caret
+    /// then (with the range where it is empty: after the selection, nothing taken out). True.
     @MainActor
-    private func clearDuringKey(_ range: NSRange, in target: IMKTextInput, atCaret: Bool) -> Bool {
+    private func clearDuringKey(_ range: NSRange, in target: IMKTextInput, atCaret: Bool, then result: String? = nil) -> Bool {
         let inPlace = !atCaret && range.location != NSNotFound
         let there = inPlace && range.length <= FieldReading.maxSelection ? target.attributedSubstring(from: range)?.string : nil
-        let mark = there.flatMap { $0.isEmpty ? nil : $0 } ?? " "
-        markRow(mark, replacing: inPlace ? range : nil, in: target,
-                for: atCaret ? "a key that types a result out after the selection" : "a key that types a result out in place of the selection",
-                takenOut: true)
+        let read = there.flatMap { $0.isEmpty ? nil : $0 }
+        // Only text read back whole, all of the range, is committed again in its place: nothing of the field's lost.
+        let keeps = result != nil && read.map { ($0 as NSString).length == range.length } == true
+        let replaced = keeps ? result.flatMap { Self.replacedSelection($0, range: range, in: target) } : nil
+        let what = result != nil ? "a key that puts a result in place of the selection, or after it"
+            : atCaret ? "a key that types a result out after the selection" : "a key that types a result out in place of the selection"
+        markRow(read ?? " ", replacing: inPlace ? range : nil, in: target, for: what, takenOut: !keeps)
         afterReplace = []
+        if let result {
+            let at = keeps || range.length == 0 ? range : Self.notFound
+            afterReplace?.append { controller in
+                target.insertText(result, replacementRange: at)
+                if let replaced { controller.learnIfNotReplaced(result, replaced, in: target) }
+            }
+        }
         let session = fieldSession
-        // After `markRow`'s own commit, queued first: the mark is taken out by then.
+        // After `markRow`'s own commit, queued first: the mark is taken out (or committed as it was) by then.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.commitRow()
