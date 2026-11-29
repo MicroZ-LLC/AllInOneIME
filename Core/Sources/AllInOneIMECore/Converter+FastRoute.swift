@@ -46,15 +46,16 @@ extension Converter {
     }
 
     /// `isReady` without reading a key: for a provider with one, whether there is a key that goes to its base URL's
-    /// host, by the keychain item's attributes and the login shell's variables (`APIKeys.Source.sent(by:to:savedFor:)`,
-    /// as Settings' key rows tell it).
+    /// host, by the keychain item's attributes and the login shell's variables (`APIKeys.Source.sent(by:in:)`, as
+    /// Settings' key rows tell it). A base URL without a valid host has none, as a request finds none (`isReady`), though
+    /// a row may still show a keychain key not yet bound to a host as set.
     func hasKey(_ provider: Provider, config: Config) -> Bool {
         switch provider {
         case .apple, .bedrock:
             return isReady(provider, config: config)
         case .anthropic, .gemini, .openai, .hosted:
-            guard let host = HTTPProviders.host(of: config.settings(for: provider)) else { return false }
-            return APIKeys.source(provider).sent(by: provider, to: host, savedFor: APIKeys.savedHost(provider)) != .none
+            guard HTTPProviders.host(of: config.settings(for: provider)) != nil else { return false }
+            return APIKeys.source(provider).sent(by: provider, in: config) != .none
         }
     }
 

@@ -31,12 +31,8 @@ struct AIChoiceSettings: View {
         if model.spot == .provider { model.spot = nil }
     }
 
-    /// A card clicked: chosen (`SettingsModel.choose`), the page collapsed.
-    private func choose(_ choice: AIChoice) {
-        model.choose(choice)
-        withAnimation(.easeOut(duration: 0.15)) { model.changeAICards { $0.pick(choice) } }
-        if model.spot == .provider { model.spot = nil }
-    }
+    /// A card clicked: chosen, the page collapsed (`SettingsModel.chooseAndCollapse`).
+    private func choose(_ choice: AIChoice) { model.chooseAndCollapse(choice) }
 }
 
 /// Settings → AI's section title, with what the choice is for at the right (`SettingsSpot.providerNote`).
@@ -86,6 +82,15 @@ extension SettingsModel {
     func choose(_ choice: AIChoice) {
         if let provider = choice.provider { config.provider = provider }
         cli.wrappedValue = choice.agent.map(QuestionBackend.init)
+    }
+
+    /// `choice` chosen (`choose`) as a card clicked chooses it, and by the key sheet's Save and Use: Settings → AI
+    /// collapsed, the chosen AI's rows (Test Connection's result among them) shown, the window no longer pointing at the
+    /// choices.
+    func chooseAndCollapse(_ choice: AIChoice) {
+        choose(choice)
+        withAnimation(.easeOut(duration: 0.15)) { changeAICards { $0.pick(choice) } }
+        if spot == .provider { spot = nil }
     }
 
     /// The CLI chosen as the AI (`Config.questionBackend`; nil: the provider is), saved as it is set. Another one than

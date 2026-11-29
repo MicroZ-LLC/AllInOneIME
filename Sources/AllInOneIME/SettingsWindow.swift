@@ -393,12 +393,13 @@ final class SettingsModel: ObservableObject {
 
     // Whether a provider's key is set, as its row shows it (`keyState`): ClaudeSessionSettings.swift.
 
-    /// The key sheet's Save and Use: the key saved, then the provider chosen as the AI and Test Connection run.
+    /// The key sheet's Save and Use: the key saved, then the provider chosen as the AI as a card clicked chooses it (the
+    /// page collapsed: Test Connection's result shows only then, under the chosen AI's rows) and Test Connection run.
     func saveKeyAndUse(_ key: String, for provider: Provider) {
         guard persists, !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         saveKey(key, for: provider)
         guard keyError == nil else { return }
-        choose(.provider(provider))
+        chooseAndCollapse(.provider(provider))
         runTest()
     }
 
