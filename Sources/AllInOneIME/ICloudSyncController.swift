@@ -143,8 +143,12 @@ final class ICloudSyncController: ObservableObject {
         schedule(after: 3)
     }
 
-    /// A file it watches changed (or Settings saved): a run in about 5 s, later changes pushing it back.
-    func changed() { schedule(after: Self.debounce) }
+    /// A file it watches changed (or Settings saved): a run in about 5 s, later changes pushing it back. Key sync turned
+    /// off in the config (by hand, through the Assistant) takes effect now, as by Settings' switch (`keySyncAtOnce`).
+    func changed() {
+        keySyncAtOnce()
+        schedule(after: Self.debounce)
+    }
 
     /// Sync Now (and the switches in Settings): at once, the learned words too.
     func syncNow() {
@@ -169,6 +173,8 @@ final class ICloudSyncController: ObservableObject {
         pending?.cancel()
         pending = nil
         guard !sample else { return }
+        // Key sync turned off takes effect now, also while a run goes on (this one then waits for it to end).
+        keySyncAtOnce()
         guard !running else {
             again = true
             return
@@ -184,7 +190,7 @@ final class ICloudSyncController: ObservableObject {
             return written
         }
         // The keys where key sync wants them first, on the sync queue too: the keychain and the config file wait there.
-        keySyncOnQueue()
+        keySyncOnQueue(askedAtOnce: true)
         queue.async {
             let on = ((try? Config.load(from: engine.configURL)) ?? .default).iCloudSync
             let available = engine.folder.isAvailable
@@ -295,10 +301,11 @@ final class ICloudSyncController: ObservableObject {
         syncLearnedWords()
     }
 
-    /// "Remove from iCloud…" (confirmed in Settings, which turns sync off first): the folder to the Trash, Rime's sync
-    /// folder taken out, and this Mac's record forgotten (turned on again, it joins as a new Mac). `done` gets nil, or the
-    /// error.
+    /// "Remove from iCloud…" (confirmed in Settings, which turns sync off first): API keys and passwords off at once with it
+    /// (`keySyncOnQueue`), the folder to the Trash, Rime's sync folder taken out, and this Mac's record forgotten (turned
+    /// on again, it joins as a new Mac). `done` gets nil, or the error.
     func removeFromICloud(done: @escaping @MainActor (String?) -> Void) {
+        keySyncOnQueue()
         stopRime(rimeFolder)
         rimeSyncDirSet = false
         let engine = self.engine

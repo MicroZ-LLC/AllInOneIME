@@ -1364,9 +1364,10 @@ Apple silicon and Intel. So far it has only been tested on macOS 27 on Apple sil
    an app downloaded from the internet: click Open. (Versions before 0.6.3 weren't notarized: each had to be allowed
    once in System Settings → Privacy & Security → Open Anyway.)
 
-Then add it to your input sources once yourself (macOS lets only you add an input method; on a fresh install the start's
-first step shows this step, with a button that opens Keyboard settings): System Settings → Keyboard → Text Input → Input
-Sources → Edit… → + (bottom left) → English → AllInOneIME (it types pinyin too once you add Chinese on Settings → Common).
+Then add it to your input sources once yourself (macOS lets only you add an input method; on a fresh install the
+installer's last dialog says where, and the start's first step shows this step, with a button that opens Keyboard
+settings): System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME (it
+types pinyin too once you add Chinese on Settings → Common).
 After that, switch to it with Ctrl+Space (the 🌐 key switches only if "Press 🌐 key to" is set to "Change Input Source" in
 System Settings → Keyboard). An update, or installing again, keeps it in your input sources.
 
@@ -1374,7 +1375,8 @@ On a fresh install, the installer's last button, Get Started, opens a short star
 sources if macOS left that to you, and switch to it (each goes on by itself when you have), connect an AI (sign in to
 AllInOneIME Cloud with your email, or Later; Use My Own AI… opens Settings → AI, and once the AI chosen there can answer
 it goes on by itself), then try one @ in a field there: after the magic key you type anything and pick what to do (a
-sum, a time, an app as examples). Done, Skip or closing it ends it for good. An update opens Settings.
+sum, a time, an app as examples; without Accessibility, which typing them for you needs, an example is only put in the
+field, and you type the magic key yourself). Done, Skip or closing it ends it for good. An update opens Settings.
 
 If Ctrl+Space doesn't get you to AllInOneIME, or it switches back to U.S. after a while, run the installer again: it adds AllInOneIME back to your input sources.
 

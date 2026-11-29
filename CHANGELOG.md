@@ -108,6 +108,11 @@ English | [中文](CHANGELOG.zh-CN.md)
   no longer comes back from iCloud Keychain a moment later (the copy-back that was still waiting to run leaves it out,
   also when iCloud Keychain couldn't be listed the first time and it runs again later, for a key removed or saved in
   between too).
+- Turning "API keys and passwords" sync off takes effect at once, also while a sync is still running: a key saved or
+  removed (Remove…) right after stays on this Mac, never written into or deleted from iCloud Keychain (your other Macs
+  keep theirs), and a key removed while the keys are being copied back from iCloud Keychain is no longer copied back.
+  Turned off while the keys are still moving into iCloud Keychain, the move stops: the keys not moved yet stay on this
+  Mac.
 - `@agent` (and continuing a conversation in Terminal): when Terminal doesn't answer in time whether its new window is
   ready, the command is opened with Terminal directly instead of being dropped with nothing run.
 - With a CLI chosen as the AI, the autocomplete switch in the input menu and the menu bar panel names the fast fallback
@@ -178,6 +183,18 @@ English | [中文](CHANGELOG.zh-CN.md)
 - In WeChat, a click in the field, `Esc`, another key or leaving the field while a result waits for WeChat to select
   the text again gives the result up: nothing is put in or typed out, and the selected text stays. A snippet's
   `{cursor}` there puts the cursor in its place once the result is in; it stayed at the end.
+- `@open` opens documents on exFAT and FAT drives and on server shares: those volumes show every file as executable,
+  and ⏎ only showed a PDF or a text file there in Finder. A program there (a file with no extension, which Terminal
+  would run) and a script are still shown in Finder.
+- Settings → AI: **Save and Use** in the key sheet (as when the Assistant asks for another AI's key) now closes
+  the AI choices, as clicking a card does, so Test Connection's result shows under the AI now in use; the choices
+  stayed open and hid it.
+- After a fresh install whose input source you have to add yourself, the installer's last dialog says where again
+  (System Settings → Keyboard → Text Input → Input Sources → Edit… → + → English → AllInOneIME → Add), so Done no
+  longer leaves you without the steps; Get Started still takes you there. The start guide's last step types the magic
+  key into its field also when the step comes up behind Settings (after Use My Own AI…): once you are back in the
+  guide. Without Accessibility, which typing for you there needs, an example clicked is put into the field instead of
+  leaving it empty, and the step says to type `@` yourself or allow Accessibility.
 
 ## 0.7.5 (2026-11-25)
 
