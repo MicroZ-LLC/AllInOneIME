@@ -79,5 +79,8 @@ extension AllInOneIMEInputController {
         if stopsInsertingRest != nil, keysWhileStopping.isEmpty { stopsInsertingRest = false }
         stopTyping(insertingRest: false, waiting: keysWhileStopping.isEmpty)
         apply(session.handle(.cancel).outputs, client: nil)
+        // Nothing of the draft is left to commit now; the click's end of a Code-mode suggestions list (`suggestionsClicked`,
+        // which `.cancel` doesn't run) is all this adds, so Return in the new field never takes the old field's word.
+        apply(session.handle(.pointerDown).outputs, client: nil)
     }
 }
