@@ -169,6 +169,12 @@ English | [中文](CHANGELOG.zh-CN.md)
 - `@open` opens documents on exFAT and FAT drives and on server shares: those volumes show every file as executable,
   and ⏎ only showed a PDF or a text file there in Finder. A program there (a file with no extension, which Terminal
   would run) and a script are still shown in Finder.
+- After a fresh install whose input source you have to add yourself, the installer's last dialog says where again
+  (System Settings → Keyboard → Text Input → Input Sources → Edit… → + → English → AllInOneIME → Add), so Done no
+  longer leaves you without the steps; Get Started still takes you there. The start guide's last step types the magic
+  key into its field also when the step comes up behind Settings (after Use My Own AI…): once you are back in the
+  guide. Without Accessibility, which typing for you there needs, an example clicked is put into the field instead of
+  leaving it empty, and the step says to type `@` yourself or allow Accessibility.
 
 ## 0.7.5 (2026-11-25)
 
