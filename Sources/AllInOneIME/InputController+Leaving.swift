@@ -67,4 +67,20 @@ extension AllInOneIMEInputController {
         if composer.isComposing { log.notice("a mouse down while composing: what is being typed is dropped") }
         leaveField(.pointerDown, client: nil, insertingRest: true)
     }
+
+    /// Accessibility told another field of the app has the focus while a draft is live, with no click and nothing told
+    /// by the app (`DraftKeeper.watchField`): what is being typed is left as a click leaves it (`pointerDown`), nothing
+    /// of it in and the panel hidden, and the rest of a result still being typed out isn't typed into that field.
+    @MainActor
+    func fieldChanged() {
+        log.notice("another field has the focus while composing: what is being typed is dropped")
+        // Not `leaveField(.pointerDown)`: that commits a note or a draft being typed, and the client is this field's now.
+        cancelPendingReplace("another field has the focus")
+        if stopsInsertingRest != nil, keysWhileStopping.isEmpty { stopsInsertingRest = false }
+        stopTyping(insertingRest: false, waiting: keysWhileStopping.isEmpty)
+        apply(session.handle(.cancel).outputs, client: nil)
+        // Nothing of the draft is left to commit now; the click's end of a Code-mode suggestions list (`suggestionsClicked`,
+        // which `.cancel` doesn't run) is all this adds, so Return in the new field never takes the old field's word.
+        apply(session.handle(.pointerDown).outputs, client: nil)
+    }
 }

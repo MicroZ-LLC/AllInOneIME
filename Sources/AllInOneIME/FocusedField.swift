@@ -64,15 +64,19 @@ enum FocusedField {
         var role: CFTypeRef?, subrole: CFTypeRef?
         let roleRead = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
         let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
-        return identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole))
+        var pid: pid_t = 0
+        let process = AXUIElementGetPid(element, &pid) == .success ? pid : nil  // no message to the app
+        return identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole), process: process)
     }
 
-    /// `identity`, of `element` by what the reads of its role and subrole told.
-    static func identity(of element: CFTypeRef, role: (AXError, CFTypeRef?), subrole: (AXError, CFTypeRef?)) -> FieldIdentity? {
+    /// `identity`, of `element` (of the app `process`) by what the reads of its role and subrole told.
+    static func identity(of element: CFTypeRef, role: (AXError, CFTypeRef?), subrole: (AXError, CFTypeRef?),
+                         process: pid_t? = nil) -> FieldIdentity? {
         guard role.0 == .success, let told = role.1 as? String, textRoles.contains(told) else { return nil }
         switch subrole.0 {
-        case .success: return FieldIdentity(element: element, secure: subrole.1 as? String == kAXSecureTextFieldSubrole as String)
-        case .noValue, .attributeUnsupported: return FieldIdentity(element: element, secure: false)
+        case .success:
+            return FieldIdentity(element: element, secure: subrole.1 as? String == kAXSecureTextFieldSubrole as String, process: process)
+        case .noValue, .attributeUnsupported: return FieldIdentity(element: element, secure: false, process: process)
         default: return nil
         }
     }
