@@ -761,7 +761,8 @@ final class AllInOneIMEInputController: IMKInputController {
         insertedDuringKey = false
         // ⌃V opening clipboard history's panel (its read of the clipboard), and whether the panel changed yet: a row of it
         // goes in before it hides; a key that hides it and goes on puts its text in after.
-        var opensHistory = false, panelChanged = false
+        // A result in place of the selection still going in (`replaceRange`): a result typed out waits for it.
+        var opensHistory = false, panelChanged = false, replacing: Task<Bool, Never>?
         for output in outputs {
             switch output {
             case .rowByKey:
@@ -804,11 +805,11 @@ final class AllInOneIMEInputController: IMKInputController {
                 if let next = check, let range, let target {
                     replaceToken(text, range: range, check: next, marking: rowByKey == true, in: target)
                 } else {
-                    replaceRange(text, range: range, in: target)
+                    replacing = replaceRange(text, range: range, in: target, duringKey: keyComposes)
                 }
                 (check, rowByKey) = (nil, nil)
             case let .typeOut(text):
-                if let target { typeOut(text, into: target) }
+                if let target { typeOut(text, into: target, after: replacing) }
             case let .moveCaret(back, inserted):
                 // A result being typed out: once it's all in; a row marked during the key: once it's committed.
                 if isTypingOut {
