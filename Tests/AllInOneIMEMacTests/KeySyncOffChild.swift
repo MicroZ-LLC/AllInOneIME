@@ -138,8 +138,34 @@ enum KeySyncOffChild {
             say("marker", KeySync.Marker.read(at: sync.keysSyncedURL).map { $0.text.replacingOccurrences(of: "\n", with: "|") } ?? "none")
         }
 
+        /// Key sync turned off during a round (at once, `keySyncAtOnce`), a key saved here meanwhile (login keychain only),
+        /// then turned on again before the copy-back that was waiting on the queue ran.
+        static func keySyncOffSavedThenOnAgain() {
+            let sync = ICloudSyncController.shared
+            var off = keySyncOffRoundGoingOn()
+            off.config.iCloudSync.keys = false
+            write(off.config, to: off.configURL)
+            sync.keySyncAtOnce()
+            say("offAtOnce", !off.stores.syncing)
+            say("saved", off.stores.store.write("openai", "sk-test-new-EXAMPLE", "AllInOneIME: OpenAI", "api.openai.com", "MPLE", Date()) == .ok)
+            say("syncedDuring", off.synced.read("openai") == "sk-test-EXAMPLE")
+            off.config.iCloudSync.keys = true
+            write(off.config, to: off.configURL)
+            off.busy.signal()
+            var idle = 0
+            pump(30) {
+                sync.queue.sync {}
+                idle = sync.running ? 0 : idle + 1
+                return idle > 20
+            }
+            say("syncedOpenAI", off.synced.read("openai") ?? "none")
+            say("loginOpenAI", off.login.read("openai") ?? "none")
+            say("syncing", off.stores.syncing)
+        }
+
         static func keySyncOff(_ way: String) -> Bool {
             switch way {
+            case "key-sync-off-saved-then-on-again": keySyncOffSavedThenOnAgain()
             case "key-sync-off-during-a-round": keySyncTurnedOffDuringARound()
             case "remove-from-icloud-during-a-round": removedFromICloudDuringARound()
             case "key-sync-off-while-turning-on": keySyncTurnedOffWhileTurningOn()
