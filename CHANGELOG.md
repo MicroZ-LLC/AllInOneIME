@@ -166,6 +166,9 @@ English | [中文](CHANGELOG.zh-CN.md)
   selected, and `@` took that for selected text: `@3*7` listed what to do with "the selection" instead of `= 21`, and
   Esc after `@tr` put nothing in the field. A selection of nothing but spaces, tabs and line breaks is now no selection,
   in every app; one with anything else in it is worked on as before.
+- `@open` opens documents on exFAT and FAT drives and on server shares: those volumes show every file as executable,
+  and ⏎ only showed a PDF or a text file there in Finder. A program there (a file with no extension, which Terminal
+  would run) and a script are still shown in Finder.
 - Settings → AI: **Save and Use** in the key sheet (as when the Assistant asks for another AI's key) now closes
   the AI choices, as clicking a card does, so Test Connection's result shows under the AI now in use; the choices
   stayed open and hid it.
