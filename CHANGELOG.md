@@ -50,6 +50,11 @@ English | [中文](CHANGELOG.zh-CN.md)
 
 ### Fixed
 
+- What you're typing (pinyin not yet picked, the text typed in the `@` list, a command you haven't run) no longer
+  follows the focus into another field of the same page or window when the focus moves there without a click (the page
+  moves it, or another program does, as in Chrome): it is dropped as a click drops it, nothing of it put in, and the
+  panel goes, so `Space` or `⏎` no longer puts it into that other field. Where macOS can't tell the fields apart
+  (WeChat, Accessibility not allowed) nothing changes.
 - A draft kept when the focus is lost (`⌘Tab` and back) now comes back in WeChat too: its Accessibility tells no field, so the draft was dropped as you left; it now stays for the chat box and shows again when you return to it (a key typed in another app, another input source, a locked screen or ten minutes still drop it).
 - A draft kept when the focus is lost (`⌘Tab` and back) no longer shows again in another field where the Mac can't tell which field has the focus (Accessibility not allowed, a web page whose focus isn't on a text field): it is dropped as you come back. In WeChat, which never tells its field, it still comes back, with Accessibility allowed. A `@reply` draft run with a tap of Option (`actionKey` set to `"optionTap"`) is no longer dropped when you let go of `⌘` after `⌘Tab` back to it.
 - In WeChat, `@` (or the magic key you set, such as `~`) with text selected takes the selection, as in other apps,
