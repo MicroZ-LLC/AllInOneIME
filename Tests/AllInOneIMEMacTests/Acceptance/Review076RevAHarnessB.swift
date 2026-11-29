@@ -45,6 +45,8 @@ extension RevA {
             CustomCommand(name: "bold", type: .snippet, text: "**{selection}**"),
             CustomCommand(name: "mysig", type: .snippet, text: RevA.signature),
             CustomCommand(name: "wrapc", type: .snippet, text: "[{selection}]{cursor}!"),
+            CustomCommand(name: "hello", type: .snippet, text: "Hello, world."),
+            CustomCommand(name: "sure", type: .snippet, text: "{selection}\nSure!"),
         ]
         config.typeOut = typeOut
         config.typeOutVaries = false
@@ -266,6 +268,8 @@ extension RevA {
         case "learn" where parts.count == 2: learn(parts[1])
         case "cancel" where parts.count == 3: cancel(parts[1], typeOut: parts[2] == "typeout")
         case "cursor" where parts.count == 3: cursor(parts)
+        case "fix1b" where parts.count == 5: fix1b(parts)
+        case "late" where parts.count == 4: late(parts)
         default:
             say("FAIL", "unknown way \(way)")
             exit(2)

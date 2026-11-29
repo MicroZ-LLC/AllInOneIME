@@ -130,9 +130,14 @@ extension AllInOneIMEInputController {
     /// answered (`duringKey`: ⏎ picking the result; not a click on the panel, nor a result that comes later) reaches the
     /// app (`keysReach`: WeChat would send the message on it with nothing marked during it), PR #213's mark during the
     /// key instead: the result after the selected text, nothing taken out. Anywhere else it is inserted with its range as
-    /// before. Nothing in its place (a result typed out after it) during a key that has to be kept from the app with
-    /// marked text (`marking`, `marksRow`): `clearDuringKey`. Whether the result goes in later: what follows it in the
-    /// session's outputs waits for it then (`onceReplaced`).
+    /// before. During a key that has to be kept from the app with marked text (`marking`, `marksRow`: ⏎ Slack's page or
+    /// WeChat hands over, with a result in the selection's place or after it, `{15, 0}`), an insert with a range goes in
+    /// as it comes and the page gets the key (Slack and WeChat send the message): something is marked after it during
+    /// the key (`markAfterResult`), the result itself never (a long one, lines and all, as a page's composition), and the
+    /// field read back as before (`learnIfNotReplaced`, the mark committed by then). A click on the panel, or a result
+    /// that comes later, answers no key: nothing marked. Nothing in its place (a result typed out after it) during such a
+    /// key: `clearDuringKey`. Whether the result goes in later: what follows it in the session's outputs waits for it
+    /// then (`onceReplaced`).
     @MainActor @discardableResult
     func replaceRange(_ text: String, range: Range<Int>?, in target: IMKTextInput?, duringKey: Bool, marking: Bool) -> Bool {
         cancelPendingReplace("another result in place of the selection")
@@ -146,7 +151,9 @@ extension AllInOneIMEInputController {
             if text.isEmpty, marking { return clearDuringKey(range, in: target, atCaret: false) }
             // Never where the selection was the one the key that started the command marked (`selectionMarked`).
             let replaced = marked == nil ? Self.replacedSelection(text, range: range, in: target) : nil
+            let start = marking && range.location == NSNotFound ? target.selectedRange().location : range.location
             target.insertText(text, replacementRange: range)
+            if marking { markAfterResult(text, at: start, in: target) }
             if let replaced { learnIfNotReplaced(text, replaced, in: target) }
             return false
         }
@@ -177,6 +184,32 @@ extension AllInOneIMEInputController {
             self.endReplace(inserted: inserted)
         }
         return true
+    }
+
+    /// What is marked during a key an app built on Chromium or Electron would act on with nothing marked during it
+    /// (`marksRow`: Slack and WeChat send the message on ⏎), once `text`, a result, went in with its range at `start`: an
+    /// insert with a range goes in as it comes, and the page gets the key. In an app that tells no field (WeChat, which
+    /// takes a range only where it is what is selected), a space at the caret after it, taken out once the key is done,
+    /// as for a key that composes there. Anywhere else the result's last character, whole, in its own place, committed as
+    /// it was (`markRow`), as for a key that adds nothing (`markBeforeCaret`): where the range put the result, not read
+    /// back (a page tells its text late during the key); never a space at the caret, which a page that still tells the
+    /// selection there would take out (`draftKeyMark`), nor the result itself over the range. Nothing (said in the log)
+    /// where the field told no place for it.
+    @MainActor
+    private func markAfterResult(_ text: String, at start: Int, in target: IMKTextInput) {
+        let what = "a key that puts a result in place of the selection, or after it"
+        if FieldInfo(app: target.bundleIdentifier()).tellsNoField {
+            markRow(" ", replacing: nil, in: target, for: what + ", at the caret", takenOut: true)
+            return
+        }
+        guard start != NSNotFound else {
+            log.notice("\(what, privacy: .public): nothing marked (the field told no selection)")
+            return
+        }
+        let result = text as NSString
+        let last = result.rangeOfComposedCharacterSequence(at: result.length - 1)
+        markRow(result.substring(with: last), replacing: NSRange(location: start + last.location, length: last.length),
+                in: target, for: what + ", its last character")
     }
 
     /// Nothing in place of `range` (a result typed out after it: `SessionOutput.typeOut`) during a key an app built on
@@ -237,6 +270,20 @@ extension AllInOneIMEInputController {
         (pendingReplace, afterReplace) = (nil, nil)
         log.notice("a result in place of the selection: given up (\(why, privacy: .public)); nothing put in, the text kept")
         return true
+    }
+
+    /// A key down handed over while a result waits for WeChat's field to select the text again (`pendingReplace`): the
+    /// result given up (`cancelPendingReplace`), Esc taken with it (true), any other key answered as usual (nil). Never by
+    /// Shift+← alone, one of those posted for the result (`selectBackwards`) that WeChat handed over too late to be known
+    /// as ours (`PostedKeys.window`, `TerminalPaste.isOurs`): it goes on to the field (false), which selects a character
+    /// back with it. Nil where nothing waits.
+    @MainActor
+    func keyWhileReplacing(_ event: NSEvent) -> Bool? {
+        guard pendingReplace != nil else { return nil }
+        let shiftOnly = Self.modifiers(event.modifierFlags).subtracting(.capsLock) == .shift
+        if event.keyCode == VirtualKey.left, shiftOnly { return false }
+        cancelPendingReplace("a key")
+        return event.keyCode == VirtualKey.escape ? true : nil
     }
 
     /// The selection `text` is to replace (`range`, what `target` has there now), where whether the field took it can be

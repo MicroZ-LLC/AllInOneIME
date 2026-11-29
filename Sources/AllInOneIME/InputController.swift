@@ -617,8 +617,8 @@ final class AllInOneIMEInputController: IMKInputController {
     /// A key down handed over for the first time (or held while typing out stopped, now that it has: `typeHeldKeys`).
     @MainActor
     func handleNewKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
-        // A result waiting for WeChat's field to select the text again: given up (`cancelPendingReplace`), Esc taken with it.
-        if cancelPendingReplace("a key"), event.keyCode == VirtualKey.escape { return true }
+        // A result waiting for WeChat's field to select the text again: given up, Esc taken with it (`keyWhileReplacing`).
+        if let taken = keyWhileReplacing(event) { return taken }
         // A result still being typed out: Esc stops it there; any other key types the rest at once,
         // then goes on as usual (`keyWhileTypingOut`).
         translateModeKeyDown()

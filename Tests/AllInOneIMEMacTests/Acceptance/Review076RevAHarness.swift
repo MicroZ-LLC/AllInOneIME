@@ -19,7 +19,7 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 """#
 
     /// After main.swift's `let arguments = …`.
-    static let swift = swiftA + swiftB
+    static let swift = swiftA + swiftB + Review076RevFix1bHarness.swift
 
     static let swiftA = #"""
 
@@ -184,7 +184,7 @@ enum RevA {
     static var handedOver = false
     /// Each ⏎ pressed: where it was answered and whether it was taken ("tap" taken at the key tap, which keeps it from
     /// the app; "taken" by the input method as the app handed it over; "passed" to the app), and what the field got
-    /// during it: text marked ("marked"), else text of two UTF-16 units or more inserted ("inserted"), else nothing that
+    /// during it: text marked ("marked"), else text of two UTF-16 units or more inserted with no range ("inserted"), else nothing that
     /// keeps it from the page ("nothing"). The calls made during each.
     static var returns: [String] = []
     static var returnCalls: [String] = []
@@ -242,7 +242,10 @@ enum RevA {
         if code == VirtualKey.returnKey {
             let during = field.calls.indices.dropFirst(before)
             let marked = during.contains { field.calls[$0].hasPrefix("mark ") && !field.texts[$0].isEmpty }
-            let inserted = during.contains { field.calls[$0].hasPrefix("insert ") && field.texts[$0].utf16.count >= 2 }
+            // An insert with a real range goes in "as it comes" (the page gets ⏎ itself): only one with none keeps it.
+            let inserted = during.contains {
+                field.calls[$0].hasPrefix("insert ") && field.texts[$0].utf16.count >= 2 && field.ranges[$0].location == NSNotFound
+            }
             returns.append("\(tap ? "tap" : taken ? "taken" : "passed") \(marked ? "marked" : inserted ? "inserted" : "nothing")")
             returnCalls.append(during.map { field.calls[$0] }.joined(separator: " + "))
         }
