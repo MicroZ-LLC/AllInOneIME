@@ -75,6 +75,47 @@ final class StartModel: ObservableObject {
     /// field (the @ list's), and with no list open it does nothing rather than closing the guide (#198).
     static func hasDefaultAction(step: Int) -> Bool { step != 3 }
 
+    // MARK: Step 3's field: when and how
+
+    /// How step 3 puts the magic key, or an example, into its field (`tryInput`).
+    enum TryInput: Equatable {
+        /// As keys posted to the session: the only way the input method sees them, and opens the @ list.
+        case keys
+        /// As text put into the field itself: no @ list opens for it.
+        case text
+    }
+
+    /// Step 3's field has had its magic key: typed as the step showed or as the window became key, or an example's.
+    private(set) var triggerTyped = false
+    /// Asks for step 3's magic key made as the window became key (`windowBecameKey`): the view types it on each.
+    @Published private(set) var triggerAsks = 0
+    /// Whether this app may post keys (Accessibility, `AXIsProcessTrusted`), as last looked at: without it step 3 says
+    /// that its examples are only put in.
+    @Published private(set) var keysAllowed = true
+
+    /// How step 3 puts the magic key (`example` nil) or an example into its field now; nil: not now.
+    /// - With Accessibility (`trusted`), as keys, and only into the start's field with its window key (`windowIsKey`),
+    ///   as keys go wherever the focus is: a step 3 that came up behind another window gets them once it is key.
+    /// - Without it, as text: macOS drops posted keys then, and the field emptied for them stayed empty. Text put in
+    ///   the field goes nowhere else, so it needs no key window.
+    /// The magic key alone only on step 3, and only once (`typed`): the window coming back types nothing over the field.
+    static func tryInput(example: String?, step: Int, windowIsKey: Bool, typed: Bool, trusted: Bool) -> TryInput? {
+        if example == nil, step != 3 || typed { return nil }
+        guard trusted else { return .text }
+        return windowIsKey ? .keys : nil
+    }
+
+    /// The window became key (shown, or back from Settings, System Settings or another app), Accessibility allowed or
+    /// not now (`trusted`): step 3's magic key asked for again while its field hasn't had it (0.7.6 review, item 4: the
+    /// step came up behind Settings, after "Use My Own AI…", and the view's own tries as it showed gave up).
+    func windowBecameKey(trusted: Bool) {
+        keysAllowed = trusted
+        if Self.tryInput(example: nil, step: step, windowIsKey: true, typed: triggerTyped, trusted: trusted) != nil { triggerAsks += 1 }
+    }
+
+    /// Step 3's field has its magic key now (posted, put in, or an example's).
+    func triggerWasTyped() { triggerTyped = true }
+
     // MARK: Step 3's keys
 
     /// One key step 3 posts, down and up: its key (US layout) and Shift as that layout types the character, and the
@@ -247,9 +288,13 @@ enum StartWindow {
                 model.aiReady(settings.aiFacts.status(settings.config.ai, config: settings.config).isReady)
             }
         }
+        // Become key: step 2's AI read again, and step 3's magic key typed if the field hasn't had it yet.
         observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window,
                                                                 queue: .main) { _ in
-            MainActor.assumeIsolated { refreshAI(settings, step: model.step) }
+            MainActor.assumeIsolated {
+                refreshAI(settings, step: model.step)
+                model.windowBecameKey(trusted: AXIsProcessTrusted())
+            }
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window,
                                                                 queue: .main) { _ in

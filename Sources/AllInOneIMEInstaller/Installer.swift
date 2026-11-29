@@ -20,11 +20,20 @@ enum Installer {
                          trigger: trigger)
     }
 
-    /// The last dialog's text after a fresh install whose input source macOS left to the user to add: the start that
-    /// opens next says where (its step 1).
+    /// The last dialog's text after a fresh install whose input source macOS left to the user to add: where, the steps of
+    /// the update's dialog (`manualAddHint`), as Done quits without the start; and that Get Started (the start's step 1)
+    /// takes the user there too.
     static var addInStart: String {
-        tr("还差一步：把 AllInOneIME 添加到输入法列表，新的输入法只能由你自己添加。接下来打开的「开始使用」会告诉你在哪里加，加好以后自己往下走。",
-           "One more step: add AllInOneIME to your input sources; only you can add a new one. Get Started, which opens next, shows you where, and goes on by itself once it's added.")
+        tr("""
+           还差一步：把 AllInOneIME 添加到输入法列表，新的输入法只能由你自己添加：
+           系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加
+           也可以点「开始使用」：它会带你去那里，加好以后自己往下走。
+           """,
+           """
+           One more step: add AllInOneIME to your input sources; only you can add a new one:
+           System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add
+           Or click Get Started: it takes you there, and goes on by itself once it's added.
+           """)
     }
 
     static let bundleID = Updater.bundleID
