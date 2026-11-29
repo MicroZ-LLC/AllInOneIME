@@ -216,7 +216,10 @@ final class DraftKeeper {
     private func watchField(of controller: AllInOneIMEInputController) {
         guard let element = typing?.element, typing?.by.value === controller else { return }
         watching += 1
-        askAgain(Watch(token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element))
+        // The app in front now is the draft's (not the process its element tells: a page's may be a helper's, a launcher's
+        // panel is none in front).
+        askAgain(Watch(token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element,
+                       front: readers.frontmostProcess()))
     }
 
     /// The live draft `watchField` watches: which poll, whose, in which activation, the element it was started in.
@@ -225,6 +228,8 @@ final class DraftKeeper {
         let by: WeakBox<AllInOneIMEInputController>
         let session: Int
         let element: FieldIdentity
+        /// The app in front when it started (nil: not told): another one in front later is not the draft's.
+        let front: pid_t?
     }
 
     /// The controller whose draft `watch` is about while it is still live there (not kept, no other one watched).
@@ -236,13 +241,13 @@ final class DraftKeeper {
 
     /// One poll of `watchField`'s: a moment later, the element with the focus asked off the main thread (one read at a
     /// time: a slow app's answer is waited for before the next is asked), compared on it. While another app is in front
-    /// (the draft's app told), nothing is asked: what Accessibility would tell is that app's, and it is asked again a
+    /// (not the one in front when the draft started), nothing is asked: what Accessibility would tell is that app's, and it is asked again a
     /// poll later.
     private func askAgain(_ watch: Watch) {
         DispatchQueue.main.asyncAfter(deadline: .now() + poll) {
             MainActor.assumeIsolated {
                 guard self.live(watch) != nil else { return }
-                if let own = watch.element.process, self.readers.frontmostProcess() != own { return self.askAgain(watch) }
+                if let own = watch.front, self.readers.frontmostProcess() != own { return self.askAgain(watch) }
                 let read = self.readers.identity
                 DispatchQueue.global(qos: .userInitiated).async {
                     let now = read()
