@@ -57,7 +57,7 @@ enum Review076SecondPassChild {
         }
         let mainFile = scratch.appendingPathComponent("main.swift")
         try (String(main[..<cut.upperBound]) + String(Review076P2Harness.swift[..<last.lowerBound]) + Review076ThirdPassChild.ways
-             + AboutOffMainReviewChild.ways + KeySyncOffChild.ways + ways)
+             + AboutOffMainReviewChild.ways + StartTryFieldReviewChild.ways + KeySyncOffChild.ways + ways)
             .write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.sorted { $0.path < $1.path }
@@ -330,8 +330,9 @@ enum Review076SecondPassChild {
             case "assistant-keys": assistantKeys()
             default:
                 // The third pass's ways (Review076ThirdPassChild.swift), the About review's (AboutOffMainReviewChild.swift),
-                // then key sync turned off during a round (KeySyncOffChild.swift).
-                guard third(way) || aboutReview(way) || keySyncOff(way) else {
+                // the start's step 3 (StartTryFieldReviewChild.swift), then key sync turned off during a round
+                // (KeySyncOffChild.swift).
+                guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) else {
                     print("FAIL unknown way \(way)")
                     exit(2)
                 }

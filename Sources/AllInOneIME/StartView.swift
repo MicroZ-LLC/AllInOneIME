@@ -154,6 +154,11 @@ struct StartView: View {
                     Button(trigger + example) { type(example) }
                 }
             }
+            if !model.keysAllowed {
+                Text(tr("没有「辅助功能」权限，AllInOneIME 没法替你在这里打字：例子只会填进框里，不会列出能做的事。可以自己打 \(trigger) 和想说的话，或者在 系统设置 → 隐私与安全性 → 辅助功能 里允许 AllInOneIME。",
+                        "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type \(trigger) and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility."))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 0)
             HStack {
                 Spacer()
@@ -164,6 +169,8 @@ struct StartView: View {
         .onAppear {
             DispatchQueue.main.async { type(nil) }
         }
+        // The window became key with the field still to have its magic key (the step came up behind Settings).
+        .onChange(of: model.triggerAsks) { type(nil) }
     }
 
     /// The magic key, then the example if any, typed into step 3's field as real key events, posted to the session as
@@ -174,31 +181,63 @@ struct StartView: View {
     /// emptying the field alone leaves the input method's draft open, and the example would go onto it. The field is
     /// emptied once what the Escapes put in has come back (`StartFieldSettle`), right before the rest is typed.
     /// Each call is a new ask (`StartWindow.askKeys`): an older one's tries and wait still to come do nothing.
+    /// The magic key alone goes in once (`StartModel.tryInput`): asked for again after the field has had it (the window
+    /// becoming key again), nothing is done, so that an example's keys still to come aren't dropped. Without
+    /// Accessibility (`AXIsProcessTrusted`) nothing is posted, as macOS drops the keys, and the field isn't emptied for
+    /// them: the text is put in it (`put`).
     private func type(_ example: String?, attempt: Int = 0, asked: Int? = nil) {
+        if example == nil, model.triggerTyped { return }
         let asked = asked ?? StartWindow.askKeys()
         let field = StartModel.tryField(trigger: trigger, example: example)
         let strokes = StartModel.strokes(for: field.typed, cancelFirst: StartModel.shouldCancelFirst(example: example))
         fieldFocused = true
         DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0 : 0.1)) {
             guard asked == StartWindow.keysAsked else { return }  // a newer ask, or the window closed
-            // The window may not be key yet as the step comes up: asked again for up to two seconds.
-            guard StartWindow.isKey, let editor = NSApp.keyWindow?.firstResponder as? NSTextView else {
-                if attempt < 20 { type(example, attempt: attempt + 1, asked: asked) }
-                return
+            let editor = StartWindow.isKey ? NSApp.keyWindow?.firstResponder as? NSTextView : nil
+            switch StartModel.tryInput(example: example, step: model.step, windowIsKey: editor != nil,
+                                       typed: model.triggerTyped, trusted: AXIsProcessTrusted()) {
+            case .text?:
+                model.triggerWasTyped()
+                put(field.typed, in: editor)
+            case .keys?:
+                guard let editor else { return }
+                model.triggerWasTyped()
+                typeKeys(strokes, into: editor, preset: field.preset, asked: asked)
+            case nil:
+                // The window may not be key yet as the step comes up: asked again for up to two seconds, then as it
+                // becomes key (`StartModel.windowBecameKey`).
+                if editor == nil, attempt < 20 { type(example, attempt: attempt + 1, asked: asked) }
             }
-            let cancel = Array(strokes.prefix { $0 == .escape })
-            let keys = Array(strokes.dropFirst(cancel.count))
-            guard !cancel.isEmpty else {
-                empty(editor, preset: field.preset, then: keys)
-                return
-            }
-            StartFieldSettle.watch(editor, draftOpen: Self.draftOpen) {
-                // The focus may have left the field (or the window gone) while the Escapes were handled.
-                guard asked == StartWindow.keysAsked, StartWindow.isKey, NSApp.keyWindow?.firstResponder === editor else { return }
-                empty(editor, preset: field.preset, then: keys)
-            }
-            Self.post(cancel)
         }
+    }
+
+    /// `strokes` posted into the field `editor` has: an example's Escapes first, then, once they are handled, the field
+    /// emptied and the rest typed (above).
+    private func typeKeys(_ strokes: [StartModel.Stroke], into editor: NSTextView, preset: String, asked: Int) {
+        let cancel = Array(strokes.prefix { $0 == .escape })
+        let keys = Array(strokes.dropFirst(cancel.count))
+        guard !cancel.isEmpty else {
+            empty(editor, preset: preset, then: keys)
+            return
+        }
+        StartFieldSettle.watch(editor, draftOpen: Self.draftOpen) {
+            // The focus may have left the field (or the window gone) while the Escapes were handled.
+            guard asked == StartWindow.keysAsked, StartWindow.isKey, NSApp.keyWindow?.firstResponder === editor else { return }
+            empty(editor, preset: preset, then: keys)
+        }
+        Self.post(cancel)
+    }
+
+    /// Without Accessibility: `text` put into the field itself, the caret after it, in place of what it had. With the
+    /// field focused (`editor`), what the input method has open there (a draft typed by hand, its panel) ends first, as an
+    /// example's Escapes end it otherwise: the field never shows a draft, and the next key would go on with it.
+    private func put(_ text: String, in editor: NSTextView?) {
+        if editor != nil, Self.draftOpen() { AllInOneIMEInputController.activeController?.cancelComposition() }
+        self.text = text
+        guard let editor else { return }
+        editor.inputContext?.discardMarkedText()
+        editor.string = text
+        editor.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
     }
 
     /// Whether the input method (this process's) has what an Escape ends open: a draft, a panel, a result being typed
