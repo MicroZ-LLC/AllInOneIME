@@ -63,6 +63,19 @@ public enum SessionText {
         #endif
     }
 
+    // MARK: - The selection a command is written on
+
+    /// Whether the field's selection, as it reports it now (`now`), is still the one a command was started on
+    /// (`reported`): the same range, or a caret right after it. In an app whose page would act on the command trigger
+    /// itself (WeChat), the Mac shell marks the selected text in its place during the key and commits it as it was: the
+    /// text stays, and the field's selection collapses to a caret at its end, a change the user didn't make. Any other
+    /// range (a click elsewhere, a caret at its start, another selection) is one: the command is given up.
+    public static func selectionUnchanged(_ now: Range<Int>?, reported: Range<Int>?) -> Bool {
+        guard now != reported else { return true }
+        guard let reported, !reported.isEmpty else { return false }
+        return now == reported.upperBound..<reported.upperBound
+    }
+
     // MARK: - Inserting after a selection
 
     /// What of `text` goes in after `selection` and where (at the selection's end, in UTF-16), when `text` starts with

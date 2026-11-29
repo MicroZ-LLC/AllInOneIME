@@ -3,20 +3,39 @@ import AllInOneIMEMac
 import InputMethodKit
 
 extension AllInOneIMEInputController {
-    /// Whether what a key that composes puts in goes in as marked text during it (`marksRow`, a page's app); never for a
-    /// command written on the selection, which nothing may be marked over (`Composer.draftInPanel`).
+    /// Whether what a key that composes puts in goes in as marked text during it (`marksRow`, a page's app). For a command
+    /// written on the selection (`Composer.draftInPanel`) nothing may be marked at the caret (it would take the
+    /// selection's place): only the selected text itself, in its own place (`selectionKeyMark`), where the text input
+    /// protocol told it; nothing while it is still being read after the key (`selectionPending`), nor for one it didn't.
     @MainActor
     func composingKeyMarks(in target: IMKTextInput?) -> Bool {
-        !composer.draftInPanel && marksRow(in: target)
+        guard composer.draftInPanel else { return marksRow(in: target) }
+        return selectionKeyMark != nil && marksRow(in: target)
+    }
+
+    /// The selection a command is written on, as a key that composes marks it (`markKeyAddingNothing`): its text and its
+    /// range in the field. Nil while it is read after the key (`selectionPending`), where the field told no range, or where
+    /// the text read isn't all of the range (committed, it would take the rest out).
+    @MainActor
+    var selectionKeyMark: (text: String, range: NSRange)? {
+        guard !composer.selectionPending, let selection = composer.selection, let range = selection.range,
+              (selection.text as NSString).length == range.count else { return nil }
+        return (selection.text, NSRange(location: range.lowerBound, length: range.count))
     }
 
     /// A key the input method took that put nothing in, in an app built on Chromium or Electron (`marksRow`): kept from
     /// the page. A key that composes (`composes`): a space marked at the caret and taken out once the key is done, the
     /// field's own text never marked again (a page that emptied the field still tells the text it had: #115, the real
     /// Brave put it back). A row that adds nothing: what is before the caret, marked in its place (`markBeforeCaret`).
+    /// The key that starts a command on the selection (the command trigger), or one written on it (`selectionKeyMark`):
+    /// the selected text marked in its own place and committed as it was, so nothing is lost and the page doesn't act on
+    /// the key (WeChat typed "~" over the selection); the field's selection is a caret after it then, which the session
+    /// counts as unchanged (`SessionText.selectionUnchanged`).
     @MainActor
     func markKeyAddingNothing(in target: IMKTextInput, composes: Bool) {
-        if composes {
+        if composes, composer.draftInPanel, let mark = selectionKeyMark {
+            markRow(mark.text, replacing: mark.range, in: target, for: "a key that composes, on the selection a command is written on")
+        } else if composes {
             markRow(" ", replacing: nil, in: target, for: "a key that composes", takenOut: true)
         } else {
             markBeforeCaret(in: target, for: "a row put in by a key, adding nothing")
