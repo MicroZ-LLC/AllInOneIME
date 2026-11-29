@@ -27,26 +27,40 @@ extension AllInOneIMEInputController {
     }
 
     /// What a key that composes, of a command written on the selection (`Composer.draftInPanel` before the key or after
-    /// it: `draftInPanelBeforeKey`), marks during it in `target`. The key that starts the draft, in an app that tells no
-    /// field (`FieldInfo.tellsNoField`: WeChat, whose field types a key the input method took over the selection when
-    /// nothing is marked, "~" in place of "hello"): the selected text itself, in its own place (`selectionKeyMark`), only
-    /// while the field still has just that text selected there; committed as it was, it stays, the field's selection a
-    /// caret right after it, which the session counts as unchanged (`SessionText.selectionUnchanged`). Any other key
-    /// (one written in the panel there, or one that ends the draft, Esc, in any app): a space at the caret, taken out once
-    /// the key is done, never the selected text again (the field may have changed since). Nil, nothing marked, where the
-    /// first key's selection isn't there as read, or where the field has a selection the space would take the place of
-    /// (marked text replaces the selection: Esc on a command on it took the selected text out): a key that reaches the
-    /// field rather than text lost. Anywhere but WeChat no text is marked in its place (a page's would lose its formatting: Slack, Google
-    /// Docs, Notion).
+    /// it: `draftInPanelBeforeKey`), marks during it in `target`. In an app that tells no field (`FieldInfo.tellsNoField`:
+    /// WeChat, whose field types a key the input method took when nothing is marked during it: "~" in place of "hello",
+    /// or "~" in an empty message box before the draft's own), the key that starts the draft on a selection read with it
+    /// marks the selected text itself, in its own place (`selectionKeyMark`), while the field still has just that text
+    /// selected there; committed as it was, it stays, the field's selection a caret right after it, which the session
+    /// counts as unchanged (`SessionText.selectionUnchanged`). Any other key there (the trigger while the selection is
+    /// read after it, `selectionPending`; one written in the panel; one that ends the draft, Esc), and the first where
+    /// the field no longer selects what was read, marks a space at the caret, taken out once the key is done, never the
+    /// selected text again (the field may have changed since), where the field has nothing selected (`selectsNothing`:
+    /// WeChat's empty message box tells no range). Nil, nothing marked, where it has a selection the space would take
+    /// the place of (marked text replaces the selection: Esc on a command on it took the selected text out), one that
+    /// isn't as read or that Accessibility may still read: a key that reaches the field rather than text lost. Anywhere
+    /// else no text is marked in its place (a page's would lose its formatting: Slack, Google Docs, Notion): a space at
+    /// a caret, else nothing.
     @MainActor
     func draftKeyMark(in target: IMKTextInput) -> ChromiumApps.KeyMark? {
         let selected = target.selectedRange()
-        guard !draftInPanelBeforeKey, composer.draftInPanel, FieldInfo(app: target.bundleIdentifier()).tellsNoField else {
-            return selected.length == 0 ? .space : nil
+        guard FieldInfo(app: target.bundleIdentifier()).tellsNoField else { return selected.length == 0 ? .space : nil }
+        if !draftInPanelBeforeKey, composer.draftInPanel, let mark = selectionKeyMark, selected == mark.range,
+           target.attributedSubstring(from: mark.range)?.string == mark.text {
+            return .selection(mark.range, mark.text)
         }
-        guard let mark = selectionKeyMark, selected == mark.range,
-              target.attributedSubstring(from: mark.range)?.string == mark.text else { return nil }
-        return .selection(mark.range, mark.text)
+        return Self.selectsNothing(selected, in: target) ? .space : nil
+    }
+
+    /// Whether `selected`, the range `target` tells selected, has nothing in it a key's mark would take the place of: no
+    /// range told (WeChat's empty message box: `NSNotFound`), a caret, or nothing but blanks (no selection, wherever one
+    /// is read: `Composer.Selection.isNone`; a command typed over it takes its place all the same).
+    @MainActor
+    static func selectsNothing(_ selected: NSRange, in target: IMKTextInput) -> Bool {
+        guard selected.location != NSNotFound, selected.length != NSNotFound, selected.length > 0 else { return true }
+        guard selected.length <= FieldReading.maxSelection,
+              let text = target.attributedSubstring(from: selected)?.string else { return false }
+        return Composer.Selection.isNone(text)
     }
 
     /// A key the input method took that put nothing in, in an app built on Chromium or Electron (`marksRow`): kept from
