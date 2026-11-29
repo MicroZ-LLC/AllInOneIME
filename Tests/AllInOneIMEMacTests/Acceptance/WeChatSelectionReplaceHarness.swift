@@ -10,6 +10,8 @@ unsigned char AXIsProcessTrusted(void) { return 0; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 0; }
 unsigned char IsSecureEventInputEnabled(void) { return 0; }
 void CGEventPost(uint32_t tap, void *event) {}
+void CGEventPostToPid(int pid, void *event) {}
+void CGEventPostToPSN(void *psn, void *event) {}
 void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t mask, void *callback, void *info) { return 0; }
 """#
 
@@ -20,14 +22,17 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 signal(SIGTERM, SIG_DFL)
 Platform.current.secrets = .inMemory()
 
-/// The on-device model's stand-in: "hello wrold" improved, three versions, at once.
+/// The on-device model's stand-in: the selection improved, three versions, at once, tagged as English and as Chinese
+/// (the output language of `hello wrold` and of `你好 😀`; the other's lines are ignored).
 struct ReplaceModel: AppleModelBackend {
     var availability: AppleModelAvailability { .available }
     var contextSize: Int { 4096 }
     var supportedLanguages: Set<String> { ["en", "zh"] }
     func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
         AsyncThrowingStream { continuation in
-            continuation.yield(AppleModelSnapshot(text: "EN: Hello, world.\nEN: Hello, world!\nEN: Hello there, world."))
+            let versions = ["Hello, world.", "Hello, world!", "Hello there, world."]
+            let text = (versions.map { "EN: \($0)" } + versions.map { "ZH: \($0)" }).joined(separator: "\n")
+            continuation.yield(AppleModelSnapshot(text: text))
             continuation.finish()
         }
     }
@@ -35,20 +40,23 @@ struct ReplaceModel: AppleModelBackend {
 Platform.current.onDeviceModel = ReplaceModel()
 
 /// A text field at the IMK level, its marked text part of its text (as NSTextView holds it). WeChat 4.2's message box
-/// (`honoursInsertRange` false), as seen on screen: it tells its selection (none when empty) and the text in a range,
-/// honours `setMarkedText`'s replacement range, and ignores `insertText`'s: the text goes in place of the marked text,
-/// else of what is selected (at the caret). TextEdit's NSTextView honours both. Every mark and insert is kept in `calls`.
+/// (`honoursRanges` false), as seen on screen (PR #213's fix left `hello wroldHello, world.` there): it tells its
+/// selection (none when empty) and the text in a range, and honours a replacement range, `insertText`'s and
+/// `setMarkedText`'s alike, only where it is what the field has selected now; any other range is ignored, and the text
+/// goes in place of the marked text, else of what is selected (at the caret, with nothing selected). Shift+← moves the
+/// selection's start back a character (a grapheme cluster), its end staying (`selectCharactersBefore`). TextEdit's
+/// NSTextView honours every range. Every mark and insert is kept in `calls`, with what was selected then.
 final class ReplaceField: NSObject, IMKTextInput {
     let app: String
-    let honoursInsertRange: Bool
+    let honoursRanges: Bool
     var text = ""
     var selection = NSRange(location: 0, length: 0)
     var marked: NSRange?
     private(set) var calls: [String] = []
 
-    init(app: String, honoursInsertRange: Bool) {
+    init(app: String, honoursRanges: Bool) {
         self.app = app
-        self.honoursInsertRange = honoursInsertRange
+        self.honoursRanges = honoursRanges
         super.init()
     }
 
@@ -63,10 +71,20 @@ final class ReplaceField: NSObject, IMKTextInput {
         range.location != NSNotFound && range.length != NSNotFound && NSMaxRange(range) <= (text as NSString).length
     }
 
+    /// Where text given for `range` goes: there where the field honours it (WeChat: only what is selected now), else in
+    /// place of the marked text, else of the selection.
+    private func place(for range: NSRange) -> NSRange {
+        fits(range) && (honoursRanges || range == selection) ? range : marked ?? selection
+    }
+
+    private func record(_ what: String, _ string: String, _ range: NSRange) {
+        calls.append("\(what) \(string)@\(Self.shown(range)) [selected \(Self.shown(selection))]")
+    }
+
     func insertText(_ string: Any!, replacementRange: NSRange) {
         let s = Self.plain(string)
-        calls.append("insert \(s)@\(Self.shown(replacementRange))")
-        let range = honoursInsertRange && fits(replacementRange) ? replacementRange : marked ?? selection
+        record("insert", s, replacementRange)
+        let range = place(for: replacementRange)
         text = (text as NSString).replacingCharacters(in: range, with: s)
         marked = nil
         selection = NSRange(location: range.location + (s as NSString).length, length: 0)
@@ -74,23 +92,32 @@ final class ReplaceField: NSObject, IMKTextInput {
 
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
         let s = Self.plain(string)
-        calls.append("mark \(s)@\(Self.shown(replacementRange))")
-        let range = fits(replacementRange) ? replacementRange : marked ?? selection
+        record("mark", s, replacementRange)
+        let range = place(for: replacementRange)
         text = (text as NSString).replacingCharacters(in: range, with: s)
         let length = (s as NSString).length
         marked = length == 0 ? nil : NSRange(location: range.location, length: length)
         selection = NSRange(location: range.location + min(max(selectionRange.location, 0), length), length: 0)
     }
 
+    /// Shift+← `count` times: the selection's start back that many characters (grapheme clusters, as the field moves
+    /// by them), its end where it was.
+    func selectCharactersBefore(_ count: Int) {
+        let end = NSMaxRange(selection)
+        let before = (text as NSString).substring(to: selection.location)
+        let start = before.dropLast(max(count, 0)).utf16.count
+        selection = NSRange(location: start, length: end - start)
+    }
+
     func selectedRange() -> NSRange {
-        if !honoursInsertRange, text.isEmpty { return NSRange(location: NSNotFound, length: NSNotFound) }
+        if !honoursRanges, text.isEmpty { return NSRange(location: NSNotFound, length: NSNotFound) }
         return selection
     }
     func markedRange() -> NSRange { marked ?? NSRange(location: NSNotFound, length: 0) }
     func attributedSubstring(from range: NSRange) -> NSAttributedString! {
         fits(range) ? NSAttributedString(string: (text as NSString).substring(with: range)) : nil
     }
-    func length() -> Int { honoursInsertRange ? (text as NSString).length : 0 }
+    func length() -> Int { honoursRanges ? (text as NSString).length : 0 }
     func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
                         inMarkedRange: UnsafeMutablePointer<ObjCBool>!) -> Int { NSNotFound }
     func attributes(forCharacterIndex index: Int, lineHeightRectangle lineRect: UnsafeMutablePointer<NSRect>!) -> [AnyHashable: Any]! {
@@ -111,12 +138,27 @@ final class ReplaceField: NSObject, IMKTextInput {
     }
 }
 
+/// Lets the child compile against a controller without `selectBackwards` (the change this suite asks for): the
+/// controller's own property wins where it has one; this one keeps nothing (what is set is never called) and says so.
+@MainActor protocol SelectBackwardsMissing: AnyObject {}
+extension SelectBackwardsMissing {
+    var selectBackwards: (Int) -> Void {
+        get { { _ in } }
+        set { WeChatReplace.say("selectBackwardsProperty", "missing") }
+    }
+}
+extension AllInOneIMEInputController: SelectBackwardsMissing {}
+
 @MainActor
 enum WeChatReplace {
     static let weChat = "com.tencent.xinWeChat", textEdit = "com.apple.TextEdit"
     static let selected = "hello wrold", result = "Hello, world."
     static var controller: AllInOneIMEInputController!
     static var field: ReplaceField!
+    /// What the controller asked of `selectBackwards`, and whether the field follows the Shift+← keys it stands for
+    /// (`false`: a field that never moves its selection).
+    static var backwards: [Int] = []
+    static var fieldFollowsKeys = true
 
     static func say(_ key: String, _ value: Any) {
         print("KV\t\(key)\t" + Data("\(value)".utf8).base64EncodedString())
@@ -148,7 +190,8 @@ enum WeChatReplace {
     static func type(_ letters: String) { for ch in letters { press(String(ch), SelfTest.keyCodes[ch] ?? 0) } }
 
     /// A controller of English only, the command trigger "~", the on-device model's stand-in; nothing of the user's.
-    static func make(app: String) {
+    /// The field holds `text` with `selection` selected.
+    static func make(app: String, text: String = selected, selection: NSRange? = nil) {
         NSApplication.shared.setActivationPolicy(.accessory)
         KeyGuard.shared.disabled = true
         ClipboardHistoryShared.isolated = true
@@ -158,6 +201,12 @@ enum WeChatReplace {
         LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
         // WeChat's Accessibility tells no field: whether it is a password field is unknown there; TextEdit's isn't one.
         AllInOneIMEInputController.focusedFieldReaders.isSecure = { $0 == WeChatReplace.weChat ? nil : false }
+        // A kept draft's field, as the Mac tells it: no focused element (WeChat), the input source this one's.
+        let keeper = DraftKeeper.shared
+        keeper.readers.identity = { nil }
+        keeper.readers.sourceIsOurs = { true }
+        keeper.readers.distributed = NotificationCenter()
+        keeper.settle = 0.01
         guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else {
             say("FAIL", "no input controller")
             exit(3)
@@ -188,10 +237,20 @@ enum WeChatReplace {
         (controller.passPasteKey, controller.passCommandV, controller.setCapsLock) = ({}, {}, { _ in })
         // WeChat is told as a Chromium app (#193, #197: its frameworks), whatever this Mac has installed.
         controller.chromiumApp = { $0 == WeChatReplace.weChat }
+        // Shift+← `count` times, as posted to the system: WeChat moves its selection as each key comes, a little later.
+        controller.selectBackwards = { count in
+            WeChatReplace.backwards.append(count)
+            guard WeChatReplace.fieldFollowsKeys else { return }
+            for key in 0..<count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02 + Double(key) * 0.005) {
+                    MainActor.assumeIsolated { WeChatReplace.field.selectCharactersBefore(1) }
+                }
+            }
+        }
         controller.applySettings()
-        field = ReplaceField(app: app, honoursInsertRange: app != weChat)
-        field.text = selected
-        field.selection = NSRange(location: 0, length: (selected as NSString).length)
+        field = ReplaceField(app: app, honoursRanges: app != weChat)
+        field.text = text
+        field.selection = selection ?? NSRange(location: 0, length: (text as NSString).length)
         controller.clientOverride = field
         controller.apply(controller.session.handle(.focus(FieldInfo(app: app))).outputs, client: field)
         pump(0.3)
@@ -208,8 +267,10 @@ enum WeChatReplace {
         type("improve")
     }
 
-    /// ⏎ ⏎ (the command, then run on the selection), the stand-in's versions, the one reading `result` highlighted, ⏎.
-    static func pick(changingTheField: Bool) {
+    /// ⏎ ⏎ (the command, then run on the selection), the stand-in's versions, the one reading `result` highlighted, ⏎;
+    /// `before` changes the field first. What the field got for it (until the result is in and nothing marked, or 1.5 s:
+    /// the controller may wait for the field's selection), and what it holds then.
+    static func pick(before change: (() -> Void)? = nil) {
         press("\r", VirtualKey.returnKey)
         if !controller.composer.isLevelTwo { press("\r", VirtualKey.returnKey) }
         say("choosing", pump(5) { controller.composer.phase == .choosing })
@@ -221,25 +282,41 @@ enum WeChatReplace {
         }
         let choices = controller.composer.choices, at = controller.composer.highlighted
         say("picked", choices.indices.contains(at) ? choices[at].text : "")
-        if changingTheField {
-            // The field no longer holds the selection's text at its range (the caret still after it).
-            (field.text, field.selection, field.marked) = ("HELLO WROLD", NSRange(location: 11, length: 0), nil)
-        }
+        change?()
         let before = field.calls.count
         press("\r", VirtualKey.returnKey)
-        pump(0.3)
+        pump(1.5) { field.marked == nil && field.calls[before...].contains { $0.hasPrefix("insert \(result)@") } }
+        pump(0.1)
         say("pickCalls", field.calls[before...].joined(separator: " | "))
+        say("selectBackwards", backwards.map(String.init).joined(separator: ","))
         say("document", field.text)
         say("marked", field.markedText)
     }
 
+    /// The focus lost and back in the same field (a notification took it) while `~improve` is written on the selection:
+    /// the draft kept and shown again (`leaveFocus`, `takeFocus`; WeChat's field told as no element), in a new field
+    /// session.
+    static func leaveAndComeBack() {
+        // What `draftStarted` asks on screen, which the self-test's fields (`clientOverride`) never are.
+        DraftKeeper.shared.typedIn(by: controller)
+        pump(0.2)
+        let session = controller.fieldSession
+        controller.deactivateServer(field)
+        say("keptOnLeave", controller.session.keepsDraft)
+        controller.activateServer(field)
+        pump(0.3)
+        say("restored", !controller.session.keepsDraft && controller.composer.isComposing && controller.composer.draftInPanel)
+        say("newFieldSession", controller.fieldSession != session)
+        say("afterReturn", "\(field.text)|\(ReplaceField.shown(field.selection))")
+    }
+
     static func main() {
         let way = arguments.first ?? ""
-        make(app: way == "textedit" ? textEdit : weChat)
         switch way {
         case "wechat":
+            make(app: weChat)
             command()
-            pick(changingTheField: false)
+            pick()
             // The field read back as a replace not taken is (`replacementChecks`: 0.3 and 1 s).
             pump(1.6)
             say("selectionOff", LearnedShared.store.selectionOff(in: weChat))
@@ -247,21 +324,46 @@ enum WeChatReplace {
             trigger()
             say("againRead", controller.composer.selection?.text ?? "")
             say("againInPanel", controller.composer.draftInPanel)
+        case "wechat-kept":
+            make(app: weChat)
+            command()
+            leaveAndComeBack()
+            pick()
+        case "wechat-multibyte":
+            // "你好 😀" after "Hi ": 4 characters, 5 UTF-16 units.
+            make(app: weChat, text: "Hi 你好 😀", selection: NSRange(location: 3, length: 5))
+            command()
+            pick()
         case "wechat-changed":
+            make(app: weChat)
             command()
-            pick(changingTheField: true)
+            // The field no longer holds the selection's text at its range (the caret still after it).
+            pick { (field.text, field.selection, field.marked) = ("HELLO WROLD", NSRange(location: 11, length: 0), nil) }
+        case "wechat-caret-moved":
+            make(app: weChat)
+            command()
+            // The text still there, the caret no longer right after it.
+            pick { field.selection = NSRange(location: 5, length: 0) }
+        case "wechat-unmoved":
+            make(app: weChat)
+            fieldFollowsKeys = false
+            command()
+            pick()
         case "textedit":
+            make(app: textEdit)
             command()
-            pick(changingTheField: false)
+            pick()
         case "wechat-esc":
+            make(app: weChat)
             command()
             press("\r", VirtualKey.returnKey)
             for _ in 0..<4 where controller.composer.isComposing { press("\u{1B}", VirtualKey.escape) }
-            pump(0.3)
+            pump(0.6)
             say("composing", controller.composer.isComposing)
             say("document", field.text)
             say("marked", field.markedText)
             say("calls", field.calls.joined(separator: " | "))
+            say("selectBackwards", backwards.map(String.init).joined(separator: ","))
         default:
             say("FAIL", "unknown way \(way)")
             exit(2)
