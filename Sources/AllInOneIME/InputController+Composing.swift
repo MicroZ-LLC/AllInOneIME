@@ -91,6 +91,32 @@ extension AllInOneIMEInputController {
         }
     }
 
+    /// A key the rows took that puts nothing in (↓ ↑ → Esc, ⌃V opening clipboard history, a row that adds nothing: it is
+    /// what was typed), in an app built on Chromium or Electron (`marksRow`): what is there marked in its own place and
+    /// committed as it was once the key is done (`markRow`), so the page doesn't act on the key either (the harness: 229,
+    /// its text as it was), as `ChromiumApps.keyMark` tells it. The selection itself (clipboard history opens with nothing
+    /// composed, over a selection to replace: the caret is after it then, `pastedOver`); else the character before the
+    /// caret, the token's last, whole (an emoji's surrogate pair, a letter with its accents); with nothing before the caret
+    /// (an empty field, where clipboard history's panel shows: Slack's ↑ there edits the last message), a space marked at
+    /// the caret and taken out again once the key is done (the harness: 229, nothing acted on, the field as it was). Where
+    /// the field tells no caret or reads nothing back, nothing (said in the log, `what` the key): ⌃V doesn't open the panel
+    /// there (`clipboardPanelFits`).
+    @MainActor @discardableResult
+    func markBeforeCaret(in client: IMKTextInput, for what: String) -> ChromiumApps.KeyMark? {
+        let mark = Self.keyMark(in: client)
+        switch mark {
+        case let .selection(range, text)?:
+            markRow(text, replacing: range, in: client, for: what + " over a selection")
+        case let .character(range, text)?:
+            markRow(text, replacing: range, in: client, for: what)
+        case .space?:
+            markRow(" ", replacing: nil, in: client, for: what + " at the field's start", takenOut: true)
+        case nil:
+            log.notice("\(what, privacy: .public) in a Chromium or Electron app: nothing marked (the field tells no caret, or doesn't read back what is there)")
+        }
+        return mark
+    }
+
     /// How long after a result went in place of the selection its field is read back, and again: a browser tells its text
     /// late, so only what it says both times counts.
     static let replacementChecks: [TimeInterval] = [0.3, 1]
@@ -102,9 +128,10 @@ extension AllInOneIMEInputController {
     /// the field has selected now (PR #213's mark over the range went in at the caret, after the selected text). So while
     /// the field still has that text in that range and the caret right after it (kept across a field session: a kept
     /// draft restored there), it is selected again (`selectBackwards`, once per character), and once the field says so
-    /// (`reselected`) the result goes in place of what is selected. Anywhere else it is inserted with its range as before,
-    /// and where the field doesn't select the text in time too: at the caret, a selection that isn't it collapsed first
-    /// (→), so no other text is taken out.
+    /// (`selection(of:)`) the result goes in place of what is selected; where it doesn't in time, `putInAfterWait`. Where
+    /// the keys can't be posted, or this key (⏎) reaches the app (`keysReach`: WeChat would send the message on it with
+    /// nothing marked during it), PR #213's mark during the key instead: the result after the selected text, nothing
+    /// taken out. Anywhere else it is inserted with its range as before.
     @MainActor
     func replaceRange(_ text: String, range: Range<Int>?, in target: IMKTextInput?) {
         let range = range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound
@@ -116,10 +143,15 @@ extension AllInOneIMEInputController {
             target?.insertText(text, replacementRange: range)
             return
         }
+        guard keysReach(target, duringKey: true) else {
+            markRow(text, replacing: range, in: target, for: "a result in place of the selection (no keys posted: after it)")
+            return
+        }
+        let wait = Self.followWait(marked.text.count)
         selectBackwards(marked.text.count)
         let session = fieldSession
         Task { @MainActor [weak self] in
-            let selected = await Self.reselected(range, in: target)
+            let selected = await Self.selection(of: target, within: wait) { $0 == range }
             guard let self, self.fieldSession == session else {
                 log.notice("a result in place of the selection: not put in (another field had the focus by then)")
                 return
@@ -127,25 +159,57 @@ extension AllInOneIMEInputController {
             if selected == range {
                 target.insertText(text, replacementRange: Self.notFound)  // in place of what is selected: the range
             } else {
-                log.notice("a result in place of the selection: the field didn't select it again; put in at the caret")
-                target.insertText(text, replacementRange: range)
+                await self.putInAfterWait(text, range: range, selected: selected, in: target, session: session, wait: wait)
             }
         }
     }
 
-    /// Until `target` selects `range` (Shift+← posted: the field moves as each key comes) or a moment has passed (half a
-    /// second, looked at every 20 ms on the main run loop): what it selects then. A selection that isn't `range` is
-    /// collapsed to its end (→) and waited for as a caret the same way, so what goes in then takes out nothing.
+    /// A result whose field didn't select `range` again in time (`selected` then). At a caret (or where the field tells
+    /// no selection: WeChat's empty box), inserted with the range as before: at the caret, nothing taken out. Where the
+    /// field selects other text, never put in over it: that is collapsed to its end (→, only while the field's session
+    /// and app are the ones the keys go to: `keysReach`), and the result goes in only once the field tells a caret; else
+    /// it is dropped, said in the log, nothing deleted.
     @MainActor
-    static func reselected(_ range: NSRange, in target: IMKTextInput) async -> NSRange {
-        func selection(until done: (NSRange) -> Bool) async -> NSRange {
-            for _ in 0..<25 where !done(target.selectedRange()) { try? await Task.sleep(nanoseconds: 20_000_000) }
-            return target.selectedRange()
+    private func putInAfterWait(_ text: String, range: NSRange, selected: NSRange, in target: IMKTextInput, session: Int,
+                                wait: TimeInterval) async {
+        if selected.length != 0, selected.length != NSNotFound {
+            guard fieldSession == session, keysReach(target) else {
+                log.notice("a result in place of the selection: not put in (the field selects other text; its app isn't frontmost)")
+                return
+            }
+            TerminalPaste.post(VirtualKey.right)
+            let collapsed = await Self.selection(of: target, within: wait) { $0.length == 0 }
+            guard fieldSession == session, collapsed.length == 0 else {
+                log.notice("a result in place of the selection: not put in (the field still selects other text, or lost the focus)")
+                return
+            }
         }
-        let selected = await selection { $0 == range }
-        guard selected != range, selected.length > 0, selected.length != NSNotFound else { return selected }
-        TerminalPaste.post(VirtualKey.right)
-        return await selection { $0.length == 0 }
+        log.notice("a result in place of the selection: the field didn't select it again; put in at the caret")
+        target.insertText(text, replacementRange: range)
+    }
+
+    /// How long a field is given to follow `count` keys posted to it (Shift+←, one per character: a long selection's
+    /// take longer to come): half a second and 10 ms a key, at most 5 s.
+    static func followWait(_ count: Int) -> TimeInterval { min(0.5 + 0.01 * Double(max(count, 0)), 5) }
+
+    /// What `target` selects once `done` says so of it, or once `wait` has passed (looked at every 20 ms on the main run
+    /// loop: the field moves as each posted key comes).
+    @MainActor
+    static func selection(of target: IMKTextInput, within wait: TimeInterval, until done: (NSRange) -> Bool) async -> NSRange {
+        let deadline = Date().addingTimeInterval(wait)
+        while !done(target.selectedRange()), Date() < deadline { try? await Task.sleep(nanoseconds: 20_000_000) }
+        return target.selectedRange()
+    }
+
+    /// Whether keys posted now reach `target`'s field (`keysReachField` where a test moves its own field): Accessibility
+    /// allowed (`AXIsProcessTrusted`, as the key tap needs: without it posted keys are dropped) and the field's app
+    /// frontmost (a posted key goes to the app frontmost). `duringKey`: the key being answered came from the key tap too
+    /// (`atTap`), so the app never has it; one the app handed over reaches it (WeChat sends the message on ⏎).
+    @MainActor
+    func keysReach(_ target: IMKTextInput, duringKey: Bool = false) -> Bool {
+        if let keysReachField { return keysReachField(target) }
+        return (atTap || !duringKey) && AXIsProcessTrusted()
+            && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == target.bundleIdentifier()
     }
 
     /// What of `text` goes in after `selection` and where (an empty range at its end): `SessionText.afterSelection`.

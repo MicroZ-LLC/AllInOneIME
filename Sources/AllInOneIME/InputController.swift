@@ -371,8 +371,13 @@ final class AllInOneIMEInputController: IMKInputController {
     /// ⌘V to the app, marked as ours (an app's own paste: clipboard history's image, ⌃V again; the self-test counts it).
     var passCommandV: @MainActor () -> Void = { TerminalPaste.postCommandV() }
     /// Shift+← that many times to the app, marked as ours: WeChat's field selects the text a result replaces again
-    /// (`replaceRange`, on the main thread; a test moves its own field's selection instead).
-    var selectBackwards: (Int) -> Void = { n in MainActor.assumeIsolated { TerminalPaste.post(VirtualKey.left, .maskShift, times: n) } }
+    /// (`replaceRange`, on the main thread; a test moves its own field's selection instead, which needs no Accessibility
+    /// and no app frontmost: `keysReachField` says so then).
+    var selectBackwards: (Int) -> Void = { n in MainActor.assumeIsolated { TerminalPaste.post(VirtualKey.left, .maskShift, times: n) } } {
+        didSet { keysReachField = { _ in true } }
+    }
+    /// Whether keys posted now reach a field and the key being answered doesn't (`keysReach`): nil, the Mac's say.
+    var keysReachField: (@MainActor (IMKTextInput) -> Bool)?
     /// A kept image pasted with the app's paste key, the clipboard put back after (`TerminalPaste.pasteImage`; the
     /// self-test records it instead).
     var pasteImage: @MainActor (Data, Bool) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1) }
@@ -972,32 +977,6 @@ final class AllInOneIMEInputController: IMKInputController {
             row.client.insertText(row.text, replacementRange: Self.notFound)
         }
         if let caret = row.caret { moveCaret(back: caret.back, after: caret.after, in: row.client) }
-    }
-
-    /// A key the rows took that puts nothing in (↓ ↑ → Esc, ⌃V opening clipboard history, a row that adds nothing: it is
-    /// what was typed), in an app built on Chromium or Electron (`marksRow`): what is there marked in its own place and
-    /// committed as it was once the key is done (`markRow`), so the page doesn't act on the key either (the harness: 229,
-    /// its text as it was), as `ChromiumApps.keyMark` tells it. The selection itself (clipboard history opens with nothing
-    /// composed, over a selection to replace: the caret is after it then, `pastedOver`); else the character before the
-    /// caret, the token's last, whole (an emoji's surrogate pair, a letter with its accents); with nothing before the caret
-    /// (an empty field, where clipboard history's panel shows: Slack's ↑ there edits the last message), a space marked at
-    /// the caret and taken out again once the key is done (the harness: 229, nothing acted on, the field as it was). Where
-    /// the field tells no caret or reads nothing back, nothing (said in the log, `what` the key): ⌃V doesn't open the panel
-    /// there (`clipboardPanelFits`).
-    @MainActor @discardableResult
-    func markBeforeCaret(in client: IMKTextInput, for what: String) -> ChromiumApps.KeyMark? {
-        let mark = Self.keyMark(in: client)
-        switch mark {
-        case let .selection(range, text)?:
-            markRow(text, replacing: range, in: client, for: what + " over a selection")
-        case let .character(range, text)?:
-            markRow(text, replacing: range, in: client, for: what)
-        case .space?:
-            markRow(" ", replacing: nil, in: client, for: what + " at the field's start", takenOut: true)
-        case nil:
-            log.notice("\(what, privacy: .public) in a Chromium or Electron app: nothing marked (the field tells no caret, or doesn't read back what is there)")
-        }
-        return mark
     }
 
     /// Whether clipboard history's panel may open in `client` (`InputSession.clipboardPanelAllowed`): everywhere but in an
