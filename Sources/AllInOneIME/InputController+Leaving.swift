@@ -74,6 +74,10 @@ extension AllInOneIMEInputController {
     @MainActor
     func fieldChanged() {
         log.notice("another field has the focus while composing: what is being typed is dropped")
-        leaveField(.pointerDown, client: nil, insertingRest: false)
+        // Not `leaveField(.pointerDown)`: that commits a note or a draft being typed, and the client is this field's now.
+        cancelPendingReplace("another field has the focus")
+        if stopsInsertingRest != nil, keysWhileStopping.isEmpty { stopsInsertingRest = false }
+        stopTyping(insertingRest: false, waiting: keysWhileStopping.isEmpty)
+        apply(session.handle(.cancel).outputs, client: nil)
     }
 }
