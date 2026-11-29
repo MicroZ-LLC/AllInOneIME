@@ -166,6 +166,12 @@ English | [中文](CHANGELOG.zh-CN.md)
   selected, and `@` took that for selected text: `@3*7` listed what to do with "the selection" instead of `= 21`, and
   Esc after `@tr` put nothing in the field. A selection of nothing but spaces, tabs and line breaks is now no selection,
   in every app; one with anything else in it is worked on as before.
+- After a fresh install whose input source you have to add yourself, the installer's last dialog says where again
+  (System Settings → Keyboard → Text Input → Input Sources → Edit… → + → English → AllInOneIME → Add), so Done no
+  longer leaves you without the steps; Get Started still takes you there. The start guide's last step types the magic
+  key into its field also when the step comes up behind Settings (after Use My Own AI…): once you are back in the
+  guide. Without Accessibility, which typing for you there needs, an example clicked is put into the field instead of
+  leaving it empty, and the step says to type `@` yourself or allow Accessibility.
 
 ## 0.7.5 (2026-11-25)
 
