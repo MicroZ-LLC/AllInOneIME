@@ -280,6 +280,16 @@ public struct FieldInfo: Equatable, Sendable {
     /// after the command is sent as usual. The one check on the Mac and on Windows.
     public var textStaysHere: Bool { terminal || PasswordManagers.contains(app) }
 
+    /// Whether the app tells nothing of its fields to the shell's check for a password field (the Mac: Accessibility tells
+    /// no focused element), while the text input protocol reads the selection fine (`appsTellingNoField`). The answer
+    /// there is always unknown (`InputSession.PasswordField.unknown`), which, with secure input off, counts as none for
+    /// a command's reads of the field (`InputSession.fieldMayNotBeRead`); a field told to be a password field stays one.
+    public var tellsNoField: Bool { app.map { Self.appsTellingNoField.contains($0.lowercased()) } ?? false }
+
+    /// The apps that tell no field (`tellsNoField`), by bundle id in small letters: WeChat 4.2 (`com.tencent.xinWeChat`),
+    /// where "@" and the command trigger would otherwise never take the selection (0.7.6).
+    static let appsTellingNoField: Set<String> = ["com.tencent.xinwechat"]
+
     /// Whether `other` is this field as far as either tells: the same app's, a terminal's or not. Not by `secure`, which
     /// is what is told of a field (a password field), not which one it is.
     func isSameField(as other: FieldInfo) -> Bool { app == other.app && terminal == other.terminal }

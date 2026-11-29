@@ -81,6 +81,9 @@ final class AllInOneIMEInputController: IMKInputController {
     var clientOverride: IMKTextInput?
     /// Set for one `apply`: its outputs answer a key the session took that composes (see `apply`).
     private var keyComposes = false
+    /// Whether a command was written in the panel (`Composer.draftInPanel`) before the key being answered: with it after
+    /// the key, whether the key started one, ended one, or is one of its own (`draftKeyMark`).
+    var draftInPanelBeforeKey = false
     /// Keeps the app a text field became active in, for Settings → Apps' "Add App…" (the self-test keeps none).
     var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) } }
     /// Opens an `@open` result: a web address in the default browser, anything else as a file, or shown in Finder where
@@ -663,6 +666,7 @@ final class AllInOneIMEInputController: IMKInputController {
         // ⌃V's panel only where the keys it takes can be kept from the app.
         if !context.secure, session.isPasteAnywhere(key) { session.clipboardPanelAllowed = clipboardPanelFits(in: target) }
         let composing = composer.isComposing && !session.keepsDraft  // a kept draft goes with the key: what it starts is new
+        draftInPanelBeforeKey = composer.draftInPanel && !session.keepsDraft  // a kept draft goes with the key, as above
         let response = withKeptDraftHeld(typing: true) { session.handle(.key(key, context)) }
         if !composing, composer.isComposing { draftStarted() }  // which field it is, should it lose the focus (#180)
         keyComposes = response.handled && (composing || composer.isComposing)
@@ -992,12 +996,6 @@ final class AllInOneIMEInputController: IMKInputController {
             log.notice("\(what, privacy: .public) in a Chromium or Electron app: nothing marked (the field tells no caret, or doesn't read back what is there)")
         }
         return mark
-    }
-
-    /// What a key would be marked with in `client` (`ChromiumApps.keyMark`), read through IMK.
-    @MainActor
-    static func keyMark(in client: IMKTextInput) -> ChromiumApps.KeyMark? {
-        ChromiumApps.keyMark(caret: client.selectedRange(), read: { client.attributedSubstring(from: $0)?.string })
     }
 
     /// Whether clipboard history's panel may open in `client` (`InputSession.clipboardPanelAllowed`): everywhere but in an
