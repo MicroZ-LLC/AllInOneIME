@@ -101,17 +101,25 @@ enum TerminalPaste {
         return frontmost == app
     }
 
-    /// V with `flags` down and up, marked as ours and remembered (`posted`), so that neither the key tap nor the input
-    /// method as the app hands it over answers it (`passesTap`, `isOurs`).
+    /// V with `flags` down and up (`post`).
     @MainActor
-    private static func postV(_ flags: CGEventFlags) {
+    private static func postV(_ flags: CGEventFlags) { post(0x09, flags, tap: .cghidEventTap) }
+
+    /// `keyCode` with `flags` down and up, `times` times, marked as ours and remembered (`posted`), so that neither the
+    /// key tap nor the input method as the app hands it over answers it (`passesTap`, `isOurs`): a paste's V, and the
+    /// arrows that have WeChat select the text a result replaces again (`AllInOneIMEInputController.selectBackwards`).
+    @MainActor
+    static func post(_ keyCode: CGKeyCode, _ flags: CGEventFlags = [], times: Int = 1,
+                     tap: CGEventTapLocation = .cgSessionEventTap) {
         let source = CGEventSource(stateID: .privateState)
-        posted.posting(keyCode: 0x09, modifiers: UInt64(flags.rawValue), now: ProcessInfo.processInfo.systemUptime)
-        for down in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: 0x09, keyDown: down)  // V
-            event?.flags = flags
-            event?.setIntegerValueField(.eventSourceUserData, value: PostedKeys.marker)
-            event?.post(tap: .cghidEventTap)
+        for _ in 0..<max(times, 0) {
+            posted.posting(keyCode: keyCode, modifiers: UInt64(flags.rawValue), now: ProcessInfo.processInfo.systemUptime)
+            for down in [true, false] {
+                let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down)
+                event?.flags = flags
+                event?.setIntegerValueField(.eventSourceUserData, value: PostedKeys.marker)
+                event?.post(tap: tap)
+            }
         }
     }
 
