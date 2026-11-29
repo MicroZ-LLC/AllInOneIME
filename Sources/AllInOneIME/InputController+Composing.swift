@@ -95,7 +95,7 @@ extension AllInOneIMEInputController {
     /// inserted with its range, which the text input protocol has fields honor. Where the key that started the command
     /// marked the selected text in its own place (`selectionMarked`: an app that tells no field, WeChat), the field's
     /// selection is a caret after it since, and WeChat ignores an insert's range with nothing selected (the result went in
-    /// at the caret, after the selected text) but honours a mark's: while the field still has that text in that range,
+    /// at the caret, after the selected text) but honours a mark's: while the field still has that text in that range (kept across a field session: a kept draft restored there),
     /// the result is marked in its place and committed once the key is done (`markRow`), as the key's own mark was. Where
     /// other text is there now, inserted with its range as before: a mark would take out what isn't the selection.
     @MainActor
@@ -103,7 +103,7 @@ extension AllInOneIMEInputController {
         let range = range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound
         let marked = selectionMarked
         selectionMarked = nil
-        if let target, let marked, marked.fieldSession == fieldSession, marked.range == range,
+        if let target, let marked, marked.range == range,
            target.attributedSubstring(from: range)?.string == marked.text {
             markRow(text, replacing: range, in: target, for: "a result in place of the selection the key marked")
         } else {
