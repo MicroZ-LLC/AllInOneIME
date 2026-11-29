@@ -35,11 +35,13 @@ struct FileOpenVolumeTests {
         }
     }
 
-    @Test(arguments: ["notes.txt", "report.pdf", "letter.docx"])
+    @Test(arguments: ["notes.txt", "report.pdf", "letter.docx", "readme.md", "page.html", "data.json", "picture.png",
+                      "archive.zip", "main.swift", "main.c", "table.csv", "photo.jpg"])
     func aDocumentWithTheBitOpensWhereTheBitMeansNothing(_ name: String) throws {
         try inScratch { folder in
             let document = try file(name, in: folder, mode: 0o755)
-            #expect(FileOpenPolicy.action(for: document, volumeHonoursExecuteBit: { _ in false }) == .open)
+            #expect(FileOpenPolicy.action(for: document, volumeHonoursExecuteBit: { _ in false },
+                                          openingAppID: { _ in "com.apple.TextEdit" }) == .open)
             #expect(FileOpenPolicy.action(for: document, volumeHonoursExecuteBit: { _ in true }) == .reveal)
         }
     }
@@ -54,12 +56,54 @@ struct FileOpenVolumeTests {
         }
     }
 
+    /// What opening runs by its type (a shell, Perl, Python or Ruby script, a Java archive) or by the app it opens in (a
+    /// Terminal session file) is shown in Finder too.
+    @Test(arguments: ["run.zsh", "run.bash", "run.pl", "run.py", "run.rb", "run.jar", "session.term"])
+    func aScriptOrAProgramOfAnotherKindIsShownInFinderWhereTheBitMeansNothing(_ name: String) throws {
+        try inScratch { folder in
+            let program = try file(name, in: folder, mode: 0o755)
+            #expect(FileOpenPolicy.action(for: program, volumeHonoursExecuteBit: { _ in false }, openingAppID: { _ in nil }) == .reveal)
+        }
+    }
+
+    /// A script of a type Launch Services doesn't know (`.fish`) is shown in Finder when the app that opens it runs it (a
+    /// terminal, a launcher); with no such app it opens.
+    @Test(arguments: ["net.kovidgoyal.kitty", "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
+                      "com.apple.JavaLauncher", "org.python.PythonLauncher"])
+    func whatATerminalOrALauncherOpensIsShownInFinderWhereTheBitMeansNothing(_ app: String) throws {
+        try inScratch { folder in
+            let script = try file("run.fish", in: folder, mode: 0o755)
+            #expect(FileOpenPolicy.action(for: script, volumeHonoursExecuteBit: { _ in false }, openingAppID: { _ in app }) == .reveal)
+            #expect(FileOpenPolicy.action(for: script, volumeHonoursExecuteBit: { _ in false },
+                                          openingAppID: { _ in "com.apple.TextEdit" }) == .open)
+            #expect(FileOpenPolicy.action(for: script, volumeHonoursExecuteBit: { _ in false }, openingAppID: { _ in nil }) == .open)
+        }
+    }
+
     @Test func theVolumeIsAskedOnlyAboutAFileWithTheBit() throws {
         try inScratch { folder in
             let document = try file("notes.txt", in: folder, mode: 0o644)
             var asked = false
             #expect(FileOpenPolicy.action(for: document, volumeHonoursExecuteBit: { _ in asked = true; return true }) == .open)
             #expect(!asked)
+        }
+    }
+
+    /// Which app opens a file is asked only where the bit means nothing, and only of a file whose type doesn't tell.
+    @Test func theOpeningAppIsAskedOnlyWhereTheBitMeansNothing() throws {
+        try inScratch { folder in
+            let document = try file("notes.txt", in: folder, mode: 0o755)
+            var asked = false
+            #expect(FileOpenPolicy.action(for: document, volumeHonoursExecuteBit: { _ in true },
+                                          openingAppID: { _ in asked = true; return nil }) == .reveal)
+            #expect(!asked, "the bit there is the answer")
+            let script = try file("run.py", in: folder, mode: 0o755)
+            #expect(FileOpenPolicy.action(for: script, volumeHonoursExecuteBit: { _ in false },
+                                          openingAppID: { _ in asked = true; return nil }) == .reveal)
+            #expect(!asked, "its type is the answer")
+            #expect(FileOpenPolicy.action(for: document, volumeHonoursExecuteBit: { _ in false },
+                                          openingAppID: { _ in asked = true; return nil }) == .open)
+            #expect(asked)
         }
     }
 }
