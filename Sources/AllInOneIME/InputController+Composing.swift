@@ -78,7 +78,7 @@ extension AllInOneIMEInputController {
             switch draftKeyMark(in: target) {
             case let .selection(range, text)?:
                 markRow(text, replacing: range, in: target, for: "the key that starts a command on the selection")
-                selectionMarked = (range, text, fieldSession)
+                selectionMarked = (range, text)
             case .space?:
                 markRow(" ", replacing: nil, in: target, for: "a key that composes a command on the selection", takenOut: true)
             default:
@@ -91,24 +91,61 @@ extension AllInOneIMEInputController {
         }
     }
 
+    /// How long after a result went in place of the selection its field is read back, and again: a browser tells its text
+    /// late, so only what it says both times counts.
+    static let replacementChecks: [TimeInterval] = [0.3, 1]
+
     /// A result in place of `range` with no token to check (`SessionOutput.replace`: the selection a command worked on),
     /// inserted with its range, which the text input protocol has fields honor. Where the key that started the command
     /// marked the selected text in its own place (`selectionMarked`: an app that tells no field, WeChat), the field's
-    /// selection is a caret after it since, and WeChat ignores an insert's range with nothing selected (the result went in
-    /// at the caret, after the selected text) but honours a mark's: while the field still has that text in that range (kept across a field session: a kept draft restored there),
-    /// the result is marked in its place and committed once the key is done (`markRow`), as the key's own mark was. Where
-    /// other text is there now, inserted with its range as before: a mark would take out what isn't the selection.
+    /// selection is a caret after it since, and WeChat honours a range, an insert's or a mark's, only where it is what
+    /// the field has selected now (PR #213's mark over the range went in at the caret, after the selected text). So while
+    /// the field still has that text in that range and the caret right after it (kept across a field session: a kept
+    /// draft restored there), it is selected again (`selectBackwards`, once per character), and once the field says so
+    /// (`reselected`) the result goes in place of what is selected. Anywhere else it is inserted with its range as before,
+    /// and where the field doesn't select the text in time too: at the caret, a selection that isn't it collapsed first
+    /// (→), so no other text is taken out.
     @MainActor
     func replaceRange(_ text: String, range: Range<Int>?, in target: IMKTextInput?) {
         let range = range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound
         let marked = selectionMarked
         selectionMarked = nil
-        if let target, let marked, marked.range == range,
-           target.attributedSubstring(from: range)?.string == marked.text {
-            markRow(text, replacing: range, in: target, for: "a result in place of the selection the key marked")
-        } else {
+        guard let target, let marked, marked.range == range,
+              target.selectedRange() == NSRange(location: NSMaxRange(range), length: 0),
+              target.attributedSubstring(from: range)?.string == marked.text else {
             target?.insertText(text, replacementRange: range)
+            return
         }
+        selectBackwards(marked.text.count)
+        let session = fieldSession
+        Task { @MainActor [weak self] in
+            let selected = await Self.reselected(range, in: target)
+            guard let self, self.fieldSession == session else {
+                log.notice("a result in place of the selection: not put in (another field had the focus by then)")
+                return
+            }
+            if selected == range {
+                target.insertText(text, replacementRange: Self.notFound)  // in place of what is selected: the range
+            } else {
+                log.notice("a result in place of the selection: the field didn't select it again; put in at the caret")
+                target.insertText(text, replacementRange: range)
+            }
+        }
+    }
+
+    /// Until `target` selects `range` (Shift+← posted: the field moves as each key comes) or a moment has passed (half a
+    /// second, looked at every 20 ms on the main run loop): what it selects then. A selection that isn't `range` is
+    /// collapsed to its end (→) and waited for as a caret the same way, so what goes in then takes out nothing.
+    @MainActor
+    static func reselected(_ range: NSRange, in target: IMKTextInput) async -> NSRange {
+        func selection(until done: (NSRange) -> Bool) async -> NSRange {
+            for _ in 0..<25 where !done(target.selectedRange()) { try? await Task.sleep(nanoseconds: 20_000_000) }
+            return target.selectedRange()
+        }
+        let selected = await selection { $0 == range }
+        guard selected != range, selected.length > 0, selected.length != NSNotFound else { return selected }
+        TerminalPaste.post(VirtualKey.right)
+        return await selection { $0.length == 0 }
     }
 
     /// What of `text` goes in after `selection` and where (an empty range at its end): `SessionText.afterSelection`.

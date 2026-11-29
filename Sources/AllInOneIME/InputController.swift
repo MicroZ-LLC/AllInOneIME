@@ -163,9 +163,9 @@ final class AllInOneIMEInputController: IMKInputController {
     /// goes in its place, as a paste over a selection does (`takePastedOver`). Only while that panel shows, in that field.
     private var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
     /// The selected text the key that started a command on it marked in its own place, in an app that tells no field
-    /// (`markKeyAddingNothing`: WeChat, whose selection is a caret after it since): what replaces it is marked in its
-    /// place too (`replaceRange`), which takes it.
-    var selectionMarked: (range: NSRange, text: String, fieldSession: Int)?
+    /// (`markKeyAddingNothing`: WeChat, whose selection is a caret after it since): the field selects it again before
+    /// what replaces it goes in (`replaceRange`).
+    var selectionMarked: (range: NSRange, text: String)?
     /// Kept while the session waits for a web page a request takes along (`InputSession.waitsForPage`): the request
     /// starts even if the field is gone by then.
     private var keepAlive: AllInOneIMEInputController?
@@ -370,6 +370,9 @@ final class AllInOneIMEInputController: IMKInputController {
     var passPasteKey: @MainActor () -> Void = { TerminalPaste.postControlV() }
     /// ⌘V to the app, marked as ours (an app's own paste: clipboard history's image, ⌃V again; the self-test counts it).
     var passCommandV: @MainActor () -> Void = { TerminalPaste.postCommandV() }
+    /// Shift+← that many times to the app, marked as ours: WeChat's field selects the text a result replaces again
+    /// (`replaceRange`, on the main thread; a test moves its own field's selection instead).
+    var selectBackwards: (Int) -> Void = { n in MainActor.assumeIsolated { TerminalPaste.post(VirtualKey.left, .maskShift, times: n) } }
     /// A kept image pasted with the app's paste key, the clipboard put back after (`TerminalPaste.pasteImage`; the
     /// self-test records it instead).
     var pasteImage: @MainActor (Data, Bool) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1) }
@@ -454,10 +457,6 @@ final class AllInOneIMEInputController: IMKInputController {
         log.notice("selection replaced (\(selection.range == nil ? "what is selected" : "its range", privacy: .public), \(text.count) characters)")
         rememberIfNotReplaced(text, selection, in: client)
     }
-
-    /// How long after a result went in place of the selection its field is read back, and again: a browser tells its text
-    /// late, so only what it says both times counts.
-    static let replacementChecks: [TimeInterval] = [0.3, 1]
 
     /// Remembers the app (`LearnedShared`) when its field didn't take `text` in place of `selection`, read back at each of
     /// `replacementChecks` (`SessionText.selectionNotReplaced`: the selection's text still where it was, not the result):
