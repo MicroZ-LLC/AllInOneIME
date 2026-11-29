@@ -18,9 +18,11 @@ import Testing
 struct Review076RevFix1KeptDraftAcceptanceTests {
     static let weChat = "wechat", chromium = "chromium", native = "native"
 
-    /// Leave a draft and come back with Accessibility telling nothing (`nil`) both times.
+    /// Leave a draft and come back with Accessibility telling nothing (`nil`) both times. Not ("chromium", "ax") any more:
+    /// since the 0.7.6 Obsidian spec an app built on Chromium or Electron with Accessibility allowed gets it back, as
+    /// WeChat does (ObsidianKeptDraftAcceptanceTests); "chromium" here is Slack, told so only where it is installed.
     @Test(arguments: [
-        ("native", "ax"), ("native", "noax"), ("chromium", "ax"), ("chromium", "noax"), ("wechat", "noax"),
+        ("native", "ax"), ("native", "noax"), ("chromium", "noax"), ("wechat", "noax"),
     ])
     func noElementToldTheDraftGoes(_ app: String, _ ax: String) throws {
         let report = try Review076RevFix1Child.run("nil:\(app):\(ax)")
