@@ -97,10 +97,11 @@ extension InputSession {
 
     /// Whether the field a key or a modifier key is told in is one a kept draft must never show in, as the key tells
     /// it, before the session takes that over from it (`takePasswordField`): secure input on for it or anywhere, a
-    /// password field, or one the shell was asked about and couldn't tell.
+    /// password field, or one the shell was asked about and couldn't tell. Not one it tells after the key
+    /// (`FieldContext.passwordFieldFollows`): nothing is known of that field yet (⌘ let go after ⌘-Tab back).
     private func keptDraftMustGo(_ context: FieldContext) -> Bool {
         context.secure || context.field?.secure == true || nothingLeavesDevice()
-            || context.read.contains(.passwordField) && context.passwordFieldUnknown
+            || context.read.contains(.passwordField) && context.passwordFieldUnknown && !context.passwordFieldFollows
     }
 
     /// Whether `change` is a modifier let go that does nothing on its own: none of those a tap or a hold of which acts

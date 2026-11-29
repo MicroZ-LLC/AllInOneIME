@@ -262,7 +262,7 @@ struct KeptDraftControllerTests {
         static func unidentified(back: String?, moveCaret: Bool = false, secureInput: Bool = false) {
             make()
             element.set(nil)
-            let field = OffMainField()
+            let field = weChatField()
             draft(in: field)
             controller.deactivateServer(field)
             OffMain.say("keptOnLeave", controller.session.keepsDraft)
@@ -283,6 +283,15 @@ struct KeptDraftControllerTests {
             OffMain.say("typed", field.document)
         }
 
+        /// A field of WeChat's, the app that tells no field (`FieldInfo.tellsNoField`), with Accessibility allowed: where
+        /// no element told is its field (elsewhere it is any field: Review076RevFix1KeptDraftAcceptanceTests).
+        static func weChatField() -> OffMainField {
+            DraftKeeper.shared.readers.trusted = { true }
+            let field = OffMainField()
+            field.app = "com.tencent.xinWeChat"
+            return field
+        }
+
         /// A password field (identity secure) when the draft starts: nothing is kept.
         static func secureAtStart() {
             make()
@@ -299,7 +308,7 @@ struct KeptDraftControllerTests {
         static func unidentifiedOther(told: String?, key: Bool) {
             make()
             element.set(nil)
-            let (first, firstField, secondField) = (controller, OffMainField(), OffMainField())
+            let (first, firstField, secondField) = (controller, weChatField(), OffMainField())
             draft(in: firstField)
             first.deactivateServer(firstField)
             OffMain.say("keptOnLeave", first.session.keepsDraft)

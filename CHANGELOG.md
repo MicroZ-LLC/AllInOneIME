@@ -51,6 +51,7 @@ English | [中文](CHANGELOG.zh-CN.md)
 ### Fixed
 
 - A draft kept when the focus is lost (`⌘Tab` and back) now comes back in WeChat too: its Accessibility tells no field, so the draft was dropped as you left; it now stays for the chat box and shows again when you return to it (a key typed in another app, another input source, a locked screen or ten minutes still drop it).
+- A draft kept when the focus is lost (`⌘Tab` and back) no longer shows again in another field where the Mac can't tell which field has the focus (Accessibility not allowed, a web page whose focus isn't on a text field): it is dropped as you come back. In WeChat, which never tells its field, it still comes back, with Accessibility allowed. A `@reply` draft run with a tap of Option (`actionKey` set to `"optionTap"`) is no longer dropped when you let go of `⌘` after `⌘Tab` back to it.
 - In WeChat, `@` (or the magic key you set, such as `~`) with text selected takes the selection, as in other apps,
   and Esc leaves the selected text as it is: WeChat's Accessibility tells no field, so the Mac can never say whether
   it is a password field, and the key listed only the commands and replaced the selected text. The key itself no
@@ -171,6 +172,17 @@ English | [中文](CHANGELOG.zh-CN.md)
   selected, and `@` took that for selected text: `@3*7` listed what to do with "the selection" instead of `= 21`, and
   Esc after `@tr` put nothing in the field. A selection of nothing but spaces, tabs and line breaks is now no selection,
   in every app; one with anything else in it is worked on as before.
+- With Accessibility not allowed, ⏎ that puts a command's result in place of the selected text, or after it (a result
+  that starts with the selected text, such as a reply below it), in WeChat, Slack or another Chromium app no longer
+  reaches the app: WeChat and Slack sent the message (with Type results out on, before the result was typed, the
+  selected text unchanged). The result goes in as before (with Type results out on, typed in place of the selection;
+  in WeChat, after it), and `Esc` still leaves the selected text as it is.
+- An app whose field puts a command's result after the selected text instead of in its place is now learned: the
+  selection isn't used there any more, and Settings → Privacy → Learned… lists it ("Selection not used in …"). Before,
+  no app was learned, and the result went in after the selected text each time. WeChat is never learned.
+- In WeChat, a click in the field, `Esc`, another key or leaving the field while a result waits for WeChat to select
+  the text again gives the result up: nothing is put in or typed out, and the selected text stays. A snippet's
+  `{cursor}` there puts the cursor in its place once the result is in; it stayed at the end.
 - `@open` opens documents on exFAT and FAT drives and on server shares: those volumes show every file as executable,
   and ⏎ only showed a PDF or a text file there in Finder. A program there (a file with no extension, which Terminal
   would run) and a script are still shown in Finder.
