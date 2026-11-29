@@ -25024,8 +25024,56 @@
         }
       }
     },
+    "One more step: add AllInOneIME to your input sources; only you can add a new one:\nSystem Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add\nOr click Get Started: it takes you there, and goes on by itself once it's added." : {
+      "comment" : "还差一步：把 AllInOneIME 添加到输入法列表，新的输入法只能由你自己添加：\n系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加\n也可以点「开始使用」：它会带你去那里，加好以后自己往下走。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch ein Schritt: Füge AllInOneIME zu deinen Eingabequellen hinzu; eine neue kannst nur du hinzufügen:\nSystemeinstellungen → Tastatur → Texteingabe → Eingabequellen → Bearbeiten … → + (unten links) → Englisch → AllInOneIME → Hinzufügen\nOder klicke auf „Los geht’s“: Es führt dich dorthin und geht von selbst weiter, sobald sie hinzugefügt ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta un paso: añade AllInOneIME a tus fuentes de entrada; solo tú puedes añadir una nueva:\nAjustes del Sistema → Teclado → Entrada de texto → Fuentes de entrada → Editar… → + (abajo a la izquierda) → Inglés → AllInOneIME → Añadir\nO haz clic en Empezar: te lleva allí y sigue solo en cuanto esté añadida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste une étape : ajoutez AllInOneIME à vos méthodes de saisie ; vous seul pouvez en ajouter une nouvelle :\nRéglages Système → Clavier → Saisie de texte → Méthodes de saisie → Modifier… → + (en bas à gauche) → Anglais → AllInOneIME → Ajouter\nOu cliquez sur Commencer : il vous y emmène et continue tout seul une fois qu’elle est ajoutée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あと1ステップ：AllInOneIME を入力ソースに追加してください。新しい入力ソースは自分でしか追加できません：\nシステム設定 → キーボード → テキスト入力 → 入力ソース → 編集… → +（左下）→ 英語 → AllInOneIME → 追加\n「はじめる」をクリックしてもかまいません。そこへ案内し、追加すると自動で次に進みます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 단계 남았습니다: AllInOneIME를 입력 소스에 추가하세요. 새 입력 소스는 직접만 추가할 수 있습니다:\n시스템 설정 → 키보드 → 텍스트 입력 → 입력 소스 → 편집… → + (왼쪽 하단) → 영어 → AllInOneIME → 추가\n또는 시작하기를 클릭하세요: 그곳으로 안내하고, 추가하면 저절로 다음으로 넘어갑니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta um passo: adicione o AllInOneIME às suas fontes de entrada; só você pode adicionar uma nova:\nAjustes do Sistema → Teclado → Entrada de Texto → Fontes de Entrada → Editar… → + (canto inferior esquerdo) → Inglês → AllInOneIME → Adicionar\nOu clique em Começar: ele leva você até lá e continua sozinho assim que ela for adicionada."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差一步：把 AllInOneIME 加入輸入方式列表，新的輸入方式只能由你自己加入：\n系統設定 → 鍵盤 → 文字輸入 → 輸入方式 → 編輯⋯ → +（左下角）→ 英文 → AllInOneIME → 加入\n也可以點「開始使用」：它會帶你去那裡，加好以後自己往下走。"
+          }
+        }
+      }
+    },
     "One more step: add AllInOneIME to your input sources; only you can add a new one. Get Started, which opens next, shows you where, and goes on by itself once it's added." : {
       "comment" : "还差一步：把 AllInOneIME 添加到输入法列表，新的输入法只能由你自己添加。接下来打开的「开始使用」会告诉你在哪里加，加好以后自己往下走。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41642,6 +41690,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選了 CLI：@question 用它，別的功能用哪家見上面"
+          }
+        }
+      }
+    },
+    "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type %@ and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility." : {
+      "comment" : "没有「辅助功能」权限，AllInOneIME 没法替你在这里打字：例子只会填进框里，不会列出能做的事。可以自己打 %@ 和想说的话，或者在 系统设置 → 隐私与安全性 → 辅助功能 里允许 AllInOneIME。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Bedienungshilfen kann AllInOneIME hier nicht für dich tippen: Ein Beispiel wird nur ins Feld gesetzt, und es öffnet sich keine Liste. Tippe %@ und deinen Text selbst, oder erlaube AllInOneIME in Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin Accesibilidad, AllInOneIME no puede escribir aquí por ti: un ejemplo solo se pone en el campo y no se abre ninguna lista. Escribe tú %@ y tu texto, o permite AllInOneIME en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans Accessibilité, AllInOneIME ne peut pas taper ici à votre place : un exemple est seulement mis dans le champ, et aucune liste ne s’ouvre. Tapez vous-même %@ et votre texte, ou autorisez AllInOneIME dans Réglages Système → Confidentialité et sécurité → Accessibilité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティが許可されていないため、AllInOneIME はここで代わりに入力できません。例は欄に入るだけで、リストは開きません。%@ と入力したい内容を自分で打つか、システム設定 → プライバシーとセキュリティ → アクセシビリティで AllInOneIME を許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "손쉬운 사용 권한이 없으면 AllInOneIME가 여기서 대신 입력할 수 없습니다: 예시는 입력란에 들어가기만 하고 목록은 열리지 않습니다. %@와 원하는 내용을 직접 입력하거나, 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 AllInOneIME를 허용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem Acessibilidade, o AllInOneIME não consegue digitar aqui por você: um exemplo só é colocado no campo, e nenhuma lista abre. Digite você mesmo %@ e o seu texto, ou permita o AllInOneIME em Ajustes do Sistema → Privacidade e Segurança → Acessibilidade."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有「輔助使用」權限，AllInOneIME 沒辦法替你在這裡打字：範例只會填進欄位裡，不會列出能做的事。可以自己打 %@ 和想說的話，或者在 系統設定 → 隱私權與安全性 → 輔助使用 裡允許 AllInOneIME。"
           }
         }
       }
