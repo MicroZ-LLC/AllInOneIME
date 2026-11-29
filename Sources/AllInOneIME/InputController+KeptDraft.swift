@@ -7,17 +7,18 @@ import InputMethodKit
 // A draft kept for the field that lost the focus without a click (#180, the core's InputSession+KeptDraft.swift), as
 // the Mac tells whether the field taking the focus is that one. A different controller's never is, but it isn't always
 // a field: the app switched to (Calculator, Finder) activates its controller with no text field focused, so the draft
-// stays kept until Accessibility tells a text field other than its own has the focus there, or a key is typed there
-// (#200). The same controller's (a page's fields share one, and so do a window's text fields) only where Accessibility
-// tells the same element, a text field or area, has the focus as when the draft was started, with the caret where it
-// was left; where that can't be told (Accessibility not allowed, the element not a text field: a page whose app doesn't
-// tell its fields), the draft goes, as before #180, rather than show in another field. The one exception is an app
-// that tells no field at all (`FieldInfo.tellsNoField`: WeChat) with Accessibility allowed: no element told there is
-// its field, each time (the review of 0.7.6, fix 1). Never in a password field or while secure input is on. It goes
-// too when another input source is selected, the screen locks or sleeps, and after ten minutes (the owner, 2026-11-26,
-// after the review of PR #188). While a draft is live, the field it was started in is watched the same way
-// (`DraftKeeper.watchField`): another field of the app taking the focus with no click and nothing told (a page's
-// fields share one client) ends it as a click does.
+// stays kept until Accessibility tells another text field of its app has the focus (another app's, as an editor
+// `⌘Tab` went to, says nothing of it), or a key is typed in the app switched to (#200). The same controller's
+// (a page's fields share one, and so do a window's text fields) only where Accessibility tells the same element, a
+// text field or area, has the focus as when the draft was started, with the caret where it was left; where that can't
+// be told (Accessibility not allowed, the element not a text field: a page whose app doesn't tell its fields), the
+// draft goes, as before #180, rather than show in another field. The one exception is an app that tells no field at
+// all (`FieldInfo.tellsNoField`: WeChat) with Accessibility allowed: no element told there is its field, each time (the
+// review of 0.7.6, fix 1). Never in a password field or while secure input is on. It goes too when another input
+// source is selected, the screen locks or sleeps, and after ten minutes (the owner, 2026-11-26, after the review of PR
+// #188). While a draft is live, the field it was started in is watched the same way (`DraftKeeper.watchField`):
+// another field of the app taking the focus with no click and nothing told (a page's fields share one client) ends it
+// as a click does.
 
 extension AllInOneIMEInputController {
     /// `deactivateServer`: the field lost the focus without a click (a click came first, as `pointerDown`). What was
@@ -43,10 +44,10 @@ extension AllInOneIMEInputController {
 
     /// `activateServer`: the session is told the field took the focus. A draft kept for a field (`leaveFocus`) comes
     /// back in that field only. Another controller activated leaves it kept, hidden, unless Accessibility tells a text
-    /// field other than its own has the focus there (`DraftKeeper.watchFocus`), or a key is typed there
-    /// (`withKeptDraftHeld`): an app switched to may have none (#200). This one's holds it
-    /// (`InputSession.holdKeptDraft`) until Accessibility told which element has the focus (`DraftKeeper.verify`, off
-    /// the main thread), and never with the caret elsewhere or while secure input is on.
+    /// field of the draft's app other than its own has the focus (`DraftKeeper.watchFocus`; another app's field says
+    /// nothing of it), or a key is typed there (`withKeptDraftHeld`): an app switched to may have none (#200). This
+    /// one's holds it (`InputSession.holdKeptDraft`) until Accessibility told which element has the focus
+    /// (`DraftKeeper.verify`, off the main thread), and never with the caret elsewhere or while secure input is on.
     @MainActor
     func takeFocus(_ field: FieldInfo, client: IMKTextInput?) {
         let keeper = DraftKeeper.shared
@@ -134,12 +135,13 @@ struct FieldIdentity: Equatable, @unchecked Sendable {
 
 /// What keeping a draft asks of this Mac, or of a test: the element with the focus (off the main thread: it may wait on
 /// an app), whether the input source selected is this input method's, whether Accessibility is allowed (without it no
-/// element is told, in any app), and where the system tells every process of the screen locked and of another input
-/// source selected.
+/// element is told, in any app), the process of the app in front, and where the system tells every process of the
+/// screen locked and of another input source selected.
 struct DraftKeeperReaders {
     var identity: @Sendable () -> FieldIdentity? = { FocusedField.identity() }
     var sourceIsOurs: @MainActor () -> Bool = { InputSourceRegistrar.currentSourceID() == InputSourceRegistrar.sourceID }
     var trusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
+    var frontmostProcess: @Sendable () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     var distributed: NotificationCenter = DistributedNotificationCenter.default()
 }
 
@@ -209,12 +211,15 @@ final class DraftKeeper {
     /// input method nothing) ends the draft as a click does (`fieldChanged`), before a key can put it into that field.
     /// No element told, then or now, changes nothing (WeChat tells no field; Accessibility not allowed; a page whose
     /// focus is no text field), nor does another app's (an app switched to is told by `deactivateServer`, which keeps the
-    /// draft for its field). It stops once the draft ended, is kept, or another started; never for the self-test's
-    /// fields (`draftStarted`).
+    /// draft for its field): while another app is in front, Accessibility isn't asked at all (`askAgain`). It stops
+    /// once the draft ended, is kept, or another started; never for the self-test's fields (`draftStarted`).
     private func watchField(of controller: AllInOneIMEInputController) {
         guard let element = typing?.element, typing?.by.value === controller else { return }
         watching += 1
-        askAgain(Watch(token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element))
+        // The app in front now is the draft's (not the process its element tells: a page's may be a helper's, a launcher's
+        // panel is none in front).
+        askAgain(Watch(token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element,
+                       front: readers.frontmostProcess()))
     }
 
     /// The live draft `watchField` watches: which poll, whose, in which activation, the element it was started in.
@@ -223,6 +228,8 @@ final class DraftKeeper {
         let by: WeakBox<AllInOneIMEInputController>
         let session: Int
         let element: FieldIdentity
+        /// The app in front when it started (nil: not told): another one in front later is not the draft's.
+        let front: pid_t?
     }
 
     /// The controller whose draft `watch` is about while it is still live there (not kept, no other one watched).
@@ -233,11 +240,14 @@ final class DraftKeeper {
     }
 
     /// One poll of `watchField`'s: a moment later, the element with the focus asked off the main thread (one read at a
-    /// time: a slow app's answer is waited for before the next is asked), compared on it.
+    /// time: a slow app's answer is waited for before the next is asked), compared on it. While another app is in front
+    /// (not the one in front when the draft started), nothing is asked: what Accessibility would tell is that app's, and it is asked again a
+    /// poll later.
     private func askAgain(_ watch: Watch) {
         DispatchQueue.main.asyncAfter(deadline: .now() + poll) {
             MainActor.assumeIsolated {
                 guard self.live(watch) != nil else { return }
+                if let own = watch.front, self.readers.frontmostProcess() != own { return self.askAgain(watch) }
                 let read = self.readers.identity
                 DispatchQueue.global(qos: .userInitiated).async {
                     let now = read()
@@ -343,9 +353,11 @@ final class DraftKeeper {
 
     /// Another controller's field took the focus while a draft is kept (`takeFocus`; `leaveFocus` told after it): the
     /// element with the focus is asked once the focus settled, off the main thread, and the draft goes if it is a text
-    /// field other than the one it was kept for (a password field too). No text field told (an app with none, a page
-    /// that doesn't tell its fields) leaves it kept: it shows only in its own field (`verify`). Not once that
-    /// controller's field was left, or the draft went meanwhile.
+    /// field of the draft's app other than the one it was kept for (a password field too); where the app of either
+    /// isn't told (a test's), any other text field. Another app's text field (`⌘Tab` to an editor, a page's field)
+    /// says nothing of the draft's, nor does no text field told (an app with none, a page that doesn't tell its
+    /// fields): it stays kept and shows only in its own field (`verify`), unless a key is typed in the other app
+    /// (`withKeptDraftHeld`). Not once that controller's field was left, or the draft went meanwhile.
     func watchFocus(of controller: AllInOneIMEInputController) {
         let (draft, box, session, read) = (keeping, WeakBox(controller), controller.fieldSession, readers.identity)
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + settle) {
@@ -354,6 +366,7 @@ final class DraftKeeper {
                 MainActor.assumeIsolated {
                     guard draft == self.keeping, let controller = box.value, controller.fieldSession == session,
                           let kept = self.element, let now, now != kept else { return }  // none told for it: not comparable
+                    if let told = now.process, let own = kept.process, told != own { return }  // another app's field
                     self.drop("another field took the focus")
                 }
             }
