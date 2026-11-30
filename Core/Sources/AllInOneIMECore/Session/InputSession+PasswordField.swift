@@ -258,5 +258,6 @@ extension InputSession {
         let before = passwordField
         takePasswordField(told.map { $0 ? .yes : .no } ?? .unknown)
         if before == nil, passwordField != .yes, !composesBesidesCodeWord { suggestionsUpdate() }
+        autoLanguagePasswordTold()  // known to be none: the conversation may be read with the field's text
     }
 }

@@ -682,8 +682,6 @@ final class AllInOneIMEInputController: IMKInputController {
         TISCopyCurrentASCIICapableKeyboardLayoutInputSource().flatMap { KeyboardLayout(source: $0.takeRetainedValue())?.id }
     }
 
-    static func modifiers(_ flags: NSEvent.ModifierFlags) -> KeyModifiers { MacKeyEvents.modifiers(flags) }
-
     /// Device-dependent bits of NSEvent.modifierFlags (`MacKeyEvents`).
     static let leftOptionBit = MacKeyEvents.leftOptionBit, rightOptionBit = MacKeyEvents.rightOptionBit
 
@@ -795,10 +793,10 @@ final class AllInOneIMEInputController: IMKInputController {
                 applyKeyboardLayout(client: target)
                 // The menu bar icon shows Code's mark while the field being typed in is in Code.
                 if Self.activeController === self { MenuBarIcon.shared.setCode(composer.coding ? composer.messages.codeMode : nil) }
-            case let .readField(id, focus):
-                readFieldAfterPause(id: id, in: target, focus: focus)
+            case let .readField(id, focus): readFieldAfterPause(id: id, in: target, focus: focus)
             case let .readPasswordField(focus):
                 readPasswordField(focus: focus, in: target)
+            case let .readConversation(focus, parts): readConversation(focus: focus, parts: parts, in: target)
             case let .readSelection(id):
                 readSelectionAfterKey(id: id, in: target)
             case let .ghost(text):

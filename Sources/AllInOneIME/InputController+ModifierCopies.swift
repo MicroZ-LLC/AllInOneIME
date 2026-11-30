@@ -5,6 +5,8 @@ import InputMethodKit
 import os
 
 extension AllInOneIMEInputController {
+    static func modifiers(_ flags: NSEvent.ModifierFlags) -> KeyModifiers { MacKeyEvents.modifiers(flags) }
+
     /// The latest time of each modifier change handed over, whatever the text field (a copy may reach another one).
     @MainActor static var modifierEchoes = ModifierEchoes()
     /// Caps Lock's changes handed over again with a time of their own (`CapsLockCopies`), whatever the text field.

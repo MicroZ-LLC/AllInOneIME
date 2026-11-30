@@ -1,0 +1,126 @@
+import Crypto
+import Foundation
+
+/// The input language a text field starts in, chosen from what is around it (the owner's trial, 0.7.6): the user
+/// shouldn't have to switch. The first of these that gives an answer, among the input languages that can be typed now:
+/// the text already in the field before the caret (`language(ofText:)`), the language this conversation was last typed
+/// in (`LearnedStore.conversationLanguage`, kept by a hash of the app and its window's title), the language of the
+/// conversation's last messages, as the shell could read them. None: as before, the app's starting input.
+public enum AutoLanguage {
+    /// How much of the text before the caret, or of the messages, is gone by: its last characters.
+    public static let scanned = 200
+    /// The least of a script that counts: Han characters, Hangul syllables, Devanagari words or Latin words (two letters
+    /// or more each).
+    static let least = 2
+
+    /// The language `before` (the field's text before the caret), `remembered` (the conversation's) and `messages` (the
+    /// conversation's last messages) choose, in that order, among `usable`; nil: none of them tells one that can be
+    /// typed, and the field starts as it would have.
+    public static func decide(before: String?, remembered: Language?, messages: String?, among usable: [Language]) -> Language? {
+        let french = usable.contains(.french)
+        let candidates = [before.flatMap { language(ofText: $0, french: french) }, remembered,
+                          messages.flatMap { language(ofText: $0, french: french) }]
+        return candidates.lazy.compactMap { $0 }.first { usable.contains($0) }
+    }
+
+    /// The language `text` is written in, by its script, from its last `scanned` characters: the script there is most of
+    /// (`least` at the least: Han characters, Hangul syllables, Devanagari or Latin words); Latin letters are English, or
+    /// French where French is typed (`french`) and the words read as French. Nil where there is too little to go by, two
+    /// scripts are as much, or it is mostly code, a web address or a path.
+    public static func language(ofText text: String, french: Bool = false) -> Language? {
+        let tail = String(text.suffix(scanned))
+        guard !looksLikeCode(tail) else { return nil }
+        let words = tail.split(whereSeparator: \.isWhitespace).filter { !isAddressOrPath($0) }
+        var counts: [Language: Int] = [:]
+        for word in words {
+            var latin = 0, devanagari = 0
+            for scalar in word.unicodeScalars {
+                if scalar.properties.isIdeographic {
+                    counts[.chinese, default: 0] += 1
+                } else if (0xAC00...0xD7A3).contains(scalar.value) || (0x3131...0x318E).contains(scalar.value) {
+                    counts[.korean, default: 0] += 1
+                } else if (0x0900...0x097F).contains(scalar.value) {
+                    devanagari += 1
+                } else if scalar.isASCII && scalar.properties.isAlphabetic || (0xC0...0x17F).contains(scalar.value) {
+                    latin += 1
+                }
+            }
+            if devanagari > 0 { counts[.hindi, default: 0] += 1 }
+            if latin >= 2 { counts[.english, default: 0] += 1 }
+        }
+        guard let top = counts.max(by: { $0.value < $1.value }), top.value >= least,
+              counts.filter({ $0.value == top.value }).count == 1 else { return nil }
+        guard top.key == .english else { return top.key }
+        return french ? Language.of(tail, french: true) : .english
+    }
+
+    /// Whether `text` is mostly code: many of its characters are code's marks, or it reads as one statement.
+    static func looksLikeCode(_ text: String) -> Bool {
+        let marks = text.filter { "{}[]();=<>\\_$#*`|&^~".contains($0) }.count
+        let letters = text.filter { !$0.isWhitespace }.count
+        return letters > 0 && marks * 8 > letters
+    }
+
+    /// Whether `word` is a web address, an e-mail address or a path: none of it counts.
+    static func isAddressOrPath(_ word: Substring) -> Bool {
+        word.contains("://") || word.hasPrefix("www.") || word.hasPrefix("/") || word.hasPrefix("~/")
+            || word.filter({ $0 == "/" || $0 == "\\" }).count >= 2 || word.contains("@") && word.contains(".")
+    }
+
+    /// The key a conversation is remembered by (`LearnedStore.conversationLanguage`): a hash of the app and its window's
+    /// title (Slack's "channel - workspace", a browser tab's title, a chat's name), never the title itself. Nil without
+    /// an app or a title.
+    public static func conversationKey(app: String?, title: String?) -> String? {
+        guard let app, !app.isEmpty, let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        let digest = SHA256.hash(data: Data((app.lowercased() + "\u{0}" + title).utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Whether the text before the caret ends in an English word and a space ("I ", "thanks, "): where letters that are
+    /// pinyin and an English word ("can", "he") offer the English word first (`EnglishWordsEngine.englishBefore`).
+    public static func endsInEnglishWord(_ before: String?) -> Bool {
+        guard let before, before.last == " " else { return false }
+        var word = before.dropLast()
+        if word.last == "," { word = word.dropLast() }
+        let letters = word.reversed().prefix { $0.isASCII && ($0.isLetter || $0 == "'") }
+        return letters.contains(where: \.isLetter) && (letters.count == word.count || !isWordCharacter(word.dropLast(letters.count).last))
+    }
+
+    /// Whether an English word put in after `before` (the text before the caret) takes a space before it: right after a
+    /// Latin letter or a digit; not after Chinese text, a space or a mark, nor at the start, nor where it isn't known.
+    public static func spaceBefore(after before: String?) -> Bool {
+        guard let last = before?.last else { return false }
+        return last.isASCII && (last.isLetter || last.isNumber)
+    }
+
+    private static func isWordCharacter(_ character: Character?) -> Bool {
+        guard let character else { return false }
+        return character.isLetter || character.isNumber
+    }
+}
+
+/// What the shell read of the conversation a field is in (`SessionOutput.readConversation`, `SessionEvent.conversation`),
+/// off the session's thread: its window's title, the field's text before the caret, its last messages. Nil: not read.
+/// Nothing of it is kept or logged: the title only as its hash (`AutoLanguage.conversationKey`).
+public struct ConversationRead: Equatable, Sendable {
+    public struct Parts: OptionSet, Hashable, Sendable {
+        public let rawValue: Int
+        public init(rawValue: Int) { self.rawValue = rawValue }
+        /// The focused window's title.
+        public static let title = Parts(rawValue: 1 << 0)
+        /// The field's text before the caret (`AutoLanguage.scanned` characters at most).
+        public static let text = Parts(rawValue: 1 << 1)
+        /// The last messages near the field, where the shell can read them cheaply (best effort).
+        public static let messages = Parts(rawValue: 1 << 2)
+    }
+
+    public var title: String?
+    public var before: String?
+    public var messages: String?
+
+    public init(title: String? = nil, before: String? = nil, messages: String? = nil) {
+        self.title = title
+        self.before = before
+        self.messages = messages
+    }
+}

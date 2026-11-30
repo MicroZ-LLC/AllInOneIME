@@ -14,6 +14,7 @@ extension InputSession {
     /// what dictation heard, as typed), as leaving the field does; cancelled, nothing pending goes in
     /// (`appTookMarkedText`). A click (or the app's commit on one) may have moved the caret: the suggestion token ends.
     func left(_ event: SessionEvent) {
+        if case .pointerDown = event { autoLanguageClicked() }  // the conversation may be another one now
         // A draft kept for the field while the focus is elsewhere (InputSession+KeptDraft.swift): a click then leaves
         // nothing (the field was left already); the app's commit or cancel ends it, nothing of it in.
         if keptDraft != nil {

@@ -120,6 +120,8 @@ public final class FakeHost: @unchecked Sendable {
     public private(set) var fieldReads = 0
     /// The reads of whether the field is a password field asked off the key's thread (`SessionOutput.readPasswordField`).
     public private(set) var passwordFieldReads = 0
+    /// The conversation reads asked for (`SessionOutput.readConversation`), in order: the focus and the parts.
+    public private(set) var conversationReads: [(focus: Int, parts: ConversationRead.Parts)] = []
     /// The replacements read back before they were made (`SessionOutput.checkNextReplace`).
     public private(set) var replacementsChecked = 0
     /// What the reads asked for while `fieldReadsWait` say, not handed to the session yet.
@@ -462,6 +464,9 @@ public final class FakeHost: @unchecked Sendable {
                 if selectionReadsWait { waitingReads.append(told) } else { afterKey.append { [weak self] in self?.send(told) } }
             case let .ghost(text):
                 ghost = text
+            case let .readConversation(focus, parts):
+                // Answered by the test (`send(.conversation(…))`), as late as it likes: the Mac reads it off the main thread.
+                conversationReads.append((focus, parts))
             case let .platform(action):
                 platformActions.append(action)
             }

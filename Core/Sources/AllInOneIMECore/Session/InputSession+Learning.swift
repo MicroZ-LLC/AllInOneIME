@@ -44,6 +44,7 @@ extension InputSession {
     /// A modifier changed (a tap of Shift, say) with the field in `before`: the input it is in now, if that changed
     /// before anything was typed.
     func learningSwitched(from before: Input) {
+        autoLanguageSwitched(from: before)  // the user's switch wins in the field (AutoLanguage)
         guard startingCorrection.started != nil, composer.input != before else { return }
         startingCorrection.switchedTo = composer.input
     }

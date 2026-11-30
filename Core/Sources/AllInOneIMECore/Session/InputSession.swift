@@ -67,7 +67,7 @@ public final class InputSession {
     /// Level one's engine as `services.levelOne` gave it.
     private var engine: PinyinEngine?
     /// It with the English words among its candidates, the composer's engine (`levelOneEngine`).
-    private var englishWords: EnglishWordsEngine?
+    var englishWords: EnglishWordsEngine?
     /// What its words were last made of (the user's, the jargon list's terms): made again only when that changes.
     private var englishWordsMadeOf: [String]?
     /// The schema it was last given (`selectPinyinScheme`): given again only when the settings name another, or to a new
@@ -88,6 +88,8 @@ public final class InputSession {
     private var deadKeys = DeadKeyComposer()
     /// The last character the user typed straight into the field (`characterBeforeCaret`).
     var lastTyped = LastTyped()
+    /// The field's language chosen from its context (InputSession+AutoLanguage.swift).
+    var autoLanguage = AutoLanguageField()
     /// Autocomplete in this field (InputSession+Autocomplete.swift).
     var autocomplete = AutocompleteField()
     /// Suggestions in this field: the token, its rows (InputSession+Suggestions.swift), and the long press of Shift that
@@ -288,6 +290,7 @@ public final class InputSession {
                 fieldRead(context, id: id, focus: focus)
             case let .passwordField(told, focus):
                 passwordFieldTold(told, focus: focus)
+            case let .conversation(read, focus): conversationRead(read, focus: focus)
             case let .selection(selected, id):
                 // Read after the "@" key (`SessionOutput.readSelection`), the read the draft waits for: it takes it, and a key
                 // parked for it is done now, outside any key. One a key settled as none, or of a draft that's gone, is dropped.
@@ -300,11 +303,7 @@ public final class InputSession {
             case let .timer(id):
                 timer(id)
             case let .voice(update):
-                switch update {
-                case let .text(text, id): perform(composer.voiceText(text, id: id))
-                case let .finished(text, id): perform(composer.voiceFinished(text, id: id))
-                case let .failed(message, id): perform(composer.voiceFailed(message, id: id))
-                }
+                voiceHeard(update)
             case .configChanged:
                 settings(app: nil)
                 suggestionsSettingsChanged()
@@ -323,6 +322,15 @@ public final class InputSession {
             }
         }
         return SessionResponse(handled: handled, outputs: outputs)
+    }
+
+    /// Dictation as the shell recorded it (`SessionEvent.voice`), to the composer.
+    private func voiceHeard(_ update: VoiceUpdate) {
+        switch update {
+        case let .text(text, id): perform(composer.voiceText(text, id: id))
+        case let .finished(text, id): perform(composer.voiceFinished(text, id: id))
+        case let .failed(message, id): perform(composer.voiceFailed(message, id: id))
+        }
     }
 
     /// The composer's answer to something the shell did to it (Translate as You Type turned on, the menu's commit): what
@@ -522,34 +530,6 @@ public final class InputSession {
               key.printableText?.contains(where: { $0.isASCII && $0.isLetter }) == true else { return false }
         return EnglishWords.mayLearn(in: FieldInfo(app: field.app, terminal: field.terminal, secure: self.field.secure),
                                      secureInput: secureInputActive(), config: services.loadSettings)
-    }
-
-    /// `typed` offered in this field at once, kept for every field (`SessionServices.learnEnglishWord`). While the
-    /// settings are only the defaults (their file doesn't parse, `SuggestionsServices.settingsValid`), neither: held with
-    /// its app (`SessionServices.englishWordsHeld`) until the user's are read again (`learnHeldEnglishWords`). Whether
-    /// it was learned now.
-    private func learned(_ typed: String, _ englishWords: EnglishWordsEngine) -> Bool {
-        guard services.suggestions.settingsValid() else {
-            services.englishWordsHeld.hold(typed, in: app)
-            log.notice("held an English word until the settings parse (\(typed.count) letters)")
-            return false
-        }
-        englishWords.words.append(typed)
-        services.learnEnglishWord(typed)
-        return true
-    }
-
-    /// The words held while the settings were only the defaults (`learned`), now that the user's are read (`config`):
-    /// learned if they allow it in the app each was typed in (`EnglishWords.allows`), else forgotten. Kept held where
-    /// there are no English words to tell them by.
-    private func learnHeldEnglishWords(_ config: Config) {
-        guard let englishWords, !services.englishWordsHeld.isEmpty else { return }
-        for (typed, app) in services.englishWordsHeld.take()
-        where EnglishWords.allows(typed, in: app, config: config, known: englishWords.keys,
-                                  dictionary: englishWords.dictionary, removed: englishWords.removedKeys) {
-            guard learned(typed, englishWords) else { continue }
-            log.notice("learned an English word held while the settings didn't parse (\(typed.count) letters)")
-        }
     }
 
     /// Whether a key goes straight to the app as English typed (a tap of Shift: English mode), with nothing composed: what
@@ -1048,8 +1028,7 @@ public final class InputSession {
             default: return nil
             }
         }.joined() + (response.handled ? "" : key.printableText ?? "")
-        suggestionsAfterKey(key, handled: response.handled, inserted: put, held: (held, composer.codeWord ?? ""), context: context)
-        autocompleteAfterKey(key, handled: response.handled, inserted: put)
+        followKey(key, handled: response.handled, inserted: put, held: held, context: context)
         if let learned { say(learned, long: true) }  // once, as it is learned
         return response.handled
     }
@@ -1421,6 +1400,8 @@ public final class InputSession {
             autocompletePaused(token)
         case let .suggestions(timer):
             suggestionsTimer(timer)
+        case let .autoLanguage(token):
+            autoLanguageTimer(token)
         }
     }
 

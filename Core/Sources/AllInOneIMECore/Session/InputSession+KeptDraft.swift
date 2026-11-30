@@ -118,6 +118,7 @@ extension InputSession {
         dropKeptDraft(unlessIn: info)  // another field's: it starts clean
         if info.secure || services.secureInputActive() { dropKeptDraft() }
         focus()
+        autoLanguageFocused()  // its starting input applied: what is around it may choose another (AutoLanguage)
         showKeptDraft()
     }
 
