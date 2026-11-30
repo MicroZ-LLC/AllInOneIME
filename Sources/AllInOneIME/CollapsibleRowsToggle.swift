@@ -30,3 +30,8 @@ struct CollapsibleRowsToggle: View {
 
     private func flip() { withAnimation { toggle() } }
 }
+
+extension CollapsedRows {
+    /// The toggle row is drawn only when it changes something: rows hidden, or the list open (Show less).
+    var needsToggle: Bool { showsToggle && (expanded || hiddenCount > 0) }
+}

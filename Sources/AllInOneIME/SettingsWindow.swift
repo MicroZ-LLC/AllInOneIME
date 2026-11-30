@@ -1595,7 +1595,7 @@ struct SettingsView: View {
                                  edit: { commandEdit = CommandEdit(index: index, command: commands[index]) },
                                  remove: { commandToDelete = commands[index] })
             }
-            if rows.showsToggle { CollapsibleRowsToggle(rows: rows, kind: .commands) { model.toggleList(.commands) } }
+            if rows.needsToggle { CollapsibleRowsToggle(rows: rows, kind: .commands) { model.toggleList(.commands) } }
             // Those config.json has that can't be read (a value of the wrong kind): never run, kept, said why; Delete only.
             ForEach(Array(model.config.refusedCustomCommands.enumerated()), id: \.offset) { _, refused in
                 VStack(alignment: .leading, spacing: 2) {
@@ -1634,7 +1634,7 @@ struct SettingsView: View {
             let rows = model.rows(.extensions, total: bundles.count + loose.count)
             ForEach(rows.shown(bundles), id: \.name) { bundle in bundleRow(bundle) }
             ForEach(rows.shown(loose, from: bundles.count), id: \.id) { command in extensionRow(command) }
-            if rows.showsToggle { CollapsibleRowsToggle(rows: rows, kind: .extensions) { model.toggleList(.extensions) } }
+            if rows.needsToggle { CollapsibleRowsToggle(rows: rows, kind: .extensions) { model.toggleList(.extensions) } }
             ForEach(model.skippedExtensions, id: \.self) { skipped in
                 // A bundle's extension.json is named with its folder ("units/extension.json").
                 let file = skipped.file.lastPathComponent == ExtensionBundle.manifestName
@@ -1821,7 +1821,7 @@ struct SettingsView: View {
                     PluginCompletionsView(model: model, plugin: plugin).padding(.top, 4)
                 }
             }
-            if rows.showsToggle { CollapsibleRowsToggle(rows: rows, kind: .plugins) { model.toggleList(.plugins) } }
+            if rows.needsToggle { CollapsibleRowsToggle(rows: rows, kind: .plugins) { model.toggleList(.plugins) } }
             ForEach(model.skippedPlugins, id: \.folder) { skipped in
                 Label(tr("没有加载 \(skipped.folder)：", "Not loaded, \(skipped.folder): ") + skipped.reason,
                       systemImage: "exclamationmark.triangle")

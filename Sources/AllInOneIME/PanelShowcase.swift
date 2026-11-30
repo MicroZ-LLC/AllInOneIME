@@ -228,7 +228,7 @@ enum SettingsPageImages {
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
         if let step = value("start").flatMap(Int.init) { StartImages.run(output: output, step: step, chinese: chinese, dark: dark) }
         run(output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),
-            agent: value("agent"), doctor: value("doctor"))
+            agent: value("agent"), doctor: value("doctor"), lists: options)
     }
 
     static func run(output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,

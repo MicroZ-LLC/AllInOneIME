@@ -35,6 +35,7 @@ struct MCPServersSection: View {
         }
         .disabled(!model.canSave)
         .task(id: agent) {
+            keptShown = []
             guard MCPServerLister.preview == nil else { return }
             await lister.load(agent, refreshing: Array(checkedTools.keys)) { saveListed($0, $1) }
         }
@@ -55,7 +56,7 @@ struct MCPServersSection: View {
                 }
             }
         }
-        if rows.showsToggle {
+        if rows.needsToggle {
             CollapsibleRowsToggle(rows: rows, kind: .servers) {
                 keptShown = []
                 model.toggleList(.servers)
