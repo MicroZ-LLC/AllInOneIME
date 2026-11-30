@@ -89,11 +89,15 @@ struct ReviewUI076AcceptanceTests {
         #expect(report["21_SHOW_INPUT_SPOT"] == "inputLanguages", "showPreferences(addInput) must target inputLanguages")
     }
 
-    // MARK: - Item 22: Start step 2 choices and advancing when the chosen AI is ready
+    // MARK: - Item 22: Start's connect-an-AI step choices and advancing when the chosen AI is ready
+    //
+    // 0.7.7 put a Permissions step at 2: connecting an AI is step 3 and trying one @ step 4 now, and a ready AI moves
+    // step 3 on (never Permissions, which only its Continue, `permissionsDone()`, moves on).
 
-    /// Item 22 (UI): the real `StartView` at step 2 renders no Google sign-in button while `HostedService.googleEnabled`
-    /// is false, offers Email sign-in, and offers exactly one "Use My Own AI…" button in both languages.
-    @Test func startStepTwoRendersAvailableSignInEmailDefaultAndOneOwnAIButton() throws {
+    /// Item 22 (UI): the real `StartView` at step 3 (connect an AI) renders no Google sign-in button while
+    /// `HostedService.googleEnabled` is false, offers Email sign-in, and offers exactly one "Use My Own AI…" button in
+    /// both languages.
+    @Test func startStepThreeRendersAvailableSignInEmailDefaultAndOneOwnAIButton() throws {
         let report = try ReviewUI076AppChild.report.get()
         let googleEnabled = report["22_GOOGLE_ENABLED"] == "1"
         #expect(googleEnabled == HostedService.googleEnabled)
@@ -102,11 +106,11 @@ struct ReviewUI076AcceptanceTests {
             #expect(report["22_\(lang)_GOOGLE_COUNT"] == (googleEnabled ? "1" : "0"),
                     "Google button count must match HostedService.googleEnabled (\(lang)): \(report["22_\(lang)_BUTTONS"] ?? "")")
             #expect(report["22_\(lang)_EMAIL_COUNT"] == "1", "Email sign-in button missing (\(lang))")
-            #expect(report["22_\(lang)_OWN_COUNT"] == "1", "Step 2 must have exactly one Use My Own AI… button (\(lang))")
+            #expect(report["22_\(lang)_OWN_COUNT"] == "1", "Step 3 must have exactly one Use My Own AI… button (\(lang))")
             #expect(report["22_\(lang)_LATER_COUNT"] == "1", "Later button missing (\(lang))")
             let total = (report["22_\(lang)_BUTTONS"] ?? "").split(separator: "|").count
             #expect(total == (googleEnabled ? 4 : 3),
-                    "Unexpected extra buttons on step 2 (\(lang)): \(report["22_\(lang)_BUTTONS"] ?? "")")
+                    "Unexpected extra buttons on step 3 (\(lang)): \(report["22_\(lang)_BUTTONS"] ?? "")")
         }
 
         // Source checks only for what cannot be exercised at runtime:
@@ -119,49 +123,50 @@ struct ReviewUI076AcceptanceTests {
         let google = try Self.between(connect, "Button(tr(\"用 Google 登录\"", "Button(tr(\"用邮箱登录")
         let email = try Self.between(connect, "Button(tr(\"用邮箱登录", "if settings.accountBusy")
         #expect(connect.contains("if HostedService.googleEnabled"),
-                "Start step 2 must gate Google sign-in on HostedService.googleEnabled")
+                "Start step 3 must gate Google sign-in on HostedService.googleEnabled")
         #expect(!google.contains(".keyboardShortcut(.defaultAction)"),
                 "Google sign-in must not be the default action")
         #expect(email.contains(".keyboardShortcut(.defaultAction)"),
-                "Email sign-in must be the default action on step 2")
+                "Email sign-in must be the default action on step 3")
     }
 
-    /// Item 22 (transitions): `StartModel.aiReady(_:)` advances step 2 → 3 when the chosen AI is ready (any signed-in
+    /// Item 22 (transitions): `StartModel.aiReady(_:)` advances step 3 → 4 when the chosen AI is ready (any signed-in
     /// CLI, saved or shell API key, available Apple Intelligence, valid AWS Bedrock profile, or AllInOneIME Cloud),
-    /// stays at step 2 when not ready, and does nothing on step 1 or step 3.
-    @Test func startModelAdvancesFromStepTwoWhenChosenAIBecomesReady() throws {
+    /// stays at step 3 when not ready, and does nothing on step 1, step 2 (Permissions) or step 4.
+    @Test func startModelAdvancesFromStepThreeWhenChosenAIBecomesReady() throws {
         let report = try ReviewUI076AppChild.report.get()
         #expect(report["22_STEP1_AIREADY_TRUE"] == "1", "aiReady(true) must not skip step 1")
-        #expect(report["22_STEP2_AIREADY_FALSE"] == "2", "aiReady(false) must keep step 2")
-        #expect(report["22_STEP2_AIREADY_TRUE"] == "3", "aiReady(true) must advance step 2 to 3")
+        #expect(report["22_STEP2_AIREADY_TRUE"] == "2", "aiReady(true) must not skip step 2, Permissions")
         #expect(report["22_STEP3_AIREADY_FALSE"] == "3", "aiReady(false) must keep step 3")
+        #expect(report["22_STEP3_AIREADY_TRUE"] == "4", "aiReady(true) must advance step 3 to 4")
+        #expect(report["22_STEP4_AIREADY_FALSE"] == "4", "aiReady(false) must keep step 4")
 
         for agent in SessionAgent.allCases {
-            #expect(report["22_CLI_\(agent.rawValue)_READY"] == "3", "\(agent.rawValue) signed in must advance step 2")
-            #expect(report["22_CLI_\(agent.rawValue)_SIGNEDOUT"] == "2", "\(agent.rawValue) signed out must stay at step 2")
-            #expect(report["22_CLI_\(agent.rawValue)_UNKNOWN"] == "2", "\(agent.rawValue) unknown must stay at step 2")
-            #expect(report["22_CLI_\(agent.rawValue)_NOTINSTALLED"] == "2", "\(agent.rawValue) not installed must stay at step 2")
+            #expect(report["22_CLI_\(agent.rawValue)_READY"] == "4", "\(agent.rawValue) signed in must advance step 3")
+            #expect(report["22_CLI_\(agent.rawValue)_SIGNEDOUT"] == "3", "\(agent.rawValue) signed out must stay at step 3")
+            #expect(report["22_CLI_\(agent.rawValue)_UNKNOWN"] == "3", "\(agent.rawValue) unknown must stay at step 3")
+            #expect(report["22_CLI_\(agent.rawValue)_NOTINSTALLED"] == "3", "\(agent.rawValue) not installed must stay at step 3")
         }
         for provider in [Provider.anthropic, .openai, .gemini] {
-            #expect(report["22_KEY_\(provider.rawValue)_SAVED"] == "3", "\(provider.rawValue) saved key must advance step 2")
-            #expect(report["22_KEY_\(provider.rawValue)_SHELL"] == "3", "\(provider.rawValue) shell key must advance step 2")
-            #expect(report["22_KEY_\(provider.rawValue)_NONE"] == "2", "\(provider.rawValue) without key must stay at step 2")
+            #expect(report["22_KEY_\(provider.rawValue)_SAVED"] == "4", "\(provider.rawValue) saved key must advance step 3")
+            #expect(report["22_KEY_\(provider.rawValue)_SHELL"] == "4", "\(provider.rawValue) shell key must advance step 3")
+            #expect(report["22_KEY_\(provider.rawValue)_NONE"] == "3", "\(provider.rawValue) without key must stay at step 3")
         }
-        #expect(report["22_APPLE_AVAILABLE"] == "3", "Available Apple Intelligence must advance step 2")
-        #expect(report["22_APPLE_NOTENABLED"] == "2", "Disabled Apple Intelligence must stay at step 2")
-        #expect(report["22_AWS_READY"] == "3", "AWS Bedrock profile with credentials must advance step 2")
-        #expect(report["22_AWS_NOCREDS"] == "2", "AWS profile without credentials must stay at step 2")
-        #expect(report["22_AWS_MISSING"] == "2", "Missing AWS profile must stay at step 2")
-        #expect(report["22_HOSTED_READY"] == "3", "Signed-in AllInOneIME Cloud must advance step 2")
-        #expect(report["22_HOSTED_SIGNEDOUT"] == "2", "Signed-out AllInOneIME Cloud must stay at step 2")
+        #expect(report["22_APPLE_AVAILABLE"] == "4", "Available Apple Intelligence must advance step 3")
+        #expect(report["22_APPLE_NOTENABLED"] == "3", "Disabled Apple Intelligence must stay at step 3")
+        #expect(report["22_AWS_READY"] == "4", "AWS Bedrock profile with credentials must advance step 3")
+        #expect(report["22_AWS_NOCREDS"] == "3", "AWS profile without credentials must stay at step 3")
+        #expect(report["22_AWS_MISSING"] == "3", "Missing AWS profile must stay at step 3")
+        #expect(report["22_HOSTED_READY"] == "4", "Signed-in AllInOneIME Cloud must advance step 3")
+        #expect(report["22_HOSTED_SIGNEDOUT"] == "3", "Signed-out AllInOneIME Cloud must stay at step 3")
     }
 
     /// Item 22 (window wiring): `StartWindow` feeds the chosen AI's readiness into `StartModel.aiReady(_:)` and,
-    /// when returning to step 2, reaches a CLI sign-in probe through `SettingsModel` in `ClaudeSessionSettings.swift`
+    /// when returning to step 3 (connect an AI), reaches a CLI sign-in probe through `SettingsModel` in `ClaudeSessionSettings.swift`
     /// (keeping sign-in looks inside Settings → AI's code, not only reading a stale in-memory cache).
     /// Source check only because `StartWindow.show()` binds to the host Mac's live `TISCopyCurrentKeyboardInputSource`,
-    /// so offline tests cannot force it onto step 2 and return from Settings.
-    @Test func startWindowWiresChosenAIAndCLIReadinessToStepTwo() throws {
+    /// so offline tests cannot force it onto step 3 and return from Settings.
+    @Test func startWindowWiresChosenAIAndCLIReadinessToStepThree() throws {
         let window = try Self.code("Sources/AllInOneIME/StartWindow.swift")
         #expect(window.contains("model.aiReady("), "StartWindow must drive StartModel.aiReady(_:)")
         #expect(window.contains("settings.aiFacts.status(settings.config.ai, config: settings.config).isReady"),
@@ -169,21 +174,21 @@ struct ReviewUI076AcceptanceTests {
 
         let refresh = try #require(Self.methodBody(named: "refreshAI", in: window),
                                    "StartWindow must define refreshAI")
-        let stepTwo = try #require(refresh.range(of: "step == 2"),
-                                   "StartWindow.refreshAI must refresh the chosen CLI on step 2")
+        let stepThree = try #require(refresh.range(of: "step == 3"),
+                                     "StartWindow.refreshAI must refresh the chosen CLI on step 3, connect an AI")
         let settingsSource = try Self.code("Sources/AllInOneIME/ClaudeSessionSettings.swift")
         let settingsExtension = try #require(
             settingsSource.range(of: "extension SettingsModel").flatMap { Self.braces(in: settingsSource, from: $0.upperBound) },
             "ClaudeSessionSettings.swift must define extension SettingsModel"
         )
-        let calledOnStepTwo = Self.settingsCalls(in: String(refresh[stepTwo.upperBound...]))
-        let probesChosenCLI = calledOnStepTwo.contains { method in
+        let calledOnStepThree = Self.settingsCalls(in: String(refresh[stepThree.upperBound...]))
+        let probesChosenCLI = calledOnStepThree.contains { method in
             guard let body = Self.methodBody(named: method, in: settingsExtension) else { return false }
             let probes = body.contains("refreshSessions(") || body.contains("checkAvailability(")
             return probes && body.contains("config.ai.agent")
         }
         #expect(probesChosenCLI,
-                "StartWindow's step-2 refresh must reach a SettingsModel method in ClaudeSessionSettings.swift that probes config.ai.agent via refreshSessions/checkAvailability, not only read a stale cache")
+                "StartWindow's step-3 refresh must reach a SettingsModel method in ClaudeSessionSettings.swift that probes config.ai.agent via refreshSessions/checkAvailability, not only read a stale cache")
     }
 
     // MARK: - Item 23: Fresh install opens guide; step 1 reacts when input source is added

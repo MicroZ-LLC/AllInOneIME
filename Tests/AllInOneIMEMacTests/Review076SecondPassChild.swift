@@ -261,11 +261,11 @@ enum Review076SecondPassChild {
 
         // MARK: Item 7 (Settings opened on an AI's card)
 
-        /// The settings built (the start's step 2 shows them), the config file changed elsewhere, and Settings opened on
-        /// an AI's card (the start's "Use My Own AI…"); closed, the file changed again, and opened again. The hook tells
-        /// which thread reads the file between each step's two marks. The input method's own read of a changed config
-        /// (`LiveConfig`, as its next key makes it wherever Settings is) is made before the first of them: what is read
-        /// between them is the window's.
+        /// The settings built (the start's step 3, connect an AI, shows them), the config file changed elsewhere, and
+        /// Settings opened on an AI's card (the start's "Use My Own AI…"); closed, the file changed again, and opened
+        /// again. The hook tells which thread reads the file between each step's two marks. The input method's own read
+        /// of a changed config (`LiveConfig`, as its next key makes it wherever Settings is) is made before the first
+        /// of them: what is read between them is the window's.
         static func settingsOpened() {
             _ = NSApplication.shared
             SettingsModel.looksUpKeys = false
@@ -330,7 +330,7 @@ enum Review076SecondPassChild {
             case "assistant-keys": assistantKeys()
             default:
                 // The third pass's ways (Review076ThirdPassChild.swift), the About review's (AboutOffMainReviewChild.swift),
-                // the start's step 3 (StartTryFieldReviewChild.swift), then key sync turned off during a round
+                // the start's try step, 4 (StartTryFieldReviewChild.swift), then key sync turned off during a round
                 // (KeySyncOffChild.swift).
                 guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) else {
                     print("FAIL unknown way \(way)")
