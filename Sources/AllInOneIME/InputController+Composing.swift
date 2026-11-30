@@ -70,8 +70,10 @@ extension AllInOneIMEInputController {
     /// A key the input method took that put nothing in, in an app built on Chromium or Electron (`marksRow`): kept from
     /// the page. A key that composes (`composes`): a space marked at the caret and taken out once the key is done, the
     /// field's own text never marked again (a page that emptied the field still tells the text it had: #115, the real
-    /// Brave put it back); of a command written on the selection, what `draftKeyMark` says. A row that adds nothing:
-    /// what is before the caret, marked in its place (`markBeforeCaret`).
+    /// Brave put it back); of a command written on no selection read where the field tells text selected, the space
+    /// after it (`untoldSelectionEnd`): marked text with no range takes the place of what is selected; of a command
+    /// written on the selection, what `draftKeyMark` says. A row that adds nothing: what is before the caret, marked in
+    /// its place (`markBeforeCaret`).
     @MainActor
     func markKeyAddingNothing(in target: IMKTextInput, composes: Bool) {
         if composes, composer.draftInPanel || draftInPanelBeforeKey {
@@ -85,7 +87,9 @@ extension AllInOneIMEInputController {
                 log.notice("a key that composes a command on the selection: nothing marked (the selection isn't as read, or is there)")
             }
         } else if composes {
-            markRow(" ", replacing: nil, in: target, for: "a key that composes", takenOut: true)
+            let end = untoldSelectionEnd(in: target, key: true)
+            if end != nil { untoldSelection.markedAfter = true }
+            markRow(" ", replacing: end, in: target, for: "a key that composes", takenOut: true)
         } else {
             markBeforeCaret(in: target, for: "a row put in by a key, adding nothing")
         }
@@ -117,6 +121,103 @@ extension AllInOneIMEInputController {
         return mark
     }
 
+    /// What the session commits (`SessionOutput.commit`) in `target`. A row of clipboard history's panel (`pastedOver`:
+    /// no panel shown by these outputs before it) in place of the selection it opened over (`takePastedOver`); what a
+    /// command written on no selection read puts in, after what the field may still select (`untoldSelectionEnd`);
+    /// anywhere else inserted, with no range. `marking` (`rowByKey`, `marksRow`): during a key an app built on Chromium or
+    /// Electron would act on with nothing marked during it, a single UTF-16 unit is marked during the key (`markRow`), a
+    /// longer text inserted with no range keeps the key from the page itself. Whether it goes in later (`putInAfter`).
+    @MainActor
+    func commitText(_ text: String, marking: Bool, pastedOver: Bool, in target: IMKTextInput?) -> Bool {
+        if pastedOver, let target, let range = takePastedOver(in: target) {
+            // A row of clipboard history's panel in place of the selection it opened over, marked during its key.
+            if marking {
+                markRow(text, replacing: range, in: target, for: "a row put in by a key over a selection")
+            } else {
+                insert(text, into: target, replacing: range)
+            }
+        } else if let target, let end = untoldSelectionEnd(in: target, key: false) {
+            return putInAfter(text, end: end, marking: marking, in: target)
+        } else if marking, let target, text.utf16.count < 2 {
+            markRow(text, replacing: nil, in: target, for: "a row put in by a key")
+        } else {
+            if marking {
+                log.notice("what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)")
+            }
+            insert(text, into: target)
+        }
+        return false
+    }
+
+    /// Whether a command is written (the draft starts with the command trigger, its results up or not) on no selection
+    /// read (`Composer.selection`: none told through IMK or by Accessibility, or none to be read there). Not while the
+    /// selection is still read after the key (`selectionPending`): it may come with one (`UntoldSelection.pending`).
+    @MainActor
+    var writesCommandWithoutSelection: Bool {
+        composer.isComposing && composer.selection == nil && !composer.selectionPending && !composer.commandTrigger.isEmpty
+            && composer.draft.hasPrefix(composer.commandTrigger)
+    }
+
+    /// Where what a command written on no selection read puts in goes (`writesCommandWithoutSelection`, now or as the
+    /// outputs done last left it: `untoldSelection`; one whose selection was being read then, settled with none since:
+    /// `UntoldSelection.pending`), in an app built on Chromium or Electron (`chromiumApp`), whose
+    /// field has text selected that no one read (Obsidian's asleep tree, its IMK client telling none): the end of what
+    /// the field tells selected, as an empty range, so that nothing of it is taken out (text put in, or marked, with no
+    /// range takes the place of what is selected: a snippet's `****` took `hello`'s). Only where the field tells text
+    /// selected, not nothing but blanks (`selectsNothing`: Slack's empty message box tells "\n" selected, which a command
+    /// there takes the place of, as before, rather than go in after a line break); for what ends the command (not a
+    /// `key` of it), also at the caret a key of it left after that text (`UntoldSelection.markedAfter`). Nil anywhere
+    /// else (a command on no selection goes in as before): where the field tells no range, and in an app that tells no
+    /// field (`FieldInfo.tellsNoField`: WeChat, whose keys of a command mark as `draftKeyMark` says).
+    @MainActor
+    func untoldSelectionEnd(in target: IMKTextInput, key: Bool) -> NSRange? {
+        let app = target.bundleIdentifier()
+        let untold = untoldSelection.command || (untoldSelection.pending && !composer.selectionPending)
+        guard untold || writesCommandWithoutSelection, chromiumApp(app), !FieldInfo(app: app).tellsNoField,
+              !Self.isTerminal(target) else { return nil }
+        let range = target.selectedRange()
+        guard range.location != NSNotFound, range.length != NSNotFound else { return nil }
+        guard range.length > 0 else { return !key && untoldSelection.markedAfter ? range : nil }
+        return Self.selectsNothing(range, in: target) ? nil : NSRange(location: NSMaxRange(range), length: 0)
+    }
+
+    /// A result typed out (`SessionOutput.typeOut`) in `target`, once a result in place of the selection is in (`waits`:
+    /// `onceReplaced`). What a command written on no selection read types out starts after what the field may still
+    /// select (`untoldSelectionEnd`, as `commitText` puts it in), its first character put in with that range: typed
+    /// with none, it would take the place of the selected text.
+    @MainActor
+    func typeOutResult(_ text: String, waits: Bool, in target: IMKTextInput) {
+        let end = untoldSelectionEnd(in: target, key: false)
+        if end != nil {
+            log.notice("inserted at the caret, selection not told (typed out, \(text.utf16.count, privacy: .public) UTF-16 units)")
+        }
+        onceReplaced(waits) { $0.typeOut(text, into: target, after: end) }
+    }
+
+    /// What `untoldSelection` keeps once the outputs are done (`apply`): whether a command is written on no selection
+    /// read now, or on one still read after its key; once none is, nothing of the one before.
+    @MainActor
+    func noteUntoldSelection() {
+        untoldSelection.command = writesCommandWithoutSelection
+        untoldSelection.pending = composer.selectionPending
+        if !untoldSelection.command { untoldSelection.markedAfter = false }
+    }
+
+    /// What a command written on no selection read puts in (`SessionOutput.commit`), at `end`, after what the field may
+    /// still select (`untoldSelectionEnd`), never in its place. During a key the page would act on with nothing marked
+    /// during it (`marking`, `marksRow`: ⏎ would put a line break in Obsidian's note, or send Slack's message), a space is
+    /// marked there during the key, and the result goes in with the range once the key is done (`putInAfterKey`); else
+    /// it goes in with the range now. Only how long it is is logged. Whether the result goes in later.
+    @MainActor
+    func putInAfter(_ text: String, end: NSRange, marking: Bool, in target: IMKTextInput) -> Bool {
+        log.notice("inserted at the caret, selection not told (\(text.utf16.count, privacy: .public) UTF-16 units, during a key: \(marking, privacy: .public))")
+        guard marking else {
+            insert(text, into: target, replacing: end)
+            return false
+        }
+        return putInAfterKey(text, range: end, in: target)
+    }
+
     /// A result in place of `range` with no token to check (`SessionOutput.replace`: the selection a command worked on),
     /// inserted with its range, which the text input protocol has fields honor; a field that doesn't take it there is
     /// learned (`learnIfNotReplaced`). Where the key that started the command marked the selected text in its own place
@@ -141,6 +242,9 @@ extension AllInOneIMEInputController {
     @MainActor @discardableResult
     func replaceRange(_ text: String, range: Range<Int>?, in target: IMKTextInput?, duringKey: Bool, marking: Bool) -> Bool {
         cancelPendingReplace("another result in place of the selection")
+        // A command on a selection read: what follows in these outputs (its result typed out) never goes after what the
+        // field still tells selected, the text this takes out (an Electron app's field puts an insert in a moment later).
+        untoldSelection = UntoldSelection()
         let range = range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound
         let marked = selectionMarked
         selectionMarked = nil
@@ -413,4 +517,17 @@ extension AllInOneIMEInputController {
         KeyGuard.shared.markedInstead()
         return true
     }
+}
+
+/// A command written on no selection read (`AllInOneIMEInputController.writesCommandWithoutSelection`) as the outputs
+/// done last left it, and whether a key of it marked after text its field told selected, which no one read
+/// (`untoldSelectionEnd`): the field's caret is right after that text since, where what ends the command goes. `pending`:
+/// one whose selection was still read after its key then (`Composer.selectionPending`), a key parked for the read; once
+/// it is settled with none, what that key puts in goes as for one written on no selection read. Read with one, the
+/// result goes in its place (`SessionOutput.replace`), which resets all this: nothing after it in the same outputs (the
+/// result typed out) goes after what the field may still tell selected for a moment, the text just taken out.
+struct UntoldSelection {
+    var command = false
+    var pending = false
+    var markedAfter = false
 }

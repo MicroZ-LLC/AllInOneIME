@@ -14,11 +14,13 @@ extension AllInOneIMEInputController {
     /// (`attributedSubstring`); while a typo is in the field, and after each fix, that's checked before every step
     /// (`TypeOut.Typist`). Never in a terminal (keys go to a shell). An app that doesn't keep a fix as asked is
     /// remembered (`LearnedShared`) and gets no typos again. (A ⌫ posted as a key would need the Accessibility
-    /// permission and could reach the app after the next character: never here.)
+    /// permission and could reach the app after the next character: never here.) `after`: an empty range after text the
+    /// field still selects that no one read (`untoldSelectionEnd`), where typing starts (`TypingField.firstRange`).
     @MainActor
-    func typeOut(_ text: String, into client: IMKTextInput) {
+    func typeOut(_ text: String, into client: IMKTextInput, after: NSRange? = nil) {
         stopTyping(insertingRest: true, waiting: false)
         let field = TypingField(client, pastesControls: Composer.actsInTerminal(text) && Self.isTerminal(client) && canPasteInTerminal())
+        field.firstRange = after
         typingField = field
         typingPastes = field.pastesControls
         let caret = field.caret

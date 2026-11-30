@@ -84,6 +84,9 @@ final class AllInOneIMEInputController: IMKInputController {
     /// Whether a command was written in the panel (`Composer.draftInPanel`) before the key being answered: with it after
     /// the key, whether the key started one, ended one, or is one of its own (`draftKeyMark`).
     var draftInPanelBeforeKey = false
+    /// A command written on no selection read, as the outputs done last left it (`noteUntoldSelection`): what the outputs
+    /// of a key that ends it put in never takes the place of text the field may still select (`untoldSelectionEnd`).
+    var untoldSelection = UntoldSelection()
     /// Keeps the app a text field became active in, for Settings → Apps' "Add App…" (the self-test keeps none).
     var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) } }
     /// Opens an `@open` result: a web address in the default browser, anything else as a file, or shown in Finder where
@@ -266,21 +269,6 @@ final class AllInOneIMEInputController: IMKInputController {
         apply(session.handle(event).outputs, client: nil)
     }
 
-    /// The selection only Accessibility tells (`SessionOutput.readSelection`), read off the main thread once the "@" key is
-    /// answered (the app answers it on its own main thread, free once the key is), and handed back to the session as read
-    /// `id` (`SessionEvent.selection`): a key parked for it is done then, and one that settled it as none dropped it. Only
-    /// how long it is is logged.
-    @MainActor
-    func readSelectionAfterKey(id: Int) {
-        let box = WeakBox(self)
-        DispatchQueue.global(qos: .userInitiated).async {
-            let text = SelectedText.readWithAccessibility()
-            if let text { log.notice("selection read (AX, after the key, \(text.count) characters)") }
-            let selection = text.map { Composer.Selection(text: $0) }
-            DispatchQueue.main.async { MainActor.assumeIsolated { box.value?.received(.selection(selection, id: id)) } }
-        }
-    }
-
     /// The extensions or plugins changed in the background (`LiveExtensions.changed`, `LivePlugins.changed`): an "@" list
     /// open in this field shows them at once (`InputSession.commandsChanged`).
     @MainActor
@@ -419,7 +407,7 @@ final class AllInOneIMEInputController: IMKInputController {
     /// couldn't be pasted after all (what is on the clipboard couldn't be kept: `TerminalPaste.paste`), while the field
     /// is still the one typed in. Nothing where the paste was stopped (another app frontmost now).
     @MainActor
-    private func insert(_ text: String, into client: IMKTextInput?, replacing range: NSRange = AllInOneIMEInputController.notFound) {
+    func insert(_ text: String, into client: IMKTextInput?, replacing range: NSRange = AllInOneIMEInputController.notFound) {
         commitRow()  // a row marked during the key goes in first: the text would take its place
         if Composer.actsInTerminal(text), Self.isTerminal(client), canPasteInTerminal() {
             let paste = pasteInTerminal, session = fieldSession
@@ -473,7 +461,7 @@ final class AllInOneIMEInputController: IMKInputController {
             }
             // Judged without waiting, a field that tells its text late may look as if it didn't take a fix: not remembered.
             if waiting { rememberFailure(field.client.bundleIdentifier() ?? "") }
-            if !rest.isEmpty { insert(rest, into: field.client) }
+            if !rest.isEmpty { insert(rest, into: field.client, replacing: field.firstRange ?? Self.notFound) }
         }
         log.notice("typing out stopped (\(insertingRest ? "the rest inserted" : "the rest dropped"), privacy: .public)")
         (typingTask, typist, typingField, typingPastes, stopsInsertingRest) = (nil, TypeOut.Typist([], start: 0), nil, false, nil)
@@ -741,21 +729,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 tookKey = true
                 keepKey = marksRow(in: target)
             case let .commit(text):
-                if !panelChanged, let target, let range = takePastedOver(in: target) {
-                    // A row of clipboard history's panel in place of the selection it opened over, marked during its key.
-                    if rowByKey == true {
-                        markRow(text, replacing: range, in: target, for: "a row put in by a key over a selection")
-                    } else {
-                        insert(text, into: target, replacing: range)
-                    }
-                } else if rowByKey == true, let target, text.utf16.count < 2 {
-                    markRow(text, replacing: nil, in: target, for: "a row put in by a key")
-                } else {
-                    if rowByKey == true {
-                        log.notice("what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)")
-                    }
-                    insert(text, into: target)
-                }
+                waits = commitText(text, marking: rowByKey == true, pastedOver: !panelChanged, in: target) || waits
                 rowByKey = nil
             case let .commitAfterKey(text):
                 // Once this key is done: a terminal would send what is inserted during it in the key's place.
@@ -774,7 +748,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 }
                 (check, rowByKey) = (nil, nil)
             case let .typeOut(text):
-                if let target { onceReplaced(waits) { $0.typeOut(text, into: target) } }
+                if let target { typeOutResult(text, waits: waits, in: target) }
             case let .moveCaret(back, inserted):
                 onceReplaced(waits) { $0.placeCaret(back: back, after: inserted, in: target) }
             case let .panel(model):
@@ -826,7 +800,7 @@ final class AllInOneIMEInputController: IMKInputController {
             case let .readPasswordField(focus):
                 readPasswordField(focus: focus, in: target)
             case let .readSelection(id):
-                readSelectionAfterKey(id: id)
+                readSelectionAfterKey(id: id, in: target)
             case let .ghost(text):
                 showGhost(text, in: target)
             case let .startTimer(.notice(token), seconds):
@@ -873,6 +847,7 @@ final class AllInOneIMEInputController: IMKInputController {
         }
         if tookKey, let target { keepFromTerminal(target) }
         keepAlive = session.waitsForPage ? self : nil
+        noteUntoldSelection()
         if composer.translateMode != nil { scheduleChipRefresh() }  // Translate as You Type's chip follows the caret
     }
 
@@ -968,7 +943,7 @@ final class AllInOneIMEInputController: IMKInputController {
     /// The selection clipboard history's panel opened over (`pastedOver`), once: its range, where it is still right before
     /// the caret as it was (else nil, and the row goes in at the caret).
     @MainActor
-    private func takePastedOver(in client: IMKTextInput) -> NSRange? {
+    func takePastedOver(in client: IMKTextInput) -> NSRange? {
         guard let over = pastedOver else { return nil }
         pastedOver = nil
         let caret = client.selectedRange()

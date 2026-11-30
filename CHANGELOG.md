@@ -57,6 +57,7 @@ English | [中文](CHANGELOG.zh-CN.md)
   (WeChat, Accessibility not allowed) nothing changes.
 - A draft kept when the focus is lost (`⌘Tab` and back) now comes back in WeChat too: its Accessibility tells no field, so the draft was dropped as you left; it now stays for the chat box and shows again when you return to it (a key typed in another app, another input source, a locked screen or ten minutes still drop it).
 - A draft kept when the focus is lost (`⌘Tab` and back) no longer shows again in another field where the Mac can't tell which field has the focus (Accessibility not allowed, a web page whose focus isn't on a text field): it is dropped as you come back. In WeChat, which never tells its field, it still comes back, with Accessibility allowed. A `@reply` draft run with a tap of Option (`actionKey` set to `"optionTap"`) is no longer dropped when you let go of `⌘` after `⌘Tab` back to it.
+- In Obsidian (and other apps built on Chromium or Electron), a draft kept when you switch apps (`⌘Tab` to another app and back) shows again when you come back: Obsidian tells Accessibility nothing of its fields until an assistive app asks, so the draft was dropped; with Accessibility allowed the input method now asks, and the draft comes back in the field it was typed in (another field of the app, a key typed elsewhere, another input source, a locked screen or ten minutes still drop it).
 - In WeChat, `@` (or the magic key you set, such as `~`) with text selected takes the selection, as in other apps,
   and Esc leaves the selected text as it is: WeChat's Accessibility tells no field, so the Mac can never say whether
   it is a password field, and the key listed only the commands and replaced the selected text. The key itself no
@@ -65,6 +66,7 @@ English | [中文](CHANGELOG.zh-CN.md)
   selected text: with Accessibility allowed, WeChat is made to select it again (as `⇧←` does) and the result goes in
   its place; before, it went in after it (`hello wroldHello, world.`). With secure input on, or in a field the Mac
   tells is a password field, the selection is still not read.
+- In Obsidian (and other apps built on Chromium or Electron), a snippet or another command on selected text no longer deletes the text: `~bold` on a selected `hello` left `****` in its place. With Accessibility allowed the selection is now read there (the panel says "On the selection" and the result is `**hello**`), and where it still can't be read the result goes in after the selected text, nothing of it removed.
 - In Chinese mode, `.` `,` and `:` read only the character before the caret to tell whether they follow a digit, no
   longer the text around it: in a slow page (a busy web app, an Electron app) these keys no longer wait on it for many
   reads.
