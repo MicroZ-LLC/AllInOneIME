@@ -1020,7 +1020,8 @@ struct EnglishWordsSessionTests {
             host.type("ack")
             #expect(candidates(host).first == "circle back")
             host.press(FakeHost.space)
-            #expect(host.document == "Frobnicatecircle back")
+            // Right after a Latin letter, an English word picked goes in after a space (AutoLanguage, 0.7.6).
+            #expect(host.document == "Frobnicate circle back")
         }
     }
 
