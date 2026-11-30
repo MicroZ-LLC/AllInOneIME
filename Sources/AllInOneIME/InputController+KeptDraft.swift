@@ -375,8 +375,8 @@ final class DraftKeeper {
     /// `controller`'s field (`field`, of `app`) took the focus with its draft held: the element with the focus is asked
     /// once the focus settled, off the main thread, and the draft shows if it is the one it was kept for, no password
     /// field, with secure input still off; else it goes. No field told, then and now, is that one only with
-    /// Accessibility allowed in an app that tells no field (`FieldInfo.tellsNoField`), or in one built on Chromium or
-    /// Electron (`app.chromium`: its tree woken for the reads, Obsidian's still told none) where no element at all was
+    /// Accessibility allowed in an app that tells no field (`FieldInfo.tellsNoField`), or in an Electron app
+    /// (`app.chromium`: its tree woken for the reads, Obsidian's still told none) where no element at all was
     /// told either time (`noElement`): elsewhere it is any field of the app, and so is an element told that is no text
     /// field or whose subrole wasn't read (as before 0.7.6). Not once the field was left again or the draft went
     /// meanwhile.
