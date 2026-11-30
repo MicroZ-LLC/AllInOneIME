@@ -13,6 +13,9 @@ import Testing
 // 5. In a Chromium or Electron app, only "no element told at all" (Obsidian's tree asleep), then and now, brings a kept
 //    draft back with no field told: an element told that is no text field (a page's web area), or whose subrole wasn't
 //    read, drops it, as before 0.7.6.
+// Round 2: a command whose ⏎ was parked for the selection read after its trigger, results typed out, in an Electron
+// field whose inserts go in a moment later: read with a selection, its result typed from where the selection was,
+// never after the range the field still tells for a moment; read with none, after the selection no one read.
 //
 // The child is the Obsidian acceptance tests' (Acceptance/ObsidianAcceptanceHarness.swift's C stand-ins for
 // Accessibility, Acceptance/ObsidianAcceptanceChild.swift's controller, field and helpers), used as it is, with these
@@ -95,6 +98,31 @@ struct ObsidianFix1Tests {
             #expect((report["drops"] ?? "").contains("the kept draft is dropped (another element has the focus, or none told)"),
                     "\(report)")
         }
+    }
+
+    /// Round 2: "~bold" ⏎ typed before the selection read after "~" is answered (⏎ parked for it), results typed out, in
+    /// an Electron field whose inserts go in a moment later (`LateField`). Accessibility then tells `hello` selected: the
+    /// result goes in its place, typed from where it was, never after the range the field still tells for a moment
+    /// (`{5, 0}`, five units past the caret once `hello` is out: `**hello**` inside " world").
+    @Test func aParkedCommandOnASelectionReadLateTypesItsResultInItsPlace() throws {
+        let report = try Self.run("parked-told")
+        #expect(report["parked"] == "true", "the test missed its moment (⏎ not parked for the read): \(report)")
+        #expect(report["logSelectionReadAX"] == "true", "premise: \(report)")
+        #expect(report["document"] == "**hello** world", "\(report)")
+        let calls = (report["calls"] ?? "").components(separatedBy: " | ")
+        #expect(calls.prefix(2) == ["insert @{NotFound}", "insert *@{NotFound}"], "\(report)")
+        #expect(report["logInsertedAtTheCaret"] == "false", "\(report)")
+    }
+
+    /// Round 2, as before it: the same with no selection read (Obsidian's element tells no field): the read settles with
+    /// none, and the result typed out goes after `hello`, which the field still selects, never in its place.
+    @Test func aParkedCommandWithNoSelectionReadKeepsTheUntoldSelection() throws {
+        let report = try Self.run("parked-untold")
+        #expect(report["parked"] == "true", "the test missed its moment (⏎ not parked for the read): \(report)")
+        #expect(report["logSelectionReadAX"] == "false", "premise: \(report)")
+        #expect(report["document"] == "hello**** world", "\(report)")
+        #expect((report["calls"] ?? "").hasPrefix("insert *@{5, 0}"), "\(report)")
+        #expect(report["logInsertedAtTheCaret"] == "true", "\(report)")
     }
 }
 
@@ -181,17 +209,50 @@ enum ObsidianFix1Child {
 
     /// The ways, in the acceptance child's `Obs` (its `make`, `selectionField`, `bold`, `startDraft`, `leaveAndReturn`).
     static let ways = #"""
+/// An Electron app's field as its IMK client is (`ObsField`, wrapped): what is put in goes in a moment later, once the
+/// call has returned (Electron hands it to its page), so right after an insert the field still tells what it had.
+final class LateField: NSObject, IMKTextInput {
+    let field: ObsField
+    init(_ field: ObsField) { self.field = field }
+
+    func insertText(_ string: Any!, replacementRange: NSRange) {
+        let (field, text) = (field, ObsField.plain(string))
+        DispatchQueue.main.async { field.insertText(text, replacementRange: replacementRange) }
+    }
+    func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
+        field.setMarkedText(string, selectionRange: selectionRange, replacementRange: replacementRange)
+    }
+    func selectedRange() -> NSRange { field.selectedRange() }
+    func markedRange() -> NSRange { field.markedRange() }
+    func attributedSubstring(from range: NSRange) -> NSAttributedString! { field.attributedSubstring(from: range) }
+    func length() -> Int { field.length() }
+    func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
+                        inMarkedRange: UnsafeMutablePointer<ObjCBool>!) -> Int { NSNotFound }
+    func attributes(forCharacterIndex index: Int, lineHeightRectangle lineRect: UnsafeMutablePointer<NSRect>!) -> [AnyHashable: Any]! {
+        field.attributes(forCharacterIndex: index, lineHeightRectangle: lineRect)
+    }
+    func validAttributesForMarkedText() -> [Any]! { [] }
+    func overrideKeyboard(withKeyboardNamed keyboardUniqueName: String!) {}
+    func selectMode(_ modeIdentifier: String!) {}
+    func supportsUnicode() -> Bool { true }
+    func bundleIdentifier() -> String! { field.bundleIdentifier() }
+    func windowLevel() -> CGWindowLevel { field.windowLevel() }
+    func supportsProperty(_ property: TSMDocumentPropertyTag) -> Bool { false }
+    func uniqueClientIdentifierString() -> String! { field.uniqueClientIdentifierString() }
+    func string(from range: NSRange, actualRange: NSRangePointer!) -> String! { nil }
+    func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect {
+        field.firstRect(forCharacterRange: aRange, actualRange: actualRange)
+    }
+}
+
 extension Obs {
     static let weChat = "com.tencent.xinWeChat"
 
     /// The calls the field got from `from` on, joined.
     static func callsSince(_ from: Int) -> String { field.calls[from...].joined(separator: " | ") }
 
-    /// `hello` selected and told through IMK unreadable, Obsidian's tree asleep for good (no selection read anywhere),
-    /// results typed out at once, no typos; "~bold" and ⏎ handed over by the key tap (`atTap`: nothing marked).
-    static func typeOut() {
-        obsSleeps(app, -1)
-        selectionField(app: electron, tells: .unreadable, passwordField: .some(false))
+    /// Results typed out at once, no typos; the keys handed over by the key tap (`atTap`: nothing marked).
+    static func typesOut() {
         var config = controller.services.loadSettings()
         (config.typeOut, config.typeOutMistakes) = (true, false)
         let settings = config
@@ -199,6 +260,14 @@ extension Obs {
         controller.applySettings()
         controller.typeOutSleep = { _ in }
         controller.atTap = true
+    }
+
+    /// `hello` selected and told through IMK unreadable, Obsidian's tree asleep for good (no selection read anywhere),
+    /// results typed out (`typesOut`); "~bold" and ⏎.
+    static func typeOut() {
+        obsSleeps(app, -1)
+        selectionField(app: electron, tells: .unreadable, passwordField: .some(false))
+        typesOut()
         trigger()
         pump(3) { !controller.composer.selectionPending }
         type("bold")
@@ -211,6 +280,39 @@ extension Obs {
         say("typeOutCalls", callsSince(before))
         say("document", field.text)
         say("logInsertedAtTheCaret", logLines().contains { $0.contains("inserted at the caret, selection not told") })
+    }
+
+    /// `hello` selected in "hello world", told through IMK unreadable, Obsidian's tree awake: its element tells `hello`
+    /// selected (`told`) or no element (none read). What is put in goes in a moment later (`LateField`), results typed
+    /// out (`typesOut`). "~bold" ⏎ typed with no run loop turn between the keys: the selection read after "~" (answered
+    /// on the main queue) is still to come at ⏎, which is parked for it.
+    static func parked(told: Bool) {
+        if told {
+            focus("obsidian-note", in: app, pid: pid)
+            selected("hello", at: NSRange(location: 0, length: 5), in: "obsidian-note")
+        }
+        selectionField(app: electron, tells: .unreadable, passwordField: .some(false))
+        field.text = "hello world"
+        typesOut()
+        controller.clientOverride = LateField(field)
+        let before = field.calls.count
+        var keys: [(String, UInt16, NSEvent.ModifierFlags)] = [("~", 0x32, .shift)]
+        keys += "bold".map { (String($0), SelfTest.keyCodes[$0] ?? 0, []) }
+        keys.append(("\r", VirtualKey.returnKey, []))
+        for (characters, code, flags) in keys {
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                         windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                         isARepeat: false, keyCode: code)!
+            _ = controller.handle(event, client: field)
+        }
+        say("parked", controller.composer.selectionPending)
+        pump(3) { !controller.composer.selectionPending && !controller.isTypingOut && field.text.filter { $0 == "*" }.count == 4 }
+        pump(0.3)
+        say("calls", callsSince(before))
+        say("document", field.text)
+        let logs = logLines()
+        say("logSelectionReadAX", logs.contains { $0.hasPrefix("selection read (AX") })
+        say("logInsertedAtTheCaret", logs.contains { $0.contains("inserted at the caret, selection not told") })
     }
 
     /// The tree woken as the field took the focus (the password field's read), telling no element; the "@" read a while
@@ -260,6 +362,8 @@ extension Obs {
             awakeNoElement()
         case "typeout":
             typeOut()
+        case "parked-told", "parked-untold":
+            parked(told: way == "parked-told")
         case "other-app-sys", "own-app-sys":
             obsSleeps(app, -1)
             focus("sys-field", in: "sys", role: "AXTextArea", pid: way == "own-app-sys" ? pid : 1)

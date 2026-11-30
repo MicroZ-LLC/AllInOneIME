@@ -150,15 +150,17 @@ extension AllInOneIMEInputController {
     }
 
     /// Whether a command is written (the draft starts with the command trigger, its results up or not) on no selection
-    /// read (`Composer.selection`: none told through IMK or by Accessibility, or none to be read there).
+    /// read (`Composer.selection`: none told through IMK or by Accessibility, or none to be read there). Not while the
+    /// selection is still read after the key (`selectionPending`): it may come with one (`UntoldSelection.pending`).
     @MainActor
     var writesCommandWithoutSelection: Bool {
-        composer.isComposing && composer.selection == nil && !composer.commandTrigger.isEmpty
+        composer.isComposing && composer.selection == nil && !composer.selectionPending && !composer.commandTrigger.isEmpty
             && composer.draft.hasPrefix(composer.commandTrigger)
     }
 
     /// Where what a command written on no selection read puts in goes (`writesCommandWithoutSelection`, now or as the
-    /// outputs done last left it: `untoldSelection`), in an app built on Chromium or Electron (`chromiumApp`), whose
+    /// outputs done last left it: `untoldSelection`; one whose selection was being read then, settled with none since:
+    /// `UntoldSelection.pending`), in an app built on Chromium or Electron (`chromiumApp`), whose
     /// field has text selected that no one read (Obsidian's asleep tree, its IMK client telling none): the end of what
     /// the field tells selected, as an empty range, so that nothing of it is taken out (text put in, or marked, with no
     /// range takes the place of what is selected: a snippet's `****` took `hello`'s). Only where the field tells text
@@ -170,7 +172,8 @@ extension AllInOneIMEInputController {
     @MainActor
     func untoldSelectionEnd(in target: IMKTextInput, key: Bool) -> NSRange? {
         let app = target.bundleIdentifier()
-        guard untoldSelection.command || writesCommandWithoutSelection, chromiumApp(app), !FieldInfo(app: app).tellsNoField,
+        let untold = untoldSelection.command || (untoldSelection.pending && !composer.selectionPending)
+        guard untold || writesCommandWithoutSelection, chromiumApp(app), !FieldInfo(app: app).tellsNoField,
               !Self.isTerminal(target) else { return nil }
         let range = target.selectedRange()
         guard range.location != NSNotFound, range.length != NSNotFound else { return nil }
@@ -192,10 +195,11 @@ extension AllInOneIMEInputController {
     }
 
     /// What `untoldSelection` keeps once the outputs are done (`apply`): whether a command is written on no selection
-    /// read now; once none is, nothing of the one before.
+    /// read now, or on one still read after its key; once none is, nothing of the one before.
     @MainActor
     func noteUntoldSelection() {
         untoldSelection.command = writesCommandWithoutSelection
+        untoldSelection.pending = composer.selectionPending
         if !untoldSelection.command { untoldSelection.markedAfter = false }
     }
 
@@ -238,6 +242,9 @@ extension AllInOneIMEInputController {
     @MainActor @discardableResult
     func replaceRange(_ text: String, range: Range<Int>?, in target: IMKTextInput?, duringKey: Bool, marking: Bool) -> Bool {
         cancelPendingReplace("another result in place of the selection")
+        // A command on a selection read: what follows in these outputs (its result typed out) never goes after what the
+        // field still tells selected, the text this takes out (an Electron app's field puts an insert in a moment later).
+        untoldSelection = UntoldSelection()
         let range = range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound
         let marked = selectionMarked
         selectionMarked = nil
@@ -514,8 +521,13 @@ extension AllInOneIMEInputController {
 
 /// A command written on no selection read (`AllInOneIMEInputController.writesCommandWithoutSelection`) as the outputs
 /// done last left it, and whether a key of it marked after text its field told selected, which no one read
-/// (`untoldSelectionEnd`): the field's caret is right after that text since, where what ends the command goes.
+/// (`untoldSelectionEnd`): the field's caret is right after that text since, where what ends the command goes. `pending`:
+/// one whose selection was still read after its key then (`Composer.selectionPending`), a key parked for the read; once
+/// it is settled with none, what that key puts in goes as for one written on no selection read. Read with one, the
+/// result goes in its place (`SessionOutput.replace`), which resets all this: nothing after it in the same outputs (the
+/// result typed out) goes after what the field may still tell selected for a moment, the text just taken out.
 struct UntoldSelection {
     var command = false
+    var pending = false
     var markedAfter = false
 }
