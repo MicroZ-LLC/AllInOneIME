@@ -1,7 +1,7 @@
 import AllInOneIMECore
 import AppKit
 
-/// Step 3's wait between the two Escapes an example's click posts first (`StartModel.strokes`) and the keys that type
+/// Step 4's wait between the two Escapes an example's click posts first (`StartModel.strokes`) and the keys that type
 /// the example. Esc in the @ list may put the draft's text in as typed (`Composer.handleOneAtKey`), and that comes back
 /// from the input method (this process's own, through the field's input context) some time after the key is posted,
 /// never during the click. So the field is emptied after it is in and before the example's first key goes out: emptied
@@ -69,7 +69,7 @@ final class StartFieldSettle {
         settle.lookLater()
     }
 
-    /// The wait going on stopped, its `then` never run: a newer ask for step 3's keys, or the window closed.
+    /// The wait going on stopped, its `then` never run: a newer ask for step 4's keys, or the window closed.
     static func cancel() { current?.stop() }
 
     /// Whether the Escapes are handled (above). `draftOpen`: the input method has something open now. Each `since…` is

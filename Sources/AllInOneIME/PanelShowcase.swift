@@ -211,6 +211,22 @@ enum PanelShowcase {
 /// command editor (`renderCommandEditor`).
 @MainActor
 enum SettingsPageImages {
+    /// The command's `options` (what follows `--settings-image`): `zh` and `dark`, and
+    /// - `extensions=<folder>[,<found folder>…]`: the Custom Commands page shows those folders' extensions instead of the
+    ///   user's (the first as added, the others as found by Spotlight);
+    /// - `update=available|current|downloading|failed`: the About page's Updates card in that state;
+    /// - `agent=gemini|kiro|custom:<command>`: the agent `@agent` hands the text to;
+    /// - `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
+    ///   `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed;
+    /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`).
+    static func run(output: URL, options: [String]) -> Never {
+        func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
+        let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
+        if let step = value("start").flatMap(Int.init) { StartImages.run(output: output, step: step, chinese: chinese, dark: dark) }
+        run(output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),
+            agent: value("agent"), doctor: value("doctor"))
+    }
+
     static func run(output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,
                     agent: String? = nil, doctor: String? = nil) -> Never {
         let app = NSApplication.shared
@@ -403,7 +419,7 @@ enum SettingsPageImages {
     }
 
     /// `view` drawn offscreen in `appearance` into a PNG of `size`, on the window's background (a sheet's).
-    private static func render<V: View>(_ view: V, size: NSSize, to url: URL, appearance: NSAppearance.Name) {
+    static func render<V: View>(_ view: V, size: NSSize, to url: URL, appearance: NSAppearance.Name) {
         let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
                               styleMask: [.titled], backing: .buffered, defer: false)

@@ -3125,7 +3125,7 @@ final class SettingsWindow {
     /// Shows the window; opened now, it starts on General.
     func show() { show(opening: nil) }
 
-    /// The settings the window shows, kept once built (closed, the window keeps them too): the start's step 2 shows the
+    /// The settings the window shows, kept once built (closed, the window keeps them too): the start's step 3 shows the
     /// same ones (`StartWindow`), so the config file and the AWS files are read for both once, and what one looks at (a
     /// CLI's sign-in) the other sees. Built now, with the config file as it is, if there are none for it yet.
     var settings: SettingsModel {
