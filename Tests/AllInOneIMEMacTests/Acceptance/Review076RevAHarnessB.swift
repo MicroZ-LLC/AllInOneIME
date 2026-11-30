@@ -70,6 +70,8 @@ extension RevA {
         controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 2_000_000) }
         // WeChat (#193, #197), Slack and the Electron app of the test's own are told as Chromium apps.
         controller.chromiumApp = { $0 == RevA.weChat || $0 == RevA.slack || $0 == RevA.appendsElectron }
+        // Slack and the test's own Electron app are Electron's: their trees woken as Slack's is, installed or not.
+        controller.electronApp = { $0 == RevA.slack || $0 == RevA.appendsElectron }
         RevA.accessibility = accessibility
         controller.selectBackwards = { count in
             RevA.backwards.append(count)

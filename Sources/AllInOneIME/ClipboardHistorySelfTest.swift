@@ -39,11 +39,11 @@ extension SelfTest {
                 needs: .composing)
         typealias Call = PageFieldClient.Call
         let saved = (history: controller.services.clipboardHistory, read: controller.readClipboard, chromium: controller.chromiumApp,
-                     pass: controller.passPasteKey, override: controller.clientOverride, peek: controller.peekClipboard)
+                     electron: controller.electronApp, pass: controller.passPasteKey, override: controller.clientOverride, peek: controller.peekClipboard)
         defer {
             controller.services.clipboardHistory = saved.history
             (controller.readClipboard, controller.chromiumApp, controller.passPasteKey) = (saved.read, saved.chromium, saved.pass)
-            controller.peekClipboard = saved.peek
+            (controller.peekClipboard, controller.electronApp) = (saved.peek, saved.electron)
             controller.clientOverride = saved.override
             controller.activateServer(client)
             controller.composer.setInputMode(settings.defaultInput)
@@ -64,7 +64,7 @@ extension SelfTest {
         controller.passPasteKey = { controlVs += 1 }
         controller.passCommandV = { commandVs += 1 }
         let slack = "com.tinyspeck.slackmacgap"
-        controller.chromiumApp = { $0 == slack }
+        (controller.chromiumApp, controller.electronApp) = ({ $0 == slack }, { $0 == slack })  // Slack's keys marked, its tree woken
         let panel = CandidatePanel.shared
 
         /// `field` focused in English, ⌃V, the panel waited for; then ⏎ during its key (`during`, before the run loop
