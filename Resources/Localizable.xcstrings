@@ -40266,7 +40266,7 @@
       }
     },
     "Typed at the start of a sentence, it opens the commands." : {
-      "comment" : "打在句首打开命令列表。",
+      "comment" : "句首打它，打开命令。",
       "localizations" : {
         "de" : {
           "stringUnit" : {

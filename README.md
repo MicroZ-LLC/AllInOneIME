@@ -731,13 +731,14 @@ something, never naming them.
 
 Settings has six pages in the sidebar, in this order, and opens on Common:
 
-- **Common**: the settings most people need, and at the top a field to say what to change ("translate into English and
-  Japanese, candidates in a column"; ⏎ asks the AI, as the search's **Change: …** does). **Typing**: the input languages
+- **Common**: the settings most people need. First, above everything else, the magic key: a card with the key drawn
+  large, what it does and an example (`@translate`), and **Change ▾** at the right (a click on the card opens the
+  symbols to pick from). Then a field to say what to change ("translate into English and Japanese, candidates in a
+  column"; ⏎ asks the AI, as the search's **Change: …** does). **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin or Wubi 86; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
   an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. **Commands and
-  features**: the magic key, Translate to (`@translate`'s languages), Clipboard history (with Clear History) and
-  Autocomplete (Beta). The last line says how many settings More Settings has. A language pack's problem shows its
+  features**: Translate to (`@translate`'s languages), Clipboard history (with Clear History) and Autocomplete (Beta). The last line says how many settings More Settings has. A language pack's problem shows its
   banner on this page.
 - **AI**: the AI that answers (the provider, its model, its key or AWS profile, and Test Connection; the base URL is
   under More…, which opens by itself once one is set) on a row with its logo, name and status and **Change ▾** at the
