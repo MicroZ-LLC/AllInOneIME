@@ -200,15 +200,16 @@ extension UIText {
     /// under it.
     public static var pinyinSchemeLabel: String { tr("输入方式", "Typing") }
     public static var pinyinSchemeHelp: String {
-        tr("全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3）。",
-           "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3).")
+        tr("全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg）。",
+           "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg).")
     }
 
     /// Shape codes after "`" while typing pinyin (Settings → Input → Chinese → Typing, `Config.shapeCode`): its name, what
-    /// it says under it, and its Off.
+    /// it says under it (a tap of the right ⌥ is "`" there too: `Composer.shapeCodeTap`), and its Off.
     public static var shapeCodeLabel: String { tr("辅助码", "Shape codes") }
     public static var shapeCodeHelp: String {
-        tr("拼音后按 ` 再打形码，筛出想要的字", "After the pinyin, press ` and type the shape code to narrow the candidates")
+        tr("拼音后按 ` 或单击右 ⌥，再打形码，筛出想要的字",
+           "After the pinyin, press ` or tap right ⌥, then type the shape code to narrow the candidates")
     }
     public static var shapeCodeOff: String { tr("关闭", "Off", key: "shapeCode.off") }
 

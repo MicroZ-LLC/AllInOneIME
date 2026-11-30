@@ -2,7 +2,6 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import AppKit
 import SwiftUI
-import UserNotifications
 
 // AllInOneIME's own updates, from Settings → About (and the input menu's "Check for Updates…"):
 //
@@ -124,7 +123,7 @@ enum UpdateStaging {
     /// `app`'s input method runs (`--version`) and says it's `version`.
     static func launchCheck(_ app: URL, version: String) throws {
         let executable = app.appendingPathComponent("Contents/MacOS/AllInOneIME")
-        let result = UpdateProcess.run(executable.path, ["--version"], timeout: 30)
+        let result = ProcessOutput.tool(executable.path, ["--version"], timeout: 30)
         guard result.status == 0, result.output == version else {
             throw UpdateError.invalidApp("\(app.lastPathComponent) doesn't start (\(result.status): \(result.output.prefix(200)))")
         }
@@ -161,38 +160,17 @@ enum UpdateStaging {
     }
 }
 
-/// Runs a tool to its end (or kills it after `timeout`); stdout and stderr together, trimmed.
-enum UpdateProcess {
-    struct Result {
-        var status: Int32
-        var output: String
-    }
-
-    static func run(_ path: String, _ arguments: [String], timeout: TimeInterval) -> Result {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        let output = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-update-\(UUID().uuidString).out")
-        FileManager.default.createFile(atPath: output.path, contents: nil)
-        defer { try? FileManager.default.removeItem(at: output) }
-        guard let handle = try? FileHandle(forWritingTo: output) else { return Result(status: -1, output: "can't write its output") }
-        defer { try? handle.close() }
-        process.standardOutput = handle
-        process.standardError = handle
-        process.standardInput = FileHandle.nullDevice
-        do { try process.run() } catch { return Result(status: -1, output: error.localizedDescription) }
-        let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
-        if process.isRunning {
-            process.terminate()
-            Thread.sleep(forTimeInterval: 1)
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-            process.waitUntilExit()
-            return Result(status: -1, output: "timed out after \(Int(timeout)) s")
+extension ProcessOutput {
+    /// One of the updater's tools run to its end (stopped after `timeout`): its status and what it printed, standard
+    /// output then standard error, trimmed; -1 and why when it couldn't start or was stopped.
+    static func tool(_ path: String, _ arguments: [String], timeout: TimeInterval) -> (status: Int32, output: String) {
+        do {
+            let result = try run(URL(fileURLWithPath: path), arguments, timeout: timeout)
+            let text = String(decoding: result.output + result.errors, as: UTF8.self)
+            return (result.status, text.trimmingCharacters(in: .whitespacesAndNewlines))
+        } catch {
+            return (-1, error.localizedDescription)
         }
-        let text = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
-        let status = process.terminationReason == .uncaughtSignal ? -process.terminationStatus : process.terminationStatus
-        return Result(status: status, output: text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
 
@@ -259,7 +237,7 @@ enum UpdateHelper {
             if !locations.isTest, BundleSwap.exists(locations.inputMethod), reopenSettings || !running {
                 let executable = locations.inputMethod.appendingPathComponent("Contents/MacOS/AllInOneIME")
                 if let failure = UpdateRelaunch.start(locations.inputMethod, newInstance: !running, settings: reopenSettings,
-                                                      open: { let run = UpdateProcess.run("/usr/bin/open", $0, timeout: 30); return (run.status, run.output) },
+                                                      open: { ProcessOutput.tool("/usr/bin/open", $0, timeout: 30) },
                                                       running: { !UpdateRelaunch.processes(running: executable).isEmpty }) {
                     say("✗ the input method didn't start again: \(failure); it starts once it is chosen in the input menu or "
                         + "AllInOneIME Settings is opened")
@@ -335,10 +313,10 @@ enum UpdateHelper {
 
     /// The apps installed now registered with Launch Services, and the input method with the text input system by its own
     /// `--register`: what that said.
-    static func registerInstalled(_ locations: UpdateLocations) -> UpdateProcess.Result {
-        _ = UpdateProcess.run(lsregister, ["-f", locations.inputMethod.path, locations.settingsApp.path], timeout: 60)
-        return UpdateProcess.run(locations.inputMethod.appendingPathComponent("Contents/MacOS/AllInOneIME").path,
-                                 ["--register"], timeout: 300)
+    static func registerInstalled(_ locations: UpdateLocations) -> (status: Int32, output: String) {
+        _ = ProcessOutput.tool(lsregister, ["-f", locations.inputMethod.path, locations.settingsApp.path], timeout: 60)
+        return ProcessOutput.tool(locations.inputMethod.appendingPathComponent("Contents/MacOS/AllInOneIME").path,
+                                  ["--register"], timeout: 300)
     }
 
     /// Waits for the input method that started this helper to quit (it does once the helper runs); ends it
@@ -531,8 +509,11 @@ final class UpdateController: ObservableObject {
     @Published var lastChecked: Date?
     /// What the last update did, shown on the About page after the restart.
     @Published var lastResult: UpdateResult?
-    /// What this launch shows first, of its own (`start`): the step to add the input source right after the move.
-    private(set) var firstShown = SystemIdentity.FirstShown.nothing
+    /// What this launch shows first, of its own (`start`, FirstShown.swift): the step to add the input source right after
+    /// the move. nil: not decided yet (it waits for the first look at the input source).
+    var firstShown: SystemIdentity.FirstShown?
+    /// Waiting for `firstShown` (`whenFirstShown`).
+    var waitingForFirstShown: [(SystemIdentity.FirstShown) -> Void] = []
 
     var updater = Updater(manifestURL: Updater.defaultManifestURL)
     var locations = UpdateLocations.real
@@ -540,6 +521,9 @@ final class UpdateController: ObservableObject {
     /// Only the installed copy updates itself; any other (a developer's build) links to the download instead.
     var updatesInPlace = UpdateLocations.runningIsInstalled
     var now: () -> Date = Date.init
+    /// Whether a text field's activation checks when one is due (`checkIfDue`). Off in the self-test: its fields ask
+    /// allinoneime.com nothing, post no notification and leave this Mac's update state (the input method's defaults) alone.
+    var checksInBackground = true
     private var task: Task<Void, Never>?
     /// A new version's notification and its buttons (`UpdateNotifier`): macOS's notification center, the settings as the
     /// input method reads them, the defaults the rest of this state is in.
@@ -579,25 +563,7 @@ final class UpdateController: ObservableObject {
         }
         let result = lastResult
         Task { await notifier.restarted(after: result) }
-        // Moved to this system identity (from a version before it, by its update or the installer): macOS asks again for
-        // the permissions it keeps by bundle ID. Said once: About, its update row saying which (`UpdateText.moved`), with
-        // Troubleshoot outlined, which lists those still to allow, once the input method has started. Its input source not
-        // added yet (macOS leaves that to the user; nothing of AllInOneIME types until then): About from its top at once,
-        // that step the first thing shown (`InputSourceStepSection`; a settings window asked for at launch opens on it
-        // too, `firstShown`), and Troubleshoot outlined once it is added.
-        let status = InputSourceStatus.shared
-        firstShown = SystemIdentity.firstShown(after: result, inputSourceEnabled: !status.needsAdding)
-        switch firstShown {
-        case .nothing:
-            break
-        case .inputSourceStep:
-            log.notice("moved to this system identity: About shows the step to add the input source first, then the permissions")
-            DispatchQueue.main.async { SettingsWindow.shared.show(page: .about) }
-            status.whenAdded = { SettingsWindow.shared.show(page: .about, spot: .troubleshoot) }
-        case .permissions:
-            log.notice("moved to this system identity: the permissions are told on the About page")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SettingsWindow.shared.show(page: .about, spot: .troubleshoot) }
-        }
+        decideFirstShown(after: result)
         clearLeftovers()
         lastChecked = defaults.object(forKey: Self.successKey) as? Date
         if let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey),
@@ -624,9 +590,10 @@ final class UpdateController: ObservableObject {
 
     /// A check in the background if one is due (`UpdateSchedule`): quick enough for a text field's activation.
     func checkIfDue() {
-        guard task == nil, UpdateSchedule.isDue(now: now(), lastSuccess: defaults.object(forKey: Self.successKey) as? Date,
-                                                lastAttempt: defaults.object(forKey: Self.attemptKey) as? Date,
-                                                enabled: LiveConfig.current.checkForUpdates) else { return }
+        guard checksInBackground, task == nil,
+              UpdateSchedule.isDue(now: now(), lastSuccess: defaults.object(forKey: Self.successKey) as? Date,
+                                   lastAttempt: defaults.object(forKey: Self.attemptKey) as? Date,
+                                   enabled: LiveConfig.current.checkForUpdates) else { return }
         check(userInitiated: false)
     }
 
@@ -748,63 +715,6 @@ final class UpdateController: ObservableObject {
         } catch {
             log.error("could not turn update notifications off: \(String(describing: error), privacy: .public)")
         }
-    }
-}
-
-// MARK: - Notifications
-
-/// macOS's notification center for the updater's notifications (`UpdateNotifier`). A new version's has Update and Don't
-/// Show Again, neither of which brings anything to the front (no `.foreground`): the app being typed in keeps its keys.
-/// What the user does with them comes back through the input method's one delegate of the notification center
-/// (`AgentMonitor`).
-@MainActor
-final class SystemUpdateNotices: UpdateNoticePoster {
-    static let shared = SystemUpdateNotices()
-    /// A new version's category (its buttons); a failure's has none: clicking it is all.
-    nonisolated static let category = "update-available"
-    /// In a notification's userInfo: which of the updater's it is (`UpdateNotice.Kind`).
-    nonisolated static let userInfoKey = "update"
-
-    func permission() async -> UpdateNoticePermission {
-        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
-        case .notDetermined: return .notAsked
-        case .authorized, .provisional, .ephemeral: return .allowed
-        case .denied: return .denied
-        @unknown default: return .denied
-        }
-    }
-
-    func askPermission() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
-    }
-
-    func post(_ notice: UpdateNotice) async {
-        let center = UNUserNotificationCenter.current()
-        let content = UNMutableNotificationContent()
-        content.title = notice.title
-        content.body = String(notice.body.prefix(240))
-        content.sound = .default
-        content.userInfo = [Self.userInfoKey: notice.kind.rawValue]
-        if notice.kind == .available {
-            // The buttons in the interface language of now.
-            center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [
-                UNNotificationAction(identifier: UpdateNoticeAction.update.rawValue, title: tr("更新", "Update"), options: []),
-                UNNotificationAction(identifier: UpdateNoticeAction.dontShowAgain.rawValue, title: tr("不再提示", "Don't Show Again"), options: []),
-            ], intentIdentifiers: [])])
-            content.categoryIdentifier = Self.category
-        }
-        do {
-            try await center.add(UNNotificationRequest(identifier: "update-\(notice.kind.rawValue)-\(notice.version)", content: content, trigger: nil))
-            log.notice("update notification: \(notice.kind.rawValue, privacy: .public) \(notice.version, privacy: .public)")
-        } catch {
-            log.error("could not post the update notification: \(String(describing: error), privacy: .public)")
-        }
-    }
-
-    /// The action of a response to one of these (nil: dismissed, nothing to do).
-    nonisolated static func action(_ identifier: String) -> UpdateNoticeAction? {
-        if identifier == UNNotificationDefaultActionIdentifier { return .open }
-        return UpdateNoticeAction(rawValue: identifier).flatMap { $0 == .open ? nil : $0 }
     }
 }
 

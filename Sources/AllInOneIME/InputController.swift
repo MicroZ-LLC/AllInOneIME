@@ -81,12 +81,18 @@ final class AllInOneIMEInputController: IMKInputController {
     var clientOverride: IMKTextInput?
     /// Set for one `apply`: its outputs answer a key the session took that composes (see `apply`).
     private var keyComposes = false
+    /// Whether a command was written in the panel (`Composer.draftInPanel`) before the key being answered: with it after
+    /// the key, whether the key started one, ended one, or is one of its own (`draftKeyMark`).
+    var draftInPanelBeforeKey = false
+    /// A command written on no selection read, as the outputs done last left it (`noteUntoldSelection`): what the outputs
+    /// of a key that ends it put in never takes the place of text the field may still select (`untoldSelectionEnd`).
+    var untoldSelection = UntoldSelection()
     /// Keeps the app a text field became active in, for Settings → Apps' "Add App…" (the self-test keeps none).
     var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) } }
-    /// Opens an `@open` result: a web address in the default browser, anything else as a file (the self-test opens
-    /// nothing).
-    var openItem: (String) -> Void = {
-        NSWorkspace.shared.open(SearchResult(name: "", path: $0).webURL ?? URL(fileURLWithPath: $0))
+    /// Opens an `@open` result: a web address in the default browser, anything else as a file, or shown in Finder where
+    /// opening would run it (`FileOpenPolicy`; the self-test opens nothing).
+    var openItem: (String) -> Void = { path in
+        MainActor.assumeIsolated { FileOpenPolicy.open(path) }
     }
     /// Opens a background `@agent` task (Claude Code's) in Terminal.
     var openAgent: (String) -> Void = { id in MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
@@ -132,7 +138,7 @@ final class AllInOneIMEInputController: IMKInputController {
     /// self-test: it would look at the real clipboard's types).
     var warmsUpVision = true
     /// The keyboard layout this text field was last told to type with (`applyKeyboardLayout`).
-    private var appliedLayout: String?
+    private(set) var appliedLayout: String?
     /// The recording in progress (a `DictationSession`, which needs macOS 26).
     private var voiceSession: AnyObject?
     /// Self-test only: recognize this audio file instead of the microphone.
@@ -159,6 +165,15 @@ final class AllInOneIMEInputController: IMKInputController {
     /// back as it was (`markBeforeCaret`), so the caret is after it while the panel shows; what a row of the panel puts in
     /// goes in its place, as a paste over a selection does (`takePastedOver`). Only while that panel shows, in that field.
     private var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
+    /// The selected text the key that started a command on it marked in its own place, in an app that tells no field
+    /// (`markKeyAddingNothing`: WeChat, whose selection is a caret after it since): the field selects it again before
+    /// what replaces it goes in (`replaceRange`).
+    var selectionMarked: (range: NSRange, text: String)?
+    /// The result waiting for that field to select the text again (`replaceRange`), given up on a click, Esc, a key, the
+    /// focus moving (`cancelPendingReplace`); and what waits for a result to be in place of the selection, in order
+    /// (`onceReplaced`: typing it out, a snippet's caret). Nil: nothing waits.
+    var pendingReplace: Task<Void, Never>?
+    var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
     /// Kept while the session waits for a web page a request takes along (`InputSession.waitsForPage`): the request
     /// starts even if the field is gone by then.
     private var keepAlive: AllInOneIMEInputController?
@@ -167,24 +182,32 @@ final class AllInOneIMEInputController: IMKInputController {
     var ghostToken = 0
     var ghostInPanel = false
     /// The self-test's say whether the field is a password field, as autocomplete's read asks Accessibility
-    /// (`passwordFieldByAccessibility`): its harness field is never the one focused. Nil: Accessibility's.
+    /// (`readFieldAfterPause`, `readPasswordField`): its harness field is never the one focused. Nil: Accessibility's.
     var passwordField: (@MainActor () -> Bool)?
     /// Whether an app (its bundle id) is built on Chromium or Electron (`ChromiumApps`): a key the rows take there is kept
     /// from its page with marked text (`marksRow`). Each app told once found, for every field (`chromiumApps`); the
     /// self-test's say for its fake fields.
     var chromiumApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isChromium($0) }
+    /// Whether an app (its bundle id) is an Electron app (`ChromiumApps.Known.isElectron`: Slack, Obsidian, VS Code), the
+    /// only kind whose accessibility tree is woken (`wakesTree`): never a Chromium browser, a CEF app or WeChat. Told by
+    /// the same `chromiumApps`; the self-test's say for its fake fields.
+    var electronApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isElectron($0) }
     static let chromiumApps = ChromiumApps.Known { id in
-        NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL
-            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+        NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
     }
     /// The field's frame the suggestion is cut at (`placeGhost`), asked once a suggestion (nil: not yet; .some(nil): not
     /// known); the self-test's own (`fieldFrame`: its harness field isn't the one focused), else Accessibility's.
     var ghostField: NSRect??
+    /// Counts the field frames asked (`askGhostField`): an answer to an earlier one (another suggestion's, another
+    /// field's) is gone by.
+    var ghostFieldAsked = 0
     var fieldFrame: (@MainActor () -> NSRect?)?
     /// What a panel's anchor goes by in this field (`PanelAnchor.Memory`: the last rect to trust it told), and a count
     /// that ends the field's being asked again for one (`reaskAnchor`): a key, the panel placed anew, the field left.
     var panelAnchor = PanelAnchor.Memory()
     var anchorToken = 0
+    /// What Accessibility told of the caret off the main thread, for the panel's anchor (`accessibilityCaret`).
+    var anchorReads = AnchorReads()
     /// How many times the panel was placed (`anchor`): one placed while the field was asked holds what's newer.
     var placements = 0
     /// What the log said last of a panel's anchor not trusted (`anchor`).
@@ -200,7 +223,7 @@ final class AllInOneIMEInputController: IMKInputController {
         var services = MainActor.assumeIsolated { MainThreadBox(SessionServices.mac) }.value
         services.pastesInTerminal = { MainActor.assumeIsolated { box.value?.canPasteInTerminal() ?? false } }
         services.keyTranslator = {
-            MainActor.assumeIsolated { box.value?.appliedLayout.flatMap(KeyboardLayout.init(id:)) ?? KeyboardLayout.current() }
+            MainActor.assumeIsolated { box.value?.appliedLayout.flatMap(KeyboardLayout.cached(id:)) ?? KeyboardLayout.current() }
         }
         services.translateChip = { MainActor.assumeIsolated { box.value?.translateChip() } }
         // Autocomplete: what it learns and counts, one for every field; an app's name for what it says of the app.
@@ -249,21 +272,6 @@ final class AllInOneIMEInputController: IMKInputController {
         apply(session.handle(event).outputs, client: nil)
     }
 
-    /// The selection only Accessibility tells (`SessionOutput.readSelection`), read off the main thread once the "@" key is
-    /// answered (the app answers it on its own main thread, free once the key is), and handed back to the session as read
-    /// `id` (`SessionEvent.selection`): a key parked for it is done then, and one that settled it as none dropped it. Only
-    /// how long it is is logged.
-    @MainActor
-    func readSelectionAfterKey(id: Int) {
-        let box = WeakBox(self)
-        DispatchQueue.global(qos: .userInitiated).async {
-            let text = SelectedText.readWithAccessibility()
-            if let text { log.notice("selection read (AX, after the key, \(text.count) characters)") }
-            let selection = text.map { Composer.Selection(text: $0) }
-            DispatchQueue.main.async { MainActor.assumeIsolated { box.value?.received(.selection(selection, id: id)) } }
-        }
-    }
-
     /// The extensions or plugins changed in the background (`LiveExtensions.changed`, `LivePlugins.changed`): an "@" list
     /// open in this field shows them at once (`InputSession.commandsChanged`).
     @MainActor
@@ -292,28 +300,11 @@ final class AllInOneIMEInputController: IMKInputController {
         }
     }
 
-    // MARK: - IMK entry points
-
-    override func recognizedEvents(_ sender: Any!) -> Int {
-        Int(NSEvent.EventTypeMask.keyDown.rawValue | NSEvent.EventTypeMask.flagsChanged.rawValue)
-    }
-
-    override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
-        guard let event else { return false }
-        let client = sender as? IMKTextInput
-        switch event.type {
-        case .keyDown:
-            return MainActor.assumeIsolated { handleKeyDown(event, client: client) }
-        case .flagsChanged:
-            MainActor.assumeIsolated { handleFlagsChanged(event, client: client) }
-            return false  // the application must see modifier changes too
-        default:
-            return false
-        }
-    }
+    // MARK: - IMK entry points (the keys': InputController+Recording.swift)
 
     override func activateServer(_ sender: Any!) {
         super.activateServer(sender)
+        IMKRecorder.shared.event("activate", client: sender)
         MainActor.assumeIsolated {
             commitRow()  // in the field it went into, while that one's session is on
             appliedLayout = nil  // the layout is told to each text field
@@ -324,7 +315,7 @@ final class AllInOneIMEInputController: IMKInputController {
             if let app { recordApp(app) }
             // The app's own starting language, rewrite styles, typing out (`AppProfile`); a terminal pastes on ⌘V itself.
             let field = FieldInfo(app: app, terminal: Self.isTerminal(app: app))
-            apply(session.handle(.focus(field)).outputs, client: sender as? IMKTextInput)
+            takeFocus(field, client: sender as? IMKTextInput)
             // Translate as You Type's target removed: the first output language typed text goes into, else off.
             translateModeFollow(services.loadSettings())
             // The candidates' characters, when they follow the system's languages and those changed (`RimeFuzzy.follow`);
@@ -342,6 +333,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     override func commitComposition(_ sender: Any!) {
         // The app wants everything in now (a click elsewhere in it): what is typed out goes in, the pinyin doesn't.
+        IMKRecorder.shared.event("commitComposition", client: sender)
         MainActor.assumeIsolated { leaveField(.commit, client: sender as? IMKTextInput, insertingRest: true) }
     }
 
@@ -351,14 +343,18 @@ final class AllInOneIMEInputController: IMKInputController {
     /// with typos fixed on the way is the session's (`Config.typeOutRate`, `typeOutVaries`, `typeOutMistakes`).
     var typeOutSleep: @Sendable (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
     var typeOutRandom: (() -> Double)?
-    private var typingTask: Task<Void, Never>?
+    var typingTask: Task<Void, Never>?
     /// The plan being typed, and the field it goes into (`TypeOut.Typist`: it keeps the field right while a typo is in it).
-    private var typist = TypeOut.Typist([], start: 0)
-    private var typingField: TypingField?
+    var typist = TypeOut.Typist([], start: 0)
+    /// Typing out stopped, the field looked at again a little later (`settleStop`): whether the rest goes in then.
+    var stopsInsertingRest: Bool?
+    /// The keys that type, typed while a stop settles (`keyWhileTypingOut`), each with its field: handled once it has.
+    var keysWhileStopping: [(event: NSEvent, client: IMKTextInput?)] = []
+    var typingField: TypingField?
     /// Line breaks, tabs and other control characters go in as a paste (a terminal; `TerminalPaste`).
-    private var typingPastes = false
+    var typingPastes = false
     /// A snippet being typed out: where its caret goes once it's all in (`moveCaret`).
-    private var caretAfterTyping: Int?
+    var caretAfterTyping: Int?
 
     /// Whether line breaks can go into a terminal as a paste, and pasting there: false where it wasn't pasted after all,
     /// nil where it was stopped and nothing goes in (another app frontmost now: `TerminalPaste.paste`; the self-test
@@ -370,6 +366,14 @@ final class AllInOneIMEInputController: IMKInputController {
     var passPasteKey: @MainActor () -> Void = { TerminalPaste.postControlV() }
     /// ⌘V to the app, marked as ours (an app's own paste: clipboard history's image, ⌃V again; the self-test counts it).
     var passCommandV: @MainActor () -> Void = { TerminalPaste.postCommandV() }
+    /// Shift+← that many times to the app, marked as ours: WeChat's field selects the text a result replaces again
+    /// (`replaceRange`, on the main thread; a test moves its own field's selection instead, which needs no Accessibility
+    /// and no app frontmost: `keysReachField` says so then).
+    var selectBackwards: (Int) -> Void = { n in MainActor.assumeIsolated { TerminalPaste.post(VirtualKey.left, .maskShift, times: n) } } {
+        didSet { keysReachField = { _ in true } }
+    }
+    /// Whether keys posted now reach a field and the key being answered doesn't (`keysReach`): nil, the Mac's say.
+    var keysReachField: (@MainActor (IMKTextInput) -> Bool)?
     /// A kept image pasted with the app's paste key, the clipboard put back after (`TerminalPaste.pasteImage`; the
     /// self-test records it instead).
     var pasteImage: @MainActor (Data, Bool) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1) }
@@ -406,7 +410,7 @@ final class AllInOneIMEInputController: IMKInputController {
     /// couldn't be pasted after all (what is on the clipboard couldn't be kept: `TerminalPaste.paste`), while the field
     /// is still the one typed in. Nothing where the paste was stopped (another app frontmost now).
     @MainActor
-    private func insert(_ text: String, into client: IMKTextInput?, replacing range: NSRange = AllInOneIMEInputController.notFound) {
+    func insert(_ text: String, into client: IMKTextInput?, replacing range: NSRange = AllInOneIMEInputController.notFound) {
         commitRow()  // a row marked during the key goes in first: the text would take its place
         if Composer.actsInTerminal(text), Self.isTerminal(client), canPasteInTerminal() {
             let paste = pasteInTerminal, session = fieldSession
@@ -436,177 +440,47 @@ final class AllInOneIMEInputController: IMKInputController {
         markRow(" ", replacing: nil, in: target, for: "a key the rows took in a terminal", takenOut: true)
     }
 
-    /// A result in place of the selection the command worked on (`Composer.Effect.replaceSelection`): by its range, which
-    /// the text input protocol has fields honor; one that ignores it still has the text selected, and an insert replaces
-    /// what is selected. A result that starts with the selection (`@reply`'s, after the message selected) only has the
-    /// rest inserted after it (`afterSelection`): the selection is never rewritten, its formatting, links and images kept.
-    /// A field that doesn't take the result in its place is remembered (`rememberIfNotReplaced`).
-    @MainActor
-    func replaceSelection(_ text: String, _ selection: Composer.Selection, in client: IMKTextInput?) {
-        guard let client else { return }
-        if let (rest, end) = Self.afterSelection(text, selection) {
-            client.insertText(rest, replacementRange: end)
-            log.notice("inserted after the selection (\(rest.count) characters)")
-            return
-        }
-        let range = selection.range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound
-        client.insertText(text, replacementRange: range)
-        log.notice("selection replaced (\(selection.range == nil ? "what is selected" : "its range", privacy: .public), \(text.count) characters)")
-        rememberIfNotReplaced(text, selection, in: client)
-    }
+    // A result in place of the selection the command worked on (`SessionOutput.replace`), and an app whose field doesn't
+    // take it there learned (`replaceRange`, `learnIfNotReplaced`): InputController+Composing.swift.
 
-    /// How long after a result went in place of the selection its field is read back, and again: a browser tells its text
-    /// late, so only what it says both times counts.
-    static let replacementChecks: [TimeInterval] = [0.3, 1]
-
-    /// Remembers the app (`LearnedShared`) when its field didn't take `text` in place of `selection`, read back at each of
-    /// `replacementChecks` (`SessionText.selectionNotReplaced`: the selection's text still where it was, not the result):
-    /// its selection isn't used again, as an app that can't take a typo back gets none (Privacy → Learned… lists it).
-    /// Nothing is learned where it can't be told (no range, the field doesn't say).
-    @MainActor
-    private func rememberIfNotReplaced(_ text: String, _ selection: Composer.Selection, in client: IMKTextInput) {
-        let app = client.bundleIdentifier() ?? ""
-        guard !app.isEmpty, selection.range != nil else { return }
-        Task { @MainActor in
-            var waited: TimeInterval = 0
-            for check in Self.replacementChecks {
-                try? await Task.sleep(nanoseconds: UInt64((check - waited) * 1_000_000_000))
-                waited = check
-                let notReplaced = SessionText.selectionNotReplaced(selection, by: text) { range in
-                    client.attributedSubstring(from: NSRange(location: range.lowerBound, length: range.count))?.string
-                }
-                guard notReplaced == true else { return }
-            }
-            guard LearnedShared.store.turnSelectionOff(in: app) else { return }
-            log.error("\(app, privacy: .public) didn't take a result in place of the selection; its selection isn't used there again")
-        }
-    }
-
-    /// What of `text` goes in after `selection` and where (an empty range at its end): `SessionText.afterSelection`.
-    static func afterSelection(_ text: String, _ selection: Composer.Selection) -> (String, NSRange)? {
-        SessionText.afterSelection(text, selection).map { ($0.text, NSRange(location: $0.at, length: 0)) }
-    }
-
-    /// Types `text` into `client` character by character, like a person typing (`TypeOut.plan`), with an
-    /// occasional typo fixed on the way (`typeOutMistakes`) where the field can take one back.
-    ///
-    /// A typo is taken back by replacing its range: `insertText` with a `replacementRange`, which the text input
-    /// protocol has every text field honor (NSTextView, WebKit, Chromium and Electron do). Only in a field that
-    /// says where its caret is, right where the text typed so far ends, and reads that text back as typed
-    /// (`attributedSubstring`); while a typo is in the field, and after each fix, that's checked before every step
-    /// (`TypeOut.Typist`). Never in a terminal (keys go to a shell). An app that doesn't keep a fix as asked is
-    /// remembered (`LearnedShared`) and gets no typos again. (A ⌫ posted as a key would need the Accessibility
-    /// permission and could reach the app after the next character: never here.)
-    @MainActor
-    private func typeOut(_ text: String, into client: IMKTextInput) {
-        stopTyping(insertingRest: true)
-        let field = TypingField(client, pastesControls: Composer.actsInTerminal(text) && Self.isTerminal(client) && canPasteInTerminal())
-        typingField = field
-        typingPastes = field.pastesControls
-        let caret = field.caret
-        let app = client.bundleIdentifier() ?? ""
-        let mistakes = session.typeOutMistakes && !Self.isTerminal(client) && !LearnedShared.store.typosOff(in: app) && caret != nil
-        // Wrong letters from the keys next to the right one on the keyboard the keys come from (AZERTY, QWERTZ …).
-        let layout = appliedLayout.flatMap(KeyboardLayout.init(id:)) ?? KeyboardLayout.current()
-        let keyboard = layout.map(TypeOut.Keyboard.init(layout:)) ?? .qwerty
-        let random = typeOutRandom ?? { Double.random(in: 0..<1) }
-        typist = TypeOut.Typist(TypeOut.plan(for: text, rate: session.typeOutRate, varies: session.typeOutVaries, mistakes: mistakes,
-                                             keyboard: keyboard, random: random), start: caret ?? 0, length: field.length)
-        let sleep = typeOutSleep
-        log.notice("typing out \(text.count) characters (\(self.typist.typing.runs.filter(\.isSlip).count) typos to fix)")
-        typingTask = Task { @MainActor [weak self] in
-            var waited = false
-            while true {
-                if !waited, let delay = self?.typist.nextDelay { await sleep(delay) }
-                guard let self, !Task.isCancelled, let field = self.typingField else { return }
-                let progress = self.typist.step(in: field)
-                self.rememberFailure(app)
-                if progress == .done { break }
-                waited = progress == .waiting
-                if waited { await sleep(0.05) }  // the field catching up (Chromium tells its caret late)
-                while !field.toPaste.isEmpty {
-                    let control = field.toPaste.removeFirst()
-                    // Not pasted (what is on the clipboard couldn't be kept): a space, as on one line. Typing stopped
-                    // meanwhile: nothing more, no space either (a ⌘V not posted by then never is: `TerminalPaste.paste`).
-                    // Another app frontmost now (⌘-Tab): the rest isn't typed, as once the field is left.
-                    let pasted = await self.pasteInTerminal(control)
-                    guard !Task.isCancelled else { return }
-                    guard let pasted else {
-                        self.stopTyping(insertingRest: false)
-                        return
-                    }
-                    if !pasted { field.type(" ") }
-                }
-            }
-            guard let self, !Task.isCancelled else { return }
-            let typedInto = self.typingField?.client
-            self.typingTask = nil
-            self.typingField = nil
-            if let back = self.caretAfterTyping {
-                self.caretAfterTyping = nil
-                self.moveCaret(back: back, after: text, in: typedInto)
-            }
-        }
-    }
-
-    /// A snippet's `{cursor}` (`Composer.Effect.moveCaret`): the caret goes `back` UTF-16 units into the text just put in.
-    /// Only in a field that says where its caret is and has that text right before it; not in a terminal (keys there go
-    /// to a shell). Elsewhere the caret stays at the end, as after any result.
-    ///
-    /// A text view keeps its caret where it is when a range is replaced (`insertText` with a range), so the caret is
-    /// moved with marked text, which puts it where it says: empty marked text at the place. Nothing else is tried: where
-    /// that doesn't arrive or isn't taken (the input method connection may drop empty text with a range; a browser may
-    /// report its caret late), the caret stays at the end, which is harmless. Marking a character of the text instead
-    /// could lose or double it where the field's ranges lag behind.
-    @MainActor
-    func moveCaret(back: Int, after inserted: String?, in client: IMKTextInput?) {
-        guard back > 0, let inserted, let client, !Self.isTerminal(client) else { return }
-        let caret = client.selectedRange()
-        let length = inserted.utf16.count
-        guard caret.location != NSNotFound, caret.length == 0, back <= length, caret.location >= length else { return }
-        // The end of what was inserted, before the caret (no more than a line or two of it is read back).
-        let checked = min(length, 200)
-        let expected = String(decoding: inserted.utf16.suffix(checked), as: UTF16.self)
-        guard client.attributedSubstring(from: NSRange(location: caret.location - checked, length: checked))?.string == expected else {
-            log.notice("caret not moved: the field doesn't have the snippet before its caret")
-            return
-        }
-        let target = caret.location - back
-        client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: NSRange(location: target, length: 0))
-        if client.selectedRange().location != target { log.notice("caret not moved: the field didn't take it; it stays at the end") }
-    }
-
-    /// Remembers `app` when its field didn't take a typo's fix (`LearnedShared`): no typos there again.
-    @MainActor
-    private func rememberFailure(_ app: String) {
-        guard typist.fieldFailed, LearnedShared.store.turnTyposOff(in: app) else { return }
-        log.error("typing out: \(app, privacy: .public) didn't take a typo's fix (\(self.typist.failure ?? "", privacy: .public)); no typos there again")
-    }
+    // Typing a result out (`typeOut`), a snippet's caret after it (`moveCaret`), a stop that settles later
+    // (`settleStop`): InputController+TypeOut.swift.
 
     /// Stops typing out: the rest goes in at once, or (Esc, the field lost) isn't typed. Either way a typo still
-    /// in the field is taken out first, where it was typed, so it holds the text, or its start.
-    @MainActor
-    func stopTyping(insertingRest: Bool) {
-        guard let task = typingTask else { return }
+    /// in the field is taken out first, where it was typed, so it holds the text, or its start. Checked like any fix: a
+    /// field that tells its text late is looked at again a little later, never waited for here (`settleStop`), the rest as
+    /// the first stop asked; `waiting` false: done now, with the field as it looks. Whether it stopped now. Once it has,
+    /// the keys typed meanwhile go on (`keysWhileStopping`), in the order typed.
+    @MainActor @discardableResult
+    func stopTyping(insertingRest: Bool, waiting: Bool = true) -> Bool {
+        cancelPendingReplace("typing out stopped")  // a result still waiting to go in before it is typed out: never typed
+        guard let task = typingTask else { return true }
         task.cancel()
+        let insertingRest = stopsInsertingRest ?? insertingRest
         if let field = typingField {
-            // Checked like any fix, waiting a little in between for a field that tells its text late.
-            let rest = typist.stop(insertingRest: insertingRest, in: field, wait: { usleep(20_000) })
-            rememberFailure(field.client.bundleIdentifier() ?? "")
-            if !rest.isEmpty { insert(rest, into: field.client) }
+            guard let rest = typist.stopping(insertingRest: insertingRest, in: field, waiting: waiting) else {
+                settleStop(in: field, insertingRest: insertingRest)
+                return false
+            }
+            // Judged without waiting, a field that tells its text late may look as if it didn't take a fix: not remembered.
+            if waiting { rememberFailure(field.client.bundleIdentifier() ?? "") }
+            if !rest.isEmpty { insert(rest, into: field.client, replacing: field.firstRange ?? Self.notFound) }
         }
         log.notice("typing out stopped (\(insertingRest ? "the rest inserted" : "the rest dropped"), privacy: .public)")
-        (typingTask, typist, typingField, typingPastes) = (nil, TypeOut.Typist([], start: 0), nil, false)
+        (typingTask, typist, typingField, typingPastes, stopsInsertingRest) = (nil, TypeOut.Typist([], start: 0), nil, false, nil)
         caretAfterTyping = nil  // a snippet's caret stays at the end
+        typeHeldKeys()
+        return true
     }
 
     /// Whether a result is being typed out now (the self-test).
     var isTypingOut: Bool { typingTask != nil }
 
     override func deactivateServer(_ sender: Any!) {
+        IMKRecorder.shared.event("deactivate", client: sender)
         MainActor.assumeIsolated {
             // Still this field's session; another field has the focus now: the rest of a result isn't typed anywhere.
-            leaveField(.blur, client: sender as? IMKTextInput, insertingRest: false)
+            leaveFocus(client: sender as? IMKTextInput)
             fieldSession += 1
             panelAnchor.forget()  // the last rect to trust was this field's
             (anchorToken, anchorSaid) = (anchorToken + 1, nil)
@@ -727,26 +601,19 @@ final class AllInOneIMEInputController: IMKInputController {
         watchPointerDowns()  // the clicks that leave what is being typed
     }
 
-    /// The key being answered came from the key tap (`keyAtTap`): no app will have it, so nothing is marked to keep it
-    /// from one (`marksRow`, `keepFromTerminal`).
-    private(set) var atTap = false
+    /// The key being answered came from the key tap (`keyAtTap`), or was held while typing out stopped and answered then
+    /// (`typeHeldKeys`): no app will have it, so nothing is marked to keep it from one (`marksRow`, `keepFromTerminal`).
+    var atTap = false
 
-    /// A key down handed over for the first time.
+    /// A key down handed over for the first time (or held while typing out stopped, now that it has: `typeHeldKeys`).
     @MainActor
-    private func handleNewKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
+    func handleNewKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
+        // A result waiting for WeChat's field to select the text again: given up, Esc taken with it (`keyWhileReplacing`).
+        if let taken = keyWhileReplacing(event) { return taken }
         // A result still being typed out: Esc stops it there; any other key types the rest at once,
-        // then goes on as usual.
+        // then goes on as usual (`keyWhileTypingOut`).
         translateModeKeyDown()
-        if typingTask != nil {
-            if event.keyCode == VirtualKey.escape {
-                stopTyping(insertingRest: false)
-                return true
-            }
-            // In a terminal the rest is pasted, after this key would arrive: the key only finishes typing.
-            let pastesRest = typingPastes && Composer.actsInTerminal(typist.rest)
-            stopTyping(insertingRest: true)
-            if pastesRest { return true }
-        }
+        if typingTask != nil, let taken = keyWhileTypingOut(event, client: client) { return taken }
         anchorToken += 1  // the field isn't asked again for the panel's rect: this key places the panel anew, if it's up
         if !receivedKeys {
             receivedKeys = true
@@ -761,25 +628,14 @@ final class AllInOneIMEInputController: IMKInputController {
         if !session.clipboardShown { pastedOver = nil }
         // ⌃V's panel only where the keys it takes can be kept from the app.
         if !context.secure, session.isPasteAnywhere(key) { session.clipboardPanelAllowed = clipboardPanelFits(in: target) }
-        let composing = composer.isComposing
-        let response = session.handle(.key(key, context))
+        let composing = composer.isComposing && !session.keepsDraft  // a kept draft goes with the key: what it starts is new
+        draftInPanelBeforeKey = composer.draftInPanel && !session.keepsDraft  // a kept draft goes with the key, as above
+        let response = withKeptDraftHeld(typing: true) { session.handle(.key(key, context)) }
+        if !composing, composer.isComposing { draftStarted() }  // which field it is, should it lose the focus (#180)
         keyComposes = response.handled && (composing || composer.isComposing)
         apply(response.outputs, client: client)
         if !context.secure { warmUpScreenshotReading() }  // a command picked with an image on the clipboard: Vision loaded for it
         return response.handled
-    }
-
-    @MainActor
-    func handleFlagsChanged(_ event: NSEvent, client: IMKTextInput?) {
-        commitRow()  // a row the key before put in, if this change came first
-        guard !Self.isModifierCopy(event) else { return }  // Chromium's and Electron's second copy
-        let target: IMKTextInput? = client ?? clientOverride ?? self.client()
-        // The key was held up to the event; the pointer is asked later, so look back that much further. fn held with Shift
-        // is no long press of it (only the session's long press minds fn).
-        let change = MacKeyEvents.modifierChange(event, now: ProcessInfo.processInfo.systemUptime)
-        let context = fieldContext(in: target) { session.fieldWants(forModifiers: change, given: $0) }
-        // The session times a long press of Shift itself: Translate as You Type on or off (not in Code).
-        apply(session.handle(.modifiers(change, context)).outputs, client: client)
     }
 
     /// What the field says around the caret as a key goes down or a modifier changes (`FieldReading.context`).
@@ -789,13 +645,13 @@ final class AllInOneIMEInputController: IMKInputController {
     }
 
     /// How this controller reads the field (`FieldReading`): secure input as the session's services and this Mac tell it,
-    /// a password field as Accessibility does (`passwordFieldByAccessibility`), the selection Accessibility may tell after
-    /// the key (`SelectedText`, not in the self-test: `selectionByAccessibility`).
+    /// a password field as Accessibility does, asked off the main thread before the read after a pause
+    /// (`readFieldAfterPause`; unknown here), the selection Accessibility may tell after the key (`SelectedText`, not in
+    /// the self-test: `selectionByAccessibility`).
     @MainActor
     var fieldReading: FieldReading {
         FieldReading(isTerminal: Self.isTerminal(app:), secureInputActive: services.secureInputActive,
-                     blocksComposing: SecureInput.blocksComposing,
-                     passwordField: { [weak self] in self?.passwordFieldByAccessibility() ?? nil },
+                     blocksComposing: SecureInput.blocksComposing, passwordField: { nil },
                      selectionMayBeUntold: selectionByAccessibility ? { SelectedText.mayBeUntold(in: $0, chromium: $1) } : nil,
                      chromiumApp: chromiumApp)
     }
@@ -861,7 +717,8 @@ final class AllInOneIMEInputController: IMKInputController {
         insertedDuringKey = false
         // ⌃V opening clipboard history's panel (its read of the clipboard), and whether the panel changed yet: a row of it
         // goes in before it hides; a key that hides it and goes on puts its text in after.
-        var opensHistory = false, panelChanged = false
+        // A result in place of the selection still going in (`replaceRange`): a result typed out, a snippet's caret wait for it.
+        var opensHistory = false, panelChanged = false, waits = false
         for output in outputs {
             switch output {
             case .rowByKey:
@@ -875,21 +732,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 tookKey = true
                 keepKey = marksRow(in: target)
             case let .commit(text):
-                if !panelChanged, let target, let range = takePastedOver(in: target) {
-                    // A row of clipboard history's panel in place of the selection it opened over, marked during its key.
-                    if rowByKey == true {
-                        markRow(text, replacing: range, in: target, for: "a row put in by a key over a selection")
-                    } else {
-                        insert(text, into: target, replacing: range)
-                    }
-                } else if rowByKey == true, let target, text.utf16.count < 2 {
-                    markRow(text, replacing: nil, in: target, for: "a row put in by a key")
-                } else {
-                    if rowByKey == true {
-                        log.notice("what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)")
-                    }
-                    insert(text, into: target)
-                }
+                waits = commitText(text, marking: rowByKey == true, pastedOver: !panelChanged, in: target) || waits
                 rowByKey = nil
             case let .commitAfterKey(text):
                 // Once this key is done: a terminal would send what is inserted during it in the key's place.
@@ -904,20 +747,13 @@ final class AllInOneIMEInputController: IMKInputController {
                 if let next = check, let range, let target {
                     replaceToken(text, range: range, check: next, marking: rowByKey == true, in: target)
                 } else {
-                    target?.insertText(text, replacementRange: range.map { NSRange(location: $0.lowerBound, length: $0.count) } ?? Self.notFound)
+                    waits = replaceRange(text, range: range, in: target, duringKey: keyComposes, marking: rowByKey == true)
                 }
                 (check, rowByKey) = (nil, nil)
             case let .typeOut(text):
-                if let target { typeOut(text, into: target) }
+                if let target { typeOutResult(text, waits: waits, in: target) }
             case let .moveCaret(back, inserted):
-                // A result being typed out: once it's all in; a row marked during the key: once it's committed.
-                if isTypingOut {
-                    caretAfterTyping = back
-                } else if markedRow != nil {
-                    markedRow?.caret = (back, inserted)
-                } else {
-                    moveCaret(back: back, after: inserted, in: target)
-                }
+                onceReplaced(waits) { $0.placeCaret(back: back, after: inserted, in: target) }
             case let .panel(model):
                 panelChanged = true
                 showPanel(model, target)
@@ -962,12 +798,12 @@ final class AllInOneIMEInputController: IMKInputController {
                 applyKeyboardLayout(client: target)
                 // The menu bar icon shows Code's mark while the field being typed in is in Code.
                 if Self.activeController === self { MenuBarIcon.shared.setCode(composer.coding ? composer.messages.codeMode : nil) }
-            case let .readField(id):
-                readFieldAfterPause(id: id, in: target)
+            case let .readField(id, focus):
+                readFieldAfterPause(id: id, in: target, focus: focus)
             case let .readPasswordField(focus):
-                readPasswordField(focus: focus)
+                readPasswordField(focus: focus, in: target)
             case let .readSelection(id):
-                readSelectionAfterKey(id: id)
+                readSelectionAfterKey(id: id, in: target)
             case let .ghost(text):
                 showGhost(text, in: target)
             case let .startTimer(.notice(token), seconds):
@@ -1014,6 +850,7 @@ final class AllInOneIMEInputController: IMKInputController {
         }
         if tookKey, let target { keepFromTerminal(target) }
         keepAlive = session.waitsForPage ? self : nil
+        noteUntoldSelection()
         if composer.translateMode != nil { scheduleChipRefresh() }  // Translate as You Type's chip follows the caret
     }
 
@@ -1062,6 +899,19 @@ final class AllInOneIMEInputController: IMKInputController {
         log.notice("\(what, privacy: .public): marked until the key is done (\(length, privacy: .public) UTF-16 units\(place, privacy: .public))")
     }
 
+    /// A snippet's caret (`SessionOutput.moveCaret`): a result being typed out, once it's all in; a row marked during the
+    /// key, once it's committed; else now (`moveCaret`).
+    @MainActor
+    func placeCaret(back: Int, after inserted: String?, in target: IMKTextInput?) {
+        if isTypingOut {
+            caretAfterTyping = back
+        } else if markedRow != nil {
+            markedRow?.caret = (back, inserted)
+        } else {
+            moveCaret(back: back, after: inserted, in: target)
+        }
+    }
+
     /// The row marked during its key (`markRow`) committed, and a snippet's caret moved in it (`moveCaret`): on the run
     /// loop's next turn, or first thing for anything that reaches this controller before (a key, a modifier change, the
     /// session's work, the app wanting everything in, another field). Only in the field session it went into, as
@@ -1077,38 +927,6 @@ final class AllInOneIMEInputController: IMKInputController {
             row.client.insertText(row.text, replacementRange: Self.notFound)
         }
         if let caret = row.caret { moveCaret(back: caret.back, after: caret.after, in: row.client) }
-    }
-
-    /// A key the rows took that puts nothing in (↓ ↑ → Esc, ⌃V opening clipboard history, a row that adds nothing: it is
-    /// what was typed), in an app built on Chromium or Electron (`marksRow`): what is there marked in its own place and
-    /// committed as it was once the key is done (`markRow`), so the page doesn't act on the key either (the harness: 229,
-    /// its text as it was), as `ChromiumApps.keyMark` tells it. The selection itself (clipboard history opens with nothing
-    /// composed, over a selection to replace: the caret is after it then, `pastedOver`); else the character before the
-    /// caret, the token's last, whole (an emoji's surrogate pair, a letter with its accents); with nothing before the caret
-    /// (an empty field, where clipboard history's panel shows: Slack's ↑ there edits the last message), a space marked at
-    /// the caret and taken out again once the key is done (the harness: 229, nothing acted on, the field as it was). Where
-    /// the field tells no caret or reads nothing back, nothing (said in the log, `what` the key): ⌃V doesn't open the panel
-    /// there (`clipboardPanelFits`).
-    @MainActor @discardableResult
-    func markBeforeCaret(in client: IMKTextInput, for what: String) -> ChromiumApps.KeyMark? {
-        let mark = Self.keyMark(in: client)
-        switch mark {
-        case let .selection(range, text)?:
-            markRow(text, replacing: range, in: client, for: what + " over a selection")
-        case let .character(range, text)?:
-            markRow(text, replacing: range, in: client, for: what)
-        case .space?:
-            markRow(" ", replacing: nil, in: client, for: what + " at the field's start", takenOut: true)
-        case nil:
-            log.notice("\(what, privacy: .public) in a Chromium or Electron app: nothing marked (the field tells no caret, or doesn't read back what is there)")
-        }
-        return mark
-    }
-
-    /// What a key would be marked with in `client` (`ChromiumApps.keyMark`), read through IMK.
-    @MainActor
-    static func keyMark(in client: IMKTextInput) -> ChromiumApps.KeyMark? {
-        ChromiumApps.keyMark(caret: client.selectedRange(), read: { client.attributedSubstring(from: $0)?.string })
     }
 
     /// Whether clipboard history's panel may open in `client` (`InputSession.clipboardPanelAllowed`): everywhere but in an
@@ -1128,7 +946,7 @@ final class AllInOneIMEInputController: IMKInputController {
     /// The selection clipboard history's panel opened over (`pastedOver`), once: its range, where it is still right before
     /// the caret as it was (else nil, and the row goes in at the caret).
     @MainActor
-    private func takePastedOver(in client: IMKTextInput) -> NSRange? {
+    func takePastedOver(in client: IMKTextInput) -> NSRange? {
         guard let over = pastedOver else { return nil }
         pastedOver = nil
         let caret = client.selectedRange()
@@ -1273,10 +1091,12 @@ final class AllInOneIMEInputController: IMKInputController {
         // meanwhile places the panel too, writing these; an access held open across that crashed the input method.
         var (memory, lastByApp) = (panelAnchor, Self.lastAnchorByApp)
         // The field by this controller and its focus session: the client object handed over may be another proxy each time.
-        memory.enter(PanelAnchor.Field(client: ObjectIdentifier(self), app: app, session: fieldSession))
-        // The window's frame once in the field (a rect on its left edge near its top is the page's corner, `PanelAnchor`).
+        let field = PanelAnchor.Field(client: ObjectIdentifier(self), app: app, session: fieldSession)
+        memory.enter(field)
+        // The window's frame once in the field (a rect on its left edge near its top is the page's corner, `PanelAnchor`):
+        // as the window server lists it, else Accessibility's once it is in (`windowFrame`).
         if clientOverride == nil, !session.secureInputActive(), let app {
-            memory.learnWindow { FocusedField.listedWindowFrame(in: app).map { ($0, false) } ?? FocusedField.windowFrame(in: app) }
+            memory.learnWindow { windowFrame(in: app, for: field, client: client) }
         }
         var asked = "Accessibility not asked"
         // Where the field puts it (`FieldAnchor.place`): the rect it tells, else Accessibility's caret, the last rect to
@@ -1284,18 +1104,20 @@ final class AllInOneIMEInputController: IMKInputController {
         let placed = FieldAnchor.place(in: client, app: app, selection: composer.selection?.range, memory: &memory,
                                        lastByApp: &lastByApp, screens: NSScreen.screens.map(\.frame),
                                        pointer: { NSEvent.mouseLocation }) { needsPage in
-            let start = ProcessInfo.processInfo.systemUptime
-            let read = caretByAccessibility(in: app, page: needsPage)
-            asked = String(format: "Accessibility %.1f ms", (ProcessInfo.processInfo.systemUptime - start) * 1000)
-                + (read?.timedOut == true ? ", timed out" : read?.caret == nil ? ", no caret" : "")
+            // Never read with the key: the last read in this field meanwhile, the panel placed again by the next (`accessibilityCaret`).
+            let read = accessibilityCaret(in: app, page: needsPage, field: field, client: client)
+            asked = read == nil ? "Accessibility read after the key" : read?.timedOut == true ? "Accessibility timed out"
+                : read?.caret == nil ? "Accessibility told no caret" : "Accessibility's caret"
             return read
         }
         let (told, placement) = (placed.told, placed.placement)
         // A placement came in while the field was asked: it holds what's newer, and asks the field again itself.
         guard placements == placing else { return placement.rect }
-        // Only this app's entry, and only where this placement trusted the field's rect (`FieldAnchor.place` keeps it then):
-        // the dictionary is every controller's, and another may have written it meanwhile.
-        (panelAnchor, Self.lastAnchorByApp[app ?? ""]) = (memory, placement.source == .field ? placement.rect : Self.lastAnchorByApp[app ?? ""])
+        learnWindowTold(into: &memory, field: field, client: client)
+        // Only this app's entry, and only where this placement trusted the field's rect (`FieldAnchor.place` keeps it then)
+        // or dropped it, on no screen now, and it is still that one: the dictionary is every controller's, and another
+        // may have written it meanwhile.
+        (panelAnchor, Self.lastAnchorByApp[app ?? ""]) = (memory, placement.source == .field ? placement.rect : Self.lastAnchorByApp[app ?? ""].flatMap { $0 == placed.dropped ? nil : $0 })
         guard placement.reasks else {
             anchorSaid = nil
             // Every placement, numbers only (`log stream --level debug --predicate 'subsystem ==
@@ -1340,14 +1162,6 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     func showPanel(_ client: IMKTextInput?) {
         showPanel(composer.wantsPanel ? session.panelModel() : nil, client)
-    }
-
-    @MainActor
-    private func hidePanelIfOwned() {
-        let panel = CandidatePanel.shared
-        if panel.owner == nil || panel.owner === self {
-            panel.hide()
-        }
     }
 
     /// Short status message ("英" English mode, "已复制" copied, …): its own small panel when nothing else is shown,

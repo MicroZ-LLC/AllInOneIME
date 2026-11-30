@@ -434,7 +434,7 @@ extension InputSession {
             // id below 0).
             guard pause == suggesting.wordsPause, codeReadsTheField() else { return }
             suggesting.wordsReading = pause
-            emit(.readField(id: -pause))
+            emit(.readField(id: -pause, focus: fieldSession))
         }
     }
 
@@ -483,7 +483,7 @@ extension InputSession {
     /// Shift here ends, its hint with it, and Shift is taken as it is (`SuggestionsServices.shiftDown`). What the shell is
     /// to do.
     public func otherAppActivated() -> [SessionOutput] {
-        collect { suggestionsModifiersMissed(shiftDown: services.suggestions.shiftDown()) }
+        collect { modifiersMissed(shiftDown: services.suggestions.shiftDown()) }
     }
 
     // MARK: - Keys
@@ -602,7 +602,7 @@ extension InputSession {
     /// they may: where it left the caret isn't known then, no token until the next boundary.
     func suggestionsAfterKey(_ key: KeyEvent, handled: Bool, inserted: String, held: (before: String, after: String) = ("", ""),
                              context: FieldContext) {
-        guard !fieldIsPrivate(unknown: false) else { return suggestionsSecure() }
+        guard !fieldIsPrivate(unknown: false), !PasswordManagers.contains(app) else { return suggestionsSecure() }
         let now = services.uptime()
         let mayShow = suggestionsMayShow()
         var held = held
@@ -985,7 +985,8 @@ extension InputSession {
                 s.approvalsLapsed(lapsed)
             }
         }
-        guard settings.master != false, !secureInputActive() else { return }
+        // Nothing loaded from a field where no rows show (a password manager's, a launcher's): typing there asks nothing.
+        guard settings.master != false, !secureInputActive(), SuggestionsAppClass(app: app, terminal: terminal) != .none else { return }
         let lists = active.filter(\.source.list)
         let now = s.now()
         for source in lists { suggestionsLoadIfDue(source, settings: settings, now: now) }

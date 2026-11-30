@@ -1,29 +1,12 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// A row of the settings window: what the sidebar's search finds, by its title, what it says and the words it goes by,
-/// and what the window is opened to point at (`SettingsWindow.show(page:spot:)`). The row picked is outlined on its page
-/// until it is used or another page is shown. A setting inside an input's chip (fuzzy pinyin in Chinese's) points at the
-/// input languages' row and opens that chip.
-enum SettingsSpot: String, CaseIterable {
-    // Input
-    case inputLanguages, pinyinScheme, chineseCharacters, fuzzyPinyin, personalDictionaries, removedCandidates, englishWords, codingLanguage
-    case switchKey, candidateLayout, keyHints
-    // General
-    case autocomplete, suggestions, suggestionsInsert, appInserts, clipboardHistory
-    case magicKey, actionKey, menuBarIcon, interfaceLanguage, iCloudSync
-    // AI: the AI, then the AI commands' options (@improve's, @translate's, @question's)
-    case provider, model, apiKey, awsProfile, baseURL, testConnection
-    case rewriteStyles, improveTranslates, jargonList, outputLanguages, questionContinueIn, rememberQuestions
-    // Privacy
-    case hideSensitive, wordsToHide, appsWithoutAI, pageContext, learnEnglishWords, learned, installID
-    // Commands
-    case customCommands, agent, notes, plugins, scriptExtensions, extensionSources
-    // Advanced
-    case typeOut, useSelection, previousAppSettings, configFile, rimeFolder
-    // About
-    case updates, troubleshoot, reportIssue
-
+/// A row of the settings window (`SettingsSpot`, its cases with the input menu that opens Settings at them,
+/// InputMenu.swift): what the sidebar's search finds, by its title, what it says and the words it goes by, and what the
+/// window is opened to point at (`SettingsWindow.show(page:spot:)`). The row picked is outlined on its page until it is
+/// used or another page is shown. A setting inside an input's chip (fuzzy pinyin in Chinese's) points at the input
+/// languages' row and opens that chip.
+extension SettingsSpot {
     /// The page or More Settings' group it lives in (owner, 0.7.5, #120): the ten most people need on Common, the AI's
     /// on AI, the rest in More Settings' groups.
     var page: SettingsPage {
@@ -140,7 +123,10 @@ enum SettingsSpot: String, CaseIterable {
         case .menuBarIcon: return tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away")
         case .iCloudSync: return Self.iCloudNote
         case .previousAppSettings: return Self.previousNote
-        case .provider: return tr("选一家，所有 AI 功能都用它", "Pick one, and every AI feature uses it")
+        // True whatever is chosen: with a CLI, what has to be fast may go to a faster AI (`providerNote`, beside the cards).
+        case .provider:
+            return UIText.triggered(tr("选 @ 命令用的 AI；选了 CLI 时，要快的功能可能交给更快的 AI",
+                                       "Pick the AI your @ commands use; with a CLI, what has to be fast may go to a faster one"))
         case .hideSensitive:
             return tr("邮箱、电话、卡号、密钥这些先换成 [EMAIL_1] 这样的占位符再发给 AI，结果里再换回真实内容。",
                       "Emails, numbers and keys are replaced with placeholders such as [EMAIL_1] before the AI sees the text, and put back in the results.")
@@ -166,15 +152,26 @@ enum SettingsSpot: String, CaseIterable {
         }
     }
 
+    /// The line beside the AI's cards: `provider`'s note, but with a CLI chosen (`cli`) only `@question` is sure to go to
+    /// it; what has to be fast goes to the provider set up before, or Apple's model. Which one is said in the chosen
+    /// CLI's rows under the cards (`AIChoice.fallbackNote`), hidden while choosing, so this line points nowhere.
+    static func providerNote(cli: Bool) -> String {
+        guard cli else { return provider.note ?? "" }
+        return UIText.triggered(tr("选了 CLI：@question 用它，要快的功能可能交给更快的 AI", "With a CLI: @question uses it; what has to be fast may go to a faster AI"))
+    }
+
     /// Words its settings go by besides its title and note, in both languages.
     private var keywords: String {
         switch self {
         case .inputLanguages: return "pinyin english chinese french korean hindi shift default chips 拼音 中文 英文 法语 韩语 印地语 默认 语言包 language pack"
-        // The schemes by their names in either language (`PinyinScheme.name`), as their menu lists them; Zhuyin by its
-        // other names too (Bopomofo, 注音符號, 大千, ㄅㄆㄇ). The shape codes (`ShapeCode`, no row of the search's own) the same.
+        // The ways (`TypingWay`) and the schemes by their names in either language (`PinyinScheme.name`): the Shuangpin
+        // schemes' row, shown only with Shuangpin, has no spot of its own, so a scheme's name lands here, on the row
+        // always shown right above it. Zhuyin by its other names too (Bopomofo, 注音符號, 大千, ㄅㄆㄇ), Wubi by its
+        // others (五筆, wubi86, 五笔字型). The shape codes (`ShapeCode`, no row of the search's own) the same.
         case .pinyinScheme:
-            return "shuangpin double pinyin full pinyin typing scheme 双拼 全拼 雙拼 输入方式 方案 拼音 中文 "
+            return "shuangpin double pinyin full pinyin typing scheme 双拼 全拼 雙拼 双拼方案 雙拼方案 输入方式 方案 拼音 中文 "
                 + "zhuyin bopomofo daqian taiwan 注音 注音符號 注音符号 大千 標準 标准 ㄅㄆㄇ 台灣 台湾 "
+                + "wubi wubi86 86 五笔 五筆 五笔86 五笔字型 "
                 + PinyinScheme.others.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
                 + " shape codes aux code 辅助码 辅码 形码 " + UIText.shapeCodeLabel + " "
                 + ShapeCode.allCases.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")

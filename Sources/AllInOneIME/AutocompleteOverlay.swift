@@ -192,7 +192,8 @@ final class GhostView: NSView {
 /// Autocomplete's switch (`Config.autocomplete`), for the input menu, the menu bar panel and the self-test: written to the
 /// config file and counted (`Autocomplete.Metrics.switched`). Nothing asks first: it asks the AI provider picked in
 /// Settings, or the on-device model (`Autocomplete.route`), and the switch says which and where the text goes
-/// (`modelName`, `destination`).
+/// (`modelName`, `destination`); with a CLI chosen as the AI, its fast fallback's, or with none, that it can't run, as
+/// Settings → Common says it (`shown`).
 @MainActor
 enum AutocompleteSwitch {
     /// What autocomplete learns and counts, for every field: this input method's own defaults (the self-test has its own,
@@ -207,10 +208,11 @@ enum AutocompleteSwitch {
     @discardableResult
     static func set(_ on: Bool, notify field: AllInOneIMEInputController?) -> Bool {
         do {
-            let config = try Config.change { $0.autocomplete = on }
+            let saved = try Config.change { $0.autocomplete = on }
             // Counted here, before a session sees the file (`AutocompleteStore.saw`), which then counts nothing more.
             store.switched(on: on)
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+            let config = fastConfig(saved) ?? saved  // what it asks: with a CLI chosen, its fast fallback
             log.notice("autocomplete \(on ? "on" : "off", privacy: .public) (\(String(describing: Autocomplete.route(config)), privacy: .public))")
             field?.applySettings()
             field?.showNotice(on ? onNotice(config) : tr("续写 已关闭", "Autocomplete off"), client: nil, long: on && !modelReady(config))
@@ -218,6 +220,94 @@ enum AutocompleteSwitch {
         } catch {
             log.error("could not turn autocomplete \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
             return false
+        }
+    }
+
+    // MARK: Whether it can run
+
+    /// The switch as the input menu and the menu bar panel show it, as Settings → Common does (`Config.fastConfig`): on or
+    /// off, and the model it asks and where the text goes; with a CLI chosen as the AI and no faster AI, off, not to be
+    /// turned on (the setting kept, for when there is one), and why.
+    struct Shown: Equatable {
+        var on: Bool
+        /// The model it asks (`modelName`); nil: it can't run.
+        var model: String?
+        /// Where the text goes (`destination`; nil with Apple Intelligence), or why it can't run (`noFasterAI`).
+        var line: String?
+        /// The settings it asks with: with a CLI chosen, its fast fallback's (`fastConfig`); nil: it can't run.
+        var fast: Config?
+        /// Whether it can run, and so be turned on: false too while a fast fallback just chosen hasn't been looked at
+        /// yet (`route`), its model and where the text goes shown already.
+        var available: Bool
+    }
+
+    static func shown(_ config: Config) -> Shown {
+        guard let (fast, looked) = route(config) else { return Shown(on: false, model: nil, line: noFasterAI, fast: nil, available: false) }
+        // Not looked at yet: where the requests go from now on, but not on, nor to be turned on, until the look on its
+        // way says it can answer (a key for it, Apple Intelligence available), as where it can't run.
+        return Shown(on: looked && config.autocomplete, model: modelName(fast), line: destination(fast), fast: fast, available: looked)
+    }
+
+    /// Why it can't run, in the words Settings → Common has under the switch.
+    static var noFasterAI: String {
+        tr("选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）", "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)")
+    }
+
+    /// The settings it asks with (`Config.fastConfig`): `config` with a provider chosen; with a CLI, its fast fallback's as
+    /// a request finds it (`Converter.fastConfig`: the keychain, the shell's variables, the AWS profile's files), looked
+    /// up off the main thread each time the switch is shown (`lookUp`) and at launch: what the last look found until the
+    /// next comes back (none before the first); with another fast fallback chosen since that look, that one at once
+    /// (where the requests go from now on; the look on its way says whether it can answer: `route`). Nil: it can't run.
+    static func fastConfig(_ config: Config) -> Config? { route(config)?.fast }
+
+    /// `fastConfig`, and whether a look found it able to answer (`looked`; always, with a provider chosen): false for a
+    /// fast fallback chosen since the last look, which nothing has checked yet (it may have no key, one saved for
+    /// another host, or be Apple Intelligence where there is none), until the look on its way comes back.
+    private static func route(_ config: Config) -> (fast: Config, looked: Bool)? {
+        guard case .cli = config.ai else { return (config, true) }
+        lookUp(config)
+        guard let found else { return nil }
+        let looked = found.config.provider == config.provider
+        guard let provider = looked ? found.provider : config.provider else { return nil }
+        var fast = config
+        fast.provider = provider
+        return (fast, looked)
+    }
+
+    /// What the last look found: the settings it was for, the fast fallback's provider with them (nil: none), and when it
+    /// came back (system uptime). Nil: not looked up yet.
+    private static var found: (config: Config, provider: Provider?, at: TimeInterval)?
+    /// The settings the look started last is for, until it comes back: Notes asks for the input menu after every key, and
+    /// a look for the same settings isn't made again while one runs, nor within a few seconds of the last.
+    private static var looking: Config?
+    /// How many looks were started: each one's number, so that only the one started last is kept. The settings alone don't
+    /// tell it: asked about again after others (a key saved meanwhile), an earlier look for them may still be on its way.
+    private static var looks = 0
+    /// Told when a look found another answer than the last, and when one for settings changed since came back (its
+    /// answer not kept): the menu bar panel shows the switch again, as the settings are now.
+    static var foundAnother: @MainActor () -> Void = { FloatingPanel.shared.setAutocomplete(nil) }
+
+    /// `fastConfig`'s look with `config` (a CLI chosen), off the main thread; nothing while one runs for it, or within a
+    /// few seconds of the last for it. With autocomplete off no key is read (`Converter.fastConfig(_:readingKeys:)`):
+    /// the switch shows whether it could run from the keychain items' attributes, and nothing asks for the login
+    /// password at launch or as the input menu opens. Only the answer of the look started last is kept (`looks`): an
+    /// earlier one that comes back later (its keychain item slow to answer) never replaces it, not even one for the same
+    /// settings.
+    static func lookUp(_ config: Config) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard case .cli = config.ai, looking != config else { return }
+        if let found, found.config == config, now - found.at < 5 { return }
+        looks += 1
+        let (look, _) = (looks, looking = config)
+        Task.detached(priority: .userInitiated) {
+            let provider = sharedConverter.fastConfig(config, readingKeys: config.autocomplete)?.provider
+            await MainActor.run {
+                guard look == looks else { return foundAnother() }
+                looking = nil
+                let another = found.map { $0.provider != provider || $0.config.provider != config.provider } ?? true
+                found = (config, provider, ProcessInfo.processInfo.systemUptime)
+                if another { foundAnother() }
+            }
         }
     }
 
@@ -238,14 +328,14 @@ enum AutocompleteSwitch {
         Autocomplete.Words(language: UIText.language).destination(config)
     }
 
-    /// `destination` as a menu's line, under the choice it is about (the main switch, an app's in This App): not
-    /// choosable, indented; with AllInOneIME Cloud picked, its tooltip says why it isn't asked. Nil where `destination` is.
-    static func destinationItem(_ config: Config) -> NSMenuItem? {
-        guard let destination = destination(config) else { return nil }
-        let line = NSMenuItem(title: destination, action: nil, keyEquivalent: "")
+    /// `shown`'s line as a menu's, under the switch: where the text goes, or why it can't run; not choosable, indented;
+    /// with AllInOneIME Cloud picked, its tooltip says why it isn't asked. Nil where there is no line.
+    static func lineItem(_ shown: Shown) -> NSMenuItem? {
+        guard let text = shown.line else { return nil }
+        let line = NSMenuItem(title: text, action: nil, keyEquivalent: "")
         line.isEnabled = false
         line.indentationLevel = 1
-        if config.provider == .hosted {
+        if shown.fast?.provider == .hosted {
             line.toolTip = UIText.triggered(tr("AllInOneIME 云每天的免费次数，停顿几分钟就会用完，当天的 @ 命令就用不了了",
                                                "A few minutes of pauses would use up AllInOneIME Cloud's free requests for the day, and your @ commands would fail"))
         }
@@ -310,7 +400,7 @@ extension AllInOneIMEInputController {
             """)
         if let place {
             if ghostInPanel { hidePanelLine() }
-            if ghostField == nil { ghostField = .some(fieldFrame?() ?? FocusedField.frame()) }
+            if ghostField == nil { askGhostField(client) }
             GhostOverlay.shared.owner = self
             if !GhostOverlay.shared.show(text, at: place, field: ghostField ?? nil) {
                 // Too close to the field's edge for its text: not shown at all, and Tab isn't its.
@@ -323,6 +413,31 @@ extension AllInOneIMEInputController {
         let panel = CandidatePanel.shared
         panel.take(by: self, .session({ [weak self] in self?.received($0) }))
         if show(.autocomplete(text, language: UIText.language), anchoredIn: client) { ghostInPanel = true }  // superseded: as the newer one left it
+    }
+
+    /// The field's frame the suggestion is cut at (`ghostField`), asked once a suggestion: the self-test's at once
+    /// (`fieldFrame`: its harness field isn't the one focused); Accessibility's off the main thread (an app slow to answer
+    /// would hold typing up), not known meanwhile, the suggestion still shown placed again by it once it is in. Only the
+    /// last one asked is gone by (`ghostFieldAsked`): an answer for a suggestion taken down since, or another field's, isn't.
+    @MainActor
+    func askGhostField(_ client: IMKTextInput) {
+        ghostFieldAsked += 1
+        if let fieldFrame { return ghostField = .some(fieldFrame()) }
+        ghostField = .some(nil)
+        let asked = ghostFieldAsked
+        let (box, held, top, read) = (WeakBox(self), MainThreadBox(client), FocusedField.screenTop, Self.focusedFieldReaders.frame)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let frame = read(top)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    // Asked again since, hidden since (`hideGhost` forgets it), or another's now: nothing to place.
+                    guard let self = box.value, self.ghostFieldAsked == asked, self.ghostField == .some(nil),
+                          GhostOverlay.shared.owner === self, let text = GhostOverlay.shared.text else { return }
+                    self.ghostField = .some(frame)
+                    if frame != nil { self.placeGhost(text, in: held.value) }
+                }
+            }
+        }
     }
 
     @MainActor
@@ -339,25 +454,33 @@ extension AllInOneIMEInputController {
         if panel.owner === self, !composer.wantsPanel { panel.hide() }
     }
 
-    /// Whether Accessibility tells the focused element is a password field (`FocusedField.isSecure`; the self-test's
-    /// harness field, which isn't the one focused, is told by the self-test). Nil: it can't tell (no Accessibility,
-    /// nothing focused, no answer in time), which the session counts as unknown, never as none.
-    @MainActor
-    func passwordFieldByAccessibility() -> Bool? {
-        passwordField.map { $0() } ?? FocusedField.isSecure()
-    }
+    /// What autocomplete and the password-field check ask Accessibility of the focused element (`FocusedField`): this
+    /// Mac's, or a test's.
+    @MainActor static var focusedFieldReaders = FocusedFieldReaders()
 
-    /// `passwordFieldByAccessibility` asked off the main thread, once the key that asks it is answered
-    /// (`SessionOutput.readPasswordField`: Accessibility may wait a quarter of a second for each of its two calls, more
-    /// than a key may), and handed back for the focus it was asked in (`SessionEvent.passwordField`).
+    /// Whether Accessibility tells the focused element of the app being typed in (`client`'s: the field the session
+    /// asks about) is a password field (`FocusedField.isSecure(in:)`, the self-test's `passwordField` for its harness
+    /// field; nil: it can't tell, which the session counts as unknown, never as none), asked off the main thread, once
+    /// the key that asks it is answered (`SessionOutput.readPasswordField`: Accessibility may wait a quarter of a second
+    /// for each of its two calls, more than a key may), and handed back for the focus it was asked in
+    /// (`SessionEvent.passwordField`). In an Electron app with a tree to wake (`wakesTree`) its tree
+    /// is woken first and its focused element waited for (`FocusedField.element(in:chromium:)`): Obsidian's tells none
+    /// until then, which would leave the field unknown and its selection never read. Never asked while secure input is
+    /// on (the session doesn't ask then either): unknown.
     @MainActor
-    func readPasswordField(focus: Int) {
+    func readPasswordField(focus: Int, in client: IMKTextInput?) {
         let box = WeakBox(self)
         let told: @Sendable (Bool?) -> Void = { answer in
             DispatchQueue.main.async { MainActor.assumeIsolated { box.value?.received(.passwordField(answer, focus: focus)) } }
         }
         if let harness = passwordField { return told(harness()) }
-        DispatchQueue.global(qos: .userInitiated).async { told(FocusedField.isSecure()) }
+        if services.secureInputActive() { return told(nil) }
+        let (read, app) = (Self.focusedFieldReaders.isSecure, (client ?? clientOverride ?? self.client())?.bundleIdentifier())
+        let chromium = wakesTree(app)
+        DispatchQueue.global(qos: .userInitiated).async {
+            if chromium { _ = FocusedField.element(in: app, chromium: true) }
+            told(read(app))
+        }
     }
 
     /// Where the caret is on the screen (as tall as its line), as the field tells it for an empty range there: nil
@@ -419,17 +542,41 @@ extension AllInOneIMEInputController {
     /// What the field says once a pause in typing is over (`SessionOutput.readField`): autocomplete's, or Code's
     /// for the field's words (`id` below 0, more after the caret): secure input, a password field as Accessibility tells
     /// it where secure input isn't on (`FocusedField.isSecure`: the field marked secure), the selection, the text around
-    /// the caret (nothing of it during secure input or in a password field). Read once this event is done, and handed
-    /// back.
+    /// the caret (nothing of it during secure input or in a password field). Whether it is a password field is asked of
+    /// Accessibility first, off the main thread (each of its two calls may wait a quarter of a second on an app slow to
+    /// answer; the self-test's harness field, which isn't the one focused, is told by the self-test: `passwordField`);
+    /// the rest is read on the main thread once that is answered, never before this event is done, and handed back for
+    /// the focus it was asked in (`focus`, the session's count: it drops what comes back once another field has it).
     @MainActor
-    func readFieldAfterPause(id: Int, in client: IMKTextInput?) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            let target = client ?? self.clientOverride ?? self.client()
-            // Secure input, a password field (told for suggestions too: both go by the same answer), the selection and the
-            // text around the caret (`FieldReading.contextAfterPause`).
-            let context = self.fieldReading.contextAfterPause(in: target, id: id)
-            self.received(.field(context, id: id))
+    func readFieldAfterPause(id: Int, in client: IMKTextInput?, focus: Int? = nil) {
+        let (box, held) = (WeakBox(self), MainThreadBox(client))
+        let read: @Sendable (Bool?) -> Void = { told in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self = box.value else { return }
+                    let target = held.value ?? self.clientOverride ?? self.client()
+                    // Secure input, the password field as told (for suggestions too: both go by the same answer), the
+                    // selection and the text around the caret (`FieldReading.contextAfterPause`).
+                    var reading = self.fieldReading
+                    reading.passwordField = { told }
+                    self.received(.field(reading.contextAfterPause(in: target, id: id), id: id, focus: focus))
+                }
+            }
         }
+        if let harness = passwordField { return read(harness()) }
+        // Secure input on: nothing of the field is read, nor asked of Accessibility.
+        if services.secureInputActive() { return read(nil) }
+        let (isSecure, app) = (Self.focusedFieldReaders.isSecure, (client ?? clientOverride ?? self.client())?.bundleIdentifier())
+        DispatchQueue.global(qos: .userInitiated).async { read(isSecure(app)) }
     }
+}
+
+/// What the input method asks Accessibility of the focused element (`FocusedField`), off the main thread where it may
+/// wait on an app: this Mac's, or a test's.
+struct FocusedFieldReaders {
+    /// Whether the focused element of the app being typed in (its bundle id) is a password field
+    /// (`FocusedField.isSecure(in:)`; nil: it can't tell).
+    var isSecure: @Sendable (String?) -> Bool? = { FocusedField.isSecure(in: $0) }
+    /// Its frame, given the main screen's top (`FocusedField.frame`).
+    var frame: @Sendable (CGFloat) -> NSRect? = { FocusedField.frame(top: $0) }
 }

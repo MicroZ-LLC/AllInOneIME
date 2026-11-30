@@ -32,8 +32,8 @@ private let tableNames: [String: (zh: String, en: String)] = [
     "moqi": ("墨奇码", "Moqi"), "flypy": ("鹤形", "Xiaohe shape"), "ziranma": ("自然码", "Ziranma"),
     "wubi86": ("五笔 86", "Wubi 86"), "cangjie": ("仓颉", "Cangjie"),
 ]
-private let fieldWords = (zh: (label: "辅助码", help: "拼音后按 ` 再打形码，筛出想要的字", off: "关闭"),
-                          en: (label: "Shape codes", help: "After the pinyin, press ` and type the shape code to narrow the candidates",
+private let fieldWords = (zh: (label: "辅助码", help: "拼音后按 ` 或单击右 ⌥，再打形码，筛出想要的字", off: "关闭"),
+                          en: (label: "Shape codes", help: "After the pinyin, press ` or tap right ⌥, then type the shape code to narrow the candidates",
                                off: "Off"))
 
 /// rime-ice's way with "`", played by a stand-in engine: in its spelling's alphabet but starting nothing
@@ -184,14 +184,16 @@ struct ShapeCodeAcceptanceTests {
         #expect(field.choices?.map(\.label) == [fieldWords.zh.off] + Names.tables.compactMap { tableNames[$0]?.zh })
     }
 
-    /// Shown for full pinyin and every Shuangpin scheme, hidden for Zhuyin; and, as Typing, only with Chinese typed.
+    /// Shown for full pinyin and every Shuangpin scheme, hidden for the ways that aren't pinyin (Zhuyin; Wubi 86, whose
+    /// spec, issue #187, hides them too); and, as Typing, only with Chinese typed.
     @Test func shownForPinyinHiddenForZhuyin() throws {
         let (service, url) = try service(language: "en")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let notPinyin: Set<PinyinScheme> = [.zhuyin, .wubi]
         for scheme in PinyinScheme.allCases {
             _ = try service.set("pinyinScheme", to: .string(scheme.rawValue)).get()
             let field = service.document().field(Names.key)
-            #expect((field == nil) == (scheme == .zhuyin), "\(scheme)")
+            #expect((field == nil) == notPinyin.contains(scheme), "\(scheme)")
         }
         let (english, other) = try self.service(language: "en", file: #"{"inputLanguages":["en"],"uiLanguage":"en"}"#)
         defer { try? FileManager.default.removeItem(at: other.deletingLastPathComponent()) }

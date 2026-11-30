@@ -23,10 +23,10 @@ enum AIConfigSession {
     /// What the checks need, for what the user typed (the self-test gives its own). Built off the main thread where it
     /// reads the keychain items' attributes, the login shell's variables or the apps on disk.
     static var environment: (_ typed: String) async -> AIConfig.Environment = { await liveEnvironment(typed: $0) }
-    /// Settings → AI with `provider`'s key field focused (shown there even when another provider is in use; the
-    /// self-test records it).
+    /// Settings → AI with `provider`'s key field focused (shown there even when another provider is in use, its card
+    /// pointed at among the others, #161; the self-test records it).
     static var openKeyField: (Provider) -> Void = { provider in
-        SettingsWindow.shared.show(page: .ai)
+        SettingsWindow.shared.show(page: .ai, card: .provider(provider))
         // Once the page is up.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             NotificationCenter.default.post(name: .allInOneIMEFocusAPIKey, object: nil, userInfo: ["provider": provider.rawValue])
@@ -38,11 +38,12 @@ enum AIConfigSession {
     static var keySource: @Sendable (Provider) -> APIKeys.Source = { APIKeys.source($0) }
 
     /// The providers with a key, by `lookup` (`keySource`, taken on the main thread), for `config`'s base URLs: one in
-    /// the shell only where it is sent (`APIKeys.shellKeyGoes`), as Settings shows it.
+    /// the shell only where it is sent (`APIKeys.shellKeyGoes`), one saved only for the host it was saved for, as
+    /// Settings shows it.
     nonisolated static func providersWithKey(_ lookup: @Sendable (Provider) -> APIKeys.Source, config: Config) -> Set<Provider> {
         Set(Provider.allCases.filter { provider in
             provider != .bedrock && provider != .apple
-                && lookup(provider).sent(by: provider, to: HTTPProviders.host(of: config.settings(for: provider))) != .none
+                && lookup(provider).sent(by: provider, in: config) != .none
         })
     }
 

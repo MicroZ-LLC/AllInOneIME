@@ -14,6 +14,13 @@ let response = session.handle(.key(key, context))              // response.handl
 apply(response.outputs)
 ```
 
+A change of the modifiers (`.modifiers`) is the app's too, `handled` false, but for the right Option's on its own
+while pinyin is typed with shape codes on, whose tap types "`" (`Composer.shapeCodeTap`): its press (before it is
+known to be a tap) and its release are both the session's alone, `handled` true, and the shell keeps them from the app
+as it keeps a key (the Mac's controller returns it from `flagsChanged`). Both or neither
+(`Composer.tookModifierChange`): an app that follows the modifiers from their changes never gets a press without its
+release. Once another modifier's change has told the app the key is down, its release is the app's too.
+
 ## Threads
 
 The session is used from one thread only; it is no actor, and the core has no `@MainActor`. What it starts that answers
@@ -71,7 +78,7 @@ a second press come at later times, never copies. Modifier changes, which Chromi
 | `readClipboard` | read once the key is answered, never during secure input: `SessionEvent.clipboard` |
 | `keyboardLayout` | the input language's layout told to the field |
 | `startTimer` | `DispatchQueue.main.asyncAfter`, then `SessionEvent.timer` |
-| `readField` | what the field says read once the event is done (secure input, the selection, the text around the caret), then `SessionEvent.field` |
+| `readField` | what the field says read once the event is done (secure input, the selection, the text around the caret), then `SessionEvent.field` with the same `id` and `focus` (the session drops an answer for a field that has lost the focus since) |
 | `ghost` | autocomplete's suggestion in gray after the caret, a window of its own (`GhostOverlay`); where the field tells no caret rect, a line of the candidate panel; with too little room for its text after the caret, nothing, and `SessionEvent.ghostNotShown` (it ends unseen, Tab is the app's) |
 | `platform(.startVoice …)` | dictation (macOS 26's speech recognition), `SessionEvent.voice` as it hears; never while voice input is off (`Features.voiceInput`, off for now) |
 

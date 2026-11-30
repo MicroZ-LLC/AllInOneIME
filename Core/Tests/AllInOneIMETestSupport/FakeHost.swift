@@ -127,8 +127,17 @@ public final class FakeHost: @unchecked Sendable {
 
     private let inbox = Locked<[SessionEvent]>(initialState: [])
     private let arrived = DispatchSemaphore(value: 0)
+    /// The interface language and command trigger the session sets as it reads its settings, and its texts read
+    /// (`UIText.scopedInterface`): the test's own where it has one (`withInterfaceLanguage`), else this host's. Never the
+    /// process's, which the tests running alongside read (one in its turn at the interface language, off its task): a
+    /// session that set it switched it under them (to its language, to its "~" as the command trigger).
+    private let interface: UIText.ScopedInterface
     /// What goes in once the key being answered is done (`commitAfterKey`), and the clipboard read then.
     private var afterKey: [() -> Void] = []
+    /// What is done before the next key is handled: the answers to what was asked outside a key (the focus).
+    private var beforeKey: [() -> Void] = []
+    /// A key is being handled (`press`).
+    private var inKey = false
 
     public init(services: SessionServices, composer: Composer = Composer()) {
         // The interface language the test picked before making the host (its task's own, `UIText.scopedInterface`:
@@ -144,10 +153,18 @@ public final class FakeHost: @unchecked Sendable {
             }
         }
         let (inbox, arrived) = (inbox, arrived)
-        session = InputSession(composer: composer, services: services, deliver: { event in
-            inbox.withLock { $0.append(event) }
-            arrived.signal()
-        })
+        interface = UIText.scopedInterface ?? UIText.ScopedInterface(choice: nil)
+        session = UIText.$scopedInterface.withValue(interface) {
+            InputSession(composer: composer, services: services, deliver: { event in
+                inbox.withLock { $0.append(event) }
+                arrived.signal()
+            })
+        }
+    }
+
+    /// `body`, which calls into the session, in its interface (`interface`).
+    private func inInterface<T>(_ body: () throws -> T) rethrows -> T {
+        try UIText.$scopedInterface.withValue(interface, operation: body)
     }
 
     public var composer: Composer { session.composer }
@@ -201,7 +218,7 @@ public final class FakeHost: @unchecked Sendable {
         let full = context
         var told = FieldContext()
         while true {
-            let missing = session.fieldWants(for: key, given: told).subtracting(told.read)
+            let missing = inInterface { session.fieldWants(for: key, given: told) }.subtracting(told.read)
             if missing.isEmpty { return told }
             told.read.formUnion(missing)
             if missing.contains(.secure) { told.secure = full.secure }
@@ -220,27 +237,51 @@ public final class FakeHost: @unchecked Sendable {
 
     /// The field takes the focus; a rename to tell is said then (`InputSession.tellBuiltinRenames`).
     public func focus() {
-        apply(session.handle(.focus(FieldInfo(app: app, terminal: terminal))).outputs)
-        apply(session.tellBuiltinRenames())
+        apply(inInterface { session.handle(.focus(FieldInfo(app: app, terminal: terminal))).outputs })
+        apply(inInterface { session.tellBuiltinRenames() })
     }
 
     /// A key goes down: whether the session took it.
     @discardableResult
     public func press(_ key: KeyEvent) -> Bool {
-        press(key, with: readsWhatIsWanted ? context(wantedFor: key) : context)
+        answerBeforeKey()  // before the key's reads of the field, which go by what the session knows of it
+        return press(key, with: readsWhatIsWanted ? context(wantedFor: key) : context)
     }
 
     /// A key goes down with `context` what the field says (a shell's reads of it, made by the test): whether the session
     /// took it.
     @discardableResult
     public func press(_ key: KeyEvent, with context: FieldContext) -> Bool {
-        let response = session.handle(.key(key, context))
+        answerBeforeKey()
+        inKey = true
+        let response = inInterface { session.handle(.key(key, context)) }
         apply(response.outputs)
+        inKey = false
         if appTypesKeys, !response.handled, let text = key.printableText { insert(text, replacing: selection) }
         let after = afterKey
         afterKey = []
         after.forEach { $0() }
         return response.handled
+    }
+
+    /// Hands the session what was asked outside a key (`beforeKey`), before the next one.
+    private func answerBeforeKey() {
+        let before = beforeKey
+        beforeKey = []
+        before.forEach { $0() }
+    }
+
+    /// The answer to a read of whether the field is a password field (`SessionOutput.readPasswordField`) for `focus`:
+    /// held back with `fieldReadsWait`, else handed over once the key is answered (`after`) or now.
+    private func tellPasswordField(focus: Int, after: Bool) {
+        let told = SessionEvent.passwordField(cannotTellPasswordField ? nil : passwordField, focus: focus)
+        if fieldReadsWait {
+            waitingReads.append(told)
+        } else if after {
+            afterKey.append { [weak self] in self?.send(told) }
+        } else {
+            send(told)
+        }
     }
 
     /// Types `text`, a key a character ("@" with Shift, " " the space bar).
@@ -252,18 +293,25 @@ public final class FakeHost: @unchecked Sendable {
 
     /// The modifier keys changed.
     public func modifiers(_ change: ModifierChange) {
-        apply(session.handle(.modifiers(change, context)).outputs)
+        apply(inInterface { session.handle(.modifiers(change, context)).outputs })
     }
 
     /// The shell says `text` in the field (`InputSession.showNotice`), as the Mac says what it tells there (Autocomplete
     /// turned on in the input menu, a save's outcome).
     public func showNotice(_ text: String) {
-        apply(session.showNotice(text))
+        apply(inInterface { session.showNotice(text) })
+    }
+
+    /// The shell found the field that took the focus to be the one it kept a draft for (`InputSession.releaseKeptDraft`,
+    /// after `holdKeptDraft` and the focus).
+    public func releaseKeptDraft() {
+        apply(inInterface { session.releaseKeptDraft() })
     }
 
     /// Hands `event` to the session, as the shell does what isn't a key.
     public func send(_ event: SessionEvent) {
-        apply(session.handle(event).outputs)
+        if case .key = event { answerBeforeKey() }  // a key a test hands over itself comes after the focus's answer too
+        apply(inInterface { session.handle(event).outputs })
     }
 
     /// Hands the session its work's answers as they come, on this thread, until `condition` holds (true) or `timeout`
@@ -390,22 +438,24 @@ public final class FakeHost: @unchecked Sendable {
             case let .startTimer(id, seconds):
                 timers.append(id)
                 timerDelays[id] = seconds
-            case let .readField(id):
+            case let .readField(id, focus):
                 // At once, as the Mac reads it (the field as it is now; nothing of its text where it tells none).
                 fieldReads += 1
                 var read = reading?.context() ?? context
                 if tellsNoText { read.text = nil }
                 if passwordField, !cannotTellPasswordField { read.field = FieldInfo(app: app, terminal: terminal, secure: true) }
-                if fieldReadsWait { waitingReads.append(.field(read, id: id)) } else { send(.field(read, id: id)) }
+                let told = SessionEvent.field(read, id: id, focus: focus)
+                if fieldReadsWait { waitingReads.append(told) } else { send(told) }
             case let .readPasswordField(focus):
-                // Once the key is answered, off its thread as the Mac reads it (held back with `fieldReadsWait`).
-                let told = SessionEvent.passwordField(cannotTellPasswordField ? nil : passwordField, focus: focus)
                 passwordFieldReads += 1
-                if fieldReadsWait {
-                    waitingReads.append(told)
-                } else {
-                    afterKey.append { [weak self] in self?.send(told) }
+                // Asked as the field takes the focus: answered by the time the next key comes, as the Mac's read off
+                // the main thread usually is, with what the field is then (a test sets it after `focus()`).
+                guard inKey else {
+                    beforeKey.append { [weak self] in self?.tellPasswordField(focus: focus, after: false) }
+                    continue
                 }
+                // Once the key is answered, off its thread as the Mac reads it (held back with `fieldReadsWait`).
+                tellPasswordField(focus: focus, after: true)
             case let .readSelection(id):
                 // Once the key is answered, as the Mac reads it with Accessibility: the field's selection.
                 let told = SessionEvent.selection((reading?.context() ?? context).selection, id: id)

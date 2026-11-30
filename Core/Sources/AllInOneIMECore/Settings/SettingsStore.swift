@@ -32,8 +32,15 @@ public final class SettingsStore {
     /// The settings as shown and changed. A change is only kept in memory until `save` (a settings window saves on each
     /// change, its text fields on Return).
     public var config: Config {
-        didSet { if config != oldValue { notify(.config) } }
+        didSet {
+            // A Shuangpin scheme left (picked here, or read from the file) is the one Shuangpin picks again.
+            if oldValue.typedPinyin.isShuangpin { lastShuangpin = oldValue.typedPinyin }
+            if config != oldValue { notify(.config) }
+        }
     }
+
+    /// The Shuangpin scheme typed last, while another way is (`shuangpinScheme`): in memory only.
+    private(set) var lastShuangpin: PinyinScheme?
 
     /// Why the file couldn't be read: nothing is saved then (`canSave`), and the file stays as it is.
     public private(set) var loadError: String? {
@@ -66,10 +73,10 @@ public final class SettingsStore {
     /// that fails goes back to it.
     private var written: Config?
     /// A new user's settings, when there is no file (`init`'s `fresh`): also when it is deleted later, and read again.
-    private let fresh: (() -> Config)?
+    let fresh: (() -> Config)?
     /// When the config file was last read or written here: changed since (an input method's menu, an editor, sync), it
     /// is read again (`reloadIfChanged`).
-    private var fileDate: Date?
+    public private(set) var fileDate: Date?
     private var observers: [Int: (Change) -> Void] = [:]
     private var lastObserver = 0
 
@@ -163,16 +170,19 @@ public final class SettingsStore {
     }
 
     /// Reads the config file again if something else changed it, so that it is shown and the next save doesn't put back
-    /// what was there before.
+    /// what was there before. On the caller's thread: where that is one that may not wait for a file (the Mac's main
+    /// thread), the file is read elsewhere and given (`FileRead`, SettingsStore+FileRead.swift).
     public func reloadIfChanged() {
         guard persists, case let date = Self.modificationDate(configURL), date != fileDate else { return }
+        took(Result { try Self.read(configURL, fresh: fresh) }, dated: date)
+    }
+
+    /// The file as read (`reloadIfChanged`), `date` its date then: shown, or why it couldn't be read.
+    func took(_ read: Result<Config, Error>, dated date: Date?) {
         fileDate = date
-        do {
-            config = try Self.read(configURL, fresh: fresh)
-            written = config
-            loadError = nil
-        } catch {
-            loadError = UIText.describe(error)
+        switch read {
+        case let .success(now): (config, written, loadError) = (now, now, nil)
+        case let .failure(error): loadError = UIText.describe(error)
         }
     }
 
@@ -190,7 +200,7 @@ public final class SettingsStore {
         return try Config.load(from: url)
     }
 
-    private static func modificationDate(_ url: URL) -> Date? {
+    static func modificationDate(_ url: URL) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
@@ -331,33 +341,6 @@ public final class SettingsStore {
         let before = config.questionSessionAgent
         config.ai = choice
         if config.questionSessionAgent != before { questionBackendChanged() }
-    }
-
-    /// Fuzzy pinyin's pairs (`FuzzyPinyin.pairs` ids; the ones this version doesn't know are left out), saved. The shell
-    /// applies them to its Rime.
-    public func setFuzzyPinyin(_ ids: [String]) {
-        config.fuzzyPinyin = FuzzyPinyin.known(ids)
-        save()
-    }
-
-    /// What turning fuzzy pinyin on picks: the pairs most often mixed up.
-    public static let fuzzyDefaults = ["z-zh", "c-ch", "s-sh", "en-eng", "in-ing"]
-
-    /// The characters Chinese is typed in (`Config.chineseCharacters`), saved: picked, they no longer follow the system's
-    /// languages. The shell applies them to its Rime, as it does fuzzy pinyin.
-    public func setChineseCharacters(_ characters: ChineseCharacters) {
-        config.chineseCharacters = characters
-        save()
-    }
-
-    /// How Chinese is typed in pinyin (`Config.pinyinScheme`: full pinyin, a Shuangpin scheme or Zhuyin), saved. The shell
-    /// deploys its schema, as it applies fuzzy pinyin; the next key types with it. Zhuyin picked by one who never picked
-    /// the characters (`Config.chineseCharacters` absent: the system's languages') picks Taiwan's with it, as Taiwan types
-    /// Zhuyin; the user can change them after. Characters picked before stay.
-    public func setPinyinScheme(_ scheme: PinyinScheme) {
-        config.pinyinScheme = scheme.setting
-        if scheme == .zhuyin, config.chineseCharacters == nil { config.chineseCharacters = .taiwan }
-        save()
     }
 
     // MARK: Rewrite styles
@@ -535,17 +518,7 @@ public final class SettingsStore {
         }
     }
 
-    /// Where each provider's key comes from and the last 4 characters kept with a saved one (`APIKeys.keyEnding`: the
-    /// key itself isn't read). The first look may ask the user's shell for its variables: not on a thread that draws.
-    public static func keyStates(_ providers: [Provider] = Provider.allCases.filter { $0 != .bedrock },
-                                 lookup: (Provider) -> APIKeys.Source = { APIKeys.source($0) })
-        -> (sources: [Provider: APIKeys.Source], endings: [Provider: String]) {
-        let sources = Dictionary(uniqueKeysWithValues: providers.map { ($0, lookup($0)) })
-        let endings = Dictionary(uniqueKeysWithValues: providers.compactMap { provider in
-            APIKeys.keyEnding(account: provider.rawValue).map { (provider, $0) }
-        })
-        return (sources, endings)
-    }
+    // Where each provider's key comes from (`keyStates`): SettingsStore+KeyStates.swift.
 
     // MARK: Notes (@note)
 

@@ -2,9 +2,9 @@ import Foundation
 import Testing
 
 /// Settings → AI looks at the CLIs' sign-in as little as it can (read from the input method's sources: the executable
-/// target can't be linked into a test): every CLI as the page shows, for its card (#121: the cards are always shown),
-/// each as last found unless that is too old (`ClaudeSessionManager.checkAvailability`'s cache, tested in the core);
-/// only a refresh asked for forces a look.
+/// target can't be linked into a test): the CLIs the page shows (#174: collapsed, the one in use; the others only while
+/// choosing), each as last found unless that is too old (`ClaudeSessionManager.checkAvailability`'s cache,
+/// tested in the core); only a refresh asked for forces a look.
 struct AIPageSignInLookTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -26,15 +26,19 @@ struct AIPageSignInLookTests {
         return String(rest[..<end])
     }
 
-    @Test func showingThePageLooksAtEveryCLIUnforced() throws {
+    @Test func showingThePageLooksAtItsCLIsUnforced() throws {
         let settings = try code("Sources/AllInOneIME/ClaudeSessionSettings.swift")
-        let appear = try #require(settings.split(separator: "\n").first { $0.contains(".onAppear {") })
-        #expect(appear.contains("model.aiPageShown()") && !appear.contains("force"), "\(appear)")
-        let shown = try #require(settings.split(separator: "\n").first { $0.contains("func aiPageShown(") })
-        #expect(shown.contains("refreshSessions()") && !shown.contains("force"), "\(shown)")
-        // Every CLI, unforced.
+        // Each look as the page shows, collapsed (the chosen row) or choosing (the cards), for the choices shown then.
+        let page = try code("Sources/AllInOneIME/SettingsWindow.swift")
+        let appears = (settings + "\n" + page).split(separator: "\n").filter { $0.contains(".onAppear {") && $0.contains("Shown(") }
+        #expect(appears.count == 2, "\(appears)")
+        #expect(appears.allSatisfy { $0.contains("model.aiPageShown()") }, "\(appears)")
+        let shown = try block(settings, "func aiPageShown(")
+        #expect(shown.contains("cards.choosing ? cards.visibleGroups.flatMap(\\.choices) : [cards.chosen]"), "\(shown)")
+        #expect(shown.contains("refreshSessions(agents)") && !shown.contains("force"), "\(shown)")
+        // The CLIs asked for, unforced.
         let refresh = try block(settings, "func refreshSessions(")
-        #expect(refresh.contains("force: Bool = false") && refresh.contains("SessionAgent.allCases, force: force"), "\(refresh)")
+        #expect(refresh.contains("force: Bool = false") && refresh.contains("checkAvailability(agents, force: force)"), "\(refresh)")
         #expect(!settings.contains("refreshSessions(force: true)"), "a look forced where none was asked for")
     }
 

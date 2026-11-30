@@ -4524,6 +4524,53 @@
         }
       }
     },
+    "%@ inserts · ↑↓ to pick · ⇧↓ selects more · → types the filter · Esc hides" : {
+      "comment" : "%@ 插入 · ↑↓ 选择 · ⇧↓ 多选 · → 输入筛选的字 · Esc 隐藏",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fügt ein · ↑↓ zum Wählen · ⇧↓ wählt mehr · → tippt den Filter ein · Esc blendet aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ inserta · ↑↓ para elegir · ⇧↓ elige más · → escribe el filtro · Esc oculta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insère · ↑↓ pour choisir · ⇧↓ en choisit plus · → saisit le filtre · Échap masque"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ で挿入 · ↑↓ で選択 · ⇧↓ で複数選択 · → で絞り込みの文字を入力 · Esc で隠す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 삽입 · ↑↓ 선택 · ⇧↓ 여러 개 선택 · → 필터 글자 입력 · Esc 숨기기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insere · ↑↓ para escolher · ⇧↓ escolhe mais · → digita o filtro · Esc oculta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 插入 · ↑↓ 選擇 · ⇧↓ 多選 · → 輸入篩選的字 · Esc 隱藏"
+          }
+        }
+      }
+    },
     "%@ inserts · ↑↓ to pick · type to filter · ⇧↓ selects more · → or Esc hides" : {
       "comment" : "%@ 插入 · ↑↓ 选择 · 打字筛选 · ⇧↓ 多选 · → 或 Esc 隐藏",
       "localizations" : {
@@ -4661,6 +4708,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 一行一條插入 · ⇧↑⇧↓ 多選 · → 或 Esc 隱藏"
+          }
+        }
+      }
+    },
+    "%@ inserts them, one per line · ⇧↑⇧↓ select · → types the filter · Esc hides" : {
+      "comment" : "%@ 一行一条插入 · ⇧↑⇧↓ 多选 · → 输入筛选的字 · Esc 隐藏",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ fügt sie ein, je eine Zeile · ⇧↑⇧↓ wählen · → tippt den Filter ein · Esc blendet aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ los inserta, uno por línea · ⇧↑⇧↓ eligen · → escribe el filtro · Esc oculta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ les insère, un par ligne · ⇧↑⇧↓ choisissent · → saisit le filtre · Échap masque"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ で1行ずつ挿入 · ⇧↑⇧↓ で選択 · → で絞り込みの文字を入力 · Esc で隠す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 한 줄에 하나씩 삽입 · ⇧↑⇧↓ 선택 · → 필터 글자 입력 · Esc 숨기기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insere, um por linha · ⇧↑⇧↓ escolhem · → digita o filtro · Esc oculta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 一行一條插入 · ⇧↑⇧↓ 多選 · → 輸入篩選的字 · Esc 隱藏"
           }
         }
       }
@@ -6967,6 +7061,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 再寫三則 · 輸入後 %2$@ 修改 · 空白鍵 / %3$@ 插入 · 數字 選取 · Esc 返回"
+          }
+        }
+      }
+    },
+    "%@ timed out after %@ seconds and was stopped" : {
+      "comment" : "%@ 超时（%@ 秒），已停止",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hat das Zeitlimit von %2$@ Sekunden überschritten und wurde gestoppt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ superó el tiempo límite de %2$@ segundos y se detuvo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a dépassé le délai de %2$@ secondes et a été arrêté"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ が %2$@ 秒でタイムアウトしたため停止しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@이(가) %2$@초 후 시간 초과되어 중지되었습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ excedeu o tempo limite de %2$@ segundos e foi interrompido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 逾時（%2$@ 秒），已停止"
           }
         }
       }
@@ -10606,6 +10747,7 @@
     },
     "After the pinyin, press ` and type the shape code to narrow the candidates" : {
       "comment" : "拼音后按 ` 再打形码，筛出想要的字",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10647,6 +10789,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拼音後按 ` 再打形碼，篩出想要的字"
+          }
+        }
+      }
+    },
+    "After the pinyin, press ` or tap right ⌥, then type the shape code to narrow the candidates" : {
+      "comment" : "拼音后按 ` 或单击右 ⌥，再打形码，筛出想要的字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Pinyin ` drücken oder die rechte ⌥-Taste antippen, dann den Formcode tippen, um die Kandidaten einzugrenzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras el pinyin, pulsa ` o pulsa y suelta la tecla ⌥ derecha, y escribe el código de forma para acotar los candidatos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après le pinyin, appuyez sur ` ou brièvement sur ⌥ droite, puis tapez le code de forme pour affiner les candidats"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピンインの後に ` を押すか右⌥を単押しして字形コードを入力すると、候補を絞り込めます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "병음 뒤에 `를 누르거나 오른쪽 ⌥를 짧게 누르고 자형 코드를 입력하면 후보가 좁혀짐"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois do pinyin, pressione ` ou toque no ⌥ direito e digite o código de forma para filtrar os candidatos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拼音後按 ` 或單擊右 ⌥，再打形碼，篩出想要的字"
           }
         }
       }
@@ -16194,6 +16383,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "候選排列方式"
+          }
+        }
+      }
+    },
+    "Candidates" : {
+      "comment" : "候选",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kandidaten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidats"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "후보"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候選"
           }
         }
       }
@@ -24582,8 +24818,56 @@
         }
       }
     },
+    "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg)." : {
+      "comment" : "全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volles Pinyin schreibt jede Silbe aus (nihao), Shuangpin tippt jede mit zwei Tasten (Xiaohe: nihc), Zhuyin tippt Bopomofo auf den Daqian-Tasten (ㄋㄧˇ: su3), Wubi 86 tippt nach der Form der Zeichen (王: gggg)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pinyin completo escribe cada sílaba entera (nihao), Shuangpin cada una con dos teclas (Xiaohe: nihc), Zhuyin escribe bopomofo con las teclas Daqian (ㄋㄧˇ: su3) y Wubi 86 escribe por la forma de los caracteres (王: gggg)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pinyin complet écrit chaque syllabe en entier (nihao), le Shuangpin chacune en deux touches (Xiaohe : nihc), le Zhuyin tape le bopomofo sur les touches Daqian (ㄋㄧˇ : su3), le Wubi 86 tape d’après la forme des caractères (王 : gggg)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全拼は音節をすべてつづり（nihao）、双拼は音節を2キーで入力し（小鶴：nihc）、注音は大千配列で注音符号を入力し（ㄋㄧˇ：su3）、五筆 86 は字形で入力します（王：gggg）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체 병음은 음절을 모두 입력하고(nihao), 쌍병은 음절마다 두 키로 입력하며(샤오허: nihc), 주음은 다첸 배열로 주음 부호를 입력하고(ㄋㄧˇ: su3), 우비 86은 글자 모양으로 입력합니다(王: gggg)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pinyin completo escreve cada sílaba por inteiro (nihao), o Shuangpin digita cada uma em duas teclas (Xiaohe: nihc), o Zhuyin digita bopomofo nas teclas Daqian (ㄋㄧˇ: su3) e o Wubi 86 digita pela forma dos caracteres (王: gggg)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全拼把每個音節拼全（nihao），雙拼每個音節打兩個鍵（小鶴雙拼：nihc），注音按大千鍵位打注音符號（ㄋㄧˇ：su3），五筆 86 按字形打（王：gggg）。"
+          }
+        }
+      }
+    },
     "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3)." : {
       "comment" : "全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3）。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31288,6 +31572,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不使用 AI"
+          }
+        }
+      }
+    },
+    "No AI in a password field" : {
+      "comment" : "密码框里不用 AI",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine KI in einem Passwortfeld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin IA en un campo de contraseña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas d’IA dans un champ de mot de passe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスワード欄ではAIを使わない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "암호 입력란에서는 AI 사용 안 함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem IA em um campo de senha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密碼框中不使用 AI"
           }
         }
       }
@@ -47427,6 +47758,100 @@
         }
       }
     },
+    "Show in File Explorer" : {
+      "comment" : "在文件资源管理器中显示",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Datei-Explorer anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en el Explorador de archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans l’Explorateur de fichiers"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エクスプローラーで表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 탐색기에서 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar no Explorador de Arquivos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在檔案總管中顯示"
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "comment" : "在访达中显示",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Finder anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en el Finder"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans le Finder"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finderに表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder에서 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar no Finder"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Finder 中顯示"
+          }
+        }
+      }
+    },
     "Show in Menu Bar" : {
       "comment" : "在菜单栏显示图标",
       "localizations" : {
@@ -47705,6 +48130,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示在指令列表中（選填）"
+          }
+        }
+      }
+    },
+    "Shuangpin" : {
+      "comment" : "双拼",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shuangpin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shuangpin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shuangpin"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双拼"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "쌍병"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shuangpin"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雙拼"
           }
         }
       }
@@ -63991,6 +64463,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你團隊自己的用語"
+          }
+        }
+      }
+    },
+    "Zhuyin" : {
+      "comment" : "注音",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhuyin (Bopomofo)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhuyin (Bopomofo)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhuyin (bopomofo)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注音（ボポモフォ）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주음(보포모포)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhuyin (Bopomofo)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注音"
           }
         }
       }

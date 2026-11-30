@@ -1,27 +1,116 @@
 import AllInOneIMEMac
 import AppKit
+import os
 
 /// The focused element as Accessibility tells it, where this app may use Accessibility already (never asked for here): a
 /// quarter of a second at most per call. Nil where it can't be told: not allowed, nothing focused, no answer in time.
 enum FocusedField {
     static func element() -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }
-        let system = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(system, 0.25)
+        return focusedElement(of: AXUIElementCreateSystemWide())
+    }
+
+    /// The focused element `root` tells (the system-wide element: whichever app's is in front just now; an app's: its
+    /// own), a quarter of a second at most.
+    private static func focusedElement(of root: AXUIElement) -> AXUIElement? {
+        AXUIElementSetMessagingTimeout(root, 0.25)
         var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+        guard AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
         let element = focused as! AXUIElement  // checked just above
         AXUIElementSetMessagingTimeout(element, 0.25)
         return element
     }
 
-    /// Whether it is a password field (`AXSecureTextField`): one whose app doesn't turn secure event input on for it, or
-    /// not yet (a web page's, a field of the app's own drawing). Nil where it can't be told (`element`'s, and a read of
-    /// its subrole that fails: no answer in time, the element gone), never false then; one that has no subrole is none.
-    /// Any thread (`readPasswordField` asks off the main one).
-    static func isSecure() -> Bool? {
+    /// The focused element of `app` (a bundle id: the app being typed in), asked of that app itself as `caret` asks
+    /// it, never of whichever app is in front just now: as the focus goes from one app to another, the system-wide
+    /// focused element may still be the app's before, and what it says isn't this field's. Nil where it can't be told:
+    /// `element`'s reasons, no app told, or none running by that id.
+    static func element(in app: String?) -> AXUIElement? {
+        guard AXIsProcessTrusted(), let pid = process(of: app) else { return nil }
+        return focusedElement(of: AXUIElementCreateApplication(pid))
+    }
+
+    /// `element(in:)` where `app` is an Electron app with a tree to wake (`chromium`: the input controller's
+    /// `wakesTree`), whose tree Electron builds only for an assistive app (Obsidian's focused element is nil
+    /// until then, its own and the system-wide one): the tree woken first (`wake`) and, while the app tells no element,
+    /// asked again every 40 ms only until it has had `wakeTime` since it was woken. A tree woken before that tells none
+    /// (no field focused) is asked once: no read waits on it again (an "@" parks the keys after it until it is read).
+    /// Anywhere else `element(in:)`. Never woken while secure input is on. Never on the main thread: it may wait.
+    static func element(in app: String?, chromium: Bool) -> AXUIElement? {
+        guard chromium, AXIsProcessTrusted(), !SecureInput.isOn, let running = running(app) else { return element(in: app) }
+        let deadline = wake(running) + wakeTime
+        let application = AXUIElementCreateApplication(running.processIdentifier)
+        while true {
+            if let element = focusedElement(of: application) { return element }
+            guard ProcessInfo.processInfo.systemUptime + 0.04 < deadline else { return nil }
+            // The callers' own thread, never the main one (the password-field check, the selection read after a key,
+            // `DraftKeeper`'s reads).
+            // swiftlint:disable:next blocking_call
+            Thread.sleep(forTimeInterval: 0.04)
+        }
+    }
+
+    /// How long a tree just woken (`wake`) is waited for: Obsidian's tells its focused element within a moment.
+    static let wakeTime: TimeInterval = 0.5
+    /// Each process whose tree was woken (`wake`): when it was launched (a pid used again by another process is another
+    /// app's, woken again) and when its tree was woken, by the system's uptime (while being woken: when that started).
+    private static let woken = OSAllocatedUnfairLock(initialState: [pid_t: (launched: Date?, at: TimeInterval)]())
+
+    /// Wakes the accessibility tree of `app`, an Electron app (never a Chromium browser's, a CEF app's or WeChat's:
+    /// `wakesTree`): `AXManualAccessibility` set on its application element, Electron's switch for an assistive app
+    /// (what VoiceOver's `AXEnhancedUserInterface` does, without resizing its windows). Once per process, left on for
+    /// its life; a read while it is being woken waits for it with no second set. Kept as woken once the set returned, unless no answer came in time (the app busy): the
+    /// next read wakes it again. When it was woken (the system's uptime). Any thread but the main one (the app may take
+    /// a while to answer).
+    private static func wake(_ app: NSRunningApplication) -> TimeInterval {
+        let (pid, launched, start) = (app.processIdentifier, app.launchDate, ProcessInfo.processInfo.systemUptime)
+        let before = woken.withLock { woken -> TimeInterval? in
+            if let wake = woken[pid], wake.launched == launched { return wake.at }
+            woken[pid] = (launched, start)  // being woken: a read meanwhile sets nothing
+            return nil
+        }
+        if let before { return before }
+        let application = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(application, 0.25)
+        let result = AXUIElementSetAttributeValue(application, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        log.notice("an Electron app's accessibility tree asked for (AXManualAccessibility: \(result.rawValue, privacy: .public))")
+        let done = ProcessInfo.processInfo.systemUptime
+        woken.withLock { woken in woken[pid] = result == .cannotComplete ? nil : (launched, done) }
+        return done
+    }
+
+    /// The process of `app` (a bundle id) that is typed in: the active one of those running by that id, else the only
+    /// one (a panel that doesn't make its app the active one: a launcher's). Nil: none told, none running, or several
+    /// with none of them active (which one is typed in can't be told). Any thread.
+    static func process(of app: String?) -> pid_t? { running(app)?.processIdentifier }
+
+    /// The running app `process(of:)` tells. Any thread (`NSRunningApplication` is thread-safe).
+    private static func running(_ app: String?) -> NSRunningApplication? {
+        guard let app, !app.isEmpty else { return nil }
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: app)
+        if let active = running.first(where: \.isActive) { return active }
+        return running.count == 1 ? running.first : nil
+    }
+
+    /// The system-wide focused element (`element()`), only where it is of the process typing in `app` (a bundle id:
+    /// `process(of:)`) tells: as the focus goes from one app to another it may still be the app's before, whose field
+    /// isn't this one. Where no process is found for `app` (none told, none running by that id), as it is: there is
+    /// nothing to check it against. Any thread.
+    static func systemWideElement(of app: String?) -> AXUIElement? {
         guard let element = element() else { return nil }
+        guard let pid = process(of: app) else { return element }
+        var told: pid_t = 0
+        return AXUIElementGetPid(element, &told) == .success && told == pid ? element : nil  // no message to the app
+    }
+
+    /// Whether the focused element of `app` (a bundle id: the app being typed in, `element(in:)`) is a password field
+    /// (`AXSecureTextField`): one whose app doesn't turn secure event input on for it, or not yet (a web page's, a field
+    /// of the app's own drawing). Nil where it can't be told (`element(in:)`'s, and a read of its subrole that fails: no
+    /// answer in time, the element gone), never false then; one that has no subrole is none.
+    /// Any thread (`readPasswordField` asks off the main one).
+    static func isSecure(in app: String?) -> Bool? {
+        guard let element = element(in: app) else { return nil }
         var subrole: CFTypeRef?
         switch AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) {
         case .success: return subrole as? String == kAXSecureTextFieldSubrole as String
@@ -30,18 +119,58 @@ enum FocusedField {
         }
     }
 
-    /// Its frame on the screen, in AppKit's coordinates (Accessibility's start at the main screen's top left, y down).
-    static func frame() -> NSRect? {
-        element().flatMap(frame(of:))
+    /// Which element it is, for telling a field again once it lost the focus (`DraftKeeper`): only a text field or area
+    /// (a page whose app doesn't tell its fields has the whole page focused: no field is told from another there), and
+    /// whether it is a password field. In an Electron app with a tree to wake (`app`, `chromium`),
+    /// the app's own focused element, its tree woken (`element(in:chromium:)`: Obsidian's never shows up as the
+    /// system-wide one), else the system-wide one where it is that app's (`systemWideElement(of:)`); anywhere else the
+    /// system-wide one. Its field is nil where it can't be told (`element`'s, its role not read, or its subrole as
+    /// `isSecure` has it: never "no password field" then); whether any element was told at all (`FieldRead.told`) tells
+    /// none told (Obsidian's tree asleep) from one told that is no field. Any thread but the main one.
+    static func identity(in app: String? = nil, chromium: Bool = false) -> FieldRead {
+        guard let element = chromium ? element(in: app, chromium: true) ?? systemWideElement(of: app) : element() else {
+            return FieldRead(field: nil, told: false)
+        }
+        var role: CFTypeRef?, subrole: CFTypeRef?
+        let roleRead = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
+        let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
+        var pid: pid_t = 0
+        let process = AXUIElementGetPid(element, &pid) == .success ? pid : nil  // no message to the app
+        return FieldRead(field: identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole), process: process),
+                         told: true)
+    }
+
+    /// `identity`, of `element` (of the app `process`) by what the reads of its role and subrole told.
+    static func identity(of element: CFTypeRef, role: (AXError, CFTypeRef?), subrole: (AXError, CFTypeRef?),
+                         process: pid_t? = nil) -> FieldIdentity? {
+        guard role.0 == .success, let told = role.1 as? String, textRoles.contains(told) else { return nil }
+        switch subrole.0 {
+        case .success:
+            return FieldIdentity(element: element, secure: subrole.1 as? String == kAXSecureTextFieldSubrole as String, process: process)
+        case .noValue, .attributeUnsupported: return FieldIdentity(element: element, secure: false, process: process)
+        default: return nil
+        }
+    }
+
+    private static let textRoles: Set<String> = [kAXTextFieldRole as String, kAXTextAreaRole as String, kAXComboBoxRole as String]
+
+    /// The main screen's top in AppKit's coordinates, where Accessibility's start (y down): asked on the main thread, for
+    /// the reads made off it (`top`).
+    @MainActor
+    static var screenTop: CGFloat { NSScreen.screens.first?.frame.maxY ?? 0 }
+
+    /// Its frame on the screen, in AppKit's coordinates (`top`: `screenTop`). Any thread.
+    static func frame(top: CGFloat) -> NSRect? {
+        element().flatMap { frame(of: $0, top: top) }
     }
 
     /// `element`'s frame (its position and size, a call each), in AppKit's coordinates. Nil: either not told, or no size.
-    private static func frame(of element: AXUIElement) -> CGRect? {
+    private static func frame(of element: AXUIElement, top: CGFloat) -> CGRect? {
         var position: CFTypeRef?, size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
               AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
               let position, let size else { return nil }
-        return appKitFrame(position: position, size: size, top: NSScreen.screens.first?.frame.maxY ?? 0)
+        return appKitFrame(position: position, size: size, top: top)
     }
 
     /// The frame an element's `position` and `size` tell (AXValues), in AppKit's coordinates (`top`: the main screen's
@@ -72,10 +201,12 @@ enum FocusedField {
         return nil
     }
 
-    /// The frame of `app`'s focused window, in AppKit's coordinates (`PanelAnchor.Memory.learnWindow`): two calls, each
-    /// waiting `timeout` at most. Nil: Accessibility not allowed (never asked for here), `app` not running, no window told.
-    static func windowFrame(in app: String, timeout: Float = 0.05) -> (frame: CGRect?, timedOut: Bool)? {
-        guard AXIsProcessTrusted(), let pid = PageContextReader.runningPID(app) else { return nil }
+    /// The frame of the focused window of the app `pid` runs (the one in front: `PageContextReader.runningPID`), in
+    /// AppKit's coordinates (`top`: `screenTop`; `PanelAnchor.Memory.learnWindow`): two calls, each waiting `timeout` at
+    /// most. Nil: Accessibility not allowed (never asked for here), no window told. Any thread (the panel's anchor reads
+    /// it off the main one).
+    static func windowFrame(pid: pid_t, top: CGFloat, timeout: Float = 0.05) -> (frame: CGRect?, timedOut: Bool)? {
+        guard AXIsProcessTrusted() else { return nil }
         let application = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(application, timeout)
         var found: CFTypeRef?
@@ -85,27 +216,26 @@ enum FocusedField {
         }
         let window = found as! AXUIElement  // checked just above
         AXUIElementSetMessagingTimeout(window, timeout)
-        return (frame(of: window), false)
+        return (frame(of: window, top: top), false)
     }
 
-    /// What Accessibility tells of the caret in `app`'s focused element, where its field told the panel no rect to trust
+    /// What Accessibility tells of the caret in the focused element of the app `pid` runs (the one in front:
+    /// `PageContextReader.runningPID`), where its field told the panel no rect to trust
     /// (`PanelAnchor`): its bounds (`AXSelectedTextRange` and `AXBoundsForRange`: the caret, the selection's last
     /// character where there is one), the focused window's frame and, with `page`, the frame of the outermost web area
     /// above it (the page: a walk up to the window). In AppKit's coordinates. Each call waits `timeout` at most and
     /// all of them `budget`: one that gets no answer in time ends the read (`timedOut`). Nil: Accessibility not allowed
-    /// (never asked for here), `app` not the one in front, nothing focused, a password field. Never during secure input
-    /// (the caller's to check).
-    static func caret(in app: String, page: Bool, timeout: Float = 0.05, budget: TimeInterval = 0.1) -> PanelAnchor.Accessibility? {
-        guard AXIsProcessTrusted(), let pid = PageContextReader.runningPID(app) else { return nil }
+    /// (never asked for here), nothing focused, a password field. Never during secure input (the caller's to check).
+    /// `top`: `screenTop`. Any thread (the panel's anchor reads it off the main one).
+    static func caret(pid: pid_t, page: Bool, top: CGFloat, timeout: Float = 0.05,
+                      budget: TimeInterval = 0.1) -> PanelAnchor.Accessibility? {
+        guard AXIsProcessTrusted() else { return nil }
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         var read = PanelAnchor.Accessibility()
         // Every element asked waits `timeout` at most (set on each: the system-wide element's would be every call's).
         func value(_ element: AXUIElement, _ name: String, _ parameter: CFTypeRef? = nil) -> CFTypeRef? {
+            if !read.timedOut, ProcessInfo.processInfo.systemUptime >= deadline { read.timedOut = true }
             guard !read.timedOut else { return nil }
-            guard ProcessInfo.processInfo.systemUptime < deadline else {
-                read.timedOut = true
-                return nil
-            }
             AXUIElementSetMessagingTimeout(element, timeout)
             var value: CFTypeRef?
             let error = parameter.map { AXUIElementCopyParameterizedAttributeValue(element, name as CFString, $0, &value) }
@@ -117,7 +247,6 @@ enum FocusedField {
             guard let found = value(element, name), CFGetTypeID(found) == AXUIElementGetTypeID() else { return nil }
             return (found as! AXUIElement)  // checked just above
         }
-        let top = NSScreen.screens.first?.frame.maxY ?? 0
         func rect(_ found: CFTypeRef?) -> CGRect? {
             guard let found, CFGetTypeID(found) == AXValueGetTypeID() else { return nil }
             var told = CGRect.zero

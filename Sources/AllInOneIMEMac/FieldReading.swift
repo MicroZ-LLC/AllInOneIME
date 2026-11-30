@@ -59,18 +59,18 @@ public struct FieldReading {
 
     /// Reads `parts` of what the field says (`FieldContext`). Password fields and prompts turn on secure event input: the
     /// session composes nothing in the app that turned it on. A password field that doesn't is told by Accessibility
-    /// (`passwordField`, unknown where it can't tell), asked only when the session wants it: once a field, where
-    /// suggestions may show (for the English words learned it's asked off the key, `SessionOutput.readPasswordField`).
+    /// (`passwordField`, unknown where it can't tell), never with the key (it may wait half a second on an app that is
+    /// slow to answer, and typing with it): where the session wants it, it is told after the key, off the main thread
+    /// (`FieldContext.passwordFieldFollows`, `SessionOutput.readPasswordField`), and unknown until then.
     /// The selection the field tells (`selection(in:)`; only how long it is is logged), else whether Accessibility may
     /// tell one after the key; the character before the caret, where "@" is typed; the text around the caret for
     /// `@reply`, or a snippet of more than one line put in (`FieldTextReading`), never in a field told to be a password
-    /// field (the session doesn't ask for it in one it knows: `InputSession.nothingLeavesDevice`).
+    /// field (the session asks for it, and for the selection, only in one told to be none:
+    /// `InputSession.fieldMayNotBeRead`).
     public func read(_ parts: FieldContext.Parts, of target: IMKTextInput?, into context: inout FieldContext) {
         if parts.contains(.secure) { context.secure = blocksComposing(target) }
         if parts.contains(.passwordField), !context.secure {
-            let told = passwordField()
-            context.field?.secure = told == true
-            context.passwordFieldUnknown = told == nil
+            (context.passwordFieldUnknown, context.passwordFieldFollows) = (true, true)
         }
         if parts.contains(.selectedRange) { context.selectedRange = target.flatMap { Self.range($0.selectedRange()) } }
         if parts.contains(.selection) {
@@ -149,7 +149,8 @@ public struct FieldReading {
     /// The text selected in `client`'s field and its range, as the text input protocol tells them: the client's
     /// `selectedRange()` and the text in it (`attributedSubstring`), which Cocoa (NSTextView), WebKit and most fields
     /// answer (Chromium and Electron apps often report none: the input method reads Accessibility's then, after the key).
-    /// Nil when there is none, it can't be read, or it is longer than `maxSelection`. Only how long it is is logged.
+    /// Nil when there is none (nothing but blanks is none: `Composer.Selection.isNone`), it can't be read, or it is longer
+    /// than `maxSelection`. Only how long it is is logged.
     nonisolated public static func selection(in client: IMKTextInput?) -> (text: String, range: NSRange)? {
         guard let client else { return nil }
         let range = client.selectedRange()
@@ -162,6 +163,11 @@ public struct FieldReading {
             return nil
         }
         guard let text = client.attributedSubstring(from: range)?.string, !text.isEmpty else { return nil }
+        // Slack's empty message field tells "\n", all of it selected.
+        guard !Composer.Selection.isNone(text) else {
+            fieldLog.notice("selection not read: only blanks, \(range.length) UTF-16 units")
+            return nil
+        }
         return (text, range)
     }
 }

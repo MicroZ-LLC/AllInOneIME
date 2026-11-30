@@ -21,7 +21,8 @@ import Foundation
 /// moved onto the candidate shown highlighted first, never one left out; anything else goes to librime as it would.
 /// Letters librime commits exactly as they were typed (⏎, a tap of Shift) are told (`rawCommitted`): what the session
 /// learns words from. In Zhuyin (`PinyinScheme.zhuyin`) Latin letters are Zhuyin keys: no words among its candidates,
-/// nothing typed learned as one, and its digits, punctuation and Space always librime's. Main thread only, as librime.
+/// nothing typed learned as one, and its digits, punctuation and Space always librime's. In Wubi (`PinyinScheme.wubi`)
+/// they are Wubi's codes: no words, nothing learned, its keys as pinyin's otherwise. Main thread only, as librime.
 public final class EnglishWordsEngine: PinyinEngine {
     public let base: PinyinEngine
     /// rime-ice's English words: those librime offers itself.
@@ -56,8 +57,8 @@ public final class EnglishWordsEngine: PinyinEngine {
     /// The user's fuzzy pinyin (`Config.fuzzyPinyin`): what librime reads as pinyin with it is pinyin here too.
     public var fuzzyPinyin: [String] = []
     /// The way librime types pinyin now (`selectSchema`): in a Shuangpin scheme, what it reads as pinyin is the scheme's
-    /// keys ("nihc"), and its preedit spells out the syllables they stand for ("ni hao"), not the letters typed; in Zhuyin,
-    /// the letters are no word at all.
+    /// keys ("nihc"), and its preedit spells out the syllables they stand for ("ni hao"), not the letters typed; in Zhuyin
+    /// and Wubi (`PinyinScheme.isPinyin` false), the letters are no word at all.
     public private(set) var scheme: PinyinScheme = .full
     /// The most words put on a page.
     public static let maxPerPage = 3
@@ -151,7 +152,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     private func layout(_ snap: EngineSnapshot, raw: String) -> [Entry] {
         let rime = removed.isEmpty ? snap.candidates.indices.map(Entry.base)
             : snap.candidates.indices.filter { !removed.contains(snap.candidates[$0].text) }.map(Entry.base)
-        guard snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !index.isEmpty, scheme != .zhuyin else { return rime }
+        guard snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !index.isEmpty, scheme.isPinyin else { return rime }
         guard !raw.isEmpty, raw.allSatisfy({ $0.isASCII && $0.isLetter }),
               // Nothing of it picked yet ("你好ma": the page is for the rest), and librime's numbering, which the page's follows.
               nothingPicked(snap, raw: raw),
@@ -370,11 +371,12 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     /// Marks that go in after the word highlighted: not those librime uses while composing (' between syllables, - =
-    /// turning the page).
+    /// turning the page, "`" before a shape code or rime-ice's own filter: `ShapeCode.trigger`, which a tap of the right
+    /// Option types too).
     private static func isPunctuation(_ keycode: Int32) -> Bool {
         guard (0x21...0x7E).contains(keycode), let scalar = Unicode.Scalar(UInt32(keycode)) else { return false }
         let character = Character(scalar)
-        return !character.isLetter && !character.isNumber && !"'-=[]".contains(character)
+        return !character.isLetter && !character.isNumber && !"'-=[]`".contains(character)
     }
 
     /// The highlight moved to `place`: a word, or librime's candidate (its highlight moved there); past the page's
@@ -486,7 +488,7 @@ public final class EnglishWordsEngine: PinyinEngine {
             picked = nil
             return word + (committed ?? "")
         }
-        if let committed, let before = rawBefore, committed == before, !base.snapshot().isComposing, scheme != .zhuyin {
+        if let committed, let before = rawBefore, committed == before, !base.snapshot().isComposing, scheme.isPinyin {
             rawCommitted?(committed)
         }
         if committed != nil { rawBefore = nil }

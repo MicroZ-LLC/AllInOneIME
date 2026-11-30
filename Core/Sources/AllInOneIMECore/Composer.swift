@@ -554,6 +554,8 @@ public final class Composer {
     /// `recentLiveLimit`: coming back to one lists them at once). ↑↓ moved the highlight among them (back to the first
     /// counts too): it opens (`opensLiveResult`), and stays on its result as rows come and go.
     var live = LiveRows<SearchResult>(limit: Composer.recentLiveLimit, shown: Composer.liveRowLimit, id: \.path)
+    /// The folder Tab completed an `@open` path to, and the text it made: listed first for that text (⏎ opens it).
+    var completedFolder: (query: String, folder: SearchResult)?
     public var liveResults: [SearchResult] { live.rows }
     public var liveHighlight: Int { live.highlight }
     /// The first of them the panel shows (`ListPage`).
@@ -706,6 +708,11 @@ public final class Composer {
     /// The characters Chinese is typed in (`Config.typedChinese`, set by the controller): Translate as You Type's same
     /// language and its chip, `@reply`'s language.
     public var chineseCharacters: ChineseCharacters = .simplified
+    /// The shape codes typed after "`" in pinyin (`Config.typedShapeCode`, set by the session: with the settings, and
+    /// again at each change of the modifiers, as the settings say then); nil: off, and while a panel of the session's
+    /// own has the keys (clipboard history). On, a tap of the right Option while pinyin is typed is "`" too
+    /// (`shapeCodeTap`).
+    public var shapeCode: ShapeCode?
     /// The selection is no longer than `maxSelectionLength` (worked out once, when it is read).
     var selectionFits = false
 
@@ -724,9 +731,10 @@ public final class Composer {
                 // picked in the next one, even with the same text.
                 questionPick = nil
                 replyState.draftEnded()  // its attachment (a screenshot, a copied message) goes with it
-                // The rows `@open` and the other lists as you type listed for it go too: the next draft lists its own, as
-                // of then.
+                // The rows `@open` and the other lists as you type listed for it go too (and the folder Tab went into): the
+                // next draft lists its own, as of then.
                 live.clear()
+                completedFolder = nil
                 lists.clear(everything: true)
                 (listAnswered, listActsWhenAnswered, listRerun) = (nil, nil, nil)
                 oneAtFiles.clear()
@@ -784,7 +792,7 @@ public final class Composer {
         set {
             primaryEngine = newValue
             levelOne = shown(newValue)
-            engineState = engine?.snapshot() ?? .empty
+            engineChanged()
         }
     }
     /// The engine the controller set (`engine`), also while Hindi's is in its place: what to check for which
@@ -848,11 +856,11 @@ public final class Composer {
     var requestCounter = 0
     private var voiceCounter = 0
     /// The right Option key is down on its own and dictation hasn't started yet.
-    private var voiceArmed = false
+    var voiceArmed = false
     /// Whether the voice key's events tell left and right Option apart (device bits).
     private var voiceKeySided = false
     /// When Shift went down with no other key since (nil once any key is pressed).
-    private var shiftPressedAt: TimeInterval?
+    var shiftPressedAt: TimeInterval?
     /// Whether a tap of Shift switches the input language: with Shift the switch key (`Config.switchKey`, the default).
     /// With Caps Lock it is just Shift, and the session switches on a press of Caps Lock instead (`shiftTapped`).
     public var shiftTapSwitches = true
@@ -862,9 +870,9 @@ public final class Composer {
     /// What each modifier is for: shortcuts', a word at a time, the one held to dictate, the one tapped as the action
     /// key … Set by the shell (the Mac's are `ModifierRoles.mac`).
     public var modifierRoles = ModifierRoles.mac
-    /// Which Option key (the action tap's: `ModifierRoles.actionTap`) went down on its own, and when (nil once anything
-    /// else happens).
-    private var optionPressed: (key: Key, at: TimeInterval)?
+    /// The Option keys' taps (Composer+OptionTap.swift): which one went down on its own and when (`optionPressed`), and
+    /// whether the last change of the modifiers was the composer's alone (`tookModifierChange`).
+    var optionTap = OptionTap()
     private var warnedNotReady = false
     /// The last thing added to the draft was a transcript (Space then runs the command right away).
     private var draftEndsWithVoice = false
@@ -1380,34 +1388,6 @@ public final class Composer {
         paletteTop = paletteFirstVisible
     }
 
-    /// The `@open` text while it is typed, for results as you type (`receiveLive`).
-    public var liveQuery: String? {
-        guard !isLevelTwo, voice == .off, !engineState.isComposing, draftCommand == .open else { return nil }
-        let query = sentText
-        return query.isEmpty ? nil : query
-    }
-
-    /// The rows for the current `liveQuery`: worked out the first time they are asked for once the text changed
-    /// (`LiveRows.show`: what its full search found last time in this field's session, else what is known at once,
-    /// `instantResults`, then the rows listed until now that still match it), then as the search answers (`receiveLive`).
-    public var currentLiveResults: [SearchResult] {
-        guard let query = liveQuery else { return [] }
-        if live.query != query {
-            let keywords = FileSearchRanking.keywords(in: query)
-            live.show(query, instant: live.knows(query) ? [] : instantResults(query), fits: { Self.stillMatches($0, keywords, for: query) })
-        }
-        return live.rows
-    }
-
-    /// Whether the action key opens the highlighted result as you type. Not the first when every row is a
-    /// content match: nothing is named like the text, so the first may have little to do with it, and the
-    /// key lists them to choose from instead, as before the results arrive. One picked with ↑↓ opens, the
-    /// first too (↓ then ↑, or round from the last): what the user moved to, not where the highlight started.
-    public var opensLiveResult: Bool {
-        let live = currentLiveResults
-        return live.indices.contains(liveHighlight) && (self.live.highlightMoved || !live.allSatisfy(\.matchedContent))
-    }
-
     /// The text after a send command (`@imessage zs`) while no recipient is picked: what finds one
     /// (`receiveRecipients`). Empty right after the command: the recent recipients.
     public var recipientQuery: String? {
@@ -1483,46 +1463,6 @@ public final class Composer {
             return .consumed(pickRecipient(at: n - 1))
         }
         return nil
-    }
-
-    /// Files and apps the full search found for `query`: all of them, or (`isFinal` false) those it found so far (the
-    /// names, before what the files contain). For the text as it is now (`liveQuery`) they are its rows, in place of those
-    /// listed: ↑↓ pick, Tab completes the path, the action key opens (`opensLiveResult`). For a text typed before, those
-    /// that match the current one too (`stillMatches`) are added after the rows listed, which stay as they are. All of
-    /// them are kept for coming back to the text (`LiveRows`).
-    public func receiveLive(_ results: [SearchResult], for query: String, isFinal: Bool = true) -> [Effect] {
-        let current = liveQuery
-        if let current, query != current { _ = currentLiveResults }  // the rows for the text now, before any are added
-        let keywords = FileSearchRanking.keywords(in: current ?? "")
-        let changed = live.receive(results, for: query, current: current, isFinal: isFinal,
-                                   fits: { Self.stillMatches($0, keywords, for: current ?? "") })
-        return changed ? [.showPanel] : []
-    }
-
-    /// The field's session is over (or a new one starts): what the full search found for its `@open` texts is forgotten,
-    /// the rows listed too, and so are those of the other lists as you type (one @'s files, a list command's).
-    public func forgetRecentLive() {
-        live.clear(everything: true)
-        oneAtFiles.clear(everything: true)
-        lists.clear(everything: true)
-    }
-
-    /// Whether a row listed for one `@open` text matches `keywords`, another's, as the full search would list it
-    /// (`FileSearchRanking.matches`): one of them at least in its name or its other name (`chineseName`), the others there
-    /// or in its folders, case and accents aside. A keyword only in its path ("wei" of /Users/weijianz/) is no match.
-    /// Never for a path being typed (`text` "~/Doc", "/Applications/"): its folder's listing alone, no row of another
-    /// folder.
-    static func stillMatches(_ result: SearchResult, _ keywords: [String], for text: String = "") -> Bool {
-        guard !keywords.isEmpty, !text.hasPrefix("/"), !text.hasPrefix("~") else { return false }
-        return FileSearchRanking.matches(result.path, names: [result.name] + (result.chineseName.map { [$0] } ?? []), keywords: keywords)
-    }
-
-    /// Opens `path` (`Effect.open`): what `@open` opened before ranks first from now on, so what was found for its texts
-    /// in this field's session (`live`, one @'s files) is forgotten, not listed again in the order from before.
-    func opening(_ path: String) -> Effect {
-        live.clear(everything: true)
-        oneAtFiles.clear(everything: true)
-        return .open(path: path)
     }
 
     /// What ⌘C copies: the highlighted result (a file's path), if one is shown.
@@ -1653,7 +1593,7 @@ public final class Composer {
 
     func handleOtherKeyDown(_ event: KeyEvent) -> Response {
         shiftPressedAt = nil
-        optionPressed = nil  // ⌥ with a key is a shortcut, not a tap
+        optionTapEnded(by: event)  // ⌥ with a key is a shortcut, not a tap
         voiceArmed = false  // a key with right ⌥ down is an ⌥ shortcut, not dictation
         // Code's word being typed, held in the panel (Composer+CodeWord.swift).
         if let response = handleCodeWordKey(event) { return response }
@@ -1784,11 +1724,13 @@ public final class Composer {
     /// Shift pressed and released on its own (within half a second, so holding Shift for a
     /// Shift-click selection doesn't count) switches the engine between Chinese and Latin input.
     /// Words already picked are kept and remaining letters are committed as typed (librime's
-    /// `commit_code`); in Zhuyin what is composed is committed converted (`commit_text`).
+    /// `commit_code`); in Zhuyin and Wubi what is composed is committed converted (`commit_text`).
     /// The right Option key held on its own records speech until it is released.
     /// With the `optionTap` action key, either Option key pressed and released on its own sends
-    /// the sentence (a hold of the right one still dictates).
-    /// The application always receives modifier changes as well. `timestamp` is in seconds.
+    /// the sentence (a hold of the right one still dictates). With another, a tap of the right one
+    /// while pinyin is typed with shape codes on is "`" (`shapeCodeTap`).
+    /// The application receives modifier changes as well, but for that key's press and release while it may be
+    /// that tap (`tookModifierChange`). `modifiers` with fn, if it is held; `timestamp` is in seconds.
     public func handleFlagsChanged(keyCode: UInt16, modifiers: KeyModifiers, timestamp: TimeInterval) -> [Effect] {
         handleFlagsChanged(key: MacKeyCodes.key(keyCode), modifiers: modifiers, timestamp: timestamp)
     }
@@ -1806,8 +1748,8 @@ public final class Composer {
         if parkedForSelection != nil, let kind = key.modifierKind, modifiers.contains(Modifiers.kind(kind)) {
             settled = selectionRead(nil)
         }
-        if let held = optionTapHeld(key: key, modifiers: modifiers, timestamp: timestamp), !pointerUsedWithin(held),
-           actionKey == .optionTap {
+        let tapped = optionTapHeld(key: key, modifiers: modifiers, timestamp: timestamp).map { !pointerUsedWithin($0) } == true
+        if tapped, actionKey == .optionTap {
             // One @ while the selection is still read: the tap is parked for it, as a key the list takes.
             if oneAt != nil, selectionPending, parkedForSelection == nil {
                 parkForSelection(.actionKeyTap)
@@ -1820,7 +1762,10 @@ public final class Composer {
                 return settled + effects
             }
         }
-        return settled + modifierChanged(key: key, modifiers: modifiers, timestamp: timestamp)
+        // The right one's tap while pinyin is typed with shape codes on: "`", as its key types it (no hold, no notice).
+        if tapped, let typed = shapeCodeTap(key) { return settled + typed }
+        // fn counts for the Option's tap alone (it is none with fn held).
+        return settled + modifierChanged(key: key, modifiers: modifiers.subtracting(.function), timestamp: timestamp)
     }
 
     /// `flagsChanged` but for the action key's tap.
@@ -1859,28 +1804,6 @@ public final class Composer {
     /// How long the right Option key must be held on its own before dictation starts (so ⌥
     /// shortcuts, ⌥-arrows and taps never touch the microphone).
     public static let voiceArmDelay: TimeInterval = 0.2
-
-    /// Tracks the Option keys. True for the release of one that went down on its own and came back
-    /// up within `optionTapWindow`, with no key or other modifier (including the other Option) between:
-    /// how long it was held. Nil otherwise.
-    private func optionTapHeld(key: Key, modifiers: KeyModifiers, timestamp: TimeInterval) -> TimeInterval? {
-        guard case let .modifier(kind, keySide) = key, kind == modifierRoles.actionTap else {
-            optionPressed = nil  // another modifier changed
-            return nil
-        }
-        let side = Modifiers.side(keySide, of: kind), either = Modifiers.kind(kind)
-        let sided = !modifiers.isDisjoint(with: Modifiers.sides(of: kind))
-        let down = sided ? modifiers.contains(side) : modifiers.contains(either)
-        if down {
-            let alone = modifiers.subtracting([either, side, .capsLock]).isEmpty && optionPressed == nil
-            optionPressed = alone ? (key, timestamp) : nil
-            return nil
-        }
-        defer { optionPressed = nil }
-        guard let pressed = optionPressed, pressed.key == key else { return nil }
-        let held = timestamp - pressed.at
-        return held <= Self.optionTapWindow ? max(held, 0) : nil
-    }
 
     /// The voice key: arms on press, dictation runs while it is held, stops on release. Nil for
     /// modifier changes that are for the Shift logic.
@@ -2335,7 +2258,7 @@ public final class Composer {
                     if let before = characterBeforeCaret(), Self.continuesWord(before) { return .passThrough }
                     // Text selected in the field: the command works on it, written in the panel (the field keeps it selected).
                     // Where the field reads it after the key, the draft waits in the panel for it (`selectionPending`).
-                    selection = readSelection().flatMap { $0.text.isEmpty ? nil : $0 }
+                    selection = readSelection().flatMap { Selection.isNone($0.text) ? nil : $0 }
                     selectionFits = (selection?.text.count ?? 0) <= Self.maxSelectionLength
                     selectionPending = selection == nil && selectionFollows()
                     parkedForSelection = nil
@@ -2699,16 +2622,6 @@ public final class Composer {
         return [.updateMarkedText, .showPanel]
     }
 
-    /// Tab on an `@open` result: its path replaces what was typed (a folder's ends in "/", which lists it).
-    private func completeLivePath() -> [Effect] {
-        let rows = currentLiveResults
-        guard rows.indices.contains(liveHighlight) else { return [] }
-        let result = rows[liveHighlight]
-        draft = commandTrigger + "open " + Self.abbreviatingHome(result.path) + (result.isFolder ? "/" : "")
-        live.clear()
-        return [.updateMarkedText, .showPanel]
-    }
-
     /// `path` with the home folder as "~": as Apple's Foundation abbreviates it, elsewhere `ExtensionStore.abbreviated`.
     static func abbreviatingHome(_ path: String) -> String {
         #if canImport(Darwin)
@@ -2949,8 +2862,8 @@ public final class Composer {
         let before = engine.snapshot()
         let latin = before.isAsciiMode
         // librime's own Shift handling (rime-ice: `Shift_L: commit_code`) keeps the words already
-        // picked and commits the remaining letters as typed; Zhuyin's (its patch: `commit_text`)
-        // commits what is composed, converted. rime-ice ignores Shift_R, so Shift_L stands for
+        // picked and commits the remaining letters as typed; Zhuyin's and Wubi's (their patches:
+        // `commit_text`) commit what is composed, converted. rime-ice ignores Shift_R, so Shift_L stands for
         // either key.
         _ = engine.processKey(RimeKey.shiftL, mask: 0)
         _ = engine.processKey(RimeKey.shiftL, mask: RimeKey.releaseMask)

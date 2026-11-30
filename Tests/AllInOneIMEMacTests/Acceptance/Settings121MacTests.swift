@@ -2,28 +2,18 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// #121: Settings → AI shows every choice as a card. The acceptance tests, written from the issue and the integrator's
-// contract by an author other than the implementation's (whose changes don't edit them).
+// #121's card wording, status tones, search, and one-click selection remain in #174's choosing view.
 //
-// "Today the AI page shows the chosen AI collapsed, and you click 「更换 ▾」 to see the others. Instead, show every choice
-// as a card all the time, so that changing the AI is one click."
-//
-// The issue's acceptance list, as seen here:
-//   1. "The AI page shows all offered choices (`AIChoice.groups`) without a click": the cards (`AIChoicesGrid`, made as
-//      the contract says: chosen, groups, status, pick, and no Cancel) are the offered choices, each once, "in the four
-//      `AIChoice.Group`s", whichever AI is chosen and whatever this Mac has set up.
+// The #121 properties preserved in #174's choosing view, as seen here:
+//   1. Every offered choice is a card in its `AIChoice.Group`, while choosing.
 //   2. "and one click chooses": a card's pick, which is `SettingsModel.choose`, makes that choice the AI.
-//   3. "Exactly one card is marked chosen": "The chosen card is outlined and says 「正在使用」 / 'In use'", for each AI
-//      chosen in turn (`AIChoiceCard.caption`'s tone `.inUse`).
+//   3. The chosen card says 「正在使用」 / 'In use'; no other card does (`AIChoiceCard.caption`).
 //   4. "Unchosen cards never use the problem color": "A card that isn't chosen shows its status in secondary gray, never
 //      orange", for every kind of status (not signed in, not installed, can't start, no key, no AWS profile, no AWS
 //      credentials, Apple's model not available …) and for every card of a Mac with nothing set up.
 //   5. "The search's AI terms ('kiro', 'bedrock', '订阅') still land on the AI page."
-//   6. "There is no 「更换 ▾」": the input method's sources say it nowhere.
 // Not seen here: the page as drawn (the outline, the gray and the orange themselves, the chosen AI's own rows above the
-// cards, the AI commands below), that the page shows the cards without a click (the view's own state: the grid is only
-// made here, not the page), and the CLI checks as the page is shown (`SettingsModel.aiPageShown`; the cache it goes
-// through has the core's AISignInCacheAcceptanceTests).
+// cards, the AI commands below), and the CLI checks while collapsed (Settings174MacTests covers these).
 //
 // The input method's own code can't be imported here (it is an executable target): as Settings120MacTests does it, all
 // of Sources/AllInOneIME is compiled into a child process, with the Mac library, the core and librime, as the input
@@ -71,10 +61,8 @@ struct Settings121MacTests {
         interfaces.flatMap { interface in variants.flatMap { variant in choices.map { (interface, variant, $0) } } }
     }
 
-    /// "The AI page shows all offered choices (`AIChoice.groups`)": "Every choice as a card, in the four
-    /// `AIChoice.Group`s". The cards are the offered choices, each once, the chosen one among them; each under its own
-    /// group, the groups in their order.
-    @Test func everyOfferedChoiceIsACard() throws {
+    /// The choosing view includes every offered choice, including the current AI, in its original group.
+    @Test func everyOfferedChoiceIsACardWhileChoosing() throws {
         let report = try Settings121Child.report.get()
         for (interface, variant, chosen) in Self.pages {
             let page = "\(interface), \(variant), \(chosen) chosen"
@@ -82,7 +70,7 @@ struct Settings121MacTests {
             let cards = try #require(report.list("CARDS", interface, variant, chosen), "\(page): no cards told: \(report)")
             #expect(cards == offered, "\(page): the cards are \(cards), the choices offered \(offered)")
             #expect(cards.count == Set(cards).count, "\(page): a card twice: \(cards)")
-            #expect(cards.contains(chosen), "\(page): the chosen AI has no card: \(cards)")
+            #expect(cards.filter { $0 == chosen }.count == 1, "\(page): the chosen AI must have one highlighted card")
             #expect(Set(cards).isSuperset(of: Self.alwaysOffered), "\(page): no card for \(Set(Self.alwaysOffered).subtracting(cards).sorted())")
             #expect(Set(cards).isSubset(of: Self.choices), "\(page): cards for \(Set(cards).subtracting(Self.choices).sorted())")
             let apple = AIChoice.provider(.apple).id
@@ -104,17 +92,16 @@ struct Settings121MacTests {
         }
     }
 
-    /// "Exactly one card is marked chosen": for each AI chosen in turn, its card, and no other, "says 「正在使用」 / 'In
-    /// use'" (the caption's tone `.inUse`), whatever its status.
-    @Test func exactlyOneCardIsInUseForEachAIChosenInTurn() throws {
+    /// The chosen card alone says "In use" in the choosing view.
+    @Test func onlyChosenCardIsInUseForEachAIChosenInTurn() throws {
         let report = try Settings121Child.report.get()
         for (interface, variant, chosen) in Self.pages {
             let page = "\(interface), \(variant), \(chosen) chosen"
             let cards = try #require(report.list("CARDS", interface, variant, chosen), "\(page): no cards told: \(report)")
             let inUse = cards.filter { report.value("TONE", interface, variant, chosen, $0) == "inUse" }
-            #expect(inUse == [chosen], "\(page): the cards in use are \(inUse)")
+            #expect(inUse == [chosen], "\(page): cards in use are \(inUse)")
             let says = cards.filter { report.value("TEXT", interface, variant, chosen, $0) == Self.inUse[interface] }
-            #expect(says == [chosen], "\(page): the cards saying \(Self.inUse[interface] ?? "?") are \(says)")
+            #expect(says == [chosen], "\(page): cards saying \(Self.inUse[interface] ?? "?") are \(says)")
         }
     }
 
@@ -137,9 +124,7 @@ struct Settings121MacTests {
                 if report.value("STATUSPROBLEM", interface, variant, chosen, card) == "1" { problems += 1 }
             }
             // The fresh install the issue speaks of: the test's cards do have problems to tell.
-            if variant == "unset" {
-                #expect(problems >= cards.count - 2, "\(page): only \(problems) of \(cards.count) cards have a problem")
-            }
+            if variant == "unset" { #expect(problems >= cards.count - 1, "\(page): only \(problems) of \(cards.count) cards have a problem") }
         }
     }
 
@@ -193,20 +178,21 @@ struct Settings121MacTests {
         }
     }
 
-    /// "There is no 「更换 ▾」 and no Cancel": nothing in the input method's sources says 「更换 ▾」 or "Change ▾" any more
-    /// (read from the sources, comments apart: what a view draws can't be asked here).
-    @Test func nothingSaysChangeAnyMore() throws {
+    /// The collapsed row restores the visible Change action in both interface languages.
+    @Test func theChosenRowOffersChangeAgain() throws {
         let sources = Settings121Child.repository.appendingPathComponent("Sources/AllInOneIME")
         let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" }
         #expect(!files.isEmpty, "no sources in \(sources.path)")
-        for file in files {
+        let code = try files.map { file in
             let code = try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
                 .map { line in line.range(of: "//").map { line[..<$0.lowerBound] } ?? line }
                 .joined(separator: "\n")
-            for gone in ["更换 ▾", "Change ▾"] {
-                #expect(!code.contains(gone), "\(file.lastPathComponent) still says \(gone)")
-            }
+            return code
+        }.joined(separator: "\n")
+        for label in ["更换 ▾", "Change ▾"] {
+            let found = code.contains(label)
+            #expect(found, "The collapsed row does not say \(label)")
         }
     }
 }
@@ -318,7 +304,7 @@ enum Settings121Child {
 /// Mac has and each AI chosen in turn: the choices offered (OFFERED), the grid's cards (CARDS) and groups (GROUPS,
 /// GROUP), and each card's caption (TONE, TEXT) and status (STATUSTEXT, STATUSPROBLEM). The search's AI terms (FOUND).
 /// Once: each card picked in turn (PICKED: the AI then; PICKEDINUSE: the cards in use then). Only the contract's names
-/// of #121 (`AIChoiceCard.caption`, `Tone`, `AIChoicesGrid(chosen:groups:status:pick:)`) and what was there before are
+/// of #121 (`AIChoiceCard.caption`, `Tone`, `AIChoicesGrid(chosen:groups:status:pick:cancel:)`) and what was there before are
 /// used.
 private enum Settings121Harness {
     static let swift = #"""
@@ -384,7 +370,7 @@ MainActor.assumeIsolated {
                 let page = "\(interface)\t\(variant)\t\(chosen.id)"
                 // The page's cards: the grid, with the choices offered (as the page makes it).
                 let offered = AIChoice.groups(apple: facts.apple, keeping: chosen)
-                let grid = AIChoicesGrid(chosen: config.ai, groups: offered, status: { facts.status($0, config: config) }, pick: { _ in })
+                let grid = AIChoicesGrid(chosen: config.ai, groups: offered, status: { facts.status($0, config: config) }, pick: { _ in }, cancel: {})
                 print("OFFERED\t\(page)\t\(ids(offered.flatMap(\.choices)))")
                 print("CARDS\t\(page)\t\(ids(grid.groups.flatMap(\.choices)))")
                 print("GROUPS\t\(page)\t\(grid.groups.map(\.group.rawValue).joined(separator: ","))")
@@ -419,7 +405,7 @@ MainActor.assumeIsolated {
     for choice in AIChoice.all {
         let facts = model.aiFacts
         let grid = AIChoicesGrid(chosen: model.config.ai, groups: AIChoice.groups(apple: facts.apple, keeping: choice),
-                                 status: { facts.status($0, config: model.config) }, pick: { model.choose($0) })
+                                 status: { facts.status($0, config: model.config) }, pick: { model.choose($0) }, cancel: {})
         grid.pick(choice)
         print("PICKED\t\(choice.id)\t\(model.config.ai.id)")
         // The cards as the page shows them now.

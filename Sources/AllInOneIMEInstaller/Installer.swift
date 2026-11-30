@@ -20,6 +20,22 @@ enum Installer {
                          trigger: trigger)
     }
 
+    /// The last dialog's text after a fresh install whose input source macOS left to the user to add: where, the steps of
+    /// the update's dialog (`manualAddHint`), as Done quits without the start; and that Get Started (the start's step 1)
+    /// takes the user there too.
+    static var addInStart: String {
+        tr("""
+           还差一步：把 AllInOneIME 添加到输入法列表，新的输入法只能由你自己添加：
+           系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加
+           也可以点「开始使用」：它会带你去那里，加好以后自己往下走。
+           """,
+           """
+           One more step: add AllInOneIME to your input sources; only you can add a new one:
+           System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add
+           Or click Get Started: it takes you there, and goes on by itself once it's added.
+           """)
+    }
+
     static let bundleID = Updater.bundleID
     static let settingsBundleID = Updater.settingsBundleID
     /// The input method's process name.
@@ -401,45 +417,20 @@ enum Installer {
         var output: String
     }
 
-    /// Runs a tool to the end; stdout and stderr together.
-    /// With a `timeout`, a program still running after it is stopped (SIGTERM, then SIGKILL a second later), and the
-    /// result is status -1, "timed out after … s".
+    /// How long a tool may run when the caller gives no `timeout`: unpacking the apps and registering them take seconds.
+    static let toolTimeout: TimeInterval = 600
+
+    /// Runs a tool to the end (`ProcessOutput`); stdout and stderr together. A program still running after `timeout`
+    /// (else `toolTimeout`) is stopped (SIGTERM, then SIGKILL), and the result is status -1, "timed out after … s".
     static func run(_ path: String, _ arguments: [String], timeout: TimeInterval? = nil) throws -> ProcessResult {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        process.standardInput = FileHandle.nullDevice
-        try process.run()
-        guard let timeout else {
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            let output = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            return ProcessResult(status: process.terminationStatus, output: output)
+        let seconds = timeout ?? toolTimeout
+        let result: ProcessOutput.Result
+        do {
+            result = try ProcessOutput.run(URL(fileURLWithPath: path), arguments, timeout: seconds)
+        } catch is ProcessOutput.TimedOut {
+            return ProcessResult(status: -1, output: "timed out after \(Int(seconds)) s")
         }
-        // Its output read meanwhile, so that a full pipe never holds it up.
-        let read = DispatchGroup()
-        var data = Data()
-        read.enter()
-        DispatchQueue.global().async {
-            data = pipe.fileHandleForReading.readDataToEndOfFile()
-            read.leave()
-        }
-        let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
-        if process.isRunning {
-            process.terminate()
-            Thread.sleep(forTimeInterval: 1)
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-            process.waitUntilExit()
-            _ = read.wait(timeout: .now() + 1)  // a program it started may hold the pipe: not waited for
-            return ProcessResult(status: -1, output: "timed out after \(Int(timeout)) s")
-        }
-        process.waitUntilExit()
-        read.wait()
-        let output = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        return ProcessResult(status: process.terminationStatus, output: output)
+        let output = String(decoding: result.output + result.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return ProcessResult(status: result.status, output: output)
     }
 }

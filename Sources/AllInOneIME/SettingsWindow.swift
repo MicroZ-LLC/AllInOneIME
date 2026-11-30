@@ -32,6 +32,8 @@ final class SettingsModel: ObservableObject {
     /// with a saved one (`APIKeys.keyEnding`: the key isn't read).
     @Published private(set) var keySources: [Provider: APIKeys.Source] = [:]
     @Published private(set) var keyEndings: [Provider: String] = [:]
+    /// The host each saved key is tied to (`APIKeys.savedHost`): set only for a base URL of that host (`keyState`).
+    @Published private(set) var keyHosts: [Provider: String] = [:]
     @Published private(set) var keyError: String?
     /// What this Mac learned (`LearnedShared`: Privacy → Learned…), its apps by name, as when the Privacy page or the list
     /// was last shown or something was forgotten.
@@ -112,11 +114,13 @@ final class SettingsModel: ObservableObject {
     typealias TestStatus = SettingsStore.TestStatus
 
     var configURL: URL { store.configURL }
-    /// The control the window was opened to point at (`SettingsWindow.show(page:spot:)`), outlined on its page until it's
-    /// used or another page is shown.
+    /// The control the window was opened to point at (`SettingsWindow.show(page:spot:)`, `point(at:search:card:)`),
+    /// outlined on its page until it's used or another page is shown.
     @Published var spot: SettingsSpot?
-    /// False for previews/screenshots: nothing is ever written.
-    var persists: Bool { store.persists }
+    /// Settings → AI collapsed or choosing, and the card pointed at (`aiCards`, `AIChoiceSettings`).
+    @Published var aiPicker = AIPickerState(chosen: .provider(.hosted), groups: [])
+    /// Looks at these CLIs' sign-ins for Settings → AI (`aiPageShown`); nil: `refreshSessions`. Set by tests.
+    var cliChecks: (([SessionAgent]) -> Void)?
     private var testTask: Task<Void, Never>?
     /// Screenshots only: the name shown for the selected AWS profile. README images are public and a
     /// profile is often named after its owner; the keys, region and Test Connection (测试连接) still use the real one.
@@ -128,7 +132,7 @@ final class SettingsModel: ObservableObject {
         store = SettingsStore(configURL: configURL, persists: persists)
         profiles = AWSSharedConfig.profileNames()
         if !profiles.contains(config.awsProfile) { profiles.insert(config.awsProfile, at: 0) }
-        observation = store.observe { [weak self] _ in self?.objectWillChange.send() }
+        observation = store.observe { [weak self] _ in self?.storeChanged() }
         store.questionsForgotten = { [weak self] in self?.forgetQuestions() }
         // Another CLI chosen as the AI in the settings document: the sessions' processes end, the next question starts
         // the one chosen (as Settings → AI's choice does, `SettingsModel.cli`).
@@ -174,11 +178,10 @@ final class SettingsModel: ObservableObject {
         aws.refresh(profile: config.awsProfile)  // Bedrock's card and the fast fallback go by the profiles read (`aiFacts`)
     }
 
-    /// The window opened again with these settings, kept since it was closed: the file read again if something else
-    /// changed it, the AWS profiles listed again (off the main thread), and what a new window wouldn't show is gone: a
-    /// test's result, the errors of before, a link pasted and not tested, the control pointed at.
+    /// The window opened again with these settings, kept since it was closed: the AWS profiles listed again (off the main
+    /// thread), and what a new window wouldn't show is gone: a test's result, the errors of before, a link pasted and not
+    /// tested, the control pointed at. The file is read again by the window (`SettingsWindow.readAgain`).
     func reopened() {
-        reloadIfChanged()
         (testStatus, notesTestStatus) = (.idle, .idle)
         (keyError, notionTokenError, accountError) = (nil, nil, nil)
         (pluginError, extensionError, voiceError) = (nil, nil, nil)
@@ -371,12 +374,11 @@ final class SettingsModel: ObservableObject {
         let lookup = AIConfigSession.keySource, generation = keyLookups
         Task.detached {
             // The first look asks the user's shell for its variables (ANTHROPIC_API_KEY, …): not on the main thread.
-            let (sources, endings) = SettingsStore.keyStates(providers, lookup: lookup)
+            let (sources, endings, hosts) = SettingsStore.keyStates(providers, lookup: lookup)
             await MainActor.run { [weak self] in
                 // One that started earlier (the window opening) never overwrites a later one's (a key just saved).
                 guard let self, self.keyLookups == generation else { return }
-                self.keySources = sources
-                self.keyEndings = endings
+                (self.keySources, self.keyEndings, self.keyHosts) = (sources, endings, hosts)
             }
         }
     }
@@ -389,19 +391,15 @@ final class SettingsModel: ObservableObject {
     }
     private var keysShown = false
 
-    /// Whether the provider's key is set, as its row shows it: one in the shell only for a base URL it is sent to
-    /// (`APIKeys.shellKeyGoes`).
-    func keyState(_ provider: Provider) -> KeyState {
-        let host = HTTPProviders.host(of: config.settings(for: provider))
-        return KeyState(keySources[provider]?.sent(by: provider, to: host), ending: keyEndings[provider])
-    }
+    // Whether a provider's key is set, as its row shows it (`keyState`): ClaudeSessionSettings.swift.
 
-    /// The key sheet's Save and Use: the key saved, then the provider chosen as the AI and Test Connection run.
+    /// The key sheet's Save and Use: the key saved, then the provider chosen as the AI as a card clicked chooses it (the
+    /// page collapsed: Test Connection's result shows only then, under the chosen AI's rows) and Test Connection run.
     func saveKeyAndUse(_ key: String, for provider: Provider) {
         guard persists, !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         saveKey(key, for: provider)
         guard keyError == nil else { return }
-        choose(.provider(provider))
+        chooseAndCollapse(.provider(provider))
         runTest()
     }
 
@@ -434,31 +432,11 @@ final class SettingsModel: ObservableObject {
 
     // MARK: The AI (Settings → AI)
 
-    /// Each CLI's sign-in as last looked at (`ClaudeSessionMac.checkAvailability`: the CLI chosen as the AI page shows,
-    /// every CLI as its choices open, never at launch; `AIChoiceSettings`). The AI chosen: `choose`, `cli`.
+    /// Each CLI's sign-in as last looked at (`ClaudeSessionMac.checkAvailability`: the CLIs shown on the AI
+    /// page, never at launch; `aiPageShown`). The AI chosen: `choose`, `cli`.
     @Published var sessionAvailability: [SessionAgent: ClaudeSession.Availability] = ClaudeSessionMac.managers.mapValues(\.availability)
 
-    /// What this Mac has, for each choice's status (`AIFacts`): the CLIs' sign-ins, the keys as their rows show them,
-    /// AllInOneIME Cloud's sign-in, the AWS profiles with their regions and kinds, Apple's model.
-    var aiFacts: AIFacts {
-        let keyed: [Provider] = [.anthropic, .gemini, .openai]
-        return AIFacts(sessions: sessionAvailability,
-                       keys: Dictionary(uniqueKeysWithValues: keyed.map { ($0, keyState($0)) }),
-                       hostedSignedIn: account != nil || keyState(.hosted).isSet,
-                       // As read in the background (`AWSProfileModel.refresh`); until then Bedrock's card says "Checking…".
-                       awsProfiles: aws.requestProfiles,
-                       apple: AppleModel.system.availability)
-    }
-
-    /// The settings as what has to be fast goes with them (autocomplete's row): with a CLI chosen, its fast fallback by
-    /// `aiFacts` as the provider (`Config.fastProvider`); nil: there is none.
-    var fastConfig: Config? {
-        guard config.ai.agent != nil else { return config }
-        guard let fast = config.fastProvider(aiFacts) else { return nil }
-        var shown = config
-        shown.provider = fast
-        return shown
-    }
+    // What this Mac has for each choice (`aiFacts`), and the cards: ClaudeSessionSettings.swift.
 
     // MARK: Notes (@note)
 
@@ -1577,27 +1555,29 @@ struct SettingsView: View {
         config.jargonFile != nil || RewriteStyle.resolve(config.rewriteStyles).contains { $0.tag == "JARGON" }
     }
 
-    /// Autocomplete's switch (the input menu's), where its text goes under it; then Suggestions.
+    /// Autocomplete's switch (the input menu's), where its text goes under it; then Suggestions. With a CLI chosen as the
+    /// AI and no faster AI (`Config.fastProvider`) it can't run: the switch shows off and can't be turned on, the line
+    /// under it saying why (the setting itself is kept, for when there is one).
     @ViewBuilder var autocompleteSection: some View {
         Section {
-            Toggle(isOn: Binding(get: { model.config.autocomplete }, set: { model.setAutocomplete($0) })) {
+            Toggle(isOn: Binding(get: { model.config.autocomplete && model.fastConfig != nil }, set: { model.setAutocomplete($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(SettingsSpot.autocomplete.title)
                     Text(SettingsSpot.autocomplete.note ?? "").font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     // Where the text goes, whether it's on or not: turning it on is the choice to send it there. With a CLI
-                    // chosen as the AI, its fast fallback's (`Config.fastProvider`), or that it doesn't run.
-                    if let fast = model.fastConfig {
-                        if let destination = AutocompleteSwitch.destination(fast) {
-                            Text(destination).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    } else {
-                        Text(tr("选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）", "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)"))
-                            .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    // chosen as the AI, its fast fallback's.
+                    if let fast = model.fastConfig, let destination = AutocompleteSwitch.destination(fast) {
+                        Text(destination).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
+            .disabled(model.fastConfig == nil)
             .settingsRow(.autocomplete, shown: model.spot)
+            if model.fastConfig == nil {
+                Text(tr("选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）", "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)"))
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .disabled(!model.canSave)
     }
@@ -1881,48 +1861,46 @@ struct SettingsView: View {
         .disabled(!model.canSave)
     }
 
-    /// The AI (`Config.ai`, the owner's design, 0.7.4): one choice for every AI feature. The one chosen (its logo, name and
-    /// status) with its own settings under it, then every choice as a card by how it connects (`AIChoicesGrid`, #121), the
-    /// chosen one outlined; the settings search's AI row points at the cards.
+    /// The AI (`Config.ai`, the owner's design, 0.7.4; #174): one choice (a CLI answers `@question`, what has to be fast
+    /// going to `Config.fastProvider`). Collapsed, the one chosen (its logo, name and status) with Change ▾, and its own
+    /// settings under it; choosing, every choice as a card by how it connects (`AIChoiceSettings`), the chosen one
+    /// outlined. The settings search's AI row opens the cards.
     @ViewBuilder var providerSection: some View {
         let facts = model.aiFacts
         let chosen = model.config.ai
         Section {
-            AIChosenRow(choice: chosen, status: facts.status(chosen, config: model.config))
-            switch chosen {
-            case let .cli(agent):
-                AISessionRows(model: model, agent: agent, status: facts.status(chosen, config: model.config))
-            case .provider(.bedrock): bedrockSettings
-            case .provider(.hosted): hostedSettings
-            case .provider(.apple): appleSettings
-            case let .provider(provider): apiKeySettings(provider)
-            }
-            if chosen.provider != nil {
-                HStack {
-                    Button(SettingsSpot.testConnection.title) { model.runTest() }
-                        .disabled(model.testStatus == .running)
-                    switch model.testStatus {
-                    case .idle: EmptyView()
-                    case .running: ProgressView().controlSize(.small)
-                    case let .passed(text): Text("✓ \(text)").foregroundStyle(.green).textSelection(.enabled)
-                    case let .failed(text): Text("✗ \(text)").foregroundStyle(.red).textSelection(.enabled)
-                    }
+            if model.aiCards.choosing {
+                AIChoiceSettings(model: model)
+            } else {
+                AIChosenRow(choice: chosen, status: facts.status(chosen, config: model.config)) {
+                    withAnimation(.easeOut(duration: 0.15)) { model.changeAICards { $0.change() } }
                 }
-                .settingsRow(.testConnection, shown: model.spot)
+                .settingsRow(.provider, shown: model.spot)
+                .onAppear { model.aiPageShown() }
+                switch chosen {
+                case let .cli(agent):
+                    AISessionRows(model: model, agent: agent, status: facts.status(chosen, config: model.config))
+                case .provider(.bedrock): bedrockSettings
+                case .provider(.hosted): hostedSettings
+                case .provider(.apple): appleSettings
+                case let .provider(provider): apiKeySettings(provider)
+                }
+                if chosen.provider != nil {
+                    HStack {
+                        Button(SettingsSpot.testConnection.title) { model.runTest() }
+                            .disabled(model.testStatus == .running)
+                        switch model.testStatus {
+                        case .idle: EmptyView()
+                        case .running: ProgressView().controlSize(.small)
+                        case let .passed(text): Text("✓ \(text)").foregroundStyle(.green).textSelection(.enabled)
+                        case let .failed(text): Text("✗ \(text)").foregroundStyle(.red).textSelection(.enabled)
+                        }
+                    }
+                    .settingsRow(.testConnection, shown: model.spot)
+                }
             }
         } header: {
-            SectionTitle(tr("AI", "AI"), icon: CommandIcons.provider)
-        }
-        .disabled(!model.canSave)
-        // Every choice as a card, always shown (#121): one click chooses.
-        Section {
-            AIChoiceSettings(model: model)
-        } header: {
-            HStack(alignment: .firstTextBaseline) {
-                SectionTitle(SettingsSpot.provider.title, icon: CommandIcons.provider)
-                Spacer()
-                Text(SettingsSpot.provider.note ?? "").font(.callout).foregroundStyle(.secondary)
-            }
+            AISectionHeader(cli: model.config.ai.agent != nil)
         }
         .disabled(!model.canSave)
     }
@@ -2232,7 +2210,7 @@ struct SettingsView: View {
 
     private func show(_ spot: SettingsSpot) {
         page = spot.page
-        model.spot = spot
+        model.point(at: spot, search: typed)
     }
 
     /// What an input's chip opens: a language's pack, its own settings (Chinese's fuzzy pinyin, personal dictionaries and
@@ -2467,7 +2445,7 @@ struct SettingsView: View {
                 .background(Color(nsColor: .textBackgroundColor))
                 // The row pointed at (the search's, `SettingsWindow.show(page:spot:)`), scrolled to.
                 .onAppear { scroll(proxy) }
-                .onChange(of: model.spot) { scroll(proxy) }
+                .onChange(of: model.spotIDs) { scroll(proxy) }
                 // A page starts at its top, and is drawn anew in the other interface language: controls of their
                 // own (the action key's recorder, the language chips) don't redraw by themselves when it changes.
                 .id("\(page.rawValue)-\(UIText.language)"))
@@ -2573,12 +2551,12 @@ struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             model.refreshJargonInBackground()  // the list may have been edited in the text editor
-            model.reloadIfChanged()  // so may the settings, or the input method's menu changed one
             model.readExtensionDigests()  // and an extension source's files, which its suggestions' switch shows
             model.refreshNotesFolder()  // a volume mounted or unmounted meanwhile
             model.refreshRecentQuestions()
-            // Back from Terminal after `aws sso login`, say: the AWS profile's line read again.
-            if model.config.provider == .bedrock { model.aws.refresh(profile: model.config.awsProfile) }
+            // So may the settings, or the input method's menu changed one: read off the main thread (the window becomes
+            // key as it opens, too). Back from Terminal after `aws sso login`, say: the AWS profile's line read again.
+            model.reloadIfChangedOffMainForKeyWindow()
         }
         // Settings back in front (the input method's process active again), not any window of it becoming key.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -2589,17 +2567,19 @@ struct SettingsView: View {
             if let raw = note.userInfo?["page"] as? String, let shown = SettingsPage(rawValue: raw) { page = shown }
         }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEConfigChanged).receive(on: RunLoop.main)) { _ in
-            model.reloadIfChanged()
+            model.reloadIfChangedOffMain {}  // the file read off the main thread, as wherever the window reads it again
         }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEFocusAPIKey)) { note in
             page = .ai
-            model.reloadIfChanged()  // what the Assistant just set
-            guard let provider = (note.userInfo?["provider"] as? String).flatMap(Provider.init(rawValue:)) else { return }
-            // The provider in use: its own row, ready to paste. Another one: the key sheet (nothing of it on this page).
-            if provider == model.config.provider {
-                DispatchQueue.main.async { editingKey = provider }
-            } else if provider.needsKey {
-                keySheet = KeySheetRequest(provider: provider)
+            // What the Assistant just set, read off the main thread; then, with the provider in use as the file has it:
+            // its own row, ready to paste. Another one: the key sheet (nothing of it on this page; its card is pointed
+            // at, `AIConfigSession.openKeyField`).
+            model.reloadIfChangedOffMain(showingKeyOf: note) { provider, inUse in
+                if inUse {
+                    DispatchQueue.main.async { editingKey = provider }
+                } else if provider.needsKey {
+                    keySheet = KeySheetRequest(provider: provider)
+                }
             }
         }
         .sheet(item: $keySheet) { request in
@@ -2611,10 +2591,11 @@ struct SettingsView: View {
         .onDisappear { model.save() }
     }
 
-    /// The row pointed at, in the middle of the page (once it is laid out).
+    /// The row pointed at, in the middle of the page (once it is laid out); on Settings → AI's choices, then the card
+    /// pointed at in it (`SettingsModel.spotIDs`).
     private func scroll(_ proxy: ScrollViewProxy) {
         guard let spot = model.spot, spot.page == page else { return }
-        DispatchQueue.main.async { withAnimation { proxy.scrollTo(spot.row, anchor: .center) } }
+        DispatchQueue.main.async { withAnimation { for id in model.spotIDs { proxy.scrollTo(id, anchor: .center) } } }
     }
 
     /// The input method's version (Info.plist), shown at the bottom of the window.
@@ -3110,7 +3091,7 @@ struct SettingsView: View {
 @MainActor
 final class SettingsWindow {
     static let shared = SettingsWindow()
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
     /// The open window's settings.
     private var model: SettingsModel?
     private var closing: NSObjectProtocol?
@@ -3130,10 +3111,11 @@ final class SettingsWindow {
     /// too: before the input method ends (it quits for an update, SIGTERM). Nothing is written when nothing changed.
     func save() { model?.save() }
 
-    /// Shows the window on `page` (already open: it turns to it), and outlines `spot` there if given (`SettingsModel.spot`).
-    func show(page: SettingsPage, spot: SettingsSpot? = nil) {
+    /// Shows the window on `page` (already open: it turns to it), and outlines `spot` there if given (`SettingsModel.spot`);
+    /// `card`, one of Settings → AI's choices, is pointed at among them (`SettingsModel.point`).
+    func show(page: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil) {
         show(opening: page)
-        model?.spot = spot
+        model?.point(at: spot, card: card)
         NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": page.rawValue])
     }
 
@@ -3143,25 +3125,35 @@ final class SettingsWindow {
     /// Shows the window; opened now, it starts on General.
     func show() { show(opening: nil) }
 
+    /// The settings the window shows, kept once built (closed, the window keeps them too): the start's step 2 shows the
+    /// same ones (`StartWindow`), so the config file and the AWS files are read for both once, and what one looks at (a
+    /// CLI's sign-in) the other sees. Built now, with the config file as it is, if there are none for it yet.
+    var settings: SettingsModel {
+        if let model, model.configURL == Config.defaultURL { return model }
+        let model = SettingsModel()
+        self.model = model
+        return model
+    }
+
     private func show(opening page: SettingsPage?) {
         AgentAvailability.forget()  // an agent may have been installed meanwhile
         if let window, let model, !window.isVisible, model.configURL == Config.defaultURL {
             // Opened again: the window and its settings as they were kept since it was closed (building them again took
             // longer than showing them), the file read again if something else changed it, the page asked for (else
-            // General, as a new window starts), its facts read again off the main thread.
+            // General, as a new window starts), its facts read again off the main thread (the file too: `readAgain`).
             model.reopened()
-            UIText.choice = model.config.uiLanguage
+            readAgain(model)
             AssistantModel.shared.showsFine = false  // Check for problems: what is fine folded again
             window.title = Self.title
             NotificationCenter.default.post(name: .allInOneIMESettingsReopened, object: nil,
                                             userInfo: page.map { ["page": $0.rawValue] } ?? [:])
         } else if window?.isVisible != true {
-            // The first time (or the settings in another file now: the self-test's): built with the config file as it is
-            // now, and kept once closed.
+            // The first time (or the settings in another file now: the self-test's): the start's if it showed them first
+            // (read again if something else changed the file since, off the main thread: `readAgain`), else built with
+            // the config file as it is now; kept once closed.
             window?.close()
-            let model = SettingsModel()
-            self.model = model
-            UIText.choice = model.config.uiLanguage
+            let model = settings
+            readAgain(model)
             AssistantModel.shared.showsFine = false  // Check for problems: what is fine folded again
             let host = NSHostingController(rootView: SettingsView(model: model, page: page))
             let window = NSWindow(contentViewController: host)
@@ -3190,37 +3182,6 @@ final class SettingsWindow {
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
-    }
-}
-
-/// The keys every text field answers in an app with a menu bar: an agent app (the input method, `LSUIElement`) has no
-/// main menu, so ⌘V, ⌘C, ⌘X, ⌘A and ⌘Z did nothing in Settings' fields (an API key could only be pasted from the context
-/// menu). A main menu that is never shown, with an Edit menu of the standard actions sent to the first responder, gives
-/// them their keys in every window of ours. Installed once, the first time Settings opens.
-enum EditMenu {
-    @MainActor
-    static func install() {
-        guard NSApp.mainMenu?.item(withTitle: "Edit") == nil else { return }
-        let edit = NSMenu(title: "Edit")
-        // Titles nobody sees (the menu bar of an agent app isn't shown): not translated.
-        let items: [(String, Selector, String, NSEvent.ModifierFlags)] = [
-            ("Undo", Selector(("undo:")), "z", .command),
-            ("Redo", Selector(("redo:")), "z", [.command, .shift]),
-            ("Cut", #selector(NSText.cut(_:)), "x", .command),
-            ("Copy", #selector(NSText.copy(_:)), "c", .command),
-            ("Paste", #selector(NSText.paste(_:)), "v", .command),
-            ("Select All", #selector(NSText.selectAll(_:)), "a", .command),
-        ]
-        for (title, action, key, modifiers) in items {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
-            item.keyEquivalentModifierMask = modifiers
-            edit.addItem(item)  // no target: the first responder (the field being edited) takes it
-        }
-        let main = NSApp.mainMenu ?? NSMenu(title: "Main")
-        let holder = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
-        holder.submenu = edit
-        main.addItem(holder)
-        NSApp.mainMenu = main
     }
 }
 
