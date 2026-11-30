@@ -162,17 +162,33 @@ extension AllInOneIMEInputController {
     /// field has text selected that no one read (Obsidian's asleep tree, its IMK client telling none): the end of what
     /// the field tells selected, as an empty range, so that nothing of it is taken out (text put in, or marked, with no
     /// range takes the place of what is selected: a snippet's `****` took `hello`'s). Only where the field tells text
-    /// selected; for what ends the command (not a `key` of it), also at the caret a key of it left after that text
-    /// (`UntoldSelection.markedAfter`). Nil anywhere else (a command on no selection goes in as before), and where the
-    /// field tells no range.
+    /// selected, not nothing but blanks (`selectsNothing`: Slack's empty message box tells "\n" selected, which a command
+    /// there takes the place of, as before, rather than go in after a line break); for what ends the command (not a
+    /// `key` of it), also at the caret a key of it left after that text (`UntoldSelection.markedAfter`). Nil anywhere
+    /// else (a command on no selection goes in as before): where the field tells no range, and in an app that tells no
+    /// field (`FieldInfo.tellsNoField`: WeChat, whose keys of a command mark as `draftKeyMark` says).
     @MainActor
     func untoldSelectionEnd(in target: IMKTextInput, key: Bool) -> NSRange? {
-        guard untoldSelection.command || writesCommandWithoutSelection, chromiumApp(target.bundleIdentifier()),
+        let app = target.bundleIdentifier()
+        guard untoldSelection.command || writesCommandWithoutSelection, chromiumApp(app), !FieldInfo(app: app).tellsNoField,
               !Self.isTerminal(target) else { return nil }
         let range = target.selectedRange()
-        guard range.location != NSNotFound, range.length != NSNotFound,
-              range.length > 0 || !key && untoldSelection.markedAfter else { return nil }
-        return NSRange(location: NSMaxRange(range), length: 0)
+        guard range.location != NSNotFound, range.length != NSNotFound else { return nil }
+        guard range.length > 0 else { return !key && untoldSelection.markedAfter ? range : nil }
+        return Self.selectsNothing(range, in: target) ? nil : NSRange(location: NSMaxRange(range), length: 0)
+    }
+
+    /// A result typed out (`SessionOutput.typeOut`) in `target`, once a result in place of the selection is in (`waits`:
+    /// `onceReplaced`). What a command written on no selection read types out starts after what the field may still
+    /// select (`untoldSelectionEnd`, as `commitText` puts it in), its first character put in with that range: typed
+    /// with none, it would take the place of the selected text.
+    @MainActor
+    func typeOutResult(_ text: String, waits: Bool, in target: IMKTextInput) {
+        let end = untoldSelectionEnd(in: target, key: false)
+        if end != nil {
+            log.notice("inserted at the caret, selection not told (typed out, \(text.utf16.count, privacy: .public) UTF-16 units)")
+        }
+        onceReplaced(waits) { $0.typeOut(text, into: target, after: end) }
     }
 
     /// What `untoldSelection` keeps once the outputs are done (`apply`): whether a command is written on no selection

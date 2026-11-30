@@ -14,8 +14,9 @@ import InputMethodKit
 // be told (Accessibility not allowed, the element not a text field: a page whose app doesn't tell its fields), the
 // draft goes, as before #180, rather than show in another field. The exceptions, with Accessibility allowed: an app
 // that tells no field at all (`FieldInfo.tellsNoField`: WeChat), where no element told is its field, each time (the
-// review of 0.7.6, fix 1); and an app built on Chromium or Electron (`chromiumApp`) that told no element either time
-// (Obsidian's tree asleep). In such an app the element is asked of the app itself, its tree woken first
+// review of 0.7.6, fix 1); and an app built on Chromium or Electron (`chromiumApp`) that told no element at all either
+// time (Obsidian's tree asleep), never one that told an element that is no text field (a page's web area) or whose
+// subrole wasn't read. In such an app the element is asked of the app itself, its tree woken first
 // (`FocusedField.identity(in:chromium:)`: Obsidian's never shows up as the system-wide one). Never in a password field
 // or while secure input is on. It goes too when another input source is selected, the screen locks or sleeps, and
 // after ten minutes (the owner, 2026-11-26, after the review of PR #188). While a draft is live, the field it was
@@ -39,7 +40,7 @@ extension AllInOneIMEInputController {
         guard session.keepsDraft, !keptBefore else { return }
         if !keeper.readers.sourceIsOurs() { return dropKeptDraft("another input source") }
         guard let element = keeper.elementTypedIn(by: self) else { return dropKeptDraft("the field can't be told again") }
-        keeper.keep(for: self, element: element.identity, caret: client?.selectedRange())
+        keeper.keep(for: self, element: element, caret: client?.selectedRange())
         log.notice("the focus lost while composing: what is being typed is kept for the field")
         if let other = Self.activeController, other !== self { keeper.watchFocus(of: other, app: other.fieldApp) }
     }
@@ -119,9 +120,16 @@ extension AllInOneIMEInputController {
     @MainActor
     var fieldApp: FieldApp { fieldApp(activeApp) }
 
-    /// `app` (a bundle id) and whether it is built on Chromium or Electron (`chromiumApp`).
+    /// `app` (a bundle id) and whether it is built on Chromium or Electron with a tree to wake (`wakesTree`).
     @MainActor
-    func fieldApp(_ app: String?) -> FieldApp { FieldApp(id: app, chromium: chromiumApp(app)) }
+    func fieldApp(_ app: String?) -> FieldApp { FieldApp(id: app, chromium: wakesTree(app)) }
+
+    /// Whether `app` (a bundle id) is built on Chromium or Electron (`chromiumApp`) with an accessibility tree to wake
+    /// for its focused element (`FocusedField.element(in:chromium:)`): never an app that tells no field
+    /// (`FieldInfo.tellsNoField`: WeChat, among `ChromiumApps`' apps, tells none woken or not), where a wait for one
+    /// would only hold up every read (an "@" parks the keys after it until its selection is read).
+    @MainActor
+    func wakesTree(_ app: String?) -> Bool { chromiumApp(app) && !FieldInfo(app: app).tellsNoField }
 
     @MainActor
     func hidePanelIfOwned() {
@@ -143,8 +151,16 @@ struct FieldIdentity: Equatable, @unchecked Sendable {
     static func == (a: FieldIdentity, b: FieldIdentity) -> Bool { CFEqual(a.element, b.element) }
 }
 
-/// The app a field is of (its bundle id; nil: not told) and whether it is built on Chromium or Electron
-/// (`AllInOneIMEInputController.chromiumApp`): what its element is asked of (`DraftKeeperReaders.fieldIdentity`).
+/// What Accessibility told of the element with the focus (`FocusedField.identity`): the field it is (nil: none, no text
+/// field or area, or its subrole not read), and whether any element was told at all (`told`): an app whose tree tells
+/// none (Obsidian's asleep) from one that tells an element that is no field (a page's web area).
+struct FieldRead: Sendable {
+    var field: FieldIdentity?
+    var told: Bool
+}
+
+/// The app a field is of (its bundle id; nil: not told) and whether it is built on Chromium or Electron with a tree to
+/// wake (`AllInOneIMEInputController.wakesTree`): what its element is asked of (`DraftKeeperReaders.fieldIdentity`).
 struct FieldApp: Sendable {
     var id: String?
     var chromium = false
@@ -155,11 +171,16 @@ struct FieldApp: Sendable {
 /// (without it no element is told, in any app), the process of the app in front, and where the system tells every
 /// process of the screen locked and of another input source selected.
 struct DraftKeeperReaders {
-    var fieldIdentity: @Sendable (FieldApp) -> FieldIdentity? = { FocusedField.identity(in: $0.id, chromium: $0.chromium) }
-    /// A test's element with the focus, the same whatever the app (`fieldIdentity`).
+    var fieldIdentity: @Sendable (FieldApp) -> FieldRead = { FocusedField.identity(in: $0.id, chromium: $0.chromium) }
+    /// A test's element with the focus, the same whatever the app (`fieldIdentity`): nil, no element told at all.
     var identity: @Sendable () -> FieldIdentity? {
-        get { { [fieldIdentity] in fieldIdentity(FieldApp()) } }
-        set { fieldIdentity = { _ in newValue() } }
+        get { { [fieldIdentity] in fieldIdentity(FieldApp()).field } }
+        set {
+            fieldIdentity = { _ in
+                let field = newValue()
+                return FieldRead(field: field, told: field != nil)
+            }
+        }
     }
     var sourceIsOurs: @MainActor () -> Bool = { InputSourceRegistrar.currentSourceID() == InputSourceRegistrar.sourceID }
     var trusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
@@ -167,8 +188,12 @@ struct DraftKeeperReaders {
     var distributed: NotificationCenter = DistributedNotificationCenter.default()
 }
 
-/// What Accessibility told of the field a draft was started in: no field at all (`identity` nil) is an answer too.
-struct TypedIn { let identity: FieldIdentity? }
+/// What Accessibility told of the field a draft was started in: no field at all (`identity` nil) is an answer too, and
+/// so is no element at all (`noElement`: Obsidian's tree asleep).
+struct TypedIn {
+    let identity: FieldIdentity?
+    var noElement = false
+}
 
 /// The one draft kept for a field that lost the focus (`AllInOneIMEInputController.leaveFocus`): whose it is, the
 /// element and the caret it was left in, and what ends it without the field (`watch`, `watchFocus`, `life`).
@@ -184,9 +209,11 @@ final class DraftKeeper {
     /// How often the element with the focus is asked again while a draft is live (`watchField`).
     var poll: TimeInterval = 0.12
 
-    /// The controller whose session keeps a draft, the element its field is and the caret as it was left.
+    /// The controller whose session keeps a draft, the element its field is (`noElement`: none told at all) and the
+    /// caret as it was left.
     private(set) weak var owner: AllInOneIMEInputController?
     private(set) var element: FieldIdentity?
+    private(set) var noElement = false
     private(set) var caret: NSRange?
     /// Counts the drafts kept and forgotten: an answer asked for one (`watchFocus`) is dropped once it went.
     private var keeping = 0
@@ -201,6 +228,8 @@ final class DraftKeeper {
         let session: Int
         var told: Bool
         var element: FieldIdentity?
+        /// No element told at all (`FieldRead.told`), not even one that is no field.
+        var noElement = false
         /// The app it is asked of (`DraftKeeperReaders.fieldIdentity`).
         let app: FieldApp
     }
@@ -216,13 +245,14 @@ final class DraftKeeper {
         typing = Typing(by: box, session: session, told: false, element: nil, app: app)
         watching += 1
         DispatchQueue.global(qos: .userInitiated).async {
-            let element = read(app)
+            let read = read(app)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let controller = box.value, controller.fieldSession == session,
                           let typing = self.typing, typing.by === box else { return }
                     self.typing?.told = true
-                    self.typing?.element = element
+                    self.typing?.element = read.field
+                    self.typing?.noElement = !read.told
                     self.watchField(of: controller)
                 }
             }
@@ -276,7 +306,7 @@ final class DraftKeeper {
                 if let own = watch.front, self.readers.frontmostProcess() != own { return self.askAgain(watch) }
                 let read = self.readers.fieldIdentity
                 DispatchQueue.global(qos: .userInitiated).async {
-                    let now = read(watch.app)
+                    let now = read(watch.app).field
                     DispatchQueue.main.async {
                         MainActor.assumeIsolated {
                             guard let controller = self.live(watch) else { return }
@@ -294,20 +324,20 @@ final class DraftKeeper {
     /// The element `controller`'s field was told to be while what it composes was started, in this activation of it.
     /// Its `identity` is nil where Accessibility told no field (WeChat's whole window, Accessibility not allowed, a page
     /// whose focus is no text element): the draft is kept, and comes back only in an app that tells no field, or one
-    /// built on Chromium or Electron, with Accessibility allowed (`verify`); another app's field typed in drops it
-    /// (`watchFocus` can't tell one from it).
+    /// built on Chromium or Electron that told no element at all (`TypedIn.noElement`), with Accessibility allowed
+    /// (`verify`); another app's field typed in drops it (`watchFocus` can't tell one from it).
     /// The result is nil where the answer is not in yet, or a password field was told.
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
         guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
               typing.element?.secure != true else { return nil }
-        return TypedIn(identity: typing.element)
+        return TypedIn(identity: typing.element, noElement: typing.noElement)
     }
 
     /// `controller`'s session keeps a draft for the field `element` is, left with `caret`: until it is back there, or
     /// `life` went by. A draft another controller still kept goes.
-    func keep(for controller: AllInOneIMEInputController, element: FieldIdentity?, caret: NSRange?) {
+    func keep(for controller: AllInOneIMEInputController, element: TypedIn, caret: NSRange?) {
         if let owner, owner !== controller { owner.dropKeptDraft("another field keeps a draft") }
-        (owner, self.element, self.caret) = (controller, element, caret)
+        (owner, self.element, noElement, self.caret) = (controller, element.identity, element.noElement, caret)
         keeping += 1
         watch()
         expiry?.cancel()
@@ -318,7 +348,7 @@ final class DraftKeeper {
 
     /// Nothing is kept any more (the draft came back, or went).
     func forget() {
-        (owner, element, caret) = (nil, nil, nil)
+        (owner, element, noElement, caret) = (nil, nil, false, nil)
         keeping += 1
         verifying += 1
         waited = nil
@@ -343,10 +373,12 @@ final class DraftKeeper {
 
     /// `controller`'s field (`field`, of `app`) took the focus with its draft held: the element with the focus is asked
     /// once the focus settled, off the main thread, and the draft shows if it is the one it was kept for, no password
-    /// field, with secure input still off; else it goes. No element told, then and now, is that one only with
-    /// Accessibility allowed in an app that tells no field (`FieldInfo.tellsNoField`) or one built on Chromium or
-    /// Electron (`app.chromium`: its tree woken for the reads, Obsidian's still told none): elsewhere it is any field of
-    /// the app. Not once the field was left again or the draft went meanwhile.
+    /// field, with secure input still off; else it goes. No field told, then and now, is that one only with
+    /// Accessibility allowed in an app that tells no field (`FieldInfo.tellsNoField`), or in one built on Chromium or
+    /// Electron (`app.chromium`: its tree woken for the reads, Obsidian's still told none) where no element at all was
+    /// told either time (`noElement`): elsewhere it is any field of the app, and so is an element told that is no text
+    /// field or whose subrole wasn't read (as before 0.7.6). Not once the field was left again or the draft went
+    /// meanwhile.
     func verify(_ controller: AllInOneIMEInputController, client: IMKTextInput?, field: FieldInfo, app: FieldApp) {
         verifying += 1
         waited = verifying
@@ -364,15 +396,17 @@ final class DraftKeeper {
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
                     // A field Accessibility never told (`element` nil) is back where it tells none again only in an app
-                    // that tells no field, or one built on Chromium or Electron, Accessibility allowed: elsewhere none told
-                    // is any field (no Accessibility).
-                    guard now == self.element, now != nil || (field.tellsNoField || app.chromium) && self.readers.trusted(),
-                          now?.secure != true, !controller.services.secureInputActive() else {
+                    // that tells no field, or one built on Chromium or Electron that told no element at all then and now,
+                    // Accessibility allowed: elsewhere none told is any field (no Accessibility).
+                    let silent = field.tellsNoField || app.chromium && self.noElement && !now.told
+                    guard now.field == self.element, now.field != nil || silent && self.readers.trusted(),
+                          now.field?.secure != true, !controller.services.secureInputActive() else {
                         return controller.dropKeptDraft("another element has the focus, or none told")
                     }
                     self.forget()
                     // Typed in again, in this activation: told as the same field should it lose the focus again.
-                    self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now, app: app)
+                    self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field,
+                                         noElement: !now.told, app: app)
                     controller.showKeptDraft(client: held.value)
                     self.watchField(of: controller)  // live again: another field of the app takes it no more
                 }
@@ -391,7 +425,7 @@ final class DraftKeeper {
     func watchFocus(of controller: AllInOneIMEInputController, app: FieldApp) {
         let (draft, box, session, read) = (keeping, WeakBox(controller), controller.fieldSession, readers.fieldIdentity)
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + settle) {
-            let now = read(app)
+            let now = read(app).field
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard draft == self.keeping, let controller = box.value, controller.fieldSession == session,

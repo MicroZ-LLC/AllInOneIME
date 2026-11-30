@@ -461,7 +461,7 @@ final class AllInOneIMEInputController: IMKInputController {
             }
             // Judged without waiting, a field that tells its text late may look as if it didn't take a fix: not remembered.
             if waiting { rememberFailure(field.client.bundleIdentifier() ?? "") }
-            if !rest.isEmpty { insert(rest, into: field.client) }
+            if !rest.isEmpty { insert(rest, into: field.client, replacing: field.firstRange ?? Self.notFound) }
         }
         log.notice("typing out stopped (\(insertingRest ? "the rest inserted" : "the rest dropped"), privacy: .public)")
         (typingTask, typist, typingField, typingPastes, stopsInsertingRest) = (nil, TypeOut.Typist([], start: 0), nil, false, nil)
@@ -748,7 +748,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 }
                 (check, rowByKey) = (nil, nil)
             case let .typeOut(text):
-                if let target { onceReplaced(waits) { $0.typeOut(text, into: target) } }
+                if let target { typeOutResult(text, waits: waits, in: target) }
             case let .moveCaret(back, inserted):
                 onceReplaced(waits) { $0.placeCaret(back: back, after: inserted, in: target) }
             case let .panel(model):

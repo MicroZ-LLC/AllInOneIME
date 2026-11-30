@@ -10,6 +10,10 @@ public final class TypingField: TypeOut.Field {
     public let pastesControls: Bool
     /// What is to be pasted before typing goes on: a line break as "\n" (the Mac pastes by "\n"), the others as they are.
     public var toPaste: [String] = []
+    /// Where the first character typed goes, with this range (an empty one, after text the field still selects that no
+    /// one read: typed with no range, it would take that text's place), and where the caret is told to be until then.
+    /// Nil: at the caret, as every character after it.
+    public var firstRange: NSRange?
 
     public init(_ client: IMKTextInput, pastesControls: Bool) {
         self.client = client
@@ -17,6 +21,7 @@ public final class TypingField: TypeOut.Field {
     }
 
     public var caret: Int? {
+        if let firstRange { return firstRange.location }
         let range = client.selectedRange()
         return range.location != NSNotFound && range.length == 0 ? range.location : nil
     }
@@ -32,7 +37,8 @@ public final class TypingField: TypeOut.Field {
         if pastesControls, let character = text.first, text.count == 1, Composer.actsInTerminal(text) {
             toPaste.append(character.isNewline ? "\n" : text)
         } else {
-            client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+            client.insertText(text, replacementRange: firstRange ?? NSRange(location: NSNotFound, length: NSNotFound))
+            firstRange = nil
         }
     }
 
