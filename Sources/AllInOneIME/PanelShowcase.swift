@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
@@ -208,7 +209,10 @@ enum PanelShowcase {
 
 /// `AllInOneIME --settings-image OUT-DIR [zh] [dark]`: every page of the settings window drawn offscreen,
 /// `settings-<page>.png`, from the config file as it is (nothing is saved), with sample apps and hidden words; and the custom
-/// command editor (`renderCommandEditor`).
+/// command editor (`renderCommandEditor`). The long lists (`CollapsedRows`; `lists`, the command line's words):
+/// `mcp=many` Settings → AI with Claude Code chosen and twelve sample MCP servers, three checked (`MCPServerLister.crowded`);
+/// `commands=many` Your Commands with nine sample commands of five kinds (`CommandEditor.examples`), not the user's;
+/// `expand=1` these lists shown whole (Show less ▴), else collapsed as a page starts (Show all N ▸).
 @MainActor
 enum SettingsPageImages {
     /// The command's `options` (what follows `--settings-image`): `zh` and `dark`, and
@@ -228,7 +232,7 @@ enum SettingsPageImages {
     }
 
     static func run(output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,
-                    agent: String? = nil, doctor: String? = nil) -> Never {
+                    agent: String? = nil, doctor: String? = nil, lists: [String] = []) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -271,13 +275,7 @@ enum SettingsPageImages {
                 model.config.setCompletionSource(source, of: command, enabled: true)
             }
         }
-        // `@agent` handing the text to another agent (`agent=gemini`, `agent=custom:muse --`).
-        if let agent {
-            let (kind, command) = agent.firstIndex(of: ":").map { (String(agent[..<$0]), String(agent[agent.index(after: $0)...])) }
-                ?? (agent, "")
-            model.config.agent = AgentKind(rawValue: kind) ?? .claude
-            model.config.agentCommand = CustomCommand.arguments(fromCommandLine: command) ?? []
-        }
+        if let agent { useAgent(agent, in: model) }
         // Sync through iCloud shown on, synced a while ago (nothing is read or synced).
         model.config.iCloudSync = ICloudSyncSettings(enabled: true)
         // …with its "API keys and passwords" row as a build with the provisioning profile shows it, turned on.
@@ -317,6 +315,7 @@ enum SettingsPageImages {
                                  to: output.appendingPathComponent("settings-\(name).png"),
                                  appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
+        useLongLists(lists, in: model)
         for page in SettingsPage.allCases { render(page, page.rawValue) }
         // Settings no longer shown, set otherwise than their default: their rows with Restore Default.
         let saved = model.config
@@ -396,6 +395,28 @@ enum SettingsPageImages {
         }
         renderCommandEditor(to: output, chinese: chinese, appearance: dark ? .darkAqua : .aqua)
         exit(0)
+    }
+
+    /// `@agent` handing the text to another agent (`agent=gemini`, `agent=custom:muse --`).
+    private static func useAgent(_ agent: String, in model: SettingsModel) {
+        let (kind, command) = agent.firstIndex(of: ":").map { (String(agent[..<$0]), String(agent[agent.index(after: $0)...])) }
+            ?? (agent, "")
+        model.config.agent = AgentKind(rawValue: kind) ?? .claude
+        model.config.agentCommand = CustomCommand.arguments(fromCommandLine: command) ?? []
+    }
+
+    /// The long lists' samples, never the user's (`mcp=many`, `commands=many`, `expand=1`: `run`'s doc).
+    private static func useLongLists(_ lists: [String], in model: SettingsModel) {
+        if lists.contains("mcp=many") {
+            model.config.ai = .cli(.claude)
+            model.config.sessionMCP = ["claude": MCPServerLister.crowdedChecked]
+            MCPServerLister.preview = .crowded
+        }
+        if lists.contains("commands=many") {
+            model.config.customCommands = CommandEditor.examples.filter { $0.type != .suggestions }
+            (model.config.refusedCustomCommands, model.config.unconfirmedCommands) = ([], [])
+        }
+        if lists.contains("expand=1") { model.expandedLists = Set(CollapsedRows.Kind.allCases) }
     }
 
     /// Settings → Commands → a command's Edit: a program with its icon and color chosen and a Test run done

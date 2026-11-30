@@ -166,6 +166,7 @@ extension SettingsModel {
         // A config file that can't be read (`canSave` false) disables the page, Cancel and Esc too: its choices stay shut.
         let cards = spot == .provider && canSave
         if cards || spot != nil || card != nil { changeAICards { $0.show(search: cards ? search : nil, target: cards ? card : nil) } }
+        showList(of: spot)  // a long list pointed at: whole, then scrolled to
         self.spot = spot
     }
 

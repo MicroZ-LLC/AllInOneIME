@@ -117,6 +117,8 @@ final class SettingsModel: ObservableObject {
     /// The control the window was opened to point at (`SettingsWindow.show(page:spot:)`, `point(at:search:card:)`),
     /// outlined on its page until it's used or another page is shown.
     @Published var spot: SettingsSpot?
+    /// The long lists shown whole (`CollapsedRows`, SettingsLongLists.swift), until another page is shown; never saved.
+    @Published var expandedLists: Set<CollapsedRows.Kind> = []
     /// Settings → AI collapsed or choosing, and the card pointed at (`aiCards`, `AIChoiceSettings`).
     @Published var aiPicker = AIPickerState(chosen: .provider(.hosted), groups: [])
     /// Looks at these CLIs' sign-ins for Settings → AI (`aiPageShown`); nil: `refreshSessions`. Set by tests.
@@ -185,8 +187,7 @@ final class SettingsModel: ObservableObject {
         (testStatus, notesTestStatus) = (.idle, .idle)
         (keyError, notionTokenError, accountError) = (nil, nil, nil)
         (pluginError, extensionError, voiceError) = (nil, nil, nil)
-        notionLink = ""
-        spot = nil
+        (notionLink, spot, expandedLists) = ("", nil, [])
         Task { [weak self] in
             let names = await Task.detached(priority: .userInitiated) { AWSSharedConfig.profileNames() }.value
             guard let self else { return }
@@ -1584,43 +1585,17 @@ struct SettingsView: View {
 
     @ViewBuilder var commandsSection: some View {
         Section {
-            // By place: two of one name (a config edited by hand) are two rows. Edit and Delete still go by the name.
-            ForEach(Array(model.config.customCommands.enumerated()), id: \.offset) { index, command in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        IconTile(icon: CommandIcons.icon(for: command))
-                        Text(command.shownName(trigger: model.config.commandTrigger)).font(.body.monospaced())
-                        Text(UIText.customKind(command)).foregroundStyle(.secondary)
-                        if let summary = command.summary {
-                            Text(summary).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        Button(tr("编辑", "Edit")) { commandEdit = CommandEdit(index: index, command: command) }
-                        Button(tr("移除", "Remove")) { commandToDelete = command }
-                    }
-                    if Self.hiddenByBuiltIn(command) {
-                        Label(tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it"),
-                              systemImage: "exclamationmark.triangle")
-                            .font(.caption).foregroundStyle(.orange)
-                    }
-                    // From another Mac, not allowed here yet (decision 26): the program it would run, Allow or Remove.
-                    if model.config.awaitsConfirmation(command) {
-                        HStack(alignment: .firstTextBaseline) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Label(UIText.fromAnotherMac(command), systemImage: "desktopcomputer").foregroundStyle(.orange)
-                                Text(UIText.runsNothingUntilAllowed()).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button(tr("允许", "Allow")) { model.allowCommand(command) }
-                            Button(tr("移除", "Remove")) { commandToDelete = command }
-                        }
-                        .font(.caption).fixedSize(horizontal: false, vertical: true).padding(.leading, 36)
-                    } else if command.type == .suggestions {
-                        // A suggestion source: how it is doing (its items, last update, last error), or why it isn't used.
-                        CommandSourceStatus(command: command, config: model.config).padding(.leading, 36)
-                    }
-                }
+            // By place: two of one name (a config edited by hand) are two rows. Edit and Delete still go by the name. Many,
+            // collapsed (`CollapsedRows`), those that ask for something to be done still shown.
+            let commands = model.config.customCommands
+            let rows = model.rows(.commands, total: commands.count,
+                                  always: commands.indices.filter { CustomCommandRow.isPinned(commands[$0], model.config) })
+            ForEach(rows.shownIndexes, id: \.self) { index in
+                CustomCommandRow(model: model, command: commands[index],
+                                 edit: { commandEdit = CommandEdit(index: index, command: commands[index]) },
+                                 remove: { commandToDelete = commands[index] })
             }
+            if rows.showsToggle { CollapsibleRowsToggle(rows: rows, kind: .commands) { model.toggleList(.commands) } }
             // Those config.json has that can't be read (a value of the wrong kind): never run, kept, said why; Delete only.
             ForEach(Array(model.config.refusedCustomCommands.enumerated()), id: \.offset) { _, refused in
                 VStack(alignment: .leading, spacing: 2) {
@@ -1654,8 +1629,12 @@ struct SettingsView: View {
     /// and what was left out, with why. Where they're looked for is under "Folders and sources…" (`extensionFolderRows`).
     @ViewBuilder var extensionsSection: some View {
         Section {
-            ForEach(model.extensionIndex.bundles, id: \.name) { bundle in bundleRow(bundle) }
-            ForEach(model.extensionIndex.commands.filter { $0.source.bundleName == nil }, id: \.id) { command in extensionRow(command) }
+            // The bundles, then the commands of none: many, collapsed (`CollapsedRows`).
+            let (bundles, loose) = (model.extensionIndex.bundles, model.extensionIndex.commands.filter { $0.source.bundleName == nil })
+            let rows = model.rows(.extensions, total: bundles.count + loose.count)
+            ForEach(rows.shown(bundles), id: \.name) { bundle in bundleRow(bundle) }
+            ForEach(rows.shown(loose, from: bundles.count), id: \.id) { command in extensionRow(command) }
+            if rows.showsToggle { CollapsibleRowsToggle(rows: rows, kind: .extensions) { model.toggleList(.extensions) } }
             ForEach(model.skippedExtensions, id: \.self) { skipped in
                 // A bundle's extension.json is named with its folder ("units/extension.json").
                 let file = skipped.file.lastPathComponent == ExtensionBundle.manifestName
@@ -1824,7 +1803,8 @@ struct SettingsView: View {
 
     @ViewBuilder var pluginsSection: some View {
         Section {
-            ForEach(model.plugins, id: \.name) { plugin in
+            let rows = model.rows(.plugins, total: model.plugins.count)  // many, collapsed (`CollapsedRows`)
+            ForEach(rows.shown(model.plugins), id: \.name) { plugin in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         IconTile(icon: CommandIcons.icon(for: plugin))
@@ -1841,6 +1821,7 @@ struct SettingsView: View {
                     PluginCompletionsView(model: model, plugin: plugin).padding(.top, 4)
                 }
             }
+            if rows.showsToggle { CollapsibleRowsToggle(rows: rows, kind: .plugins) { model.toggleList(.plugins) } }
             ForEach(model.skippedPlugins, id: \.folder) { skipped in
                 Label(tr("没有加载 \(skipped.folder)：", "Not loaded, \(skipped.folder): ") + skipped.reason,
                       systemImage: "exclamationmark.triangle")
@@ -2533,6 +2514,7 @@ struct SettingsView: View {
         .onChange(of: page) {
             if page == .commands { model.refreshExtensionsInBackground(discover: true) }  // the page shows at once
             if let spot = model.spot, spot.page != page { model.spot = nil }  // pointed at on a page no longer shown
+            model.collapseLists()  // as a page starts
         }
         .onChange(of: model.config.customCommands) { model.refreshExtensions() }  // a name an extension had may be taken now
         .onChange(of: model.config.notes) { model.refreshNotesFolder() }
