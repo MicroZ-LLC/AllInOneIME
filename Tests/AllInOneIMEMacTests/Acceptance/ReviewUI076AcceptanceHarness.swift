@@ -368,7 +368,7 @@ enum ReviewUI076Child {
         }
     }
 
-    // MARK: Item 22 — Start step 2 UI & StartModel.aiReady transitions
+    // MARK: Item 22 — Start step 3 (connect an AI, since 0.7.7's Permissions) UI & StartModel.aiReady transitions
 
     static func checkItem22(home: URL) {
         emit("22_GOOGLE_ENABLED", HostedService.googleEnabled ? "1" : "0")
@@ -384,7 +384,8 @@ enum ReviewUI076Child {
             writeConfig(config, to: url)
             UIText.choice = lang
             let model = StartModel(defaults: freshDefaults(in: home), ourSourceID: ours)
-            model.start(currentSourceID: ours) // step 2
+            model.start(currentSourceID: ours) // step 2, Permissions
+            model.permissionsDone() // step 3, connect an AI
             let settings = SettingsModel(configURL: url, persists: false)
             let (window, _) = host(StartView(model: model, settings: settings), size: NSSize(width: 560, height: 440))
             let titles = buttons(in: window)
@@ -396,16 +397,17 @@ enum ReviewUI076Child {
             window.close()
         }
 
-        // Direct StartModel.aiReady transitions at step 1, step 2, step 3.
+        // Direct StartModel.aiReady transitions at step 1, step 2 (Permissions), step 3 (connect an AI), step 4.
         func trace(_ block: (StartModel) -> Void) -> Int {
             let model = StartModel(defaults: freshDefaults(in: home), ourSourceID: ours)
             block(model)
             return model.step
         }
         emit("22_STEP1_AIREADY_TRUE", "\(trace { $0.start(currentSourceID: "com.apple.keylayout.ABC"); $0.aiReady(true) })")
-        emit("22_STEP2_AIREADY_FALSE", "\(trace { $0.start(currentSourceID: ours); $0.aiReady(false) })")
         emit("22_STEP2_AIREADY_TRUE", "\(trace { $0.start(currentSourceID: ours); $0.aiReady(true) })")
-        emit("22_STEP3_AIREADY_FALSE", "\(trace { $0.start(currentSourceID: ours); $0.later(); $0.aiReady(false) })")
+        emit("22_STEP3_AIREADY_FALSE", "\(trace { $0.start(currentSourceID: ours); $0.permissionsDone(); $0.aiReady(false) })")
+        emit("22_STEP3_AIREADY_TRUE", "\(trace { $0.start(currentSourceID: ours); $0.permissionsDone(); $0.aiReady(true) })")
+        emit("22_STEP4_AIREADY_FALSE", "\(trace { $0.start(currentSourceID: ours); $0.permissionsDone(); $0.later(); $0.aiReady(false) })")
 
         // Exercise AIFacts.status(config.ai, config: config).isReady -> StartModel.aiReady for every AI type.
         func stepAfter(choice: AIChoice, facts: AIFacts, awsProfile: String = "default") -> Int {
@@ -414,6 +416,7 @@ enum ReviewUI076Child {
             config.ai = choice
             let model = StartModel(defaults: freshDefaults(in: home), ourSourceID: ours)
             model.start(currentSourceID: ours)
+            model.permissionsDone()
             model.aiReady(facts.status(config.ai, config: config).isReady)
             return model.step
         }

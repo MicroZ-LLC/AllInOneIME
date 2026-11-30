@@ -1,12 +1,13 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// The start's three steps (#122), 560 × 440: the app's icon and name, the step's dots and "1 / 3", then the step.
+/// The start's steps (#122; four since 0.7.7's Permissions), 560 × 440: the app's icon and name, the step's dots and
+/// "1 / 4" (`StartModel.stepCount`), then the step.
 struct StartView: View {
     @ObservedObject var model: StartModel
-    /// Step 2's sign-in, through Settings → AI's own calls (`SettingsModel.signIn`).
+    /// Step 3's sign-in, through Settings → AI's own calls (`SettingsModel.signIn`).
     @ObservedObject var settings: SettingsModel
-    /// Step 3's field.
+    /// Step 4's field.
     @State private var text = ""
     @FocusState private var fieldFocused: Bool
 
@@ -17,7 +18,8 @@ struct StartView: View {
             header
             switch model.step {
             case 1: switchStep
-            case 2: connectStep
+            case 2: permissionsStep
+            case 3: connectStep
             default: tryStep
             }
             Spacer(minLength: 0)
@@ -33,12 +35,12 @@ struct StartView: View {
             Text("AllInOneIME").font(.system(size: 15, weight: .semibold))
             Spacer()
             HStack(spacing: 6) {
-                ForEach(1...3, id: \.self) { index in
+                ForEach(1...StartModel.stepCount, id: \.self) { index in
                     Circle().fill(index == model.step ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 7, height: 7)
                 }
             }
             .accessibilityHidden(true)
-            Text("\(model.step) / 3").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Text("\(model.step) / \(StartModel.stepCount)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
         }
     }
 
@@ -93,7 +95,26 @@ struct StartView: View {
         }
     }
 
-    // MARK: 2. Connect an AI
+    // MARK: 2. Permissions
+
+    /// What AllInOneIME asks of macOS (`StartPermission`), each with its live status and button, one card. It never goes
+    /// on by itself (notifications are optional, and the user reads what is allowed): Continue does.
+    private var permissionsStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            title(tr("权限", "Permissions"),
+                  tr("AllInOneIME 需要 macOS 允许下面这些。允许了的会打上勾。", "AllInOneIME needs macOS to allow these. Each one allowed shows a checkmark."))
+            StartPermissionsCard()
+            Spacer(minLength: 0)
+            HStack {
+                Button(tr("跳过上手", "Skip")) { StartWindow.close() }.buttonStyle(.link)
+                Spacer()
+                Button(tr("继续", "Continue")) { model.permissionsDone() }
+                    .controlSize(.large).keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    // MARK: 3. Connect an AI
 
     private var connectStep: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -138,7 +159,7 @@ struct StartView: View {
         }
     }
 
-    // MARK: 3. Try one @
+    // MARK: 4. Try one @
 
     private var tryStep: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -173,7 +194,7 @@ struct StartView: View {
         .onChange(of: model.triggerAsks) { type(nil) }
     }
 
-    /// The magic key, then the example if any, typed into step 3's field as real key events, posted to the session as
+    /// The magic key, then the example if any, typed into step 4's field as real key events, posted to the session as
     /// the keyboard's are (#198): an event fed to the field's input context never reaches the input method, so only these
     /// open the @ list. The field emptied first (anything typed there before, and what was being typed, dropped), the
     /// focus in it; nothing posted unless the start's window is the key window, as the keys go wherever the focus is.
