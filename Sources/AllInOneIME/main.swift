@@ -496,20 +496,8 @@ case "--showcase":
 case "--settings-image":
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-settings")
     _ = ShellEnvironment.current  // the agents installed as the window shows them once the login shell has answered
-    MainActor.assumeIsolated {
-        // `extensions=<folder>[,<found folder>…]`: the Custom Commands page shows those folders' extensions instead of
-        // the user's (the first as added, the others as found by Spotlight).
-        let extensions = arguments.first { $0.hasPrefix("extensions=") }.map { String($0.dropFirst("extensions=".count)) }
-        // `update=available|current|downloading|failed`: the About page's Updates card in that state.
-        let update = arguments.first { $0.hasPrefix("update=") }.map { String($0.dropFirst("update=".count)) }
-        // `agent=gemini|kiro|custom:<command>`: the agent `@agent` hands the text to.
-        let agent = arguments.first { $0.hasPrefix("agent=") }.map { String($0.dropFirst("agent=".count)) }
-        // `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
-        // `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed.
-        let doctor = arguments.first { $0.hasPrefix("doctor=") }.map { String($0.dropFirst("doctor=".count)) }
-        SettingsPageImages.run(output: directory, chinese: arguments.contains("zh"), dark: arguments.contains("dark"),
-                               extensions: extensions, update: update, agent: agent, doctor: doctor)
-    }
+    // `zh`, `dark`, and options of the form `name=value` (`SettingsPageImages.run(output:options:)`).
+    MainActor.assumeIsolated { SettingsPageImages.run(output: directory, options: Array(arguments.dropFirst())) }
 case "--week-stats-images":
     // This week's stats as the design shows them, with its sample week (`WeekStatsImages`).
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-week-stats")

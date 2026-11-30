@@ -1,15 +1,15 @@
 {
-  "build" : "33",
-  "generated" : "2026-11-25T12:38:25Z",
+  "build" : "34",
+  "generated" : "2026-11-30T05:39:00Z",
   "minimumSystemVersion" : "14.0",
-  "notesURL" : "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v0.7.5",
+  "notesURL" : "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v0.7.6",
   "schema" : 1,
-  "sha256" : "3eb54faf4f9c05f9fecc7578d72c9b0c316070e8005e710ea6b9eeb8d5c7d116",
-  "size" : 38212195,
+  "sha256" : "09336c5ea23969ee287260a28e537e2d8744a91443a89b8752e8663e0d3ee525",
+  "size" : 39162456,
   "summary" : {
-    "en" : "Settings opens on Common and shows every AI as a card; the AI chat can use your agent's MCP servers (read-only) and look at screenshots; shape codes for pinyin; what you type now shows only in the candidate box.",
-    "zh" : "设置打开就是「常用」，AI 都列成卡片；AI 对话可以用你的 agent 里 MCP 服务器的只读工具，也能看截图；拼音可用辅助码；正在打的内容只显示在候选框里。"
+    "en" : "Wubi 86 and a Typing choice of four ways; WeChat fixes (no stray first letter, @ on selected text replaces it, drafts survive ⌘Tab); a draft comes back after switching apps; no more typing stalls.",
+    "zh" : "新增五笔 86，输入方式分四种；修复微信（不再多出首字母，对选中文字用 @ 会替换它，⌘Tab 后草稿还在）；切换 App 后草稿会回来；打字不再卡顿。"
   },
-  "url" : "https://github.com/MicroZ-LLC/AllInOneIME/releases/download/v0.7.5/AllInOneIME-0.7.5-update.zip",
-  "version" : "0.7.5"
+  "url" : "https://github.com/MicroZ-LLC/AllInOneIME/releases/download/v0.7.6/AllInOneIME-0.7.6-update.zip",
+  "version" : "0.7.6"
 }

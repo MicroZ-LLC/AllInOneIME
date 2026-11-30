@@ -49,11 +49,11 @@ struct StartAndAutocompleteWiringTests {
         #expect(show.components(separatedBy: "SettingsModel()").count == 1, "Settings builds a model beside the start's: \(show)")
     }
 
-    // MARK: - Step 2 goes on with a CLI
+    // MARK: - Step 3 (connect an AI; step 2 before 0.7.7's Permissions step) goes on with a CLI
 
-    /// Back on the start (from Settings or Terminal) on step 2 with a CLI chosen that isn't ready: its sign-in looked at
+    /// Back on the start (from Settings or Terminal) on step 3 with a CLI chosen that isn't ready: its sign-in looked at
     /// now (forced: one signed in in Terminal within the last minute), and the step goes on when the look comes back.
-    @Test func backOnStepTwoTheCLIChosenIsLookedAtAgain() throws {
+    @Test func backOnStepThreeTheCLIChosenIsLookedAtAgain() throws {
         // Through Settings → AI's model (ClaudeSessionSettings.swift), the only place a sign-in is looked at
         // (QuestionSessionMacAcceptanceTests.theSignInIsLookedAtOnlyOnTheAIPageAndAsACLIIsPicked).
         let window = try code("Sources/AllInOneIME/StartWindow.swift")

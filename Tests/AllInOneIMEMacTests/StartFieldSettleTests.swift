@@ -2,13 +2,13 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Step 3's wait for an example's two Escapes (#198, PR #206's review): what tells it they are through is the input
-/// method's own state (a draft, a panel, a result typed out), an Escape's key up in the app, or the field's text changed,
-/// then the field quiet for a moment; else its limit. Nothing of a draft is marked in the field, and the key tap may take
-/// both of an Escape's events, so neither "no marked text" nor "both key ups seen" may be waited for. Then a wait stopped
-/// (a newer ask, the window closed) never runs. `StartFieldSettle` is in the app's executable, which this target can't
-/// import: its source is compiled here with the core into a small program (a real NSTextView, no window), as
-/// CandidatePanelPresenceTests does.
+/// Step 4's wait (the try step; step 3 before 0.7.7's Permissions step) for an example's two Escapes (#198, PR #206's
+/// review): what tells it they are through is the input method's own state (a draft, a panel, a result typed out), an
+/// Escape's key up in the app, or the field's text changed, then the field quiet for a moment; else its limit. Nothing
+/// of a draft is marked in the field, and the key tap may take both of an Escape's events, so neither "no marked text"
+/// nor "both key ups seen" may be waited for. Then a wait stopped (a newer ask, the window closed) never runs.
+/// `StartFieldSettle` is in the app's executable, which this target can't import: its source is compiled here with the
+/// core into a small program (a real NSTextView, no window), as CandidatePanelPresenceTests does.
 @Suite(.serialized)
 struct StartFieldSettleTests {
     @Test func anEscapeSeenThenTheFieldQuietSettles() throws {

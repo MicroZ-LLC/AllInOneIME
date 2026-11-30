@@ -4910,6 +4910,53 @@
         }
       }
     },
+    "Accessibility" : {
+      "comment" : "辅助功能",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedienungshilfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accesibilidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accessibilité"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "손쉬운 사용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acessibilidade"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輔助使用"
+          }
+        }
+      }
+    },
     "Account" : {
       "comment" : "账号",
       "localizations" : {
@@ -6612,6 +6659,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AllInOneIME 會換到自己的系統身分：已安裝的版本會把你的設定和儲存的 API 金鑰帶過來，macOS 會重新詢問你給過它的權限。"
+          }
+        }
+      }
+    },
+    "AllInOneIME needs macOS to allow these. Each one allowed shows a checkmark." : {
+      "comment" : "AllInOneIME 需要 macOS 允许下面这些。允许了的会打上勾。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME braucht dafür die Erlaubnis von macOS. Was erlaubt ist, hat ein Häkchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME necesita que macOS le permita esto. Cada permiso concedido muestra una marca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME a besoin que macOS l’autorise pour ceci. Chaque autorisation accordée est cochée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME には macOS での許可が必要です。許可したものにはチェックが付きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME에는 macOS의 허용이 필요합니다. 허용된 항목에는 체크 표시가 나타납니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AllInOneIME precisa que o macOS permita isto. Cada permissão concedida mostra uma marca."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 需要 macOS 允許下面這些。允許了的會打勾。"
           }
         }
       }
@@ -13015,6 +13109,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在連線⋯"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "comment" : "继续",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続ける"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續"
           }
         }
       }
@@ -24226,6 +24367,53 @@
         }
       }
     },
+    "Not required, but you get a note when an agent or a script finishes." : {
+      "comment" : "不是必需的，但 agent 或脚本做完时会通知你。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht nötig, aber du bekommst eine Mitteilung, wenn ein Agent oder ein Skript fertig ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es necesario, pero te avisa cuando un agente o un script termina."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas obligatoire, mais vous êtes averti quand un agent ou un script a terminé."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "必須ではありませんが、エージェントやスクリプトが終わったときに通知が届きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "필수는 아니지만, 에이전트나 스크립트가 끝나면 알림을 받습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é obrigatório, mas você recebe um aviso quando um agente ou um script termina."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是必要的，但 agent 或腳本做完時會通知你。"
+          }
+        }
+      }
+    },
     "Not reviewed and enabled yet: its commands don't load" : {
       "comment" : "还没有检查并启用：它的命令不会加载",
       "localizations" : {
@@ -24927,6 +25115,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不會自動更新：每天檢查一次，新提交在這裡提示；「更新」只做快轉，不執行鉤子。"
+          }
+        }
+      }
+    },
+    "Notifications" : {
+      "comment" : "通知",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteilungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificações"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
           }
         }
       }
@@ -26627,6 +26862,53 @@
         }
       }
     },
+    "Optional" : {
+      "comment" : "可选",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任意"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選用"
+          }
+        }
+      }
+    },
     "Other AIs (%@)" : {
       "comment" : "其他 AI（%@）",
       "extractionState" : "stale",
@@ -27300,6 +27582,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "各 App 設定⋯"
+          }
+        }
+      }
+    },
+    "Permissions" : {
+      "comment" : "权限",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berechtigungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permisos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisations"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセス許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "권한"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permissões"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "權限"
           }
         }
       }
@@ -29004,6 +29333,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在讀取 profile⋯"
+          }
+        }
+      }
+    },
+    "Reads the selected text for commands, puts results in place of it, keeps the keys a panel takes from the app, and places the panel at the caret." : {
+      "comment" : "读取选中的文字给命令用，把结果放回原处，让面板用到的按键不传给 App，并把面板放在光标旁。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest den ausgewählten Text für Befehle, setzt Ergebnisse an seine Stelle, hält die Tasten eines Panels von der App fern und zeigt das Panel an der Einfügemarke."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee el texto seleccionado para los comandos, pone los resultados en su lugar, evita que la app reciba las teclas que usa un panel y coloca el panel junto al cursor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lit le texte sélectionné pour les commandes, met les résultats à sa place, garde pour un panneau les touches qu’il utilise et place le panneau au point d’insertion."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンドのために選択したテキストを読み取り、結果で置き換え、パネルが使うキーをアプリに渡さず、パネルをカーソル位置に表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명령에 쓸 선택한 텍스트를 읽고, 결과로 그 자리를 바꾸고, 패널이 쓰는 키가 앱에 가지 않게 하며, 패널을 커서 위치에 띄웁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lê o texto selecionado para os comandos, põe os resultados no lugar dele, impede que o app receba as teclas usadas por um painel e posiciona o painel no cursor."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取選取的文字給指令用，把結果放回原處，讓面板用到的按鍵不傳給 App，並把面板放在游標旁。"
           }
         }
       }
@@ -31375,6 +31751,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "回報問題⋯"
+          }
+        }
+      }
+    },
+    "Required" : {
+      "comment" : "必需",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erforderlich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obligatorio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obligatoire"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "必須"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "필수"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrigatório"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "必要"
           }
         }
       }
@@ -39273,6 +39696,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "試一試"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "comment" : "打开",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オンにする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟"
           }
         }
       }

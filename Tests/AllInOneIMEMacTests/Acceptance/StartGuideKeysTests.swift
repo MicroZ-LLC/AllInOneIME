@@ -2,8 +2,9 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// The start guide's step 3 types the magic key (on entering the step) and "@" + an example (its buttons) into its field
-// as key events posted to the session, so that the input method sees them (#198). Two defects:
+// The start guide's try step (step 3; step 4 since 0.7.7's Permissions step) types the magic key (on entering the
+// step) and "@" + an example (its buttons) into its field as key events posted to the session, so that the input method
+// sees them (#198). Two defects:
 //
 //   1. An example clicked while the @ list is open with a draft stacks the example onto that draft: the view empties
 //      the field editor, but the input method's draft is left as it was. Required: an example click first cancels any
@@ -210,7 +211,7 @@ struct StartGuideKeysTests {
 
     // MARK: - Child
 
-    /// `StartModel.examples` as the issue names them (the buttons step 3 shows).
+    /// `StartModel.examples` as the issue names them (the buttons the try step, step 4, shows).
     static let examples = ["200*15%", "明天下午三点开会", "safari"]
 
     static func base64(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
