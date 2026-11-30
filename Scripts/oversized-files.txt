@@ -48,7 +48,7 @@
 680 Sources/AllInOneIME/ExtensionSourcesSettings.swift
 1221 Sources/AllInOneIME/FloatingPanel.swift
 427 Sources/AllInOneIME/FloatingPanelSelfTest.swift
-830 Sources/AllInOneIME/InputController.swift
+809 Sources/AllInOneIME/InputController.swift
 2934 Sources/AllInOneIME/SelfTest.swift
 2922 Sources/AllInOneIME/SettingsWindow.swift
 450 Sources/AllInOneIME/SuggestionsSelfTest.swift

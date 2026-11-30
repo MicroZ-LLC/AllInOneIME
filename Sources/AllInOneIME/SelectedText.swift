@@ -8,9 +8,9 @@ import InputMethodKit
 ///
 /// Read with the text input protocol (`FieldReading.selection`, the Mac library's): the client's `selectedRange()` and the
 /// text in it (`attributedSubstring`), which Cocoa (NSTextView), WebKit and most fields answer. Chromium and Electron apps
-/// often report no selection there: then the Accessibility API's selected text of the focused element, after the key,
-/// only if this app may use it already (`AXIsProcessTrusted`; never asked from here). Never during secure input, never a
-/// secure text field. Only how it was read and how long it is go to the log, never the text.
+/// often report no selection there: then the Accessibility API's selected text of the focused element of the app typed
+/// in, after the key, only if this app may use it already (`AXIsProcessTrusted`; never asked from here). Never during
+/// secure input, never a secure text field. Only how it was read and how long it is go to the log, never the text.
 enum SelectedText {
     /// The longest selection read, in UTF-16 units (`FieldReading.maxSelection`): a longer one isn't read.
     static let maxRead = FieldReading.maxSelection
@@ -27,21 +27,27 @@ enum SelectedText {
         return range.location == NSNotFound || range.length == NSNotFound
     }
 
-    /// The focused element of the frontmost app, if Accessibility may be used (`FocusedField.element`: a quarter of a
-    /// second at most per call), unless it is a password field.
-    private static func focusedElement() -> AXUIElement? {
-        guard let element = FocusedField.element() else { return nil }
+    /// How long the tree of an app built on Chromium or Electron is waited for, at most, for its focused element.
+    static let wait: TimeInterval = 0.5
+
+    /// The focused element of the app typed in (`app`, a bundle id: `FocusedField.element(in:chromium:wait:)`; one built
+    /// on Chromium or Electron, `chromium`, its tree woken and waited for, `wait` at most: Obsidian tells none until then),
+    /// else the system-wide one, if Accessibility may be used (a quarter of a second at most per call), unless it is a
+    /// password field.
+    private static func focusedElement(in app: String?, chromium: Bool) -> AXUIElement? {
+        guard let element = FocusedField.element(in: app, chromium: chromium, wait: chromium ? wait : 0) ?? FocusedField.element()
+        else { return nil }
         var subrole: CFTypeRef?
         if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
            subrole as? String == kAXSecureTextFieldSubrole as String { return nil }
         return element
     }
 
-    /// The focused element's selected text (`kAXSelectedTextAttribute`), no longer than `maxRead`; nil for nothing but
-    /// blanks (`Composer.Selection.isNone`). Any thread: after the "@" key it's read off the main one (up to four calls
-    /// of a quarter of a second each).
-    static func readWithAccessibility() -> String? {
-        guard let element = focusedElement() else { return nil }
+    /// The selected text (`kAXSelectedTextAttribute`) of the focused element of `app` (`focusedElement(in:chromium:)`),
+    /// no longer than `maxRead`; nil for nothing but blanks (`Composer.Selection.isNone`). Off the main thread: after
+    /// the "@" key (up to four calls of a quarter of a second each, and `wait` for an app built on Chromium or Electron).
+    static func readWithAccessibility(in app: String?, chromium: Bool) -> String? {
+        guard let element = focusedElement(in: app, chromium: chromium) else { return nil }
         // How long first: a huge selection isn't read at all.
         if let range = selectedRange(of: element), range.length > maxRead {
             log.notice("selection not read (AX): \(range.length) UTF-16 units, more than \(maxRead)")
@@ -64,5 +70,24 @@ enum SelectedText {
               let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var range = CFRange()
         return AXValueGetValue(value as! AXValue, .cfRange, &range) ? range : nil  // checked just above
+    }
+}
+
+extension AllInOneIMEInputController {
+    /// The selection only Accessibility tells (`SessionOutput.readSelection`), read off the main thread once the "@" key is
+    /// answered (the app answers it on its own main thread, free once the key is), of the app `target` is a field of (one
+    /// built on Chromium or Electron, `chromiumApp`, woken and waited for: `SelectedText.readWithAccessibility`), and
+    /// handed back to the session as read `id` (`SessionEvent.selection`): a key parked for it is done then, and one that
+    /// settled it as none dropped it. Only how long it is is logged.
+    @MainActor
+    func readSelectionAfterKey(id: Int, in target: IMKTextInput?) {
+        let (box, app) = (WeakBox(self), target?.bundleIdentifier())
+        let chromium = chromiumApp(app)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let text = SelectedText.readWithAccessibility(in: app, chromium: chromium)
+            if let text { log.notice("selection read (AX, after the key, \(text.count) characters)") }
+            let selection = text.map { Composer.Selection(text: $0) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { box.value?.received(.selection(selection, id: id)) } }
+        }
     }
 }

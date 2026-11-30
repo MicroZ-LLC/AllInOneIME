@@ -1,5 +1,6 @@
 import AllInOneIMEMac
 import AppKit
+import os
 
 /// The focused element as Accessibility tells it, where this app may use Accessibility already (never asked for here): a
 /// quarter of a second at most per call. Nil where it can't be told: not allowed, nothing focused, no answer in time.
@@ -30,6 +31,49 @@ enum FocusedField {
         return focusedElement(of: AXUIElementCreateApplication(pid))
     }
 
+    /// `element(in:)` where `app` is built on Chromium or Electron (`chromium`: the input controller's `chromiumApp`),
+    /// whose tree Chromium builds only for an assistive app (Obsidian's focused element is nil until then, its own and the
+    /// system-wide one): the tree woken first (`wake`) and, while the app tells no element, asked again every 40 ms until
+    /// `wait` has passed and the tree has had `wakeTime` since it was woken. Anywhere else `element(in:)`. Never woken
+    /// while secure input is on. Never on the main thread: it may wait.
+    static func element(in app: String?, chromium: Bool, wait: TimeInterval = 0) -> AXUIElement? {
+        guard chromium, AXIsProcessTrusted(), !SecureInput.isOn, let pid = process(of: app) else { return element(in: app) }
+        let deadline = max(ProcessInfo.processInfo.systemUptime + wait, wake(pid) + wakeTime)
+        let application = AXUIElementCreateApplication(pid)
+        while true {
+            if let element = focusedElement(of: application) { return element }
+            guard ProcessInfo.processInfo.systemUptime + 0.04 < deadline else { return nil }
+            // The callers' own thread, never the main one (the password-field check, the selection read after a key,
+            // `DraftKeeper`'s reads).
+            // swiftlint:disable:next blocking_call
+            Thread.sleep(forTimeInterval: 0.04)
+        }
+    }
+
+    /// How long a tree just woken (`wake`) is waited for: Obsidian's tells its focused element within a moment.
+    static let wakeTime: TimeInterval = 0.5
+    /// When each process's tree was woken (`wake`), by the system's uptime.
+    private static let woken = OSAllocatedUnfairLock(initialState: [pid_t: TimeInterval]())
+
+    /// Wakes the accessibility tree of the app `pid` runs, built on Chromium or Electron: `AXManualAccessibility` set on
+    /// its application element, Electron's switch for an assistive app (what VoiceOver's `AXEnhancedUserInterface`
+    /// does, without resizing its windows). Once per process, left on for its life. When it was woken (the system's
+    /// uptime). Any thread but the main one (the app may take a while to answer).
+    private static func wake(_ pid: pid_t) -> TimeInterval {
+        let now = ProcessInfo.processInfo.systemUptime
+        let (at, first) = woken.withLock { woken -> (TimeInterval, Bool) in
+            if let at = woken[pid] { return (at, false) }
+            woken[pid] = now
+            return (now, true)
+        }
+        guard first else { return at }
+        let application = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(application, 0.25)
+        let result = AXUIElementSetAttributeValue(application, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        log.notice("a Chromium or Electron app's accessibility tree asked for (AXManualAccessibility: \(result.rawValue, privacy: .public))")
+        return at
+    }
+
     /// The process of `app` (a bundle id) that is typed in: the active one of those running by that id, else the only
     /// one (a panel that doesn't make its app the active one: a launcher's). Nil: none told, none running, or several
     /// with none of them active (which one is typed in can't be told). Any thread.
@@ -57,10 +101,12 @@ enum FocusedField {
 
     /// Which element it is, for telling a field again once it lost the focus (`DraftKeeper`): only a text field or area
     /// (a page whose app doesn't tell its fields has the whole page focused: no field is told from another there), and
-    /// whether it is a password field. Nil where it can't be told (`element`'s, its role not read, or its subrole as
-    /// `isSecure` has it: never "no password field" then). Any thread.
-    static func identity() -> FieldIdentity? {
-        guard let element = element() else { return nil }
+    /// whether it is a password field. In an app built on Chromium or Electron (`app`, `chromium`), the app's own focused
+    /// element, its tree woken (`element(in:chromium:)`: Obsidian's never shows up as the system-wide one), else the
+    /// system-wide one. Nil where it can't be told (`element`'s, its role not read, or its subrole as `isSecure` has it:
+    /// never "no password field" then). Any thread but the main one.
+    static func identity(in app: String? = nil, chromium: Bool = false) -> FieldIdentity? {
+        guard let element = (chromium ? element(in: app, chromium: true) : nil) ?? element() else { return nil }
         var role: CFTypeRef?, subrole: CFTypeRef?
         let roleRead = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
         let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
