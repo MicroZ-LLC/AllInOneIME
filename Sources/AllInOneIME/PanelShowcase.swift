@@ -222,17 +222,19 @@ enum SettingsPageImages {
     /// - `agent=gemini|kiro|custom:<command>`: the agent `@agent` hands the text to;
     /// - `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
     ///   `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed;
-    /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`).
+    /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`);
+    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be).
     static func run(output: URL, options: [String]) -> Never {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
         if let step = value("start").flatMap(Int.init) { StartImages.run(output: output, step: step, chinese: chinese, dark: dark) }
         run(output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),
-            agent: value("agent"), doctor: value("doctor"), lists: options)
+            agent: value("agent"), doctor: value("doctor"), lists: options,
+            width: value("width").flatMap(Double.init).map { CGFloat($0) } ?? 880)
     }
 
     static func run(output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,
-                    agent: String? = nil, doctor: String? = nil, lists: [String] = []) -> Never {
+                    agent: String? = nil, doctor: String? = nil, lists: [String] = [], width: CGFloat = 880) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -313,7 +315,7 @@ enum SettingsPageImages {
                     troubleshoot: Bool = false) {
             SettingsImage.render(model, page: page, assistant: assistant, query: query, troubleshoot: troubleshoot,
                                  to: output.appendingPathComponent("settings-\(name).png"),
-                                 appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
+                                 appearance: dark ? .darkAqua : .aqua, width: width) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         useLongLists(lists, in: model)
         for page in SettingsPage.allCases { render(page, page.rawValue) }

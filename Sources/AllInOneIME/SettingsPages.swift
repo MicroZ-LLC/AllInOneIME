@@ -10,18 +10,8 @@ extension SettingsView {
         switch page {
         case .week: EmptyView()  // `WeekStatsPage`, drawn instead of the form
         case .common:
-            CommonRequestSection(assistant: assistant)
-            // The input languages and how they're typed, then the commands and the features most people use.
-            inputSection
-            Section {
-                magicKeyRow
-                outputLanguagesRow
-            } header: {
-                SectionTitle(tr("命令与功能", "Commands and features"), icon: CommandIcons.commands)
-            }
-            .disabled(!model.canSave)
-            ClipboardHistorySection(model: model, showsTitle: false)
-            autocompleteSection
+            // In the list's order, the magic key first (owner, 2026-11-29: it must not move).
+            ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
             Section {} footer: {
                 Text(Self.moreFooter(SettingsPage.more.shownCount(model.config)))
                     .font(.callout).foregroundStyle(.secondary)
@@ -48,6 +38,25 @@ extension SettingsView {
         case .inputAndKeys, .suggestions, .privacy, .interface, .advanced:
             GroupTitle(group: page) { page = .more }
             groupContent
+        }
+    }
+
+    /// A section of Common: the magic key, what to change said in a sentence, the input languages and how they're typed,
+    /// then the commands and the features most people use.
+    @ViewBuilder private func commonSection(_ section: CommonSection) -> some View {
+        switch section {
+        case .magicKey: MagicKeyCard(model: model)
+        case .request: CommonRequestSection(assistant: assistant)
+        case .input: inputSection
+        case .commands:
+            Section {
+                outputLanguagesRow
+            } header: {
+                SectionTitle(tr("命令与功能", "Commands and features"), icon: CommandIcons.commands)
+            }
+            .disabled(!model.canSave)
+        case .clipboard: ClipboardHistorySection(model: model, showsTitle: false)
+        case .autocomplete: autocompleteSection
         }
     }
 

@@ -1147,38 +1147,6 @@ struct SettingsView: View {
         }
     }
 
-    /// Common → the magic key: one of the symbols that type as themselves in every mode.
-    var magicKeyRow: some View {
-        // One of the symbols that type as themselves in every mode (`Config.commandTriggers`): picked, never typed,
-        // so there is nothing to refuse.
-        LabeledContent {
-            // Shown like the action key: the symbol as text, and a click opens the symbols to pick from, the one in
-            // use checked (a toggle each: the menu's own checkmark). Drawn by SwiftUI as a plain button: AppKit's
-            // borderless pop-up gives its title the controls' color, not the text's, and an inset on the right.
-            Menu {
-                ForEach(Config.commandTriggers, id: \.self) { symbol in
-                    Toggle(symbol == "@" ? tr("@（默认）", "@ (default)") : symbol,
-                           isOn: Binding(get: { model.config.commandTrigger == symbol },
-                                         set: { if $0 { model.config.commandTrigger = symbol } }))
-                }
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(model.config.commandTrigger).foregroundStyle(.primary)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel(tr("魔法键：", "Magic key: ") + model.config.commandTrigger)
-        } label: {
-            titled(.magicKey)
-        }
-        .settingsRow(.magicKey, shown: model.spot)
-    }
-
     /// Input and keys → the action key: Return by default; a click on it takes the next key pressed (or a tap of ⌥).
     var actionKeyRow: some View {
         LabeledContent {
@@ -3533,14 +3501,14 @@ enum SettingsImage {
     @MainActor
     static func render(_ model: SettingsModel, page: SettingsPage, inputTab: Input? = nil, keySheet: Provider? = nil,
                        assistant: AssistantModel? = nil, query: String = "", troubleshoot: Bool = false, learned: Bool = false,
-                       to url: URL, appearance: NSAppearance.Name = .aqua,
+                       to url: URL, appearance: NSAppearance.Name = .aqua, width: CGFloat = 880,
                        settle: (TimeInterval) -> Void) {
         let host = NSHostingView(rootView: SettingsView(model: model, page: page, inputTab: inputTab, keySheetShown: keySheet,
                                                         assistant: assistant, query: query, troubleshootShown: troubleshoot,
                                                         learnedShown: learned))
         // Taller than any page; the empty space below it is cut off after drawing (a form's scroll view
-        // doesn't tell how tall its content is).
-        let size = NSSize(width: 880, height: 2600)
+        // doesn't tell how tall its content is). `width`: the window's (760 its narrowest).
+        let size = NSSize(width: width, height: 2600)
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
                               styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
