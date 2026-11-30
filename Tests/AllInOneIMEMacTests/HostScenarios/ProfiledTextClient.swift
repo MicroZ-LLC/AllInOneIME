@@ -52,6 +52,10 @@ enum HostProfile: String, CaseIterable, Sendable, CustomStringConvertible {
     }
 
     var isChromium: Bool { self == .chromium || self == .electron }
+    /// An Electron app's (Slack's), whose accessibility tree the input method wakes (the controller's `electronApp`);
+    /// Chromium's own (Chrome, a browser) is not one: its keys are marked as an Electron app's (`isChromium`), its tree
+    /// is never woken.
+    var isElectron: Bool { self == .electron }
     /// length() is the text's (else 0).
     var tellsLength: Bool { self == .nstextview }
     /// A click commits the marked text itself (else the input method is asked to, for a click outside it).

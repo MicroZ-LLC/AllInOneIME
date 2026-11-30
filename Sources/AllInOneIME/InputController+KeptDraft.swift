@@ -14,9 +14,9 @@ import InputMethodKit
 // be told (Accessibility not allowed, the element not a text field: a page whose app doesn't tell its fields), the
 // draft goes, as before #180, rather than show in another field. The exceptions, with Accessibility allowed: an app
 // that tells no field at all (`FieldInfo.tellsNoField`: WeChat), where no element told is its field, each time (the
-// review of 0.7.6, fix 1); and an app built on Chromium or Electron (`chromiumApp`) that told no element at all either
-// time (Obsidian's tree asleep), never one that told an element that is no text field (a page's web area) or whose
-// subrole wasn't read. In such an app the element is asked of the app itself, its tree woken first
+// review of 0.7.6, fix 1); and an Electron app (`electronApp`) that told no element at all either time (Obsidian's
+// tree asleep), never one that told an element that is no text field (a page's web area) or whose subrole wasn't
+// read. In such an app the element is asked of the app itself, its tree woken first
 // (`FocusedField.identity(in:chromium:)`: Obsidian's never shows up as the system-wide one). Never in a password field
 // or while secure input is on. It goes too when another input source is selected, the screen locks or sleeps, and
 // after ten minutes (the owner, 2026-11-26, after the review of PR #188). While a draft is live, the field it was
@@ -120,16 +120,17 @@ extension AllInOneIMEInputController {
     @MainActor
     var fieldApp: FieldApp { fieldApp(activeApp) }
 
-    /// `app` (a bundle id) and whether it is built on Chromium or Electron with a tree to wake (`wakesTree`).
+    /// `app` (a bundle id) and whether it is an Electron app with a tree to wake (`wakesTree`).
     @MainActor
     func fieldApp(_ app: String?) -> FieldApp { FieldApp(id: app, chromium: wakesTree(app)) }
 
-    /// Whether `app` (a bundle id) is built on Chromium or Electron (`chromiumApp`) with an accessibility tree to wake
-    /// for its focused element (`FocusedField.element(in:chromium:)`): never an app that tells no field
-    /// (`FieldInfo.tellsNoField`: WeChat, among `ChromiumApps`' apps, tells none woken or not), where a wait for one
-    /// would only hold up every read (an "@" parks the keys after it until its selection is read).
+    /// Whether `app` (a bundle id) is an Electron app (`electronApp`) with an accessibility tree to wake for its focused
+    /// element (`FocusedField.element(in:chromium:)`): never a Chromium browser or an app on the Chromium Embedded
+    /// Framework, whose keys are still marked (`chromiumApp`), nor an app that tells no field (`FieldInfo.tellsNoField`:
+    /// WeChat tells none woken or not), where a wait for one would only hold up every read (an "@" parks the keys after
+    /// it until its selection is read).
     @MainActor
-    func wakesTree(_ app: String?) -> Bool { chromiumApp(app) && !FieldInfo(app: app).tellsNoField }
+    func wakesTree(_ app: String?) -> Bool { electronApp(app) && !FieldInfo(app: app).tellsNoField }
 
     @MainActor
     func hidePanelIfOwned() {
@@ -159,8 +160,8 @@ struct FieldRead: Sendable {
     var told: Bool
 }
 
-/// The app a field is of (its bundle id; nil: not told) and whether it is built on Chromium or Electron with a tree to
-/// wake (`AllInOneIMEInputController.wakesTree`): what its element is asked of (`DraftKeeperReaders.fieldIdentity`).
+/// The app a field is of (its bundle id; nil: not told) and whether it is an Electron app with a tree to wake
+/// (`AllInOneIMEInputController.wakesTree`): what its element is asked of (`DraftKeeperReaders.fieldIdentity`).
 struct FieldApp: Sendable {
     var id: String?
     var chromium = false
@@ -323,8 +324,8 @@ final class DraftKeeper {
 
     /// The element `controller`'s field was told to be while what it composes was started, in this activation of it.
     /// Its `identity` is nil where Accessibility told no field (WeChat's whole window, Accessibility not allowed, a page
-    /// whose focus is no text element): the draft is kept, and comes back only in an app that tells no field, or one
-    /// built on Chromium or Electron that told no element at all (`TypedIn.noElement`), with Accessibility allowed
+    /// whose focus is no text element): the draft is kept, and comes back only in an app that tells no field, or an
+    /// Electron app that told no element at all (`TypedIn.noElement`), with Accessibility allowed
     /// (`verify`); another app's field typed in drops it (`watchFocus` can't tell one from it).
     /// The result is nil where the answer is not in yet, or a password field was told.
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
@@ -396,7 +397,7 @@ final class DraftKeeper {
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
                     // A field Accessibility never told (`element` nil) is back where it tells none again only in an app
-                    // that tells no field, or one built on Chromium or Electron that told no element at all then and now,
+                    // that tells no field, or an Electron app that told no element at all then and now,
                     // Accessibility allowed: elsewhere none told is any field (no Accessibility).
                     let silent = field.tellsNoField || app.chromium && self.noElement && !now.told
                     guard now.field == self.element, now.field != nil || silent && self.readers.trusted(),

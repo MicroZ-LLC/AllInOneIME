@@ -31,8 +31,8 @@ enum FocusedField {
         return focusedElement(of: AXUIElementCreateApplication(pid))
     }
 
-    /// `element(in:)` where `app` is built on Chromium or Electron with a tree to wake (`chromium`: the input
-    /// controller's `wakesTree`), whose tree Chromium builds only for an assistive app (Obsidian's focused element is nil
+    /// `element(in:)` where `app` is an Electron app with a tree to wake (`chromium`: the input controller's
+    /// `wakesTree`), whose tree Electron builds only for an assistive app (Obsidian's focused element is nil
     /// until then, its own and the system-wide one): the tree woken first (`wake`) and, while the app tells no element,
     /// asked again every 40 ms only until it has had `wakeTime` since it was woken. A tree woken before that tells none
     /// (no field focused) is asked once: no read waits on it again (an "@" parks the keys after it until it is read).
@@ -57,10 +57,10 @@ enum FocusedField {
     /// app's, woken again) and when its tree was woken, by the system's uptime (while being woken: when that started).
     private static let woken = OSAllocatedUnfairLock(initialState: [pid_t: (launched: Date?, at: TimeInterval)]())
 
-    /// Wakes the accessibility tree of `app`, built on Chromium or Electron: `AXManualAccessibility` set on its
-    /// application element, Electron's switch for an assistive app (what VoiceOver's `AXEnhancedUserInterface` does,
-    /// without resizing its windows). Once per process, left on for its life; a read while it is being woken waits for
-    /// it with no second set. Kept as woken once the set returned, unless no answer came in time (the app busy): the
+    /// Wakes the accessibility tree of `app`, an Electron app (never a Chromium browser's, a CEF app's or WeChat's:
+    /// `wakesTree`): `AXManualAccessibility` set on its application element, Electron's switch for an assistive app
+    /// (what VoiceOver's `AXEnhancedUserInterface` does, without resizing its windows). Once per process, left on for
+    /// its life; a read while it is being woken waits for it with no second set. Kept as woken once the set returned, unless no answer came in time (the app busy): the
     /// next read wakes it again. When it was woken (the system's uptime). Any thread but the main one (the app may take
     /// a while to answer).
     private static func wake(_ app: NSRunningApplication) -> TimeInterval {
@@ -74,7 +74,7 @@ enum FocusedField {
         let application = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(application, 0.25)
         let result = AXUIElementSetAttributeValue(application, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-        log.notice("a Chromium or Electron app's accessibility tree asked for (AXManualAccessibility: \(result.rawValue, privacy: .public))")
+        log.notice("an Electron app's accessibility tree asked for (AXManualAccessibility: \(result.rawValue, privacy: .public))")
         let done = ProcessInfo.processInfo.systemUptime
         woken.withLock { woken in woken[pid] = result == .cannotComplete ? nil : (launched, done) }
         return done
@@ -121,7 +121,7 @@ enum FocusedField {
 
     /// Which element it is, for telling a field again once it lost the focus (`DraftKeeper`): only a text field or area
     /// (a page whose app doesn't tell its fields has the whole page focused: no field is told from another there), and
-    /// whether it is a password field. In an app built on Chromium or Electron with a tree to wake (`app`, `chromium`),
+    /// whether it is a password field. In an Electron app with a tree to wake (`app`, `chromium`),
     /// the app's own focused element, its tree woken (`element(in:chromium:)`: Obsidian's never shows up as the
     /// system-wide one), else the system-wide one where it is that app's (`systemWideElement(of:)`); anywhere else the
     /// system-wide one. Its field is nil where it can't be told (`element`'s, its role not read, or its subrole as

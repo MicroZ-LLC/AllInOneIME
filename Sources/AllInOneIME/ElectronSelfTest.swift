@@ -817,11 +817,11 @@ extension SelfTest {
         section("Suggestions: the rows' keys in Slack's composer put rows in and reach nothing of Slack's (Chromium's keys)", needs: .composing)
         typealias Call = PageFieldClient.Call
         let saved = (services: controller.services.suggestions, plugins: controller.services.plugins, password: controller.passwordField,
-                     chromium: controller.chromiumApp)
+                     chromium: controller.chromiumApp, electron: controller.electronApp)
         let folder = snapshotDirectory.appendingPathComponent("suggestions-row-keys", isDirectory: true)
         defer {
             (controller.services.suggestions, controller.services.plugins) = (saved.services, saved.plugins)
-            (controller.passwordField, controller.chromiumApp) = (saved.password, saved.chromium)
+            (controller.passwordField, controller.chromiumApp, controller.electronApp) = (saved.password, saved.chromium, saved.electron)
             try? FileManager.default.removeItem(at: folder)
             controller.activateServer(client)
             controller.composer.setInputMode(settings.defaultInput)
@@ -830,8 +830,9 @@ extension SelfTest {
         guard let approval = useGitHubPlugin(controller, in: folder) else { return }
         controller.passwordField = { false }  // these fields are no password fields, whatever has the focus
         let slack = "com.tinyspeck.slackmacgap"
-        // Slack is an Electron app wherever the self-test runs, installed or not; the other fakes are no Chromium pages.
-        controller.chromiumApp = { $0 == slack }
+        // Slack is an Electron app wherever the self-test runs, installed or not (its keys marked, its tree woken as
+        // Slack's is); the other fakes are no Chromium pages.
+        (controller.chromiumApp, controller.electronApp) = ({ $0 == slack }, { $0 == slack })
         func insert(_ choice: SuggestionsInsert) {
             controller.services.suggestions.settings = { SuggestionsSettings(enabled: [approval], insert: choice) }
         }

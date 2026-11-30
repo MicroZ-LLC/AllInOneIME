@@ -188,9 +188,12 @@ final class AllInOneIMEInputController: IMKInputController {
     /// from its page with marked text (`marksRow`). Each app told once found, for every field (`chromiumApps`); the
     /// self-test's say for its fake fields.
     var chromiumApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isChromium($0) }
+    /// Whether an app (its bundle id) is an Electron app (`ChromiumApps.Known.isElectron`: Slack, Obsidian, VS Code), the
+    /// only kind whose accessibility tree is woken (`wakesTree`): never a Chromium browser, a CEF app or WeChat. Told by
+    /// the same `chromiumApps`; the self-test's say for its fake fields.
+    var electronApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isElectron($0) }
     static let chromiumApps = ChromiumApps.Known { id in
-        NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL
-            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+        NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
     }
     /// The field's frame the suggestion is cut at (`placeGhost`), asked once a suggestion (nil: not yet; .some(nil): not
     /// known); the self-test's own (`fieldFrame`: its harness field isn't the one focused), else Accessibility's.
