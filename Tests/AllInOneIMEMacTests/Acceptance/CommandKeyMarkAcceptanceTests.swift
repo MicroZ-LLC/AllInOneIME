@@ -352,6 +352,7 @@ enum CommandKeyMarkChild {
             _ = NSApplication.shared
             controller.selectionByAccessibility = false
             controller.chromiumApp = { $0 == slack || $0 == weChat }
+            controller.electronApp = { $0 == slack }  // Slack's tree woken as Slack's is, installed or not
             AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in nil }
         }
 

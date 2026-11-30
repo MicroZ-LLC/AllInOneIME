@@ -463,7 +463,7 @@ extension AllInOneIMEInputController {
     /// field; nil: it can't tell, which the session counts as unknown, never as none), asked off the main thread, once
     /// the key that asks it is answered (`SessionOutput.readPasswordField`: Accessibility may wait a quarter of a second
     /// for each of its two calls, more than a key may), and handed back for the focus it was asked in
-    /// (`SessionEvent.passwordField`). In an app built on Chromium or Electron with a tree to wake (`wakesTree`) its tree
+    /// (`SessionEvent.passwordField`). In an Electron app with a tree to wake (`wakesTree`) its tree
     /// is woken first and its focused element waited for (`FocusedField.element(in:chromium:)`): Obsidian's tells none
     /// until then, which would leave the field unknown and its selection never read. Never asked while secure input is
     /// on (the session doesn't ask then either): unknown.

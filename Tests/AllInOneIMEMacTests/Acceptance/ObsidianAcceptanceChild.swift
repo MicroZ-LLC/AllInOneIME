@@ -200,7 +200,8 @@ enum Obs {
     // MARK: The controller
 
     /// A controller of English only, the command trigger "~", the snippet `bold` (`**{selection}**`, as on screen),
-    /// nothing of the user's. `electron` told as built on Chromium or Electron; the Mac's Accessibility the stand-ins'
+    /// nothing of the user's. `electron` told as built on Chromium (`chromiumApp`) and on Electron (`electronApp`: its
+    /// tree is woken, as Obsidian's); the Mac's Accessibility the stand-ins'
     /// (`DraftKeeper`'s readers and `FocusedField` as shipped), except where `passwordField` is given: what the input
     /// method is told of a password field there (`focusedFieldReaders.isSecure`), for every app.
     static func make(passwordField: Bool?? = .none) {
@@ -244,6 +245,8 @@ enum Obs {
         (controller.canPasteInTerminal, controller.pasteInTerminal) = ({ false }, { _ in true })
         (controller.passPasteKey, controller.passCommandV, controller.setCapsLock) = ({}, {}, { _ in })
         controller.chromiumApp = { $0 == Obs.electron }
+        // Obsidian is an Electron app: the only kind whose tree is woken (FirstLetterWakeAcceptanceTests).
+        controller.electronApp = { $0 == Obs.electron }
         controller.applySettings()
     }
 
@@ -332,6 +335,9 @@ enum Obs {
             fail("unknown way kept:\(way)")
         }
         make()
+        // Chrome is a Chromium browser, not an Electron app: its keys are still marked (`chromiumApp`), its tree is
+        // never woken (`electronApp` no: FirstLetterWakeAcceptanceTests).
+        if way.hasPrefix("chrome-") { controller.electronApp = { _ in false } }
         field = ObsField(app: way == "native-none" ? native : electron)
         startDraft()
         switch way {
@@ -457,12 +463,79 @@ enum Obs {
         bold()
     }
 
+    // MARK: Whose tree is woken (`wake:apps`, FirstLetterWakeAcceptanceTests)
+
+    /// A bundle in `folder` with `frameworks` in its Contents/Frameworks.
+    static func bundle(_ name: String, _ frameworks: [String], in folder: URL) -> URL {
+        let app = folder.appendingPathComponent(name + ".app", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+            for framework in frameworks {
+                try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/Frameworks/" + framework),
+                                                        withIntermediateDirectories: true)
+            }
+        } catch {
+            fail("the bundle \(name) wasn't made: \(error)")
+        }
+        return app
+    }
+
+    /// Whether the controller wakes an app's accessibility tree (`wakesTree`, and so the kept draft's `fieldApp`): as
+    /// shipped (the Chromium browsers and WeChat, told by their bundle id), and as each app is told by the bundle found
+    /// for it (`ChromiumApps.Known.isElectron`); and whether the browsers' and WeChat's keys are still marked as a
+    /// Chromium app's (`chromiumApp`, as shipped).
+    static func wakes() {
+        make()
+        guard let shipped = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else { fail("no input controller") }
+        let weChat = "com.tencent.xinWeChat"
+        let browsers = ["com.google.Chrome", "com.google.Chrome.canary", "org.chromium.Chromium", "com.brave.Browser",
+                        "com.microsoft.edgemac", "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera",
+                        "com.google.Chrome.app.abcdefghijklmnop"]
+        say("browsers", browsers.count)
+        say("shippedElectronBrowsers", browsers.filter { shipped.electronApp($0) }.joined(separator: ","))
+        say("shippedWakesBrowsers", browsers.filter { shipped.wakesTree($0) }.joined(separator: ","))
+        say("shippedChromiumBrowsers", browsers.filter { shipped.chromiumApp($0) }.count)
+        say("shippedElectronWeChat", shipped.electronApp(weChat))
+        say("shippedWakesWeChat", shipped.wakesTree(weChat))
+        say("shippedChromiumWeChat", shipped.chromiumApp(weChat))
+        say("shippedWakesNone", shipped.wakesTree(nil) || shipped.wakesTree(""))
+        // By the bundle found for each app, every app told as a Chromium one for its keys: only `electronApp` tells
+        // whose tree is woken. The browsers and WeChat are found with an Electron bundle: never woken all the same.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("first-letter-wake-\(UUID().uuidString)",
+                                                                                   isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let electron = bundle("Electron", ["Electron Framework.framework", "Squirrel.framework", "Mantle.framework"], in: folder)
+        let bundles: [String: URL] = [
+            "com.example.electron": electron,
+            "com.example.chrome-like": bundle("Chrome", ["Google Chrome Framework.framework"], in: folder),
+            "com.example.cef": bundle("CEF", ["Chromium Embedded Framework.framework"], in: folder),
+            "com.example.native": bundle("Native", ["Sparkle.framework"], in: folder),
+            "com.google.Chrome": electron, "com.brave.Browser": electron, weChat: electron,
+        ]
+        let known = ChromiumApps.Known(now: { 100 }) { bundles[$0] }
+        controller.chromiumApp = { _ in true }
+        controller.electronApp = { known.isElectron($0) }
+        for id in bundles.keys.sorted() + ["com.example.gone"] {
+            say("wakes " + id, controller.wakesTree(id))
+            say("fieldAppWakes " + id, controller.fieldApp(id).chromium)
+        }
+        // An Electron app not told as a Chromium one: woken all the same (the wake is `electronApp`'s alone).
+        controller.chromiumApp = { _ in false }
+        say("wakesElectronNotChromium", controller.wakesTree("com.example.electron"))
+        // Every app told as Electron's: WeChat still never (it tells no field, woken or not).
+        controller.electronApp = { _ in true }
+        say("wakesWeChatToldElectron", controller.wakesTree(weChat))
+        say("fieldAppWakesWeChatToldElectron", controller.fieldApp(weChat).chromium)
+    }
+
     static func main() {
         let way = arguments.first ?? ""
         if way.hasPrefix("kept:") {
             kept(String(way.dropFirst("kept:".count)))
         } else if way.hasPrefix("sel:") {
             selection(String(way.dropFirst("sel:".count)))
+        } else if way == "wake:apps" {
+            wakes()
         } else {
             fail("unknown way \(way)")
         }

@@ -253,6 +253,8 @@ enum Reselect {
         controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 2_000_000) }
         // WeChat (#193, #197) and Slack are told as Chromium apps, whatever this Mac has installed.
         controller.chromiumApp = { $0 == Reselect.weChat || $0 == Reselect.slack }
+        // Slack is Electron's: its tree woken as Slack's is, installed or not.
+        controller.electronApp = { $0 == Reselect.slack }
         fieldFollowsKeys = accessibility
         controller.selectBackwards = { count in
             Reselect.backwards.append(count)

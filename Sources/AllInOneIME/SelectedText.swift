@@ -27,8 +27,8 @@ enum SelectedText {
         return range.location == NSNotFound || range.length == NSNotFound
     }
 
-    /// The focused element of the app typed in (`app`, a bundle id: `FocusedField.element(in:chromium:)`; one built on
-    /// Chromium or Electron with a tree to wake, `chromium`, its tree woken and, just woken, waited for: Obsidian tells
+    /// The focused element of the app typed in (`app`, a bundle id: `FocusedField.element(in:chromium:)`; an Electron
+    /// app with a tree to wake, `chromium`, its tree woken and, just woken, waited for: Obsidian tells
     /// none until then), else the system-wide one where it is that app's (`FocusedField.systemWideElement(of:)`: as the
     /// focus goes from one app to another it may be the app's before), if Accessibility may be used (a quarter of a
     /// second at most per call), unless it is a password field.
@@ -43,8 +43,8 @@ enum SelectedText {
 
     /// The selected text (`kAXSelectedTextAttribute`) of the focused element of `app` (`focusedElement(in:chromium:)`),
     /// no longer than `maxRead`; nil for nothing but blanks (`Composer.Selection.isNone`). Off the main thread: after
-    /// the "@" key (up to four calls of a quarter of a second each, and `FocusedField.wakeTime` at most for a tree of an
-    /// app built on Chromium or Electron just woken).
+    /// the "@" key (up to four calls of a quarter of a second each, and `FocusedField.wakeTime` at most for the tree of
+    /// an Electron app just woken).
     static func readWithAccessibility(in app: String?, chromium: Bool) -> String? {
         guard let element = focusedElement(in: app, chromium: chromium) else { return nil }
         // How long first: a huge selection isn't read at all.
@@ -74,8 +74,8 @@ enum SelectedText {
 
 extension AllInOneIMEInputController {
     /// The selection only Accessibility tells (`SessionOutput.readSelection`), read off the main thread once the "@" key is
-    /// answered (the app answers it on its own main thread, free once the key is), of the app `target` is a field of (one
-    /// built on Chromium or Electron with a tree to wake, `wakesTree`, woken: `SelectedText.readWithAccessibility`), and
+    /// answered (the app answers it on its own main thread, free once the key is), of the app `target` is a field of (an
+    /// Electron app with a tree to wake, `wakesTree`, woken: `SelectedText.readWithAccessibility`), and
     /// handed back to the session as read `id` (`SessionEvent.selection`): a key parked for it is done then, and one that
     /// settled it as none dropped it. Only how long it is is logged.
     @MainActor

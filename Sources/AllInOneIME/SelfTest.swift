@@ -2718,8 +2718,9 @@ enum SelfTest {
         controller.recordApp = { _ in }  // the user's recent apps (Settings → Apps) left alone
         controller.services.takeRenameNotice = { _ in nil }  // the user's own rename notice left for them (the @reply section has its own)
         controller.warmsUpVision = false  // the real clipboard's types left alone (the @reply section reads its own)
-        // The fake fields are no Chromium page, whatever apps this Mac has (the Chromium section says which of them is).
-        controller.chromiumApp = { _ in false }
+        // The fake fields are no Chromium page, and no Electron app's tree is woken for them, whatever apps this Mac has
+        // (the Chromium section says which of them is).
+        (controller.chromiumApp, controller.electronApp) = ({ _ in false }, { _ in false })
         giveUp = { for _ in 0..<4 where controller.composer.isComposing { _ = escape(controller, client) } }
         if clipboardOnly { return SelfTest.clipboardOnly(controller, client, snapshotDirectory: snapshotDirectory, userConfig: userConfig) }
         testTypingLag(controller, client)
