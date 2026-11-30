@@ -107,7 +107,7 @@ struct PlatformTermsTests {
     @Test func theMacsSymbols() {
         let mac = PlatformTerms.mac
         #expect([mac.copy, mac.paste, mac.again, mac.pick(2), mac.picks(1), mac.picks(3)] == ["⌘C", "⌃V", "⌘R", "⌥2", "⌥1", "⌥1–⌥3"])
-        #expect(mac.voiceKey == "⌥" && mac.actionTap == "⌥" && mac.shortcut(.option, "Space") == "⌥Space")
+        #expect(mac.voiceKey == "⌘" && mac.actionTap == "⌥" && mac.shortcut(.option, "Space") == "⌥Space")
         #expect([mac.enter, mac.shiftEnter, mac.backspace] == ["⏎", "⇧⏎", "⌫"])
         #expect(mac.isApp("/Applications/Calculator.app") && !mac.isApp("/Users/a/Calculator.app.zip") && !mac.isApp("C:/x/Word.lnk"))
     }
@@ -189,7 +189,7 @@ struct PlatformTermsTests {
         #expect(en.name(.enter, terms: .windows) == "Enter" && en.name(.enter, terms: .mac) == "⏎")
         #expect(en.name(.space, terms: .windows) == "Space")
         let mac = Composer.Messages.make(language: "en", terms: .mac), windows = Composer.Messages.make(language: "en", terms: .windows)
-        #expect(mac.holdToTalk == "Hold right ⌥ to talk" && windows.holdToTalk == "Hold right Ctrl to talk")
+        #expect(mac.holdToTalk == "Hold right ⌘ to talk" && windows.holdToTalk == "Hold right Ctrl to talk")
         #expect(mac.openedTerminal == "Opened Claude Code in Terminal" && windows.openedTerminal == "Opened Claude Code in a terminal")
         #expect(windows.ranInTerminal == "Running in a terminal" && windows.openedAgent == "Opened {agent} in a terminal")
         #expect(mac.reply.reading == "Reading the screenshot on this Mac (slower the first time)…")

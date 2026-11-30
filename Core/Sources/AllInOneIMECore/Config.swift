@@ -70,7 +70,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var defaultInput: Language
     /// `@improve` also translates, as `@translate @improve` (one request with both).
     public var improveTranslates: Bool
-    /// Hold the right Option key to dictate (on-device speech recognition): the text is inserted, or
+    /// Hold the right Command key (Windows: the right Ctrl) to dictate (on-device speech recognition): the text is inserted, or
     /// added to the @ command being written.
     public var voiceInput: Bool
     /// The user's own jargon list for the jargon (黑话) style (see `JargonLibrary`); nil = the default file.

@@ -1049,9 +1049,9 @@ public final class InputSession {
         let settings = services.loadSettings(), switchKey = settings.switchKey
         (composer.shiftTapSwitches, composer.shapeCode) = (switchKey == .shift, clipboard.shown ? nil : settings.typedShapeCode)
         suggestionsModifiers(change)  // a long press of Shift turns Translate as You Type on or off
-        // The key was held up to the event; the pointer is asked later, so look back that much further.
-        let (late, pointerUsedWithin) = (change.late, services.pointerUsedWithin)
-        composer.pointerUsedWithin = { pointerUsedWithin($0 + late) }
+        // The key was held up to the event; the pointer and the keys are asked later, so look back that much further.
+        let (late, pointerUsed, keyPressed) = (change.late, services.pointerUsedWithin, services.keyPressedWithin)
+        (composer.pointerUsedWithin, composer.keyPressedWithin) = ({ pointerUsed($0 + late) }, { keyPressed($0 + late) })
         keyContext = context
         // fn is the long press's (fn and Shift is none) and the Option's tap's (fn and Option is none: the composer's); a
         // tap of Shift with fn held switches as it always did.
@@ -1395,7 +1395,7 @@ public final class InputSession {
             noticeExpired()
         case let .voiceHold(token):
             guard token == voiceArmToken else { return }
-            perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld()))
+            perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime()))
         case let .autocomplete(token):
             autocompletePaused(token)
         case let .suggestions(timer):

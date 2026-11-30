@@ -105,11 +105,12 @@ extension InputSession {
     }
 
     /// Whether `change` is a modifier let go that does nothing on its own: none of those a tap or a hold of which acts
-    /// as it is let go (Shift's tap, the action key's, the voice key's), and no key going down (Caps Lock, fn).
+    /// as it is let go (Shift's tap, the action key's, the voice key's while armed or dictating), and no key going down
+    /// (Caps Lock, fn). The voice key's kind is the shortcuts' too (⌘ on the Mac): its release after ⌘Tab back is idle.
     private func releasesIdly(_ change: ModifierChange) -> Bool {
         guard case let .modifier(kind, _) = change.key, !change.modifiers.contains(Modifiers.kind(kind)) else { return false }
-        let roles = composer.modifierRoles
-        return kind != .shift && kind != roles.actionTap && kind != roles.voiceHold.kind
+        let roles = composer.modifierRoles, voiceActs = composer.voiceArmed || composer.voice != .off
+        return kind != .shift && kind != roles.actionTap && !(kind == roles.voiceHold.kind && voiceActs)
     }
 
     /// `SessionEvent.focus`: a draft kept for another field goes, and so does one where secure input is on or the field

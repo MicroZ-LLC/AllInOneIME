@@ -2,7 +2,7 @@
 /// switch here, on every platform (the session, the settings document Windows' Settings app draws, the Assistant, the
 /// Mac's windows, doctor and self-test), so turning the switch on brings the part back whole.
 public enum Features {
-    /// Voice input (hold the right ⌥ to dictate), back on trial. With this off, holding the key starts nothing
+    /// Voice input (hold the right ⌘ on the Mac to dictate), back on trial. With this off, holding the key starts nothing
     /// (`Composer.voiceEnabled` is false whatever the `voiceInput` setting says); no settings page, setting, hint,
     /// doctor check or Assistant text tells of it; the microphone and speech recognition are never asked for. The
     /// user's `voiceInput` setting is kept as it is (and synced) either way.

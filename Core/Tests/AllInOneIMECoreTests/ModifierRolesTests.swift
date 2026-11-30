@@ -161,9 +161,11 @@ extension ComposerTests {
     @Test func theMacsRolesAreTheMacsKeys() {
         let mac = ModifierRoles.mac
         #expect(mac.primary == .command && mac.word == .option && mac.lineEdge == .command && mac.pasteAnywhere == .control)
-        #expect(mac.voiceHold.key == MacKeyCodes.key(VirtualKey.rightOption) && mac.actionTap == .option)
+        #expect(mac.voiceHold.key == MacKeyCodes.key(VirtualKey.rightCommand) && mac.actionTap == .option)
+        #expect(mac.shapeCodeTap.key == MacKeyCodes.key(VirtualKey.rightOption))
         let windows = ModifierRoles.windows
         #expect(windows.voiceHold.key == WindowsKeyCodes.key(virtualKey: 0xA3, usage: 0xE4))  // VK_RCONTROL
+        #expect(windows.shapeCodeTap == windows.voiceHold)
         #expect(windows.lineEdge == nil && windows.pasteAnywhere == nil)
         // A Composer starts with the Mac's.
         #expect(Composer(engine: FakeEngine(), actionKey: .enter).modifierRoles == mac)

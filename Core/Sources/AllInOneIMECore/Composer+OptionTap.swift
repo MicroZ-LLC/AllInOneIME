@@ -99,11 +99,11 @@ extension Composer {
         return held <= Self.optionTapWindow ? max(held, 0) : nil
     }
 
-    /// Whether a tap of `key` now would type "`" (`shapeCodeTap`): the right Option (the one held to dictate,
-    /// `ModifierRoles.voiceHold`) while pinyin is typed with shape codes on (`shapeCode`; never in Zhuyin or Wubi, which
+    /// Whether a tap of `key` now would type "`" (`shapeCodeTap`): the right Option (`ModifierRoles.shapeCodeTap`)
+    /// while pinyin is typed with shape codes on (`shapeCode`; never in Zhuyin or Wubi, which
     /// have none: `PinyinScheme.isPinyin`), with another action key than `optionTap`.
     private func mayTypeShapeCode(_ key: Key) -> Bool {
-        actionKey != .optionTap && key == modifierRoles.voiceHold.key && shapeCode != nil && pinyinScheme.isPinyin
+        actionKey != .optionTap && key == modifierRoles.shapeCodeTap.key && shapeCode != nil && pinyinScheme.isPinyin
             && inputLanguage == .chinese && engineState.isComposing && voice == .off
     }
 

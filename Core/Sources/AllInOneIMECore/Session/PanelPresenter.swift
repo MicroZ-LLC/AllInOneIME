@@ -355,10 +355,11 @@ public struct PanelPresenter {
             let heard = composer.voice.text
             if case .listening = composer.voice {
                 model.status = .hint("🎙 " + (heard.isEmpty ? t.tr("正在听…", "Listening…") : heard))
-                // The action key while the right voice key (⌥) is still held (⌥Return, or Space = ⌥Space): stop and run it.
-                let key = composer.actionKey, voice = terms.voiceKey
-                let runs = composer.draftCommand != nil
-                model.footer = runs && (key == .optionSpace || key == .enter)
+                // The action key while the right voice key is still held (⌘Return; Space only where the voice key is
+                // the action tap's kind, ⌥Space: ⌘Space is the system's): stop and run it.
+                let key = composer.actionKey, voice = terms.voiceKey, roles = composer.modifierRoles
+                let runs = composer.draftCommand != nil, spaceRuns = roles.voiceHold.kind == roles.actionTap
+                model.footer = runs && (key == .optionSpace && spaceRuns || key == .enter)
                     ? (key == .enter ? t.tr("松开右 \(voice) 结束 · \(enter) 直接执行 · Esc 取消", "Release right \(voice) to stop · \(enter) run now · Esc cancel")
                                      : t.tr("松开右 \(voice) 结束 · 空格 直接执行 · Esc 取消",
                                             "Release right \(voice) to stop · Space run now · Esc cancel"))
