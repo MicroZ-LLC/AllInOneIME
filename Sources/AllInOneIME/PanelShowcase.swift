@@ -422,6 +422,7 @@ enum SettingsPageImages {
         }
         if lists.contains("plugins=many") {
             PluginSamples.shown = PluginSamples.plugins
+            model.config.pluginPreferences = [:]  // the samples' rows show no value of the user's
             model.refreshPlugins()
         }
         if lists.contains("expand=1") { model.expandedLists = Set(CollapsedRows.Kind.allCases) }

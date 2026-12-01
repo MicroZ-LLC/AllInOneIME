@@ -42,7 +42,7 @@ extension SettingsView {
         }
     }
 
-    /// A section of Common: the magic key, what to change said in a sentence, the input languages and how they're typed,
+    /// A section of Common: what to change said in a sentence, the magic key, the input languages and how they're typed,
     /// then the commands and the features most people use.
     @ViewBuilder private func commonSection(_ section: CommonSection) -> some View {
         switch section {
