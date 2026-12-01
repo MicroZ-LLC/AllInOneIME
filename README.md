@@ -731,10 +731,10 @@ something, never naming them.
 
 Settings has six pages in the sidebar, in this order, and opens on Common:
 
-- **Common**: the settings most people need. First, above everything else, the magic key: a card with the key drawn
-  large, what it does and an example (`@translate`), and **Change ▾** at the right (a click on the card opens the
-  symbols to pick from). Then a field to say what to change ("translate into English and Japanese, candidates in a
-  column"; ⏎ asks the AI, as the search's **Change: …** does). **Typing**: the input languages
+- **Common**: the settings most people need. First, a field to say what to change ("translate into English and
+  Japanese, candidates in a column"; ⏎ asks the AI, as the search's **Change: …** does). Then the magic key: a card
+  with the key drawn large, what it does and an example (`@translate`), and **Change ▾** at the right (a click on the
+  card opens the symbols to pick from). **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin or Wubi 86; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
   an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. **Commands and

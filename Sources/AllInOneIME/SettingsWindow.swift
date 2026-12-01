@@ -643,19 +643,20 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var plugins: [InstalledPlugin] = []
     @Published private(set) var skippedPlugins: [PluginStore.Skipped] = []
     @Published private(set) var pluginError: String?
-    /// The plugins folder the window lists (`PluginStore.directory`; the self-test's own while it runs).
+    /// The plugins folder the window lists (`PluginStore.directory`; the self-test's own while it runs; none while
+    /// `PluginSamples.shown`).
     var pluginsFolder = PluginStore.directory
 
     func refreshPlugins() {
-        let (plugins, skipped) = PluginStore.load(from: pluginsFolder)
+        let (plugins, skipped) = PluginStore.load(from: pluginsFolder, or: PluginSamples.shown)
         take(plugins: plugins, skipped: skipped)
     }
 
     /// `refreshPlugins`, the folder read off the main thread (the window shown); `then` once they're in.
     func refreshPluginsInBackground(then: @escaping @MainActor () -> Void = {}) {
-        let folder = pluginsFolder
+        let (folder, shown) = (pluginsFolder, PluginSamples.shown)
         Task { [weak self] in
-            let (plugins, skipped) = await Task.detached(priority: .userInitiated) { PluginStore.load(from: folder) }.value
+            let (plugins, skipped) = await Task.detached(priority: .userInitiated) { PluginStore.load(from: folder, or: shown) }.value
             guard let self else { return }
             self.take(plugins: plugins, skipped: skipped)
             then()
