@@ -144,7 +144,7 @@ struct MagicKeyRowMacAcceptanceTests {
         var config = try JSONDecoder().decode(Config.self, from: Data(#"{"commandTrigger": "|"}"#.utf8))
         #expect(config.commandTrigger == "|", "| is read as \(config.commandTrigger)")
 
-        // What the card saves: a symbol `finish` gives back, nothing else.
+        // What the card saves: only a key `choose` accepts (`finish` just closes the row).
         var saved: [String] = []
         var picker = MagicKeyPicker()
         picker.toggle()
@@ -167,8 +167,6 @@ struct MagicKeyRowMacAcceptanceTests {
         #expect(picker.isOpen && picker.choosing == nil)
         saved += picker.finish().map { [$0] } ?? []
         #expect(saved.isEmpty, "the row gave \(saved) to save")
-        for symbol in saved { config.commandTrigger = symbol }
-        #expect(config.commandTrigger == "|", "the magic key is now \(config.commandTrigger)")
     }
 
     /// "The big key shows it": | is printed as on its key (| over \), VoiceOver names it ("vertical bar", "竖线") without

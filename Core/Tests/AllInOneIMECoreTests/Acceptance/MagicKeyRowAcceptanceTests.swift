@@ -11,9 +11,9 @@ import Testing
 //      iCloud as |; never reset to @ nor rewritten. It isn't one of the ten, but it is still a valid magic key.
 //   5. ! $ ^ (new in 0.7.7) are taken everywhere the older symbols (~ @ # % & * +) are: the config file, the check
 //      (`Config.validCommandTrigger`, `commandTriggerProblem`), Settings' field (`SettingsService`), sync through
-//      iCloud (`ICloudSync.problem`, `applying`, `values`) and the request field ("Say what to change": the model's answer
-//      read by `AIConfig.parse`, checked by `AIConfig.preview`, applied by `AIConfig.apply`, with the on-device model a
-//      stub). Typed at a sentence's start, each opens the command list. Everything else is refused, with a message that
+//      iCloud (`ICloudSync.problem`, `applying`, `values`) and the request field ("Say what to change"), which doesn't
+//      change the magic key at all today (`commandTrigger` isn't in `AIConfig`'s allow-list): new symbols and older ones
+//      get the same refusal there, pinned by the test (the on-device model a stub). Typed at a sentence's start, each opens the command list. Everything else is refused, with a message that
 //      lists the ten symbols that work: ( ) _ and the other symbols typing needs, letters, digits, a space, nothing, two
 //      characters, another script's.
 // Not seen here: the Settings window as drawn (the row of keys, its legends, the dimmed keys, VoiceOver's names), which
@@ -181,6 +181,8 @@ struct MagicKeyRowAcceptanceTests {
             outcomes[symbol] = Self.requestOutcome(answer.text, symbol: symbol, config: config)
         }
         let reference = try #require(outcomes["%"])
+        // The request field doesn't change the magic key (it is changed in Settings): every symbol is refused alike.
+        #expect(reference == "no preview: notAllowed", "the request field now answers \(reference) for %")
         for symbol in Self.added {
             #expect(outcomes[symbol] == reference, "\(symbol): \(outcomes[symbol] ?? "-"); % (older): \(reference)")
         }
