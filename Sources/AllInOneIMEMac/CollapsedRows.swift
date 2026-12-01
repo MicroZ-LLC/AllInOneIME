@@ -3,17 +3,19 @@ import Foundation
 
 /// A long list in Settings, collapsed (owner, 0.7.7: "MCP should be a list that can be collapsed. Commands too, if there
 /// are many."), one behaviour for every such list: Settings → AI's MCP servers, Settings → Commands' Your Commands,
-/// Script Extensions and Plugins. Up to `threshold` rows show all of them, with no toggle. A longer list starts collapsed
-/// each time its page is built (`SettingsModel.expandedLists`, never saved): the rows `pinned` (the MCP servers checked)
-/// or else the first `threshold`, with those in `always` (a command awaiting confirmation), then the toggle row "Show all
-/// N … ▸" (the input method's `CollapsibleRowsToggle`); expanded, every row, then "Show less ▴". Pure logic, here in the
-/// Mac's library so that its tests reach it; the view stays with the settings window.
+/// Script Extensions and Plugins. Up to `threshold` rows (3, owner, 2026-11-30) show all of them, with no toggle. A
+/// longer list (4 or more) starts collapsed each time its page is built (`SettingsModel.expandedLists`, never saved): the
+/// rows `pinned` (the MCP servers checked) or else the first `threshold`, with those in `always` (a command awaiting
+/// confirmation), then the toggle row "Show all N … ▸" (the input method's `CollapsibleRowsToggle`); expanded, every row,
+/// then "Show less ▴". Pure logic, here in the Mac's library so that its tests reach it; the view stays with the settings
+/// window.
 public struct CollapsedRows: Equatable, Sendable {
     /// Which list: what its toggle row calls its rows.
     public enum Kind: CaseIterable, Sendable { case servers, commands, extensions, plugins }
 
-    /// The most rows a list shows whole, with no toggle.
-    public static let threshold = 5
+    /// The most rows a list shows whole, with no toggle, and the rows a longer one shows collapsed (unless `pinned`): 3
+    /// for every list (owner, 2026-11-30).
+    public static let threshold = 3
 
     public let total: Int
     /// The rows shown collapsed (indexes into 0..<total; others ignored); nil: the first `threshold`.

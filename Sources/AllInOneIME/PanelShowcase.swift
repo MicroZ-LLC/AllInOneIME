@@ -212,7 +212,9 @@ enum PanelShowcase {
 /// command editor (`renderCommandEditor`). The long lists (`CollapsedRows`; `lists`, the command line's words):
 /// `mcp=many` Settings → AI with Claude Code chosen and twelve sample MCP servers, three checked (`MCPServerLister.crowded`);
 /// `commands=many` Your Commands with nine sample commands of five kinds (`CommandEditor.examples`), not the user's;
-/// `expand=1` these lists shown whole (Show less ▴), else collapsed as a page starts (Show all N ▸).
+/// `plugins=many` Plugins with eight made-up plugins, two with preferences (`PluginSamples`), in memory: the user's plugins
+/// folder is neither read nor written; `expand=1` these lists shown whole (Show less ▴), else collapsed as a page starts
+/// (Show all N ▸): 3 rows, then the toggle.
 @MainActor
 enum SettingsPageImages {
     /// The command's `options` (what follows `--settings-image`): `zh` and `dark`, and
@@ -223,7 +225,10 @@ enum SettingsPageImages {
     /// - `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
     ///   `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed;
     /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`);
-    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be).
+    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be);
+    /// - `magickey=…`: Common's magic key card open (`open`), with the keyboard focus on | as when picking a key with ← →
+    ///   (`picking`), a key turning into the magic key (`effect:0.5`), another key in use (`key:#`), any of them
+    ///   comma-separated (`MagicKeyCard.showForImages`); else closed, as a page starts.
     static func run(output: URL, options: [String]) -> Never {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
@@ -407,7 +412,7 @@ enum SettingsPageImages {
         model.config.agentCommand = CustomCommand.arguments(fromCommandLine: command) ?? []
     }
 
-    /// The long lists' samples, never the user's (`mcp=many`, `commands=many`, `expand=1`: `run`'s doc).
+    /// The long lists' samples, never the user's (`mcp=many`, `commands=many`, `plugins=many`, `expand=1`: `run`'s doc).
     private static func useLongLists(_ lists: [String], in model: SettingsModel) {
         if lists.contains("mcp=many") {
             model.config.ai = .cli(.claude)
@@ -418,7 +423,15 @@ enum SettingsPageImages {
             model.config.customCommands = CommandEditor.examples.filter { $0.type != .suggestions }
             (model.config.refusedCustomCommands, model.config.unconfirmedCommands) = ([], [])
         }
+        if lists.contains("plugins=many") {
+            PluginSamples.shown = PluginSamples.plugins
+            model.config.pluginPreferences = [:]  // the samples' rows show no value of the user's
+            model.refreshPlugins()
+        }
         if lists.contains("expand=1") { model.expandedLists = Set(CollapsedRows.Kind.allCases) }
+        if let magicKey = lists.first(where: { $0.hasPrefix("magickey=") }) {
+            MagicKeyCard.showForImages(String(magicKey.dropFirst("magickey=".count)), in: model)
+        }
     }
 
     /// Settings → Commands → a command's Edit: a program with its icon and color chosen and a Test run done

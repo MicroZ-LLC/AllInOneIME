@@ -53,7 +53,7 @@ and the list says what can be done with it, the likeliest first ([One @](#one--s
 (pinyin, built on Rime and rime-ice), French, Korean (Hangul) and Hindi (Devanagari from Latin letters), and runs
 your own scripts as commands.
 
-The magic key, the symbol commands start with, is `@` by default. In Settings → Common → Magic key, pick another symbol from the menu: `#`, `%`, `&`, `*`, `+`, `|` or `~`; commands then start with it (for example, `~translate`), and `@` types normally. Letters, digits, spaces and the symbols typing needs (pinyin's keys such as `'` `-` `=` `[` `]` `` ` ``, and the ones pinyin types as Chinese punctuation, such as `,` `.` `?` `\`) can't be the magic key, so the menu doesn't offer them. You can also set it in the config file, where it's called the command trigger: `"commandTrigger": "~"`.
+The magic key, the symbol commands start with, is `@` by default. In Settings → Common → Magic key, click the big key (or **Change**) and pick another symbol from the row of keys: `#`, `%`, `&`, `*`, `+`, `|` or `~`; commands then start with it (for example, `~translate`), and `@` types normally. Letters, digits, spaces and the symbols typing needs (pinyin's keys such as `'` `-` `=` `[` `]` `` ` ``, and the ones pinyin types as Chinese punctuation, such as `,` `.` `?` `\`) can't be the magic key, so the row doesn't offer them. You can also set it in the config file, where it's called the command trigger: `"commandTrigger": "~"`.
 
 ![@improve and a rough sentence, then ⏎: polished versions, plus rewrites](docs/en/improve.png)
 
@@ -731,10 +731,10 @@ something, never naming them.
 
 Settings has six pages in the sidebar, in this order, and opens on Common:
 
-- **Common**: the settings most people need. First, above everything else, the magic key: a card with the key drawn
-  large, what it does and an example (`@translate`), and **Change ▾** at the right (a click on the card opens the
-  symbols to pick from). Then a field to say what to change ("translate into English and Japanese, candidates in a
-  column"; ⏎ asks the AI, as the search's **Change: …** does). **Typing**: the input languages
+- **Common**: the settings most people need. First, a field to say what to change ("translate into English and
+  Japanese, candidates in a column"; ⏎ asks the AI, as the search's **Change: …** does). Then the magic key: a card
+  with the key drawn large, what it does and an example (`@translate`), and **Change** next to the title (a click on the
+  key opens a row of keys to pick from; Esc closes it). **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin or Wubi 86; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
   an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. **Commands and

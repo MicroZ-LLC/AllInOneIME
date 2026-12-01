@@ -3,25 +3,27 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// The magic key first on Common (owner, 2026-11-29). The acceptance tests, written from the owner's words and the
-// integrator's contract by an author other than the implementation's (whose changes don't edit them).
+// Common's order (owner, 2026-11-29/30). The acceptance tests, written from the owner's words and the integrator's
+// contract by an author other than the implementation's (whose changes don't edit them).
 //
-// "In Settings, the Common page's FIRST section is the Magic key (the command trigger, `~` or `@` etc.), above everything
-// else, now and in every later version. A later reorganisation must fail a test."
+// The owner fixed the Common page's order on 2026-11-29/30, for this and every later version: its FIRST section is the
+// request field ("Say what to change"), its SECOND the Magic key (the command trigger, `~` or `@` etc.), then Typing,
+// Commands and features, Clipboard history and Autocomplete. "A later reorganisation must fail a test."
 //
-// The contract: `enum CommonSection: CaseIterable { case magicKey, request, input, commands, clipboard, autocomplete }`
-// and `SettingsPage.commonSections: [CommonSection]`, the order the Common page draws its sections; the view draws
-// Common by iterating that list. `SettingsSpot.magicKey` was there before (the settings search finds it).
+// The contract: `enum CommonSection: CaseIterable { case request, magicKey, input, commands, clipboard, autocomplete }`
+// (in any order) and `SettingsPage.commonSections: [CommonSection]`, the order the Common page draws its sections; the
+// view draws Common by iterating that list. `SettingsSpot.magicKey` was there before (the settings search finds it).
 //
 // Seen here:
-//   1. `commonSections` starts with the magic key, and lists every `CommonSection` exactly once; the Common page is drawn
-//      from that list (a `ForEach` over it in the input method's sources), so a page that draws its sections in another
-//      order fails too.
+//   1. `commonSections` is `request` first and `magicKey` second, then `input`, `commands`, `clipboard` and
+//      `autocomplete`, and lists every `CommonSection` exactly once; the Common page is drawn from that list (a
+//      `ForEach` over it in the input method's sources), so a page that draws its sections in another order fails too.
 //   2. The settings search, as the sidebar searches, finds the magic key's row first for "magic key" (the English
 //      interface) and "魔法键" (the Chinese one), with `@` or `~` as the trigger, and that row is on the Common page.
 //   3. The config key is unchanged: `commandTrigger`, every symbol it can be (`Config.commandTriggers`) written and read
 //      back, a file that names it read as it says.
-// Not seen here: the window as drawn (where the section's title and picker sit on screen), and what each section holds.
+// Not seen here: the window as drawn (where the sections' titles, the field and the picker sit on screen), and what
+// each section holds.
 //
 // As Settings120MacTests does it, the input method's sources (an executable target, which can't be imported) are
 // compiled into a child process with main.swift's dispatch replaced: the child prints the sections' order, the
@@ -29,15 +31,18 @@ import Testing
 // Until the contract's `CommonSection` and `commonSections` are there, that compile fails, and so do tests 1 and 2.
 
 @Suite(.serialized)
-struct MagicKeyFirstAcceptanceTests {
-    /// "the Common page's FIRST section is the Magic key … above everything else": the first of `commonSections`, and
-    /// every section of the page there exactly once (none left out, none drawn twice).
-    @Test func testMagicKeyIsCommonsFirstSection() throws {
-        let report = try MagicKeyFirstChild.report.get()
+struct CommonOrderAcceptanceTests {
+    /// "section 0 is the request field, section 1 the Magic key": the first two of `commonSections`, and every section
+    /// of the page there exactly once (none left out, none drawn twice).
+    @Test func theRequestFieldIsFirstAndTheMagicKeySecond() throws {
+        let report = try CommonOrderChild.report.get()
         let sections = try #require(report["SECTIONS"], "the child didn't list Common's sections").split(separator: ",").map(String.init)
         let cases = try #require(report["CASES"], "the child didn't list CommonSection's cases").split(separator: ",").map(String.init)
-        #expect(sections.first == "magicKey", "Common's first section is \(sections.first ?? "none"), not the magic key: \(sections)")
+        #expect(cases.contains("request"), "CommonSection has no request: \(cases)")
         #expect(cases.contains("magicKey"), "CommonSection has no magicKey: \(cases)")
+        try #require(sections.count >= 2, "commonSections has fewer than two sections: \(sections)")
+        #expect(sections[0] == "request", "Common's first section is \(sections[0]), not the request field: \(sections)")
+        #expect(sections[1] == "magicKey", "Common's second section is \(sections[1]), not the magic key: \(sections)")
         for section in cases {
             let times = sections.filter { $0 == section }.count
             #expect(times == 1, "\(section) is in commonSections \(times) times: \(sections)")
@@ -45,10 +50,18 @@ struct MagicKeyFirstAcceptanceTests {
         #expect(sections.count == cases.count, "commonSections \(sections) isn't CommonSection's cases \(cases), each once")
     }
 
+    /// "then input, commands, clipboard, autocomplete": the whole order, fixed for every later version, so a section
+    /// moved, added or taken out fails here.
+    @Test func theRestFollowInTheirOrder() throws {
+        let report = try CommonOrderChild.report.get()
+        let sections = try #require(report["SECTIONS"], "the child didn't list Common's sections").split(separator: ",").map(String.init)
+        #expect(sections == CommonOrderChild.order, "Common's sections are \(sections), not \(CommonOrderChild.order)")
+    }
+
     /// "The view draws Common by iterating this list": the input method's sources draw the Common page with a `ForEach`
     /// over `commonSections`, so the order the list says is the order on screen.
     @Test func theCommonPageIsDrawnFromThatList() throws {
-        let sources = MagicKeyFirstChild.repository.appendingPathComponent("Sources/AllInOneIME")
+        let sources = CommonOrderChild.repository.appendingPathComponent("Sources/AllInOneIME")
         let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" }
         let code = try files.map { Self.withoutLineComments(try String(contentsOf: $0, encoding: .utf8)) }.joined(separator: "\n")
@@ -60,9 +73,9 @@ struct MagicKeyFirstAcceptanceTests {
     /// row's title as the interface says it), the trigger `@` or `~`; the row is the first found (its title has the
     /// words), and it lives on the Common page.
     @Test func theSearchFindsTheMagicKeyOnCommon() throws {
-        let report = try MagicKeyFirstChild.report.get()
-        for (interface, query) in MagicKeyFirstChild.searches {
-            for trigger in MagicKeyFirstChild.triggers {
+        let report = try CommonOrderChild.report.get()
+        for (interface, query) in CommonOrderChild.searches {
+            for trigger in CommonOrderChild.triggers {
                 let key = ["FOUND", interface, trigger, query].joined(separator: "\t")
                 let found = try #require(report[key], "\(query) (\(interface), trigger \(trigger)) not searched")
                     .split(separator: ",").map(String.init)
@@ -79,7 +92,7 @@ struct MagicKeyFirstAcceptanceTests {
     /// (as an earlier version wrote it) reads as `~`.
     @Test func theCommandTriggerKeyRoundTrips() throws {
         #expect(Config.commandTriggers.contains("~") && Config.commandTriggers.contains("@"), "\(Config.commandTriggers)")
-        let folder = TestScratch.temporary("magic-key-first-\(UUID().uuidString)", isDirectory: true)
+        let folder = TestScratch.temporary("common-order-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         for trigger in Config.commandTriggers {
@@ -122,9 +135,11 @@ struct MagicKeyFirstAcceptanceTests {
     }
 }
 
-private enum MagicKeyFirstChild {
+private enum CommonOrderChild {
     struct Failure: Error, CustomStringConvertible { let description: String }
 
+    /// Common's sections, top to bottom, as the owner fixed them (by case name).
+    static let order = ["request", "magicKey", "input", "commands", "clipboard", "autocomplete"]
     /// What is searched, with the interface in that language: the row's title as each says it.
     static let searches: [(interface: String, query: String)] = [("en", "magic key"), ("zh", "魔法键")]
     /// The command triggers searched with ("`~` or `@` etc.").
@@ -137,7 +152,7 @@ private enum MagicKeyFirstChild {
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("magic-key-first-\(UUID().uuidString)", isDirectory: true)
+        let scratch = fm.temporaryDirectory.appendingPathComponent("common-order-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: scratch) }
         // The child's home: never the user's config.
@@ -184,7 +199,7 @@ private enum MagicKeyFirstChild {
         try (String(main[..<cut.upperBound]) + harness).write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
-        let executable = scratch.appendingPathComponent("magic-key-first")
+        let executable = scratch.appendingPathComponent("common-order")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else {
@@ -200,7 +215,7 @@ private enum MagicKeyFirstChild {
     /// argument (interface, trigger and query, tab-separated) FOUND: the rows the sidebar's search lists, in order.
     static let harness = #"""
 
-// MARK: - MagicKeyFirstAcceptanceTests' child (in place of main.swift's dispatch)
+// MARK: - CommonOrderAcceptanceTests' child (in place of main.swift's dispatch)
 
 MainActor.assumeIsolated {
     // Never the user's config: the test's home.
