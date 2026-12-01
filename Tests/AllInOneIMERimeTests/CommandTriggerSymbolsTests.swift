@@ -4,8 +4,9 @@ import Testing
 @testable import AllInOneIMERime
 
 /// The symbols the command trigger can't be (`Config.typingSymbols`), checked against rime-ice as it is deployed: every
-/// symbol it doesn't type as itself, and every one its pinyin uses as a key, is refused; every one left types as itself.
-/// A rime-ice update that changes what a symbol does fails here.
+/// symbol it doesn't type as itself, and every one its pinyin uses as a key, is refused, but the punctuation the magic key
+/// may be all the same (`Config.punctuationTriggers`: ! $ ^); every one left types as itself. A rime-ice update that
+/// changes what a symbol does fails here.
 extension RimeEngineTests {
     static let symbols = (33...126).compactMap(UnicodeScalar.init).map(Character.init).filter { !$0.isLetter && !$0.isNumber }
 
@@ -22,13 +23,17 @@ extension RimeEngineTests {
             let composing = session.snapshot().isComposing
             if !composing, !handled || committed == String(symbol) {
                 typesAsItself.append(symbol)
+            } else if Config.punctuationTriggers.contains(symbol) {
+                // Chinese punctuation (！ ¥ ……) the magic key may be all the same: taken where nothing is composed.
+                #expect(Config.commandTriggerProblem(String(symbol)) == nil, "\(symbol)")
             } else {
                 #expect(Config.commandTriggerProblem(String(symbol)) == .typingSymbol(String(symbol)),
                         "\(symbol) types \(committed.map { "\"\($0)\"" } ?? "nothing"), composing: \(composing)")
             }
         }
-        // What is left, less pinyin's keys (below) and /, is what the trigger can be.
-        #expect(Set(Config.commandTriggers).isSubset(of: Set(typesAsItself.map(String.init))), "\(typesAsItself)")
+        // What is left, less pinyin's keys (below) and /, is what the trigger can be, with ! $ ^.
+        let left = Set(typesAsItself.map(String.init)).union(Config.punctuationTriggers.map(String.init))
+        #expect(Set(Config.commandTriggers).isSubset(of: left), "\(typesAsItself)")
     }
 
     /// The keys rime-ice's deployed schema gives pinyin a meaning while composing: the spelling's letters and separator, the

@@ -15,16 +15,23 @@ extension Config {
     /// syllables, ` its lookup key (`speller/alphabet`, `key_binder/search`), - and = turning the candidates' pages,
     /// [ and ] picking a word's first or last character (`key_binder`), , . : held after a digit
     /// (`punctuator/digit_separators`); and every symbol its punctuation types as Chinese (`punctuator/half_shape`:
-    /// ，。；：？！“”‘’、（）《》【】「」…… —— · ¥), and /. What is left types as itself in every mode (`commandTriggers`).
-    /// The macOS shell's Rime tests (CommandTriggerSymbolsTests) check them against rime-ice as it is deployed.
+    /// ，。；：？“”‘’、（）《》【】「」 —— ·) but those the magic key may be all the same (`punctuationTriggers`), and /. What
+    /// is left can be the command trigger. The macOS shell's Rime tests (CommandTriggerSymbolsTests) check them against
+    /// rime-ice as it is deployed.
     public static let typingSymbols: Set<Character> = [
-        "'", "`", "-", "=", "[", "]", ",", ".", ":", ";", "/", "\\", "?", "!", "\"", "(", ")", "<", ">", "{", "}", "^", "_", "$",
+        "'", "`", "-", "=", "[", "]", ",", ".", ":", ";", "/", "\\", "?", "\"", "(", ")", "<", ">", "{", "}", "_",
     ]
 
-    /// Every symbol the command trigger can be, in ASCII order: # % & * + @ | ~.
-    public static var commandTriggers: [String] {
-        (33...126).compactMap(UnicodeScalar.init).map(String.init).filter(validCommandTrigger)
-    }
+    /// The symbols pinyin's punctuation types as Chinese that the magic key may be all the same, as the Mac keyboard's
+    /// number row offers them (owner, 2026-12-01): ! (！), $ (¥) and ^ (……). Typed where the magic key opens the command
+    /// list (a sentence's start, after a space, after Chinese) with nothing composed, it opens the list; typed while pinyin
+    /// is composed, it is the punctuation as before.
+    public static let punctuationTriggers: Set<Character> = ["!", "$", "^"]
+
+    /// The symbols the magic key is picked from (Settings' row of keys; what a refused value says works), left to right
+    /// as the Mac keyboard's number row has them, typed with Shift: ~ ! @ # $ % ^ & * + (owner, 2026-12-01). One more can
+    /// be the command trigger, kept for the config files that have it: | (offered before 0.7.7).
+    public static let commandTriggers = ["~", "!", "@", "#", "$", "%", "^", "&", "*", "+"]
 
     /// Why a command trigger is refused (`commandTriggerProblem`), as Settings says it.
     public enum CommandTriggerProblem: Error, Equatable, LocalizedError {
