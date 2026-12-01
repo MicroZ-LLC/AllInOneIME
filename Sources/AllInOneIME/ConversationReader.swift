@@ -8,8 +8,8 @@ import InputMethodKit
 /// focused window's title, and, in any app that shows them to Accessibility, the last messages above the field and the
 /// conversation's name (`ConversationWalk`). Where this app may use Accessibility already (`AXIsProcessTrusted`: never
 /// asked for here), never in or around a password field, never during secure input, within `budget` seconds all told:
-/// each call bounded by what is left of it (`bound`). Off the main thread: it waits on the app. Nothing of it is kept or
-/// logged here (lengths only).
+/// each call bounded by what is left of it just before it is made (`string`, `element`, `children` here), none made
+/// once it is spent. Off the main thread: it waits on the app. Nothing of it is kept or logged here (lengths only).
 enum ConversationReader {
     /// The most read all told, and how many elements (`nameElements` of them for the conversation's name at most) and
     /// characters of messages.
@@ -31,16 +31,13 @@ enum ConversationReader {
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         PageContextReader.boundCalls()  // an element not bounded here waits a quarter of a second at most
         let application = AXUIElementCreateApplication(pid)
-        bound(application, by: deadline, perCall: 0.1)
-        if parts.contains(.title), let window = PageContextReader.element(application, kAXFocusedWindowAttribute) {
-            bound(window, by: deadline, perCall: 0.1)
-            read.title = PageContextReader.string(window, kAXTitleAttribute)
+        if parts.contains(.title), let window = element(application, kAXFocusedWindowAttribute, by: deadline, perCall: 0.1) {
+            read.title = string(window, kAXTitleAttribute, by: deadline, perCall: 0.1)
         }
         // The name with the messages only: the key it goes into is the same in every read of this field. Whether the
         // title tells the conversation (a page's, or with the name) and whether the field is a toolbar's, by the walk.
-        if parts.contains(.messages), let focused = PageContextReader.element(application, kAXFocusedUIElementAttribute) {
-            bound(focused, by: deadline)
-            guard !isSecure(focused) else { return read }
+        if parts.contains(.messages), let focused = element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.1) {
+            guard !isSecure(focused, by: deadline) else { return read }
             var walk = ConversationWalk(deadline: deadline)
             read.messages = walk.messages(above: focused)
             read.name = walk.name
@@ -50,15 +47,33 @@ enum ConversationReader {
         return read
     }
 
-    /// `element`'s calls wait no longer than what is left before `deadline`, `perCall` at most (a hundredth of a second
-    /// at least: a call can't be made with none): every call of the read is bounded, so its budget holds.
-    static func bound(_ element: AXUIElement, by deadline: TimeInterval, perCall: TimeInterval = 0.05) {
+    /// `element`'s next call waits no longer than what is left before `deadline`, `perCall` at most. Set again before
+    /// each call: an element keeps its timeout, and one asked several times would wait its first one each time. False
+    /// once nothing is left: no call is made then.
+    private static func bound(_ element: AXUIElement, by deadline: TimeInterval, perCall: TimeInterval) -> Bool {
         let left = deadline - ProcessInfo.processInfo.systemUptime
-        AXUIElementSetMessagingTimeout(element, Float(max(0.01, min(perCall, left))))
+        guard left > 0 else { return false }
+        AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(perCall, left))))
+        return true
     }
 
-    static func isSecure(_ element: AXUIElement) -> Bool {
-        PageContextReader.string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String
+    /// `PageContextReader.string`, `element` and `children`, each bounded by `deadline` as it is made (`bound`).
+    static func string(_ element: AXUIElement, _ name: String, by deadline: TimeInterval, perCall: TimeInterval = 0.05) -> String? {
+        bound(element, by: deadline, perCall: perCall) ? PageContextReader.string(element, name) : nil
+    }
+
+    static func element(_ element: AXUIElement, _ name: String, by deadline: TimeInterval, perCall: TimeInterval = 0.05) -> AXUIElement? {
+        bound(element, by: deadline, perCall: perCall) ? PageContextReader.element(element, name) : nil
+    }
+
+    static func children(_ element: AXUIElement, by deadline: TimeInterval) -> [AXUIElement] {
+        bound(element, by: deadline, perCall: 0.05) ? PageContextReader.children(element) : []
+    }
+
+    /// Whether `element` is a password field; one whose subrole couldn't be asked in time counts as one: nothing of it.
+    static func isSecure(_ element: AXUIElement, by deadline: TimeInterval) -> Bool {
+        guard bound(element, by: deadline, perCall: 0.05) else { return true }
+        return PageContextReader.string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String
     }
 }
 

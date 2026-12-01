@@ -55,8 +55,7 @@ struct ConversationWalk {
                 continue
             }
             let before = texts.count
-            ConversationReader.bound(parent, by: deadline)
-            let siblings = PageContextReader.children(parent)
+            let siblings = ConversationReader.children(parent, by: deadline)
             if let at = siblings.firstIndex(where: { CFEqual($0, child) }) {
                 for sibling in siblings[..<at].reversed() {
                     collect(sibling, depth: 0, inPage: inPage)
@@ -76,10 +75,8 @@ struct ConversationWalk {
         var chain: [(element: AXUIElement, role: String?)] = []
         var current = field
         for _ in 0..<24 {
-            ConversationReader.bound(current, by: deadline)
-            guard !timeUp, let parent = PageContextReader.parent(current) else { break }
-            ConversationReader.bound(parent, by: deadline)
-            let role = PageContextReader.string(parent, kAXRoleAttribute)
+            guard let parent = ConversationReader.element(current, kAXParentAttribute, by: deadline) else { break }
+            let role = ConversationReader.string(parent, kAXRoleAttribute, by: deadline)
             if role == kAXWindowRole as String { break }
             chain.append((parent, role))
             if role == "AXWebArea" { break }
@@ -93,22 +90,21 @@ struct ConversationWalk {
     private mutating func collect(_ element: AXUIElement, depth: Int, inPage: Bool) {
         guard !full, depth < 12 else { return }
         visited += 1
-        ConversationReader.bound(element, by: deadline)
-        let role = PageContextReader.string(element, kAXRoleAttribute) ?? ""
-        if ConversationReader.isSecure(element) { return }
+        let role = ConversationReader.string(element, kAXRoleAttribute, by: deadline) ?? ""
+        if ConversationReader.isSecure(element, by: deadline) { return }
         if inPage {
-            if role == kAXStaticTextRole as String, let text = PageContextReader.string(element, kAXValueAttribute) {
+            if role == kAXStaticTextRole as String, let text = ConversationReader.string(element, kAXValueAttribute, by: deadline) {
                 add(text)
                 return
             }
         } else {
             if Self.skippedRoles.contains(role) { return }
-            if Self.textRoles.contains(role) || role == kAXButtonRole as String && depth > 0, let text = Self.text(of: element) {
+            if Self.textRoles.contains(role) || role == kAXButtonRole as String && depth > 0, let text = text(of: element) {
                 add(text)
                 return
             }
         }
-        for child in PageContextReader.children(element).reversed() {
+        for child in ConversationReader.children(element, by: deadline).reversed() {
             collect(child, depth: depth + 1, inPage: inPage)
             if full { return }
         }
@@ -120,17 +116,17 @@ struct ConversationWalk {
     }
 
     /// An element's text: its value, else its description, else its title (strings only).
-    private static func text(of element: AXUIElement) -> String? {
-        PageContextReader.string(element, kAXValueAttribute) ?? PageContextReader.string(element, kAXDescriptionAttribute)
-            ?? PageContextReader.string(element, kAXTitleAttribute)
+    private func text(of element: AXUIElement) -> String? {
+        ConversationReader.string(element, kAXValueAttribute, by: deadline)
+            ?? ConversationReader.string(element, kAXDescriptionAttribute, by: deadline)
+            ?? ConversationReader.string(element, kAXTitleAttribute, by: deadline)
     }
 
     /// The conversation's name among `parent`'s children but `child` (the way up), and their children where there are
     /// few (a bar of buttons, not a list): an element whose identifier is one of `nameIdentifiers`, by its value, else
     /// its description.
     private mutating func lookForName(in parent: AXUIElement, besides child: AXUIElement) {
-        ConversationReader.bound(parent, by: deadline)
-        for element in PageContextReader.children(parent) where !CFEqual(element, child) {
+        for element in ConversationReader.children(parent, by: deadline) where !CFEqual(element, child) {
             if let found = nameIfNamed(element) ?? nameAmongFew(in: element) {
                 name = found
                 return
@@ -140,8 +136,7 @@ struct ConversationWalk {
     }
 
     private mutating func nameAmongFew(in element: AXUIElement) -> String? {
-        ConversationReader.bound(element, by: deadline)
-        let children = PageContextReader.children(element)
+        let children = ConversationReader.children(element, by: deadline)
         nameVisited += 1
         guard children.count <= 8 else { return nil }
         for child in children {
@@ -153,9 +148,9 @@ struct ConversationWalk {
 
     private mutating func nameIfNamed(_ element: AXUIElement) -> String? {
         nameVisited += 1
-        ConversationReader.bound(element, by: deadline)
-        guard let identifier = PageContextReader.string(element, kAXIdentifierAttribute),
+        guard let identifier = ConversationReader.string(element, kAXIdentifierAttribute, by: deadline),
               ConversationReader.nameIdentifiers.contains(identifier) else { return nil }
-        return PageContextReader.string(element, kAXValueAttribute) ?? PageContextReader.string(element, kAXDescriptionAttribute)
+        return ConversationReader.string(element, kAXValueAttribute, by: deadline)
+            ?? ConversationReader.string(element, kAXDescriptionAttribute, by: deadline)
     }
 }
