@@ -4,22 +4,39 @@ import SwiftUI
 /// A key of a Mac keyboard (Magic Keyboard, MacBook) seen from above: near square, its corners rounded a little, its
 /// face flat, white in light mode and near-black in dark, a thin blue-grey outline all around it (the key's wall,
 /// deepest at the bottom), and almost no shadow. Printed on it as on the real key, thin and cool grey, the shifted symbol
-/// small on top and a little lighter, the base one under it (`MagicKeyNames.legends`), in SF Pro. Pressed, the face sinks
-/// onto its wall. The one in use among others stands as they do, printed alike, its legends and outline in the accent
-/// color with a faint glow (held down and ringed, it would read as the keyboard focus's ring). New legends roll in from
-/// above.
-struct KeyCap: View {
+/// small on top and a little lighter, the base one under it (`MagicKeyNames.legends`), in SF Pro; or the symbol alone,
+/// large and centered, as the magic key shows it (`alone`). Pressed, the face sinks onto its wall. The one in use among
+/// others is ringed in the accent color, printed in it, and held down a little lower than the others; turning into the
+/// magic key, which is none of these, it lets them go as it ends. New legends roll in from above (with Reduce Motion,
+/// fade in).
+struct KeyCap: View, Animatable {
     let symbol: String
     var size: CGFloat
-    /// Both legends, as the key is printed; else the symbol alone, for a key too small to read two on.
-    var twoLegends = true
+    /// 0: both legends, as the key is printed; 1: the symbol alone, large and centered, as the magic key shows it (and a
+    /// key too small to read two on); between, a key turning into the magic key (`KeyLegends`).
+    var alone: CGFloat = 0
     var pressed = false
     /// Under the pointer: the face a little lighter.
     var hovering = false
-    /// The one in use among others (`MagicKeyRow`).
+    /// The one in use among others (`MagicKeyRow`): ringed and printed in the accent color, held down.
     var chosen = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How much lower than the others the one in use stands, held down.
+    static let chosenDepth: CGFloat = 1.5
+    /// The ring around the one in use: its width, and its gap to the key.
+    static let ring = (width: CGFloat(2), gap: CGFloat(1))
+
+    var animatableData: CGFloat {
+        get { alone }
+        set { alone = newValue }
+    }
+
+    /// How much the one in use shows as such (ring, accent, held down): all of it until, turning into the magic key, it
+    /// is past half way; none at the end.
+    private var mark: CGFloat { chosen ? min(1, max(0, 1 - alone) / 0.45) : 0 }
 
     var body: some View {
         let radius = size * 0.1
@@ -35,7 +52,17 @@ struct KeyCap: View {
                 .offset(y: top + sink)
         }
         .frame(width: size, height: size)
-        .shadow(color: shadow, radius: chosen ? 4 : pressed ? 0 : 0.5, y: chosen || pressed ? 0 : 0.5)
+        .overlay {
+            if chosen {
+                let out = Self.ring.gap + Self.ring.width
+                RoundedRectangle(cornerRadius: radius + out, style: .continuous)
+                    .strokeBorder(Color.accentColor, lineWidth: Self.ring.width).padding(-out)
+                    .opacity(mark)
+            }
+        }
+        // Held down or pressed: no shadow under it, the one in use lower than the others.
+        .offset(y: Self.chosenDepth * mark)
+        .shadow(color: shadow, radius: pressed || chosen ? 0 : 0.5, y: pressed || chosen ? 0 : 0.5)
         .animation(.spring(response: 0.18, dampingFraction: 0.8), value: symbol)
     }
 
@@ -52,41 +79,19 @@ struct KeyCap: View {
                 shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0)], startPoint: .top,
                                                   endPoint: UnitPoint(x: 0.5, y: 0.3)), lineWidth: 0.75)
             }
-            legends(width: width, height: height)
+            KeyLegends(symbol: symbol, keySize: size, width: width, height: height, alone: alone, ink: ink, accent: mark,
+                       weight: weight)
                 .id(symbol)
-                .transition(.asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
-                                        removal: .offset(y: size * 0.4).combined(with: .opacity)))
+                .transition(reduceMotion ? .opacity
+                                         : .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
+                                                       removal: .offset(y: size * 0.4).combined(with: .opacity)))
         }
         .frame(width: width, height: height)
         .clipShape(shape)
     }
 
-    /// The shifted symbol about 30 % of the key high, a little lighter, over the base one about 38 %, each centered on
-    /// its place by what it draws, not by the font's line (`KeyLegend`), but for a mark the font sets high on its line
-    /// (`MagicKeyNames.onLine`).
-    private func legends(width: CGFloat, height: CGFloat) -> some View {
-        let (upper, lower) = MagicKeyNames.legends(symbol)
-        return ZStack {
-            if twoLegends {
-                legend(upper, size: size * 0.3, at: CGPoint(x: width / 2, y: height * 0.31), ink: ink.opacity(0.82))
-                legend(lower, size: size * 0.38, at: CGPoint(x: width / 2, y: height * 0.68), ink: ink)
-            } else {
-                legend(symbol, size: size * 0.6, alone: true, at: CGPoint(x: width / 2, y: height / 2), ink: ink)
-            }
-        }
-        .frame(width: width, height: height)
-    }
-
-    private func legend(_ text: String, size fontSize: CGFloat, alone: Bool = false, at point: CGPoint,
-                        ink: Color) -> some View {
-        KeyLegend.outline(text, size: fontSize * MagicKeyNames.scale(text, alone: alone), weight: weight,
-                          onLine: MagicKeyNames.onLine(text))
-            .offsetBy(dx: point.x, dy: point.y)
-            .fill(ink)
-    }
-
     /// As thin as Apple prints them and still sharp: light on a key large on the screen (the big one at 2x), regular on a
-    /// smaller one or at 1x, where light thins to a grey line. The one in use alike: its color alone marks it.
+    /// smaller one or at 1x, where light thins to a grey line. The one in use alike: its color and ring mark it.
     private var weight: NSFont.Weight { size * displayScale >= 100 ? .light : .regular }
 
     private var faceColors: [Color] {
@@ -100,9 +105,7 @@ struct KeyCap: View {
     /// (less of it shows).
     private var wallStyle: LinearGradient {
         let colors: [Color]
-        if chosen {
-            colors = [Color.accentColor.opacity(0.75), Color.accentColor]
-        } else if dark {
+        if dark {
             colors = [.black.opacity(pressed ? 0.55 : 0.7), .black.opacity(pressed ? 0.7 : 0.95)]
         } else {
             let wall = Color(red: 0x3E / 255, green: 0x4A / 255, blue: 0x55 / 255)
@@ -112,14 +115,67 @@ struct KeyCap: View {
     }
 
     private var ink: Color {
-        if chosen { return .accentColor }
         // Light: Apple's cool grey, #555B63.
-        return dark ? Color(white: 0.9) : Color(red: 0x55 / 255, green: 0x5B / 255, blue: 0x63 / 255)
+        dark ? Color(white: 0.9) : Color(red: 0x55 / 255, green: 0x5B / 255, blue: 0x63 / 255)
     }
 
     private var shadow: Color {
-        if chosen { return Color.accentColor.opacity(dark ? 0.55 : 0.45) }
-        return pressed ? .clear : .black.opacity(dark ? 0.5 : 0.12)
+        pressed || chosen ? .clear : .black.opacity(dark ? 0.5 : 0.12)
+    }
+}
+
+/// A key's legends on its face, `alone` of the way from both (0, as the key is printed: the shifted symbol about 30 % of
+/// the key high and a little lighter, over the base one about 38 %) to the symbol alone (1: about 60 %, centered, as the
+/// magic key shows it). On the way the base legend is wiped away from the left as it fades, in the first 55 %, and the
+/// symbol, from 15 % on, as the base one makes room, slides to the middle and grows: a key of the row turning into the
+/// magic key. Each legend is centered on what it draws, not on the font's line (`KeyLegend`), but for a mark the font
+/// sets high on its line (`MagicKeyNames.onLine`); `accent` of the way from `ink` to the accent color.
+private struct KeyLegends: View {
+    let symbol: String
+    let keySize: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+    let alone: CGFloat
+    let ink: Color
+    let accent: CGFloat
+    let weight: NSFont.Weight
+
+    var body: some View {
+        let (upper, lower) = MagicKeyNames.legends(symbol)
+        let way = min(max(alone, 0), 1)
+        let (wiped, moved) = (min(1, way / 0.55), max(0, way - 0.15) / 0.85)
+        let from = (size: keySize * 0.3 * MagicKeyNames.scale(upper), y: height * 0.31)
+        let to = (size: keySize * 0.6 * MagicKeyNames.scale(upper, alone: true), y: height / 2)
+        ZStack {
+            if wiped < 1 {
+                legend(lower, size: keySize * 0.38 * MagicKeyNames.scale(lower), y: height * 0.68)
+                    .opacity(1 - 0.4 * wiped)
+                    .mask {
+                        // Clear left of a soft edge that sweeps across the key.
+                        Rectangle().fill(LinearGradient(colors: [.clear, .black],
+                                                        startPoint: UnitPoint(x: wiped * 1.3 - 0.3, y: 0.5),
+                                                        endPoint: UnitPoint(x: wiped * 1.3, y: 0.5)))
+                    }
+            }
+            legend(upper, size: from.size + (to.size - from.size) * moved, y: from.y + (to.y - from.y) * moved)
+                .opacity(0.82 + 0.18 * moved)
+        }
+        .frame(width: width, height: height)
+    }
+
+    @ViewBuilder private func legend(_ text: String, size: CGFloat, y: CGFloat) -> some View {
+        let shape = KeyLegend.outline(text, size: size, weight: weight, onLine: MagicKeyNames.onLine(text))
+            .offsetBy(dx: width / 2, dy: y)
+        if accent >= 1 {
+            shape.fill(Color.accentColor)
+        } else if accent <= 0 {
+            shape.fill(ink)
+        } else {
+            ZStack {
+                shape.fill(ink)
+                shape.fill(Color.accentColor).opacity(accent)
+            }
+        }
     }
 }
 
