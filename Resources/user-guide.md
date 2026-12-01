@@ -97,6 +97,11 @@ Autocomplete (Beta) is off by default: turn it on in Settings → Common, the in
 
 「续写（Beta）」默认关：在 设置 →「常用」、输入法菜单或菜单栏面板里打开。停一下，光标后面出现灰字的后半句：Tab 接受，Esc 不要，接受后马上 ⌘Z 撤回。它用 设置 →「AI」里选的 AI（选了 CLI 时用它下面写的那个更快的；选 Apple Intelligence 时不出这台 Mac）。在一个 App 里最近 30 条都没接受，它就在那里自己停下（关了再开重新开始）；代码编辑器、终端、密码框、密码管理器和不用 AI 的 App 里不运行。
 
+## Voice input / 语音输入
+Voice input (a trial) is off by default: turn on "Hold right ⌘ to talk, release to stop" (`voiceInput`) in Settings → Typing. Hold the right ⌘ for a moment and talk; let go and what you said goes into the field, in the input language the field is in (Chinese or English). Esc cancels. A ⌘ shortcut (⌘C, ⌘V) never starts it. Speech is recognized on this Mac with Apple's model and never uploaded; macOS downloads the model for a language the first time (Settings shows its progress) and asks for the microphone and speech recognition once. It needs macOS 26 or later.
+
+语音输入（试用）默认关：在 设置 →「打字」里打开「按住右 ⌘ 说话，松开结束」（`voiceInput`）。按住右 ⌘ 一会儿再说话，松开后说的话进输入框，用这个输入框当前的输入语言（中文或英文）识别。Esc 取消。⌘ 快捷键（⌘C、⌘V）不会触发它。语音用 Apple 的模型在这台 Mac 上识别，不上传；第一次用某种语言时 macOS 会下载模型（设置里显示进度），并询问一次麦克风和语音识别权限。需要 macOS 26 或更新版本。
+
 ## Suggestions and Code / 建议和代码
 Suggestions (Settings → More Settings → Suggestions, on by default): rows under the caret from plugins, script extensions, your suggestions commands and Code; ⏎ or Tab inserts, ↑↓ move, → or Esc hide them. More…: Insert, what a row inserts (default, with title, with title and link, Markdown link); In these apps, an app's own choice, or Off for none there. Code is an input for writing code: Settings → Common → Add… → Code, then the coding language (Python, Java, Go, TypeScript, JavaScript, C, C++); its section has the Installed coding languages and the Coding language library. From two letters on, rows offer keywords and snippets.
 
