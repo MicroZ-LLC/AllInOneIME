@@ -16,6 +16,9 @@ struct ConversationWalk {
     private var count = 0, visited = 0, nameVisited = 0
     /// The conversation's name (`ConversationReader.nameIdentifiers`), where the walk came by it.
     private(set) var name: String?
+    /// Whether the field is in a web page (its title is the page's: a tab's, an Electron app's), and whether it is in a
+    /// toolbar outside one (an address bar, a search field: no conversation's).
+    private(set) var inPage = false, inToolbar = false
 
     init(deadline: TimeInterval) { self.deadline = deadline }
 
@@ -39,18 +42,20 @@ struct ConversationWalk {
     /// password field.
     mutating func messages(above field: AXUIElement) -> String? {
         let chain = ancestors(of: field)
-        let inPage = chain.last?.role == "AXWebArea"
-        var reading = inPage || !chain.contains { $0.role == kAXToolbarRole }
+        inPage = chain.last?.role == "AXWebArea"
+        inToolbar = !inPage && chain.contains { $0.role == kAXToolbarRole }
+        var reading = !inToolbar
         var child = field
         for (parent, _) in chain {
             defer { child = parent }
             // The name is a native window's: a page's elements' identifiers are the page's own.
             if !inPage, name == nil { lookForName(in: parent, besides: child) }
             guard reading, !full else {
-                if inPage || name != nil || nameVisited >= ConversationReader.nameElements || timeUp { break }
+                if inPage || inToolbar || name != nil || nameVisited >= ConversationReader.nameElements || timeUp { break }
                 continue
             }
             let before = texts.count
+            ConversationReader.bound(parent, by: deadline)
             let siblings = PageContextReader.children(parent)
             if let at = siblings.firstIndex(where: { CFEqual($0, child) }) {
                 for sibling in siblings[..<at].reversed() {
@@ -71,7 +76,9 @@ struct ConversationWalk {
         var chain: [(element: AXUIElement, role: String?)] = []
         var current = field
         for _ in 0..<24 {
+            ConversationReader.bound(current, by: deadline)
             guard !timeUp, let parent = PageContextReader.parent(current) else { break }
+            ConversationReader.bound(parent, by: deadline)
             let role = PageContextReader.string(parent, kAXRoleAttribute)
             if role == kAXWindowRole as String { break }
             chain.append((parent, role))
@@ -86,7 +93,7 @@ struct ConversationWalk {
     private mutating func collect(_ element: AXUIElement, depth: Int, inPage: Bool) {
         guard !full, depth < 12 else { return }
         visited += 1
-        AXUIElementSetMessagingTimeout(element, 0.05)
+        ConversationReader.bound(element, by: deadline)
         let role = PageContextReader.string(element, kAXRoleAttribute) ?? ""
         if ConversationReader.isSecure(element) { return }
         if inPage {
@@ -122,6 +129,7 @@ struct ConversationWalk {
     /// few (a bar of buttons, not a list): an element whose identifier is one of `nameIdentifiers`, by its value, else
     /// its description.
     private mutating func lookForName(in parent: AXUIElement, besides child: AXUIElement) {
+        ConversationReader.bound(parent, by: deadline)
         for element in PageContextReader.children(parent) where !CFEqual(element, child) {
             if let found = nameIfNamed(element) ?? nameAmongFew(in: element) {
                 name = found
@@ -132,6 +140,7 @@ struct ConversationWalk {
     }
 
     private mutating func nameAmongFew(in element: AXUIElement) -> String? {
+        ConversationReader.bound(element, by: deadline)
         let children = PageContextReader.children(element)
         nameVisited += 1
         guard children.count <= 8 else { return nil }
@@ -144,7 +153,7 @@ struct ConversationWalk {
 
     private mutating func nameIfNamed(_ element: AXUIElement) -> String? {
         nameVisited += 1
-        AXUIElementSetMessagingTimeout(element, 0.05)
+        ConversationReader.bound(element, by: deadline)
         guard let identifier = PageContextReader.string(element, kAXIdentifierAttribute),
               ConversationReader.nameIdentifiers.contains(identifier) else { return nil }
         return PageContextReader.string(element, kAXValueAttribute) ?? PageContextReader.string(element, kAXDescriptionAttribute)

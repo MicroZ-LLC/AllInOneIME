@@ -187,8 +187,8 @@ extension Config {
         return usable.contains(defaultInput) ? defaultInput : usable.first ?? defaultInput
     }
 
-    /// The apps a field starts in Chinese in where Chinese is typed (by bundle id in small letters; the owner's
-    /// decision, 0.7.6/auto-language): WeChat, which tells Accessibility nothing of its chats, so nothing there can say
+    /// The apps a field starts in Chinese in where Chinese is typed (by bundle id in small letters; a per-app exception,
+    /// rule 1: the owner approved it on 2026-11-30): WeChat, which tells Accessibility nothing of its chats, so nothing there can say
     /// what a chat is in. The app's own setting and what was learned in it come first.
     static let chineseApps: Set<String> = ["com.tencent.xinwechat"]
 

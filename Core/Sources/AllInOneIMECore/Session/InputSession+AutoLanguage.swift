@@ -8,13 +8,24 @@ struct AutoLanguageField {
     /// The focus (`InputSession.fieldSession`) the conversation was last asked about in, and what was asked.
     var asked = -1
     var parts: ConversationRead.Parts = []
-    /// The conversation the field is in (`AutoLanguage.conversationKey`); nil: not known (no title read, none yet).
+    /// The conversation the field is in (`AutoLanguage.conversationKey`); nil: not known (no title read, none yet, a
+    /// toolbar's field). Its title's key without the name (`titleKey`), and whether the name was found in it (`named`):
+    /// a read that finds the name only this time, or misses it, is still this conversation.
     var conversation: String?
+    var titleKey: String?
+    var named = false
+    /// Whether the conversation's language is remembered and recalled: its title tells it from the app's others
+    /// (`ConversationRead.titleIsSpecific`).
+    var remembers = false
     /// Whether the conversation has been read in this field.
     var read = false
     /// Text went into the field since the conversation was read or asked about (or since the last message sent):
     /// an answer coming late is no longer applied.
     var typed = false
+    /// How many times text went into the field, and how many when the conversation was last asked about: an answer to a
+    /// read again with text typed since is not applied.
+    var typedCount = 0
+    var typedAtAsk = 0
     /// The user switched the input language in this field (Shift): nothing automatic changes it again until the
     /// conversation changes or the field is left.
     var userSwitched = false
@@ -41,9 +52,9 @@ extension InputSession {
     }
 
     /// A field took the focus (its starting input applied): the language last chosen automatically in another field goes
-    /// back to the app's starting input (that field's, not this one's), and the conversation is asked about: its title
-    /// at once where the field's text is never read (a password manager; an app that tells no field), else once the
-    /// field is known to be no password field (`autoLanguagePasswordTold`).
+    /// back to the app's starting input (that field's, not this one's), and the conversation is asked about once the
+    /// field is known to be no password field (`autoLanguagePasswordTold`); never in a password manager nor in an app that
+    /// tells no field.
     func autoLanguageFocused() {
         let carried = autoLanguage.carried
         autoLanguage = AutoLanguageField()
@@ -55,10 +66,9 @@ extension InputSession {
         }
         // An app that tells no field (WeChat) tells no chat either: its window's title is the app's, so a language
         // remembered by it would be the whole app's. The app's starting input stands there.
-        if field.tellsNoField { return }
-        if field.textStaysHere {
-            askConversation([.title])
-        } else if passwordField == .no {
+        // A password manager's (`textStaysHere`): not even its window's title is read, nothing is remembered there.
+        if field.tellsNoField || field.textStaysHere { return }
+        if passwordField == .no {
             askConversation([.title, .text, .messages])
         }
     }
@@ -77,46 +87,79 @@ extension InputSession {
     private func askConversation(_ parts: ConversationRead.Parts) {
         autoLanguage.asked = fieldSession
         autoLanguage.parts = parts
+        autoLanguage.typedAtAsk = autoLanguage.typedCount
         emit(.readConversation(focus: fieldSession, parts: parts))
     }
 
     /// What the shell read of the conversation (`SessionEvent.conversation`), for the field that had the focus then. The
     /// first read decides the field's language; a read again (`autoLanguageTimer`) decides it again only where the
-    /// conversation changed with the field empty. Nothing is applied once text went in since, while something is
-    /// composed, or after the user's own switch in this conversation.
+    /// conversation changed with the field empty and nothing typed since it was asked (`rereadDecides`). Nothing is
+    /// applied once text went in since, while something is composed, or after the user's own switch in this
+    /// conversation. A toolbar's field (an address bar) has no conversation: its own text and the app's start only.
     func conversationRead(_ read: ConversationRead, focus: Int) {
         guard focus == fieldSession, autoLanguage.asked == focus, autoLanguageApplies else { return }
-        let parts = autoLanguage.parts
-        let key = parts.contains(.title) ? AutoLanguage.conversationKey(app: field.app, title: read.title, name: read.name) : nil
+        let parts = autoLanguage.parts, titled = parts.contains(.title) && !read.inToolbar, salt = conversationSalt
+        let key = titled ? AutoLanguage.conversationKey(app: field.app, title: read.title, name: read.name, salt: salt) : nil
+        let titleKey = titled ? AutoLanguage.conversationKey(app: field.app, title: read.title, salt: salt) : nil
         let before = parts.contains(.text) ? read.before : nil
         if autoLanguage.read {
-            // Read again: only another conversation, the field empty (as far as can be told), counts.
-            guard key != nil, key != autoLanguage.conversation else { return }
-            guard before.map(\.isEmpty) ?? !autoLanguage.typed else {
-                autoLanguage.conversation = key
-                return
-            }
-            autoLanguage.userSwitched = false
+            guard rereadDecides(key: key, titleKey: titleKey, read: read, before: before) else { return }
         } else if autoLanguage.typed {
             // The first read came after text went in: the field is the user's now. What it is in is remembered from here.
-            (autoLanguage.read, autoLanguage.conversation) = (true, key)
+            autoLanguage.read = true
+            takeConversation(key, titleKey: titleKey, read: read)
             return
         }
-        (autoLanguage.read, autoLanguage.conversation, autoLanguage.typed) = (true, key, false)
+        autoLanguage.read = true
+        autoLanguage.typed = false
+        takeConversation(key, titleKey: titleKey, read: read)
         if let before {
             setBefore(before)
             followBefore()
         }
         guard !autoLanguage.userSwitched, !composer.isComposing else { return }
-        let usable = composer.inputLanguages
-        let decision = AutoLanguage.decision(before: before, remembered: services.learned.conversationLanguage(key),
-                                             messages: parts.contains(.messages) ? read.messages : nil, among: usable)
+        let remembered = autoLanguage.remembers ? services.learned.conversationLanguage(key) : nil
+        let messages = parts.contains(.messages) && !read.inToolbar ? read.messages : nil
+        let decision = AutoLanguage.decision(before: before, remembered: remembered, messages: messages,
+                                             among: composer.inputLanguages)
         // Which signal answered and lengths only, never what was read: how the trial is checked in real apps.
         let answer = decision.map { "an answer (\($0.signal.rawValue), \($0.language.rawValue);" } ?? "no answer ("
-        log.notice("auto language: \(answer) title \(key == nil ? "none" : "read"), name \(read.name == nil ? "none" : "found"), \(before?.count ?? -1) characters before, \(read.messages?.count ?? -1) of messages)")
+        log.notice("auto language: \(answer) title \(key == nil ? "none" : "read"), name \(read.name == nil ? "none" : "found"), \(autoLanguage.remembers ? "remembered" : "not remembered"), \(before?.count ?? -1) characters before, \(messages?.count ?? -1) of messages)")
         // No answer: as before, but a language chosen automatically for another conversation goes back to the app's.
         guard let target = decision.map({ Input.language($0.language) }) ?? (autoLanguage.carried ? appliedDefaultInput : nil) else { return }
         switchAutomatically(to: target)
+    }
+
+    /// A read again: whether it decides the field's language again. Only another conversation counts, with the field
+    /// empty (as far as can be told) and nothing typed since the read was asked (`typedAtAsk`): an answer that comes back
+    /// after the user typed changes nothing. The same title with the chat's name found or missed only this time is the
+    /// same conversation (its key the named one from then on); another one with text in the field is the user's.
+    private func rereadDecides(key: String?, titleKey: String?, read: ConversationRead, before: String?) -> Bool {
+        guard let key, key != autoLanguage.conversation else { return false }
+        if titleKey == autoLanguage.titleKey, read.named != autoLanguage.named {
+            if read.named { takeConversation(key, titleKey: titleKey, read: read) }
+            return false
+        }
+        guard autoLanguage.typedCount == autoLanguage.typedAtAsk, before.map(\.isEmpty) ?? !autoLanguage.typed else {
+            takeConversation(key, titleKey: titleKey, read: read)
+            return false
+        }
+        autoLanguage.userSwitched = false
+        return true
+    }
+
+    /// The field is in the conversation `key` (its title's own `titleKey`), as `read` tells it.
+    private func takeConversation(_ key: String?, titleKey: String?, read: ConversationRead) {
+        (autoLanguage.conversation, autoLanguage.titleKey, autoLanguage.named) = (key, titleKey, read.named)
+        autoLanguage.remembers = key != nil && (read.titleIsSpecific || read.named)
+    }
+
+    /// What conversations are hashed with (`AutoLanguage.conversationKey`): this install's salt, the one the week's apps
+    /// are hashed with (`WeekStats.salt`: kept apart from learned.json, in the Mac's keychain; a new one after Forget
+    /// All, which forgets the conversations too). Nil where it couldn't be kept or read (`WeekStats.countsApps`): then
+    /// no conversation is told or remembered, as no later run could find it again.
+    var conversationSalt: Data? {
+        services.weekStats.countsApps ? services.weekStats.salt : nil
     }
 
     /// The field put in `target` as a tap of Shift puts it there (the same notice and keyboard layout), but neither a
@@ -143,10 +186,12 @@ extension InputSession {
 
     /// `key` was answered (`handled`: the input method took it; `inserted`: what went into the field with it): what is
     /// before the caret follows it, text put in is what the conversation is typed in, and a key the app took that may
-    /// change the conversation (a shortcut, an arrow, Return sending the message) has it read again after a moment.
+    /// change the conversation (a shortcut, Return sending the message; not ⌫ nor an arrow, `movesInField`) has it read
+    /// again after a moment.
     func autoLanguageAfterKey(_ key: KeyEvent, handled: Bool, inserted: String) {
         if !inserted.isEmpty {
             autoLanguage.typed = true
+            autoLanguage.typedCount += 1
             setBefore((knownBefore ?? "") + inserted)
             rememberConversationLanguage()
         } else if !handled, key.printableText == nil {
@@ -157,9 +202,20 @@ extension InputSession {
             }
             // Return sent the message (a chat empties its field): what is typed next is the next message's.
             if key.key == .enter || key.key == .keypadEnter { autoLanguage.typed = false }
-            rereadConversation(after: Self.conversationRereadDelay)
+            if !Self.movesInField(key) { rereadConversation(after: Self.conversationRereadDelay) }
         }
         followBefore()
+    }
+
+    /// ⌫, ⌦ and the arrows, alone or with Shift: they change the text or move the caret in the field, never to another
+    /// conversation; the conversation isn't read again (a read again reads the field on the main thread). With ⌘, ⌥ or
+    /// ⌃ an arrow is a shortcut (⌥↓ is Slack's next channel).
+    static func movesInField(_ key: KeyEvent) -> Bool {
+        guard key.modifiers.isDisjoint(with: [.command, .option, .control]) else { return false }
+        switch key.key {
+        case .backspace, .forwardDelete, .arrow: return true
+        default: return false
+        }
     }
 
     /// What follows a key in the field once it is answered (`handled`, `inserted` what went in with it, `held` the word
@@ -187,13 +243,14 @@ extension InputSession {
     /// `TimerID.autoLanguage`: the conversation read again, as it was the first time, with nothing composed.
     func autoLanguageTimer(_ token: Int) {
         guard token == autoLanguage.token, autoLanguage.asked == fieldSession, !composer.isComposing, autoLanguageApplies else { return }
+        autoLanguage.typedAtAsk = autoLanguage.typedCount
         emit(.readConversation(focus: fieldSession, parts: autoLanguage.parts))
     }
 
     /// The input language in use now, kept as the one the conversation was last typed in (none in a password field, nor
-    /// for Code).
+    /// for Code, nor where the title doesn't tell the conversation: `remembers`).
     private func rememberConversationLanguage() {
-        guard let key = autoLanguage.conversation, !secureInputActive(), passwordField != .yes,
+        guard let key = autoLanguage.conversation, autoLanguage.remembers, !secureInputActive(), passwordField != .yes,
               let language = composer.input.language else { return }
         services.learned.conversationTyped(key, in: language)
     }

@@ -1,7 +1,7 @@
 import Foundation
 
-/// The language each conversation was last typed in (`AutoLanguage`): by a hash of its app and window title
-/// (`AutoLanguage.conversationKey`), never the title; the language and when, nothing typed. The latest
+/// The language each conversation was last typed in (`AutoLanguage`): by a salted hash of its app and window title
+/// (`AutoLanguage.conversationKey`; the salt kept elsewhere), never the title; the language and when, nothing typed. The latest
 /// `conversationsKept`. Privacy → Learned…'s Forget All forgets them; they have no row of their own (the settings'
 /// acceptance tests fix the kinds of rows there).
 extension LearnedStore {

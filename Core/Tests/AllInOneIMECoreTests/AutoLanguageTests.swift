@@ -39,28 +39,52 @@ struct AutoLanguageTests {
         #expect(AutoLanguage.decide(before: nil, remembered: .korean, messages: nil, among: both) == nil)
     }
 
-    @Test func aConversationIsKeptByAHashNeverItsTitle() throws {
-        let key = try #require(AutoLanguage.conversationKey(app: "com.tinyspeck.slackmacgap", title: "general - Acme"))
+    static let salt = Data(repeating: 7, count: 32)
+
+    func key(_ app: String?, _ title: String?, name: String? = nil, salt: Data? = Self.salt) -> String? {
+        key(app, title, name: name, salt: salt)
+    }
+
+    @Test func aConversationIsKeptByASaltedHashNeverItsTitle() throws {
+        let key = try #require(self.key("com.tinyspeck.slackmacgap", "general - Acme"))
         #expect(key.count == 64 && !key.contains("general"))
-        #expect(AutoLanguage.conversationKey(app: "com.TinySpeck.slackmacgap", title: " general - Acme ") == key)
-        #expect(AutoLanguage.conversationKey(app: "com.tinyspeck.slackmacgap", title: "random - Acme") != key)
-        #expect(AutoLanguage.conversationKey(app: "com.other", title: "general - Acme") != key)
-        #expect(AutoLanguage.conversationKey(app: "com.other", title: "  ") == nil)
-        #expect(AutoLanguage.conversationKey(app: nil, title: "general") == nil)
+        #expect(self.key("com.TinySpeck.slackmacgap", " general - Acme ") == key)
+        #expect(self.key("com.tinyspeck.slackmacgap", "random - Acme") != key)
+        #expect(self.key("com.other", "general - Acme") != key)
+        #expect(self.key("com.other", "  ") == nil)
+        #expect(self.key(nil, "general") == nil)
+        // Another install's salt: another key, so a guess can't be checked against learned.json without it. No salt
+        // (it couldn't be read): no key, nothing remembered.
+        #expect(self.key("com.tinyspeck.slackmacgap", "general - Acme", salt: Data(repeating: 8, count: 32)) != key)
+        #expect(self.key("com.tinyspeck.slackmacgap", "general - Acme", salt: nil) == nil)
+        #expect(self.key("com.tinyspeck.slackmacgap", "general - Acme", salt: Data()) == nil)
+    }
+
+    @Test func anUnreadCountInTheTitleIsNoOtherConversation() throws {
+        let app = "net.whatsapp.WhatsApp"
+        let plain = try #require(key(app, "WhatsApp"))
+        for title in ["(3) WhatsApp", "WhatsApp (12)", "[2] WhatsApp", "(99+) WhatsApp", "• WhatsApp", "* WhatsApp", "● (1) WhatsApp"] {
+            #expect(key(app, title) == plain, "\(title)")
+        }
+        #expect(AutoLanguage.conversationTitle("(1) Inbox - Gmail") == "Inbox - Gmail")
+        // A number that is part of the title stays.
+        #expect(AutoLanguage.conversationTitle("Team (Berlin)") == "Team (Berlin)")
+        #expect(AutoLanguage.conversationTitle("Room 101") == "Room 101")
+        #expect(AutoLanguage.conversationTitle("(a) b") == "(a) b")
     }
 
     @Test func aConversationsNameJoinsItsTitleInTheKeyWhereOneWasFound() throws {
         let app = "net.whatsapp.WhatsApp"
-        let titleOnly = try #require(AutoLanguage.conversationKey(app: app, title: "WhatsApp"))
-        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: nil) == titleOnly, "no name: the key of old")
-        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: "  ") == titleOnly)
-        let alice = try #require(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: "Alice"))
+        let titleOnly = try #require(key(app, "WhatsApp"))
+        #expect(key(app, "WhatsApp", name: nil) == titleOnly, "no name: the key of old")
+        #expect(key(app, "WhatsApp", name: "  ") == titleOnly)
+        let alice = try #require(key(app, "WhatsApp", name: "Alice"))
         #expect(alice != titleOnly && alice.count == 64 && !alice.contains("Alice"))
-        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: " Alice ") == alice)
-        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: "Bob") != alice)
-        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsAppA", name: "lice") != alice, "kept apart")
-        #expect(AutoLanguage.conversationKey(app: app, title: nil, name: "Alice") != nil, "a name without a title")
-        #expect(AutoLanguage.conversationKey(app: nil, title: "WhatsApp", name: "Alice") == nil)
+        #expect(key(app, "WhatsApp", name: " Alice ") == alice)
+        #expect(key(app, "WhatsApp", name: "Bob") != alice)
+        #expect(key(app, "WhatsAppA", name: "lice") != alice, "kept apart")
+        #expect(key(app, nil, name: "Alice") != nil, "a name without a title")
+        #expect(key(nil, "WhatsApp", name: "Alice") == nil)
     }
 
     @Test func theSignalThatAnsweredIsTold() throws {
@@ -104,13 +128,17 @@ struct AutoLanguageTests {
 
     @Test func whatIsBeforeTheCaretForEnglishWordsInTheChineseInput() {
         #expect(AutoLanguage.endsInEnglishWord("I "))
-        #expect(AutoLanguage.endsInEnglishWord("我说 thanks, "))
+        #expect(AutoLanguage.endsInEnglishWord("thanks, "))
         #expect(AutoLanguage.endsInEnglishWord("don't "))
         #expect(!AutoLanguage.endsInEnglishWord("I"), "no space after it")
         #expect(!AutoLanguage.endsInEnglishWord("我们 "))
         #expect(!AutoLanguage.endsInEnglishWord("中文abc "), "letters after Chinese with no space are no word of their own")
         #expect(!AutoLanguage.endsInEnglishWord("v2 "))
         #expect(!AutoLanguage.endsInEnglishWord(nil))
+        // Chinese just before: "hen", "you" after "这个 bug " are pinyin. Further back than that, English again.
+        #expect(!AutoLanguage.endsInEnglishWord("这个 bug "))
+        #expect(!AutoLanguage.endsInEnglishWord("我说 thanks, "))
+        #expect(AutoLanguage.endsInEnglishWord("好的。" + String(repeating: "ok ", count: 14) + "I "))
         #expect(AutoLanguage.spaceBefore(after: "abc") && AutoLanguage.spaceBefore(after: "v2"))
         #expect(!AutoLanguage.spaceBefore(after: "你好") && !AutoLanguage.spaceBefore(after: "abc ")
                 && !AutoLanguage.spaceBefore(after: "") && !AutoLanguage.spaceBefore(after: nil))
@@ -155,9 +183,12 @@ struct AutoLanguageSessionTests {
         var services = SessionServices(loadSettings: { config })
         let engine = FakeEngine()
         engine.dictionary["can"] = ["参", "残"]
+        engine.dictionary["hen"] = ["很", "恨"]
         services.levelOne = { .engine(engine) }
-        services.englishDictionary = { EnglishDictionary(["hello", "can"]) }
+        services.englishDictionary = { EnglishDictionary(["hello", "can", "hen"]) }
         if let learned { services.learned = learned }
+        // One install's salt in every field, as the Mac's keychain keeps it (`InputSession.conversationSalt`).
+        services.weekStats = WeekStats(salt: AutoLanguageTests.salt)
         let host = FakeHost(services: services)
         host.app = app
         host.terminal = terminal
@@ -167,8 +198,24 @@ struct AutoLanguageSessionTests {
         return host
     }
 
-    func answer(_ host: FakeHost, title: String? = "general - Acme", before: String? = "", messages: String? = nil) {
-        host.send(.conversation(ConversationRead(title: title, before: before, messages: messages), focus: host.session.fieldSession))
+    /// Slack's composer is in its page: its title tells the conversation (`ConversationRead.titleIsSpecific`).
+    func answer(_ host: FakeHost, title: String? = "general - Acme", name: String? = nil, before: String? = "",
+                messages: String? = nil, specific: Bool = true, toolbar: Bool = false) {
+        host.send(.conversation(ConversationRead(title: title, name: name, before: before, messages: messages,
+                                                 titleIsSpecific: specific, inToolbar: toolbar), focus: host.session.fieldSession))
+    }
+
+    func key(_ title: String, name: String? = nil) -> String? {
+        AutoLanguage.conversationKey(app: Self.slack, title: title, name: name, salt: AutoLanguageTests.salt)
+    }
+
+    func newLearned() -> LearnedStore {
+        LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
+    }
+
+    func reread(_ host: FakeHost) {
+        host.send(.pointerDown)
+        host.fireTimers { if case .autoLanguage = $0 { true } else { false } }
     }
 
     func tapShift(_ host: FakeHost) {
@@ -235,7 +282,7 @@ struct AutoLanguageSessionTests {
             #expect(first.composer.inputLanguage == .chinese, "nothing to go by")
             tapShift(first)
             #expect(first.composer.inputLanguage == .english)
-            let key = AutoLanguage.conversationKey(app: Self.slack, title: "general - Acme")
+            let key = self.key("general - Acme")
             #expect(learned.conversationLanguage(key) == .english, "the switch is kept at once")
             // The same conversation again: it starts in English.
             let again = host(learned: learned)
@@ -247,7 +294,7 @@ struct AutoLanguageSessionTests {
             #expect(other.composer.inputLanguage == .chinese)
             // Text put in keeps the language it went in in.
             other.type("nihao ")
-            #expect(learned.conversationLanguage(AutoLanguage.conversationKey(app: Self.slack, title: "random - Acme")) == .chinese)
+            #expect(learned.conversationLanguage(self.key("random - Acme")) == .chinese)
         }
     }
 
@@ -268,7 +315,7 @@ struct AutoLanguageSessionTests {
     @Test func anotherConversationInTheSameFieldIsNoticedAfterAClick() async throws {
         try await withInterfaceLanguage("en") {
             let learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
-            learned.conversationTyped(try #require(AutoLanguage.conversationKey(app: Self.slack, title: "english-team - Acme")), in: .english)
+            learned.conversationTyped(try #require(key("english-team - Acme")), in: .english)
             let host = host(learned: learned)
             answer(host)
             #expect(host.composer.inputLanguage == .chinese)
@@ -296,7 +343,7 @@ struct AutoLanguageSessionTests {
     @Test func theConversationsNameKeepsChatsWithOneTitleApart() async throws {
         try await withInterfaceLanguage("en") {
             let learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
-            learned.conversationTyped(try #require(AutoLanguage.conversationKey(app: Self.slack, title: "Chat", name: "Alice")), in: .english)
+            learned.conversationTyped(try #require(key("Chat", name: "Alice")), in: .english)
             let alice = host(learned: learned)
             alice.send(.conversation(ConversationRead(title: "Chat", name: "Alice", before: ""), focus: alice.session.fieldSession))
             #expect(alice.composer.inputLanguage == .english)
@@ -314,6 +361,134 @@ struct AutoLanguageSessionTests {
             host.send(.blur)
             host.focus()
             #expect(host.composer.inputLanguage == .chinese)
+        }
+    }
+
+    @Test func anAnswerToAReadAgainAfterTypingChangesNothing() async throws {
+        try await withInterfaceLanguage("en") {
+            let learned = newLearned()
+            for title in ["english-team - Acme", "other-team - Acme"] {
+                learned.conversationTyped(try #require(key(title)), in: .english)
+            }
+            let host = host(learned: learned)
+            answer(host)
+            #expect(host.composer.inputLanguage == .chinese)
+            // Read again; the user types while the read is under way; its answer, another conversation with the field
+            // empty as it was read, comes after: the field is the user's.
+            reread(host)
+            host.type("nihao ")
+            answer(host, title: "english-team - Acme", before: "")
+            #expect(host.composer.inputLanguage == .chinese)
+            // What went in is still in the field: a later read that can't see the text doesn't take it for empty.
+            reread(host)
+            answer(host, title: "other-team - Acme", before: nil)
+            #expect(host.composer.inputLanguage == .chinese)
+        }
+    }
+
+    @Test func aChatsNameFoundOrMissedThisTimeIsTheSameConversation() async throws {
+        try await withInterfaceLanguage("en") {
+            // Found before, missed now: the user's switch stands.
+            let missed = host(learned: newLearned())
+            answer(missed, title: "WhatsApp", name: "Alice", specific: false)
+            tapShift(missed)
+            #expect(missed.composer.inputLanguage == .english)
+            reread(missed)
+            answer(missed, title: "(2) WhatsApp", name: nil, specific: false)
+            #expect(missed.composer.inputLanguage == .english)
+            // Missed before, found now: not decided again by what is remembered of the chat.
+            let learned = newLearned()
+            learned.conversationTyped(try #require(key("WhatsApp", name: "Bob")), in: .chinese)
+            learned.conversationTyped(try #require(key("WhatsApp", name: "Carol")), in: .chinese)
+            let found = host(learned: learned)
+            answer(found, title: "WhatsApp", specific: false)
+            tapShift(found)
+            reread(found)
+            answer(found, title: "WhatsApp", name: "Bob", specific: false)
+            #expect(found.composer.inputLanguage == .english)
+            // Another chat's name: another conversation, decided again.
+            reread(found)
+            answer(found, title: "WhatsApp", name: "Carol", specific: false)
+            #expect(found.composer.inputLanguage == .chinese)
+        }
+    }
+
+    @Test func aTitleThatDoesntTellTheConversationRemembersNothing() async throws {
+        try await withInterfaceLanguage("en") {
+            let learned = newLearned()
+            learned.conversationTyped(try #require(key("Chat")), in: .english)
+            let host = host(learned: learned)
+            answer(host, title: "Chat", specific: false)
+            #expect(host.composer.inputLanguage == .chinese, "not recalled")
+            let mail = self.host(learned: learned)
+            answer(mail, title: "Mail", specific: false)
+            tapShift(mail)
+            mail.type("ok")
+            #expect(learned.conversationLanguage(key("Mail")) == nil, "not kept")
+            // The messages still tell.
+            let messages = self.host(learned: learned)
+            answer(messages, title: "Chat", messages: "Thanks, see you at the standup tomorrow", specific: false)
+            #expect(messages.composer.inputLanguage == .english)
+        }
+    }
+
+    @Test func aToolbarsFieldHasNoConversation() async throws {
+        try await withInterfaceLanguage("en") {
+            let learned = newLearned()
+            learned.conversationTyped(try #require(key("general - Acme")), in: .english)
+            let host = host(learned: learned)
+            answer(host, messages: "Thanks, see you at the standup tomorrow", toolbar: true)
+            #expect(host.composer.inputLanguage == .chinese, "nothing remembered nor read applies")
+            // Typing an address there records nothing for the page.
+            let address = self.host(learned: learned)
+            answer(address, title: "New Tab", toolbar: true)
+            tapShift(address)
+            address.type("github.com")
+            #expect(learned.conversationLanguage(key("New Tab")) == nil)
+            // Its own text still tells.
+            let text = self.host(learned: learned)
+            answer(text, before: "Thanks, see you at the standup tomorrow", toolbar: true)
+            #expect(text.composer.inputLanguage == .english)
+        }
+    }
+
+    @Test func nothingIsReadOrRememberedInAPasswordManagerOrWithoutTheSalt() async throws {
+        try await withInterfaceLanguage("en") {
+            let manager = host(app: "com.1password.1password", passwordField: nil)
+            manager.send(.passwordField(nil, focus: manager.session.fieldSession))
+            manager.send(.passwordField(false, focus: manager.session.fieldSession))
+            #expect(manager.conversationReads.isEmpty)
+            // The salt couldn't be read (`WeekStats.countsApps`): nothing is told or kept.
+            let learned = newLearned()
+            learned.conversationTyped(try #require(key("general - Acme")), in: .english)
+            let unsalted = host(learned: learned)
+            unsalted.session.services.weekStats.countsApps = false
+            answer(unsalted)
+            #expect(unsalted.composer.inputLanguage == .chinese)
+            answer(unsalted, title: "random - Acme")
+            tapShift(unsalted)
+            #expect(learned.conversationLanguage(key("random - Acme")) == nil)
+        }
+    }
+
+    @Test func backspaceAndTheArrowsDontReadTheConversationAgain() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            answer(host)
+            #expect(host.conversationReads.count == 1)
+            for key in [KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"),
+                        KeyEvent(keyCode: VirtualKey.down, characters: "\u{F701}"),
+                        KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .shift)] {
+                _ = host.press(key)
+                host.fireTimers { if case .autoLanguage = $0 { true } else { false } }
+            }
+            #expect(host.conversationReads.count == 1)
+            // ⌥↓ (Slack's next channel) and Return (the message sent) may change it.
+            for key in [KeyEvent(keyCode: VirtualKey.down, characters: "\u{F701}", modifiers: .option), FakeHost.enter] {
+                _ = host.press(key)
+                host.fireTimers { if case .autoLanguage = $0 { true } else { false } }
+            }
+            #expect(host.conversationReads.count == 3)
         }
     }
 
@@ -336,6 +511,19 @@ struct AutoLanguageSessionTests {
             host.press(FakeHost.space)
             host.type("can")
             #expect(host.composer.engineState.candidates.first?.text == "can", "\(host.composer.engineState.candidates)")
+        }
+    }
+
+    @Test func pinyinThatIsAnEnglishWordStaysChineseAfterChineseText() async {
+        await withInterfaceLanguage("en") {
+            let chinese = host()
+            answer(chinese, before: "这个 bug ")
+            chinese.type("hen")
+            #expect(chinese.composer.engineState.candidates.first?.text == "很", "\(chinese.composer.engineState.candidates)")
+            let english = host()
+            answer(english, before: "I ")
+            english.type("can")
+            #expect(english.composer.engineState.candidates.first?.text == "can", "\(english.composer.engineState.candidates)")
         }
     }
 }

@@ -4,7 +4,8 @@ import Foundation
 /// The input language a text field starts in, chosen from what is around it (the owner's trial, 0.7.6): the user
 /// shouldn't have to switch. The first of these that gives an answer, among the input languages that can be typed now:
 /// the text already in the field before the caret (`language(ofText:)`), the language this conversation was last typed
-/// in (`LearnedStore.conversationLanguage`, kept by a hash of the app and its window's title), the language of the
+/// in (`LearnedStore.conversationLanguage`, kept by a salted hash of the app and its window's title, where the title tells
+/// the conversation: `ConversationRead.titleIsSpecific`), the language of the
 /// conversation's last messages, as the shell could read them. None: as before, the app's starting input.
 public enum AutoLanguage {
     /// How much of the text before the caret, or of the messages, is gone by: its last characters.
@@ -65,6 +66,9 @@ public enum AutoLanguage {
             if devanagari > 0 { counts[.hindi, default: 0] += 1 }
             if latin >= 2 { counts[.english, default: 0] += 1 }
         }
+        // A Han character counts as much as a Latin word, though it says less: Chinese text with English terms in it
+        // stays Chinese (a term or two never outvotes the characters around it), and a tie tells nothing. Mixed text
+        // leaning Chinese is wanted: the Chinese input types the English words too (`EnglishWordsEngine.englishFirst`).
         guard let top = counts.max(by: { $0.value < $1.value }), top.value >= least,
               counts.filter({ $0.value == top.value }).count == 1 else { return nil }
         guard top.key == .english else { return top.key }
@@ -85,24 +89,62 @@ public enum AutoLanguage {
     }
 
     /// The key a conversation is remembered by (`LearnedStore.conversationLanguage`): a hash of the app and its window's
-    /// title (Slack's "channel - workspace", a browser tab's title, a chat's name), never the title itself, and of the
-    /// conversation's `name` where the shell found one in the window (`ConversationRead.name`: where the title is only the
-    /// app's, as in WhatsApp or Messages); without one the key is the title's alone, as it always was. Nil without an app,
-    /// or without a title and a name.
-    public static func conversationKey(app: String?, title: String?, name: String? = nil) -> String? {
-        let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    /// title (Slack's "channel - workspace", a browser tab's title, a chat's name) without its unread count
+    /// (`conversationTitle`), never the title itself, and of the conversation's `name` where the shell found one in the
+    /// window (`ConversationRead.name`: where the title is only the app's, as in WhatsApp or Messages). Keyed by `salt`,
+    /// this install's (`InputSession.conversationSalt`), so that one who holds learned.json can't check a guess of a
+    /// title or a name against it. Nil without an app, a salt, or a title and a name.
+    public static func conversationKey(app: String?, title: String?, name: String? = nil, salt: Data?) -> String? {
+        let title = title.map(conversationTitle) ?? ""
         let name = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard let app, !app.isEmpty, !title.isEmpty || !name.isEmpty else { return nil }
-        // The unit separator keeps "a" + "bc" apart from "ab" + "c"; no name: the title's key of old.
+        guard let app, !app.isEmpty, let salt, !salt.isEmpty, !title.isEmpty || !name.isEmpty else { return nil }
+        // The unit separator keeps "a" + "bc" apart from "ab" + "c"; no name: the title's alone.
         let conversation = name.isEmpty ? title : title + "\u{1F}" + name
-        let digest = SHA256.hash(data: Data((app.lowercased() + "\u{0}" + conversation).utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        // "conversation" first: never the same as a hash made with the same salt of something else (the week's apps).
+        let text = "conversation\u{0}" + app.lowercased() + "\u{0}" + conversation
+        let code = HMAC<SHA256>.authenticationCode(for: Data(text.utf8), using: SymmetricKey(data: salt))
+        return code.map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Whether the text before the caret ends in an English word and a space ("I ", "thanks, "): where letters that are
-    /// pinyin and an English word ("can", "he") offer the English word first (`EnglishWordsEngine.englishBefore`).
+    /// Marks an app puts before its title while something is unread ("• Slack", "* Inbox").
+    static let unreadMarks: Set<Character> = ["•", "●", "◦", "*"]
+
+    /// `title` trimmed and without what changes as messages come in and are read: an unread mark first (`unreadMarks`), an
+    /// unread count in brackets at its start or end ("(3) WhatsApp", "Inbox (12)", "[2] Chat", "(99+) Gmail"). The same
+    /// conversation keeps one key then.
+    static func conversationTitle(_ title: String) -> String {
+        var title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        while let first = title.first, unreadMarks.contains(first) {
+            title = title.dropFirst().trimmingCharacters(in: .whitespaces)
+        }
+        for (open, close) in [("(", ")"), ("[", "]")] as [(Character, Character)] {
+            if title.first == open, let end = title.firstIndex(of: close),
+               isCount(title[title.index(after: title.startIndex)..<end]) {
+                title = title[title.index(after: end)...].trimmingCharacters(in: .whitespaces)
+            }
+            if title.last == close, let start = title.lastIndex(of: open),
+               isCount(title[title.index(after: start)..<title.index(before: title.endIndex)]) {
+                title = title[..<start].trimmingCharacters(in: .whitespaces)
+            }
+        }
+        return title
+    }
+
+    /// Whether `text` is a count: digits, "+" after them at most ("99+").
+    private static func isCount(_ text: Substring) -> Bool {
+        let digits = text.last == "+" ? text.dropLast() : text
+        return !digits.isEmpty && digits.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    /// How much of the text before the caret is looked at for Chinese (`endsInEnglishWord`).
+    static let englishBeforeScan = 40
+
+    /// Whether the text before the caret ends in an English word and a space ("I ", "thanks, ") with no Chinese in its
+    /// last `englishBeforeScan` characters: where letters that are pinyin and an English word ("can", "he") offer the
+    /// English word first (`EnglishWordsEngine.englishBefore`). Not in Chinese with an English term in it ("这个 bug "):
+    /// "hen", "you", "men" there are pinyin.
     public static func endsInEnglishWord(_ before: String?) -> Bool {
-        guard let before, before.last == " " else { return false }
+        guard let before, before.last == " ", !String(before.suffix(englishBeforeScan)).containsHan else { return false }
         var word = before.dropLast()
         if word.last == "," { word = word.dropLast() }
         let letters = word.reversed().prefix { $0.isASCII && ($0.isLetter || $0 == "'") }
@@ -124,8 +166,8 @@ public enum AutoLanguage {
 
 /// What the shell read of the conversation a field is in (`SessionOutput.readConversation`, `SessionEvent.conversation`),
 /// off the session's thread: its window's title, the conversation's name in the window, the field's text before the caret,
-/// its last messages. Nil: not read. Nothing of it is kept or logged: the title and the name only as their hash
-/// (`AutoLanguage.conversationKey`).
+/// its last messages, and what tells whether it is a conversation and which (`titleIsSpecific`, `inToolbar`). Nil: not
+/// read. Nothing of it is kept or logged: the title and the name only as their hash (`AutoLanguage.conversationKey`).
 public struct ConversationRead: Equatable, Sendable {
     public struct Parts: OptionSet, Hashable, Sendable {
         public let rawValue: Int
@@ -143,11 +185,24 @@ public struct ConversationRead: Equatable, Sendable {
     public var name: String?
     public var before: String?
     public var messages: String?
+    /// Whether the title tells this conversation from the app's others, as far as the shell can tell: a web page's
+    /// (a browser tab's, an Electron app's page), or one with the chat's name found (`name`). False: a native app's
+    /// window title, which may be the same for all its chats; no language is remembered by it (`InputSession`).
+    public var titleIsSpecific: Bool
+    /// The field is in a toolbar (a browser's address bar, a search field): no conversation's. Only its own text and the
+    /// app's starting input tell its language; nothing is remembered for it.
+    public var inToolbar: Bool
 
-    public init(title: String? = nil, name: String? = nil, before: String? = nil, messages: String? = nil) {
+    public init(title: String? = nil, name: String? = nil, before: String? = nil, messages: String? = nil,
+                titleIsSpecific: Bool = false, inToolbar: Bool = false) {
         self.title = title
         self.name = name
         self.before = before
         self.messages = messages
+        self.titleIsSpecific = titleIsSpecific
+        self.inToolbar = inToolbar
     }
+
+    /// Whether a name was found (`name`, not blank).
+    var named: Bool { !(name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
 }
