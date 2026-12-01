@@ -225,7 +225,10 @@ enum SettingsPageImages {
     /// - `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
     ///   `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed;
     /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`);
-    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be).
+    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be);
+    /// - `magickey=…`: Common's magic key card open (`open`), with the keyboard focus on | as when picking a key with ← →
+    ///   (`picking`), a key turning into the magic key (`effect:0.5`), another key in use (`key:#`), any of them
+    ///   comma-separated (`MagicKeyCard.showForImages`); else closed, as a page starts.
     static func run(output: URL, options: [String]) -> Never {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
@@ -426,6 +429,9 @@ enum SettingsPageImages {
             model.refreshPlugins()
         }
         if lists.contains("expand=1") { model.expandedLists = Set(CollapsedRows.Kind.allCases) }
+        if let magicKey = lists.first(where: { $0.hasPrefix("magickey=") }) {
+            MagicKeyCard.showForImages(String(magicKey.dropFirst("magickey=".count)), in: model)
+        }
     }
 
     /// Settings → Commands → a command's Edit: a program with its icon and color chosen and a Test run done
