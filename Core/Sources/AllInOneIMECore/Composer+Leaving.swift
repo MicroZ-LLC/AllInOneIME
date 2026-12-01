@@ -7,8 +7,18 @@ extension Composer {
     /// (the shell's blur and commit). What is being composed and not yet confirmed (pinyin) is dropped and nothing of it
     /// goes in, the same in every app (the owner, 2026-11-15; #116). The rest goes as `commitAll` has it.
     public func leaveField() -> [Effect] {
+        let dropped = leftWhileListening()
         modifierChangesMissed()  // a modifier held now is released elsewhere
-        return commitAll(convertingComposition: false)
+        return dropped + commitAll(convertingComposition: false)
+    }
+
+    /// The field left or clicked while dictation records (the voice key still held): a click between the key's press and
+    /// its release makes the hold a shortcut's (decision D2, 2026-12-01), so the recording stops and nothing heard goes
+    /// in; the release, unseen or seen later, then finds nothing to stop. Once the key is let go (`.finishing`) the
+    /// transcript is the user's and leaves as `commitAll` has it.
+    func leftWhileListening() -> [Effect] {
+        guard case let .listening(id, _) = voice else { return [] }
+        return cancelVoice(id)
     }
 
     /// Whether what is being typed can wait for the field while the focus is elsewhere (`InputSession.blurred`): pinyin

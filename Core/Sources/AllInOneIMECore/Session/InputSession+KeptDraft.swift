@@ -48,6 +48,8 @@ extension InputSession {
         autocompleteLeft(.ignored)
         clipboardLeft()
         suggestionsLeft()
+        // Dropped first, so a draft typed before dictation can wait for the field as any draft does.
+        if keptDraft == nil { perform(composer.leftWhileListening()) }
         if keptDraft == nil {
             if composer.waitsForField {
                 composer.modifierChangesMissed()  // a modifier held now is released elsewhere, as `leaveField` has it
