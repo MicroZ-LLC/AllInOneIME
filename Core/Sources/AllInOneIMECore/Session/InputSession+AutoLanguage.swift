@@ -29,6 +29,12 @@ struct AutoLanguageField {
     /// The user switched the input language in this field (Shift): nothing automatic changes it again until the
     /// conversation changes or the field is left.
     var userSwitched = false
+    /// How many times the user switched in this field, and how many when a read again was due (`rereadConversation`):
+    /// a switch while it is on its way (`rereadPending`) is the user's for the conversation the answer tells, so the
+    /// answer neither undoes it nor files it under the conversation left (#238's review: ⌥↓ in Slack, then Shift).
+    var switchCount = 0
+    var switchedAtAsk = 0
+    var rereadPending = false
     /// The latest timer reading the conversation again (`TimerID.autoLanguage`).
     var token = 0
     /// What is right before the caret as far as the session saw it go in; nil: not known (a click since, a key that
@@ -98,12 +104,17 @@ extension InputSession {
     /// conversation. A toolbar's field (an address bar) has no conversation: its own text and the app's start only.
     func conversationRead(_ read: ConversationRead, focus: Int) {
         guard focus == fieldSession, autoLanguage.asked == focus, autoLanguageApplies else { return }
+        let rereadPending = autoLanguage.rereadPending
+        autoLanguage.rereadPending = false
         let parts = autoLanguage.parts, titled = parts.contains(.title) && !read.inToolbar, salt = conversationSalt
         let key = titled ? AutoLanguage.conversationKey(app: field.app, title: read.title, name: read.name, salt: salt) : nil
         let titleKey = titled ? AutoLanguage.conversationKey(app: field.app, title: read.title, salt: salt) : nil
         let before = parts.contains(.text) ? read.before : nil
         if autoLanguage.read {
-            guard rereadDecides(key: key, titleKey: titleKey, read: read, before: before) else { return }
+            let switched = rereadPending && autoLanguage.switchCount != autoLanguage.switchedAtAsk
+            // The user's switch meanwhile is what the conversation the field is in now is typed in.
+            defer { if switched { rememberConversationLanguage() } }
+            guard rereadDecides(key: key, titleKey: titleKey, read: read, before: before, switched: switched) else { return }
         } else if autoLanguage.typed {
             // The first read came after text went in: the field is the user's now. What it is in is remembered from here.
             autoLanguage.read = true
@@ -133,14 +144,15 @@ extension InputSession {
     /// A read again: whether it decides the field's language again. Only another conversation counts, with the field
     /// empty (as far as can be told) and nothing typed since the read was asked (`typedAtAsk`): an answer that comes back
     /// after the user typed changes nothing. The same title with the chat's name found or missed only this time is the
-    /// same conversation (its key the named one from then on); another one with text in the field is the user's.
-    private func rereadDecides(key: String?, titleKey: String?, read: ConversationRead, before: String?) -> Bool {
+    /// same conversation (its key the named one from then on); another one with text in the field, or the user's switch
+    /// since the read was due (`switched`), is the user's.
+    private func rereadDecides(key: String?, titleKey: String?, read: ConversationRead, before: String?, switched: Bool) -> Bool {
         guard let key, key != autoLanguage.conversation else { return false }
         if titleKey == autoLanguage.titleKey, read.named != autoLanguage.named {
             if read.named { takeConversation(key, titleKey: titleKey, read: read) }
             return false
         }
-        guard autoLanguage.typedCount == autoLanguage.typedAtAsk, before.map(\.isEmpty) ?? !autoLanguage.typed else {
+        guard !switched, autoLanguage.typedCount == autoLanguage.typedAtAsk, before.map(\.isEmpty) ?? !autoLanguage.typed else {
             takeConversation(key, titleKey: titleKey, read: read)
             return false
         }
@@ -181,7 +193,9 @@ extension InputSession {
         guard composer.input != before else { return }
         autoLanguage.userSwitched = true
         autoLanguage.carried = false
-        rememberConversationLanguage()
+        autoLanguage.switchCount += 1
+        // With a read again on its way the conversation may be another one already: the answer remembers it.
+        if !autoLanguage.rereadPending { rememberConversationLanguage() }
     }
 
     /// `key` was answered (`handled`: the input method took it; `inserted`: what went into the field with it): what is
@@ -236,13 +250,21 @@ extension InputSession {
     /// The conversation read again after `delay`, where it was read with a title: only that can tell another one.
     private func rereadConversation(after delay: TimeInterval) {
         guard autoLanguage.read, autoLanguage.conversation != nil, autoLanguageApplies else { return }
+        // Switches are counted from the first key or click that may have changed it, not from the last one.
+        if !autoLanguage.rereadPending { (autoLanguage.rereadPending, autoLanguage.switchedAtAsk) = (true, autoLanguage.switchCount) }
         autoLanguage.token += 1
         emit(.startTimer(.autoLanguage(autoLanguage.token), after: delay))
     }
 
     /// `TimerID.autoLanguage`: the conversation read again, as it was the first time, with nothing composed.
     func autoLanguageTimer(_ token: Int) {
-        guard token == autoLanguage.token, autoLanguage.asked == fieldSession, !composer.isComposing, autoLanguageApplies else { return }
+        guard token == autoLanguage.token else { return }  // a later one is due
+        guard autoLanguage.asked == fieldSession, !composer.isComposing, autoLanguageApplies else {
+            // Not read again: a switch meanwhile is the conversation's the field was in.
+            if autoLanguage.rereadPending, autoLanguage.switchCount != autoLanguage.switchedAtAsk { rememberConversationLanguage() }
+            autoLanguage.rereadPending = false
+            return
+        }
         autoLanguage.typedAtAsk = autoLanguage.typedCount
         emit(.readConversation(focus: fieldSession, parts: autoLanguage.parts))
     }
