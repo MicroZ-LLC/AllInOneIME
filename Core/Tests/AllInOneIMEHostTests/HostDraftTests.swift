@@ -98,6 +98,12 @@ struct HostDraftTests {
             }
             host.session.services.voiceSupported = { true }
             host.session.services.isVoiceKeyHeld = { true }
+            let settings = host.session.services.loadSettings
+            host.session.services.loadSettings = {  // turned on, as a trial is (`Config.voiceInput`)
+                var config = settings()
+                config.voiceInput = true
+                return config
+            }
             host.focus()  // the settings applied again: dictation on (`Composer.voiceEnabled`)
             host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: run.now))
             host.fireTimers()

@@ -593,7 +593,7 @@ public final class InputSession {
         if valid { services.autocomplete.saw(switch: config.autocomplete) }
         autocompleteTakeSettings(config)
         let app = app ?? self.app
-        composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()  // off for now
+        composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()  // a trial: off until turned on
         composer.actionKey = config.actionKey
         composer.commandTrigger = config.commandTrigger
         UIText.commandTrigger = config.commandTrigger  // the panel's and the notices' text
@@ -1395,7 +1395,7 @@ public final class InputSession {
             noticeExpired()
         case let .voiceHold(token):
             guard token == voiceArmToken else { return }
-            perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime()))
+            perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime(), pointerMoved: services.pointerMovedWithin))
         case let .autocomplete(token):
             autocompletePaused(token)
         case let .suggestions(timer):

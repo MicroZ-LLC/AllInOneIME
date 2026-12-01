@@ -644,6 +644,35 @@ struct ComposerTests {
         }
     }
 
+    @Test func aShortcutOrAClickWhileRecordingDropsWhatWasRecorded() {
+        // A key the input method never saw (a slow ⌘S the app's menu took) or a ⌘-click after dictation started: at the
+        // release nothing is recorded, nothing goes in.
+        for used in [(key: true, pointer: false), (key: false, pointer: true)] {
+            let (c, _) = composer()
+            _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+            #expect(c.voiceHoldElapsed(now: 1.5).last == .startVoice(id: 1, language: .chinese))
+            (c.keyPressedWithin, c.pointerUsedWithin) = ({ _ in used.key }, { _ in used.pointer })
+            #expect(c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 3).first == .cancelVoice(id: 1))
+            #expect(c.voice == .off && c.draft.isEmpty && c.markedText.isEmpty)
+        }
+        // Held alone throughout: what was heard goes in.
+        let (d, _) = composer()
+        _ = d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+        _ = d.voiceHoldElapsed(now: 1.5)
+        #expect(d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 3) == [.stopVoice(id: 1), .showPanel])
+    }
+
+    @Test func thePointerMovedWhileTheKeyIsHeldStartsNoDictation() {
+        // Aiming a ⌘-click: the pointer moves while right ⌘ is down.
+        let (c, _) = composer()
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+        var lookedBack: TimeInterval?
+        #expect(c.voiceHoldElapsed(now: 1.5, pointerMoved: { lookedBack = $0; return true }).isEmpty && c.voice == .off)
+        #expect(lookedBack == 0.5, "since the key went down")
+        // Long enough to aim a click or reach a key: dictation waits most of half a second.
+        #expect(Composer.voiceArmDelay >= 0.4)
+    }
+
     @Test func aMissedReleaseStillStopsTheRecording() {
         // Left ⌘ goes down during dictation, right ⌘ is released, then left ⌘.
         let (c, _) = composer()

@@ -261,7 +261,7 @@ sections[input].fields[voiceInput].id = "voiceInput"
 sections[input].fields[voiceInput].kind = "toggle"
 sections[input].fields[voiceInput].label = "Hold right ⌘ to talk, release to stop"
 sections[input].fields[voiceInput].platforms[0] = "mac"
-sections[input].fields[voiceInput].value = true
+sections[input].fields[voiceInput].value = false
 sections[input].id = "input"
 sections[input].title = "Input"
 sections[writing].fields[outputLanguages].choices[=en].label = "English"
@@ -1334,7 +1334,7 @@ sections[input].fields[voiceInput].id = "voiceInput"
 sections[input].fields[voiceInput].kind = "toggle"
 sections[input].fields[voiceInput].label = "按住右 ⌘ 说话，松开结束"
 sections[input].fields[voiceInput].platforms[0] = "mac"
-sections[input].fields[voiceInput].value = true
+sections[input].fields[voiceInput].value = false
 sections[input].id = "input"
 sections[input].title = "输入"
 sections[writing].fields[outputLanguages].choices[=en].label = "英文"

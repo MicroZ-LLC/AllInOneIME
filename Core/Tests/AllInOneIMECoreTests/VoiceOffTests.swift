@@ -21,7 +21,7 @@ struct VoiceOffTests {
     @Test func theSettingsDocumentsHaveNoVoiceFields() throws {
         for language in ["en", "zh"] {
             for platform in [SettingsPlatform.mac, .windows] {
-                let (service, url) = try service(#"{"uiLanguage": "\#(language)", "voiceInput": true, "actionKey": "optionTap"}"#,
+                let (service, url) = try service(#"{"uiLanguage": "\#(language)", "voiceInputOn": true, "actionKey": "optionTap"}"#,
                                                  platform: platform)
                 let document = service.document()
                 #expect(document.field("voiceInput") == nil, "\(platform) \(language)")

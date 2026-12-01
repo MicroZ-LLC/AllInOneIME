@@ -2873,7 +2873,7 @@ public final class Composer {
         return [.stopVoice(id: id), .showPanel]
     }
 
-    private func cancelVoice(_ id: Int, refresh: Bool = true) -> [Effect] {
+    func cancelVoice(_ id: Int, refresh: Bool = true) -> [Effect] {
         voice = .off
         actsAfterVoice = false
         guard refresh else { return [.cancelVoice(id: id)] }

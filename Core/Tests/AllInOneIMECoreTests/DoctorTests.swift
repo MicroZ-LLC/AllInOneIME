@@ -64,6 +64,7 @@ struct DoctorTests {
         let findings = Doctor.findings(facts {
             $0.accessibility = .denied
             $0.microphone = .denied
+            $0.config?.voiceInput = true  // turned on, as a trial is
             $0.automation = ["Notes": .denied, "Terminal": .granted]
         }, chinese: false)
         #expect(findings.map(\.fix).contains(.openPrivacy(.accessibility)) && findings.map(\.fix).contains(.openPrivacy(.microphone))
