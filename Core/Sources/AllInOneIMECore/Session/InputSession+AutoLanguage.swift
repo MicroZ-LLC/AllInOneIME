@@ -84,7 +84,7 @@ extension InputSession {
     func conversationRead(_ read: ConversationRead, focus: Int) {
         guard focus == fieldSession, autoLanguage.asked == focus, autoLanguageApplies else { return }
         let parts = autoLanguage.parts
-        let key = parts.contains(.title) ? AutoLanguage.conversationKey(app: field.app, title: read.title) : nil
+        let key = parts.contains(.title) ? AutoLanguage.conversationKey(app: field.app, title: read.title, name: read.name) : nil
         let before = parts.contains(.text) ? read.before : nil
         if autoLanguage.read {
             // Read again: only another conversation, the field empty (as far as can be told), counts.
@@ -106,11 +106,13 @@ extension InputSession {
         }
         guard !autoLanguage.userSwitched, !composer.isComposing else { return }
         let usable = composer.inputLanguages
-        let chosen = AutoLanguage.decide(before: before, remembered: services.learned.conversationLanguage(key),
-                                         messages: parts.contains(.messages) ? read.messages : nil, among: usable)
-        log.notice("auto language: \(chosen == nil ? "no answer" : "an answer") (title \(key == nil ? "none" : "read"), \(before?.count ?? -1) characters before, \(read.messages?.count ?? -1) of messages)")
+        let decision = AutoLanguage.decision(before: before, remembered: services.learned.conversationLanguage(key),
+                                             messages: parts.contains(.messages) ? read.messages : nil, among: usable)
+        // Which signal answered and lengths only, never what was read: how the trial is checked in real apps.
+        let answer = decision.map { "an answer (\($0.signal.rawValue), \($0.language.rawValue);" } ?? "no answer ("
+        log.notice("auto language: \(answer) title \(key == nil ? "none" : "read"), name \(read.name == nil ? "none" : "found"), \(before?.count ?? -1) characters before, \(read.messages?.count ?? -1) of messages)")
         // No answer: as before, but a language chosen automatically for another conversation goes back to the app's.
-        guard let target = chosen.map(Input.language) ?? (autoLanguage.carried ? appliedDefaultInput : nil) else { return }
+        guard let target = decision.map({ Input.language($0.language) }) ?? (autoLanguage.carried ? appliedDefaultInput : nil) else { return }
         switchAutomatically(to: target)
     }
 

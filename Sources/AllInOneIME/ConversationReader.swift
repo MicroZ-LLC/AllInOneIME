@@ -5,19 +5,23 @@ import AllInOneIMEMac
 import InputMethodKit
 
 /// What Accessibility tells of the conversation a field is in (`SessionOutput.readConversation`, `AutoLanguage`): the
-/// focused window's title, and, in Slack and Chromium browsers, the last messages near the field. Where this app may use
-/// Accessibility already (`AXIsProcessTrusted`: never asked for here), never in or around a password field, never during
-/// secure input, within `budget` seconds all told, each call a quarter of a second at most. Off the main thread: it
-/// waits on the app. Nothing of it is kept or logged here (lengths only).
+/// focused window's title, and, in any app that shows them to Accessibility, the last messages above the field and the
+/// conversation's name (`ConversationWalk`). Where this app may use Accessibility already (`AXIsProcessTrusted`: never
+/// asked for here), never in or around a password field, never during secure input, within `budget` seconds all told,
+/// each call a quarter of a second at most. Off the main thread: it waits on the app. Nothing of it is kept or logged
+/// here (lengths only).
 enum ConversationReader {
-    /// The apps whose messages are read near the field: Slack, and the Chromium browsers' pages (Gmail, a web chat). Not
-    /// WeChat (4.x tells Accessibility nothing), nor any other app: its window's title only.
-    static let messageApps: Set<String> = ["com.tinyspeck.slackmacgap", "com.google.chrome", "com.microsoft.edgemac",
-                                           "com.brave.browser", "company.thebrowser.browser"]
-    /// The most read all told, and how many elements and characters of messages.
+    /// The most read all told, and how many elements (`nameElements` of them for the conversation's name at most) and
+    /// characters of messages.
     static let budget: TimeInterval = 0.3
     static let elementLimit = 300
+    static let nameElements = 60
     static let messageCharacters = AutoLanguage.scanned
+
+    /// The only thing known of particular apps here (the owner's OK, 0.7.6): the identifiers of the element that shows
+    /// the conversation's name where the window's title is the app's own. Messages' title over the transcript,
+    /// WhatsApp's chat header.
+    static let nameIdentifiers: Set<String> = ["ConversationTitle", "NavigationBar_HeaderViewButton"]
 
     /// `parts` of the conversation `app` (its bundle id: the app being typed in) is in, but the text before the caret
     /// (the input controller reads that through the field itself). Any thread but the main one.
@@ -31,63 +35,17 @@ enum ConversationReader {
             AXUIElementSetMessagingTimeout(window, 0.25)
             read.title = PageContextReader.string(window, kAXTitleAttribute)
         }
-        if parts.contains(.messages), let app, messageApps.contains(app.lowercased()),
-           let focused = PageContextReader.element(application, kAXFocusedUIElementAttribute),
+        // The name with the messages only: the key it goes into is the same in every read of this field.
+        if parts.contains(.messages), let focused = PageContextReader.element(application, kAXFocusedUIElementAttribute),
            !isSecure(focused) {
-            read.messages = messages(above: focused, deadline: deadline)
+            var walk = ConversationWalk(deadline: deadline)
+            read.messages = walk.messages(above: focused)
+            read.name = walk.name
         }
         return read
     }
 
-    /// The text of what comes before the field in its page, nearest first, as far as `messageCharacters`: from each
-    /// element above it on the way up to the page (its web area: Slack's, a browser tab's), the siblings before the one
-    /// on the way, last first, each read depth first from its end. A chat's message list comes before its composer; its
-    /// last messages are the nearest. Nil where the field is in no page (a browser's address bar), or nothing was read.
-    /// Nothing of a password field.
-    static func messages(above field: AXUIElement, deadline: TimeInterval) -> String? {
-        var texts: [String] = [], count = 0, visited = 0
-        var current = field
-        func full() -> Bool {
-            count >= messageCharacters || visited >= elementLimit || ProcessInfo.processInfo.systemUptime >= deadline
-        }
-        func collect(_ element: AXUIElement, depth: Int) {
-            guard !full(), depth < 12 else { return }
-            visited += 1
-            AXUIElementSetMessagingTimeout(element, 0.05)
-            let role = PageContextReader.string(element, kAXRoleAttribute)
-            if isSecure(element) { return }
-            if role == kAXStaticTextRole as String, let text = PageContextReader.string(element, kAXValueAttribute) {
-                texts.append(text)
-                count += text.count
-                return
-            }
-            for child in PageContextReader.children(element).reversed() {
-                collect(child, depth: depth + 1)
-                if full() { return }
-            }
-        }
-        var inPage = false
-        for _ in 0..<24 {
-            guard !inPage, ProcessInfo.processInfo.systemUptime < deadline, let parent = PageContextReader.parent(current) else { break }
-            let role = PageContextReader.string(parent, kAXRoleAttribute)
-            if role == kAXWindowRole as String { break }
-            inPage = role == "AXWebArea"
-            let child = current
-            current = parent
-            guard !full() else { continue }
-            let siblings = PageContextReader.children(parent)
-            if let at = siblings.firstIndex(where: { CFEqual($0, child) }) {
-                for sibling in siblings[..<at].reversed() {
-                    collect(sibling, depth: 0)
-                    if full() { break }
-                }
-            }
-        }
-        guard inPage, !texts.isEmpty else { return nil }
-        return String(texts.reversed().joined(separator: "\n").suffix(messageCharacters))
-    }
-
-    private static func isSecure(_ element: AXUIElement) -> Bool {
+    static func isSecure(_ element: AXUIElement) -> Bool {
         PageContextReader.string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String
     }
 }

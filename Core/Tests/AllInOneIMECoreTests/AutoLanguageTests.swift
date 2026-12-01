@@ -49,6 +49,59 @@ struct AutoLanguageTests {
         #expect(AutoLanguage.conversationKey(app: nil, title: "general") == nil)
     }
 
+    @Test func aConversationsNameJoinsItsTitleInTheKeyWhereOneWasFound() throws {
+        let app = "net.whatsapp.WhatsApp"
+        let titleOnly = try #require(AutoLanguage.conversationKey(app: app, title: "WhatsApp"))
+        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: nil) == titleOnly, "no name: the key of old")
+        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: "  ") == titleOnly)
+        let alice = try #require(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: "Alice"))
+        #expect(alice != titleOnly && alice.count == 64 && !alice.contains("Alice"))
+        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: " Alice ") == alice)
+        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsApp", name: "Bob") != alice)
+        #expect(AutoLanguage.conversationKey(app: app, title: "WhatsAppA", name: "lice") != alice, "kept apart")
+        #expect(AutoLanguage.conversationKey(app: app, title: nil, name: "Alice") != nil, "a name without a title")
+        #expect(AutoLanguage.conversationKey(app: nil, title: "WhatsApp", name: "Alice") == nil)
+    }
+
+    @Test func theSignalThatAnsweredIsTold() throws {
+        let both: [Language] = [.chinese, .english]
+        let before = try #require(AutoLanguage.decision(before: "今天下午有空吗", remembered: .english, messages: nil, among: both))
+        #expect(before.language == .chinese && before.signal == .before)
+        let remembered = try #require(AutoLanguage.decision(before: "", remembered: .english, messages: "我们明天见", among: both))
+        #expect(remembered.language == .english && remembered.signal == .remembered)
+        let messages = try #require(AutoLanguage.decision(before: nil, remembered: .korean, messages: "我们明天见", among: both))
+        #expect(messages.language == .chinese && messages.signal == .messages)
+        #expect(AutoLanguage.decision(before: nil, remembered: nil, messages: "10:02 AM", among: both) == nil)
+    }
+
+    @Test func timesAndDatesAreNoMessages() {
+        for line in ["下午 2:23", "上午10:05", "10:02 AM", "10:02\u{202F}p.m.", "Yesterday", "Yesterday at 9:41 PM", "今天",
+                     "昨天 下午3:00", "星期一", "周日 晚上 8:30", "2026年11月30日", "11/30/26", "Nov 30, 2026", "Monday",
+                     "Today at 3 PM", "12"] {
+            #expect(AutoLanguage.isTimeOrDate(line), "\(line)")
+        }
+        for line in ["下午好", "明天见", "ok see you at 3", "Hi.", "Sunday brunch?", "收到", "a", ""] {
+            #expect(!AutoLanguage.isTimeOrDate(line), "\(line)")
+        }
+    }
+
+    @Test func theInterfacesTimesAndNamesDontOutvoteTheMessages() {
+        // A Chinese interface: a time over each short English message.
+        let chineseInterface = "下午 2:23\nok see you\n下午 2:24\nsounds good\n下午 2:25\nthanks"
+        #expect(AutoLanguage.language(ofText: chineseInterface) == nil, "as read, the times tie with the messages")
+        #expect(AutoLanguage.messageText(chineseInterface) == "ok see you\nsounds good\nthanks")
+        #expect(AutoLanguage.decide(before: nil, remembered: nil, messages: chineseInterface, among: [.chinese, .english]) == .english)
+        // English names over short Chinese messages.
+        let englishNames = "Mary Anne Johnson\n好的\nMary Anne Johnson\n收到\nMary Anne Johnson\n明天见"
+        #expect(AutoLanguage.language(ofText: englishNames) == .english, "as read, the names win")
+        #expect(AutoLanguage.messageText(englishNames) == "好的\n收到\n明天见")
+        #expect(AutoLanguage.decide(before: nil, remembered: nil, messages: englishNames, among: [.chinese, .english]) == .chinese)
+        // A long line twice is a message, not a name; the text before the caret is never filtered.
+        let long = "Let's meet at the station tomorrow morning"
+        #expect(AutoLanguage.messageText("\(long)\n\(long)") == "\(long)\n\(long)")
+        #expect(AutoLanguage.decide(before: "下午 2:23 下午 2:24", remembered: .english, messages: nil, among: [.chinese, .english]) == .chinese)
+    }
+
     @Test func whatIsBeforeTheCaretForEnglishWordsInTheChineseInput() {
         #expect(AutoLanguage.endsInEnglishWord("I "))
         #expect(AutoLanguage.endsInEnglishWord("我说 thanks, "))
@@ -237,6 +290,19 @@ struct AutoLanguageSessionTests {
             host.fireTimers { if case .autoLanguage = $0 { true } else { false } }
             answer(host, title: "general - Acme", before: "half a sentence")
             #expect(host.composer.inputLanguage == .english)
+        }
+    }
+
+    @Test func theConversationsNameKeepsChatsWithOneTitleApart() async throws {
+        try await withInterfaceLanguage("en") {
+            let learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
+            learned.conversationTyped(try #require(AutoLanguage.conversationKey(app: Self.slack, title: "Chat", name: "Alice")), in: .english)
+            let alice = host(learned: learned)
+            alice.send(.conversation(ConversationRead(title: "Chat", name: "Alice", before: ""), focus: alice.session.fieldSession))
+            #expect(alice.composer.inputLanguage == .english)
+            let bob = host(learned: learned)
+            bob.send(.conversation(ConversationRead(title: "Chat", name: "Bob", before: ""), focus: bob.session.fieldSession))
+            #expect(bob.composer.inputLanguage == .chinese, "another chat in the same window")
         }
     }
 

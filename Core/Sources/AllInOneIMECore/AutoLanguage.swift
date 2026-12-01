@@ -13,14 +13,31 @@ public enum AutoLanguage {
     /// or more each).
     static let least = 2
 
+    /// Which of the three told the field's language (`decision`): for the log, never what was read.
+    public enum Signal: String, Sendable {
+        case before, remembered, messages
+    }
+
     /// The language `before` (the field's text before the caret), `remembered` (the conversation's) and `messages` (the
     /// conversation's last messages) choose, in that order, among `usable`; nil: none of them tells one that can be
     /// typed, and the field starts as it would have.
     public static func decide(before: String?, remembered: Language?, messages: String?, among usable: [Language]) -> Language? {
+        decision(before: before, remembered: remembered, messages: messages, among: usable)?.language
+    }
+
+    /// `decide`'s answer and the signal that gave it. The messages go by their text without the interface's
+    /// (`messageText`: times, dates, names repeated); the text before the caret is the user's own, taken as it is.
+    public static func decision(before: String?, remembered: Language?, messages: String?,
+                                among usable: [Language]) -> (language: Language, signal: Signal)? {
         let french = usable.contains(.french)
-        let candidates = [before.flatMap { language(ofText: $0, french: french) }, remembered,
-                          messages.flatMap { language(ofText: $0, french: french) }]
-        return candidates.lazy.compactMap { $0 }.first { usable.contains($0) }
+        if let language = before.flatMap({ language(ofText: $0, french: french) }), usable.contains(language) {
+            return (language, .before)
+        }
+        if let remembered, usable.contains(remembered) { return (remembered, .remembered) }
+        if let language = messages.flatMap({ language(ofText: messageText($0), french: french) }), usable.contains(language) {
+            return (language, .messages)
+        }
+        return nil
     }
 
     /// The language `text` is written in, by its script, from its last `scanned` characters: the script there is most of
@@ -68,11 +85,17 @@ public enum AutoLanguage {
     }
 
     /// The key a conversation is remembered by (`LearnedStore.conversationLanguage`): a hash of the app and its window's
-    /// title (Slack's "channel - workspace", a browser tab's title, a chat's name), never the title itself. Nil without
-    /// an app or a title.
-    public static func conversationKey(app: String?, title: String?) -> String? {
-        guard let app, !app.isEmpty, let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
-        let digest = SHA256.hash(data: Data((app.lowercased() + "\u{0}" + title).utf8))
+    /// title (Slack's "channel - workspace", a browser tab's title, a chat's name), never the title itself, and of the
+    /// conversation's `name` where the shell found one in the window (`ConversationRead.name`: where the title is only the
+    /// app's, as in WhatsApp or Messages); without one the key is the title's alone, as it always was. Nil without an app,
+    /// or without a title and a name.
+    public static func conversationKey(app: String?, title: String?, name: String? = nil) -> String? {
+        let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let name = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard let app, !app.isEmpty, !title.isEmpty || !name.isEmpty else { return nil }
+        // The unit separator keeps "a" + "bc" apart from "ab" + "c"; no name: the title's key of old.
+        let conversation = name.isEmpty ? title : title + "\u{1F}" + name
+        let digest = SHA256.hash(data: Data((app.lowercased() + "\u{0}" + conversation).utf8))
         return digest.map { String(format: "%02x", $0) }.joined()
     }
 
@@ -100,13 +123,14 @@ public enum AutoLanguage {
 }
 
 /// What the shell read of the conversation a field is in (`SessionOutput.readConversation`, `SessionEvent.conversation`),
-/// off the session's thread: its window's title, the field's text before the caret, its last messages. Nil: not read.
-/// Nothing of it is kept or logged: the title only as its hash (`AutoLanguage.conversationKey`).
+/// off the session's thread: its window's title, the conversation's name in the window, the field's text before the caret,
+/// its last messages. Nil: not read. Nothing of it is kept or logged: the title and the name only as their hash
+/// (`AutoLanguage.conversationKey`).
 public struct ConversationRead: Equatable, Sendable {
     public struct Parts: OptionSet, Hashable, Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
-        /// The focused window's title.
+        /// The focused window's title, and the conversation's name where the window shows one apart from it.
         public static let title = Parts(rawValue: 1 << 0)
         /// The field's text before the caret (`AutoLanguage.scanned` characters at most).
         public static let text = Parts(rawValue: 1 << 1)
@@ -115,11 +139,14 @@ public struct ConversationRead: Equatable, Sendable {
     }
 
     public var title: String?
+    /// The conversation's name, where the window shows it apart from its title (WhatsApp's, Messages' chat).
+    public var name: String?
     public var before: String?
     public var messages: String?
 
-    public init(title: String? = nil, before: String? = nil, messages: String? = nil) {
+    public init(title: String? = nil, name: String? = nil, before: String? = nil, messages: String? = nil) {
         self.title = title
+        self.name = name
         self.before = before
         self.messages = messages
     }
