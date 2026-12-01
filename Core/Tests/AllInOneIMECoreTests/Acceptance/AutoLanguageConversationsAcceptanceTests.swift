@@ -124,6 +124,25 @@ struct AutoLanguageConversationsAcceptanceTests {
         #expect(field.language == .english, "the same conversation: the user's switch stands")
     }
 
+    /// A counter in the middle of the title, as a mail page's ("Inbox (3) - someone - Gmail"): one more unread is not
+    /// another conversation.
+    @Test(arguments: [["Inbox (3) - someone - Gmail", "Inbox (4) - someone - Gmail"],
+                      ["Inbox (4) - someone - Gmail", "Inbox (3) - someone - Gmail"],
+                      ["Inbox (9) - someone - Gmail", "Inbox (10) - someone - Gmail"]])
+    func anUnreadCounterInTheMiddleOfATitleDoesNotMakeAnotherConversation(_ titles: [String]) {
+        let rig = LanguageRig(start: .english)
+        typed(rig, in: .chinese, app: Apps.mail, title: titles[0], specific: true)
+        let field = rig.field(app: Apps.mail)
+        #expect(rig.answer(field, title: titles[1], messages: Messages.english, specific: true))
+        #expect(field.language == .chinese, "the conversation remembered whatever the counter says")
+        // In the same field: the counter going up while the user is there leaves their own switch standing.
+        rig.shiftTap(field)
+        #expect(field.language == .english)
+        #expect(rig.after(field, click: true) == 2, "a click has the conversation read again")
+        rig.answer(field, title: titles[0], messages: Messages.chinese, specific: true)
+        #expect(field.language == .english, "the same conversation: the user's switch stands")
+    }
+
     /// The chat's name the shell finds at the first read and at the read again of the same title.
     @Test(arguments: [["Tom", nil], [nil, "Tom"]] as [[String?]])
     func theChatNameFoundOrMissedBetweenTwoReadsOfOneTitleIsTheSameConversation(_ names: [String?]) {
@@ -189,6 +208,52 @@ struct AutoLanguageConversationsAcceptanceTests {
         let before = [Late.fieldEmptyNothingTyped: "", .typedSinceTheReadWasAsked: "ok", .textAlreadyInTheField: "see you"]
         rig.answer(field, title: "#产品讨论 - Acme", before: before[late], messages: Messages.chinese, specific: true)
         #expect(field.language == (late == .fieldEmptyNothingTyped ? .chinese : .english), "\(late)")
+    }
+
+    /// How the conversation changes in the same field, and when the answer for the new one comes: after the user's own
+    /// Shift, or only after they also typed.
+    struct OwnSwitch: Sendable, CustomTestStringConvertible {
+        var click: Bool
+        var typedBeforeTheAnswer: Bool
+        var testDescription: String {
+            (click ? "a click on another channel" : "⌘K, a shortcut the app took")
+                + (typedBeforeTheAnswer ? ", typed before the answer" : ", the answer before anything is typed")
+        }
+
+        static let all = [true, false].flatMap { click in
+            [false, true].map { OwnSwitch(click: click, typedBeforeTheAnswer: $0) }
+        }
+    }
+
+    /// The user's own Shift after the conversation changed and before the new one's answer came: it stands, and it is
+    /// the NEW conversation's from then on, not the one's they left.
+    @Test(arguments: OwnSwitch.all)
+    func theUsersOwnSwitchBeforeTheNewConversationsAnswerStandsAndIsTheNewConversations(_ c: OwnSwitch) {
+        let rig = LanguageRig(start: .english)
+        typed(rig, in: .chinese, title: "#launch - Acme", specific: true)  // the old conversation: Chinese
+        let field = rig.field()
+        #expect(rig.answer(field, title: "#launch - Acme", messages: Messages.english, specific: true))
+        #expect(field.language == .chinese, "the old conversation's language")
+        // To another channel, the field still empty; its answer hasn't come yet.
+        #expect(rig.after(field, click: c.click, key: c.click ? nil : Keys.commandK) == 2, "the conversation wasn't read again")
+        rig.shiftTap(field)
+        #expect(field.language == .english, "the user's own switch")
+        if c.typedBeforeTheAnswer { field.type("ok ") }
+        rig.answer(field, title: "#产品讨论 - Acme", before: c.typedBeforeTheAnswer ? "ok " : "", messages: Messages.chinese,
+                   specific: true)
+        #expect(field.language == .english, "the late answer switched it back")
+        rig.passTime(field)
+        #expect(field.language == .english, "something switched it back later")
+        if !c.typedBeforeTheAnswer { field.type("ok ") }
+        #expect(field.language == .english)
+        // Remembered for the new conversation, whose messages say Chinese.
+        let new = rig.field()
+        #expect(rig.answer(new, title: "#产品讨论 - Acme", messages: Messages.chinese, specific: true))
+        #expect(new.language == .english, "the new conversation doesn't have the user's choice")
+        // Not for the one they left, whose messages say English: it still gives Chinese.
+        let old = rig.field()
+        #expect(rig.answer(old, title: "#launch - Acme", messages: Messages.english, specific: true))
+        #expect(old.language == .chinese, "the user's choice went to the conversation they left")
     }
 
     // MARK: D7 — which keys have the conversation read again

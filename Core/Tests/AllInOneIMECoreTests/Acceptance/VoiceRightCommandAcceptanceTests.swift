@@ -23,8 +23,9 @@ import AllInOneIMETestSupport
 // anywhere (`SessionServices.pointerMovedWithin`, `keyPressedWithin`, `pointerUsedWithin`, played by the rig's world),
 // and that the recognizer throws its recording away when asked to.
 
-/// A text field with the focus, Chinese and English the input languages, voice input supported on the system.
-private final class VoiceRig {
+/// A text field with the focus, Chinese and English the input languages, voice input supported on the system. Shared
+/// with VoiceDroppedRecordingAcceptanceTests.swift.
+final class VoiceRig {
     /// What the session reads of the system: the modifiers held, a key pressed anywhere, the pointer moved or a button
     /// clicked anywhere (D2), the time.
     final class World: @unchecked Sendable {
@@ -109,7 +110,7 @@ private final class VoiceRig {
 
 /// Level one's engine, which takes the grave key as the shape-code marker once pinyin has started, as librime does with
 /// a shape-code schema.
-private final class ShapeMarkEngine: PinyinEngine {
+final class ShapeMarkEngine: PinyinEngine {
     let base = FakeEngine()
 
     init() {

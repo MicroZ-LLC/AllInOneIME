@@ -372,7 +372,7 @@ struct AIConfigAcceptanceTests {
             ("extensionSources", ["https://example.com/ext.git"]), ("extensionPreferences", ["a": ["b": "c"]]),
             ("plugins", ["evil"]), ("jargonFile", "/etc/passwd"),
             // keys of the config that aren't on the allowlist
-            ("voiceInput", false), ("actionKey", "space"), ("maxTokens", 99999), ("claudeInBackground", false),
+            ("voiceInputOn", true), ("voiceInput", false), ("actionKey", "space"), ("maxTokens", 99999), ("claudeInBackground", false),
         ]
         let url = try AIC.tempConfig()
         let before = try AIC.bytes(url)
