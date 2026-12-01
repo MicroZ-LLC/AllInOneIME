@@ -223,7 +223,8 @@ enum SettingsPageImages {
     /// - `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
     ///   `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed;
     /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`);
-    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be).
+    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be);
+    /// - `magickey=picking`: Common's row of magic keys with the keyboard focus on |, as when picking one with ← →.
     static func run(output: URL, options: [String]) -> Never {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
@@ -419,6 +420,7 @@ enum SettingsPageImages {
             (model.config.refusedCustomCommands, model.config.unconfirmedCommands) = ([], [])
         }
         if lists.contains("expand=1") { model.expandedLists = Set(CollapsedRows.Kind.allCases) }
+        if lists.contains("magickey=picking") { MagicKeyRow.shownCursor = "|" }
     }
 
     /// Settings → Commands → a command's Edit: a program with its icon and color chosen and a Test run done

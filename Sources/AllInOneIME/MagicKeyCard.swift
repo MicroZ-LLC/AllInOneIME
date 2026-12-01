@@ -1,11 +1,10 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// Common's first section (owner, 2026-11-29: first, above everything else, in every later version): the magic key, the
-/// symbol commands start with, drawn as a key, with what it does and an example, Change ▾ at the right as the AI page's
-/// chosen row has it. A click on the card opens the symbols to pick from (`Config.commandTriggers`), the one in use
-/// checked, as the row before it did; it is still the config's `commandTrigger`. For VoiceOver the card is one element,
-/// "Magic key: ~", that opens the same menu.
+/// Common's magic key section: the key in use drawn as a real key, what it does and how a command is typed with it,
+/// and under that the symbols it can be (`Config.commandTriggers`) as a row of keys, the one in use raised in the
+/// accent color (`MagicKeyRow`). One click on a key chooses it: no menu, no second step. Still the config's
+/// `commandTrigger`. For VoiceOver the top is one element, "Magic key: @", and the row a radio group.
 struct MagicKeyCard: View {
     @ObservedObject var model: SettingsModel
 
@@ -13,73 +12,67 @@ struct MagicKeyCard: View {
 
     var body: some View {
         Section {
-            Menu {
-                // One of the symbols that type as themselves in every mode: picked, never typed, so there is nothing to
-                // refuse. A toggle each: the menu's own checkmark on the one in use.
-                ForEach(Config.commandTriggers, id: \.self) { symbol in
-                    Toggle(symbol == "@" ? tr("@（默认）", "@ (default)") : symbol,
-                           isOn: Binding(get: { model.config.commandTrigger == symbol },
-                                         set: { if $0 { model.config.commandTrigger = symbol } }))
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: Self.gap) {
+                    MagicKeyCap(symbol: trigger, size: Self.keySize)
+                    summary
                 }
-            } label: {
-                card.contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(tr("魔法键：", "Magic key: ") + trigger)
+                .accessibilityHint(SettingsSpot.magicKey.note ?? "")
+                // Under the words, not under the key: the key and the row read as the one in use and the others.
+                MagicKeyRow(trigger: $model.config.commandTrigger).padding(.leading, Self.keySize + Self.gap)
             }
-            // Drawn by SwiftUI as a plain button: AppKit's pop-up would draw its own bezel around the card.
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .accessibilityLabel(tr("魔法键：", "Magic key: ") + trigger)
-            .accessibilityHint(SettingsSpot.magicKey.note ?? "")
+            .padding(.vertical, 6)
             .settingsRow(.magicKey, shown: model.spot)
         }
         .disabled(!model.canSave)
     }
 
-    private var card: some View {
-        HStack(spacing: 14) {
-            MagicKeyCap(symbol: trigger)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(SettingsSpot.magicKey.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
-                Text(SettingsSpot.magicKey.note ?? "").font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                // A command as it is typed with this key.
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(tr("例如 ", "e.g. ")).foregroundStyle(.secondary)
-                    Text(trigger + "translate").monospaced().foregroundStyle(.primary)
-                }
-                .font(.callout)
-            }
-            // All the room but Change ▾'s: in a narrow window the line wraps only where it has to.
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(tr("更换 ▾", "Change ▾")).foregroundStyle(Color.accentColor).fontWeight(.medium).fixedSize()
+    private static let keySize: CGFloat = 60
+    private static let gap: CGFloat = 16
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(SettingsSpot.magicKey.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
+            Text(SettingsSpot.magicKey.note ?? "").font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            effect
         }
-        .padding(.vertical, 6)
+        // In a narrow window the lines wrap only where they have to.
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What the key does, then a command as it is typed with it: "@ → command panel · e.g. @translate".
+    private var effect: some View {
+        HStack(alignment: .center, spacing: 5) {
+            KeyCap(symbol: trigger, size: 20, raised: false)
+            Image(systemName: "arrow.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            Text(tr("命令面板", "command panel")).foregroundStyle(.secondary)
+            Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2)
+            Text(tr("例如 ", "e.g. ")).foregroundStyle(.secondary)
+                + Text(trigger + "translate").monospaced().foregroundStyle(.primary)
+        }
+        .font(.callout)
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
     }
 }
 
-/// The magic key drawn as a key: its symbol large, bold and monospaced on a rounded square tinted with the accent color,
-/// a little deeper at its bottom edge, as a key is.
+/// The magic key drawn large as a key of a Mac keyboard (`KeyCap`), neither tinted nor a button: it shows the key in
+/// use. A new choice presses it, and its symbol rolls over to the new one, in under 0.2 s.
 struct MagicKeyCap: View {
     let symbol: String
-    var size: CGFloat = 52
-    @Environment(\.colorScheme) private var scheme
+    var size: CGFloat = 60
+    @State private var pressed = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
-        let dark = scheme == .dark
-        Text(symbol)
-            .font(.system(size: size * 0.62, weight: .bold, design: .monospaced))
-            .foregroundStyle(Color.accentColor)
-            .frame(width: size, height: size)
-            .background {
-                // Its bottom edge showing under an opaque face, which the tint is on.
-                ZStack {
-                    shape.fill(Color.accentColor.opacity(dark ? 0.45 : 0.3)).offset(y: 1.5)
-                    shape.fill(Color(nsColor: .controlBackgroundColor))
-                    shape.fill(Color.accentColor.opacity(dark ? 0.18 : 0.08))
+        KeyCap(symbol: symbol, size: size, pressed: pressed)
+            .onChange(of: symbol) {
+                withAnimation(.easeOut(duration: 0.06)) { pressed = true } completion: {
+                    withAnimation(.spring(response: 0.16, dampingFraction: 0.55)) { pressed = false }
                 }
             }
-            .overlay(shape.strokeBorder(Color.accentColor.opacity(dark ? 0.6 : 0.4), lineWidth: 1))
             .accessibilityHidden(true)
     }
 }

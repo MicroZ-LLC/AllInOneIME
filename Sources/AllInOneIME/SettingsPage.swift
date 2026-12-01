@@ -20,10 +20,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     /// More Settings' groups, in order.
     static let groups: [SettingsPage] = [.inputAndKeys, .suggestions, .privacy, .interface, .advanced]
 
-    /// Common's sections, top to bottom: the page draws them from this list (`SettingsView.pageContent`). The owner fixed
-    /// the magic key as Common's first section on 2026-11-29, above everything else, in every later version: it must not
-    /// move (MagicKeyFirstAcceptanceTests).
-    static let commonSections: [CommonSection] = [.magicKey, .request, .input, .commands, .clipboard, .autocomplete]
+    /// Common's sections, top to bottom: the page draws them from this list (`SettingsView.pageContent`). The owner's
+    /// fixed order (2026-11-30): the field to say what to change first, the magic key second.
+    static let commonSections: [CommonSection] = [.request, .magicKey, .input, .commands, .clipboard, .autocomplete]
 
     /// More Settings for a group, nothing for a sidebar page.
     var parent: SettingsPage? { Self.groups.contains(self) ? .more : nil }
@@ -97,8 +96,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 }
 
-/// A section of the Common page (`SettingsPage.commonSections` orders them): the magic key's card (`MagicKeyCard`), the
-/// field to say what to change, Typing, Commands and features (Translate to), Clipboard history and Autocomplete.
+/// A section of the Common page (`SettingsPage.commonSections` orders them): the field to say what to change, the magic
+/// key's (`MagicKeyCard`), Typing, Commands and features (Translate to), Clipboard history and Autocomplete.
 enum CommonSection: CaseIterable {
     case magicKey, request, input, commands, clipboard, autocomplete
 }

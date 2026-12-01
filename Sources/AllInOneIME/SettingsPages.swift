@@ -10,7 +10,7 @@ extension SettingsView {
         switch page {
         case .week: EmptyView()  // `WeekStatsPage`, drawn instead of the form
         case .common:
-            // In the list's order, the magic key first (owner, 2026-11-29: it must not move).
+            // In the list's order (the owner's: what to change, then the magic key).
             ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
             Section {} footer: {
                 Text(Self.moreFooter(SettingsPage.more.shownCount(model.config)))
@@ -41,7 +41,7 @@ extension SettingsView {
         }
     }
 
-    /// A section of Common: the magic key, what to change said in a sentence, the input languages and how they're typed,
+    /// A section of Common: what to change said in a sentence, the magic key, the input languages and how they're typed,
     /// then the commands and the features most people use.
     @ViewBuilder private func commonSection(_ section: CommonSection) -> some View {
         switch section {
