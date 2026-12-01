@@ -117,10 +117,11 @@ struct KeyCap: View, Animatable {
 /// A key's legends on its face, `alone` of the way from both (0, as the key is printed and as the owner's approved
 /// design sizes them on a 48 pt key: the shifted symbol 15 pt, its middle a third of the way down, over the base one
 /// 12 pt and a little lighter, its middle 71 % down; ~ 20 pt and ` 15 pt, small marks; on a smaller key no smaller than
-/// 10.5 and 8.5 pt) to the symbol alone (1: about 60 % of the key, centered, as the magic key shows it). On the way the base legend is wiped away from the left as it fades,
-/// in the first 55 %, and the symbol, from 15 % on, as the base one makes room, slides to the middle and grows: a key of
-/// the row turning into the magic key. Each legend is centered on what it draws, not on the font's line (`KeyLegend`),
-/// but for a mark the font sets on its line (`MagicKeyNames.onLine`); `accent` of the way from `ink` to the accent color.
+/// 10.5 and 8.5 pt) to the symbol alone (1: about 60 % of the key, centered, as the magic key shows it). On the way the
+/// base legend is wiped away from the left as it fades, in the first 55 %, and the symbol, from 15 % on, as the base
+/// one makes room, slides to the middle and grows: a key of the row turning into the magic key. Each legend is centered
+/// on what it draws, not on the font's line (`KeyLegend`), but for a mark the font sets on its line
+/// (`MagicKeyNames.onLine`); `accent` of the way from `ink` to the accent color.
 private struct KeyLegends: View {
     let symbol: String
     let keySize: CGFloat

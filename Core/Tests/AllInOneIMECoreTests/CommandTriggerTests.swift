@@ -11,7 +11,8 @@ struct CommandTriggerTests {
     /// Not one ASCII symbol: letters, digits, whitespace, nothing, two symbols, another script's (the full-width ＠).
     static let notSymbols = ["a", "Z", "q", "0", "7", " ", "\t", "\n", "\u{3000}", "", "~~", "@@", "＠", "～", "é", "中", "~\u{301}"]
     /// pinyin's (rime-ice's) keys, its punctuation held after a digit, and every symbol it types as Chinese punctuation
-    /// but ! $ ^ (`punctuationTriggers`).
+    /// but ! $ ^ (`punctuationTriggers`), which can be the magic key; those that aren't it are still pinyin's punctuation
+    /// (`punctuationThatIsNotTheMagicKeyIsTheEngines`).
     static let typing = ["'", ";", "=", "-", ",", ".", "/", "[", "]", "\\", "`", ":", "?", "\"", "(", ")", "<", ">",
                          "{", "}", "_"]
 
@@ -119,7 +120,7 @@ struct CommandTriggerTests {
     /// With a trigger that types as itself, pinyin's own keys and the punctuation after a space or Chinese reach the engine
     /// as before: only the trigger opens the list.
     @Test func otherSymbolsStillTypeWithAnAllowedTrigger() {
-        for trigger in Config.commandTriggers {
+        for trigger in Config.commandTriggers + ["|"] {
             let composer = Composer(engine: FakeEngine(), actionKey: .enter)
             composer.commands = Command.builtins
             composer.commandTrigger = trigger
@@ -129,6 +130,26 @@ struct CommandTriggerTests {
                 #expect(composer.draft.isEmpty && composer.paletteMatches.isEmpty, "\(trigger): \(symbol) opened the list")
             }
             #expect(composer.handleKeyDown(k(trigger)).handled && composer.draft == trigger && !composer.paletteMatches.isEmpty)
+        }
+    }
+
+    /// ! $ ^ that aren't the magic key are pinyin's punctuation (！ ¥ ……) as before, at a sentence's start, after a space
+    /// or after Chinese: with ! the magic key, $ and ^ go to the engine and open nothing, and so with any other one.
+    @Test(arguments: Config.commandTriggers + ["|"])
+    func punctuationThatIsNotTheMagicKeyIsTheEngines(_ trigger: String) throws {
+        for symbol in Config.punctuationTriggers.map(String.init).sorted() where symbol != trigger {
+            for before: Character? in [nil, " ", "好"] {
+                let engine = FakeEngine()
+                let composer = Composer(engine: engine, actionKey: .enter)
+                composer.commands = Command.builtins
+                composer.commandTrigger = trigger
+                composer.characterBeforeCaret = { before }
+                _ = composer.handleKeyDown(k(symbol))
+                let after = before.map { "after \"\($0)\"" } ?? "at the start"
+                #expect(composer.draft.isEmpty && composer.paletteMatches.isEmpty, "\(trigger): \(symbol) \(after) opened the list")
+                let scalar = try #require(symbol.unicodeScalars.first)
+                #expect(engine.keys.last?.keycode == Int32(scalar.value), "\(trigger): \(symbol) \(after) didn't reach the engine")
+            }
         }
     }
 

@@ -87,14 +87,8 @@ struct MagicKeyCard: View {
             .buttonStyle(MagicKeyCapStyle(symbol: shown, ringed: focus == .key))
             .focused($focus, equals: .key)
             .focusEffectDisabled()
-            .onKeyPress(.space) {
-                toggle(fromKeyboard: true)
-                return .handled
-            }
-            .onKeyPress(.return) {
-                toggle(fromKeyboard: true)
-                return .handled
-            }
+            .onKeyPress(.space, phases: [.down, .repeat]) { pressBigKey($0) }
+            .onKeyPress(.return, phases: [.down, .repeat]) { pressBigKey($0) }
             .magicKeyFrame(Self.bigKey)
             .keyboardFrame(padding: Self.framePadding, keySize: MagicKeyCap.size)
             .accessibilityLabel(tr("魔法键", "Magic key"))
@@ -141,6 +135,13 @@ struct MagicKeyCard: View {
         .font(.callout)
         .lineLimit(1)
         .minimumScaleFactor(0.85)
+    }
+
+    /// Space or Return on the big key: the row opens or closes as the key goes down, not again with each repeat of a key
+    /// held; the repeats are taken all the same, so that none goes on to the button or the window.
+    private func pressBigKey(_ press: KeyPress) -> KeyPress.Result {
+        if press.phase == .down { toggle(fromKeyboard: true) }
+        return .handled
     }
 
     /// The row opening (a key turned before starts as printed again) or closing, from the keyboard or a click: the

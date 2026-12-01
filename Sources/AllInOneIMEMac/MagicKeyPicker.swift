@@ -26,7 +26,7 @@ public struct MagicKeyPicker: Sendable {
 
     /// The row's keys' size where it can be `width` wide (the card's): the largest, on whole half points, with which the
     /// thirteen keys, the gaps between them and the frame around them (`gap`) are no wider, up to 40 pt (the owner's
-    /// design's keys are 48 pt; 40 fits the default window); 24 pt at least.
+    /// design's keys are 48 pt); 24 pt at least.
     public static func keySize(forWidth width: Double) -> Double {
         var size = 40.0
         while size > 24, self.width(keySize: size) > width { size -= 0.5 }

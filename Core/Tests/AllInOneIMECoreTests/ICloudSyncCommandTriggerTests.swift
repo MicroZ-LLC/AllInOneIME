@@ -32,7 +32,8 @@ struct ICloudSyncCommandTriggerTests {
     /// A trigger Settings would refuse (a symbol typing needs, a letter, not a string) never comes in: this Mac's stays.
     @Test func aTriggerSettingsRefusesIsRefusedFromICloud() throws {
         let env = ICloudSync.Environment()
-        for trigger in Config.commandTriggers {
+        // |, no longer offered, is taken too: a config file that has it keeps it (`commandTriggers`).
+        for trigger in Config.commandTriggers + ["|"] {
             #expect(ICloudSync.problem("commandTrigger", .string(trigger), environment: env) == nil, "\(trigger)")
         }
         for refused in ["-", ",", "'", "a", "7", " ", "~~", ""] {

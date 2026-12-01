@@ -37,15 +37,17 @@ struct MagicKeyPickerTests {
         #expect(config.commandTrigger == "|")
     }
 
-    /// The thirteen keys fit the card: never wider than it, as large as it lets them be up to 40 pt (the settings window
-    /// at 760 pt, its narrowest, has about 467 pt in the card: keys of 31 pt; at 880 pt, 39 pt).
+    /// The thirteen keys fit the width they're given (the card's, measured as it is laid out): never wider than it, as
+    /// large as it lets them be, up to 40 pt, from the narrowest width that has room for them at 24 pt, their smallest.
+    /// How wide the card is in a window of a given width is the window's layout, which this doesn't reach.
     @Test func theRowFitsTheCard() {
-        for width in stride(from: 380.0, through: 1200, by: 0.5) {
+        let narrowest = MagicKeyPicker.width(keySize: 24)
+        for width in stride(from: narrowest, through: 1200, by: 0.5) {
             let size = MagicKeyPicker.keySize(forWidth: width)
             #expect(MagicKeyPicker.width(keySize: size) <= width, "\(width): keys of \(size)")
             #expect(size == 40 || MagicKeyPicker.width(keySize: size + 0.5) > width, "\(width): keys of \(size) could be larger")
         }
-        #expect(MagicKeyPicker.keySize(forWidth: 467) == 31)
+        #expect(MagicKeyPicker.keySize(forWidth: narrowest - 0.5) == 24)
         #expect(MagicKeyPicker.keySize(forWidth: 2000) == 40)
     }
 

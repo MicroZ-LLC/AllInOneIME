@@ -226,7 +226,7 @@ enum SettingsPageImages {
     ///   `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed;
     /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`);
     /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be);
-    /// - `magickey=…`: Common's magic key card open (`open`), with the keyboard focus on | as when picking a key with ← →
+    /// - `magickey=…`: Common's magic key card open (`open`), with the keyboard focus on ! as when picking a key with ← →
     ///   (`picking`), a key turning into the magic key (`effect:0.5`), another key in use (`key:#`), any of them
     ///   comma-separated (`MagicKeyCard.showForImages`); else closed, as a page starts.
     static func run(output: URL, options: [String]) -> Never {

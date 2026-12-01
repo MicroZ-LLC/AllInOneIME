@@ -10,7 +10,8 @@ import SwiftUI
 /// down, turns into the magic key (`KeyCap.alone`), then lifts off (`lifted`) to fly up into the magic key's place as the
 /// card closes the row. With the keyboard focus on the row, ← and → move between the keys it can be, Space or Return
 /// chooses one, Esc closes the row (the card's). VoiceOver reads the row as a radio group, "Magic key", each key a radio
-/// button named in words ("tilde"), the chosen one selected, the dimmed ones "not available".
+/// button named in words ("tilde"), the chosen one selected, the dimmed ones "not available"; a magic key the row doesn't
+/// offer (|, from an older version) is one more button after them, selected, named as the big key names it.
 struct MagicKeyRow: View {
     let trigger: String
     /// The key chosen, while it turns into the magic key (`MagicKeyPicker.choosing`), and how far it has (0 to 1).
@@ -71,27 +72,46 @@ struct MagicKeyRow: View {
         .onAppear { cursor = keys.firstIndex { $0.symbol == trigger } ?? Self.defaultIndex }
         .onKeyPress(.leftArrow) { move(-1) }
         .onKeyPress(.rightArrow) { move(1) }
-        .onKeyPress(.space) { chooseCursor() }
-        .onKeyPress(.return) { chooseCursor() }
+        // Repeats taken too, but only a key going down chooses: Space or Return held on the big key opens the row, and
+        // its repeats, which then come here, mustn't choose the key under the cursor (with | in use, @) in its place.
+        .onKeyPress(.space, phases: [.down, .repeat]) { chooseCursor($0) }
+        .onKeyPress(.return, phases: [.down, .repeat]) { chooseCursor($0) }
         .accessibilityRepresentation {
-            Picker(tr("魔法键", "Magic key"), selection: Binding(get: { choosing ?? trigger }, set: choose)) {
-                ForEach(keys, id: \.symbol) { key in
-                    Text(Self.spoken(key.symbol)).tag(key.symbol)
-                        .disabled(!MagicKeyPicker.canChoose(key.symbol))
+            // Every button tagged with its symbol, the selection always one of them (`choices`).
+            Picker(tr("魔法键", "Magic key"), selection: Binding(get: { selected }, set: choose)) {
+                ForEach(Self.choices(selected: selected), id: \.self) { symbol in
+                    Text(Self.spoken(symbol)).tag(symbol)
+                        .disabled(Self.dimmed(symbol))
                 }
             }
             .pickerStyle(.radioGroup)
         }
     }
 
+    /// The key shown in use: the one being chosen, else the magic key.
+    private var selected: String { choosing ?? trigger }
+
     private static let defaultSymbol = Config.default.commandTrigger
     private static let defaultIndex = MagicKeyPicker.row.firstIndex { $0.symbol == defaultSymbol } ?? 0
+
+    /// The radio group's buttons for VoiceOver: the row's keys, and after them the key in use when the row doesn't have
+    /// it (|, from an older version, which a config file keeps), so that the group's selection is never one it has no
+    /// button for. Choosing it again changes nothing (`MagicKeyPicker.choose`).
+    private static func choices(selected: String) -> [String] {
+        let row = MagicKeyPicker.row.map(\.symbol)
+        return row.contains(selected) ? row : row + [selected]
+    }
+
+    /// A key of the row the magic key can't be: ( ) and _, dimmed.
+    private static func dimmed(_ symbol: String) -> Bool {
+        !MagicKeyPicker.canChoose(symbol) && MagicKeyPicker.row.contains { $0.symbol == symbol }
+    }
 
     /// As VoiceOver reads a key of the row: its symbol in words, "(default)" after @, "(not available)" after one the
     /// magic key can't be.
     private static func spoken(_ symbol: String) -> String {
         let name = MagicKeyNames.spoken(symbol)
-        if !MagicKeyPicker.canChoose(symbol) { return name + tr("（不可用）", " (not available)") }
+        if dimmed(symbol) { return name + tr("（不可用）", " (not available)") }
         return symbol == defaultSymbol ? name + tr("（默认）", " (default)") : name
     }
 
@@ -110,8 +130,9 @@ struct MagicKeyRow: View {
         return .handled
     }
 
-    private func chooseCursor() -> KeyPress.Result {
-        choose(keys[cursor].symbol)
+    /// Space or Return: the key under the cursor chosen as the key goes down, never by a repeat.
+    private func chooseCursor(_ press: KeyPress) -> KeyPress.Result {
+        if press.phase == .down { choose(keys[cursor].symbol) }
         return .handled
     }
 }
