@@ -73,6 +73,23 @@ struct AutoLanguageTests {
         #expect(AutoLanguage.conversationTitle("(a) b") == "(a) b")
     }
 
+    /// Gmail's tab: the count in the middle, a word of its own. Each new mail is still the same conversation.
+    @Test func anUnreadCountInTheMiddleIsNoOtherConversation() throws {
+        let app = "com.google.Chrome"
+        let plain = try #require(key(app, "Inbox - someone - Gmail"))
+        for title in ["Inbox (3) - someone - Gmail", "Inbox (99+) - someone - Gmail", "Inbox [12] - someone - Gmail"] {
+            #expect(key(app, title) == plain, "\(title)")
+        }
+        #expect(AutoLanguage.conversationTitle("Inbox (3) - someone - Gmail") == "Inbox - someone - Gmail")
+        // Only a word of its own, only a number: these stay.
+        #expect(AutoLanguage.conversationTitle("Inbox(3) - Gmail") == "Inbox(3) - Gmail")
+        #expect(AutoLanguage.conversationTitle("Team (Berlin) - Slack") == "Team (Berlin) - Slack")
+        #expect(AutoLanguage.conversationTitle("a (3x) b") == "a (3x) b")
+        #expect(AutoLanguage.conversationTitle("a () b") == "a () b")
+        // Accepted: a number in brackets that isn't a count goes too (one key for titles that differ by it alone).
+        #expect(AutoLanguage.conversationTitle("Report (2024) final") == "Report final")
+    }
+
     @Test func aConversationsNameJoinsItsTitleInTheKeyWhereOneWasFound() throws {
         let app = "net.whatsapp.WhatsApp"
         let titleOnly = try #require(key(app, "WhatsApp"))

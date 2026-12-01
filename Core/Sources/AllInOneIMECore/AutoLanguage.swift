@@ -110,8 +110,10 @@ public enum AutoLanguage {
     static let unreadMarks: Set<Character> = ["•", "●", "◦", "*"]
 
     /// `title` trimmed and without what changes as messages come in and are read: an unread mark first (`unreadMarks`), an
-    /// unread count in brackets at its start or end ("(3) WhatsApp", "Inbox (12)", "[2] Chat", "(99+) Gmail"). The same
-    /// conversation keeps one key then.
+    /// unread count in brackets at its start or end ("(3) WhatsApp", "Inbox (12)", "[2] Chat", "(99+) Gmail"), or in the
+    /// middle as a word of its own ("Inbox (3) - someone - Gmail"). The same conversation keeps one key then. A number in
+    /// brackets that isn't a count goes too ("Report (2024) final" is "Report final"): that only gives titles that differ
+    /// by it alone one key, in the same app, which is less harm than a new key for every message that comes in.
     static func conversationTitle(_ title: String) -> String {
         var title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         while let first = title.first, unreadMarks.contains(first) {
@@ -127,7 +129,16 @@ public enum AutoLanguage {
                 title = title[..<start].trimmingCharacters(in: .whitespaces)
             }
         }
+        let words = title.split(separator: " ", omittingEmptySubsequences: false)
+        if words.contains(where: isBracketedCount) { title = words.filter { !isBracketedCount($0) }.joined(separator: " ") }
         return title
+    }
+
+    /// Whether `word` is a count in brackets: "(3)", "[12]", "(99+)".
+    private static func isBracketedCount(_ word: Substring) -> Bool {
+        guard word.count > 2, let open = word.first, let close = word.last,
+              open == "(" && close == ")" || open == "[" && close == "]" else { return false }
+        return isCount(word.dropFirst().dropLast())
     }
 
     /// Whether `text` is a count: digits, "+" after them at most ("99+").
