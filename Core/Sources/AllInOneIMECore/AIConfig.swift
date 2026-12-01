@@ -146,10 +146,10 @@ public enum AIConfig {
             }
         }
 
-        /// The config's own keys (and a few names of what it holds elsewhere, and `voiceInput`, voice input's key before
-        /// 0.7.7): one not on the allowlist is refused, not unreadable.
-        static let knownRoots: Set<String> = Set(Config.allKeys).union([
-            "extensionSources", "plugins", "extensions", "hosted", "apple", "bedrock", "jargon", "voiceInput",
+        /// The config's own keys (and a few names of what it holds elsewhere, and the keys earlier versions wrote:
+        /// `Config.retiredKeys`): one not on the allowlist is refused, not unreadable.
+        static let knownRoots: Set<String> = Set(Config.allKeys + Config.retiredKeys).union([
+            "extensionSources", "plugins", "extensions", "hosted", "apple", "bedrock", "jargon",
         ])
     }
 

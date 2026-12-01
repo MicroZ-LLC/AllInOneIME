@@ -488,8 +488,9 @@ public enum Doctor {
 
     // MARK: - The config file
 
-    /// The keys a config file may have: `Config`'s coding keys (those it writes, and those it only reads).
-    public static let knownConfigKeys = Set(Config.allKeys)
+    /// The keys a config file may have: `Config`'s coding keys (those it writes, and those it only reads), and those
+    /// earlier versions wrote that are ignored now (`Config.retiredKeys`): an upgraded file keeps them.
+    public static let knownConfigKeys = Set(Config.allKeys + Config.retiredKeys)
 
     /// What is wrong with the config file: it can't be read (no automatic fix: it is never replaced), keys this version
     /// doesn't know, values out of range, a language listed twice, more than 5 translation languages. The fixes go

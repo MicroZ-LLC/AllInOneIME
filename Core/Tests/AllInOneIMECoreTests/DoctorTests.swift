@@ -100,6 +100,17 @@ struct DoctorTests {
             .map(\.status) == [.ok])
     }
 
+    /// An upgraded user's file still holds `"voiceInput": true` (saving keeps the keys this version doesn't read): a
+    /// retired key, not one the doctor reports as unknown, every time. The Assistant knows it too.
+    @Test func aRetiredKeyIsNotReportedAsUnknown() throws {
+        #expect(Config.retiredKeys == ["voiceInput"])
+        var file = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Config.default)) as? [String: Any])
+        file["voiceInput"] = true
+        let data = try JSONSerialization.data(withJSONObject: file)
+        #expect(Doctor.configFindings(data: data, error: nil, config: .default, chinese: false).map(\.status) == [.ok])
+        #expect(Config.retiredKeys.allSatisfy(AIConfig.Key.knownRoots.contains))
+    }
+
     @Test func fixesPreviewAsActionsAndKeyRows() {
         let preview = Doctor.fixPreview([.downloadPack(.korean), .openKeyField(.gemini)], config: .default, environment: AIConfig.Environment())
         #expect(preview?.actions == [.downloadPack(.korean)] && preview?.needsKey == .gemini && preview?.edits.isEmpty == true)
