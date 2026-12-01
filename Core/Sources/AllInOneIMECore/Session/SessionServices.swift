@@ -92,6 +92,13 @@ public struct SessionServices {
     /// (`InputSession.caretMayHaveMoved`). A shell that can't tell them apart leaves it false: `pointerUsedWithin` then
     /// tells the clicks too.
     public var buttonUsedWithin: (_ seconds: TimeInterval) -> Bool
+    /// Whether a key went down in the last `seconds`, anywhere, also one the input method was never handed (a shortcut
+    /// the app's menu or the system took): the voice key held with it is that shortcut's, no dictation
+    /// (`Composer.keyPressedWithin`). A shell that can't tell leaves it false.
+    public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool
+    /// Whether the pointer moved in the last `seconds`, anywhere: the voice key held while aiming a ⌘-click is that
+    /// click's, no dictation (`Composer.voiceHoldElapsed`). A shell that can't tell leaves it false.
+    public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool
     /// Whether the voice key is still held with no mouse button down, when its hold timer fires.
     public var isVoiceKeyHeld: () -> Bool
     /// What reads a screenshot's text on the device (`Platform.current.text` by default).
@@ -262,7 +269,7 @@ public struct SessionServices {
         secureInputActive = { false }
         pointerUsedWithin = { _ in false }
         buttonUsedWithin = { _ in false }
-        isVoiceKeyHeld = { false }
+        (keyPressedWithin, pointerMovedWithin, isVoiceKeyHeld) = ({ _ in false }, { _ in false }, { false })
         recognizeText = Platform.current.text
         searchFiles = { _, _ in [] }
         instantResults = { _, _ in [] }

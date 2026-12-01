@@ -39,11 +39,13 @@ public enum MacKeyEvents {
         return result
     }
 
-    /// Device-dependent bits of NSEvent.modifierFlags (NX_DEVICELALTKEYMASK / NX_DEVICERALTKEYMASK).
+    /// Device-dependent bits of NSEvent.modifierFlags (NX_DEVICELALTKEYMASK / NX_DEVICERALTKEYMASK,
+    /// NX_DEVICELCMDKEYMASK / NX_DEVICERCMDKEYMASK).
     public static let leftOptionBit: UInt = 0x20, rightOptionBit: UInt = 0x40
+    public static let leftCommandBit: UInt = 0x08, rightCommandBit: UInt = 0x10
     /// All eight (IOKit's NX_DEVICE…KEYMASK): which side's key of each kind is down.
     public static let sideBits: [(bit: UInt, side: KeyModifiers)] = [
-        (0x01, .leftControl), (0x02, .leftShift), (0x04, .rightShift), (0x08, .leftCommand), (0x10, .rightCommand),
+        (0x01, .leftControl), (0x02, .leftShift), (0x04, .rightShift), (leftCommandBit, .leftCommand), (rightCommandBit, .rightCommand),
         (leftOptionBit, .leftOption), (rightOptionBit, .rightOption), (0x2000, .rightControl),
     ]
 

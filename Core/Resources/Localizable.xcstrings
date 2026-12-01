@@ -25902,8 +25902,56 @@
         }
       }
     },
+    "Hold right ⌘ to talk, release to stop" : {
+      "comment" : "按住右 ⌘ 说话，松开结束",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechte ⌘-Taste halten und sprechen, loslassen zum Beenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la tecla ⌘ derecha para hablar y suéltala para terminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez ⌘ droite pour parler, relâchez pour arrêter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右⌘を押したまま話し、離すと終了"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오른쪽 ⌘를 누른 채 말하고, 놓으면 중지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha o ⌘ direito pressionado para falar e solte para parar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住右 ⌘ 說話，放開即停止"
+          }
+        }
+      }
+    },
     "Hold right ⌥ to talk, release to stop" : {
       "comment" : "按住右 ⌥ 说话，松开结束",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39601,6 +39649,7 @@
     },
     "Press either ⌥ and let go right away; holding right ⌥ still dictates. @ commands also run on Return." : {
       "comment" : "按一下 ⌥ 马上松开，左右都行；按住右 ⌥ 仍然是说话。@ 命令按 ⏎ 也执行。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

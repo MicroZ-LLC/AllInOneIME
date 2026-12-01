@@ -227,7 +227,7 @@ struct DeleteCandidateTests {
         type("@imp", c)
         _ = c.handleKeyDown(tab)
         type("nihao", c)
-        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [.option, .rightOption], timestamp: 0)
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
         _ = c.voiceHoldElapsed()
         #expect(c.voice != .off)
         #expect(c.deleteCandidate(index: 0).isEmpty && engine.deleted.isEmpty, "\(engine.deleted)")

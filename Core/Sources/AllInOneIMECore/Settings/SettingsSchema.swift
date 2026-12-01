@@ -338,8 +338,8 @@ struct SettingsSchema {
             chineseTyping(&fields, characters: chinese)
             englishWords(&fields)
         }
-        if Features.voiceInput {  // off for now: no field, the setting kept as it is
-            add(toggle("voiceInput", tr("按住右 ⌥ 说话，松开结束", "Hold right ⌥ to talk, release to stop"),
+        if Features.voiceInput {  // switched off: no field, the setting kept as it is
+            add(toggle("voiceInput", tr("按住右 ⌘ 说话，松开结束", "Hold right ⌘ to talk, release to stop"),
                        tr("在这台 Mac 上识别，不上传", "Recognized on this Mac, never uploaded"), config.voiceInput, platforms: [.mac]),
                 to: &fields) { store.config.voiceInput = Self.bool($0) }
         }

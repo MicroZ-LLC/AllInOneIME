@@ -569,80 +569,127 @@ struct ComposerTests {
 
     // MARK: - Voice
 
-    /// Right Option down / up as modifier changes report them (device bit included).
-    func optionDown(_ c: Composer) -> [Composer.Effect] {
-        c.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [.option, .rightOption], timestamp: 0)
+    /// The voice key, the right ⌘ (`ModifierRoles.mac`), down / up as modifier changes report it (device bit included).
+    func voiceKeyDown(_ c: Composer) -> [Composer.Effect] {
+        c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
     }
 
-    func optionUp(_ c: Composer) -> [Composer.Effect] {
-        c.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [], timestamp: 0)
+    func voiceKeyUp(_ c: Composer) -> [Composer.Effect] {
+        c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 0)
     }
 
     /// Press and hold past the arming delay: dictation starts.
     func startDictation(_ c: Composer) -> [Composer.Effect] {
-        #expect(optionDown(c) == [.armVoice(delay: Composer.voiceArmDelay)])
+        #expect(voiceKeyDown(c) == [.armVoice(delay: Composer.voiceArmDelay)])
         return c.voiceHoldElapsed()
     }
 
-    @Test func holdingRightOptionDictatesIntoTheDraft() {
+    @Test func holdingRightCommandDictatesIntoTheDraft() {
         let (c, _) = improveDraft()
-        #expect(optionDown(c) == [.armVoice(delay: Composer.voiceArmDelay)])
+        #expect(voiceKeyDown(c) == [.armVoice(delay: Composer.voiceArmDelay)])
         #expect(c.voice == .off && c.draft == "@improve ")  // nothing happens until the hold is confirmed
         #expect(c.voiceHoldElapsed() == [.updateMarkedText, .showPanel, .startVoice(id: 1, language: .chinese)])
         #expect(c.voice == .listening(id: 1, text: "") && c.isComposing && c.wantsPanel)
         #expect(c.voiceText("我今天", id: 1) == [.updateMarkedText, .showPanel])
         #expect(c.markedText == "improve › 我今天" && c.markedCursor == 13)
-        #expect(optionUp(c) == [.stopVoice(id: 1), .showPanel])
+        #expect(voiceKeyUp(c) == [.stopVoice(id: 1), .showPanel])
         #expect(c.voice == .finishing(id: 1, text: "我今天"))
         #expect(c.voiceFinished("我今天有点不舒服", id: 1) == [.updateMarkedText, .showPanel])
         #expect(c.voice == .off && c.draft == "@improve 我今天有点不舒服" && c.phase == .drafting)
         #expect(c.handleKeyDown(spaceKey).effects.first == .startConversion(input: "我今天有点不舒服", id: 1))
     }
 
-    @Test(MacTerms()) func tapsAndOptionShortcutsNeverStartDictation() {
+    @Test(MacTerms()) func tapsAndCommandShortcutsNeverStartDictation() {
         // A tap: released before the hold is confirmed.
         let (c, _) = composer()
-        _ = optionDown(c)
-        #expect(optionUp(c) == [.notice("按住右 ⌥ 说话")])
+        _ = voiceKeyDown(c)
+        #expect(voiceKeyUp(c) == [.notice("按住右 ⌘ 说话")])
         #expect(c.voiceHoldElapsed().isEmpty && c.voice == .off)
-        // ⌥← with pinyin pending: the arrow goes to the engine, the pinyin stays as it is.
+        // ⌘← with pinyin pending: a shortcut, no dictation; the pinyin stays as it is.
         let (d, _) = composer()
         type("zhongguo", d)
-        _ = optionDown(d)
-        _ = d.handleKeyDown(KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .option))
+        _ = voiceKeyDown(d)
+        _ = d.handleKeyDown(KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .command))
         #expect(d.voiceHoldElapsed().isEmpty && d.voice == .off && d.engineState.isComposing && d.draft.isEmpty)
-        // Another modifier joining in (⌥⇧, ⌥⌘) is a shortcut.
+        // Another modifier joining in (⌘⇧, ⌘⌥) is a shortcut.
         let (e, _) = composer()
-        _ = optionDown(e)
-        _ = e.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.option, .rightOption, .shift], timestamp: 0)
+        _ = voiceKeyDown(e)
+        _ = e.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.command, .rightCommand, .shift], timestamp: 0)
         #expect(e.voiceHoldElapsed().isEmpty)
         // The key is no longer down when the timer fires (its release went unseen).
         let (f, _) = composer()
-        _ = optionDown(f)
+        _ = voiceKeyDown(f)
         #expect(f.voiceHoldElapsed(stillHeld: false).isEmpty && f.voice == .off)
-        // Right ⌥ while left ⌥ is held is not a hold on its own.
+        // Right ⌘ while left ⌘ is held is not a hold on its own, and the left ⌘ alone never dictates.
         let (g, _) = composer()
-        let both = g.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [.option, .leftOption, .rightOption], timestamp: 0)
+        let both = g.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .leftCommand, .rightCommand], timestamp: 0)
         #expect(both.isEmpty && g.voiceHoldElapsed().isEmpty)
+        let (h, _) = composer()
+        #expect(h.handleFlagsChanged(keyCode: VirtualKey.leftCommand, modifiers: [.command, .leftCommand], timestamp: 0).isEmpty)
+        #expect(h.voiceHoldElapsed().isEmpty && h.handleFlagsChanged(keyCode: VirtualKey.leftCommand, modifiers: [], timestamp: 0.1).isEmpty)
+        // A key the input method never saw (⌘C taken by the app's menu, ⌘Tab by the system), or a ⌘-click: no
+        // dictation when the hold is up, and no hint when the key is let go.
+        for used in [(key: true, pointer: false), (key: false, pointer: true)] {
+            let (m, _) = composer()
+            (m.keyPressedWithin, m.pointerUsedWithin) = ({ _ in used.key }, { _ in used.pointer })
+            #expect(m.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+                    == [.armVoice(delay: Composer.voiceArmDelay)])
+            #expect(m.voiceHoldElapsed(now: 1.2).isEmpty && m.voice == .off)
+            #expect(m.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 1.3).isEmpty)
+            let (q, _) = composer()
+            q.keyPressedWithin = { _ in used.key }
+            q.pointerUsedWithin = { _ in used.pointer }
+            _ = q.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+            #expect(q.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 1.05).isEmpty)
+        }
+    }
+
+    @Test func aShortcutOrAClickWhileRecordingDropsWhatWasRecorded() {
+        // A key the input method never saw (a slow ⌘S the app's menu took) or a ⌘-click after dictation started: at the
+        // release nothing is recorded, nothing goes in.
+        for used in [(key: true, pointer: false), (key: false, pointer: true)] {
+            let (c, _) = composer()
+            _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+            #expect(c.voiceHoldElapsed(now: 1.5).last == .startVoice(id: 1, language: .chinese))
+            (c.keyPressedWithin, c.pointerUsedWithin) = ({ _ in used.key }, { _ in used.pointer })
+            #expect(c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 3).first == .cancelVoice(id: 1))
+            #expect(c.voice == .off && c.draft.isEmpty && c.markedText.isEmpty)
+        }
+        // Held alone throughout: what was heard goes in.
+        let (d, _) = composer()
+        _ = d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+        _ = d.voiceHoldElapsed(now: 1.5)
+        #expect(d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 3) == [.stopVoice(id: 1), .showPanel])
+    }
+
+    @Test func thePointerMovedWhileTheKeyIsHeldStartsNoDictation() {
+        // Aiming a ⌘-click: the pointer moves while right ⌘ is down.
+        let (c, _) = composer()
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+        var lookedBack: TimeInterval?
+        #expect(c.voiceHoldElapsed(now: 1.5, pointerMoved: { lookedBack = $0; return true }).isEmpty && c.voice == .off)
+        #expect(lookedBack == 0.5, "since the key went down")
+        // Long enough to aim a click or reach a key: dictation waits most of half a second.
+        #expect(Composer.voiceArmDelay >= 0.4)
     }
 
     @Test func aMissedReleaseStillStopsTheRecording() {
-        // Left ⌥ goes down during dictation, right ⌥ is released, then left ⌥.
+        // Left ⌘ goes down during dictation, right ⌘ is released, then left ⌘.
         let (c, _) = composer()
         _ = startDictation(c)
-        #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftOption, modifiers: [.option, .leftOption, .rightOption], timestamp: 0).isEmpty)
-        #expect(c.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [.option, .leftOption], timestamp: 0)
+        #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftCommand, modifiers: [.command, .leftCommand, .rightCommand], timestamp: 0).isEmpty)
+        #expect(c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .leftCommand], timestamp: 0)
                 == [.stopVoice(id: 1), .showPanel])
-        // The release itself was never delivered: the next modifier change without right ⌥ ends it.
+        // The release itself was never delivered: the next modifier change without right ⌘ ends it.
         let (d, _) = composer()
         _ = startDictation(d)
         #expect(d.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 0)
                 == [.stopVoice(id: 1), .showPanel])
-        // Without device bits (older event sources) the Option flag decides.
+        // Without device bits (older event sources) the Command flag decides.
         let (e, _) = composer()
-        _ = e.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: .option, timestamp: 0)
+        _ = e.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: .command, timestamp: 0)
         _ = e.voiceHoldElapsed()
-        #expect(e.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [], timestamp: 0)
+        #expect(e.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 0)
                 == [.stopVoice(id: 1), .showPanel])
     }
 
@@ -657,7 +704,7 @@ struct ComposerTests {
         #expect(d.handleKeyDown(escKey) == .consumed([.cancelVoice(id: 1), .updateMarkedText, .hidePanel]))
         let (o, _) = composer()
         _ = startDictation(o)
-        let chord = o.handleKeyDown(k("∑", mods: .option))  // an ⌥ chord with nothing pending reaches the app
+        let chord = o.handleKeyDown(k("c", mods: .command))  // a ⌘ shortcut with nothing pending reaches the app
         #expect(!chord.handled && chord.effects.first == .cancelVoice(id: 1))
     }
 
@@ -665,14 +712,14 @@ struct ComposerTests {
         let (c, _) = improveDraft()
         _ = startDictation(c)
         _ = c.voiceText("你好", id: 1)
-        _ = optionUp(c)
+        _ = voiceKeyUp(c)
         let r = c.handleKeyDown(spaceKey)
         #expect(r.effects.prefix(2) == [.cancelVoice(id: 1), .updateMarkedText])
         #expect(r.effects.contains(.startConversion(input: "你好", id: 1)))
         let (d, _) = composer()
         _ = startDictation(d)
         _ = d.voiceText("你好", id: 1)
-        _ = optionUp(d)
+        _ = voiceKeyUp(d)
         #expect(d.handleKeyDown(escKey).effects.first == .cancelVoice(id: 1))
         #expect(d.draft.isEmpty && d.phase == .idle)
     }
@@ -683,14 +730,14 @@ struct ComposerTests {
         #expect(startDictation(c).last == .startVoice(id: 1, language: .english))
         _ = c.voiceText("this is", id: 1)
         #expect(c.markedText == "improve › ok this is")
-        _ = optionUp(c)
+        _ = voiceKeyUp(c)
         _ = c.voiceFinished("this is a blocker bug", id: 1)
         #expect(c.draft == "@improve ok this is a blocker bug" && c.isLatinDraft && c.spaceActs)
         #expect(c.handleKeyDown(spaceKey).effects.first == .startConversion(input: "ok this is a blocker bug", id: 1))
         // Typing right after an English transcript gets a separating space.
         let (d, _) = improveDraft(english: true)
         _ = startDictation(d)
-        _ = optionUp(d)
+        _ = voiceKeyUp(d)
         _ = d.voiceFinished("hello world", id: 1)
         type("and", d)
         #expect(d.draft == "@improve hello world and")
@@ -701,7 +748,7 @@ struct ComposerTests {
         type("nihao", c)
         _ = startDictation(c)
         #expect(c.draft == "@improve 你好" && c.markedText == "improve › 你好")
-        _ = optionUp(c)
+        _ = voiceKeyUp(c)
         _ = c.voiceFinished("吗", id: 1)
         #expect(c.draft == "@improve 你好吗")
         let (t, _) = translating()
@@ -716,20 +763,20 @@ struct ComposerTests {
     @Test func dictationWithoutACommandInsertsTheTranscript() {
         let (c, _) = composer()
         _ = startDictation(c)
-        _ = optionUp(c)
+        _ = voiceKeyUp(c)
         #expect(commits(c.voiceFinished("你好", id: 1)) == ["你好"])
         #expect(c.phase == .idle)
     }
 
     @Test func voiceOffNotReadyEmptyAndFailedResults() {
         let (c, _) = composer(voice: false)
-        #expect(optionDown(c).isEmpty && c.voiceHoldElapsed().isEmpty && c.voice == .off)
+        #expect(voiceKeyDown(c).isEmpty && c.voiceHoldElapsed().isEmpty && c.voice == .off)
         let (n, _) = composer()
         n.engine = nil
-        #expect(optionDown(n).isEmpty)  // dictionaries not ready: no dictation either
+        #expect(voiceKeyDown(n).isEmpty)  // dictionaries not ready: no dictation either
         let (d, _) = composer()
         _ = startDictation(d)
-        _ = optionUp(d)
+        _ = voiceKeyUp(d)
         #expect(d.voiceFinished("  ", id: 1).last == .notice("没听清，再说一次"))
         #expect(d.phase == .idle)
         _ = startDictation(d)
@@ -742,8 +789,8 @@ struct ComposerTests {
     @Test func focusLossKeepsWhatWasHeardAndShiftIsIgnoredWhileListening() {
         let (c, e) = composer()
         _ = startDictation(c)
-        _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.shift, .option, .rightOption], timestamp: 10.1)
-        _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.option, .rightOption], timestamp: 10.2)
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.shift, .command, .rightCommand], timestamp: 10.1)
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.command, .rightCommand], timestamp: 10.2)
         #expect(!e.ascii && c.voice == .listening(id: 1, text: ""))
         _ = c.voiceText("今天", id: 1)
         #expect(c.commitAll() == [.cancelVoice(id: 1), .hidePanel, .commit("今天")])
@@ -899,7 +946,7 @@ struct ComposerTests {
         // Dictation inserts what was said.
         let (d, _) = composer(key: .enter)
         _ = startDictation(d)
-        _ = optionUp(d)
+        _ = voiceKeyUp(d)
         #expect(commits(d.voiceFinished("你好", id: 1)) == ["你好"] && d.phase == .idle)
     }
 
@@ -919,7 +966,7 @@ struct ComposerTests {
         type("i", i)
         _ = i.handleKeyDown(tab)
         _ = startDictation(i)
-        _ = optionUp(i)
+        _ = voiceKeyUp(i)
         _ = i.voiceFinished("我今天有点不舒服", id: 1)
         #expect(i.draft == "@improve 我今天有点不舒服")
         #expect(i.handleKeyDown(enterKey).effects.first == .startConversion(input: "我今天有点不舒服", id: 1))
@@ -959,7 +1006,7 @@ struct ComposerTests {
             e.ascii = false
             c.refreshEngineState()
             _ = startDictation(c)
-            _ = optionUp(c)
+            _ = voiceKeyUp(c)
             effects += c.voiceFinished("你好", id: 1)
             #expect(press(enterKey) == .passThrough, "\(key)")
             #expect(commits(effects) == ["我", "今天", "，", "nihao", "你好"], "\(key): \(commits(effects))")
@@ -1013,12 +1060,12 @@ struct ComposerTests {
     }
 
     @Test func returnWhileDictatingSendsOnceRecognized() {
-        // Right ⌥ is still down, so the key arrives as ⌥Return.
+        // Right ⌘ is still down, so the key arrives as ⌘Return.
         let (c, _) = improveDraft(key: .enter)
         _ = startDictation(c)
         _ = c.voiceText("你好", id: 1)
-        let optionReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .option)
-        #expect(c.handleKeyDown(optionReturn) == .consumed([.stopVoice(id: 1), .showPanel]) && c.actsAfterVoice)
+        let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
+        #expect(c.handleKeyDown(commandReturn) == .consumed([.stopVoice(id: 1), .showPanel]) && c.actsAfterVoice)
         #expect(c.voiceFinished("你好吗", id: 1).first == .startConversion(input: "你好吗", id: 1))
     }
 
@@ -1029,7 +1076,8 @@ struct ComposerTests {
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 1.1).last == .notice("English"))
         let (d, _) = composer()
         d.messages = .english
-        #expect(tapOption(d, right: true) == [.notice("Hold right ⌥ to talk")])
+        _ = d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 1)
+        #expect(d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 1.1) == [.notice("Hold right ⌘ to talk")])
         let (t, _) = translating()
         t.messages = .english
         _ = t.receive(.empty, isFinal: true, id: 1)
@@ -1123,15 +1171,15 @@ struct ComposerTests {
         #expect(tapOption(c).first == .startConversion(input: "你好", id: 1))
         _ = c.receive(final, isFinal: true, id: 1)
         #expect(commits(tapOption(c, at: 5)) == ["Hi there."])  // in level two a tap accepts
-        // Space in the draft is a space, ⌥Space is not special; a tap of right ⌥ also sends (voice on).
+        // Space in the draft is a space, ⌥Space is not special; a tap of right ⌥ also sends (it never dictates).
         let (d, _) = improveDraft(key: .optionTap)
         type("nihao", d)
         _ = d.handleKeyDown(spaceKey)
         _ = d.handleKeyDown(spaceKey)
         #expect(d.draft == "@improve 你好 " && d.phase == .drafting)
-        #expect(option(d, right: true, down: true, at: 1) == [.armVoice(delay: Composer.voiceArmDelay)])
+        #expect(option(d, right: true, down: true, at: 1).isEmpty)
         #expect(option(d, right: true, down: false, at: 1.1).first == .startConversion(input: "你好", id: 1))
-        #expect(d.voiceHoldElapsed().isEmpty && d.voice == .off)  // the tap disarmed dictation
+        #expect(d.voiceHoldElapsed().isEmpty && d.voice == .off)
     }
 
     @Test(MacTerms()) func whatIsNotAnOptionTap() {
@@ -1159,10 +1207,10 @@ struct ComposerTests {
         _ = c.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [.option, .leftOption], timestamp: 5.06)
         #expect(option(c, down: false, at: 5.1).isEmpty)
         #expect(c.phase == .drafting && c.engineState.isComposing)
-        // Nothing pending: left ⌥ does nothing, right ⌥ shows the voice hint as before.
+        // Nothing pending: neither ⌥ does anything (the voice hint is the right ⌘'s).
         let (d, _) = composer(key: .optionTap)
         #expect(tapOption(d).isEmpty)
-        #expect(tapOption(d, right: true) == [.notice("按住右 ⌥ 说话")])
+        #expect(tapOption(d, right: true).isEmpty)
         // With the other action keys a tap does nothing.
         for key in [ActionKey.optionSpace, .space] {
             let (e, _) = improveDraft(key: key)
@@ -1172,7 +1220,8 @@ struct ComposerTests {
     }
 
     @Test func actionKeyDuringDictationSendsOnceTheTranscriptIsFinal() {
-        // ⌥Space while still holding right ⌥: the recording stops; the sentence goes with the final transcript.
+        // The action key while still holding the voice key: the recording stops; the sentence goes with the final
+        // transcript. (⌥Space here as the composer takes it; on the Mac, right ⌘ held, ⌘Return is the one to press.)
         let (c, _) = improveDraft(key: .optionSpace)
         type("wo", c)
         _ = c.handleKeyDown(spaceKey)
@@ -1180,14 +1229,14 @@ struct ComposerTests {
         _ = c.voiceText("今天", id: 1)
         #expect(c.handleKeyDown(optionSpace) == .consumed([.stopVoice(id: 1), .showPanel]))
         #expect(c.voice == .finishing(id: 1, text: "今天") && c.actsAfterVoice)
-        #expect(optionUp(c).isEmpty)  // releasing the key afterwards changes nothing
+        #expect(voiceKeyUp(c).isEmpty)  // releasing the key afterwards changes nothing
         #expect(c.voiceFinished("今天有点不舒服", id: 1).first == .startConversion(input: "我今天有点不舒服", id: 1))
         #expect(c.phase == .translating(id: 1) && !c.actsAfterVoice)
 
         // Released first, then an Option tap while the transcript is still being finished.
         let (d, _) = improveDraft(key: .optionTap)
         _ = startDictation(d)
-        _ = optionUp(d)
+        _ = voiceKeyUp(d)
         #expect(tapOption(d, at: 3) == [.showPanel] && d.actsAfterVoice)
         #expect(d.voiceFinished("你好", id: 1).first == .startConversion(input: "你好", id: 1))
 
@@ -1637,11 +1686,11 @@ struct ComposerTests {
         #expect(n.phase == .failed("没有找到"))
     }
 
-    @Test func holdingRightOptionInThePaletteDictatesTheCommand() {
+    @Test func holdingRightCommandInThePaletteDictatesTheCommand() {
         let (c, _) = palette("q")
         _ = startDictation(c)
         #expect(c.draft == "@question ")
-        _ = optionUp(c)
+        _ = voiceKeyUp(c)
         _ = c.voiceFinished("什么是量子计算", id: 1)
         #expect(c.draft == "@question 什么是量子计算")
         #expect(tapOption(c, at: 5).first == .startCommand(.question, input: "什么是量子计算", id: 1))

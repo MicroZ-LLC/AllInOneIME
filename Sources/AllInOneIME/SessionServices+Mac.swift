@@ -101,9 +101,14 @@ extension SessionServices {
         }
         services.pointerUsedWithin = { used(buttons + [.scrollWheel], $0) }
         services.buttonUsedWithin = { used(buttons, $0) }
-        // An Option key still down with no mouse button pressed, as a sanity check when the hold timer fires (the
-        // composer tracks which key from the events).
-        services.isVoiceKeyHeld = { NSEvent.modifierFlags.contains(.option) && NSEvent.pressedMouseButtons == 0 }
+        // Any key down, also one the input method is never handed (⌘C taken by the app's menu, ⌘Tab and ⌘Space by the
+        // system): the right ⌘ held with it is that shortcut's, no dictation. The system's own count, no permission.
+        services.keyPressedWithin = { used([.keyDown], $0) }
+        // The pointer moved: the right ⌘ held while aiming a ⌘-click is no hold to talk. The system's own count too.
+        services.pointerMovedWithin = { used([.mouseMoved], $0) }
+        // A ⌘ key still down with no mouse button pressed, as a sanity check when the hold timer fires (the composer
+        // tracks which key from the events: the right one, held on its own).
+        services.isVoiceKeyHeld = macVoiceKeyHeld
         services.recognizeText = Platform.current.text
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.
@@ -214,5 +219,10 @@ extension SessionServices {
         case let RemindersBridge.RemindersError.failed(code): return "reminders error \(code)"
         default: return nil
         }
+    }
+
+    /// A ⌘ key still down and no mouse button pressed: the Mac's `isVoiceKeyHeld`.
+    static func macVoiceKeyHeld() -> Bool {
+        NSEvent.modifierFlags.contains(.command) && NSEvent.pressedMouseButtons == 0
     }
 }

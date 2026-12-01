@@ -1300,7 +1300,7 @@ struct SettingsView: View {
     /// Voice input (`Features.voiceInput`, off for now): its switch, the speech models, the microphone.
     @ViewBuilder private var voiceRows: some View {
         Toggle(isOn: $model.config.voiceInput) {
-            titled(tr("按住右 ⌥ 说话，松开结束", "Hold right ⌥ to talk, release to stop"),
+            titled(tr("按住右 ⌘ 说话，松开结束", "Hold right ⌘ to talk, release to stop"),
                    tr("在这台 Mac 上识别，不上传", "Recognized on this Mac, never uploaded"))
         }
         if VoiceInput.isSupported {

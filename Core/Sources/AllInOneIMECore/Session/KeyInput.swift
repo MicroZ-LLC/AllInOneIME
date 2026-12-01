@@ -249,31 +249,41 @@ public struct ModifierRoles: Hashable, Sendable {
     /// With V, pastes into the draft in every app, also where the app pastes on `primary` V itself: ⌃V on the Mac (no
     /// app pastes on it). Nil on Windows, where Ctrl+V is `primary`'s.
     public var pasteAnywhere: Key.ModifierKind?
-    /// Held on its own to dictate: the right Option on the Mac.
+    /// Held on its own to dictate: the right Command on the Mac. It may be `primary`'s kind: a key, another modifier or
+    /// a mouse button joining it before dictation starts makes it a shortcut's, and nothing is recorded.
     public var voiceHold: ModifierKey
     /// Either key of this kind pressed and released on its own is the `optionTap` action key, and held with Space the
     /// `optionSpace` one: Option on the Mac.
     public var actionTap: Key.ModifierKind
+    /// Tapped on its own while pinyin is typed with shape codes on, it types "`" (`Composer.shapeCodeTap`): one of
+    /// `actionTap`'s keys, the right Option on the Mac.
+    public var shapeCodeTap: ModifierKey
 
     public init(primary: Key.ModifierKind, word: Key.ModifierKind, lineEdge: Key.ModifierKind?,
-                pasteAnywhere: Key.ModifierKind?, voiceHold: ModifierKey, actionTap: Key.ModifierKind) {
+                pasteAnywhere: Key.ModifierKind?, voiceHold: ModifierKey, actionTap: Key.ModifierKind,
+                shapeCodeTap: ModifierKey) {
         self.primary = primary
         self.word = word
         self.lineEdge = lineEdge
         self.pasteAnywhere = pasteAnywhere
         self.voiceHold = voiceHold
         self.actionTap = actionTap
+        self.shapeCodeTap = shapeCodeTap
     }
 
+    /// The Mac's habits. The right ⌘ held on its own dictates ("hold Command to talk", the owner, 2026-11-29), the left
+    /// one never does; the right ⌥'s tap stays the shape codes' "`".
     public static let mac = ModifierRoles(primary: .command, word: .option, lineEdge: .command, pasteAnywhere: .control,
-                                          voiceHold: ModifierKey(.option, .right), actionTap: .option)
+                                          voiceHold: ModifierKey(.command, .right), actionTap: .option,
+                                          shapeCodeTap: ModifierKey(.option, .right))
 
     /// Windows' habits: Ctrl for shortcuts and a word at a time (Home and End go to the start and end); a tap of either
     /// Ctrl is the `optionTap` action key and Ctrl+Space `optionSpace` (a tap of Alt opens the window's menu bar, and
     /// Alt+Space its system menu); the right Ctrl held dictates. Not the right Alt: on the layouts with AltGr (German,
     /// French, Polish …) it is AltGr, which types characters (Windows reports it as Ctrl+Alt: `Modifiers.altGraph`).
     public static let windows = ModifierRoles(primary: .control, word: .control, lineEdge: nil, pasteAnywhere: nil,
-                                              voiceHold: ModifierKey(.control, .right), actionTap: .control)
+                                              voiceHold: ModifierKey(.control, .right), actionTap: .control,
+                                              shapeCodeTap: ModifierKey(.control, .right))
 
     /// A recorded shortcut's modifiers (`KeyShortcut`, in the Mac's terms) as this system's, or back: `primary` and ⌘
     /// change places (on Windows Ctrl and the Windows key), so each of them stays a key of its own. Its own inverse.

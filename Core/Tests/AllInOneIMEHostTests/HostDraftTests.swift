@@ -98,8 +98,14 @@ struct HostDraftTests {
             }
             host.session.services.voiceSupported = { true }
             host.session.services.isVoiceKeyHeld = { true }
+            let settings = host.session.services.loadSettings
+            host.session.services.loadSettings = {  // turned on, as a trial is (`Config.voiceInput`)
+                var config = settings()
+                config.voiceInput = true
+                return config
+            }
             host.focus()  // the settings applied again: dictation on (`Composer.voiceEnabled`)
-            host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [.option, .rightOption], timestamp: run.now))
+            host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: run.now))
             host.fireTimers()
             guard case let .startVoice(id, _)? = host.platformActions.last else {
                 Issue.record("[\(profile.rawValue)] no dictation: \(host.platformActions)")
@@ -111,7 +117,7 @@ struct HostDraftTests {
                 let shown = (host.panel?.input.map { $0.prompt + $0.text } ?? "") + (host.panel.map { "\($0)" } ?? "")
                 #expect(shown.contains(heard), "[\(profile.rawValue)] what is heard shows in the panel: \(shown.prefix(200))")
             }
-            host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [], timestamp: run.now + 1))
+            host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [], timestamp: run.now + 1))
             host.send(.voice(.finished("今天下午三点开会。", id: id)))
             #expect(host.document == "Hi 今天下午三点开会。" && host.marked.isEmpty, "[\(profile.rawValue)] \(host.document)")
             #expect(insertions.map(\.text) == ["今天下午三点开会。"], "the transcript once, when it is done: \(insertions)")

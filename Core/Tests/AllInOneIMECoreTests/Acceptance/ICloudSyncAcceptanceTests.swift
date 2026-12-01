@@ -388,7 +388,7 @@ struct ICloudSyncAcceptanceTests {
             c.setOrder([Language.chinese, .english, .french])
             c.rewriteStyles = ["口语", "正式"]
             c.improveTranslates = true
-            c.voiceInput = false
+            c.voiceInput = true  // off unless turned on (the owner, 2026-12-01): on here, so that it shows on B
             c.actionKey = .optionTap
             c.uiLanguage = .chinese
             c.claudeInBackground = false
@@ -418,13 +418,16 @@ struct ICloudSyncAcceptanceTests {
         let theirs = ICA.encoded(b.config), ours = ICA.encoded(mine)
         let keys = ["provider", "awsProfile", "region", "modelId", "anthropic", "gemini", "openai", "maxTokens", "temperature",
                     "timeoutSeconds", "outputLanguage", "outputLanguages", "inputLanguages", "defaultInput", "rewriteStyles",
-                    "improveTranslates", "voiceInput", "actionKey", "uiLanguage", "claudeInBackground", "rememberQuestions",
+                    "improveTranslates", "voiceInputOn", "actionKey", "uiLanguage", "claudeInBackground", "rememberQuestions",
                     "questionRounds", "questionContinueIn", "menuBarIcon", "typeOut", "typeOutRate", "typeOutVaries",
                     "typeOutMistakes", "fuzzyPinyin", "keyboardLayouts", "candidateLayout", "checkForUpdates", "useSelection",
                     "appProfiles", "redaction", "customCommands"]
         for key in keys {
             #expect(ICA.canon(theirs[key]) == ICA.canon(ours[key]), "\(key) didn't reach B")
         }
+        // The stored key is `voiceInputOn` since 0.7.7 (the older `voiceInput` is no longer written): the comparison
+        // above must not be of nothing with nothing.
+        #expect(ours["voiceInputOn"] as? Bool == true && b.config.voiceInput, "voice input turned on on A didn't reach B")
         // A's own settings are as they were.
         #expect(a.config == mine)
     }

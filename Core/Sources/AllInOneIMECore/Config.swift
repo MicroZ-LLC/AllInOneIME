@@ -70,8 +70,10 @@ public struct Config: Codable, Equatable, Sendable {
     public var defaultInput: Language
     /// `@improve` also translates, as `@translate @improve` (one request with both).
     public var improveTranslates: Bool
-    /// Hold the right Option key to dictate (on-device speech recognition): the text is inserted, or
-    /// added to the @ command being written.
+    /// Hold the right Command key (Windows: the right Ctrl) to dictate (on-device speech recognition): the text is inserted, or
+    /// added to the @ command being written. A trial, off until the user turns it on: kept as `voiceInputOn` in the
+    /// file (0.7.7), as every file before held `"voiceInput": true` (the default, always written) while the feature was
+    /// switched off; that key is no longer read nor written.
     public var voiceInput: Bool
     /// The user's own jargon list for the jargon (黑话) style (see `JargonLibrary`); nil = the default file.
     public var jargonFile: String?
@@ -319,7 +321,7 @@ public struct Config: Codable, Equatable, Sendable {
         rewriteStyles: [String] = RewriteStyle.defaultNames,
         outputLanguage: OutputLanguage = .english, outputLanguages: [OutputLanguage]? = nil,
         inputLanguages: [Language] = [.english], defaultInput: Language = .english,
-        voiceInput: Bool = true, jargonFile: String? = nil,
+        voiceInput: Bool = false, jargonFile: String? = nil,
         actionKey: ActionKey = .enter, uiLanguage: String? = nil, customCommands: [CustomCommand] = [],
         provider: Provider = .bedrock, anthropic: ProviderSettings = ProviderSettings(),
         gemini: ProviderSettings = ProviderSettings(), openai: ProviderSettings = ProviderSettings()
@@ -401,7 +403,7 @@ public struct Config: Codable, Equatable, Sendable {
     /// Every key a config file may hold (`allKeys`: what the Assistant's checks and changes know as the config's own).
     enum CodingKeys: String, CodingKey, CaseIterable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
-        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
+        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints
         case switchKey

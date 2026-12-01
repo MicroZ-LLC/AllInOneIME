@@ -746,7 +746,7 @@ struct RemovedCandidatesTests {
         _ = type("i", f)
         _ = f.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
         _ = type("nihao", f)
-        _ = f.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [.option, .rightOption], timestamp: 0)
+        _ = f.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
         _ = f.voiceHoldElapsed()
         #expect(f.voice != .off)
         #expect(f.deleteCandidate(index: 0).isEmpty && f.removedCandidates.isEmpty)

@@ -142,6 +142,8 @@ struct DigitPunctuationAcceptanceTests {
             var config = Config.default
             config.inputLanguages = [.chinese, .english]
             config.defaultInput = start
+            // WeChat (the unreadable app) starts in Chinese unless it has its own setting: give it `start` as its own.
+            config.changeProfile(for: "com.tencent.xinWeChat") { $0.inputLanguage = start }
             config.autocomplete = false
             let world = World(config)
             var services = SessionServices(loadSettings: { world.config })

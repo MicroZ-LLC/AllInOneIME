@@ -60,6 +60,13 @@ public final class EnglishWordsEngine: PinyinEngine {
     /// keys ("nihc"), and its preedit spells out the syllables they stand for ("ni hao"), not the letters typed; in Zhuyin
     /// and Wubi (`PinyinScheme.isPinyin` false), the letters are no word at all.
     public private(set) var scheme: PinyinScheme = .full
+    /// What is before the caret, as the session tells it before a word is typed (`AutoLanguage`): it ends in an English
+    /// word and a space (letters that are pinyin and an English word offer the English word first: `englishFirst`), and
+    /// it ends in a Latin letter or a digit (an English word picked goes in after a space: `spaced`).
+    public var englishBefore = false
+    public var spaceBefore = false
+    /// The last key picks what is shown (Space, a digit, a punctuation mark, a click): what it puts in may take a space.
+    var picksShown = false
     /// The most words put on a page.
     public static let maxPerPage = 3
     /// The most pages turned on past one with nothing shown (`skipEmptyPages`), and back from the last before those: the
@@ -70,11 +77,11 @@ public final class EnglishWordsEngine: PinyinEngine {
     public static let maxReturned = 10
 
     /// The words by their letters (`EnglishWords.key`), sorted: those a prefix begins are side by side.
-    private var index: [(key: String, word: String)] { made.index }
+    var index: [(key: String, word: String)] { made.index }
     /// `removedCandidates`, what librime's candidates are looked up in.
     private var removed: Set<String>
     /// A place on the page as shown: librime's candidate (its place on librime's page), or a word.
-    private enum Entry: Equatable {
+    enum Entry: Equatable {
         case base(Int)
         case word(String)
     }
@@ -99,41 +106,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         base.setRemovedCandidates(removedCandidates)
     }
 
-    /// The words offered, with what finding them takes: their index by their letters, and the letters themselves. Made
-    /// where they are given (`words`), or ahead, off the main thread (`ahead`), for what they are made of.
-    public struct Words: Sendable {
-        public let words: [String]
-        let index: [(key: String, word: String)]
-        let keys: Set<String>
-
-        public init(_ words: [String]) {
-            var seen = Set<String>()
-            self.words = words
-            index = words.map { (EnglishWords.key($0), $0) }.filter { !$0.0.isEmpty && seen.insert($0.0).inserted }.sorted { $0.key < $1.key }
-            keys = Set(index.map(\.key))
-        }
-
-        /// The words `EnglishWords.offered` gives for `config` and `jargon`, made now on the caller's thread and kept for
-        /// what they are made of (`madeOf`): the first field's session takes them instead of making them (`ahead`). The
-        /// shell makes them once librime is ready, off the main thread.
-        public static func prepare(_ config: Config, jargon: [JargonEntry]) {
-            let words = Words(EnglishWords.offered(config, jargon: jargon))
-            prepared.withLock { $0 = (madeOf(config, jargon: jargon), words) }
-        }
-
-        /// The words made ahead for what `madeOf` says they are made of (`prepare`); nil: none made for it.
-        public static func ahead(for madeOf: [String]) -> Words? {
-            prepared.withLock { $0.flatMap { $0.madeOf == madeOf ? $0.words : nil } }
-        }
-
-        /// What the words offered are made of: the user's, then the jargon list's terms.
-        public static func madeOf(_ config: Config, jargon: [JargonEntry]) -> [String] {
-            config.englishWords + ["\u{0}"] + jargon.map(\.term)
-        }
-
-        private static let prepared = Locked<(madeOf: [String], words: Words)?>(initialState: nil)
-    }
-
     public var language: Language { base.language }
     public var rawInput: String { base.rawInput }
 
@@ -150,6 +122,10 @@ public final class EnglishWordsEngine: PinyinEngine {
 
     /// librime's page without the candidates removed, with the words for what is typed (`raw`, librime's input) put in.
     private func layout(_ snap: EngineSnapshot, raw: String) -> [Entry] {
+        englishFirst(withWords(snap, raw: raw), snap, raw: raw)
+    }
+
+    private func withWords(_ snap: EngineSnapshot, raw: String) -> [Entry] {
         let rime = removed.isEmpty ? snap.candidates.indices.map(Entry.base)
             : snap.candidates.indices.filter { !removed.contains(snap.candidates[$0].text) }.map(Entry.base)
         guard snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !index.isEmpty, scheme.isPinyin else { return rime }
@@ -185,7 +161,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     /// Whether nothing of what is typed (`raw`) is picked yet: librime's preedit is the letters, split as its highlighted
     /// candidate reads them ("bei d rock"); in a Shuangpin scheme, the syllables they stand for ("nihc": "ni hao"), with
     /// no word picked before them ("你好ma").
-    private func nothingPicked(_ snap: EngineSnapshot, raw: String) -> Bool {
+    func nothingPicked(_ snap: EngineSnapshot, raw: String) -> Bool {
         scheme.isShuangpin ? !snap.preedit.containsHan : snap.preedit.filter { $0 != " " } == raw
     }
 
@@ -235,7 +211,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     /// The text `entry` shows on `snap`'s page.
-    private static func text(of entry: Entry, in snap: EngineSnapshot) -> String {
+    static func text(of entry: Entry, in snap: EngineSnapshot) -> String {
         switch entry {
         case let .base(i): return snap.candidates[i].text
         case let .word(word): return word
@@ -285,6 +261,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
         let raw = base.rawInput
         if !raw.isEmpty { rawBefore = raw }
+        picksShown = Self.picksShown(keycode, mask: mask)
         if let handled = onPage(keycode, mask: mask) { return handled }
         let arrow = (keycode == RimeKey.up || keycode == RimeKey.down) && mask == 0
         guard arrow, keycode == RimeKey.up else { return changing(arrow: arrow) { base.processKey(keycode, mask: mask) } }
@@ -373,7 +350,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     /// Marks that go in after the word highlighted: not those librime uses while composing (' between syllables, - =
     /// turning the page, "`" before a shape code or rime-ice's own filter: `ShapeCode.trigger`, which a tap of the right
     /// Option types too).
-    private static func isPunctuation(_ keycode: Int32) -> Bool {
+    static func isPunctuation(_ keycode: Int32) -> Bool {
         guard (0x21...0x7E).contains(keycode), let scalar = Unicode.Scalar(UInt32(keycode)) else { return false }
         let character = Character(scalar)
         return !character.isLetter && !character.isNumber && !"'-=[]`".contains(character)
@@ -486,16 +463,17 @@ public final class EnglishWordsEngine: PinyinEngine {
         let committed = base.takeCommit()
         if let word = picked {
             picked = nil
-            return word + (committed ?? "")
+            return spaced(word + (committed ?? ""))
         }
         if let committed, let before = rawBefore, committed == before, !base.snapshot().isComposing, scheme.isPinyin {
             rawCommitted?(committed)
         }
         if committed != nil { rawBefore = nil }
-        return committed
+        return committed.map(spaced)
     }
 
     public func selectCandidate(onPage index: Int) -> Bool {
+        picksShown = true
         let raw = base.rawInput
         if !raw.isEmpty { rawBefore = raw }
         let (snap, entries) = current()

@@ -146,9 +146,9 @@ public enum AIConfig {
             }
         }
 
-        /// The config's own keys (and a few names of what it holds elsewhere): one not on the allowlist is refused, not
-        /// unreadable.
-        static let knownRoots: Set<String> = Set(Config.allKeys).union([
+        /// The config's own keys (and a few names of what it holds elsewhere, and the keys earlier versions wrote:
+        /// `Config.retiredKeys`): one not on the allowlist is refused, not unreadable.
+        static let knownRoots: Set<String> = Set(Config.allKeys + Config.retiredKeys).union([
             "extensionSources", "plugins", "extensions", "hosted", "apple", "bedrock", "jargon",
         ])
     }

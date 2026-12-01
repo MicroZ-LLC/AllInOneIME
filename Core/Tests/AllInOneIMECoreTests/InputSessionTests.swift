@@ -806,15 +806,26 @@ struct InputSessionTests {
         }
     }
 
-    /// With voice input on (`Features.voiceInput`, off for now: `VoiceOffTests`).
+    /// The user's setting on (`Config.voiceInput`): a trial, off until turned on.
+    static func voiceTurnedOn(_ services: inout SessionServices) {
+        let settings = services.loadSettings
+        services.loadSettings = {
+            var config = settings()
+            config.voiceInput = true
+            return config
+        }
+    }
+
+    /// With voice input on (`Features.voiceInput`): the right ⌘ held on its own.
     @Test func holdingTheVoiceKeyStartsDictation() async {
         await Features.$voiceInputInTests.withValue(true) {
             await inEnglish {
                 let host = host {
                     $0.voiceSupported = { true }
                     $0.isVoiceKeyHeld = { true }
+                    Self.voiceTurnedOn(&$0)
                 }
-                host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [.option, .rightOption], timestamp: 100))
+                host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: 100))
                 #expect(host.timers.contains { if case .voiceHold = $0 { true } else { false } }, "\(host.timers)")
                 host.fireTimers()
                 guard case let .startVoice(id, language)? = host.platformActions.last else {
@@ -823,10 +834,35 @@ struct InputSessionTests {
                 }
                 #expect(language == .chinese)
                 host.send(.voice(.text("你好", id: id)))
-                host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [], timestamp: 101))  // let go
+                host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [], timestamp: 101))  // let go
                 #expect(host.platformActions.last == .stopVoice(id: id), "\(host.platformActions)")
                 host.send(.voice(.finished("你好。", id: id)))
                 #expect(host.composer.voice == .off && host.document == "你好。", "the transcript goes in (\(host.document) | \(host.preedit))")
+            }
+        }
+    }
+
+    /// The right ⌘ with a key the input method is never handed (⌘C taken by the app's menu, ⌘Tab, ⌘Space): no
+    /// dictation when the hold is up, no "Hold right ⌘ to talk" when it is let go, and its changes stay the app's.
+    @Test(arguments: [false, true]) func aCommandShortcutTheSessionNeverSawStartsAndSaysNothing(_ heldPast: Bool) async {
+        await Features.$voiceInputInTests.withValue(true) {
+            await inEnglish {
+                let host = host {
+                    $0.voiceSupported = { true }
+                    $0.isVoiceKeyHeld = { true }
+                    $0.keyPressedWithin = { _ in true }
+                    Self.voiceTurnedOn(&$0)
+                }
+                let before = host.outputs.count
+                host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: 100))
+                #expect(!host.composer.tookModifierChange)  // the press is the app's too
+                if heldPast { host.fireTimers() }
+                host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [], timestamp: 100.1))
+                #expect(!host.composer.tookModifierChange)
+                #expect(host.composer.voice == .off && !host.composer.isComposing)
+                #expect(!host.platformActions.contains { if case .startVoice = $0 { true } else { false } }, "\(host.platformActions)")
+                let notices = host.outputs.dropFirst(before).filter { if case .notice = $0 { true } else { false } }
+                #expect(notices.isEmpty && host.noticeAlone == nil, "\(notices)")
             }
         }
     }

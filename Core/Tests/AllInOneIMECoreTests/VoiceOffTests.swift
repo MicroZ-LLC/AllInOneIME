@@ -3,17 +3,16 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Voice input is off for now (`Features.voiceInput`): what ships has none of it, whatever the user's `voiceInput`
-/// setting says, and the setting is kept. The tests of dictation itself turn it on for the composer they make (or, through
-/// the session, `Features.$voiceInputInTests`).
-@Suite(.serialized, MemorySecrets())
+/// With voice input switched off (`Features.voiceInput`, here by `Features.$voiceInputInTests`: the shipped switch is
+/// on): nothing of it is left, whatever the user's `voiceInput` setting says, and the setting is kept.
+@Suite(.serialized, MemorySecrets(), VoiceSwitchedOff())
 struct VoiceOffTests {
     /// What tells of voice input in a settings document or the Assistant's prompt.
     static let voiceWords = ["voiceInput", "dictat", "Hold right", "speech", "microphone", "说话", "语音", "麦克风"]
 
-    @Test func theShippedSwitchIsOff() {
-        #expect(!Features.voiceInputShipped && !Features.voiceInput)
-        #expect(Features.$voiceInputInTests.withValue(true) { Features.voiceInput })
+    @Test func theSwitchIsOnAndATaskCanTurnItOff() {
+        #expect(Features.voiceInputShipped && !Features.voiceInput)
+        #expect(Features.$voiceInputInTests.withValue(nil) { Features.voiceInput })
         #expect(!Features.voiceInput)
     }
 
@@ -22,7 +21,7 @@ struct VoiceOffTests {
     @Test func theSettingsDocumentsHaveNoVoiceFields() throws {
         for language in ["en", "zh"] {
             for platform in [SettingsPlatform.mac, .windows] {
-                let (service, url) = try service(#"{"uiLanguage": "\#(language)", "voiceInput": true, "actionKey": "optionTap"}"#,
+                let (service, url) = try service(#"{"uiLanguage": "\#(language)", "voiceInputOn": true, "actionKey": "optionTap"}"#,
                                                  platform: platform)
                 let document = service.document()
                 #expect(document.field("voiceInput") == nil, "\(platform) \(language)")
@@ -59,15 +58,15 @@ struct VoiceOffTests {
         }
     }
 
-    /// Held, the right ⌥ arms nothing, starts nothing, and let go says nothing: no "Hold right ⌥ to talk".
-    @Test func holdingTheRightOptionDoesNothing() async {
+    /// Held, the voice key (the right ⌘) arms nothing, starts nothing, and let go says nothing: no "Hold right ⌘ to talk".
+    @Test func holdingTheVoiceKeyDoesNothing() async {
         await withInterfaceLanguage("en") {
             let host = host()
             let before = host.outputs.count
-            host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [.option, .rightOption], timestamp: 100))
+            host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: 100))
             #expect(!host.timers.contains { if case .voiceHold = $0 { true } else { false } }, "\(host.timers)")
             host.fireTimers()
-            host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [], timestamp: 103))
+            host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [], timestamp: 103))
             #expect(host.composer.voice == .off && !host.composer.isComposing)
             #expect(!host.platformActions.contains { if case .startVoice = $0 { true } else { false } }, "\(host.platformActions)")
             let notices = host.outputs.dropFirst(before).filter { if case .notice = $0 { true } else { false } }
@@ -118,5 +117,20 @@ struct VoiceOffTests {
         let host = FakeHost(services: services)
         host.focus()
         return host
+    }
+}
+
+/// Voice input off for the suite's tests (`Features.voiceInputInTests`), as a build with the switch off has it. A
+/// recursive suite trait is applied to each test function, so it is a test trait too (Swift Testing traps building the
+/// run's plan otherwise), and it scopes each test case, as `MemorySecrets` does.
+struct VoiceSwitchedOff: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func scopeProvider(for test: Test, testCase: Test.Case?) -> VoiceSwitchedOff? {
+        testCase == nil ? nil : self
+    }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void) async throws {
+        try await Features.$voiceInputInTests.withValue(false) { try await function() }
     }
 }
