@@ -10,7 +10,8 @@ extension SettingsView {
         switch page {
         case .week: EmptyView()  // `WeekStatsPage`, drawn instead of the form
         case .common:
-            // In the list's order, the magic key first (owner, 2026-11-29: it must not move).
+            // In the list's order: the field to say what to change first, the magic key second (owner, 2026-11-29/30:
+            // fixed for all later versions, it must not move).
             ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
             Section {} footer: {
                 Text(Self.moreFooter(SettingsPage.more.shownCount(model.config)))
@@ -41,12 +42,12 @@ extension SettingsView {
         }
     }
 
-    /// A section of Common: the magic key, what to change said in a sentence, the input languages and how they're typed,
+    /// A section of Common: what to change said in a sentence, the magic key, the input languages and how they're typed,
     /// then the commands and the features most people use.
     @ViewBuilder private func commonSection(_ section: CommonSection) -> some View {
         switch section {
-        case .magicKey: MagicKeyCard(model: model)
         case .request: CommonRequestSection(assistant: assistant)
+        case .magicKey: MagicKeyCard(model: model)
         case .input: inputSection
         case .commands:
             Section {
@@ -92,9 +93,10 @@ extension SettingsView {
     }
 }
 
-/// Common's first row: what to change, said in a sentence. Return asks the AI as the search's last row ("Change: …")
-/// does, through the same code (`AssistantModel.sendRequest`): the preview comes at the top of the page, with Apply and
-/// Undo. Nothing is sent before Return.
+/// Common's first row (owner, 2026-11-29/30: first, the magic key second, in every later version): what to change, said
+/// in a sentence. Return asks the AI as the search's last row ("Change: …") does, through the same code
+/// (`AssistantModel.sendRequest`): the preview comes at the top of the page, with Apply and Undo. Nothing is sent before
+/// Return.
 struct CommonRequestSection: View {
     @ObservedObject var assistant: AssistantModel
     @State private var text = ""

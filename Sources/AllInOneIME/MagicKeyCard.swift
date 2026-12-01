@@ -1,11 +1,12 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// Common's first section (owner, 2026-11-29: first, above everything else, in every later version): the magic key, the
-/// symbol commands start with, drawn as a key, with what it does and an example, Change ▾ at the right as the AI page's
-/// chosen row has it. A click on the card opens the symbols to pick from (`Config.commandTriggers`), the one in use
-/// checked, as the row before it did; it is still the config's `commandTrigger`. For VoiceOver the card is one element,
-/// "Magic key: ~", that opens the same menu.
+/// Common's second section, right under the field to say what to change (owner, 2026-11-29/30: the order fixed for all
+/// later versions, request field first, magic key second; it must not move): the magic key, the symbol commands start
+/// with, drawn as a key, with what it does and an example, Change ▾ at the right as the AI page's chosen row has it. A
+/// click on the card opens the symbols to pick from (`Config.commandTriggers`), the one in use checked, as the row before
+/// it did; it is still the config's `commandTrigger`. For VoiceOver the card is one element, "Magic key: ~", that opens
+/// the same menu.
 struct MagicKeyCard: View {
     @ObservedObject var model: SettingsModel
 
