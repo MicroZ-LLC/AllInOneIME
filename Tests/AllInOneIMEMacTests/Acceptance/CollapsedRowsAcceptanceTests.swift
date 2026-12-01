@@ -4,9 +4,10 @@ import Testing
 
 @testable import AllInOneIMEMac
 
-/// Collapsible long lists in Settings (0.7.7): the pure logic of `CollapsedRows`. A list of up to 5 rows shows all of
-/// them and no toggle; 6 or more is collapsible. Collapsed it shows the first 5 rows (or exactly the `pinned` ones),
-/// plus the `always` rows; expanded it shows all.
+/// Collapsible long lists in Settings (0.7.7): the pure logic of `CollapsedRows`. Every such list (MCP servers, Your
+/// Commands, Script Extensions, Plugins) collapses after three rows (owner, 2026-11-30: three, not five): a list of up
+/// to 3 rows shows all of them and no toggle; 4 or more is collapsible. Collapsed it shows the first 3 rows (or exactly
+/// the `pinned` ones), plus the `always` rows; expanded it shows all.
 /// `UIText.choice` is global, so the suite is serialized and each test restores it.
 @Suite(.serialized)
 struct CollapsedRowsAcceptanceTests {
@@ -17,33 +18,35 @@ struct CollapsedRowsAcceptanceTests {
         return try body()
     }
 
-    @Test func fiveRowsShowAllWithoutToggle() {
-        let rows = CollapsedRows(total: 5)
+    @Test func threeRowsShowAllWithoutToggle() {
+        let rows = CollapsedRows(total: 3)
         #expect(!rows.isCollapsible)
         #expect(!rows.showsToggle)
-        #expect(rows.shownIndexes == [0, 1, 2, 3, 4])
+        #expect(rows.shownIndexes == [0, 1, 2])
         #expect(rows.hiddenCount == 0)
     }
 
-    @Test func sixRowsAreCollapsible() {
-        let rows = CollapsedRows(total: 6)
+    @Test func fourRowsAreCollapsible() {
+        let rows = CollapsedRows(total: 4)
         #expect(rows.isCollapsible)
         #expect(rows.showsToggle)
-        #expect(CollapsedRows.threshold == 5)
+        #expect(rows.shownIndexes == [0, 1, 2])
+        #expect(rows.hiddenCount == 1)
+        #expect(CollapsedRows.threshold == 3)
     }
 
     @Test func fewerRowsShowAllAndPinnedIsIgnored() {
         #expect(CollapsedRows(total: 1).shownIndexes == [0])
-        let rows = CollapsedRows(total: 4, pinned: [2])
+        let rows = CollapsedRows(total: 3, pinned: [2])
         #expect(!rows.showsToggle)
-        #expect(rows.shownIndexes == [0, 1, 2, 3])
+        #expect(rows.shownIndexes == [0, 1, 2])
         #expect(rows.hiddenCount == 0)
     }
 
-    @Test func collapsedShowsTheFirstFiveWhenNotPinned() {
+    @Test func collapsedShowsTheFirstThreeWhenNotPinned() {
         let rows = CollapsedRows(total: 12)
-        #expect(rows.shownIndexes == [0, 1, 2, 3, 4])
-        #expect(rows.hiddenCount == 7)
+        #expect(rows.shownIndexes == [0, 1, 2])
+        #expect(rows.hiddenCount == 9)
     }
 
     @Test func pinnedRowsAreShownExactly() {
@@ -63,10 +66,10 @@ struct CollapsedRowsAcceptanceTests {
         #expect(CollapsedRows(total: 9, pinned: [7, 1, 4]).shownIndexes == [1, 4, 7])
     }
 
-    @Test func alwaysRowsAreAddedToTheFirstFive() {
+    @Test func alwaysRowsAreAddedToTheFirstThree() {
         let rows = CollapsedRows(total: 10, always: [8])
-        #expect(rows.shownIndexes == [0, 1, 2, 3, 4, 8])
-        #expect(rows.hiddenCount == 4)
+        #expect(rows.shownIndexes == [0, 1, 2, 8])
+        #expect(rows.hiddenCount == 6)
     }
 
     @Test func alwaysRowsAreAddedToPinned() {
@@ -77,7 +80,7 @@ struct CollapsedRowsAcceptanceTests {
 
     @Test func alwaysRowAlreadyShownIsNotDuplicated() {
         let rows = CollapsedRows(total: 10, always: [1, 1])
-        #expect(rows.shownIndexes == [0, 1, 2, 3, 4])
+        #expect(rows.shownIndexes == [0, 1, 2])
     }
 
     @Test func outOfRangeAndDuplicatePinnedAreIgnored() {
@@ -88,7 +91,7 @@ struct CollapsedRowsAcceptanceTests {
 
     @Test func outOfRangeAlwaysIsIgnored() {
         let rows = CollapsedRows(total: 7, always: [-2, 7, 100])
-        #expect(rows.shownIndexes == [0, 1, 2, 3, 4])
+        #expect(rows.shownIndexes == [0, 1, 2])
     }
 
     @Test func expandedShowsAllRows() {
@@ -109,7 +112,7 @@ struct CollapsedRowsAcceptanceTests {
 
     @Test func expandedIfHidesExpandsForAHiddenRow() {
         let rows = CollapsedRows(total: 10)
-        let opened = rows.expandedIfHides(7)
+        let opened = rows.expandedIfHides(3)
         #expect(opened.shownIndexes == Array(0..<10))
         #expect(opened == rows.toggled())
     }
@@ -179,9 +182,9 @@ struct CollapsedRowsAcceptanceTests {
     @Test func accessibilityLabelsHaveNoArrows() {
         let kinds: [CollapsedRows.Kind] = [.servers, .commands, .extensions, .plugins]
         withInterface("en") {
-            let closed = CollapsedRows(total: 6)
-            #expect(closed.toggleAccessibilityLabel(.servers) == "Show all 6 servers")
-            #expect(closed.toggleAccessibilityLabel(.plugins) == "Show all 6 plugins")
+            let closed = CollapsedRows(total: 4)
+            #expect(closed.toggleAccessibilityLabel(.servers) == "Show all 4 servers")
+            #expect(closed.toggleAccessibilityLabel(.plugins) == "Show all 4 plugins")
             #expect(closed.toggled().toggleAccessibilityLabel(.commands) == "Show less")
             for kind in kinds {
                 for rows in [closed, closed.toggled()] {
@@ -191,9 +194,40 @@ struct CollapsedRowsAcceptanceTests {
             }
         }
         withInterface("zh") {
-            let closed = CollapsedRows(total: 6)
-            #expect(closed.toggleAccessibilityLabel(.extensions) == "显示全部 6 个扩展")
+            let closed = CollapsedRows(total: 4)
+            #expect(closed.toggleAccessibilityLabel(.extensions) == "显示全部 4 个扩展")
             #expect(closed.toggled().toggleAccessibilityLabel(.servers) == "收起")
         }
+    }
+
+    /// Settings → Commands' Plugins, one of the lists: four plugins collapsed show the first three and the toggle
+    /// "Show all 4 plugins".
+    @Test func fourPluginsCollapseToThreeWithAToggle() {
+        let plugins = ["one", "two", "three", "four"]
+        let rows = CollapsedRows(total: plugins.count)
+        #expect(rows.showsToggle)
+        #expect(rows.shownIndexes == [0, 1, 2])
+        #expect(rows.shown(plugins) == ["one", "two", "three"])
+        #expect(rows.hiddenCount == 1)
+        withInterface("en") {
+            #expect(rows.toggleTitle(.plugins) == "Show all 4 plugins ▸")
+            #expect(rows.toggleAccessibilityLabel(.plugins) == "Show all 4 plugins")
+        }
+        withInterface("zh") {
+            #expect(rows.toggleTitle(.plugins) == "显示全部 4 个插件 ▸")
+            #expect(rows.toggleAccessibilityLabel(.plugins) == "显示全部 4 个插件")
+        }
+        #expect(rows.toggled().shown(plugins) == plugins)
+    }
+
+    /// Three plugins show all three, with no toggle.
+    @Test func threePluginsShowAllWithNoToggle() {
+        let plugins = ["one", "two", "three"]
+        let rows = CollapsedRows(total: plugins.count)
+        #expect(!rows.isCollapsible)
+        #expect(!rows.showsToggle)
+        #expect(rows.shownIndexes == [0, 1, 2])
+        #expect(rows.shown(plugins) == plugins)
+        #expect(rows.hiddenCount == 0)
     }
 }
