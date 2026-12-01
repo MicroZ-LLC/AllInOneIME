@@ -53,7 +53,10 @@ extension InputSession {
             composer.setInput(start)
             emit(.keyboardLayout)
         }
-        if field.textStaysHere || field.tellsNoField {
+        // An app that tells no field (WeChat) tells no chat either: its window's title is the app's, so a language
+        // remembered by it would be the whole app's. The app's starting input stands there.
+        if field.tellsNoField { return }
+        if field.textStaysHere {
             askConversation([.title])
         } else if passwordField == .no {
             askConversation([.title, .text, .messages])

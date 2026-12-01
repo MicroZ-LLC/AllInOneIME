@@ -179,11 +179,18 @@ extension Config {
     }
 
     /// The input language a new text field of `app` starts in, among `usable` (the input languages that can be typed
-    /// now, in order): the app's own, else the default one, else the first.
+    /// now, in order): the app's own, else Chinese in an app that is typed in Chinese (`chineseApps`), else the default
+    /// one, else the first.
     public func startingInput(in app: String?, among usable: [Language]) -> Language {
         if let own = profile(for: app)?.inputLanguage, usable.contains(own) { return own }
+        if let app, Self.chineseApps.contains(app.lowercased()), usable.contains(.chinese) { return .chinese }
         return usable.contains(defaultInput) ? defaultInput : usable.first ?? defaultInput
     }
+
+    /// The apps a field starts in Chinese in where Chinese is typed (by bundle id in small letters; the owner's
+    /// decision, 0.7.6/auto-language): WeChat, which tells Accessibility nothing of its chats, so nothing there can say
+    /// what a chat is in. The app's own setting and what was learned in it come first.
+    static let chineseApps: Set<String> = ["com.tencent.xinwechat"]
 
     /// The input a new text field of `app` starts in: Code where the app's own is Code and Code can be typed now
     /// (`code`: it is among the inputs, its pack installed), else a language as `startingInput(in:among:)` has it.

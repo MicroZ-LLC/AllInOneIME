@@ -16,6 +16,8 @@ section: Added
   the word first, so `Space` puts it in; after an English word and a space, letters that are pinyin too (`can`, `he`,
   `long`) offer the English word first. An English word picked right after a Latin letter or a digit goes in after a
   space.
+- WeChat starts in Chinese where Chinese is one of your input languages (it tells nothing of its chats, so nothing is
+  remembered or read there); its own starting input in Settings, or the one learned there, comes first.
 
 ## zh-CN
 
@@ -26,3 +28,4 @@ section: Added
   远程桌面和以 Code 开始的输入框里不做。隐私 → 学到的内容… → 全部忘掉会忘掉各对话的语言。
 - 中文输入（全拼）里，不是拼音而是英文单词的字母（`hello`、`github`、`kubectl`）英文单词排第一，按 `Space` 就上屏；在英文单词和空格
   之后，也是拼音的字母（`can`、`he`、`long`）英文单词排第一。紧跟在拉丁字母或数字后面选的英文单词前面会加一个空格。
+- 输入语言里有中文时，微信从中文开始（微信不告诉任何聊天内容，所以那里不记也不读）；你在设置里给微信选的起始输入，或在那里学到的，优先。
