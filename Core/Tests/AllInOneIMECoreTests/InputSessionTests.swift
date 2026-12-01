@@ -806,6 +806,16 @@ struct InputSessionTests {
         }
     }
 
+    /// The user's setting on (`Config.voiceInput`): a trial, off until turned on.
+    static func voiceTurnedOn(_ services: inout SessionServices) {
+        let settings = services.loadSettings
+        services.loadSettings = {
+            var config = settings()
+            config.voiceInput = true
+            return config
+        }
+    }
+
     /// With voice input on (`Features.voiceInput`): the right ⌘ held on its own.
     @Test func holdingTheVoiceKeyStartsDictation() async {
         await Features.$voiceInputInTests.withValue(true) {
@@ -813,6 +823,7 @@ struct InputSessionTests {
                 let host = host {
                     $0.voiceSupported = { true }
                     $0.isVoiceKeyHeld = { true }
+                    Self.voiceTurnedOn(&$0)
                 }
                 host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: 100))
                 #expect(host.timers.contains { if case .voiceHold = $0 { true } else { false } }, "\(host.timers)")
@@ -840,6 +851,7 @@ struct InputSessionTests {
                     $0.voiceSupported = { true }
                     $0.isVoiceKeyHeld = { true }
                     $0.keyPressedWithin = { _ in true }
+                    Self.voiceTurnedOn(&$0)
                 }
                 let before = host.outputs.count
                 host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: 100))

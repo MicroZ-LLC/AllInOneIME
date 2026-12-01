@@ -42,7 +42,7 @@ struct AutoLanguageTests {
     static let salt = Data(repeating: 7, count: 32)
 
     func key(_ app: String?, _ title: String?, name: String? = nil, salt: Data? = Self.salt) -> String? {
-        key(app, title, name: name, salt: salt)
+        AutoLanguage.conversationKey(app: app, title: title, name: name, salt: salt)
     }
 
     @Test func aConversationIsKeptByASaltedHashNeverItsTitle() throws {
@@ -507,10 +507,11 @@ struct AutoLanguageSessionTests {
             host.session.followBefore()
             host.type("hello ")
             #expect(host.document == "你好hello ok hello")
-            // After an English word and a space, letters that are pinyin too offer the English word first.
+            // After an English word and a space, letters that are pinyin too offer the English word first, but not with
+            // Chinese just before ("你好" here): pinyin first (`pinyinThatIsAnEnglishWordStaysChineseAfterChineseText`).
             host.press(FakeHost.space)
             host.type("can")
-            #expect(host.composer.engineState.candidates.first?.text == "can", "\(host.composer.engineState.candidates)")
+            #expect(host.composer.engineState.candidates.first?.text == "参", "\(host.composer.engineState.candidates)")
         }
     }
 
