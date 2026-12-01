@@ -33,6 +33,32 @@ struct AutoLanguageSwitchTests {
         }
     }
 
+    /// Text put in while the read again is on its way (`typedFirst`: before it is asked, else while it is) is held too:
+    /// the language goes to the conversation the answer names, never to the one left.
+    @Test(arguments: [false, true]) func textPutInWhileTheConversationIsReadAgainIsTheNewOnes(_ typedFirst: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            let learned = rig.newLearned()
+            let old = try #require(rig.key("general - Acme")), new = try #require(rig.key("random - Acme"))
+            learned.conversationTyped(old, in: .chinese)
+            let host = rig.host(learned: learned)
+            rig.answer(host)
+            #expect(host.composer.inputLanguage == .chinese, "the old conversation's")
+            host.send(.pointerDown)
+            rig.tapShift(host)
+            if typedFirst { host.type("ok ") }
+            host.fireTimers { if case .autoLanguage = $0 { true } else { false } }
+            if !typedFirst { host.type("ok ") }
+            #expect(learned.conversationLanguage(old) == .chinese, "held while the read is on its way")
+            rig.answer(host, title: "random - Acme", before: "ok ")
+            #expect(host.composer.inputLanguage == .english)
+            #expect(learned.conversationLanguage(new) == .english)
+            #expect(learned.conversationLanguage(old) == .chinese, "not the conversation left")
+            // Once answered, text put in is remembered at once again.
+            host.type("thanks ")
+            #expect(!host.session.autoLanguage.held)
+        }
+    }
+
     /// The same conversation after all: the switch is remembered for it, once the answer says so.
     @Test func aSwitchWhileTheSameConversationIsReadAgainIsItsOwn() async throws {
         await withInterfaceLanguage("en") {

@@ -35,6 +35,9 @@ struct AutoLanguageField {
     var switchCount = 0
     var switchedAtAsk = 0
     var rereadPending = false
+    /// The language was to be remembered (a switch, text put in) while a read again was on its way: held until the
+    /// answer tells which conversation it is (`rememberHeld`), never filed under the one known before.
+    var held = false
     /// The latest timer reading the conversation again (`TimerID.autoLanguage`).
     var token = 0
     /// What is right before the caret as far as the session saw it go in; nil: not known (a click since, a key that
@@ -112,8 +115,8 @@ extension InputSession {
         let before = parts.contains(.text) ? read.before : nil
         if autoLanguage.read {
             let switched = rereadPending && autoLanguage.switchCount != autoLanguage.switchedAtAsk
-            // The user's switch meanwhile is what the conversation the field is in now is typed in.
-            defer { if switched { rememberConversationLanguage() } }
+            // What the user did meanwhile is what the conversation the field is in now is typed in.
+            defer { rememberHeld() }
             guard rereadDecides(key: key, titleKey: titleKey, read: read, before: before, switched: switched) else { return }
         } else if autoLanguage.typed {
             // The first read came after text went in: the field is the user's now. What it is in is remembered from here.
@@ -194,8 +197,7 @@ extension InputSession {
         autoLanguage.userSwitched = true
         autoLanguage.carried = false
         autoLanguage.switchCount += 1
-        // With a read again on its way the conversation may be another one already: the answer remembers it.
-        if !autoLanguage.rereadPending { rememberConversationLanguage() }
+        rememberOrHold()
     }
 
     /// `key` was answered (`handled`: the input method took it; `inserted`: what went into the field with it): what is
@@ -207,7 +209,7 @@ extension InputSession {
             autoLanguage.typed = true
             autoLanguage.typedCount += 1
             setBefore((knownBefore ?? "") + inserted)
-            rememberConversationLanguage()
+            rememberOrHold()
         } else if !handled, key.printableText == nil {
             if key.key == .backspace, let known = knownBefore {
                 setBefore(String(known.dropLast()))
@@ -260,13 +262,26 @@ extension InputSession {
     func autoLanguageTimer(_ token: Int) {
         guard token == autoLanguage.token else { return }  // a later one is due
         guard autoLanguage.asked == fieldSession, !composer.isComposing, autoLanguageApplies else {
-            // Not read again: a switch meanwhile is the conversation's the field was in.
-            if autoLanguage.rereadPending, autoLanguage.switchCount != autoLanguage.switchedAtAsk { rememberConversationLanguage() }
+            // Not read again: what was held is the conversation's the field was in.
             autoLanguage.rereadPending = false
+            rememberHeld()
             return
         }
         autoLanguage.typedAtAsk = autoLanguage.typedCount
         emit(.readConversation(focus: fieldSession, parts: autoLanguage.parts))
+    }
+
+    /// `rememberConversationLanguage` now, or, with a read again on its way (the conversation may be another one
+    /// already: a click, ⌥↓, ⌘K), once its answer tells which (`held`).
+    private func rememberOrHold() {
+        if autoLanguage.rereadPending { autoLanguage.held = true } else { rememberConversationLanguage() }
+    }
+
+    /// What was held for the answer (`rememberOrHold`), remembered for the conversation the field is in now.
+    private func rememberHeld() {
+        guard autoLanguage.held else { return }
+        autoLanguage.held = false
+        rememberConversationLanguage()
     }
 
     /// The input language in use now, kept as the one the conversation was last typed in (none in a password field, nor
