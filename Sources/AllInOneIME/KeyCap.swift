@@ -1,14 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// A key of a Mac keyboard (Magic Keyboard, MacBook) seen from above: near square, its corners rounded a little, its
-/// face flat, white in light mode and near-black in dark, a thin blue-grey outline all around it (the key's wall,
-/// deepest at the bottom), and almost no shadow. Printed on it as on the real key, thin and cool grey, the shifted symbol
-/// small on top and a little lighter, the base one under it (`MagicKeyNames.legends`), in SF Pro; or the symbol alone,
-/// large and centered, as the magic key shows it (`alone`). Pressed, the face sinks onto its wall. The one in use among
-/// others is ringed in the accent color, printed in it, and held down a little lower than the others; turning into the
-/// magic key, which is none of these, it lets them go as it ends. New legends roll in from above (with Reduce Motion,
-/// fade in).
+/// A key of a Mac keyboard (Magic Keyboard, MacBook) seen from above, as the owner's approved design draws it
+/// (2026-12-01): near square, its corners rounded a little, its face flat, white in light mode and near-black in dark,
+/// a hairline around it, its side a little darker showing under its face, and a soft shadow under it. Printed on it as on
+/// the real key, in SF Pro, the shifted symbol on top and the base one under it, smaller and a little lighter
+/// (`MagicKeyNames.legends`); or the symbol alone, large and centered, as the magic key shows it (`alone`). Pressed, the
+/// face goes down onto its side. The one in use among others is ringed in the accent color, printed in it, and held down
+/// lower than the others; turning into the magic key, which is none of these, it lets them go as it ends. A key the magic
+/// key can't be (`dimmed`) has its legends faded. New legends roll in from above (with Reduce Motion, fade in).
 struct KeyCap: View, Animatable {
     let symbol: String
     var size: CGFloat
@@ -20,14 +20,18 @@ struct KeyCap: View, Animatable {
     var hovering = false
     /// The one in use among others (`MagicKeyRow`): ringed and printed in the accent color, held down.
     var chosen = false
+    /// A key of the row the magic key can't be (`MagicKeyPicker.canChoose`): its legends faded.
+    var dimmed = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// How much lower than the others the one in use stands, held down.
+    /// How much lower than the others the one in use stands, held down; a click presses a key down this far too.
     static let chosenDepth: CGFloat = 1.5
     /// The ring around the one in use: its width, and its gap to the key.
     static let ring = (width: CGFloat(2), gap: CGFloat(1))
+    /// The key's side showing under its face: standing, and held or pressed down.
+    static let side = (standing: CGFloat(1.5), down: CGFloat(0.5))
 
     var animatableData: CGFloat {
         get { alone }
@@ -40,18 +44,19 @@ struct KeyCap: View, Animatable {
 
     var body: some View {
         let radius = size * 0.1
-        // The wall's line, all around: 0.75 pt, or a whole pixel on a 1x screen, where less would fade; thicker below.
-        let wall = max(0.75, 1 / displayScale, size * 0.018)
-        let (top, bottom) = (wall, wall * 1.6)
-        // Pressed: the face onto its wall, lower by about a point, the top of the wall showing above it.
-        let sink = pressed ? min(1, bottom - 0.3) : 0
-        let face = (width: size - 2 * wall, height: size - top - bottom)
-        ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(wallStyle)
-            self.face(width: face.width, height: face.height, radius: radius - wall)
-                .offset(y: top + sink)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        // Down: pressed, or held down as the one in use; less of its side shows, and no shadow.
+        let down = max(pressed ? Self.chosenDepth : 0, Self.chosenDepth * mark)
+        let standing = 1 - down / Self.chosenDepth
+        // 0.5 pt, a whole pixel on a 1x screen.
+        let hairline = 1 / max(displayScale, 1)
+        ZStack {
+            shape.fill(sideColor).offset(y: Self.side.down + (Self.side.standing - Self.side.down) * standing)
+            face(shape)
+            shape.inset(by: -hairline / 2).stroke(Color.black.opacity(dark ? 0.8 : 0.18), lineWidth: hairline)
         }
         .frame(width: size, height: size)
+        .shadow(color: .black.opacity((dark ? 0.5 : 0.18) * standing), radius: 1.5, y: 2)
         .overlay {
             if chosen {
                 let out = Self.ring.gap + Self.ring.width
@@ -60,33 +65,28 @@ struct KeyCap: View, Animatable {
                     .opacity(mark)
             }
         }
-        // Held down or pressed: no shadow under it, the one in use lower than the others.
-        .offset(y: Self.chosenDepth * mark)
-        .shadow(color: shadow, radius: pressed || chosen ? 0 : 0.5, y: pressed || chosen ? 0 : 0.5)
+        .offset(y: down)
         .animation(.spring(response: 0.18, dampingFraction: 0.8), value: symbol)
     }
 
     private var dark: Bool { scheme == .dark }
 
-    private func face(width: CGFloat, height: CGFloat, radius: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return ZStack {
-            // Flat, a shade darker toward the bottom; pressed, in the shadow of the wall above it.
-            shape.fill(LinearGradient(colors: faceColors, startPoint: .top, endPoint: .bottom)
-                .shadow(.inner(color: .black.opacity(pressed ? (dark ? 0.6 : 0.22) : 0), radius: 1.2, y: 1)))
+    private func face(_ shape: RoundedRectangle) -> some View {
+        ZStack {
+            shape.fill(LinearGradient(colors: faceColors, startPoint: .top, endPoint: .bottom))
             // Dark keys catch the light along their top rim.
             if dark {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0)], startPoint: .top,
-                                                  endPoint: UnitPoint(x: 0.5, y: 0.3)), lineWidth: 0.75)
+                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0)], startPoint: .top,
+                                                  endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 0.75)
             }
-            KeyLegends(symbol: symbol, keySize: size, width: width, height: height, alone: alone, ink: ink, accent: mark,
-                       weight: weight)
+            KeyLegends(symbol: symbol, keySize: size, alone: alone, ink: ink, accent: mark, weight: weight)
+                .opacity(dimmed ? 0.35 : 1)
                 .id(symbol)
                 .transition(reduceMotion ? .opacity
                                          : .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
                                                        removal: .offset(y: size * 0.4).combined(with: .opacity)))
         }
-        .frame(width: width, height: height)
+        .frame(width: size, height: size)
         .clipShape(shape)
     }
 
@@ -96,45 +96,34 @@ struct KeyCap: View, Animatable {
 
     private var faceColors: [Color] {
         let lift = hovering ? (dark ? 0.035 : 0.02) : 0
-        // Dark: #28282B to #1F1F22, black keys' faint blue.
-        let (top, bottom, blue) = dark ? (0x28 / 255.0, 0x1F / 255.0, 3 / 255.0) : (0.98, 0.945, 0)
+        // Light: white to #F4F4F5; dark: #28282B to #1F1F22, black keys' faint blue.
+        let (top, bottom, blue) = dark ? (0x28 / 255.0, 0x1F / 255.0, 3 / 255.0) : (1, 0xF4 / 255.0, 1 / 255.0)
         return [top, bottom].map { Color(red: min(1, $0 + lift), green: min(1, $0 + lift), blue: min(1, $0 + blue + lift)) }
     }
 
-    /// The key's wall seen from above: a blue-grey line all around, darkest along the bottom; lighter on a key pressed
-    /// (less of it shows).
-    private var wallStyle: LinearGradient {
-        let colors: [Color]
-        if dark {
-            colors = [.black.opacity(pressed ? 0.55 : 0.7), .black.opacity(pressed ? 0.7 : 0.95)]
-        } else {
-            let wall = Color(red: 0x3E / 255, green: 0x4A / 255, blue: 0x55 / 255)
-            colors = [wall.opacity(pressed ? 0.32 : 0.46), wall.opacity(pressed ? 0.5 : 0.76)]
-        }
-        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+    /// The key's side, under its face: #B9BBC0, or near-black #141416.
+    private var sideColor: Color {
+        dark ? Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x16 / 255)
+             : Color(red: 0xB9 / 255, green: 0xBB / 255, blue: 0xC0 / 255)
     }
 
     private var ink: Color {
-        // Light: Apple's cool grey, #555B63.
-        dark ? Color(white: 0.9) : Color(red: 0x55 / 255, green: 0x5B / 255, blue: 0x63 / 255)
-    }
-
-    private var shadow: Color {
-        pressed || chosen ? .clear : .black.opacity(dark ? 0.5 : 0.12)
+        // #3A3A3C, or #E8E8EA on a dark key.
+        dark ? Color(red: 0xE8 / 255, green: 0xE8 / 255, blue: 0xEA / 255)
+             : Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255)
     }
 }
 
-/// A key's legends on its face, `alone` of the way from both (0, as the key is printed: the shifted symbol about 30 % of
-/// the key high and a little lighter, over the base one about 38 %) to the symbol alone (1: about 60 %, centered, as the
-/// magic key shows it). On the way the base legend is wiped away from the left as it fades, in the first 55 %, and the
-/// symbol, from 15 % on, as the base one makes room, slides to the middle and grows: a key of the row turning into the
-/// magic key. Each legend is centered on what it draws, not on the font's line (`KeyLegend`), but for a mark the font
-/// sets high on its line (`MagicKeyNames.onLine`); `accent` of the way from `ink` to the accent color.
+/// A key's legends on its face, `alone` of the way from both (0, as the key is printed and as the owner's approved
+/// design sizes them on a 48 pt key: the shifted symbol 15 pt, its middle a third of the way down, over the base one
+/// 12 pt and a little lighter, its middle 71 % down; ~ 20 pt and ` 15 pt, small marks; on a smaller key no smaller than
+/// 10.5 and 8.5 pt) to the symbol alone (1: about 60 % of the key, centered, as the magic key shows it). On the way the base legend is wiped away from the left as it fades,
+/// in the first 55 %, and the symbol, from 15 % on, as the base one makes room, slides to the middle and grows: a key of
+/// the row turning into the magic key. Each legend is centered on what it draws, not on the font's line (`KeyLegend`),
+/// but for a mark the font sets on its line (`MagicKeyNames.onLine`); `accent` of the way from `ink` to the accent color.
 private struct KeyLegends: View {
     let symbol: String
     let keySize: CGFloat
-    let width: CGFloat
-    let height: CGFloat
     let alone: CGFloat
     let ink: Color
     let accent: CGFloat
@@ -144,12 +133,14 @@ private struct KeyLegends: View {
         let (upper, lower) = MagicKeyNames.legends(symbol)
         let way = min(max(alone, 0), 1)
         let (wiped, moved) = (min(1, way / 0.55), max(0, way - 0.15) / 0.85)
-        let from = (size: keySize * 0.3 * MagicKeyNames.scale(upper), y: height * 0.31)
-        let to = (size: keySize * 0.6 * MagicKeyNames.scale(upper, alone: true), y: height / 2)
+        // Never smaller than 10.5 and 8.5 pt, to be read at 1x on the small keys of a narrow window.
+        let printed = (upper: max(10.5, keySize * 15 / 48), lower: max(8.5, keySize * 12 / 48))
+        let from = (size: printed.upper * MagicKeyNames.scale(upper), y: keySize * 0.325)
+        let to = (size: keySize * 0.6 * MagicKeyNames.scale(upper, alone: true), y: keySize / 2)
         ZStack {
             if wiped < 1 {
-                legend(lower, size: keySize * 0.38 * MagicKeyNames.scale(lower), y: height * 0.68)
-                    .opacity(1 - 0.4 * wiped)
+                legend(lower, size: printed.lower * MagicKeyNames.scale(lower), y: keySize * 0.71)
+                    .opacity(0.75 * (1 - 0.4 * wiped))
                     .mask {
                         // Clear left of a soft edge that sweeps across the key.
                         Rectangle().fill(LinearGradient(colors: [.clear, .black],
@@ -158,22 +149,25 @@ private struct KeyLegends: View {
                     }
             }
             legend(upper, size: from.size + (to.size - from.size) * moved, y: from.y + (to.y - from.y) * moved)
-                .opacity(0.82 + 0.18 * moved)
         }
-        .frame(width: width, height: height)
+        .frame(width: keySize, height: keySize)
     }
 
-    @ViewBuilder private func legend(_ text: String, size: CGFloat, y: CGFloat) -> some View {
+    private func legend(_ text: String, size: CGFloat, y: CGFloat) -> some View {
         let shape = KeyLegend.outline(text, size: size, weight: weight, onLine: MagicKeyNames.onLine(text))
-            .offsetBy(dx: width / 2, dy: y)
-        if accent >= 1 {
-            shape.fill(Color.accentColor)
-        } else if accent <= 0 {
-            shape.fill(ink)
-        } else {
-            ZStack {
-                shape.fill(ink)
-                shape.fill(Color.accentColor).opacity(accent)
+            .offsetBy(dx: keySize / 2, dy: y)
+        return ZStack {
+            if accent < 1 { shape.fill(ink) }
+            if accent > 0 {
+                ZStack {
+                    shape.fill(Color.accentColor)
+                    // A quarter of the way to the ink, as the design prints the one in use (#0A6CDB, dark #6CB6FF): a
+                    // thin mark such as ~ reads as well as the others, darker than the ring on a light key, lighter on a
+                    // dark one.
+                    shape.fill(ink).opacity(0.25)
+                }
+                .compositingGroup()
+                .opacity(accent)
             }
         }
     }

@@ -4,9 +4,51 @@ import Testing
 @testable import AllInOneIMEMac
 
 /// Settings → Common's magic key card, closed or open (`MagicKeyPicker`): closed it shows the key in use alone; the big
-/// key (or Change) opens the row of keys; Esc or the big key again closes it with nothing changed; a key chosen in the
-/// row turns into the magic key, then the row closes and its symbol is the one to save.
+/// key (or Change) opens the row of keys, the Mac keyboard's number row; Esc or the big key again closes it with nothing
+/// changed; a key chosen in the row turns into the magic key, then the row closes and its symbol is the one to save.
 struct MagicKeyPickerTests {
+    /// The row is the number row, left to right, each key printed as on a U.S. Mac keyboard (owner, 2026-12-01).
+    @Test func theRowIsTheNumberRowLeftToRight() {
+        #expect(MagicKeyPicker.row.map(\.symbol) == ["~", "!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "_", "+"])
+        #expect(MagicKeyPicker.row.map(\.base) == ["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="])
+    }
+
+    /// Every symbol the magic key is picked from has its key, in the row's order; ( ) and _ are there but can't be chosen.
+    @Test func theKeysThatCanBeChosenAreTheMagicKeysSymbols() {
+        let symbols = MagicKeyPicker.row.map(\.symbol)
+        #expect(symbols.filter(MagicKeyPicker.canChoose) == Config.commandTriggers)
+        #expect(symbols.filter { !MagicKeyPicker.canChoose($0) } == ["(", ")", "_"])
+        for symbol in ["(", ")", "_"] {
+            var picker = MagicKeyPicker(isOpen: true)
+            let started = picker.choose(symbol)
+            #expect(!started, "\(symbol) was chosen")
+            #expect(picker.choosing == nil && picker.isOpen)
+        }
+    }
+
+    /// ! $ ^ are new; | is no longer offered, but a config file that has it keeps it.
+    @Test func theNewSymbolsAreOfferedAndTheBarIsKept() {
+        for symbol in ["!", "$", "^"] { #expect(MagicKeyPicker.canChoose(symbol), "\(symbol)") }
+        #expect(!MagicKeyPicker.canChoose("|"))
+        #expect(!MagicKeyPicker.row.contains { $0.symbol == "|" })
+        #expect(Config.validCommandTrigger("|"))
+        var config = Config.default
+        config.commandTrigger = "|"
+        #expect(config.commandTrigger == "|")
+    }
+
+    /// The thirteen keys fit the card: never wider than it, as large as it lets them be up to 40 pt (the settings window
+    /// at 760 pt, its narrowest, has about 467 pt in the card: keys of 31 pt; at 880 pt, 39 pt).
+    @Test func theRowFitsTheCard() {
+        for width in stride(from: 380.0, through: 1200, by: 0.5) {
+            let size = MagicKeyPicker.keySize(forWidth: width)
+            #expect(MagicKeyPicker.width(keySize: size) <= width, "\(width): keys of \(size)")
+            #expect(size == 40 || MagicKeyPicker.width(keySize: size + 0.5) > width, "\(width): keys of \(size) could be larger")
+        }
+        #expect(MagicKeyPicker.keySize(forWidth: 467) == 31)
+        #expect(MagicKeyPicker.keySize(forWidth: 2000) == 40)
+    }
+
     @Test func startsClosed() {
         let picker = MagicKeyPicker()
         #expect(!picker.isOpen)

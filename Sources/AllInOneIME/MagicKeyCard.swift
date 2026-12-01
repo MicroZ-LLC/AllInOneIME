@@ -4,12 +4,13 @@ import SwiftUI
 
 /// Common's magic key section, closed or open (`MagicKeyPicker`, owner 2026-11-30). Closed: the key in use drawn large
 /// as a real Mac key with its symbol alone (`MagicKeyCap`), what it does and how a command is typed with it. A click on
-/// the key or on Change, or Space or Return on it, opens under it, inline, the symbols it can be as a row of keys
-/// (`MagicKeyRow`); Esc, or the key or Cancel again, closes the row with nothing changed. A click on a key of the row
-/// chooses it, saved at once: it presses down, its base legend is wiped away as its symbol slides to the middle and
-/// grows, then it lifts off as the row closes and flies up into the magic key's place, about 0.3 s in all (with Reduce
-/// Motion: a cross-fade). Still the config's `commandTrigger`. For VoiceOver the big key is a button, "Magic key, tilde",
-/// and the row a radio group.
+/// the key or on Change, or Space or Return on it, opens under it, inline and as wide as the card, the Mac keyboard's
+/// number row, the symbols it can be among its keys (`MagicKeyRow`), the keyboard focus on it; Esc, wherever the focus is
+/// on the card, or the key or Cancel again, closes the row with nothing changed. A config file that can't be read
+/// disables the card and closes the row. A click on a key of the row chooses it, saved at once: it presses down, its
+/// base legend is wiped away as its symbol slides to the middle and grows, then it lifts off as the row closes and flies
+/// up into the magic key's place, about 0.3 s in all (with Reduce Motion: a cross-fade). Still the config's
+/// `commandTrigger`. For VoiceOver the big key is a button, "Magic key, tilde", and the row a radio group.
 struct MagicKeyCard: View {
     @ObservedObject var model: SettingsModel
     @State private var picker = MagicKeyCard.shownPicker ?? MagicKeyPicker()
@@ -21,6 +22,8 @@ struct MagicKeyCard: View {
     @State private var before: String?
     /// The keys' frames on the card (`MagicKeyFrames`), where a flight starts and ends.
     @State private var frames: [String: CGRect] = [:]
+    /// The card's width inside: the row's (`MagicKeyPicker.keySize`).
+    @State private var width: CGFloat = 0
     /// The key flying up, and how far it has (`KeyFlight`).
     @State private var flyer: MagicKeyFlyer?
     @State private var flown: CGFloat = 0
@@ -48,24 +51,28 @@ struct MagicKeyCard: View {
                     summary
                 }
                 if picker.isOpen {
-                    // Under the words, not under the key: the key and the row read as the one in use and the others.
+                    // As wide as the card, under the key and the words: the whole number row has to fit in the narrowest
+                    // window (760 pt).
                     MagicKeyRow(trigger: trigger, choosing: picker.choosing, turned: turned, lifted: flyer?.symbol,
-                                focus: $focus, fromKeyboard: fromKeyboard, choose: choose)
-                        .padding(.leading, Self.keySize + 2 * Self.framePadding + Self.gap)
+                                focus: $focus, fromKeyboard: fromKeyboard, width: width, choose: choose)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -6)))
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .coordinateSpace(.named(Self.space))
             .onPreferenceChange(MagicKeyFrames.self) { frames = $0 }
             .overlay { KeyFlight(flyer: flyer, progress: flown) }
             .padding(.vertical, 6)
+            // On the key, the row or Change: Esc is the card's while the row is open.
             .onKeyPress(.escape) { close() ? .handled : .ignored }
             .settingsRow(.magicKey, shown: model.spot)
         }
         .disabled(!model.canSave)
+        .onChange(of: model.canSave) { _, canSave in
+            if !canSave { shut() }
+        }
     }
 
-    private static let keySize: CGFloat = 60
     private static let framePadding: CGFloat = 7
     private static let gap: CGFloat = 16
     /// The choice, about 0.3 s in all (owner, 2026-11-30): the row's key turning into the magic key (it pressed down as
@@ -76,14 +83,20 @@ struct MagicKeyCard: View {
 
     /// The key in use, a button: it opens the row, or closes it with nothing changed.
     private var bigKey: some View {
-        Button { _ = toggle(fromKeyboard: false) } label: { Text(shown) }
+        Button { toggle(fromKeyboard: false) } label: { Text(shown) }
             .buttonStyle(MagicKeyCapStyle(symbol: shown, ringed: focus == .key))
             .focused($focus, equals: .key)
             .focusEffectDisabled()
-            .onKeyPress(.space) { toggle(fromKeyboard: true) }
-            .onKeyPress(.return) { toggle(fromKeyboard: true) }
+            .onKeyPress(.space) {
+                toggle(fromKeyboard: true)
+                return .handled
+            }
+            .onKeyPress(.return) {
+                toggle(fromKeyboard: true)
+                return .handled
+            }
             .magicKeyFrame(Self.bigKey)
-            .keyboardFrame(padding: Self.framePadding, keySize: Self.keySize)
+            .keyboardFrame(padding: Self.framePadding, keySize: MagicKeyCap.size)
             .accessibilityLabel(tr("魔法键", "Magic key"))
             .accessibilityValue(MagicKeyNames.spoken(trigger))
             .accessibilityHint(picker.isOpen ? tr("收起下面的键，不做更改", "Closes the keys below, nothing changed")
@@ -96,7 +109,7 @@ struct MagicKeyCard: View {
                 // The big key is named so for VoiceOver.
                 Text(SettingsSpot.magicKey.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
                     .accessibilityHidden(true)
-                Button(picker.isOpen ? tr("取消", "Cancel") : tr("更换", "Change")) { _ = toggle(fromKeyboard: false) }
+                Button(picker.isOpen ? tr("取消", "Cancel") : tr("更换", "Change")) { toggle(fromKeyboard: false) }
                     .buttonStyle(.link).font(.callout)
                     // Its word swapped at once: animated, the other word's width cuts it short on the way.
                     .transaction { $0.animation = nil }
@@ -117,9 +130,11 @@ struct MagicKeyCard: View {
         HStack(alignment: .center, spacing: 5) {
             // Too small for two legends to be read: the symbol alone.
             KeyCap(symbol: shown, size: 20, alone: 1)
+            // VoiceOver reads the words alone: "command panel, e.g. @translate".
             Image(systemName: "arrow.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
             Text(tr("命令面板", "command panel")).foregroundStyle(.secondary)
-            Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2)
+            Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2).accessibilityHidden(true)
             Text(tr("例如 ", "e.g. ")).foregroundStyle(.secondary)
                 + Text(shown + "translate").monospaced().foregroundStyle(.primary)
         }
@@ -128,21 +143,26 @@ struct MagicKeyCard: View {
         .minimumScaleFactor(0.85)
     }
 
-    /// The row opening (a key turned before starts as printed again) or closing; from the keyboard, the keyboard focus
-    /// goes with it. Not while a key is being chosen: the row is closing with it.
-    private func toggle(fromKeyboard keyboard: Bool) -> KeyPress.Result {
-        guard picker.choosing == nil, before == nil else { return .handled }
+    /// The row opening (a key turned before starts as printed again) or closing, from the keyboard or a click: the
+    /// keyboard focus goes with it. Not while a key is being chosen: the row is closing with it.
+    private func toggle(fromKeyboard keyboard: Bool) {
+        guard picker.choosing == nil, before == nil else { return }
         if !picker.isOpen { (turned, fromKeyboard) = (0, keyboard) }
         withAnimation(reduceMotion ? Self.fading : .spring(response: 0.3, dampingFraction: 0.9)) {
             picker.toggle()
         }
-        // Focused either way so that Esc reaches the row; drawn only from the keyboard (`MagicKeyRow`).
+        // On the row either way, so that Esc, ← → and Space reach it; drawn only from the keyboard (`MagicKeyRow`).
         if picker.isOpen {
             focus = .row
+            // Asked for again once the row is there: in the update that adds it, the focus may find no row yet.
+            DispatchQueue.main.async {
+                guard picker.isOpen, picker.choosing == nil, focus != .row else { return }
+                log.notice("magic key: the row opened without the keyboard focus; focused again")
+                focus = .row
+            }
         } else if focus == .row {
             focus = .key
         }
-        return .handled
     }
 
     /// Esc: the row closes with nothing changed, the keyboard focus back on the big key.
@@ -179,7 +199,7 @@ struct MagicKeyCard: View {
         flyer = MagicKeyFlyer(symbol: symbol, from: from, to: to)
         DispatchQueue.main.async {
             withAnimation(Self.flying) {
-                _ = picker.finish()
+                picker.finish()
                 flown = 1
             } completion: {
                 // The key flown up already shows the symbol where the big key will: no legend rolling in under it.
@@ -190,21 +210,31 @@ struct MagicKeyCard: View {
 
     /// The row closed, the big key showing the key in use, the keyboard focus back on it.
     private func land() {
-        _ = picker.finish()
+        picker.finish()
         (before, flyer, flown) = (nil, nil, 0)
         if focus == .row { focus = .key }
+    }
+
+    /// The card disabled (its config file can't be read): the row closed and a key being chosen dropped, as it was
+    /// before it opened; the focus left where the window puts it.
+    private func shut() {
+        withAnimation(reduceMotion ? Self.fading : .spring(response: 0.3, dampingFraction: 0.9)) {
+            picker = MagicKeyPicker()
+        }
+        (turned, before, flyer, flown) = (0, nil, nil, 0)
+        if focus == .row { focus = nil }
     }
 }
 
 extension MagicKeyCard {
     /// The settings' images, `magickey=` and any of, comma-separated: `open` (the row shown), `picking` (open, the
-    /// keyboard focus on |), `effect:P` (open, # chosen, or % where # is in use, P of the way from 0 to 1 into the magic
-    /// key), `key:S` (S shown as the key in use, not saved).
+    /// keyboard focus on !), `effect:P` (open, # chosen, or % where # is in use, P of the way from 0 to 1 into the magic
+    /// key), `key:S` (S shown as the key in use, not saved; | too, as a config file may have it).
     static func showForImages(_ words: String, in model: SettingsModel) {
         for word in words.split(separator: ",").map(String.init) {
             if word == "open" || word == "picking" { shownPicker = MagicKeyPicker(isOpen: true) }
-            if word == "picking" { MagicKeyRow.shownCursor = "|" }
-            if word.hasPrefix("key:"), Config.commandTriggers.contains(String(word.dropFirst(4))) {
+            if word == "picking" { MagicKeyRow.shownCursor = "!" }
+            if word.hasPrefix("key:"), Config.validCommandTrigger(String(word.dropFirst(4))) {
                 model.config.commandTrigger = String(word.dropFirst(4))
             }
             if word.hasPrefix("effect:"), let way = Double(word.dropFirst(7)) {
@@ -249,7 +279,7 @@ private struct MagicKeyCap: View {
 }
 
 /// A key of the row chosen, flying from its frame there (`from`) to the big key's (`to`), on the card.
-private struct MagicKeyFlyer: Equatable {
+private struct MagicKeyFlyer {
     let symbol: String
     let from: CGRect
     let to: CGRect

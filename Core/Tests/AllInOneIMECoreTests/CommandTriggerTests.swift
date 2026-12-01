@@ -10,9 +10,10 @@ import Testing
 struct CommandTriggerTests {
     /// Not one ASCII symbol: letters, digits, whitespace, nothing, two symbols, another script's (the full-width ＠).
     static let notSymbols = ["a", "Z", "q", "0", "7", " ", "\t", "\n", "\u{3000}", "", "~~", "@@", "＠", "～", "é", "中", "~\u{301}"]
-    /// pinyin's (rime-ice's) keys, its punctuation held after a digit, and every symbol it types as Chinese punctuation.
-    static let typing = ["'", ";", "=", "-", ",", ".", "/", "[", "]", "\\", "`", ":", "?", "!", "\"", "(", ")", "<", ">",
-                         "{", "}", "^", "_", "$"]
+    /// pinyin's (rime-ice's) keys, its punctuation held after a digit, and every symbol it types as Chinese punctuation
+    /// but ! $ ^ (`punctuationTriggers`).
+    static let typing = ["'", ";", "=", "-", ",", ".", "/", "[", "]", "\\", "`", ":", "?", "\"", "(", ")", "<", ">",
+                         "{", "}", "_"]
 
     @Test(arguments: notSymbols)
     func whatIsNotOneSymbolIsRefused(_ value: String) throws {
@@ -28,12 +29,28 @@ struct CommandTriggerTests {
         try expectFallsBackToAtSign(symbol)
     }
 
-    /// Every ASCII symbol is one or the other: what is left types as itself.
-    @Test func whatIsLeftIsTheSymbolsThatTypeAsThemselves() {
-        #expect(Config.commandTriggers == ["#", "%", "&", "*", "+", "@", "|", "~"])
+    /// Every ASCII symbol is one or the other: what is left is the symbols offered, as the Mac keyboard's number row has
+    /// them left to right, and |, offered before and kept.
+    @Test func whatIsLeftIsTheNumberRowsSymbolsAndTheBar() {
+        #expect(Config.commandTriggers == ["~", "!", "@", "#", "$", "%", "^", "&", "*", "+"])
         let symbols = (33...126).compactMap(UnicodeScalar.init).map(String.init).filter { !$0.first!.isLetter && !$0.first!.isNumber }
-        #expect(Set(symbols) == Set(Config.commandTriggers + Self.typing))
-        for trigger in Config.commandTriggers { #expect(Config.commandTriggerProblem(trigger) == nil, "\(trigger)") }
+        #expect(Set(symbols) == Set(Config.commandTriggers + ["|"] + Self.typing))
+        for trigger in Config.commandTriggers + ["|"] { #expect(Config.commandTriggerProblem(trigger) == nil, "\(trigger)") }
+        #expect(Config.punctuationTriggers.allSatisfy { Config.commandTriggers.contains(String($0)) })
+    }
+
+    /// ! $ ^ (which pinyin types as ！ ¥ ……) are taken, read from a file and set in the code; a file with |, no longer
+    /// offered, keeps it.
+    @Test(arguments: ["!", "$", "^", "|"])
+    func theNewSymbolsAndTheBarAreKept(_ symbol: String) throws {
+        let data = try JSONEncoder().encode(["commandTrigger": symbol])
+        let read = try JSONDecoder().decode(Config.self, from: data)
+        #expect(read.commandTrigger == symbol)
+        let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(read)) as? [String: Any]
+        #expect(written?["commandTrigger"] as? String == symbol)
+        var config = Config.default
+        config.commandTrigger = symbol
+        #expect(config.commandTrigger == symbol)
     }
 
     /// Read from a file or set in the code, a refused value is @.
@@ -67,20 +84,22 @@ struct CommandTriggerTests {
             }
             #expect(problem.code == .badValue && problem.field == "commandTrigger")
             #expect(problem.message == Config.commandTriggerProblem(value)?.errorDescription)
-            #expect(problem.message.contains("# % & * + @ | ~"), "\(problem.message)")
+            #expect(problem.message.contains("~ ! @ # $ % ^ & * +"), "\(problem.message)")
             if value == "-" || value == "," { #expect(problem.message.hasPrefix(value), "\(problem.message)") }
             #expect(try Config.load(from: url).commandTrigger == "~")
         }
         #expect((try? service.set("commandTrigger", to: .string("#")).get()) != nil)
         #expect(try Config.load(from: url).commandTrigger == "#")
+        #expect((try? service.set("commandTrigger", to: .string("!")).get()) != nil)
+        #expect(try Config.load(from: url).commandTrigger == "!")
     }
 
     /// In Simplified Chinese and English from the code, and translated in every other language the catalog has.
     @Test func theMessagesAreInEveryLanguage() throws {
         #expect(Config.CommandTriggerProblem.typingSymbol(",").message(language: "zh-Hans")
-            == ", 打字时要用（拼音或中文标点），不能用来打开命令。可以用：# % & * + @ | ~")
+            == ", 打字时要用（拼音或中文标点），不能用来打开命令。可以用：~ ! @ # $ % ^ & * +")
         #expect(Config.CommandTriggerProblem.notASymbol.message(language: "en")
-            == "The magic key must be one symbol, not a letter, digit or space. These work: # % & * + @ | ~")
+            == "The magic key must be one symbol, not a letter, digit or space. These work: ~ ! @ # $ % ^ & * +")
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("Resources/Localizable.xcstrings"))
         let tables = try StringCatalog.tables(from: data)
@@ -111,5 +130,21 @@ struct CommandTriggerTests {
             }
             #expect(composer.handleKeyDown(k(trigger)).handled && composer.draft == trigger && !composer.paletteMatches.isEmpty)
         }
+    }
+
+    /// ! $ ^ typed while pinyin is composed are the engine's, its punctuation (！ ¥ ……) as before: only with nothing
+    /// composed do they open the list.
+    @Test(arguments: ["!", "$", "^"])
+    func aPunctuationTriggerWhilePinyinIsComposedIsTheEngines(_ trigger: String) throws {
+        let engine = FakeEngine()
+        let composer = Composer(engine: engine, actionKey: .enter)
+        composer.commands = Command.builtins
+        composer.commandTrigger = trigger
+        composer.characterBeforeCaret = { "好" }
+        for letter in "nihao" { _ = composer.handleKeyDown(k(String(letter))) }
+        _ = composer.handleKeyDown(k(trigger))
+        #expect(composer.draft.isEmpty && composer.paletteMatches.isEmpty, "\(trigger) opened the list while composing")
+        let scalar = try #require(trigger.unicodeScalars.first)
+        #expect(engine.keys.last?.keycode == Int32(scalar.value), "\(trigger) didn't reach the engine")
     }
 }
