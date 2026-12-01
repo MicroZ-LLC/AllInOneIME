@@ -1,9 +1,9 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// Common's magic key section: the key in use drawn as a real key, what it does and how a command is typed with it,
-/// and under that the symbols it can be (`Config.commandTriggers`) as a row of keys, the one in use raised in the
-/// accent color (`MagicKeyRow`). One click on a key chooses it: no menu, no second step. Still the config's
+/// Common's magic key section: the key in use drawn as a real Mac key, what it does and how a command is typed with it,
+/// and under that the symbols it can be (`Config.commandTriggers`) as a row of keys, the one in use in the accent color
+/// (`MagicKeyRow`). One click on a key chooses it: no menu, no second step. Still the config's
 /// `commandTrigger`. For VoiceOver the top is one element, "Magic key: @", and the row a radio group.
 struct MagicKeyCard: View {
     @ObservedObject var model: SettingsModel
@@ -15,13 +15,15 @@ struct MagicKeyCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: Self.gap) {
                     MagicKeyCap(symbol: trigger, size: Self.keySize)
+                        .keyboardFrame(padding: Self.framePadding, keySize: Self.keySize)
                     summary
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(tr("魔法键：", "Magic key: ") + trigger)
                 .accessibilityHint(SettingsSpot.magicKey.note ?? "")
                 // Under the words, not under the key: the key and the row read as the one in use and the others.
-                MagicKeyRow(trigger: $model.config.commandTrigger).padding(.leading, Self.keySize + Self.gap)
+                MagicKeyRow(trigger: $model.config.commandTrigger)
+                    .padding(.leading, Self.keySize + 2 * Self.framePadding + Self.gap)
             }
             .padding(.vertical, 6)
             .settingsRow(.magicKey, shown: model.spot)
@@ -30,6 +32,7 @@ struct MagicKeyCard: View {
     }
 
     private static let keySize: CGFloat = 60
+    private static let framePadding: CGFloat = 7
     private static let gap: CGFloat = 16
 
     private var summary: some View {
@@ -46,7 +49,8 @@ struct MagicKeyCard: View {
     /// What the key does, then a command as it is typed with it: "@ → command panel · e.g. @translate".
     private var effect: some View {
         HStack(alignment: .center, spacing: 5) {
-            KeyCap(symbol: trigger, size: 20, raised: false)
+            // Too small for two legends to be read: the symbol alone.
+            KeyCap(symbol: trigger, size: 20, twoLegends: false)
             Image(systemName: "arrow.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             Text(tr("命令面板", "command panel")).foregroundStyle(.secondary)
             Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2)
@@ -59,8 +63,8 @@ struct MagicKeyCard: View {
     }
 }
 
-/// The magic key drawn large as a key of a Mac keyboard (`KeyCap`), neither tinted nor a button: it shows the key in
-/// use. A new choice presses it, and its symbol rolls over to the new one, in under 0.2 s.
+/// The magic key drawn large as a key of a Mac keyboard (`KeyCap`), in its bit of the keyboard's frame, not a button:
+/// it shows the key in use. A new choice presses it, and its legends roll over to the new ones, in under 0.2 s.
 struct MagicKeyCap: View {
     let symbol: String
     var size: CGFloat = 60
