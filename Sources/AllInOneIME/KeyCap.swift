@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 
 /// A key of a Mac keyboard (Magic Keyboard, MacBook) seen from above: near square, its corners rounded a little, its
-/// face flat, white in light mode and near-black in dark, a thin dark outline around it (the key's wall, deepest at the
-/// bottom), and almost no shadow. Printed on it as on the real key, the shifted symbol small on top and the base one
-/// under it (`MagicKeyNames.legends`), in SF Pro. Pressed, the face sinks onto its wall. The one in use among others
-/// stands as they do, its legends and outline in the accent color with a faint glow (held down and ringed, it would read
-/// as the keyboard focus's ring). New legends roll in from above.
+/// face flat, white in light mode and near-black in dark, a thin blue-grey outline all around it (the key's wall,
+/// deepest at the bottom), and almost no shadow. Printed on it as on the real key, thin and cool grey, the shifted symbol
+/// small on top and a little lighter, the base one under it (`MagicKeyNames.legends`), in SF Pro. Pressed, the face sinks
+/// onto its wall. The one in use among others stands as they do, printed alike, its legends and outline in the accent
+/// color with a faint glow (held down and ringed, it would read as the keyboard focus's ring). New legends roll in from
+/// above.
 struct KeyCap: View {
     let symbol: String
     var size: CGFloat
@@ -18,11 +19,13 @@ struct KeyCap: View {
     /// The one in use among others (`MagicKeyRow`).
     var chosen = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let radius = size * 0.1
-        let wall = max(0.75, size * 0.018)
-        let (top, bottom) = (wall * 0.6, wall * 1.7)
+        // The wall's line, all around: 0.75 pt, or a whole pixel on a 1x screen, where less would fade; thicker below.
+        let wall = max(0.75, 1 / displayScale, size * 0.018)
+        let (top, bottom) = (wall, wall * 1.6)
         // Pressed: the face onto its wall, lower by about a point, the top of the wall showing above it.
         let sink = pressed ? min(1, bottom - 0.3) : 0
         let face = (width: size - 2 * wall, height: size - top - bottom)
@@ -58,38 +61,43 @@ struct KeyCap: View {
         .clipShape(shape)
     }
 
-    /// The shifted symbol about 30 % of the key high over the base one about 38 %, each centered on its place by
-    /// what it draws, not by the font's line (`KeyLegend`).
+    /// The shifted symbol about 30 % of the key high, a little lighter, over the base one about 38 %, each centered on
+    /// its place by what it draws, not by the font's line (`KeyLegend`), but for a mark the font sets high on its line
+    /// (`MagicKeyNames.onLine`).
     private func legends(width: CGFloat, height: CGFloat) -> some View {
         let (upper, lower) = MagicKeyNames.legends(symbol)
         return ZStack {
             if twoLegends {
-                legend(upper, size: size * 0.3, at: CGPoint(x: width / 2, y: height * 0.31))
-                legend(lower, size: size * 0.38, at: CGPoint(x: width / 2, y: height * 0.68))
+                legend(upper, size: size * 0.3, at: CGPoint(x: width / 2, y: height * 0.31), ink: ink.opacity(0.82))
+                legend(lower, size: size * 0.38, at: CGPoint(x: width / 2, y: height * 0.68), ink: ink)
             } else {
-                legend(symbol, size: size * 0.6, at: CGPoint(x: width / 2, y: height / 2))
+                legend(symbol, size: size * 0.6, alone: true, at: CGPoint(x: width / 2, y: height / 2), ink: ink)
             }
         }
         .frame(width: width, height: height)
     }
 
-    private func legend(_ text: String, size fontSize: CGFloat, at point: CGPoint) -> some View {
-        KeyLegend.outline(text, size: fontSize * MagicKeyNames.scale(text), weight: weight)
+    private func legend(_ text: String, size fontSize: CGFloat, alone: Bool = false, at point: CGPoint,
+                        ink: Color) -> some View {
+        KeyLegend.outline(text, size: fontSize * MagicKeyNames.scale(text, alone: alone), weight: weight,
+                          onLine: MagicKeyNames.onLine(text))
             .offsetBy(dx: point.x, dy: point.y)
             .fill(ink)
     }
 
-    /// Regular, as Apple prints them (light fades on a screen's small key); heavier in the accent color.
-    private var weight: NSFont.Weight { chosen ? .semibold : .regular }
+    /// As thin as Apple prints them and still sharp: light on a key large on the screen (the big one at 2x), regular on a
+    /// smaller one or at 1x, where light thins to a grey line. The one in use alike: its color alone marks it.
+    private var weight: NSFont.Weight { size * displayScale >= 100 ? .light : .regular }
 
     private var faceColors: [Color] {
         let lift = hovering ? (dark ? 0.035 : 0.02) : 0
-        let (top, bottom) = dark ? (0.125, 0.095) : (0.98, 0.945)
-        return [Color(white: min(1, top + lift)), Color(white: min(1, bottom + lift))]
+        // Dark: #28282B to #1F1F22, black keys' faint blue.
+        let (top, bottom, blue) = dark ? (0x28 / 255.0, 0x1F / 255.0, 3 / 255.0) : (0.98, 0.945, 0)
+        return [top, bottom].map { Color(red: min(1, $0 + lift), green: min(1, $0 + lift), blue: min(1, $0 + blue + lift)) }
     }
 
-    /// The key's wall seen from above: a blue-grey line, strongest along the sides and the bottom; lighter on a key
-    /// pressed (less of it shows).
+    /// The key's wall seen from above: a blue-grey line all around, darkest along the bottom; lighter on a key pressed
+    /// (less of it shows).
     private var wallStyle: LinearGradient {
         let colors: [Color]
         if chosen {
@@ -98,14 +106,15 @@ struct KeyCap: View {
             colors = [.black.opacity(pressed ? 0.55 : 0.7), .black.opacity(pressed ? 0.7 : 0.95)]
         } else {
             let wall = Color(red: 0x3E / 255, green: 0x4A / 255, blue: 0x55 / 255)
-            colors = [wall.opacity(pressed ? 0.3 : 0.42), wall.opacity(pressed ? 0.48 : 0.72)]
+            colors = [wall.opacity(pressed ? 0.32 : 0.46), wall.opacity(pressed ? 0.5 : 0.76)]
         }
         return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
 
     private var ink: Color {
         if chosen { return .accentColor }
-        return dark ? Color(white: 0.93) : Color(red: 0x55 / 255, green: 0x5B / 255, blue: 0x63 / 255)
+        // Light: Apple's cool grey, #555B63.
+        return dark ? Color(white: 0.9) : Color(red: 0x55 / 255, green: 0x5B / 255, blue: 0x63 / 255)
     }
 
     private var shadow: Color {
@@ -117,8 +126,9 @@ struct KeyCap: View {
 /// A key's legend as the system font draws it, as a shape: so that it can be centered on what it draws (the font sets
 /// ~ and * high on the line and | low), which a `Text` can't be.
 enum KeyLegend {
-    /// `text`'s outline in the system font at `size`, the middle of what it draws at (0, 0), y down.
-    static func outline(_ text: String, size: CGFloat, weight: NSFont.Weight) -> Path {
+    /// `text`'s outline in the system font at `size`, the middle of what it draws at (0, 0), y down; `onLine`: centered
+    /// across but set on its line as text is, the middle of the font's capitals at 0.
+    static func outline(_ text: String, size: CGFloat, weight: NSFont.Weight, onLine: Bool = false) -> Path {
         let font = NSFont.systemFont(ofSize: size, weight: weight) as CTFont
         let characters = Array(text.utf16)
         var glyphs = [CGGlyph](repeating: 0, count: characters.count)
@@ -135,7 +145,7 @@ enum KeyLegend {
             x += advance.width
         }
         let box = path.boundingBoxOfPath
-        return Path(path).offsetBy(dx: -box.midX, dy: -box.midY)
+        return Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
     }
 }
 
@@ -147,22 +157,32 @@ extension View {
     }
 }
 
-/// The aluminium a Mac keyboard's keys sit in: light silver, or space gray in dark mode a little darker than the card
-/// under it so that it reads as metal, a faint highlight along its top edge.
+/// The aluminium a Mac keyboard's keys sit in: light silver near the keys' white, or in dark mode space gray clearly
+/// lighter than the card under it and the keys, so that they read as black keys in metal; a brighter hairline along its
+/// top edge and a darker one around it, as the real frame's edge catches the light.
 private struct KeyboardFrame: View {
     let radius: CGFloat
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let dark = scheme == .dark
-        let colors = dark ? [Color(red: 0.185, green: 0.185, blue: 0.2), Color(red: 0.17, green: 0.17, blue: 0.185)]
-                          : [Color(red: 0.84, green: 0.84, blue: 0.83), Color(red: 0.815, green: 0.815, blue: 0.805)]
+        let hairline = 1 / displayScale
+        let colors = dark ? [Self.gray(0x55, blue: 0x5A), Self.gray(0x48, blue: 0x4C)]
+                          : [Self.gray(0xDC, blue: 0xDA), Self.gray(0xD8, blue: 0xD6)]
         shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
             .overlay {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.12 : 0.75), .white.opacity(0)],
-                                                  startPoint: .top, endPoint: .center), lineWidth: 0.75)
+                shape.inset(by: hairline)
+                    .strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.2 : 0.95), .white.opacity(0)],
+                                                 startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: hairline)
             }
-            .overlay { shape.stroke(.black.opacity(dark ? 0.4 : 0.1), lineWidth: 0.5) }
+            .overlay {
+                shape.strokeBorder(dark ? Color.black.opacity(0.3) : Self.gray(0xC4, blue: 0xC2), lineWidth: hairline)
+            }
+    }
+
+    private static func gray(_ value: Int, blue: Int) -> Color {
+        Color(red: Double(value) / 255, green: Double(value) / 255, blue: Double(blue) / 255)
     }
 }

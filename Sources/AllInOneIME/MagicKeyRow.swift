@@ -61,9 +61,9 @@ struct MagicKeyRow: View {
 
     private static let defaultSymbol = Config.default.commandTrigger
     static let keySize: CGFloat = 32
-    /// Between two keys, and the frame around them, as on a Mac keyboard: about 15 % of a key.
-    static let gap: CGFloat = 5
-    static let framePadding: CGFloat = 5
+    /// Between two keys, and the frame around them, as on a Mac keyboard: about 17 % of a key.
+    static let gap: CGFloat = 5.5
+    static let framePadding: CGFloat = 5.5
 
     private func ringed(_ index: Int) -> Bool {
         if let shown = Self.shownCursor { return symbols[index] == shown }
@@ -156,16 +156,20 @@ enum MagicKeyNames {
         }
     }
 
-    /// How much larger than the others it is drawn, to look as large: the font's ~, ` and * are small marks beside # or
-    /// 2, its | and \ tall ones.
-    static func scale(_ legend: String) -> CGFloat {
+    /// How much larger than the others it is drawn, to look as large: the font's * is a small mark beside # or 2, its |
+    /// and \ tall ones. ~ and ` stay small, as the key prints them, but ~ alone on a key (`alone`) is drawn larger.
+    static func scale(_ legend: String, alone: Bool = false) -> CGFloat {
         switch legend {
-        case "~": return 1.35
-        case "`": return 1.7
+        case "~": return alone ? 1.35 : 1
+        case "`": return 1.1
         case "*": return 1.25
         case "|", "\\": return 0.88
         case "@": return 0.95
         default: return 1
         }
     }
+
+    /// Set where the font sets it on its line, not centered on what it draws (`KeyLegend`): the grave, a mark at the top
+    /// of the line, sits high under the ~, as on the key.
+    static func onLine(_ legend: String) -> Bool { legend == "`" }
 }
