@@ -543,9 +543,6 @@ final class AllInOneIMEInputController: IMKInputController {
 
     // MARK: - Keys
 
-    /// The key downs answered lately, whatever the text field (a copy may reach another one).
-    @MainActor private static var keyEchoes = KeyEchoes()
-
     @MainActor
     func handleKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
         // A V posted here (a paste into a terminal, a kept image's paste key, ⌃V again), handed over by the app: the app's.
@@ -554,20 +551,9 @@ final class AllInOneIMEInputController: IMKInputController {
         if !atTap, !KeyGuard.shared.isAttached(self) { attachKeyGuard() }
         commitRow()  // a row the key before put in, if this key came first
         // The same key down handed over a second time (the owner's "#17" had the session's token one "1" longer than
-        // the field): answered as the first was, before anything sees it (the session, typing out, Translate as You
-        // Type's long press).
-        let key = MacKeyEvents.echoKey(event)
-        let now = ProcessInfo.processInfo.systemUptime
-        if let handled = Self.keyEchoes.copy(of: key, now: now) {
-            // `log stream --level debug --predicate 'subsystem == "com.allinoneime.inputmethod.AllInOneIME" AND eventMessage
-            // BEGINSWITH "a keyDown came twice"'`: how long after the event's time the copy came, never the key.
-            let late = (now - event.timestamp) * 1000
-            log.debug("a keyDown came twice; the copy was dropped (\(late, format: .fixed(precision: 1), privacy: .public) ms after its time)")
-            return handled
-        }
-        let handled = handleNewKeyDown(event, client: client)
-        Self.keyEchoes.answered(key, now: now, handled: handled)
-        return handled
+        // the field), or the key tap's key back from the app (the owner's "CR-" counted "CR--"): answered as the first
+        // was, before anything sees it (the session, typing out, Translate as You Type's long press).
+        return answeredOnce(event) { handleNewKeyDown(event, client: client) }
     }
 
     /// A key down at the key tap (`KeyGuard`), before any app has it: nil when it's no key for us there (the app hands it
