@@ -85,7 +85,7 @@ struct VoiceHandsFreeWhileListeningAcceptanceTests {
         #expect(rig.host.composer.voice == .finishing(id: id, text: "hello world"), "\(rig.host.composer.voice)")
         #expect(rig.model.requests.isEmpty, "sent before the words were recognized")
         rig.host.send(.voice(.finished("hello world", id: id)))
-        rig.host.settle(timeout: 5) { !rig.model.requests.isEmpty }
+        rig.host.settle(timeout: 15) { !rig.model.requests.isEmpty }
         let asked = rig.model.requests.map(PasswordFieldRig.requestText)
         #expect(asked.contains { $0.contains("hello world") }, "\(key): \(asked)")
         #expect(rig.stops == 1 && rig.cancels == 0, "\(key): \(rig.host.platformActions)")

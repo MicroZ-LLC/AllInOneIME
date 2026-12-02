@@ -4,9 +4,10 @@ import Testing
 import AllInOneIMETestSupport
 
 // The rig of the voice input acceptance tests (VoiceFnAcceptanceTests.swift, VoiceDroppedRecordingAcceptanceTests.swift,
-// the hands-free suites VoiceHandsFree*AcceptanceTests.swift and VoiceFnTapNoticeAcceptanceTests.swift), written from the
-// specification only: on the Mac, voice input's key is fn (🌐) held on its own; fn and either ⌃ pressed together and let
-// go talk hands-free.
+// the hands-free suites VoiceHandsFree*AcceptanceTests.swift, VoiceFnTapNoticeAcceptanceTests.swift, and the review
+// round's VoiceRecordingStartsAcceptanceTests.swift and VoiceAwayAcceptanceTests.swift), written from the specification
+// only: on the Mac, voice input's key is fn (🌐) held on its own; fn and either ⌃ pressed together and let go talk
+// hands-free.
 //
 // ⌃ is told as the modifier change of `.modifier(.control, side)`, the modifiers then carrying `.control` and that
 // side's bit (`press(_:_:)`). What macOS itself does on a press of fn (`SessionServices.fnKeyAction`) is the world's too:
@@ -30,6 +31,8 @@ final class VoiceRig {
     final class World: @unchecked Sendable {
         var held: Modifiers = []
         var keyPressedMeanwhile = false
+        /// When a key last went down anywhere (on `now`'s clock), as the shell can tell looking back from now; nil: none.
+        var keyPressedAt: TimeInterval?
         var pointerMovedMeanwhile = false
         var clickedMeanwhile = false
         var now: TimeInterval = 100
@@ -63,7 +66,9 @@ final class VoiceRig {
         services.voiceSupported = { voiceSupported }
         services.fnKeyAction = { world.fnKeyAction }
         services.isVoiceKeyHeld = { !world.held.subtracting(.capsLock).isEmpty }
-        services.keyPressedWithin = { _ in world.keyPressedMeanwhile }
+        services.keyPressedWithin = { seconds in
+            world.keyPressedMeanwhile || world.keyPressedAt.map { world.now - seconds <= $0 } == true
+        }
         services.pointerUsedWithin = { _ in world.clickedMeanwhile }
         services.pointerMovedWithin = { _ in world.pointerMovedMeanwhile }
         services.uptime = { world.now }
@@ -288,5 +293,63 @@ extension VoiceRig {
             case .none: nil
             }
         }
+    }
+}
+
+// MARK: - A recording as something meets it; clipboard history
+
+extension VoiceRig {
+    /// How a recording that heard something is going: hands-free and recording; hands-free and stopped (the pair tapped
+    /// again); a hold's, fn let go. The last two wait for their final text.
+    enum Recording: String, CaseIterable, Sendable {
+        case handsFree, handsFreeStopped, holdReleased
+    }
+
+    /// A recording that heard `heard` (`.text`), brought to `recording`'s state: its id.
+    func record(_ recording: Recording, heard: String = "hello world",
+                sourceLocation: SourceLocation = #_sourceLocation) throws -> Int {
+        let id = try recording == .holdReleased ? listen(sourceLocation: sourceLocation)
+            : listenHandsFree(sourceLocation: sourceLocation)
+        host.send(.voice(.text(heard, id: id)))
+        switch recording {
+        case .handsFree: break
+        case .handsFreeStopped: tapPair()
+        case .holdReleased:
+            wait(0.5)
+            releaseFn()
+        }
+        let stopped = recording != .handsFree
+        #expect(host.composer.voice == (stopped ? .finishing(id: id, text: heard) : .listening(id: id, text: heard)),
+                "\(recording): \(host.composer.voice)", sourceLocation: sourceLocation)
+        return id
+    }
+
+    /// The texts clipboard history keeps, newest first: the newest also on the clipboard.
+    static let history = ["gamma", "beta", "alpha"]
+
+    /// The shell keeps clipboard history (`history`), as the Mac's does with it on (the default).
+    func keepClipboardHistory() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        host.clipboardNow = now
+        host.clipboardHistory = Self.history.enumerated().map { index, text in
+            ClipboardHistoryItem(text: text, copiedAt: now.addingTimeInterval(-300 - Double(index) * 60))
+        }
+        host.clipboard = .text(Self.history[0])
+        host.keepClipboardHistory()
+    }
+
+    /// Where the output since `start` that puts `text` in the field is, if one does.
+    func putIn(_ text: String, since start: Int) -> Int? {
+        host.outputs.indices.dropFirst(start).first { index in
+            switch host.outputs[index] {
+            case let .commit(put), let .commitAfterKey(put), let .typeOut(put), let .replace(put, _): put.contains(text)
+            default: false
+            }
+        }
+    }
+
+    /// Where the output since `start` that tells the recognizer to `action` is, if one does.
+    func told(_ action: PlatformAction, since start: Int) -> Int? {
+        host.outputs.indices.dropFirst(start).first { host.outputs[$0] == .platform(action) }
     }
 }

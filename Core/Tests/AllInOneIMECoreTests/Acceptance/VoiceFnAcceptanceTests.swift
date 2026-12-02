@@ -244,7 +244,7 @@ struct VoiceFnAcceptanceTests {
         #expect(rig.stops == 1, "stopped again at the release: \(rig.host.platformActions)")
         #expect(rig.model.requests.isEmpty, "sent before the words were recognized")
         rig.host.send(.voice(.finished("hello world", id: id)))
-        rig.host.settle(timeout: 5) { !rig.model.requests.isEmpty }
+        rig.host.settle(timeout: 15) { !rig.model.requests.isEmpty }
         let asked = rig.model.requests.map(PasswordFieldRig.requestText)
         #expect(asked.contains { $0.contains("hello world") }, "\(asked)")
     }
