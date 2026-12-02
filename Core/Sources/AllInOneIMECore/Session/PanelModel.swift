@@ -312,32 +312,28 @@ extension PanelModel {
 // MARK: - A click on the line of input
 
 extension PanelModel.Input {
-    /// The boundary between `text`'s characters nearest `x` along the line as a shell draws it (`PanelModel.inputLine`, on
-    /// one line: the prompt, the text, "▏" at the caret), `width` measuring a start of that line: left of the text its
-    /// start (0), right of it its end (`text.count`), on the caret drawn its place. Where a click on the line places the
-    /// caret (`SessionEvent.placeCaret`).
-    public func boundary(nearest x: Double, width: (String) -> Double) -> Int {
-        let characters = Array(text)
-        // Where boundary `k` is drawn: the line up to it, the caret drawn in it before `k` (and at `k`: `mark`).
-        func edge(_ k: Int, mark: Bool) -> Double {
-            var drawn = prompt + String(characters[..<k])
-            if let caret, k > caret || k == caret && mark {
-                drawn.insert("▏", at: drawn.index(drawn.startIndex, offsetBy: prompt.count + caret))
-            }
-            return width(drawn)
+    /// The line as a shell draws it (`PanelModel.inputLine`): its prompt and its text, "▏" at its caret.
+    public var line: String {
+        prompt + (caret.map { String(text.prefix($0)) + "▏" + String(text.dropFirst($0)) } ?? text)
+    }
+
+    /// The boundary between `text`'s characters nearest `offset`, a place between the characters of the line as drawn
+    /// (`line`), in UTF-16 code units: where the shell's own text layout puts a click on it, on whichever of its lines
+    /// it wraps onto. In the prompt or before it, the text's start (0); on either side of the caret drawn, its place;
+    /// past the text, its end (`text.count`). Where a click on the line places the caret (`SessionEvent.placeCaret`).
+    /// Counted in UTF-16, not characters: a text that starts with a combining mark (U+0301, U+FE0F) makes one character
+    /// with the prompt's last space, but its code units still add up.
+    public func boundary(atDrawn offset: Int) -> Int {
+        let mark = "▏".utf16.count, widths = text.map(\.utf16.count)
+        var left = prompt.utf16.count  // where boundary `k` is drawn: the caret drawn there is right of it
+        var nearest = (boundary: 0, distance: Int.max)
+        for k in 0...widths.count {
+            if k > 0 { left += (caret == k - 1 ? mark : 0) + widths[k - 1] }
+            let right = left + (caret == k ? mark : 0)
+            let distance = offset < left ? left - offset : max(offset - right, 0)
+            if distance < nearest.distance { nearest = (k, distance) }
         }
-        // How far `x` is from boundary `k`: from either side of the caret drawn there, none on it.
-        func distance(_ k: Int) -> Double {
-            let (left, right) = (edge(k, mark: false), edge(k, mark: true))
-            return x < left ? left - x : max(x - right, 0)
-        }
-        var low = 0, high = characters.count
-        while low < high {  // the first boundary whose right side is at or right of x
-            let middle = (low + high) / 2
-            if edge(middle, mark: true) < x { low = middle + 1 } else { high = middle }
-        }
-        guard low > 0 else { return 0 }
-        return distance(low - 1) < distance(low) ? low - 1 : low
+        return nearest.boundary
     }
 }
 
@@ -358,11 +354,7 @@ extension PanelModel {
 extension PanelModel {
     /// The line of input as the Mac draws it, on top (under where a conversation can go on): its prompt and its text,
     /// "▏" at its caret. Nil: none.
-    public var inputLine: String? {
-        input.map { input in
-            input.prompt + (input.caret.map { String(input.text.prefix($0)) + "▏" + String(input.text.dropFirst($0)) } ?? input.text)
-        }
-    }
+    public var inputLine: String? { input?.line }
 
     /// What the Mac shows on top, as text: where a conversation can go on, its title and its choices as lines (up to 4 on
     /// a line, more 3 a line, as they are laid out: each its key on a keycap and its name, `CandidateView.handoffTargets`),

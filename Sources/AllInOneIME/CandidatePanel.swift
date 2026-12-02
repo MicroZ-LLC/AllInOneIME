@@ -1778,7 +1778,7 @@ final class CandidateView: NSView {
             if event.modifierFlags.contains(.control) { pointer.rightClicked(index) } else { pointer.clicked(index) }
         } else if let input = model.input, let frame = inputFrame, abs(point.y - frame.midY) <= frame.height / 2 + Metrics.rowInsetY {
             // The line of input (its band, the room above and below it too): the boundary nearest the click, as drawn.
-            pointer.caretClicked(input.boundary(nearest: Double(point.x - frame.minX)) { Double(Self.inputLine($0).size().width) })
+            pointer.caretClicked(Self.boundary(in: input, at: NSPoint(x: point.x - frame.minX, y: point.y - frame.minY)))
         }
     }
 

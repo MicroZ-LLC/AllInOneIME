@@ -88,7 +88,8 @@ public final class EnglishWordsEngine: PinyinEngine {
     /// The word highlighted, by its place on the page as shown; nil: librime's own highlight.
     private var cursor: Int?
     /// The input, page and preedit (without its spaces) the page was last laid out for: a change sets the highlight anew.
-    private var laidOutFor: String?
+    /// Nil: laid out anew when next looked at (the caret placed: `placeCaret`).
+    var laidOutFor: String?
     /// The way the pages were last turned: back (a page with nothing shown is skipped that way, `skipEmptyPages`).
     private var pagedBack = false
     /// The word picked, for `takeCommit`.

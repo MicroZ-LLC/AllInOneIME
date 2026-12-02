@@ -78,6 +78,38 @@ extension RimeEngineTests {
             #expect(english.engineState == start, "back at the end: as typed (\(english.engineState))")
         }
 
+        /// "Bedrock" first (`EnglishWordsEngine`), → onto librime's first candidate (librime's own highlight still on it)
+        /// or further, then a click at the end of the pinyin: the highlight back on the word, the caret drawn again.
+        @Test(arguments: [1, 3])
+        func aClickWithAnEnglishWordFirstHighlightsIt(rights: Int) throws {
+            _ = try RimeFixture.startup.get()
+            let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
+            let base = try RimeFixture.session()
+            let english = Self.typing(EnglishWordsEngine(base: base, dictionary: dictionary, words: EnglishWords.offered(.default, jargon: [])), "bedrock")
+            defer { english.engine?.clearComposition() }
+            let start = english.engineState
+            try #require(start.candidates.first?.text == "Bedrock" && start.highlighted == 0, "\(start)")
+            for _ in 0..<rights { Self.press(english, Self.right, "→ at the end") }
+            #expect(english.engineState.highlighted == rights && base.snapshot().highlighted == rights - 1 && english.hidesPinyinCaret)
+            let effects = english.placeCaret(atIndex: english.engineState.preedit.count)
+            #expect(english.engineState == start && !english.hidesPinyinCaret, "\(english.engineState)")
+            #expect(effects.contains(.updateMarkedText) && commits(effects).isEmpty)
+        }
+
+        /// rime-ice's reverse lookup by a character's parts (`uU`, its tips "〔拆字〕"): librime keeps the tips out of the
+        /// preedit ("shui", the caret at its end), so → there browses the candidates as at the end of any pinyin, never
+        /// librime's ⌥→ (rime-ice's right_by_syllable, which goes round to the start).
+        @Test func rightAtTheEndOfAReverseLookupBrowses() throws {
+            let composer = Self.typing(try RimeFixture.session(), "uUshui")
+            defer { composer.engine?.clearComposition() }
+            let start = composer.engineState
+            try #require(start.cursor == start.preedit.count && start.candidates.count > 2, "\(Self.line(start)) \(start.candidates)")
+            Self.press(composer, Self.right, "→ at the end")
+            Self.press(composer, Self.right, "→ again")
+            #expect(composer.engineState.highlighted == 2 && Self.line(composer.engineState) == Self.line(start) && composer.hidesPinyinCaret,
+                    "\(Self.line(composer.engineState)), highlighted \(composer.engineState.highlighted)")
+        }
+
         /// Each place in the line clicked (`Composer.placeCaret(atIndex:)`): the caret after the letters before it.
         @Test func aClickPlacesTheCaret() throws {
             try Self.checkClicks("full pinyin", typed: "dwzdwda", exact: true) { try RimeFixture.session() }

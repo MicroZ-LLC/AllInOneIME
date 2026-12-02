@@ -236,6 +236,25 @@ struct PinyinCaretKeysTests {
         #expect(composer.engineState.highlighted == 0 && line(composer) == "d w z d w da|" && effects.contains(.updateMarkedText))
     }
 
+    /// With an English word first (`EnglishWordsEngine`: "Bedrock" before librime's candidates), → onto librime's first
+    /// candidate (librime's own highlight still on it, 0) or further (librime's moved too), then a click at the end of
+    /// the pinyin: the highlight back on the first row, the word, and the caret drawn again.
+    @Test(arguments: [1, 3])
+    func aClickWithAWordFirstHighlightsTheFirstRow(rights: Int) {
+        let base = CaretEngine("bedrock", ends: [3, 5, 6, 7])
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]), words: ["Bedrock"])
+        let composer = Composer(engine: engine, actionKey: .enter)
+        composer.horizontalCandidates = true
+        composer.refreshEngineState()
+        #expect(composer.engineState.candidates.first?.text == "Bedrock" && composer.engineState.highlighted == 0, "\(composer.engineState)")
+        for _ in 0..<rights { press(composer, Self.right, "→ at the end") }
+        #expect(composer.engineState.highlighted == rights && base.highlighted == rights - 1 && composer.hidesPinyinCaret)
+        let effects = composer.placeCaret(atIndex: composer.engineState.preedit.count)
+        #expect(composer.engineState.highlighted == 0 && composer.engineState.candidates.first?.text == "Bedrock", "\(composer.engineState)")
+        #expect(!composer.hidesPinyinCaret && SessionText.panelInput(composer)?.caret == 7 && effects.contains(.updateMarkedText))
+        #expect(base.caret == 7 && commits(effects).isEmpty)
+    }
+
     /// The caret isn't drawn while the candidates are browsed (the highlight off the first page's first), and is again
     /// back on it; in either layout. In the panel's line of input: its caret nil.
     @Test(arguments: [true, false])
@@ -295,17 +314,33 @@ struct PinyinCaretKeysTests {
         #expect(host.panel?.rows.first?.text == "dwz#0-1" && host.document.isEmpty)
     }
 
-    /// Where a click on the panel's line of input places the caret (`PanelModel.Input.boundary`): the nearest boundary
-    /// between its text's characters as drawn, each 10 wide here, the prompt and the caret drawn ("▏") taking their room.
+    /// Where a click on the panel's line of input places the caret (`PanelModel.Input.boundary(atDrawn:)`): the boundary
+    /// of its text nearest the place in the line as drawn (prompt, text, "▏" at the caret) the shell's layout found, in
+    /// UTF-16; either side of the caret drawn is its place, the prompt the text's start, past it the end.
     @Test func aClickOnTheLineFindsTheNearestBoundary() {
-        let width: (String) -> Double = { Double($0.count * 10) }
         let end = PanelModel.Input(text: "d w z d w da", caret: 12)
-        #expect([-5, 0, 4, 6, 34, 36, 114, 119, 125, 500].map { end.boundary(nearest: $0, width: width) } == [0, 0, 0, 1, 3, 4, 11, 12, 12, 12])
-        // The caret drawn after the 5th character (50 to 60): a click on it is its place; past it, each boundary 10 further.
+        #expect(end.line == "d w z d w da▏")
+        #expect([-5, 0, 1, 6, 11, 12, 13, 99].map(end.boundary(atDrawn:)) == [0, 0, 1, 6, 11, 12, 12, 12])
         let moved = PanelModel.Input(text: "d w zdwda", caret: 5)
-        #expect([44, 56, 64, 74, 200].map { moved.boundary(nearest: $0, width: width) } == [4, 5, 5, 6, 9])
+        #expect(moved.line == "d w z▏dwda")
+        #expect([4, 5, 6, 7, 10, 11].map(moved.boundary(atDrawn:)) == [4, 5, 5, 6, 9, 9])
         let prompt = PanelModel.Input(prompt: "› ", text: "nihao", caret: nil)
-        #expect([0, 21, 34, 69].map { prompt.boundary(nearest: $0, width: width) } == [0, 0, 1, 5])
+        #expect([0, 1, 2, 3, 7, 99].map(prompt.boundary(atDrawn:)) == [0, 0, 0, 1, 5, 5])
+    }
+
+    /// A text that starts with a combining mark (pasted: U+0301, U+FE0F) makes one character with the prompt's last
+    /// space: a click anywhere on the line still finds a boundary of the text (it crashed: the line was counted in
+    /// characters, one fewer than the prompt's and the text's).
+    @Test(arguments: ["\u{301}", "\u{FE0F}", "\u{200D}"])
+    func aTextStartingWithACombiningMark(first: String) {
+        for caret in [nil, 0, 1, 2, 4] {
+            let input = PanelModel.Input(prompt: "refine › ", text: first + "abc", caret: caret)
+            let found = (-2...(input.line.utf16.count + 3)).map(input.boundary(atDrawn:))
+            #expect(found.allSatisfy { (0...4).contains($0) } && found == found.sorted() && found.last == 4, "\(String(describing: caret)): \(found)")
+            let start = "refine › ".utf16.count
+            #expect(input.boundary(atDrawn: start) == 0 && input.boundary(atDrawn: start + 1 + (caret == 0 ? 1 : 0)) == 1, "\(String(describing: caret)): \(found)")
+        }
+        #expect(PanelModel.Input(prompt: "refine › ", text: first + "abc", caret: 2).line == "refine › " + first + "a▏bc")
     }
 
     @Test func lettersLeaveTheDelimitersOut() {
