@@ -49,9 +49,12 @@ public final class PanelAccessibility {
         pending = nil
     }
 
-    /// What is said of `model`: its highlighted row, else its status.
+    /// What is said of `model`: its highlighted row, else its status. With voice input's mark on the status, the words
+    /// heard so far (they show only in the input line, which isn't an element): said as they come, as when the status
+    /// held them.
     static func spoken(_ model: PanelModel) -> String? {
         if let index = model.highlighted, model.rows.indices.contains(index) { return label(model.rows[index]) }
+        if model.statusIcon != nil, let heard = model.input?.text, !heard.isEmpty { return heard }
         return model.statusText ?? model.rows.first.map(label)
     }
 

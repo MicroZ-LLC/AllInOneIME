@@ -24,7 +24,7 @@
 446 Core/Sources/AllInOneIMECore/Session/InputSession+ClipboardHistory.swift
 796 Core/Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
 1405 Core/Sources/AllInOneIMECore/Session/InputSession.swift
-548 Core/Sources/AllInOneIMECore/Session/PanelPresenter.swift
+547 Core/Sources/AllInOneIMECore/Session/PanelPresenter.swift
 535 Core/Sources/AllInOneIMECore/Session/SessionTasks.swift
 716 Core/Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 699 Core/Sources/AllInOneIMECore/Settings/SettingsService.swift
@@ -41,7 +41,7 @@
 655 Sources/AllInOneIME/AssistantPage.swift
 896 Sources/AllInOneIME/AssistantSelfTest.swift
 565 Sources/AllInOneIME/AutocompleteSelfTest.swift
-1476 Sources/AllInOneIME/CandidatePanel.swift
+1435 Sources/AllInOneIME/CandidatePanel.swift
 535 Sources/AllInOneIME/CommandEditor.swift
 939 Sources/AllInOneIME/ElectronSelfTest.swift
 573 Sources/AllInOneIME/ExtensionSourcesSelfTest.swift
