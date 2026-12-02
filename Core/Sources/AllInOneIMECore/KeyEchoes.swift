@@ -23,7 +23,9 @@ import Foundation
 ///   the oldest awaited goes first. Two quick presses of one key ("--", "ll") are each at the tap first, each awaited
 ///   once, so each press is one and each copy one; a key the tap took (true) no app has, and one the tap didn't ask
 ///   about (no rows showing) is awaited by nothing: a key handed over then is new. A key at the tap is never a copy.
-///   The copy is kept too, for its own copies (a page hands a key over twice).
+///   The copy is kept too, for its own copies (a page hands a key over twice). A key the app never hands over (a ⌘
+///   shortcut its menu takes) stays awaited until `window` has passed: the same key handed over meanwhile, one the tap
+///   didn't ask about, is taken for its copy and answered as the tap answered it (the app's).
 ///
 /// The copy is answered as the first was (taken or the app's) and nothing else sees it.
 public struct KeyEchoes: Equatable, Sendable {
