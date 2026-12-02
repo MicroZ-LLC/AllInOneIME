@@ -11,7 +11,8 @@ import Testing
 /// with, drops that bit: the tap's `modifierFlags.rawValue` is 0, the app's 0x100. A key posted with
 /// `CGEvent(keyboardEventSource:…)` has 0x20000000 instead, which both keep: the same flags at the tap and handed over,
 /// so posted keys never showed it.
-@Suite(.serialized)
+/// On the main actor: AppKit's events made on two threads at once take the test process down.
+@MainActor @Suite(.serialized)
 struct KeyTapEchoTests {
     /// "-" (0x1B) down as a keyboard makes it: nothing held but 0x100, at `time` (seconds of uptime).
     static func keyboardMinus(at time: TimeInterval) throws -> CGEvent {
