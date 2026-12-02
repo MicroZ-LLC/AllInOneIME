@@ -141,15 +141,16 @@ extension CandidateView {
     }
 
     /// The status line's `text` after voice input's mark (`PanelModel.statusIcon`): room for its bars, which a view of
-    /// their own draws (`placeVoiceBars`), as tall as the text looks (`VoiceBars.height`), on the middle of its x-height,
-    /// `VoiceBars.gap` before it. The room fits in the text's line, which is as tall as without it. No mark: `text`.
+    /// their own draws (`placeVoiceBars`), as tall as the text looks (`VoiceBars.height`), on the middle of its capitals
+    /// (`VoiceBars.middle`), `VoiceBars.gap` before it. The room fits in the text's line, which is as tall as without it.
+    /// No mark: `text`.
     static func status(_ text: NSAttributedString?, icon: PanelModel.StatusIcon?, scale: CGFloat) -> NSAttributedString? {
         guard let text, icon != nil else { return text }
         let font = Fonts.status, height = VoiceBars.height(font)
         let room = NSSize(width: VoiceBars.width(height: height, scale: scale) + VoiceBars.gap, height: height)
         let attachment = NSTextAttachment()
         attachment.image = NSImage(size: room, flipped: false) { _ in true }  // nothing (no image: a placeholder's)
-        attachment.bounds = NSRect(origin: NSPoint(x: 0, y: font.xHeight / 2 - height / 2), size: room)
+        attachment.bounds = NSRect(origin: NSPoint(x: 0, y: VoiceBars.middle(font) - height / 2), size: room)
         let line = NSMutableAttributedString(attachment: attachment)
         line.addAttribute(.font, value: font, range: NSRange(location: 0, length: line.length))
         line.append(text)
@@ -157,7 +158,7 @@ extension CandidateView {
     }
 
     /// Voice input's bars (`VoiceBarsView`) over the room the status line, laid out in `frame`, leaves them (`status`):
-    /// their middle on the middle of the text's x-height, from its first line's baseline. None without the mark.
+    /// their middle on the middle of the text's capitals, from its first line's baseline. None without the mark.
     func placeVoiceBars(status frame: NSRect?) {
         let bars = voiceBars
         guard let frame, let icon = model.statusIcon, let text = statusString() else {
@@ -169,7 +170,7 @@ extension CandidateView {
         let font = Fonts.status, height = VoiceBars.height(font)
         view.frame = NSRect(x: frame.minX, y: frame.minY, width: VoiceBars.width(height: height, scale: window?.backingScaleFactor ?? 2),
                             height: frame.height)
-        (view.markHeight, view.midY) = (height, Self.firstBaseline(text) - font.xHeight / 2)
+        (view.markHeight, view.midY) = (height, Self.firstBaseline(text) - VoiceBars.middle(font))
         view.icon = icon
         view.needsDisplay = true
     }
@@ -209,9 +210,17 @@ enum VoiceBars {
     /// From the bars to the status's text: about 6 points to its first stroke.
     static let gap: CGFloat = 5.5
 
-    /// How tall the mark is in a line of `font` (its tallest bar at full height): between the text's capitals and its
-    /// ascender, as big as the text looks.
-    static func height(_ font: NSFont) -> CGFloat { (font.capHeight + font.ascender) / 2 }
+    /// How tall the mark is in a line of `font` (its tallest bar at full height): a point more than the text's size (14
+    /// points at 13), as big as its Chinese characters look, but no taller than the line has room for around the bars'
+    /// middle, so that the line is as tall as without it.
+    static func height(_ font: NSFont) -> CGFloat {
+        let center = middle(font)
+        return min(font.pointSize + 1, 2 * min(font.ascender - center, center - font.descender))
+    }
+
+    /// Where the bars' middle is, above the text's baseline: on the middle of its capitals, where Chinese characters and
+    /// English capitals have theirs (the middle of its x-height looked low).
+    static func middle(_ font: NSFont) -> CGFloat { font.capHeight / 2 }
 
     /// Each bar's height, a share of its full height. Listening, `time` seconds in: following `level` (0…1) where one came
     /// in, with a little of the rhythm so they look alive, else the rhythm; still at full height with Reduce Motion
@@ -228,8 +237,8 @@ enum VoiceBars {
     }
 
     /// How wide a bar is and how far from one bar's left edge to the next's, in whole pixels at `scale` (pixels a point;
-    /// at 1× as at 2×, where a pixel is too thin a bar and two too wide), for a mark `height` points tall: the box's
-    /// evenly spaced bars, every straight edge sharp. At 2× and 13-point text: 3 pixels wide, 2 apart.
+    /// at 1× as at 2×, so the mark is as wide on either), for a mark `height` points tall: the box's evenly spaced bars,
+    /// every straight edge sharp. At 2× and 13-point text: 4 pixels wide, 2 apart (at 1×, 2 and 1: sharp there too).
     private static func columns(height: CGFloat, scale: CGFloat) -> (width: CGFloat, pitch: CGFloat, scale: CGFloat) {
         let scale = max(scale, 2), unit = height / tallest * scale
         let pitch = max(2, ((lefts[lefts.count - 1] - lefts[0]) / CGFloat(lefts.count - 1) * unit).rounded())

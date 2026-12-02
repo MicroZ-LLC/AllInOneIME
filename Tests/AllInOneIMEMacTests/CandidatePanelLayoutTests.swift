@@ -759,13 +759,24 @@ private enum LayoutChild {
     extension Layout {
         static func near(_ a: [CGFloat], _ b: [CGFloat]) -> Bool { a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 1e-6 } }
 
+        /// Where a status line of `text` alone has its baseline, from its top: as it is with the mark's room before it.
+        static func baseline(_ text: String) -> CGFloat {
+            let storage = NSTextStorage(string: text, attributes: [.font: CandidateView.Fonts.status])
+            let layout = NSLayoutManager(), container = NSTextContainer(size: NSSize(width: 1000, height: 1000))
+            container.lineFragmentPadding = 0
+            layout.addTextContainer(container)
+            storage.addLayoutManager(layout)
+            return layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY + layout.location(forGlyphAt: 0).y
+        }
+
         /// Voice input's sound bars. Listening: at the rhythm's start (phase 0) the first bar at 45 % of its height and
         /// each next one further up (it is where the one before was 0.15 s earlier), all between 45 % and full height,
         /// the rhythm 1.1 s long; following the loudness, silence low and still (30 %), loud near full height. Recognizing:
-        /// still at 45 %. Reduce Motion: still at full height. At 2× and the status's 13 points: each bar 3 pixels wide, 2
+        /// still at 45 %. Reduce Motion: still at full height. At 2× and the status's 13 points: each bar 4 pixels wide, 2
         /// apart, its sides on whole pixels, all centered on one pixel line, as tall as the profile (6, 13, 19, 11, 5)
-        /// says, the tallest between the text's capitals and its ascender. On the panel: over the status line's room for
-        /// them, moving only while the panel shows, gone once voice is over.
+        /// says, the tallest 14 points (the text's size and a point more). On the panel: over the status line's room for
+        /// them, centered on the middle of the text's capitals, the line no taller for them (in Chinese as in English),
+        /// moving only while the panel shows, gone once voice is over.
         static func bars() {
             let start = VoiceBars.shares(listening: true, time: 0)
             expect(abs(start[0] - 0.45) < 1e-6 && zip(start, start.dropFirst()).allSatisfy { $0 < $1 }, "phase 0: \(start)")
@@ -790,13 +801,21 @@ private enum LayoutChild {
             }
 
             let font = NSFont.systemFont(ofSize: 13), height = VoiceBars.height(font)
-            expect(height > font.capHeight && height < font.ascender, "as tall as the text looks: \(height)")
+            expect(height == 14, "the text's size and a point more: \(height)")
             let full = VoiceBars.rects([1, 1, 1, 1, 1], midY: 9.6, height: height, scale: 2)
-            expect(full.map(\.minX) == [0, 2.5, 5, 7.5, 10] && full.allSatisfy { $0.width == 1.5 }, "3 px wide, 2 apart: \(full)")
+            expect(full.map(\.minX) == [0, 3, 6, 9, 12] && full.allSatisfy { $0.width == 2 }, "4 px wide, 2 apart: \(full)")
             expect(full.allSatisfy { abs($0.midY - 9.5) < 1e-9 }, "centered on one pixel line: \(full.map(\.midY))")
             expect(near(full.map { $0.height / height }, VoiceBars.heights.map { $0 / 19 }), "the profile: \(full.map(\.height))")
-            expect(VoiceBars.width(height: height, scale: 2) == 11.5 && VoiceBars.width(height: height, scale: 1) == 11.5,
-                   "11.5 points wide, at 1× as at 2×")
+            expect(VoiceBars.width(height: height, scale: 2) == 14 && VoiceBars.width(height: height, scale: 1) == 14,
+                   "14 points wide, at 1× as at 2×")
+            let sharp = VoiceBars.rects([1, 1, 1, 1, 1], midY: 9.6, height: height, scale: 1)
+            expect(sharp.map(\.minX) == [0, 3, 6, 9, 12] && sharp.allSatisfy { $0.width == 2 }, "at 1×: 2 px wide, 1 apart: \(sharp)")
+            let silent = VoiceBars.rects(VoiceBars.shares(listening: true, time: 0.3, level: 0), midY: 9.6, height: height, scale: 2)
+            let loud = VoiceBars.rects(VoiceBars.shares(listening: true, time: 0.3, level: 1), midY: 9.6, height: height, scale: 2)
+            expect(near(silent.map(\.height), full.map { $0.height * 0.3 }) && silent.map(\.minX) == full.map(\.minX),
+                   "silence: 30 % as tall, in the same places: \(silent.map(\.height))")
+            expect(zip(loud, full).allSatisfy { $0.height > $1.height * 0.86 - 1e-6 && $0.height < $1.height + 1e-6 && $0.minX == $1.minX }
+                   && loud.allSatisfy { abs($0.midY - 9.5) < 1e-9 }, "loud: near full height, in the same places: \(loud.map(\.height))")
             let low = VoiceBars.rects(VoiceBars.shares(listening: false, time: 0), midY: 9.6, height: height, scale: 2)
             expect(near(low.map(\.height), full.map { $0.height * 0.45 }) && low.map(\.minX) == full.map(\.minX),
                    "recognizing: 45 % as tall, in the same places")
@@ -809,8 +828,22 @@ private enum LayoutChild {
             guard let bars else { return expect(false, "the bars are on the panel") }
             expect(bars.icon == .listening && bars.shown && bars.frame.width == VoiceBars.width(height: height, scale: 2),
                    "listening: shown, moving, as wide as the mark: \(bars.frame)")
-            let marks = VoiceBars.rects([1, 1, 1, 1, 1], midY: bars.midY, height: bars.markHeight, scale: 2)
-            expect(marks.allSatisfy { $0.minY >= 0 && $0.maxY <= bars.frame.height }, "in the status's line: \(marks), \(bars.frame)")
+            for status in ["Listening…", "正在听…"] {
+                var model = listening
+                model.status = .hint(status)
+                panel.show(model, anchor: high)
+                let marks = VoiceBars.rects([1, 1, 1, 1, 1], midY: bars.midY, height: bars.markHeight, scale: 2)
+                expect(marks.allSatisfy { $0.minY >= 0 && $0.maxY <= bars.frame.height },
+                       "\(status): in the status's line: \(marks), \(bars.frame)")
+                expect(abs(bars.midY - (baseline(status) - font.capHeight / 2)) < 1e-9,
+                       "\(status): on the middle of the text's capitals: \(bars.midY), baseline \(baseline(status))")
+                let plain = CandidateView(), marked = CandidateView()
+                (plain.model, marked.model) = (model, model)
+                plain.model.statusIcon = nil
+                expect(marked.contentSize.height == plain.contentSize.height,
+                       "\(status): the line no taller with the mark: \(marked.contentSize) \(plain.contentSize)")
+            }
+            panel.show(listening, anchor: high)
             panel.hide()
             expect(!bars.shown, "hidden: still at once")
             listening.statusIcon = .recognizing
