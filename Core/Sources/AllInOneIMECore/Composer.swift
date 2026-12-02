@@ -868,7 +868,9 @@ public final class Composer {
     public var shiftTapSwitches = true
     /// Whether a mouse button, a drag or the scroll wheel was used in the last `seconds`: a Shift-click
     /// or ⌥-click is no tap of the key (the mouse never reaches the input method). Set by the app.
-    public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    /// `pointerMovedWithin`: whether it moved (`SessionServices.pointerMovedWithin`): a voice key let go after that was
+    /// a hand on its way to the mouse, not a tap, so nothing is said of how to talk.
+    public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }, pointerMovedWithin: (TimeInterval) -> Bool = { _ in false }
     /// Whether a key went down in the last `seconds`, anywhere, also one the input method never saw (⌘C taken by the
     /// app's menu, ⌘Tab and ⌘Space by the system): the voice key held with it is a shortcut's. Set by the app.
     public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }

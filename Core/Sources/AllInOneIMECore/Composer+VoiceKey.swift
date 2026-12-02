@@ -42,8 +42,10 @@ extension Composer {
         }
         guard voiceArmed else { return [] }
         voiceArmed = false
-        // Released before dictation started: a tap, which says how to talk; not after a shortcut with it.
-        return heldAlone(for: max(timestamp - voicePressedAt, 0)) ? [.notice(messages.holdToTalk)] : []
+        // Released before dictation started: a tap, which says how to talk; not after a shortcut with it, nor with the
+        // pointer moved meanwhile.
+        let heldFor = max(timestamp - voicePressedAt, 0)
+        return heldAlone(for: heldFor) && !pointerMovedWithin(heldFor) ? [.notice(messages.holdToTalk)] : []
     }
 
     /// The bits of a modifier change that tell the voice key down: its own key's (`held`: the right Ctrl's side bit; fn's

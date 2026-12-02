@@ -1050,8 +1050,8 @@ public final class InputSession {
         (composer.shiftTapSwitches, composer.shapeCode) = (switchKey == .shift, clipboard.shown ? nil : settings.typedShapeCode)
         suggestionsModifiers(change)  // a long press of Shift turns Translate as You Type on or off
         // The key was held up to the event; the pointer and the keys are asked later, so look back that much further.
-        let (late, pointerUsed, keyPressed) = (change.late, services.pointerUsedWithin, services.keyPressedWithin)
-        (composer.pointerUsedWithin, composer.keyPressedWithin) = ({ pointerUsed($0 + late) }, { keyPressed($0 + late) })
+        let (late, pointerUsed, keyPressed, moved) = (change.late, services.pointerUsedWithin, services.keyPressedWithin, services.pointerMovedWithin)
+        (composer.pointerUsedWithin, composer.keyPressedWithin, composer.pointerMovedWithin) = ({ pointerUsed($0 + late) }, { keyPressed($0 + late) }, { moved($0 + late) })
         keyContext = context
         // fn is the long press's (fn and Shift is none), the Option's tap's (fn and Option is none: the composer's) and the
         // Mac's voice key (the composer's); a tap of Shift with fn held switches as it always did.
