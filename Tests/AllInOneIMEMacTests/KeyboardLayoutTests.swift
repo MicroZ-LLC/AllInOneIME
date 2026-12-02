@@ -211,7 +211,7 @@ struct KeyboardLayoutTests {
         d.composer.voiceEnabled = true  // as if voice input were on (`Features.voiceInput`)
         d.type("@improve caf")
         d.press(keyE, .option)
-        _ = d.composer.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 2)
+        _ = d.composer.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: .function, timestamp: 2)
         _ = d.composer.voiceHoldElapsed()
         #expect(d.composer.pendingAccent == nil && d.composer.draft == "@improve caf´")
         _ = d.composer.voiceFinished("hello", id: 1)

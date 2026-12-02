@@ -117,6 +117,8 @@ public enum VirtualKey {
     public static let rightOption: UInt16 = 0x3D
     public static let leftCommand: UInt16 = 0x37
     public static let rightCommand: UInt16 = 0x36
+    /// fn (🌐), kVK_Function.
+    public static let function: UInt16 = 0x3F
     /// F1–F12 in order.
     public static let functionKeys: [UInt16] = [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F]
 }

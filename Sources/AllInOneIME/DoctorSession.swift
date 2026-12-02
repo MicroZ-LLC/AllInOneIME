@@ -49,13 +49,7 @@ enum DoctorSession {
         // This process's own: the input method's, which reads the selection (the settings window runs in it), so this
         // build's signature. System Settings may still show the switch on for the build before an update.
         facts.accessibility = AXIsProcessTrusted() ? .granted : .denied
-        if Features.voiceInput {  // the microphone is for voice input, off for now: left unknown, no check
-            switch VoiceInput.microphoneAccess {
-            case .granted: facts.microphone = .granted
-            case .denied: facts.microphone = .denied
-            case .notDetermined: facts.microphone = .notDetermined
-            }
-        }
+        if Features.voiceInput { voice(&facts) }  // with voice input switched off in the build: both left unknown, no check
         facts.secureInput = SecureInput.isOn ? SecureInput.ownerDescription() : nil
         facts.iCloudSync = ICloudSyncController.shared.facts
         facts.unchecked.subtract([.inputMethod, .secureInput, .iCloudSync])
@@ -129,6 +123,16 @@ enum DoctorSession {
             }
         }
         return facts
+    }
+
+    /// Voice input's: the microphone's permission, and what macOS itself does on fn, its key (System Settings → Keyboard).
+    private static func voice(_ facts: inout Doctor.Facts) {
+        switch VoiceInput.microphoneAccess {
+        case .granted: facts.microphone = .granted
+        case .denied: facts.microphone = .denied
+        case .notDetermined: facts.microphone = .notDetermined
+        }
+        facts.fnKey = VoiceInput.fnKeyAction
     }
 
     /// What is read here, where it lives, for `config`: the language packs of its input languages, the extensions left

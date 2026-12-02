@@ -96,11 +96,14 @@ public struct SessionServices {
     /// the app's menu or the system took): the voice key held with it is that shortcut's, no dictation
     /// (`Composer.keyPressedWithin`). A shell that can't tell leaves it false.
     public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool
-    /// Whether the pointer moved in the last `seconds`, anywhere: the voice key held while aiming a ⌘-click is that
-    /// click's, no dictation (`Composer.voiceHoldElapsed`). A shell that can't tell leaves it false.
+    /// Whether the pointer moved in the last `seconds`, anywhere: the voice key held while aiming a click (fn-click, a
+    /// Ctrl-click) is that click's, no dictation (`Composer.voiceHoldElapsed`). A shell that can't tell leaves it false.
     public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool
     /// Whether the voice key is still held with no mouse button down, when its hold timer fires.
     public var isVoiceKeyHeld: () -> Bool
+    /// What macOS itself does on a press of fn, the Mac's voice key (`FnKeyAction`), read when fn is tapped: a tap says
+    /// how to talk only where it does nothing (`Composer.fnKeyAction`). Nil: the shell can't tell (not a Mac), nothing said.
+    public var fnKeyAction: () -> FnKeyAction? = { nil }
     /// What reads a screenshot's text on the device (`Platform.current.text` by default).
     public var recognizeText: any TextRecognizer
     /// Whether line breaks can go into a terminal as a paste (the Mac's `TerminalPaste`: it may ask for a permission, so

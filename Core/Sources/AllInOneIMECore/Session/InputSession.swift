@@ -946,8 +946,10 @@ public final class InputSession {
         // off its thread (no key waits for Accessibility), and told later.
         if learningAsksPasswordField(for: event, in: context.field ?? field) { askPasswordField() }
         // One @ while the selection after the "@" key is read: a key that neither edits the draft nor is parked for the read
-        // settles it as none first (`Composer.whileSelectionIsRead`), whatever takes it then.
-        perform(composer.settleSelectionRead(before: event))
+        // settles it as none first (`Composer.whileSelectionIsRead`), whatever takes it then. Dictation hands-free, or
+        // stopped and still recognized, ends first too, what was heard in (`Composer.voiceEnded`): the keys below are as
+        // with nothing recording (⌃V opens clipboard history).
+        perform(composer.settleSelectionRead(before: event) + composer.voiceEnded(before: event))
         // Autocomplete's suggestion: Tab puts it in, Esc takes it down; any key ends its pause and stops its request.
         if let taken = autocompleteBeforeKey(event) { return taken }
         // ⌃V shows clipboard history, in place of suggestions' rows; while it shows, its keys (the same in every app).
@@ -1045,16 +1047,21 @@ public final class InputSession {
         ensureLevelOne()
         // As the settings say now. The key that switches the input language: with Caps Lock, a tap of Shift is just Shift.
         // The shape codes the right Option's tap types "`" for (turned on or off elsewhere with the focus where it was);
-        // none under clipboard history's panel, whose keys are the panel's: the pinyin behind it isn't shown.
-        let settings = services.loadSettings(), switchKey = settings.switchKey
-        (composer.shiftTapSwitches, composer.shapeCode) = (switchKey == .shift, clipboard.shown ? nil : settings.typedShapeCode)
+        // none under clipboard history's panel, whose keys are the panel's: the pinyin behind it isn't shown. No
+        // dictation starts under it either (`Composer.VoiceKeys.heldOff`).
+        let settings = services.loadSettings(), switchKey = settings.switchKey, shown = clipboard.shown
+        (composer.shiftTapSwitches, composer.shapeCode, composer.voiceKeys.heldOff) = (switchKey == .shift, shown ? nil : settings.typedShapeCode, shown)
         suggestionsModifiers(change)  // a long press of Shift turns Translate as You Type on or off
         // The key was held up to the event; the pointer and the keys are asked later, so look back that much further.
-        let (late, pointerUsed, keyPressed) = (change.late, services.pointerUsedWithin, services.keyPressedWithin)
-        (composer.pointerUsedWithin, composer.keyPressedWithin) = ({ pointerUsed($0 + late) }, { keyPressed($0 + late) })
+        let late = change.late, pointerUsed = services.pointerUsedWithin
+        let keyPressed = services.keyPressedWithin, moved = services.pointerMovedWithin
+        composer.pointerUsedWithin = { pointerUsed($0 + late) }
+        composer.keyPressedWithin = { keyPressed($0 + late) }
+        composer.pointerMovedWithin = { moved($0 + late) }
+        composer.fnKeyAction = services.fnKeyAction  // what macOS does on fn: whether a tap of it says how to talk
         keyContext = context
-        // fn is the long press's (fn and Shift is none) and the Option's tap's (fn and Option is none: the composer's); a
-        // tap of Shift with fn held switches as it always did.
+        // fn is the long press's (fn and Shift is none), the Option's tap's (fn and Option is none: the composer's) and the
+        // Mac's voice key (the composer's); a tap of Shift with fn held switches as it always did.
         let before = composer.input
         perform(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp))
         if switchKey == .capsLock, capsLockPressed(change) {
@@ -1066,17 +1073,6 @@ public final class InputSession {
         keyContext = nil
         learningSwitched(from: before)
         return composer.tookModifierChange
-    }
-
-    /// Caps Lock pressed on its own: its lock turned on, with no Shift, Control, Option or Command held (fn doesn't count,
-    /// as with Shift's tap). macOS tells an input method only Caps Lock's lock changing (on at one press, off at the next),
-    /// never the key's release; with Caps Lock the switch key the session turns the lock off again after each press, so
-    /// each press turns it on. The lock turning off is never a press (that one, or one with the lock on before Caps Lock
-    /// was chosen). In a field where nothing may leave the device (a password field, secure input) Caps Lock is the
-    /// system's.
-    private func capsLockPressed(_ change: ModifierChange) -> Bool {
-        guard change.key == .capsLock, change.modifiers.contains(.capsLock) else { return false }
-        return change.modifiers.subtracting([.capsLock, .function]).subtracting(.sides).isEmpty && !nothingLeavesDevice()
     }
 
     /// Whether AI may run in the app typed in (`Config.allowsAI`), read once a turn (`turn`): one @ asks on each read of
@@ -1374,7 +1370,7 @@ public final class InputSession {
                 voiceArmToken += 1
                 emit(.startTimer(.voiceHold(voiceArmToken), after: delay))
             case let .startVoice(id, language):
-                emit(.platform(.startVoice(id: id, language: language)))
+                voiceStarts(id: id, language: language)
             case let .stopVoice(id):
                 emit(.platform(.stopVoice(id: id)))
             case let .cancelVoice(id):

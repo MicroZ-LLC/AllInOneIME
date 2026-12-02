@@ -26,11 +26,11 @@ public enum Doctor {
              updates, iCloudSync, recentErrors
     }
 
-    /// A System Settings privacy pane.
+    /// A System Settings pane a fix opens: one of Privacy & Security's, or Keyboard (what fn does, voice input's key:
+    /// `FnKeyAction`). Its `url` and its fix's label: Doctor+Voice.swift.
     public enum PrivacyPane: String, Equatable, Sendable {
         case accessibility = "Privacy_Accessibility", microphone = "Privacy_Microphone", automation = "Privacy_Automation"
-
-        public var url: URL { URL(string: "x-apple.systempreferences:com.apple.preference.security?\(rawValue)")! }
+        case keyboard = "Keyboard"
     }
 
     /// What fixes a finding: only local, safe things; none deletes the user's data or touches a key.
@@ -125,6 +125,8 @@ public enum Doctor {
         public var accessibility: Permission = .unknown
         /// Unknown, so not checked, while voice input is off (`Features.voiceInput`): the shell doesn't look.
         public var microphone: Permission = .unknown
+        /// What macOS itself does on fn, the voice key (`FnKeyAction`); nil, not checked: voice input off, not a Mac.
+        public var fnKey: FnKeyAction?
         /// The apps the commands control (Notes, Reminders, Terminal, Messages) and whether that's allowed (unknown: not
         /// told without asking).
         public var automation: [String: Permission] = [:]
@@ -377,18 +379,7 @@ public enum Doctor {
                                              "Some features don't fully work without it; if it's already on in System Settings, turn it off and on again.")))
         case .unknown: break
         }
-        if facts.config?.voiceInput != false {
-            switch facts.microphone {
-            case .granted: out.append(Finding(area: .permissions, status: .ok, title: t.tr("麦克风已允许", "The microphone is allowed")))
-            case .denied:
-                out.append(Finding(area: .permissions, status: .problem, title: t.tr("麦克风没有允许", "The microphone isn't allowed"),
-                                   detail: t.tr("语音输入用不了", "voice input can't work"), fix: .openPrivacy(.microphone)))
-            case .notDetermined:
-                out.append(Finding(area: .permissions, status: .ok,
-                                   title: t.tr("麦克风：第一次说话时会问", "The microphone: asked the first time you dictate")))
-            case .unknown: break
-            }
-        }
+        out += voice(facts, t)  // Doctor+Voice.swift
         let denied = facts.automation.filter { $0.value == .denied }.keys.sorted()
         if !denied.isEmpty {
             out.append(Finding(area: .permissions, status: .warning,
@@ -899,16 +890,7 @@ extension Doctor {
             case .enableInputMethod:
                 action(t.tr("重新启用 AllInOneIME 输入法", "Enable the AllInOneIME input method again"), .enableInputMethod)
             case let .openPrivacy(pane):
-                let label: String
-                switch pane {
-                case .accessibility:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 辅助功能", "Open System Settings → Privacy & Security → Accessibility")
-                case .microphone:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 麦克风", "Open System Settings → Privacy & Security → Microphone")
-                case .automation:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 自动化", "Open System Settings → Privacy & Security → Automation")
-                }
-                action(label, .openPrivacy(pane))
+                action(pane.label(t), .openPrivacy(pane))
             case let .downloadPack(language):
                 action(t.tr("下载\(language.displayName)语言包", "Download the \(language.name(in: t.language)) language pack"),
                        .downloadPack(language))

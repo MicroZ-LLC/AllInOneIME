@@ -24158,6 +24158,165 @@
         }
       }
     },
+    "fnKey.changeInputSource" : {
+      "comment" : "更改输入法",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabequelle ändern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Input Source"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar fuente de entrada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de source d’entrée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力ソースを変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 소스 변경"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterar Layout de Teclado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改輸入方式"
+          }
+        }
+      }
+    },
+    "fnKey.dictation" : {
+      "comment" : "开始听写",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktierfunktion starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Dictation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar dictado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer la dictée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声入力を開始"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받아쓰기 시작"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar Ditado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "啟動聽寫"
+          }
+        }
+      }
+    },
+    "fnKey.emojiAndSymbols" : {
+      "comment" : "显示表情与符号",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emojis & Symbole anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Emoji & Symbols"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar emojis y símbolos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher Emoji et symboles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絵文字と記号を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이모지 및 기호 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar Emoji e Símbolos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示表情符號與符號"
+          }
+        }
+      }
+    },
     "Folder (Obsidian or any)" : {
       "comment" : "文件夹（Obsidian 等）",
       "localizations" : {
@@ -25902,6 +26061,194 @@
         }
       }
     },
+    "Hold %@ to talk" : {
+      "comment" : "按住 %@ 说话",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Taste halten und sprechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la tecla %@ para hablar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez %@ pour parler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押したまま話す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 누른 채 말하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha %@ pressionado para falar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 %@ 說話"
+          }
+        }
+      }
+    },
+    "Hold fn to talk, release to stop" : {
+      "comment" : "按住 fn 说话，松开结束",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn-Taste halten und sprechen, loslassen zum Beenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la tecla fn para hablar y suéltala para terminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez fn pour parler, relâchez pour arrêter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fnを押したまま話し、離すと終了"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn을 누른 채 말하고, 놓으면 중지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha fn pressionado para falar e solte para parar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 fn 說話，放開即停止"
+          }
+        }
+      }
+    },
+    "Hold fn to talk: macOS also acts on fn" : {
+      "comment" : "按住 fn 说话：macOS 按下 fn 键时还有别的操作",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn halten und sprechen: macOS reagiert auch auf fn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén fn para hablar: macOS también reacciona a fn"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenir fn pour parler : macOS réagit aussi à fn"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fnを押したまま話す：macOSもfnで操作を行います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn을 누른 채 말하기: macOS도 fn에 반응함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha fn para falar: o macOS também age com fn"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 fn 說話：macOS 按下 fn 鍵時還有別的動作"
+          }
+        }
+      }
+    },
+    "Hold fn to talk: macOS does nothing else on fn" : {
+      "comment" : "按住 fn 说话：macOS 按下 fn 键时不执行任何操作",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn halten und sprechen: macOS macht sonst nichts mit fn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén fn para hablar: macOS no hace nada más con fn"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenir fn pour parler : macOS ne fait rien d’autre avec fn"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fnを押したまま話す：macOSはfnでほかの操作をしません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn을 누른 채 말하기: macOS는 fn으로 다른 동작을 하지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha fn para falar: o macOS não faz mais nada com fn"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 fn 說話：macOS 按下 fn 鍵時不執行任何動作"
+          }
+        }
+      }
+    },
     "Hold right %@ to talk" : {
       "comment" : "按住右 %@ 说话",
       "localizations" : {
@@ -25951,6 +26298,7 @@
     },
     "Hold right ⌘ to talk, release to stop" : {
       "comment" : "按住右 ⌘ 说话，松开结束",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29778,6 +30126,147 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從第幾個字開始查"
+          }
+        }
+      }
+    },
+    "macOS also acts when fn is pressed, and holding fn to talk may set that off. In System Settings → Keyboard, set what pressing fn does to “Do Nothing”." : {
+      "comment" : "macOS 按下 fn 键时还会执行别的操作，按住 fn 说话时也可能触发它。请在 系统设置 → 键盘 里把按下 fn 键时的操作改成「不执行任何操作」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS führt auch eine Aktion aus, wenn fn gedrückt wird, und fn zum Sprechen zu halten kann sie auslösen. Wähle unter Systemeinstellungen → Tastatur für das Drücken der fn-Taste „Keine Aktion“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS también hace algo al pulsar fn, y mantener fn para hablar puede activarlo. En Ajustes del Sistema → Teclado, elige “No hacer nada” como acción al pulsar la tecla fn."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS effectue aussi une action quand on appuie sur fn, et maintenir fn pour parler peut la déclencher. Dans Réglages Système → Clavier, choisissez « Ne rien faire » pour la touche fn."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSはfnキーを押したときにも操作を行うため、fnを押したまま話すとそれが実行されることがあります。システム設定 → キーボードで、fnキーを押したときの操作を「何もしない」にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS도 fn 키를 누를 때 동작을 실행하므로, fn을 누른 채 말하면 그 동작이 실행될 수 있습니다. 시스템 설정 → 키보드에서 fn 키를 누를 때 실행할 동작을 “안 함”으로 바꾸세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS também faz algo quando fn é pressionado, e manter fn para falar pode disparar isso. Em Ajustes do Sistema → Teclado, escolha “Não Fazer Nada” para a tecla fn."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 按下 fn 鍵時還會執行別的動作，按住 fn 說話時也可能觸發它。請在 系統設定 → 鍵盤 裡把按下 fn 鍵時的動作改成「不執行任何動作」。"
+          }
+        }
+      }
+    },
+    "macOS also does “%@” when fn is pressed, and holding fn to talk may set that off. In System Settings → Keyboard, set what pressing fn does to “Do Nothing”." : {
+      "comment" : "macOS 按下 fn 键时还会「%@」，按住 fn 说话时也可能触发它。请在 系统设置 → 键盘 里把按下 fn 键时的操作改成「不执行任何操作」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS führt beim Drücken von fn auch „%@“ aus, und fn zum Sprechen zu halten kann das auslösen. Wähle unter Systemeinstellungen → Tastatur für das Drücken der fn-Taste „Keine Aktion“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS también hace “%@” al pulsar fn, y mantener fn para hablar puede activarlo. En Ajustes del Sistema → Teclado, elige “No hacer nada” como acción al pulsar la tecla fn."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS effectue aussi « %@ » quand on appuie sur fn, et maintenir fn pour parler peut le déclencher. Dans Réglages Système → Clavier, choisissez « Ne rien faire » pour la touche fn."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSはfnキーを押したときに「%@」も行うため、fnを押したまま話すとそれが実行されることがあります。システム設定 → キーボードで、fnキーを押したときの操作を「何もしない」にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS도 fn 키를 누를 때 “%@”을(를) 실행하므로, fn을 누른 채 말하면 그 동작이 실행될 수 있습니다. 시스템 설정 → 키보드에서 fn 키를 누를 때 실행할 동작을 “안 함”으로 바꾸세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS também faz “%@” quando fn é pressionado, e manter fn para falar pode disparar isso. Em Ajustes do Sistema → Teclado, escolha “Não Fazer Nada” para a tecla fn."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 按下 fn 鍵時還會「%@」，按住 fn 說話時也可能觸發它。請在 系統設定 → 鍵盤 裡把按下 fn 鍵時的動作改成「不執行任何動作」。"
+          }
+        }
+      }
+    },
+    "macOS also does “Change Input Source” when fn is pressed, and holding fn to talk may set that off. In System Settings → Keyboard, set what pressing fn does to “Do Nothing”. The fn (🌐) key then no longer switches input sources: ⌃Space does (Keyboard Shortcuts… → Input Sources → “Select the previous input source”)." : {
+      "comment" : "macOS 按下 fn 键时还会「更改输入法」，按住 fn 说话时也可能触发它。请在 系统设置 → 键盘 里把按下 fn 键时的操作改成「不执行任何操作」。这样 fn（🌐）键就不再切换输入法，改用 ⌃空格 切换（键盘快捷键… → 输入法 →「选择上一个输入法」）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS führt beim Drücken von fn auch „Eingabequelle ändern“ aus, und fn zum Sprechen zu halten kann das auslösen. Wähle unter Systemeinstellungen → Tastatur für das Drücken der fn-Taste „Keine Aktion“. Die fn-Taste (🌐) wechselt dann nicht mehr die Eingabequelle: Das macht ⌃Leertaste (Tastaturkurzbefehle … → Eingabequellen → „Vorherige Eingabequelle auswählen“)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS también hace “Cambiar fuente de entrada” al pulsar fn, y mantener fn para hablar puede activarlo. En Ajustes del Sistema → Teclado, elige “No hacer nada” como acción al pulsar la tecla fn. La tecla fn (🌐) ya no cambiará la fuente de entrada: lo hará ⌃Espacio (Funciones rápidas de teclado… → Fuentes de entrada → “Seleccionar la fuente de entrada anterior”)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS effectue aussi « Changer de source d’entrée » quand on appuie sur fn, et maintenir fn pour parler peut le déclencher. Dans Réglages Système → Clavier, choisissez « Ne rien faire » pour la touche fn. La touche fn (🌐) ne change alors plus de source d’entrée : ⌃Espace le fait (Raccourcis clavier… → Méthodes de saisie → « Sélectionner la source de saisie précédente »)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSはfnキーを押したときに「入力ソースを変更」も行うため、fnを押したまま話すとそれが実行されることがあります。システム設定 → キーボードで、fnキーを押したときの操作を「何もしない」にしてください。そうすると fn（🌐）キーでは入力ソースが切り替わらなくなるので、⌃スペースで切り替えます（キーボードショートカット… → 入力ソース → 「前の入力ソースを選択」）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS도 fn 키를 누를 때 “입력 소스 변경”을 실행하므로, fn을 누른 채 말하면 그 동작이 실행될 수 있습니다. 시스템 설정 → 키보드에서 fn 키를 누를 때 실행할 동작을 “안 함”으로 바꾸세요. 그러면 fn(🌐) 키로는 더 이상 입력 소스가 바뀌지 않으니 ⌃스페이스로 바꾸세요(키보드 단축키… → 입력 소스 → “이전 입력 소스 선택”)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS também faz “Alterar Layout de Teclado” quando fn é pressionado, e manter fn para falar pode disparar isso. Em Ajustes do Sistema → Teclado, escolha “Não Fazer Nada” para a tecla fn. A tecla fn (🌐) deixa então de trocar a fonte de entrada: ⌃Espaço faz isso (Atalhos de Teclado… → Fontes de Entrada → “Selecionar a fonte de entrada anterior”)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 按下 fn 鍵時還會「更改輸入方式」，按住 fn 說話時也可能觸發它。請在 系統設定 → 鍵盤 裡把按下 fn 鍵時的動作改成「不執行任何動作」。這樣 fn（🌐）鍵就不再切換輸入方式，改用 ⌃空白鍵 切換（鍵盤快速鍵… → 輸入方式 →「選擇上一個輸入方式」）。"
           }
         }
       }
@@ -36955,6 +37444,53 @@
         }
       }
     },
+    "Open System Settings → Keyboard" : {
+      "comment" : "打开系统设置 → 键盘",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systemeinstellungen → Tastatur öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes del Sistema → Teclado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Réglages Système → Clavier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定 → キーボードを開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정 → 키보드 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes do Sistema → Teclado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開系統設定 → 鍵盤"
+          }
+        }
+      }
+    },
     "Open System Settings → Privacy & Security → Accessibility" : {
       "comment" : "打开系统设置 → 隐私与安全性 → 辅助功能",
       "localizations" : {
@@ -37762,6 +38298,53 @@
         }
       }
     },
+    "Or press fn and ⌃ together and let go to talk without holding a key; do it again to stop." : {
+      "comment" : "或者一起按下 fn 和 ⌃ 再松开：不用一直按着就能说，再这样按一次结束。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder fn und ⌃ zusammen drücken und loslassen, um ohne gehaltene Taste zu sprechen; zum Beenden noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pulsa fn y ⌃ a la vez y suéltalas para hablar sin mantener ninguna tecla; repítelo para terminar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou appuyez sur fn et ⌃ ensemble puis relâchez pour parler sans maintenir de touche ; recommencez pour arrêter."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "または fn と ⌃ を一緒に押して離すと、キーを押し続けずに話せます。もう一度同じように押すと終了します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "또는 fn과 ⌃를 함께 눌렀다 놓으면 키를 누르고 있지 않아도 말할 수 있고, 한 번 더 그렇게 누르면 중지합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou pressione fn e ⌃ juntos e solte para falar sem segurar nenhuma tecla; repita para parar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或者一起按下 fn 和 ⌃ 再放開：不用一直按著就能說，再這樣按一次即停止。"
+          }
+        }
+      }
+    },
     "Orange" : {
       "comment" : "橙色",
       "localizations" : {
@@ -37852,6 +38435,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原文"
+          }
+        }
+      }
+    },
+    "Other apps may also listen for a long press of fn (WeChat's voice input does by default), and then both record: turn that shortcut off in the other app." : {
+      "comment" : "别的 App 也可能在听长按 fn（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这个快捷键。",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch andere Apps können auf langes Drücken von fn reagieren (die Spracheingabe von WeChat tut das standardmäßig), dann nehmen beide auf: Schalte den Kurzbefehl in der anderen App aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras apps también pueden escuchar una pulsación larga de fn (la entrada de voz de WeChat lo hace por omisión), y entonces graban las dos: desactiva ese atajo en la otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’autres apps peuvent aussi réagir à un appui long sur fn (la saisie vocale de WeChat le fait par défaut), et les deux enregistrent alors : désactivez ce raccourci dans l’autre app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのアプリも fn の長押しを監視していることがあり（WeChat の音声入力は初期設定でそうです）、その場合は両方で録音されます。そのアプリでショートカットをオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 앱도 fn 길게 누르기를 감지할 수 있으며(WeChat 음성 입력은 기본으로 그렇습니다), 그러면 양쪽에서 모두 녹음됩니다. 그 앱에서 해당 단축키를 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros apps também podem detectar um toque longo em fn (a entrada de voz do WeChat faz isso por padrão), e então os dois gravam: desative esse atalho no outro app."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別的 App 也可能在聽長按 fn（微信的語音輸入預設就是），那樣兩邊會同時錄音：請在那個 App 裡關掉這個快速鍵。"
+          }
+        }
+      }
+    },
+    "Other apps may also listen for fn held, or fn with ⌃ (WeChat's voice input does by default), and then both record: turn those shortcuts off in the other app." : {
+      "comment" : "别的 App 也可能在听长按 fn 或 fn ⌃（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这些快捷键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch andere Apps können auf gehaltenes fn oder fn mit ⌃ reagieren (die Spracheingabe von WeChat tut das standardmäßig), dann nehmen beide auf: Schalte diese Kurzbefehle in der anderen App aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras apps también pueden escuchar fn mantenida, o fn con ⌃ (la entrada de voz de WeChat lo hace por omisión), y entonces graban las dos: desactiva esos atajos en la otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’autres apps peuvent aussi réagir à fn maintenue, ou à fn avec ⌃ (la saisie vocale de WeChat le fait par défaut), et les deux enregistrent alors : désactivez ces raccourcis dans l’autre app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのアプリも fn の長押しや fn ⌃ を監視していることがあり（WeChat の音声入力は初期設定でそうです）、その場合は両方で録音されます。そのアプリでこれらのショートカットをオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 앱도 fn 길게 누르기나 fn ⌃를 감지할 수 있으며(WeChat 음성 입력은 기본으로 그렇습니다), 그러면 양쪽에서 모두 녹음됩니다. 그 앱에서 해당 단축키를 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros apps também podem detectar fn pressionada, ou fn com ⌃ (a entrada de voz do WeChat faz isso por padrão), e então os dois gravam: desative esses atalhos no outro app."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別的 App 也可能在聽長按 fn 或 fn ⌃（微信的語音輸入預設就是），那樣兩邊會同時錄音：請在那個 App 裡關掉這些快速鍵。"
           }
         }
       }
@@ -39600,6 +40278,100 @@
         }
       }
     },
+    "Press %@ again to stop · %@ run now · Esc cancel" : {
+      "comment" : "再按 %@ 结束 · %@ 直接执行 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ erneut drücken zum Beenden · %2$@ sofort ausführen · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %1$@ otra vez para terminar · %2$@ ejecutar ya · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez de nouveau sur %1$@ pour arrêter · %2$@ exécuter maintenant · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度 %1$@ を押して終了 · %2$@ すぐ実行 · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 키를 다시 누르면 중지 · %2$@ 바로 실행 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %1$@ de novo para parar · %2$@ executar agora · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再按 %1$@ 即停止 · %2$@ 立即執行 · Esc 取消"
+          }
+        }
+      }
+    },
+    "Press %@ again to stop · Esc cancel" : {
+      "comment" : "再按 %@ 结束 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ erneut drücken zum Beenden · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ otra vez para terminar · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez de nouveau sur %@ pour arrêter · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度 %@ を押して終了 · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 다시 누르면 중지 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %@ de novo para parar · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再按 %@ 即停止 · Esc 取消"
+          }
+        }
+      }
+    },
     "press ⌥Space" : {
       "comment" : "按 ⌥空格",
       "localizations" : {
@@ -41255,6 +42027,7 @@
     },
     "Recognized on this Mac, never uploaded" : {
       "comment" : "在这台 Mac 上识别，不上传",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41296,6 +42069,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這台 Mac 上辨識，絕不上傳"
+          }
+        }
+      }
+    },
+    "Recognized on this Mac, never uploaded. Needs a keyboard with an fn key that macOS sees (on many other makers' keyboards fn works only inside the keyboard, and the Mac never gets it)." : {
+      "comment" : "在这台 Mac 上识别，不上传。键盘要有 fn 键，而且 macOS 收得到它（不少其他品牌的键盘，fn 只在键盘里起作用，Mac 收不到）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac erkannt, nie hochgeladen. Braucht eine Tastatur mit einer fn-Taste, die macOS erkennt (bei vielen Tastaturen anderer Hersteller wirkt fn nur in der Tastatur selbst, und der Mac bekommt sie nie)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconoce en este Mac, nunca se sube. Necesita un teclado con una tecla fn que macOS detecte (en muchos teclados de otras marcas, fn solo funciona dentro del teclado y el Mac nunca la recibe)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnu sur ce Mac, jamais envoyé. Nécessite un clavier avec une touche fn que macOS reçoit (sur de nombreux claviers d’autres marques, fn n’agit que dans le clavier et le Mac ne la reçoit jamais)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMac上で認識され、アップロードされません。macOSが認識できるfnキーのあるキーボードが必要です（他社製キーボードの多くは、fnがキーボード内部でしか働かず、Macには届きません）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서 인식하며 업로드하지 않음. macOS가 인식하는 fn 키가 있는 키보드가 필요합니다(다른 제조사 키보드 중 상당수는 fn이 키보드 안에서만 동작해 Mac에 전달되지 않습니다)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconhecido neste Mac, nunca enviado. Precisa de um teclado com uma tecla fn que o macOS reconheça (em muitos teclados de outras marcas, fn só funciona dentro do teclado e o Mac nunca a recebe)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這台 Mac 上辨識，絕不上傳。鍵盤要有 fn 鍵，而且 macOS 收得到它（不少其他品牌的鍵盤，fn 只在鍵盤裡起作用，Mac 收不到）。"
           }
         }
       }
@@ -41865,6 +42685,100 @@
         }
       }
     },
+    "Release %@ to stop · %@ run now · Esc cancel" : {
+      "comment" : "松开 %@ 结束 · %@ 直接执行 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@-Taste loslassen zum Beenden · %2$@ sofort ausführen · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suelta la tecla %1$@ para terminar · %2$@ ejecutar ya · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relâchez %1$@ pour arrêter · %2$@ exécuter maintenant · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を離して終了 · %2$@ すぐ実行 · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 키를 놓으면 중지 · %2$@ 바로 실행 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte %1$@ para parar · %2$@ executar agora · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放開 %1$@ 即停止 · %2$@ 立即執行 · Esc 取消"
+          }
+        }
+      }
+    },
+    "Release %@ to stop · Esc cancel" : {
+      "comment" : "松开 %@ 结束 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Taste loslassen zum Beenden · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suelta la tecla %@ para terminar · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relâchez %@ pour arrêter · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を離して終了 · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 놓으면 중지 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte %@ para parar · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放開 %@ 即停止 · Esc 取消"
+          }
+        }
+      }
+    },
     "Release right %@ to stop · %@ run now · Esc cancel" : {
       "comment" : "松开右 %@ 结束 · %@ 直接执行 · Esc 取消",
       "localizations" : {
@@ -41961,6 +42875,7 @@
     },
     "Release right %@ to stop · Space run now · Esc cancel" : {
       "comment" : "松开右 %@ 结束 · 空格 直接执行 · Esc 取消",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

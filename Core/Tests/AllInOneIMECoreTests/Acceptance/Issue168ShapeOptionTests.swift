@@ -132,8 +132,8 @@ struct Issue168ShapeOptionTests {
         let (held, holdEngine) = host()
         held.type("yu")
         held.composer.voiceEnabled = true
-        // The owner's decision (0.7.6/auto-language): dictation is the right ⌘'s, so the right ⌥ held starts none, and a
-        // press longer than a tap still types no "`".
+        // The owner's decisions (0.7.6/auto-language; 0.7.7): dictation is fn's alone, so the right ⌥ held starts none,
+        // and a press longer than a tap still types no "`".
         _ = option(held.composer, down: true, at: 5)
         let dictation = held.composer.voiceHoldElapsed()
         #expect(!dictation.contains { if case .startVoice = $0 { true } else { false } })

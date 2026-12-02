@@ -8,7 +8,7 @@ import AllInOneIMETestSupport
 /// is let go, the transcript on its way is the user's and goes in as before.
 @Suite(.serialized)
 struct VoiceLeavingTests {
-    /// A focused field, voice input on and supported, the right ⌘ held.
+    /// A focused field, voice input on and supported, fn held.
     func host() -> FakeHost {
         var services = SessionServices(loadSettings: {
             var config = Config.default
@@ -24,9 +24,9 @@ struct VoiceLeavingTests {
         return host
     }
 
-    /// Dictation started by the right ⌘ held, "你好" heard so far: its id.
+    /// Dictation started by fn held, "你好" heard so far: its id.
     func listening(_ host: FakeHost) -> Int? {
-        host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: 100))
+        host.modifiers(ModifierChange(key: .function, modifiers: .function, timestamp: 100))
         host.fireTimers()
         guard case let .startVoice(id, _)? = host.platformActions.last else { return nil }
         host.send(.voice(.text("你好", id: id)))
@@ -44,7 +44,7 @@ struct VoiceLeavingTests {
                 #expect(host.platformActions.contains(.cancelVoice(id: id)), "\(host.platformActions)")
                 #expect(host.document.isEmpty, "nothing heard goes in (\(host.document))")
                 // The key's release then, and a late transcript: still nothing.
-                host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [], timestamp: 101))
+                host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 101))
                 host.send(.voice(.finished("你好。", id: id)))
                 #expect(host.document.isEmpty && host.composer.voice == .off, "\(host.document)")
                 #expect(!host.platformActions.contains(.stopVoice(id: id)), "\(host.platformActions)")
@@ -58,7 +58,7 @@ struct VoiceLeavingTests {
             try await withInterfaceLanguage("en") {
                 let host = host()
                 let id = try #require(listening(host), "no dictation: \(host.platformActions)")
-                host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [], timestamp: 101))
+                host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 101))
                 #expect(host.composer.voice == .finishing(id: id, text: "你好"))
                 host.send(.pointerDown)
                 #expect(host.document == "你好", "\(host.document)")

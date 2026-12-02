@@ -3,8 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance tests for the candidate panel while voice input runs (hold the right Command to talk), written
-// from the specification only:
+// Independent acceptance tests for the candidate panel while voice input runs (hold fn to talk, 0.7.7), written from
+// the specification only:
 // 1. While it listens, the status line starts with a drawn mark (sound bars) and reads "正在听…" / "Listening…"; no emoji
 //    anywhere in the panel's model (not the microphone, not in status, footer, detail, input line or rows).
 // 2. After the key is let go and before the final text, the mark is the "recognizing" one and the status reads
@@ -13,16 +13,20 @@ import AllInOneIMETestSupport
 //    however long they are; whenever something was heard, the input line holds it.
 // 4. While recognizing, the footer doesn't repeat "识别中…" / "Recognizing…": it tells only how to cancel with Esc; when
 //    the action runs after recognition, it still says it sends once recognized and that Esc cancels.
-// 5. While listening, the footer still tells that letting go of the right Command stops, and that Esc cancels.
+// 5. While listening, the footer is "松开 fn 结束 · Esc 取消" / "Release fn to stop · Esc cancel"; with a command draft and
+//    ⏎ the action key, "松开 fn 结束 · ⏎ 直接执行 · Esc 取消" / "Release fn to stop · ⏎ run now · Esc cancel" (⏎ with fn still
+//    held stops and runs the command once recognized).
 // 6. With voice off (neither listening nor recognizing), the panel's model carries no voice mark.
 // 7. The core names the mark by state only (listening / recognizing), never an Apple symbol or image.
+// 8. In Windows' terms (its voice key the right Ctrl) the texts still name the right Ctrl.
 //
-// They drive the session as the Mac shell does (VoiceRightCommandAcceptanceTests.swift tells how) and read every panel it
+// They drive the session as the Mac shell does (VoiceRig.swift tells how: fn the modifier change of `.function`) and
+// read every panel it
 // shows (`SessionOutput.panel`), in a Chinese and an English interface. Not reachable here (the shell's): how the mark is
 // drawn (the bars, their color and motion), the recognizer and the microphone.
 
 /// A text field with the focus, Chinese and English the input languages, voice input on and supported, the action key
-/// ⏎ (so ⌘⏎ with the voice key held runs a command after recognition), the interface in `ui`'s language.
+/// ⏎ (so ⏎ with fn held runs a command after recognition), the interface in `ui`'s language.
 private final class VoiceMarkRig {
     /// The modifiers held, and the time, as the session reads them from the system.
     final class World: @unchecked Sendable {
@@ -53,14 +57,16 @@ private final class VoiceMarkRig {
         host.focus()
     }
 
-    func pressRightCommand() {
-        world.held.formUnion([.command, .rightCommand])
-        host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: world.held, timestamp: world.now))
+    /// fn goes down: its key `.function`, the modifiers with `.function`.
+    func pressFn() {
+        world.held.insert(.function)
+        host.modifiers(ModifierChange(key: .function, modifiers: world.held, timestamp: world.now))
     }
 
-    func releaseRightCommand() {
-        world.held.subtract([.command, .rightCommand])
-        host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: world.held, timestamp: world.now))
+    /// fn is let go: the same key, the modifiers without `.function`.
+    func releaseFn() {
+        world.held.remove(.function)
+        host.modifiers(ModifierChange(key: .function, modifiers: world.held, timestamp: world.now))
     }
 
     /// `seconds` go by: the timers due by then fire.
@@ -69,9 +75,9 @@ private final class VoiceMarkRig {
         host.fireTimers { (host.timerDelays[$0] ?? 0) <= seconds }
     }
 
-    /// The right Command held until dictation listens: its id.
+    /// fn held until dictation listens: its id.
     func listen() throws -> Int {
-        pressRightCommand()
+        pressFn()
         wait(1)
         let id = host.platformActions.compactMap { if case let .startVoice(id, _) = $0 { id } else { nil } }.last
         return try #require(id, "no dictation started: \(host.platformActions)")
@@ -83,11 +89,9 @@ private final class VoiceMarkRig {
         host.press(FakeHost.tab)
     }
 
-    /// ⌘⏎ with the right Command still held: the action, run once recognized. A key's modifiers as the Mac shell tells
-    /// them (`MacKeyEvents.modifiers`): the kind only, which side is told with modifier changes alone.
-    func commandReturn() {
-        host.press(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", charactersIgnoringModifiers: "\r",
-                            modifiers: .command))
+    /// ⏎ with fn still held: the action, run once recognized. No modifier on the key: fn is never on a key's.
+    func pressReturn() {
+        host.press(FakeHost.enter)
     }
 
     /// Every panel the session showed since its output `start` (hidden ones left out).
@@ -109,8 +113,12 @@ struct VoicePanelMarkAcceptanceTests {
         /// What "recognizing" is, without its ellipsis: never in the footer while recognizing.
         var recognizingWord: String { self == .zh ? "识别中" : "recognizing" }
         var escCancels: String { self == .zh ? "Esc 取消" : "Esc cancel" }
-        /// Letting go of the right Command stops (the Mac's key names, the core's everywhere but Windows).
-        var releaseStops: [String] { self == .zh ? ["松开右 ⌘", "结束"] : ["Release right ⌘", "stop"] }
+        /// The footer while listening (the Mac's key names, the core's everywhere but Windows).
+        var listeningFooter: String { self == .zh ? "松开 fn 结束 · Esc 取消" : "Release fn to stop · Esc cancel" }
+        /// The footer while listening with a command draft, ⏎ the action key.
+        var listeningFooterRunNow: String {
+            self == .zh ? "松开 fn 结束 · ⏎ 直接执行 · Esc 取消" : "Release fn to stop · ⏎ run now · Esc cancel"
+        }
         /// It sends once recognized.
         var sendsOnceRecognized: [String] { self == .zh ? ["识别完", "发送"] : ["send", "once recognized"] }
     }
@@ -193,9 +201,7 @@ struct VoicePanelMarkAcceptanceTests {
             #expect(!"⌘⏎⌫⇧⌥→←↑↓▏…·".unicodeScalars.contains(where: Self.isEmoji))
             #expect(model.statusIcon == .listening, "heard \"\(heard)\": \(model)")
             #expect(model.statusText == ui.listening, "heard \"\(heard)\": \(model.status)")
-            for words in ui.releaseStops + [ui.escCancels] {
-                #expect(model.footer.contains(words), "heard \"\(heard)\": \(model.footer)")
-            }
+            #expect(model.footer == ui.listeningFooter, "heard \"\(heard)\": \(model.footer)")
         }
         for model in rig.panels() { Self.expectNoEmoji(model, "listening") }
     }
@@ -209,7 +215,7 @@ struct VoicePanelMarkAcceptanceTests {
         rig.host.send(.voice(.text(Heard.short.words, id: id)))
         rig.wait(0.5)
         let start = rig.host.outputs.count
-        rig.releaseRightCommand()
+        rig.releaseFn()
         #expect(rig.host.composer.voice == .finishing(id: id, text: Heard.short.words), "\(rig.host.composer.voice)")
         let model = try rig.shown()
         #expect(model.statusIcon == .recognizing, "\(model)")
@@ -229,7 +235,7 @@ struct VoicePanelMarkAcceptanceTests {
     func lettingGoBeforeAnythingWasHeardStillShowsRecognizing(_ ui: UI) throws {
         let rig = VoiceMarkRig(ui)
         _ = try rig.listen()
-        rig.releaseRightCommand()
+        rig.releaseFn()
         let model = try rig.shown()
         #expect(model.statusIcon == .recognizing && model.statusText == ui.recognizing, "\(model)")
         Self.expectFooterDoesNotRepeatRecognizing(model, ui)
@@ -248,7 +254,7 @@ struct VoicePanelMarkAcceptanceTests {
         rig.host.send(.voice(.text(heard.more, id: id)))
         Self.expectHeardOnce(heard.more, in: try rig.shown(), "listening, heard more")
         rig.wait(0.5)
-        rig.releaseRightCommand()
+        rig.releaseFn()
         Self.expectHeardOnce(heard.more, in: try rig.shown(), "recognizing")
         // The recognizer still refines it before the final text: the input line follows, once.
         let refined = heard.more + " 最后"
@@ -272,11 +278,9 @@ struct VoicePanelMarkAcceptanceTests {
         let listening = try rig.shown()
         #expect(listening.statusIcon == .listening && listening.statusText == ui.listening, "\(listening)")
         Self.expectHeardOnce(Heard.short.words, in: listening, "listening after a command")
-        for words in ui.releaseStops + [ui.escCancels] {
-            #expect(listening.footer.contains(words), "\(listening.footer)")
-        }
-        rig.commandReturn()
-        #expect(rig.host.composer.actsAfterVoice, "⌘⏎ didn't set the command to run once recognized")
+        #expect(listening.footer == ui.listeningFooterRunNow, "\(listening.footer)")
+        rig.pressReturn()
+        #expect(rig.host.composer.actsAfterVoice, "⏎ didn't set the command to run once recognized")
         let recognizing = try rig.shown()
         #expect(recognizing.statusIcon == .recognizing && recognizing.statusText == ui.recognizing, "\(recognizing)")
         Self.expectHeardOnce(Heard.short.words, in: recognizing, "recognizing after a command")
@@ -298,7 +302,7 @@ struct VoicePanelMarkAcceptanceTests {
     enum Off: String, CaseIterable, Sendable {
         /// Pinyin typed, no voice key yet.
         case typingPinyin
-        /// The right Command tapped, too short to dictate.
+        /// fn tapped, too short to dictate.
         case quickTap
         /// The final text in.
         case finalText
@@ -306,7 +310,7 @@ struct VoicePanelMarkAcceptanceTests {
         case finalTextAfterACommand
         /// Esc while recognizing.
         case escapeWhileRecognizing
-        /// Esc while the right Command is still held, then let go.
+        /// Esc while fn is still held, then let go.
         case escapeWhileListening
         /// A click while listening drops the recording.
         case clickWhileListening
@@ -321,15 +325,15 @@ struct VoicePanelMarkAcceptanceTests {
             rig.host.type("nihao")
             #expect(rig.host.panel != nil, "no panel for the pinyin")
         case .quickTap:
-            rig.pressRightCommand()
+            rig.pressFn()
             rig.wait(0.05)
-            rig.releaseRightCommand()
+            rig.releaseFn()
             rig.wait(1)
         case .finalText, .finalTextAfterACommand:
             if off == .finalTextAfterACommand { rig.improveDraft() }
             let id = try rig.listen()
             rig.host.send(.voice(.text(Heard.short.words, id: id)))
-            rig.releaseRightCommand()
+            rig.releaseFn()
             start = rig.host.outputs.count
             rig.host.send(.voice(.finished(Heard.short.words, id: id)))
             if off == .finalTextAfterACommand {
@@ -338,16 +342,15 @@ struct VoicePanelMarkAcceptanceTests {
         case .escapeWhileRecognizing:
             let id = try rig.listen()
             rig.host.send(.voice(.text(Heard.short.words, id: id)))
-            rig.releaseRightCommand()
+            rig.releaseFn()
             start = rig.host.outputs.count
             rig.host.press(FakeHost.escape)
         case .escapeWhileListening:
             let id = try rig.listen()
             rig.host.send(.voice(.text(Heard.short.words, id: id)))
-            rig.host.press(KeyEvent(keyCode: VirtualKey.escape, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}",
-                                    modifiers: .command))
+            rig.host.press(FakeHost.escape)  // no modifier: fn is never on a key's
             start = rig.host.outputs.count  // off at the Esc, or at the latest once the key is let go
-            rig.releaseRightCommand()
+            rig.releaseFn()
         case .clickWhileListening:
             let id = try rig.listen()
             rig.host.send(.voice(.text(Heard.short.words, id: id)))
@@ -370,7 +373,7 @@ struct VoicePanelMarkAcceptanceTests {
         let id = try rig.listen()
         rig.host.send(.voice(.text(Heard.short.words, id: id)))
         let listening = try rig.shown()
-        rig.releaseRightCommand()
+        rig.releaseFn()
         let recognizing = try rig.shown()
         #expect(listening.statusIcon?.rawValue == "listening" && recognizing.statusIcon?.rawValue == "recognizing")
         // No Apple symbol's or image's name anywhere in the models shown.
@@ -380,5 +383,28 @@ struct VoicePanelMarkAcceptanceTests {
             let text = Self.dumped(model).lowercased()
             #expect(!apple.contains { text.contains($0) }, "\(apple.filter { text.contains($0) }) in \(model)")
         }
+    }
+}
+
+// MARK: - 8 — Windows' terms still name the right Ctrl
+
+extension VoicePanelMarkAcceptanceTests {
+    /// The composer with Windows' roles (the right Ctrl held dictates) and the panel drawn in Windows' terms: the tap's
+    /// notice and the listening footer name the right Ctrl, as before.
+    @Test(arguments: UI.allCases)
+    func inWindowsTermsTheTextsStillNameTheRightCtrl(_ ui: UI) {
+        let language = ui == .zh ? "zh-Hans" : "en"
+        let composer = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: .enter)
+        (composer.modifierRoles, composer.messages) = (.windows, .make(language: language, terms: .windows))
+        let ctrl = Key.modifier(.control, .right)
+        _ = composer.handleFlagsChanged(key: ctrl, modifiers: [.control, .rightControl], timestamp: 1)
+        let tap = composer.handleFlagsChanged(key: ctrl, modifiers: [], timestamp: 1.1)
+        let notice = ui == .zh ? "按住右 Ctrl 说话" : "Hold right Ctrl to talk"
+        #expect(tap.contains(.notice(notice)), "\(tap)")
+        _ = composer.handleFlagsChanged(key: ctrl, modifiers: [.control, .rightControl], timestamp: 2)
+        _ = composer.voiceHoldElapsed()
+        #expect(composer.voice != .off, "the right Ctrl held didn't dictate")
+        let footer = PanelPresenter(config: .default, language: language, terms: .windows).model(for: composer).footer
+        #expect(footer == (ui == .zh ? "松开右 Ctrl 结束 · Esc 取消" : "Release right Ctrl to stop · Esc cancel"), "\(footer)")
     }
 }
