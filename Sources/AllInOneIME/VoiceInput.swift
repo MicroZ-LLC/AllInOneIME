@@ -3,7 +3,7 @@ import AVFoundation
 import Foundation
 import Speech
 
-/// Voice input: hold fn, speak, release. Speech is recognized on the Mac by
+/// Voice input: hold fn, speak, release (or tap fn ⌃, speak, tap it again). Speech is recognized on the Mac by
 /// Apple's SpeechAnalyzer (macOS 26+); audio never leaves the machine. The language follows the
 /// input mode: Chinese → zh_CN (zh_TW, zh_HK in Taiwan's and Hong Kong's characters), English → en_US.
 enum VoiceInput {

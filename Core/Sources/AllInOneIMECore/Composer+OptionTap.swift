@@ -50,7 +50,8 @@ extension Composer {
     /// starts anew), and a key parked for the selection read after the "@" key is done first, as if nothing were
     /// selected.
     public func secureInputTookKey(_ event: KeyEvent) -> [Effect] {
-        (shiftPressedAt, voiceArmed) = (nil, false)
+        shiftPressedAt = nil
+        voiceKeys.keyPressed()
         optionTapEnded(by: event)
         return selectionRead(nil)
     }

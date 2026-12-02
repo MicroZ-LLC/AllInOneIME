@@ -601,8 +601,10 @@ struct ComposerTests {
     }
 
     @Test(MacTerms()) func tapsAndFnShortcutsNeverStartDictation() {
-        // A tap: released before the hold is confirmed.
+        // A tap: released before the hold is confirmed. It says how to talk where macOS does nothing on fn
+        // (VoiceFnReviewTests has the others).
         let (c, _) = composer()
+        c.fnKeyAction = { .nothing }
         _ = voiceKeyDown(c)
         #expect(voiceKeyUp(c) == [.notice("按住 fn 说话")])
         #expect(c.voiceHoldElapsed().isEmpty && c.voice == .off)
@@ -1084,6 +1086,7 @@ struct ComposerTests {
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 1.1).last == .notice("English"))
         let (d, _) = composer()
         d.messages = .english
+        d.fnKeyAction = { .nothing }
         _ = voiceKeyDown(d, at: 1)
         #expect(voiceKeyUp(d, at: 1.1) == [.notice("Hold fn to talk")])
         let (t, _) = translating()

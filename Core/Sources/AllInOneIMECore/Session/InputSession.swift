@@ -1050,8 +1050,12 @@ public final class InputSession {
         (composer.shiftTapSwitches, composer.shapeCode) = (switchKey == .shift, clipboard.shown ? nil : settings.typedShapeCode)
         suggestionsModifiers(change)  // a long press of Shift turns Translate as You Type on or off
         // The key was held up to the event; the pointer and the keys are asked later, so look back that much further.
-        let (late, pointerUsed, keyPressed, moved) = (change.late, services.pointerUsedWithin, services.keyPressedWithin, services.pointerMovedWithin)
-        (composer.pointerUsedWithin, composer.keyPressedWithin, composer.pointerMovedWithin) = ({ pointerUsed($0 + late) }, { keyPressed($0 + late) }, { moved($0 + late) })
+        let late = change.late, pointerUsed = services.pointerUsedWithin
+        let keyPressed = services.keyPressedWithin, moved = services.pointerMovedWithin
+        composer.pointerUsedWithin = { pointerUsed($0 + late) }
+        composer.keyPressedWithin = { keyPressed($0 + late) }
+        composer.pointerMovedWithin = { moved($0 + late) }
+        composer.fnKeyAction = services.fnKeyAction  // what macOS does on fn: whether a tap of it says how to talk
         keyContext = context
         // fn is the long press's (fn and Shift is none), the Option's tap's (fn and Option is none: the composer's) and the
         // Mac's voice key (the composer's); a tap of Shift with fn held switches as it always did.
@@ -1066,17 +1070,6 @@ public final class InputSession {
         keyContext = nil
         learningSwitched(from: before)
         return composer.tookModifierChange
-    }
-
-    /// Caps Lock pressed on its own: its lock turned on, with no Shift, Control, Option or Command held (fn doesn't count,
-    /// as with Shift's tap). macOS tells an input method only Caps Lock's lock changing (on at one press, off at the next),
-    /// never the key's release; with Caps Lock the switch key the session turns the lock off again after each press, so
-    /// each press turns it on. The lock turning off is never a press (that one, or one with the lock on before Caps Lock
-    /// was chosen). In a field where nothing may leave the device (a password field, secure input) Caps Lock is the
-    /// system's.
-    private func capsLockPressed(_ change: ModifierChange) -> Bool {
-        guard change.key == .capsLock, change.modifiers.contains(.capsLock) else { return false }
-        return change.modifiers.subtracting([.capsLock, .function]).subtracting(.sides).isEmpty && !nothingLeavesDevice()
     }
 
     /// Whether AI may run in the app typed in (`Config.allowsAI`), read once a turn (`turn`): one @ asks on each read of

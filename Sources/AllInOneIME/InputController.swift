@@ -960,7 +960,8 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     private func startVoice(id: Int, language: Language) {
-        // Voice input is off for now (`Features.voiceInput`): the session never asks, and the microphone stays untouched.
+        // With voice input switched off in the build (`Features.voiceInput`) the session never asks: the microphone stays
+        // untouched.
         guard Features.voiceInput, #available(macOS 26.0, *), VoiceInput.isSupported else {
             received(.voice(.failed(UIText.describe(VoiceError.unsupportedSystem), id: id)))
             return

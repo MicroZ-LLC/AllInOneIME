@@ -160,14 +160,21 @@ extension UIText {
     }
 
     /// Voice input's switch (the Mac's Settings → Typing, `Config.voiceInput`): its name, held on fn (`ModifierRoles.mac`),
-    /// and what it says under it: where speech is recognized, and that fn must reach the Mac (many keyboards of other
-    /// makers handle their fn themselves, and macOS never hears it: holding it then does nothing). What macOS itself does
-    /// on fn is said after it where it acts (`FnKeyAction.voiceAdvice`).
+    /// and what it says under it, a line each: fn tapped with ⌃ talks hands-free (`ModifierRoles.voiceToggle`); where
+    /// speech is recognized, and that fn must reach the Mac (many keyboards of other makers handle their fn themselves,
+    /// and macOS never hears it: holding it then does nothing); another app listening for fn too (WeChat's voice input
+    /// does, out of the box) records as well. What macOS itself does on fn is said after it where it acts
+    /// (`FnKeyAction.voiceAdvice`).
     public static var voiceInputLabel: String { tr("按住 fn 说话，松开结束", "Hold fn to talk, release to stop") }
     public static var voiceInputHelp: String {
-        tr("在这台 Mac 上识别，不上传。键盘要有 fn 键，而且 macOS 收得到它（不少其他品牌的键盘，fn 只在键盘里起作用，Mac 收不到）。",
-           "Recognized on this Mac, never uploaded. Needs a keyboard with an fn key that macOS sees (on many other makers' "
-               + "keyboards fn works only inside the keyboard, and the Mac never gets it).")
+        [tr("或者一起按下 fn 和 ⌃ 再松开：不用一直按着就能说，再这样按一次结束。",
+            "Or press fn and ⌃ together and let go to talk without holding a key; do it again to stop."),
+         tr("在这台 Mac 上识别，不上传。键盘要有 fn 键，而且 macOS 收得到它（不少其他品牌的键盘，fn 只在键盘里起作用，Mac 收不到）。",
+            "Recognized on this Mac, never uploaded. Needs a keyboard with an fn key that macOS sees (on many other makers' "
+                + "keyboards fn works only inside the keyboard, and the Mac never gets it)."),
+         tr("别的 App 也可能在听长按 fn（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这个快捷键。",
+            "Other apps may also listen for a long press of fn (WeChat's voice input does by default), and then both "
+                + "record: turn that shortcut off in the other app.")].joined(separator: "\n")
     }
 
     /// The characters Chinese is typed in (Settings → Input → Chinese, `Config.chineseCharacters`): its name, and what it

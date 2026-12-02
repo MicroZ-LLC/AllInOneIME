@@ -4,18 +4,31 @@ section: Added
 
 ## en
 
-- Voice input is back (trial): hold fn on its own for about half a second, speak, let go, and what was heard goes into
-  the draft. Speech is recognized on this Mac and never uploaded. It is off until you turn it on in Settings → Typing
-  ("Hold fn to talk, release to stop", `voiceInputOn` in the config file; a config from an earlier version doesn't turn
-  it on); the first use asks for the microphone. fn with another key or a click never starts it: a key, a click or the
-  pointer moved before it starts, and a key or a click while it records, and nothing is recorded or put in. It needs a
-  keyboard with an fn key that macOS sees; if macOS has its own action for fn (System Settings → Keyboard), the switch's
-  note and Troubleshoot… say to set what pressing fn does to "Do Nothing".
+- Voice input is back (trial), with two ways to talk: hold `fn` on its own for about half a second, speak, and let go;
+  or press `fn` and `⌃` together and let go to talk without holding a key, then do that again to stop. What was heard
+  goes into the field or the draft. Speech is recognized on this Mac and never uploaded. It is off until you turn it on
+  in Settings → Typing ("Hold fn to talk, release to stop", `voiceInputOn` in the config file; a config from an earlier
+  version doesn't turn it on); the first use asks for the microphone. `Esc` cancels; with a command typed, ⏎ (or your
+  action key) stops and runs it once the words are recognized. `fn` with another key or a click never starts it: a key,
+  a click or the pointer moved before it starts, and a key or a click while you hold it, and nothing is recorded or put
+  in; `fn` `⌃` with a third key (`fn` `⌃` `←`) is the system's or the app's. While you talk hands-free, a click or leaving
+  the field drops the recording, and any other key stops it and puts in what was recognized so far before the key does
+  what it does. A quick tap of `fn` says "Hold fn to talk" only where macOS does nothing on `fn`, so a tap that switches
+  the input source or opens Emoji & Symbols says nothing. It needs a keyboard with an `fn` key that macOS sees. If macOS
+  has its own action for `fn` (System Settings → Keyboard), the switch's note and Troubleshoot… say to set what pressing
+  `fn` does to "Do Nothing" (Troubleshoot… opens the Keyboard settings); where `fn` changed the input source, `⌃Space`
+  does that then. If another app also listens for a long press of `fn` (WeChat's voice input does by default), both
+  record: the switch's note says to turn that app's shortcut off.
 
 ## zh-CN
 
-- 语音输入回来了（试用）：单独按住 fn 大约半秒再说话，松开结束，听到的内容进入草稿。语音在这台 Mac 上识别，不上传。默认关闭，
-  在设置 →「打字」里打开（「按住 fn 说话，松开结束」，配置文件里的 `voiceInputOn`；以前版本的配置不会打开它）；第一次使用时会请求
-  麦克风权限。fn 加别的键或点鼠标不会触发它：开始前按了键、点了鼠标或移动了指针，或录音时按了键、点了鼠标，就什么都不录、不上屏。
-  键盘要有 macOS 收得到的 fn 键；如果 macOS 自己也给 fn 安排了操作（系统设置 →「键盘」），开关下面的说明和「排查问题…」会提醒你把
-  按下 fn 键时的操作改成「不执行任何操作」。
+- 语音输入回来了（试用），有两种说法：单独按住 `fn` 大约半秒再说话，松开结束；或者一起按下 `fn` 和 `⌃` 再松开，不用一直按着就能说，
+  再这样按一次结束。听到的内容进入输入框或草稿。语音在这台 Mac 上识别，不上传。默认关闭，在设置 →「打字」里打开（「按住 fn 说话，
+  松开结束」，配置文件里的 `voiceInputOn`；以前版本的配置不会打开它）；第一次使用时会请求麦克风权限。`Esc` 取消；写了命令时按 ⏎
+  （或你设的执行键）会停止录音，识别完就执行。`fn` 加别的键或点鼠标不会触发它：开始前按了键、点了鼠标或移动了指针，或按住时按了键、
+  点了鼠标，就什么都不录、不上屏；`fn` `⌃` 再加第三个键（`fn` `⌃` `←`）归系统或 App。不按键说话时，点鼠标或离开输入框会丢掉这段录音，
+  按别的键会先停止录音、把已经识别出的话上屏，再执行那个键。快速按一下 `fn` 只在 macOS 对 `fn` 不执行任何操作时才提示「按住 fn 说话」，
+  按 `fn` 切换输入法或打开表情与符号时不会提示。键盘要有 macOS 收得到的 `fn` 键；如果 macOS 自己也给 `fn` 安排了操作（系统设置 →
+  「键盘」），开关下面的说明和「排查问题…」会提醒你把按下 `fn` 键时的操作改成「不执行任何操作」（「排查问题…」可以直接打开键盘设置）；
+  原来用 `fn` 切换输入法的，之后改用 `⌃空格`。如果别的 App 也在听长按 `fn`（微信的语音输入默认就是），两边会同时录音：开关下面的说明
+  会提醒你在那个 App 里关掉这个快捷键。

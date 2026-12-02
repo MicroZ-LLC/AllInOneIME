@@ -1076,15 +1076,16 @@ enum SelfTest {
             try? FileManager.default.removeItem(at: englishAudio)
         }
 
-        // A tap is not dictation: released before the hold is confirmed, nothing is recorded.
+        // A tap is not dictation: released before the hold is confirmed, nothing is recorded. It says how to talk only
+        // where macOS does nothing on fn (System Settings → Keyboard, as this Mac has it: `Composer.fnKeyAction`).
         controller.voiceFile = (chineseAudio, speed: 1)
         voiceKey(down: true)
         voiceKey(down: false)
         let tapNotice = controller.panelModel().detail
         _ = pump(timeout: 0.5) { false }  // past the arming delay
         controller.voiceFile = nil
-        check(controller.composer.voice == .off && controller.composer.draft.isEmpty && tapNotice == "按住 fn 说话",
-              "a quick tap of fn records nothing and shows the hint")
+        check(controller.composer.voice == .off && controller.composer.draft.isEmpty && tapNotice == (VoiceInput.fnKeyAction == .nothing ? "按住 fn 说话" : nil),
+              "a quick tap of fn records nothing, and shows the hint where macOS does nothing on fn")
         _ = pump(timeout: 3) { controller.panelModel().detail == nil }  // let the hint expire
 
         // Without a command, what was said goes straight into the text.

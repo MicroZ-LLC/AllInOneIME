@@ -35,29 +35,6 @@ public final class Composer {
         case failed(String)
     }
 
-    /// Dictation (hold fn).
-    public enum Voice: Equatable, Sendable {
-        case off
-        /// Recording; `text` is what has been recognized so far.
-        case listening(id: Int, text: String)
-        /// The key was released; waiting for the final transcript.
-        case finishing(id: Int, text: String)
-
-        public var id: Int? {
-            switch self {
-            case .off: return nil
-            case let .listening(id, _), let .finishing(id, _): return id
-            }
-        }
-
-        public var text: String {
-            switch self {
-            case .off: return ""
-            case let .listening(_, text), let .finishing(_, text): return text
-            }
-        }
-    }
-
     public enum Effect: Equatable, Sendable {
         /// What is being typed (`markedText` / `markedCursor`) changed: the panel's input line shows it again. It is never
         /// marked in the field (`InputSession+Preedit.swift`).
@@ -777,8 +754,8 @@ public final class Composer {
     /// autocomplete and no Translate as You Type; the session offers the Code pack's rows, and where they may show the word
     /// being typed is held in the panel (`codeWord`).
     public private(set) var coding = false
-    /// Holding fn (`ModifierRoles.voiceHold`) records speech. Off, as voice input is for now (`Features.voiceInput`), unless
-    /// made so directly.
+    /// Holding fn (`ModifierRoles.voiceHold`), or tapping it with ⌃, records speech: as the voice setting says where
+    /// speech is recognized (`InputSession`), never while `Features.voiceInput` is off.
     public var voiceEnabled: Bool
     /// The key that runs the @ command at the start of the draft.
     public var actionKey: ActionKey
@@ -855,12 +832,9 @@ public final class Composer {
     var choicesTop = 0
     var requestCounter = 0
     private var voiceCounter = 0
-    /// The voice key (`ModifierRoles.voiceHold`) is down on its own and dictation hasn't started yet.
-    var voiceArmed = false
-    /// Whether the voice key's events tell its left and right keys apart (device bits).
-    var voiceKeySided = false
-    /// When the voice key went down, armed (the modifier change's time).
-    var voicePressedAt: TimeInterval = 0
+    /// The voice key's hold (`voiceArmed`) and its hands-free pair's tap, between changes of the modifiers
+    /// (Composer+VoiceKey.swift, Composer+VoicePair.swift).
+    var voiceKeys = VoiceKeys()
     /// When Shift went down with no other key since (nil once any key is pressed).
     var shiftPressedAt: TimeInterval?
     /// Whether a tap of Shift switches the input language: with Shift the switch key (`Config.switchKey`, the default).
@@ -868,12 +842,15 @@ public final class Composer {
     public var shiftTapSwitches = true
     /// Whether a mouse button, a drag or the scroll wheel was used in the last `seconds`: a Shift-click
     /// or ⌥-click is no tap of the key (the mouse never reaches the input method). Set by the app.
-    /// `pointerMovedWithin`: whether it moved (`SessionServices.pointerMovedWithin`): a voice key let go after that was
-    /// a hand on its way to the mouse, not a tap, so nothing is said of how to talk.
-    public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }, pointerMovedWithin: (TimeInterval) -> Bool = { _ in false }
+    public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    /// Whether the pointer moved in the last `seconds` (`SessionServices.pointerMovedWithin`): a voice key let go after
+    /// that was a hand on its way to the mouse, not a tap, so nothing is said of how to talk. Set by the app.
+    public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     /// Whether a key went down in the last `seconds`, anywhere, also one the input method never saw (⌘C taken by the
     /// app's menu, ⌘Tab and ⌘Space by the system): the voice key held with it is a shortcut's. Set by the app.
     public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    /// What macOS itself does on fn (`SessionServices.fnKeyAction`; nil: can't tell), asked when the voice key is tapped.
+    public var fnKeyAction: () -> FnKeyAction? = { nil }
     /// What each modifier is for: shortcuts', a word at a time, the one held to dictate, the one tapped as the action
     /// key … Set by the shell (the Mac's are `ModifierRoles.mac`).
     public var modifierRoles = ModifierRoles.mac
@@ -1540,7 +1517,7 @@ public final class Composer {
         }
         shiftPressedAt = nil
         optionPressed = nil
-        voiceArmed = false
+        voiceKeys.keyPressed()
     }
 
     /// `keyDown`, the selection read after the "@" key in (or not: the key only edits the draft).
@@ -1569,7 +1546,7 @@ public final class Composer {
         guard back || jamo != nil else { return nil }
         shiftPressedAt = nil
         optionPressed = nil
-        voiceArmed = false
+        voiceKeys.keyPressed()
         var effects: [Effect] = []
         if back {
             _ = hangul.backspace()
@@ -1601,7 +1578,7 @@ public final class Composer {
     func handleOtherKeyDown(_ event: KeyEvent) -> Response {
         shiftPressedAt = nil
         optionTapEnded(by: event)  // ⌥ with a key is a shortcut, not a tap
-        voiceArmed = false  // a key with the voice key down is a shortcut, not dictation
+        voiceKeys.keyPressed()  // a key with the voice key down is a shortcut, not dictation (nor the pair's tap)
         // Code's word being typed, held in the panel (Composer+CodeWord.swift).
         if let response = handleCodeWordKey(event) { return response }
         // A held key goes no further than its first press did: holding ⏎ runs a command, it doesn't then
@@ -1619,15 +1596,16 @@ public final class Composer {
         draftEndsWithVoice = false
         var prefix: [Effect] = []
         switch voice {
-        case let .listening(id, _):
-            // Any key while recording (an Option chord, or typing) cancels the recording.
-            prefix = cancelVoice(id)
-            if event.key == .escape { return .consumed(prefix) }
-        case let .finishing(id, text):
-            // The final transcript hasn't arrived yet: keep what was recognized so far.
-            if event.key == .escape { return .consumed(cancelVoice(id)) }
+        case let .listening(id, text) where listensHandsFree && event.key != .escape,
+             let .finishing(id, text) where event.key != .escape:
+            // The final transcript hasn't arrived yet (hands-free, it would come after the key): keep what was recognized so
+            // far, then the key does what it does (Composer+VoicePair.swift).
             actsAfterVoice = false  // another key after the action key: not sending after all
             prefix = [.cancelVoice(id: id)] + voiceFinished(text, id: id)
+        case let .listening(id, _), let .finishing(id, _):
+            // Esc cancels; any other key while the voice key is held (an Option chord, or typing) cancels the recording.
+            prefix = cancelVoice(id)
+            if event.key == .escape { return .consumed(prefix) }
         case .off:
             break
         }
@@ -1765,7 +1743,7 @@ public final class Composer {
             }
             settled += selectionRead(nil)
             if let effects = actionKeyPressed() {
-                voiceArmed = false  // a tap, no hold
+                voiceKeys.keyPressed()  // a tap, no hold
                 shiftPressedAt = nil
                 return settled + effects
             }
@@ -3660,8 +3638,8 @@ public final class Composer {
 
     // MARK: - Action key
 
-    /// ⌥Space, when that is the action key (an Option tap arrives as modifier changes instead).
-    /// The action key as a key press: Return, or ⌥Space (an Option tap arrives as modifier changes).
+    /// The action key as a key press: Return, ⌥Space or a recorded shortcut (an Option tap arrives as modifier changes),
+    /// and Space where it is the action key while dictation runs hands-free (Composer+VoicePair.swift).
     /// While the voice key is held for dictation, Return arrives with it (with no modifier for fn, Ctrl+Enter on Windows).
     func isActionKey(_ event: KeyEvent) -> Bool {
         let modifiers = event.modifiers.subtracting(.capsLock)
@@ -3675,7 +3653,9 @@ public final class Composer {
             return event.key == .space && modifiers == Modifiers.kind(modifierRoles.actionTap)
         case let .shortcut(key):
             return key.matches(event, roles: modifierRoles)
-        case .optionTap, .space:
+        case .space:
+            return listensHandsFree && event.key == .space && modifiers.isEmpty
+        case .optionTap:
             return false
         }
     }

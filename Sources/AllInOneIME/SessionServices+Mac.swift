@@ -110,6 +110,9 @@ extension SessionServices {
         // fn still down with no mouse button pressed, as a sanity check when the hold timer fires (the composer tracks the
         // key from the events: held on its own).
         services.isVoiceKeyHeld = macVoiceKeyHeld
+        // What macOS itself does on fn (System Settings → Keyboard), read when fn is tapped: the tap says how to talk only
+        // where it does nothing (a tap meant to switch the input source, or to open Emoji & Symbols, says nothing).
+        services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.

@@ -1,12 +1,14 @@
 import AllInOneIMECore
+import AppKit
 import SwiftUI
 
-/// Common → Typing's voice input (`Features.voiceInput`, off for now): its switch, held on fn (`ModifierRoles.mac`), with
-/// what macOS itself does on fn said under it where it acts (`FnKeyAction.voiceAdvice`, while it's on); the speech
+/// Common → Typing's voice input (`Features.voiceInput`): its switch, held on fn or tapped with ⌃ (`ModifierRoles.mac`),
+/// with what macOS itself does on fn said under it where it acts (`FnKeyAction.voiceAdvice`, while it's on); the speech
 /// models; the microphone.
 struct VoiceInputRows: View {
     @ObservedObject var model: SettingsModel
-    /// What macOS itself does on fn, read as the switch shows (the user may have changed it in System Settings since).
+    /// What macOS itself does on fn: read as the switch shows, and again each time a window of ours becomes key (the
+    /// user may have changed it in System Settings meanwhile, as the note says to).
     @State private var fnKeyAction = FnKeyAction.nothing
 
     var body: some View {
@@ -15,6 +17,9 @@ struct VoiceInputRows: View {
             titled(UIText.voiceInputLabel, [UIText.voiceInputHelp, advice].compactMap { $0 }.joined(separator: "\n"))
         }
         .onAppear { fnKeyAction = VoiceInput.fnKeyAction }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            fnKeyAction = VoiceInput.fnKeyAction
+        }
         if VoiceInput.isSupported {
             ForEach([Language.chinese, .english], id: \.self) { language in
                 LabeledContent(tr("\(language.displayName)语音模型", "\(UIText.name(language)) speech model")) {

@@ -26,11 +26,11 @@ public enum Doctor {
              updates, iCloudSync, recentErrors
     }
 
-    /// A System Settings privacy pane.
+    /// A System Settings pane a fix opens: one of Privacy & Security's, or Keyboard (what fn does, voice input's key:
+    /// `FnKeyAction`). Its `url` and its fix's label: Doctor+Voice.swift.
     public enum PrivacyPane: String, Equatable, Sendable {
         case accessibility = "Privacy_Accessibility", microphone = "Privacy_Microphone", automation = "Privacy_Automation"
-
-        public var url: URL { URL(string: "x-apple.systempreferences:com.apple.preference.security?\(rawValue)")! }
+        case keyboard = "Keyboard"
     }
 
     /// What fixes a finding: only local, safe things; none deletes the user's data or touches a key.
@@ -890,16 +890,7 @@ extension Doctor {
             case .enableInputMethod:
                 action(t.tr("重新启用 AllInOneIME 输入法", "Enable the AllInOneIME input method again"), .enableInputMethod)
             case let .openPrivacy(pane):
-                let label: String
-                switch pane {
-                case .accessibility:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 辅助功能", "Open System Settings → Privacy & Security → Accessibility")
-                case .microphone:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 麦克风", "Open System Settings → Privacy & Security → Microphone")
-                case .automation:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 自动化", "Open System Settings → Privacy & Security → Automation")
-                }
-                action(label, .openPrivacy(pane))
+                action(pane.label(t), .openPrivacy(pane))
             case let .downloadPack(language):
                 action(t.tr("下载\(language.displayName)语言包", "Download the \(language.name(in: t.language)) language pack"),
                        .downloadPack(language))
