@@ -11,8 +11,9 @@ extension EnglishWordsEngine {
     /// English (`englishBefore`), for a word rime-ice's English dictionary or the words offered have that the page doesn't
     /// show, that word (the letters as typed for rime-ice's). A word removed (`removedKeys`) never.
     func englishFirst(_ entries: [Entry], _ snap: EngineSnapshot, raw: String) -> [Entry] {
+        // With the caret inside them the page is for the letters before it: no word for all of them goes first.
         guard scheme == .full, snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !raw.isEmpty,
-              raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw) else { return entries }
+              raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside else { return entries }
         let typed = raw.lowercased()
         guard !removedKeys.contains(typed), englishBefore || !Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme) else {
             return entries

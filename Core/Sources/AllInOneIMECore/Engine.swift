@@ -45,6 +45,10 @@ public struct EngineSnapshot: Equatable, Sendable {
     }
 
     public static let empty = EngineSnapshot()
+
+    /// The caret is inside what is composed: moved back from its end, and not to its start (librime's candidates are then
+    /// for the letters before it; at either end, for all of them). An engine with no caret of its own says 0 or the end.
+    public var caretInside: Bool { cursor > 0 && cursor < preedit.count }
 }
 
 /// Level one: a local pinyin engine (librime in the app, a fake in tests). Main thread only.
@@ -76,10 +80,16 @@ public protocol PinyinEngine: AnyObject {
     /// for Xiaohe's Shuangpin: `PinyinScheme.schema`), what is composed dropped. False when it can't (the schema isn't
     /// deployed): it types as before.
     func selectSchema(_ id: String) -> Bool
+    /// Puts the caret in what is composed after its first `letter` letters (`PinyinCaret.letters`), or as near as it goes
+    /// (a click in the panel's pinyin line): the candidates for the text before it, the first highlighted. False when it
+    /// has no caret to move (it stays where it was).
+    func placeCaret(atLetter letter: Int) -> Bool
 }
 
 extension PinyinEngine {
     public var language: Language { .chinese }
+    /// An engine whose caret is always at the end of what it composes (Hindi's spellings) has none to place.
+    public func placeCaret(atLetter letter: Int) -> Bool { false }
     /// An engine that learns nothing has nothing to forget.
     public func deleteCandidate(onPage index: Int) -> Bool { false }
     /// One that can't leaves it to `EnglishWordsEngine`, which leaves them out of what it shows.

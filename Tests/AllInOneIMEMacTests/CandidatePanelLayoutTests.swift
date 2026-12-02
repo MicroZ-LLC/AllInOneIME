@@ -66,6 +66,20 @@ struct CandidatePanelLayoutTests {
     @Test func voiceInputsSoundBarsMoveAsSpecifiedAndSitSharpOnTheStatusLine() throws {
         try LayoutChild.run("bars")
     }
+
+    /// A click on the line of input (the pinyin and its caret, PINYIN-CARET-SPEC.md) gives the boundary between its
+    /// characters nearest it, as drawn: the caret drawn ("▏") isn't one of them; left of the text its start, right of it
+    /// its end; no row picked. A click on a candidate still picks it, no caret.
+    @Test func aClickOnTheLineOfInputPlacesTheCaret() throws {
+        try LayoutChild.run("caret")
+    }
+
+    /// A pinyin line too long for one line wraps onto a second as drawn: a click on either line places the caret at the
+    /// letter boundary under it, the line clicked told by its height (it was measured as one line: a click on the second
+    /// landed on the first).
+    @Test func aClickOnAWrappedLineOfInputPlacesTheCaretOnTheLineClicked() throws {
+        try LayoutChild.run("caretwrap")
+    }
 }
 
 private enum LayoutChild {
@@ -662,6 +676,99 @@ private enum LayoutChild {
     }
 
     extension Layout {
+        /// The pinyin line "d w z d w da", its caret at `caret` (nil: not drawn), over the candidates in a row: clicks a
+        /// point right of each boundary, past either end and on a candidate, and says what each was taken for.
+        static func caret() {
+            for caret in [12, 5, nil] {
+                let panel = CandidatePanel()
+                let view = panel.view
+                var model = inARow(["但我知道伟大", "但我知道", "弹丸之地"])
+                let text = "d w z d w da"
+                model.input = PanelModel.Input(text: text, caret: caret)
+                panel.show(model, anchor: high)
+                var carets: [Int] = [], picked: [Int] = []
+                panel.take(by: panel, .init(select: { picked.append($0) }, delete: nil, scroll: nil, chip: nil, handoff: nil,
+                                            caret: { carets.append($0) }))
+                // The line as drawn (`CandidateView.inputLine`: the caret narrowed to its stroke), from the panel's padding.
+                let left = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetX
+                let y = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY + 8
+                func x(_ k: Int) -> CGFloat {
+                    var drawn = String(text.prefix(k))
+                    if let caret, k > caret { drawn.insert("▏", at: drawn.index(drawn.startIndex, offsetBy: caret)) }
+                    return left + CandidateView.inputLine(drawn).size().width
+                }
+                // The caret drawn is no wider than its stroke and a little room: the letter after it close by.
+                if let caret { expect(x(caret + 1) - x(caret) < CandidateView.inputLine(String(text.dropFirst(caret).prefix(1))).size().width + 4, "a narrow caret") }
+                for k in [0, 1, 3, 5, 6, 11, 12] {
+                    carets = []
+                    view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: x(k) + 1, y: y)))
+                    expect(carets == [k] && picked.isEmpty, "caret \(String(describing: caret)): a click just right of boundary \(k): \(carets) \(picked)")
+                }
+                carets = []
+                view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: view.bounds.maxX - 4, y: y)))
+                view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: 2, y: y)))
+                expect(carets == [12, 0], "past the end: the end; before the start: the start (\(carets))")
+                carets = []
+                if let row = view.rowFrame(1) { view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: row.midX, y: row.midY))) }
+                expect(picked == [1] && carets.isEmpty, "a click on a candidate picks it, no caret: \(picked) \(carets)")
+                panel.hide()
+            }
+        }
+    }
+
+    extension Layout {
+        /// 20 syllables of pinyin, wider than the line's box: it wraps after the last word that fits (with its space).
+        /// Clicks just right of boundaries on the second line and on the first, and right of the first line's end.
+        static func caretWrapped() {
+            let text = "wo jin tian xia wu yao qu chao shi mai yi xie dong xi ran hou hui jia zuo fan"
+            for caret in [text.count, 30] {
+                let panel = CandidatePanel()
+                let view = panel.view
+                var model = inARow(["我今天下午要去超市买一些东西然后回家做饭", "我"])
+                model.input = PanelModel.Input(text: text, caret: caret)
+                panel.show(model, anchor: high)
+                var carets: [Int] = []
+                panel.take(by: panel, .init(select: nil, delete: nil, scroll: nil, chip: nil, handoff: nil, caret: { carets.append($0) }))
+                let drawn = String(text.prefix(caret)) + "▏" + String(text.dropFirst(caret))
+                func width(_ part: String) -> CGFloat { CandidateView.inputLine(part).size().width }
+                // The characters on the first line, its last space too: the most whole words that fit in the box.
+                var first = 0
+                for words in 1...20 {
+                    let line = drawn.split(separator: " ").prefix(words).joined(separator: " ")
+                    guard width(line) <= CandidateView.Metrics.maxTextWidth else { break }
+                    first = line.count + 1
+                }
+                let firstLine = String(drawn.prefix(first)), secondLine = String(drawn.dropFirst(first))
+                expect(first > 0 && !secondLine.isEmpty, "caret \(caret): \"\(drawn)\" wraps (\(first))")
+                let left = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetX
+                let top = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY
+                let height = CandidateView.inputLine("w").size().height
+                // A boundary of the line drawn (its "▏" left out) as one of the text's.
+                func boundary(_ drawnIndex: Int) -> Int { drawnIndex > caret ? drawnIndex - 1 : drawnIndex }
+                for k in [0, 1, 4, 10, 25, secondLine.count - 1] where k < secondLine.count && !secondLine.prefix(k).hasSuffix("▏") {
+                    carets = []
+                    let x = left + width(String(secondLine.prefix(k))) + 1
+                    view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: x, y: top + height * 1.5)))
+                    expect(carets == [boundary(first + k)], "caret \(caret): the second line \"\(secondLine)\" at \(k): \(carets), not \(boundary(first + k))")
+                }
+                for k in [0, 3, 14, 40] where !firstLine.prefix(k).hasSuffix("▏") {
+                    carets = []
+                    view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: left + width(String(firstLine.prefix(k))) + 1, y: top + height / 2)))
+                    expect(carets == [boundary(k)], "caret \(caret): the first line at \(k): \(carets)")
+                }
+                // Right of the first line's end, under the box's edge: where it wraps (after its last letter or its space).
+                carets = []
+                view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: left + CandidateView.Metrics.maxTextWidth - 2, y: top + height / 2)))
+                expect(carets.count == 1 && [boundary(first - 1), boundary(first)].contains(carets[0]), "caret \(caret): right of the first line: \(carets)")
+                carets = []
+                view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: left + CandidateView.Metrics.maxTextWidth - 2, y: top + height * 1.5)))
+                expect(carets == [text.count], "caret \(caret): right of the second line: the end (\(carets))")
+                panel.hide()
+            }
+        }
+    }
+
+    extension Layout {
         /// The key hints off: a footer of only its detail ("1–7 / 9") laid out and drawn, as tall as with its keys.
         static func detail() {
             var paged = column(["one", "two", "three"])
@@ -881,6 +988,8 @@ private enum LayoutChild {
             case "tall": Layout.tall()
             case "accessibility": Layout.accessibility()
             case "bars": Layout.bars()
+            case "caret": Layout.caret()
+            case "caretwrap": Layout.caretWrapped()
             default:
                 print("unknown scenario \(scenario)")
                 exit(2)

@@ -6,7 +6,8 @@ import Testing
 
 /// The candidates' keys with the real librime, as macOS's own panel has them (`Config.candidateLayout`): in a row ← → move
 /// the highlight, on from a page's last candidate to the next page's first and back from its first to the previous page's
-/// last, and ↑↓ turn the page; in a column ↑↓ move so and ← → turn the page; - = turn it in either. Nothing is put in on
+/// last (← on the first page's first moves the caret in the pinyin instead: PinyinCaretRimeAcceptanceTests), and ↑↓ turn
+/// the page; in a column ↑↓ move so and ← → turn the page; - = turn it in either. Nothing is put in on
 /// the way, and the pinyin stays as typed. Full pinyin here (the serialized suite's librime): librime alone, with English
 /// words (`EnglishWordsEngine`), through a session (`FakeHost`) and one @'s line of pills; Shuangpin and Zhuyin, deployed as
 /// the app deploys them, in a process of their own (`CandidateKeysSchemeTests`).
@@ -78,9 +79,18 @@ enum CandidateKeys {
         #expect(at(typing) == [0, size - 1], "\(label) \(layout): back to the previous page's last (\(at(typing)))")
         press(typing, back, size - 1, "the previous")
         #expect(at(typing) == [0, 0], "\(label) \(layout): the first")
-        press(typing, back, 1, "the previous")
-        #expect(at(typing) == [0, 0] && typing.composer.engineState.candidates.map(\.text) == firstPage,
-                "\(label) \(layout): nothing before the first, the pinyin as it was")
+        if horizontal {
+            // In a row, ← on the first candidate moves the caret: a syllable back (to the start of one), the highlight
+            // on the first candidate for what is before it.
+            let caret = typing.composer.engineState.cursor
+            press(typing, back, 1, "← on the first")
+            #expect(at(typing) == [0, 0] && typing.composer.engineState.cursor < caret,
+                    "\(label) \(layout): ← on the first moves the caret back (\(typing.composer.engineState))")
+        } else {
+            press(typing, back, 1, "the previous")
+            #expect(at(typing) == [0, 0] && typing.composer.engineState.candidates.map(\.text) == firstPage,
+                    "\(label) \(layout): nothing before the first, the pinyin as it was")
+        }
         asTyped(typing, "moving")
 
         // The page keys: on and back, nothing before the first page, the highlight on the page's first.
@@ -272,6 +282,12 @@ struct CandidateKeysSchemeTests {
             try #require(RimeService.shared.waitUntilReady(timeout: 180))
             // ni hao; shi.
             try checkScheme(.xiaohe, typed: ["nihc", "ui"], minusOnFirstPage: true)
+            // A click in the pinyin line: ni hao shi jie (PinyinCaretRimeTests).
+            try RimeEngineTests.PinyinCaretRimeTests.checkClicks("xiaohe", typed: "nihcuijp", scheme: .xiaohe, exact: false) {
+                let session = try #require(RimeService.shared.makeSession())
+                #expect(session.selectSchema(PinyinScheme.xiaohe.schema))
+                return session
+            }
         },
         "candidate-keys-zhuyin": { root in
             let pack = try RemovedCandidatesFilterRimeTests.pack(root, code: "rime-lua",
@@ -288,6 +304,12 @@ struct CandidateKeysSchemeTests {
             try #require(RimeService.shared.waitUntilReady(timeout: 180))
             // ㄋㄧˇ ㄏㄠˇ; ㄕˋ.
             try checkScheme(.zhuyin, typed: ["su3cl3", "g4"], minusOnFirstPage: false)
+            // A click in the line: ㄋㄧˇ ㄏㄠˇ ㄕˋ, a letter for each key (PinyinCaretRimeTests).
+            try RimeEngineTests.PinyinCaretRimeTests.checkClicks("zhuyin", typed: "su3cl3g4", scheme: .zhuyin, exact: true) {
+                let session = try #require(RimeService.shared.makeSession())
+                #expect(session.selectSchema(PinyinScheme.zhuyin.schema))
+                return session
+            }
         },
     ]
 }

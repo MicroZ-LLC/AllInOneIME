@@ -183,14 +183,39 @@ extension CandidateView {
     /// Where the first line of `text` has its baseline, from its top, as `draw(with:options:)` lays it out: at its first
     /// glyph after the mark's room (an attachment's place is its bottom, not the baseline).
     private static func firstBaseline(_ text: NSAttributedString) -> CGFloat {
+        laidOut(text) { layout, _ in
+            let glyph = min(1, layout.numberOfGlyphs - 1)
+            guard glyph >= 0 else { return 0 }
+            return layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + layout.location(forGlyphAt: glyph).y
+        }
+    }
+}
+
+// MARK: - A click on the line of input
+
+extension CandidateView {
+    /// `text` laid out as the panel draws it (`draw(with:options:)` in a box `Metrics.maxTextWidth` wide, from the top:
+    /// a longer line wraps), for `body` to read.
+    static func laidOut<T>(_ text: NSAttributedString, _ body: (NSLayoutManager, NSTextContainer) -> T) -> T {
         let storage = NSTextStorage(attributedString: text), layout = NSLayoutManager()
         let container = NSTextContainer(size: NSSize(width: Metrics.maxTextWidth, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         layout.addTextContainer(container)
         storage.addLayoutManager(layout)
-        let glyph = min(1, layout.numberOfGlyphs - 1)
-        guard glyph >= 0 else { return 0 }
-        return layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + layout.location(forGlyphAt: glyph).y
+        return withExtendedLifetime(storage) { body(layout, container) }
+    }
+
+    /// The boundary between `input`'s characters nearest `point` (from the top left of the line's frame): the line laid
+    /// out as drawn (`inputLine`, `laidOut`: on as many lines as it wraps onto), the glyph under the point or nearest it
+    /// on the line clicked, and the side of it the point is on (`PanelModel.Input.boundary(atDrawn:)`).
+    static func boundary(in input: PanelModel.Input, at point: NSPoint) -> Int {
+        laidOut(inputLine(input.line)) { layout, container in
+            guard layout.numberOfGlyphs > 0 else { return 0 }
+            var fraction: CGFloat = 0
+            let glyph = layout.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: &fraction)
+            let characters = layout.characterRange(forGlyphRange: NSRange(location: glyph, length: 1), actualGlyphRange: nil)
+            return input.boundary(atDrawn: fraction < 0.5 ? characters.lowerBound : characters.upperBound)
+        }
     }
 }
 

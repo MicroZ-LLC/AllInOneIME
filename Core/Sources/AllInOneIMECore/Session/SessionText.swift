@@ -213,11 +213,12 @@ public enum SessionText {
 
     /// What is being typed, for the panel's input line (nothing is marked in the field: `InputSession+Preedit.swift`):
     /// the composer's composition (`Composer.markedText`: pinyin with its syllables apart, "improve › ok" for a
-    /// command's draft), with its caret (`Composer.markedCursor`) while it's written, none once it's sent. Nil: nothing.
+    /// command's draft), with its caret (`Composer.markedCursor`) while it's written, none once it's sent, nor while the
+    /// pinyin's candidates are browsed (`Composer.hidesPinyinCaret`). Nil: nothing.
     public static func panelInput(_ composer: Composer) -> PanelModel.Input? {
         let text = composer.markedText
         guard !text.isEmpty else { return nil }
-        guard !composer.isLevelTwo else { return PanelModel.Input(text: text, caret: nil) }
+        guard !composer.isLevelTwo, !composer.hidesPinyinCaret else { return PanelModel.Input(text: text, caret: nil) }
         return PanelModel.Input(text: text, caret: min(max(composer.markedCursor, 0), text.count))
     }
 

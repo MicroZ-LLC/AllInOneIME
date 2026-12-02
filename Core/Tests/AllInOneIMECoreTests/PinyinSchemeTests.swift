@@ -298,6 +298,7 @@ private final class SpelledOutEngine: PinyinEngine {
     func snapshot() -> EngineSnapshot {
         var snap = base.snapshot()
         if snap.isComposing { snap.preedit = picked + ["nihc": "ni hao", "bedr": "be duan"][base.input, default: base.input] }
+        snap.cursor = snap.preedit.count  // librime's caret at the end of what it spells out
         return snap
     }
 

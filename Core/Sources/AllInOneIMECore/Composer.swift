@@ -505,8 +505,9 @@ public final class Composer {
     /// A result picked in level two is typed out character by character (`Config.typeOut`), not inserted at once.
     public var typesResults = false
     /// The engine's candidates are shown in a row (`Config.candidateLayout`, horizontal by default; the controller
-    /// sets it): ← → move along it and ↑↓ turn the page; in a column ↑↓ move and ← → turn the page (`candidateKey`), as in
-    /// macOS's own panel. False here: a composer on its own has the keys of a column.
+    /// sets it): ← → move along it (with the highlight on the first, the caret in the pinyin) and ↑↓ turn the page; in a
+    /// column ↑↓ move and ← → turn the page (`candidateKey`), as in macOS's own panel. False here: a composer on its own
+    /// has the keys of a column.
     public var horizontalCandidates = false
     /// How level one types Chinese (`Config.pinyinScheme`): the scheme whose schema its engine took last (the session sets
     /// it, `PinyinEngine.selectSchema`). Full pinyin here: a composer on its own.
@@ -1687,8 +1688,9 @@ public final class Composer {
            !engineState.isComposing || dropsCommandDraft, voice == .off, palette == nil, !(oneAt != nil && draft == commandTrigger) {
             return .consumed(convertBeforeCursorMove() + moveCursor(event))
         }
-        // ⌘⏎ in a conversation: where it can go on (`ChatHandoff`); ⌘R on @reply's replies: three more (Composer+Reply.swift).
-        if let response = handleHandoffKey(event) ?? handleReplyKey(event) { return response }
+        // ⌘⏎ in a conversation: where it can go on (`ChatHandoff`); ⌘R on @reply's replies: three more (Composer+Reply.swift);
+        // ⌘← ⌘→ on the pinyin: to its start or end (Composer+PinyinCaret.swift).
+        if let response = handleHandoffKey(event) ?? handleReplyKey(event) ?? pinyinLineEdge(event) { return response }
         // A word at a time is no shortcut where its modifier is the shortcuts' too (Ctrl+← on Windows): it moves on below.
         let byWord = leftOrRight && modifiers.subtracting(.shift) == Modifiers.kind(roles.word)
         if modifiers.contains(primary), !byWord {
@@ -2229,7 +2231,7 @@ public final class Composer {
         if composing, !engineState.candidates.isEmpty, modifiers.isEmpty {
             switch candidateKey(event.key, engine, inARow: horizontalCandidates || oneAt != nil) {
             case let .send(key)?: rimeEvent = rimeEvent.replacingKey(key)
-            case .nothing?: return .consumed()
+            case let .done(effects)?: return .consumed(effects)
             case nil: break
             }
         }
@@ -2288,30 +2290,6 @@ public final class Composer {
         if let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
         appendTyped(text, afterVoice: afterVoice)
         return .consumed([.updateMarkedText, .showPanel])
-    }
-
-    private enum CandidateKey {
-        /// The engine gets this key instead.
-        case send(Key)
-        /// Nothing to do (no other page).
-        case nothing
-    }
-
-    /// An arrow key on the engine's candidates, as macOS's own panel has them. In a row (`inARow`): ← → are the previous
-    /// and next candidate (the engine's ↑↓, which go on from a page's last to the next page's first and back from its
-    /// first to the previous page's last), ↑↓ the previous and next page (its Page Up and Down). In a column ↑↓ are the
-    /// engine's own (the same, down the column) and ← → turn the page; the cursor in the pinyin moves with ⌥← ⌥→ (a
-    /// syllable at a time) in either. Hindi's spellings are one page: its page keys do nothing. Nil for the other keys
-    /// (- = turn the page in either).
-    private func candidateKey(_ key: Key, _ engine: PinyinEngine, inARow: Bool) -> CandidateKey? {
-        let page: (Key) -> CandidateKey = { engine.language == .hindi ? .nothing : .send($0) }
-        switch key {
-        case .arrow(.left): return inARow ? .send(.arrow(.up)) : page(.pageUp)
-        case .arrow(.right): return inARow ? .send(.arrow(.down)) : page(.pageDown)
-        case .arrow(.up): return inARow ? page(.pageUp) : nil
-        case .arrow(.down): return inARow ? page(.pageDown) : nil
-        default: return nil
-        }
     }
 
     // MARK: - Paste
@@ -2703,7 +2681,7 @@ public final class Composer {
     }
 
     /// Collects the engine's commit and new state after it processed something.
-    private func afterEngineChange(_ engine: PinyinEngine, effects: [Effect]) -> [Effect] {
+    func afterEngineChange(_ engine: PinyinEngine, effects: [Effect]) -> [Effect] {
         var effects = effects
         if let committed = engine.takeCommit(), !committed.isEmpty {
             effects += accept(committed)

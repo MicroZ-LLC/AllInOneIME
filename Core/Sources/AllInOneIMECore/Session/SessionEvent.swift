@@ -36,6 +36,10 @@ public enum SessionEvent: Sendable {
     /// One of where a conversation can go on (`PanelModel.handoff`) clicked, by its place (one-based): it goes on there as
     /// its ⌥digit does (`Composer.handOff(digit:)`).
     case handoff(Int)
+    /// The panel's line of input clicked, at the boundary between its text's characters nearest the click (an index into
+    /// `PanelModel.Input.text`, 0 … its count): the caret in the pinyin goes to the letter boundary nearest it
+    /// (`Composer.placeCaret(atIndex:)`). Nothing where the line has no caret to place.
+    case placeCaret(Int)
     /// The clipboard as `SessionOutput.readClipboard` asked for it, for the draft's request `id` (below 0: clipboard
     /// history's, whose image row needs only that there is one).
     case clipboard(ClipboardContent, id: Int)

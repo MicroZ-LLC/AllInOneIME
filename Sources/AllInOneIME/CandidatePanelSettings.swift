@@ -49,8 +49,8 @@ struct CandidatePanelRows: View {
     /// What the candidate layout's row says for `layout`, as the core's settings document says it too.
     static func layoutNote(_ layout: CandidateArrangement) -> String {
         layout == .horizontal
-            ? tr("选词（拼音、印地语）的候选并排，像系统自带的输入法：← → 选词，↑↓ 或 - = 翻页。",
-                 "Word candidates (pinyin, Hindi) side by side, like the system's own input methods: ← → choose, ↑↓ or - = turn the page.")
+            ? tr("选词（拼音、印地语）的候选并排，像系统自带的输入法：← → 选词（打拼音时先在拼音里按音节移动光标，光标到末尾后 → 选下一个），↑↓ 或 - = 翻页。",
+                 "Word candidates (pinyin, Hindi) side by side, like the system's own input methods: ← → choose (in pinyin they first move the caret a syllable at a time; with it at the end, → chooses the next), ↑↓ or - = turn the page.")
             : tr("选词（拼音、印地语）的候选一个一个往下排：↑↓ 选词，← → 或 - = 翻页。",
                  "Word candidates (pinyin, Hindi) one under the other: ↑↓ choose, ← → or - = turn the page.")
     }

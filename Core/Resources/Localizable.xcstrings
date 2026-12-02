@@ -64113,8 +64113,56 @@
         }
       }
     },
+    "Word candidates (pinyin, Hindi) side by side, like the system's own input methods: ← → choose (in pinyin they first move the caret a syllable at a time; with it at the end, → chooses the next), ↑↓ or - = turn the page." : {
+      "comment" : "选词（拼音、印地语）的候选并排，像系统自带的输入法：← → 选词（打拼音时先在拼音里按音节移动光标，光标到末尾后 → 选下一个），↑↓ 或 - = 翻页。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wortkandidaten (Pinyin, Hindi) nebeneinander, wie bei den Eingabemethoden des Systems: ← → auswählen (beim Pinyin bewegen sie zuerst die Einfügemarke silbenweise; steht sie am Ende, wählt → den nächsten), ↑↓ oder - = blättern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos de palabras (pinyin, hindi) uno al lado de otro, como en los métodos de entrada del sistema: ← → elegir (en pinyin primero mueven el cursor de sílaba en sílaba; con él al final, → elige el siguiente), ↑↓ o - = pasar página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidats de mots (pinyin, hindi) côte à côte, comme les méthodes de saisie du système : ← → pour choisir (en pinyin, ils déplacent d'abord le curseur syllabe par syllabe ; le curseur à la fin, → choisit le suivant), ↑↓ ou - = pour changer de page."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語の候補（ピンイン、ヒンディー語）を、システム標準の入力メソッドと同じく横に並べます：← →で選択（ピンインではまずカーソルを音節ごとに移動し、カーソルが末尾にあるときは→で次の候補へ）、↑↓または- =でページ送り。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단어 후보(병음, 힌디어)를 시스템 입력기처럼 나란히 배열: ← → 이동(병음에서는 먼저 커서를 음절 단위로 옮기고, 커서가 끝에 있으면 →로 다음 후보 선택), ↑↓ 또는 - = 페이지 넘기기."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos de palavras (pinyin, hindi) lado a lado, como nos métodos de entrada do sistema: ← → selecionam (no pinyin, primeiro movem o cursor sílaba por sílaba; com ele no fim, → seleciona o próximo), ↑↓ ou - = mudam de página."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選字（拼音、印地語）的候選字並排，和系統內建的輸入法一樣：← → 選字（打拼音時先在拼音裡按音節移動游標，游標到末尾後 → 選下一個），↑↓ 或 - = 翻頁。"
+          }
+        }
+      }
+    },
     "Word candidates (pinyin, Hindi) side by side, like the system's own input methods: ← → choose, ↑↓ or - = turn the page." : {
       "comment" : "选词（拼音、印地语）的候选并排，像系统自带的输入法：← → 选词，↑↓ 或 - = 翻页。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
