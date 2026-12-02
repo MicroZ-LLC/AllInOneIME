@@ -309,6 +309,38 @@ extension PanelModel {
     }
 }
 
+// MARK: - A click on the line of input
+
+extension PanelModel.Input {
+    /// The boundary between `text`'s characters nearest `x` along the line as a shell draws it (`PanelModel.inputLine`, on
+    /// one line: the prompt, the text, "▏" at the caret), `width` measuring a start of that line: left of the text its
+    /// start (0), right of it its end (`text.count`), on the caret drawn its place. Where a click on the line places the
+    /// caret (`SessionEvent.placeCaret`).
+    public func boundary(nearest x: Double, width: (String) -> Double) -> Int {
+        let characters = Array(text)
+        // Where boundary `k` is drawn: the line up to it, the caret drawn in it before `k` (and at `k`: `mark`).
+        func edge(_ k: Int, mark: Bool) -> Double {
+            var drawn = prompt + String(characters[..<k])
+            if let caret, k > caret || k == caret && mark {
+                drawn.insert("▏", at: drawn.index(drawn.startIndex, offsetBy: prompt.count + caret))
+            }
+            return width(drawn)
+        }
+        // How far `x` is from boundary `k`: from either side of the caret drawn there, none on it.
+        func distance(_ k: Int) -> Double {
+            let (left, right) = (edge(k, mark: false), edge(k, mark: true))
+            return x < left ? left - x : max(x - right, 0)
+        }
+        var low = 0, high = characters.count
+        while low < high {  // the first boundary whose right side is at or right of x
+            let middle = (low + high) / 2
+            if edge(middle, mark: true) < x { low = middle + 1 } else { high = middle }
+        }
+        guard low > 0 else { return 0 }
+        return distance(low - 1) < distance(low) ? low - 1 : low
+    }
+}
+
 // MARK: - Keys on the panel
 
 extension PanelModel {

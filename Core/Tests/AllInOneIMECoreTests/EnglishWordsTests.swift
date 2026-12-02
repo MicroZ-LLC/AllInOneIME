@@ -74,7 +74,8 @@ final class PagedEngine: PinyinEngine {
         if preeditFollowsHighlight, highlighted + 2 < input.count {
             preedit.insert(" ", at: preedit.index(preedit.startIndex, offsetBy: highlighted + 2))
         }
-        return EngineSnapshot(isComposing: true, preedit: confirmed + preedit, cursor: input.count,
+        // The caret at the end, as librime has it: the preedit's (what is picked and the spaces count).
+        return EngineSnapshot(isComposing: true, preedit: confirmed + preedit, cursor: (confirmed + preedit).count,
                               candidates: onPage.enumerated().map { EngineCandidate(label: String($0.offset + 1), text: $0.element) },
                               highlighted: highlighted, pageNumber: page, isLastPage: (page + 1) * Self.pageSize >= all.count,
                               isAsciiMode: ascii)

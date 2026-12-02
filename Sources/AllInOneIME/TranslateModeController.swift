@@ -250,7 +250,7 @@ extension AllInOneIMEInputController {
             delete: nil,  // its languages are no candidates
             scroll: { [weak self] steps in self?.received(.scroll(steps)) },  // this field's: no pointer use in it
             chip: { [weak self] part in self?.translateChipClicked(part) },
-            handoff: nil))  // no conversation
+            handoff: nil, caret: nil))  // no conversation, no line of input
         show(model, anchoredIn: client, keepingUnchanged: true)  // nothing changed, nothing moved: as it is
         return true
     }

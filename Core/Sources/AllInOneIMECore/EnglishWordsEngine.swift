@@ -130,8 +130,9 @@ public final class EnglishWordsEngine: PinyinEngine {
             : snap.candidates.indices.filter { !removed.contains(snap.candidates[$0].text) }.map(Entry.base)
         guard snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !index.isEmpty, scheme.isPinyin else { return rime }
         guard !raw.isEmpty, raw.allSatisfy({ $0.isASCII && $0.isLetter }),
-              // Nothing of it picked yet ("你好ma": the page is for the rest), and librime's numbering, which the page's follows.
-              nothingPicked(snap, raw: raw),
+              // Nothing of it picked yet ("你好ma": the page is for the rest), the caret not inside it (moved back: the
+              // page is for the letters before it), and librime's numbering, which the page's follows.
+              nothingPicked(snap, raw: raw), !snap.caretInside,
               snap.candidates.enumerated().allSatisfy({ $0.element.label == String(($0.offset + 1) % 10) }),
               snap.candidates.count + Self.maxPerPage <= 10 else { return rime }
         let typed = raw.lowercased()
@@ -197,12 +198,13 @@ public final class EnglishWordsEngine: PinyinEngine {
         return (snap, entries)
     }
 
-    /// What `laidOutFor` tells a page by: the input, librime's page and its preedit without its spaces. In a Shuangpin
-    /// scheme, only what is picked of the preedit: the syllables it spells out follow librime's highlight.
+    /// What `laidOutFor` tells a page by: the input, librime's page and its preedit without its spaces, and whether the
+    /// caret is inside it (words go on the page only when it isn't). In a Shuangpin scheme, only what is picked of the
+    /// preedit: the syllables it spells out follow librime's highlight.
     private func laidOutKey(_ snap: EngineSnapshot, raw: String) -> String {
         let preedit = scheme.isShuangpin ? String(snap.preedit.unicodeScalars.filter { $0.properties.isIdeographic })
             : snap.preedit.filter { $0 != " " }
-        return "\(raw)\u{0}\(snap.pageNumber)\u{0}\(preedit)"
+        return "\(raw)\u{0}\(snap.pageNumber)\u{0}\(preedit)\u{0}\(snap.caretInside)"
     }
 
     private static func isWord(_ entry: Entry) -> Bool {
@@ -392,7 +394,7 @@ public final class EnglishWordsEngine: PinyinEngine {
 
     /// `change` made to librime; with candidates removed, a page it leaves with nothing shown skipped (`skipEmptyPages`;
     /// `arrow`: librime's ↑ or ↓, from a page's first or last candidate onto the page before or after).
-    private func changing(arrow: Bool = false, _ change: () -> Bool) -> Bool {
+    func changing(arrow: Bool = false, _ change: () -> Bool) -> Bool {
         guard !removed.isEmpty else { return change() }
         let page = base.snapshot().pageNumber
         let done = change()

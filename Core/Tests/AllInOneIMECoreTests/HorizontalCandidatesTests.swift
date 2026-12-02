@@ -4,7 +4,8 @@ import Testing
 @testable import AllInOneIMECore
 
 /// Candidates in a row (`Config.candidateLayout`): ← → move the highlight and ↑↓ turn the page, the engine given
-/// the keys of a column for that; in a column ↑↓ move and ← → turn the page. One @'s candidates and a follow-up's, a line of
+/// the keys of a column for that, but with the highlight on the first candidate ← → move the caret in the pinyin
+/// (PinyinCaretKeysTests); in a column ↑↓ move and ← → turn the page. One @'s candidates and a follow-up's, a line of
 /// pills, are a row in either layout. (With the real librime: CandidateKeysRimeTests.)
 @Suite(MacTerms())
 struct HorizontalCandidatesTests {
@@ -21,12 +22,17 @@ struct HorizontalCandidatesTests {
     }
 
     @Test func arrowsInARow() {
+        // The caret at the end (FakeEngine's always is): → is the next candidate, as ↓ in a column; ← while browsing the
+        // previous one (FakeEngine's ↑ moves none: still browsing).
         let (c, e) = pinyin(horizontal: true)
         for key in [right, left, downKey, upKey] { #expect(c.handleKeyDown(key).handled) }
         #expect(e.keys.map(\.keycode) == [RimeKey.down, RimeKey.up, RimeKey.pageDown, RimeKey.pageUp])
-        // → is the next candidate, as ↓ in a column.
         _ = c.handleKeyDown(right)
         #expect(c.engineState.highlighted == 1 && c.engineState.isComposing && c.draft.isEmpty)
+        // On the first candidate, ← is the caret's: librime's ⌥← (a syllable back), not its ↑.
+        let (first, engine) = pinyin(horizontal: true)
+        #expect(first.handleKeyDown(left).handled)
+        #expect(engine.keys.map(\.keycode) == [RimeKey.left] && engine.keys.map(\.mask) == [RimeKey.altMask])
     }
 
     @Test func arrowsInAColumn() {

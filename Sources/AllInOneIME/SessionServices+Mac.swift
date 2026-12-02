@@ -226,3 +226,10 @@ extension SessionServices {
         NSEvent.modifierFlags.contains(.command) && NSEvent.pressedMouseButtons == 0
     }
 }
+
+extension CandidateView {
+    /// The icons of `paths` came in for rows drawn with the symbol: every panel showing one draws it again.
+    static func itemIconsCameIn(_ paths: Set<String>) {
+        NotificationCenter.default.post(name: itemIconsLoaded, object: nil, userInfo: ["paths": paths])
+    }
+}

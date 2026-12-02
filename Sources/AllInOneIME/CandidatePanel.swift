@@ -209,12 +209,6 @@ final class CandidatePanel: NSPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
-    /// Our other windows on screen where the panel is: none while it shows rows (spec 0: one thing at the caret at a
-    /// time; a notice is the panel's own, on its footer then), which the self-test checks.
-    var overlapping: [NSWindow] {
-        NSApp.windows.filter { $0 !== self && $0.isVisible && $0.frame.intersects(frame) }
-    }
-
     /// Whether `show(model, anchor:)` would change nothing: up already, with this model, where `anchor` puts it.
     func shows(_ model: PanelModel, anchor: NSRect) -> Bool {
         guard isShowing, view.model == model else { return false }
@@ -828,11 +822,6 @@ final class CandidateView: NSView {
     static let itemIconsLoaded = Notification.Name("AllInOneIMEItemIconsLoaded")
     private var itemIconsLoaded: NSObjectProtocol?
 
-    /// The icons of `paths` came in for rows drawn with the symbol: every panel showing one draws it again.
-    static func itemIconsCameIn(_ paths: Set<String>) {
-        NotificationCenter.default.post(name: itemIconsLoaded, object: nil, userInfo: ["paths": paths])
-    }
-
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         relayout()
@@ -1251,9 +1240,7 @@ final class CandidateView: NSView {
                 NSAttributedString(string: chip.target, attributes: attributes))
     }
 
-    private func inputString() -> NSAttributedString? {
-        model.inputLine.map { NSAttributedString(string: $0, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.labelColor]) }
-    }
+    private func inputString() -> NSAttributedString? { model.inputLine.map(Self.inputLine) }
 
     /// The title of where a conversation can go on, as small as the header's lines.
     private func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
@@ -1778,7 +1765,8 @@ final class CandidateView: NSView {
     override func mouseExited(with event: NSEvent) { (hovered, hoveredChip, hoveredHandoff) = (nil, nil, nil) }
 
     /// A click picks the row as its digit would (`Composer.choose`), a part of the chip, or where a conversation goes on as
-    /// its ⌥digit would (`pointer`); the text field keeps the focus, the panel being non-activating and never key.
+    /// its ⌥digit would, or places the caret where the line of input was clicked (`pointer`); the text field keeps the
+    /// focus, the panel being non-activating and never key, and the app never gets the click.
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         if let part = chipPart(at: point) {
@@ -1788,6 +1776,9 @@ final class CandidateView: NSView {
         } else if let index = row(at: point, clicked: true) {
             // A Control-click is a right-click.
             if event.modifierFlags.contains(.control) { pointer.rightClicked(index) } else { pointer.clicked(index) }
+        } else if let input = model.input, let frame = inputFrame, abs(point.y - frame.midY) <= frame.height / 2 + Metrics.rowInsetY {
+            // The line of input (its band, the room above and below it too): the boundary nearest the click, as drawn.
+            pointer.caretClicked(input.boundary(nearest: Double(point.x - frame.minX)) { Double(Self.inputLine($0).size().width) })
         }
     }
 
@@ -1801,6 +1792,16 @@ final class CandidateView: NSView {
 extension CandidateView {
     /// The panel hid: what it showed isn't said any more.
     func panelHidden() { accessibility.cancel() }
+
+    /// The line of input as drawn (`inputString`) and measured for a click on it (`mouseDown`): its caret ("▏") in the
+    /// accent color, as the Mac draws a text's insertion point, light or dark, and as narrow as its stroke, 3 points with a
+    /// little room after it (the glyph's box is a block's: the letters after a caret inside the pinyin would stand apart).
+    static func inputLine(_ text: String) -> NSAttributedString {
+        let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.labelColor])
+        let caret = (text as NSString).range(of: "▏")
+        if caret.location != NSNotFound { line.addAttributes([.foregroundColor: NSColor.controlAccentColor, .kern: 3 - width("▏", Fonts.candidate)], range: caret) }
+        return line
+    }
 
     // A list for VoiceOver, a child for each row it shows (those scrolled out of view aside), its status and its footer.
     override func isAccessibilityElement() -> Bool { true }

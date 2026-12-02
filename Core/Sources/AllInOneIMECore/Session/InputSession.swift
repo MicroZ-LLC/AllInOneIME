@@ -272,8 +272,8 @@ public final class InputSession {
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 perform(composer.deleteClicked(choice))
                 lastTyped.forget()
-            case let .handoff(digit):
-                perform(composer.handOff(digit: digit))
+            case let .handoff(digit): perform(composer.handOff(digit: digit))
+            case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
             case let .scroll(steps):
                 panelWheelAt = services.uptime()
                 // The wheel short of a row (a trackpad's small steps, its momentum): nothing moves.

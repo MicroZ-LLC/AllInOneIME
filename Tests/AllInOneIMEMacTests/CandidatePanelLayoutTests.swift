@@ -66,6 +66,13 @@ struct CandidatePanelLayoutTests {
     @Test func voiceInputsSoundBarsMoveAsSpecifiedAndSitSharpOnTheStatusLine() throws {
         try LayoutChild.run("bars")
     }
+
+    /// A click on the line of input (the pinyin and its caret, PINYIN-CARET-SPEC.md) gives the boundary between its
+    /// characters nearest it, as drawn: the caret drawn ("▏") isn't one of them; left of the text its start, right of it
+    /// its end; no row picked. A click on a candidate still picks it, no caret.
+    @Test func aClickOnTheLineOfInputPlacesTheCaret() throws {
+        try LayoutChild.run("caret")
+    }
 }
 
 private enum LayoutChild {
@@ -662,6 +669,47 @@ private enum LayoutChild {
     }
 
     extension Layout {
+        /// The pinyin line "d w z d w da", its caret at `caret` (nil: not drawn), over the candidates in a row: clicks a
+        /// point right of each boundary, past either end and on a candidate, and says what each was taken for.
+        static func caret() {
+            for caret in [12, 5, nil] {
+                let panel = CandidatePanel()
+                let view = panel.view
+                var model = inARow(["但我知道伟大", "但我知道", "弹丸之地"])
+                let text = "d w z d w da"
+                model.input = PanelModel.Input(text: text, caret: caret)
+                panel.show(model, anchor: high)
+                var carets: [Int] = [], picked: [Int] = []
+                panel.take(by: panel, .init(select: { picked.append($0) }, delete: nil, scroll: nil, chip: nil, handoff: nil,
+                                            caret: { carets.append($0) }))
+                // The line as drawn (`CandidateView.inputLine`: the caret narrowed to its stroke), from the panel's padding.
+                let left = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetX
+                let y = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY + 8
+                func x(_ k: Int) -> CGFloat {
+                    var drawn = String(text.prefix(k))
+                    if let caret, k > caret { drawn.insert("▏", at: drawn.index(drawn.startIndex, offsetBy: caret)) }
+                    return left + CandidateView.inputLine(drawn).size().width
+                }
+                // The caret drawn is no wider than its stroke and a little room: the letter after it close by.
+                if let caret { expect(x(caret + 1) - x(caret) < CandidateView.inputLine(String(text.dropFirst(caret).prefix(1))).size().width + 4, "a narrow caret") }
+                for k in [0, 1, 3, 5, 6, 11, 12] {
+                    carets = []
+                    view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: x(k) + 1, y: y)))
+                    expect(carets == [k] && picked.isEmpty, "caret \(String(describing: caret)): a click just right of boundary \(k): \(carets) \(picked)")
+                }
+                carets = []
+                view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: view.bounds.maxX - 4, y: y)))
+                view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: 2, y: y)))
+                expect(carets == [12, 0], "past the end: the end; before the start: the start (\(carets))")
+                carets = []
+                if let row = view.rowFrame(1) { view.mouseDown(with: event(.leftMouseDown, panel, at: NSPoint(x: row.midX, y: row.midY))) }
+                expect(picked == [1] && carets.isEmpty, "a click on a candidate picks it, no caret: \(picked) \(carets)")
+                panel.hide()
+            }
+        }
+    }
+
+    extension Layout {
         /// The key hints off: a footer of only its detail ("1–7 / 9") laid out and drawn, as tall as with its keys.
         static func detail() {
             var paged = column(["one", "two", "three"])
@@ -881,6 +929,7 @@ private enum LayoutChild {
             case "tall": Layout.tall()
             case "accessibility": Layout.accessibility()
             case "bars": Layout.bars()
+            case "caret": Layout.caret()
             default:
                 print("unknown scenario \(scenario)")
                 exit(2)
