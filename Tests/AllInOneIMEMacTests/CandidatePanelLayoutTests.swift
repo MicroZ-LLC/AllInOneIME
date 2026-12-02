@@ -822,7 +822,7 @@ private enum LayoutChild {
 
             let panel = CandidatePanel()
             var listening = PanelModel(status: .hint("Listening…"), statusIcon: .listening, input: .init(text: "hello", caret: 5),
-                                       footer: "Release right ⌘ to stop · Esc cancel")
+                                       footer: "Release fn to stop · Esc cancel")
             panel.show(listening, anchor: high)
             let bars = panel.view.subviews.compactMap { $0 as? VoiceBarsView }.first
             guard let bars else { return expect(false, "the bars are on the panel") }

@@ -101,14 +101,18 @@ extension SessionServices {
         }
         services.pointerUsedWithin = { used(buttons + [.scrollWheel], $0) }
         services.buttonUsedWithin = { used(buttons, $0) }
-        // Any key down, also one the input method is never handed (⌘C taken by the app's menu, ⌘Tab and ⌘Space by the
-        // system): the right ⌘ held with it is that shortcut's, no dictation. The system's own count, no permission.
+        // Any key down, also one the input method is never handed (a key taken by the app's menu, fn-F, fn-A and the other
+        // fn shortcuts by the system): fn held with it is that shortcut's, no dictation. The system's own count, no
+        // permission.
         services.keyPressedWithin = { used([.keyDown], $0) }
-        // The pointer moved: the right ⌘ held while aiming a ⌘-click is no hold to talk. The system's own count too.
+        // The pointer moved: fn held while aiming a click is no hold to talk. The system's own count too.
         services.pointerMovedWithin = { used([.mouseMoved], $0) }
-        // A ⌘ key still down with no mouse button pressed, as a sanity check when the hold timer fires (the composer
-        // tracks which key from the events: the right one, held on its own).
+        // fn still down with no mouse button pressed, as a sanity check when the hold timer fires (the composer tracks the
+        // key from the events: held on its own).
         services.isVoiceKeyHeld = macVoiceKeyHeld
+        // What macOS itself does on fn (System Settings → Keyboard), read when fn is tapped: the tap says how to talk only
+        // where it does nothing (a tap meant to switch the input source, or to open Emoji & Symbols, says nothing).
+        services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.
@@ -221,8 +225,8 @@ extension SessionServices {
         }
     }
 
-    /// A ⌘ key still down and no mouse button pressed: the Mac's `isVoiceKeyHeld`.
+    /// fn (the Mac's voice key, `ModifierRoles.mac`) still down and no mouse button pressed: the Mac's `isVoiceKeyHeld`.
     static func macVoiceKeyHeld() -> Bool {
-        NSEvent.modifierFlags.contains(.command) && NSEvent.pressedMouseButtons == 0
+        NSEvent.modifierFlags.contains(.function) && NSEvent.pressedMouseButtons == 0
     }
 }

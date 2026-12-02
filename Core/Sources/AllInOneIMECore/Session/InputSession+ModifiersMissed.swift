@@ -16,4 +16,15 @@ extension InputSession {
         if composer.voice != .off { perform(composer.passwordFieldTakesOver()) }
         modifiersMissed(shiftDown: change.modifiers.contains(.shift))
     }
+
+    /// Caps Lock pressed on its own: its lock turned on, with no Shift, Control, Option or Command held (fn doesn't count,
+    /// as with Shift's tap). macOS tells an input method only Caps Lock's lock changing (on at one press, off at the next),
+    /// never the key's release; with Caps Lock the switch key the session turns the lock off again after each press, so
+    /// each press turns it on. The lock turning off is never a press (that one, or one with the lock on before Caps Lock
+    /// was chosen). In a field where nothing may leave the device (a password field, secure input) Caps Lock is the
+    /// system's.
+    func capsLockPressed(_ change: ModifierChange) -> Bool {
+        guard change.key == .capsLock, change.modifiers.contains(.capsLock) else { return false }
+        return change.modifiers.subtracting([.capsLock, .function]).subtracting(.sides).isEmpty && !nothingLeavesDevice()
+    }
 }

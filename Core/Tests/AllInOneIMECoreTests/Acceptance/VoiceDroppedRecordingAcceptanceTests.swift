@@ -4,24 +4,24 @@ import Testing
 import AllInOneIMETestSupport
 
 // Independent acceptance tests for what a click or the focus leaving does to voice input (0.7.7; the owner's decisions
-// of 2026-12-01), written from the decisions' text only:
+// of 2026-12-01, the voice key fn since), written from the specification's text only:
 //
-// While the user still holds the right Command and talks (dictation is listening), a mouse click, or the focus leaving
-// the field (Command-Tab, say), drops the recording: nothing of what was heard goes into the field, then or later, when
-// the key is let go or a transcript arrives. After the key was let go normally, a click before the transcript arrives
-// does not lose the transcript.
+// While the user still holds fn and talks (dictation is listening), a mouse click, or the focus leaving the field
+// (Command-Tab, say), drops the recording: nothing of what was heard goes into the field, then or later, when the key
+// is let go or a transcript arrives (a late transcript of a dropped recording puts nothing in). After the key was let
+// go normally, a click before the transcript arrives does not lose the transcript.
 //
 // These send the session what the Mac shell sends it: a click as `SessionEvent.pointerDown`, the focus leaving as
 // `SessionEvent.blur`. The shell's own answer to "was a button clicked" (`SessionServices.pointerUsedWithin`) says no
-// throughout, so that the events alone decide (VoiceRightCommandAcceptanceTests has that answer's side). The rig is
-// that file's.
+// throughout, so that the events alone decide (VoiceFnAcceptanceTests has that answer's side). The rig is
+// VoiceRig.swift's (fn told as the modifier change of `.function`).
 //
 // Not reachable here (the shell's): that the Mac tells the input method of a click in another app's window, and that
 // the recognizer throws its recording away when asked to.
 
 @Suite("Voice input: a click or the focus leaving drops the recording")
 struct VoiceDroppedRecordingAcceptanceTests {
-    /// What takes the user away while the right Command is still held.
+    /// What takes the user away while fn is still held.
     enum Away: String, CaseIterable, Sendable {
         case click, focusLeaves
 
@@ -37,11 +37,9 @@ struct VoiceDroppedRecordingAcceptanceTests {
     /// Every way a click or a leave can be followed.
     static let cases: [(Away, Later)] = Away.allCases.flatMap { away in Later.allCases.map { (away, $0) } }
 
-    /// The right Command held until dictation listens and has heard "hello world": the dictation's id.
+    /// fn held until dictation listens and has heard "hello world": the dictation's id.
     private func listening(_ rig: VoiceRig) throws -> Int {
-        rig.press(.right, .command)
-        rig.wait(1)
-        let id = try #require(rig.dictation, "no dictation started")
+        let id = try rig.listen()
         rig.host.send(.voice(.text("hello world", id: id)))
         #expect(rig.host.composer.voice != .off, "listening")
         return id
@@ -53,7 +51,7 @@ struct VoiceDroppedRecordingAcceptanceTests {
     }
 
     @Test(arguments: cases)
-    func whileTheKeyIsHeldAClickOrTheFocusLeavingDropsTheRecording(_ away: Away, _ later: Later) throws {
+    func whileFnIsHeldAClickOrTheFocusLeavingDropsTheRecording(_ away: Away, _ later: Later) throws {
         let rig = VoiceRig()
         let id = try listening(rig)
         rig.wait(0.5)
@@ -65,14 +63,14 @@ struct VoiceDroppedRecordingAcceptanceTests {
         rig.wait(0.5)
         switch later {
         case .releaseThenTranscript:
-            rig.release(.right, .command)
+            rig.releaseFn()
             nothingWentIn(rig, "at the release")
             rig.host.send(.voice(.finished("hello world", id: id)))
         case .transcriptThenRelease:
             rig.host.send(.voice(.text("hello world again", id: id)))
             rig.host.send(.voice(.finished("hello world again", id: id)))
             nothingWentIn(rig, "at the transcript")
-            rig.release(.right, .command)
+            rig.releaseFn()
         case .transcriptOnly:
             rig.world.held = []
             rig.host.send(.voice(.finished("hello world", id: id)))
@@ -97,12 +95,12 @@ struct VoiceDroppedRecordingAcceptanceTests {
         #expect(rig.host.composer.voice == .off && !rig.host.composer.isComposing)
     }
 
-    /// The key let go normally: what was said is the user's, and a click before the recognizer answers doesn't lose it.
-    @Test func afterTheKeyWasLetGoAClickBeforeTheTranscriptArrivesDoesNotLoseIt() throws {
+    /// fn let go normally: what was said is the user's, and a click before the recognizer answers doesn't lose it.
+    @Test func afterFnWasLetGoAClickBeforeTheTranscriptArrivesDoesNotLoseIt() throws {
         let rig = VoiceRig()
         let id = try listening(rig)
         rig.wait(0.5)
-        rig.release(.right, .command)
+        rig.releaseFn()
         #expect(rig.dictationStopped, "\(rig.host.platformActions)")
         rig.wait(0.1)
         rig.host.send(.pointerDown)

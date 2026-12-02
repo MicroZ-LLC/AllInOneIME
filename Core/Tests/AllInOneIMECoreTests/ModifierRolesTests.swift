@@ -100,6 +100,39 @@ extension ComposerTests {
         #expect(change(v, .control, .right, down: true, at: 2) == [.armVoice(delay: Composer.voiceArmDelay)])
     }
 
+    /// The right Ctrl, Windows' voice key, has a side: its release is told by its side bit where the change tells sides
+    /// (the left Ctrl still down then is no hold of the right one), by the Ctrl flag where it doesn't; Ctrl+Enter while it
+    /// is held is the action key; fn is no key there.
+    @Test func theRightCtrlDictatesOnWindows() {
+        func ctrl(_ c: Composer, _ side: Key.Side, _ modifiers: Modifiers) -> [Composer.Effect] {
+            c.handleFlagsChanged(key: .modifier(.control, side), modifiers: modifiers, timestamp: 0)
+        }
+        let (c, _) = composer()
+        c.modifierRoles = .windows
+        #expect(c.handleFlagsChanged(key: .function, modifiers: .function, timestamp: 0).isEmpty && c.voiceHoldElapsed().isEmpty)
+        #expect(ctrl(c, .right, [.control, .rightControl]) == [.armVoice(delay: Composer.voiceArmDelay)])
+        #expect(c.voiceHoldElapsed().last == .startVoice(id: 1, language: .chinese))
+        #expect(ctrl(c, .left, [.control, .leftControl, .rightControl]).isEmpty)
+        #expect(ctrl(c, .right, [.control, .leftControl]) == [.stopVoice(id: 1), .showPanel])
+        // Without side bits the Ctrl flag decides.
+        let (d, _) = composer()
+        d.modifierRoles = .windows
+        _ = ctrl(d, .right, .control)
+        _ = d.voiceHoldElapsed()
+        #expect(ctrl(d, .right, []) == [.stopVoice(id: 1), .showPanel])
+        // A tap says how to talk, with the key's side.
+        let (t, _) = composer()
+        (t.modifierRoles, t.messages) = (.windows, .make(language: "zh-Hans", terms: .windows))
+        _ = ctrl(t, .right, [.control, .rightControl])
+        #expect(ctrl(t, .right, []) == [.notice("按住右 Ctrl 说话")])
+        // Ctrl+Enter, the key still held: stop, and send once recognized.
+        let (e, _) = improveDraft(key: .enter)
+        e.modifierRoles = .windows
+        _ = ctrl(e, .right, [.control, .rightControl])
+        _ = e.voiceHoldElapsed()
+        #expect(e.handleKeyDown(pc(.enter, 0x28, "\r", .control)) == .consumed([.stopVoice(id: 1), .showPanel]) && e.actsAfterVoice)
+    }
+
     /// AltGr, which Windows reports as Ctrl+Alt: with a key that types, text, never a ⌃⌥ shortcut.
     @Test func altGrTypesText() {
         let altGr = WindowsKeyCodes.markingAltGraph([.control, .option], rightAltDown: true)
@@ -161,11 +194,11 @@ extension ComposerTests {
     @Test func theMacsRolesAreTheMacsKeys() {
         let mac = ModifierRoles.mac
         #expect(mac.primary == .command && mac.word == .option && mac.lineEdge == .command && mac.pasteAnywhere == .control)
-        #expect(mac.voiceHold.key == MacKeyCodes.key(VirtualKey.rightCommand) && mac.actionTap == .option)
+        #expect(mac.voiceHold == MacKeyCodes.key(VirtualKey.function) && mac.actionTap == .option)  // fn, no other key
         #expect(mac.shapeCodeTap.key == MacKeyCodes.key(VirtualKey.rightOption))
         let windows = ModifierRoles.windows
-        #expect(windows.voiceHold.key == WindowsKeyCodes.key(virtualKey: 0xA3, usage: 0xE4))  // VK_RCONTROL
-        #expect(windows.shapeCodeTap == windows.voiceHold)
+        #expect(windows.voiceHold == WindowsKeyCodes.key(virtualKey: 0xA3, usage: 0xE4))  // VK_RCONTROL
+        #expect(windows.shapeCodeTap.key == windows.voiceHold)
         #expect(windows.lineEdge == nil && windows.pasteAnywhere == nil)
         // A Composer starts with the Mac's.
         #expect(Composer(engine: FakeEngine(), actionKey: .enter).modifierRoles == mac)

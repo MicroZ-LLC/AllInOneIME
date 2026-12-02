@@ -443,7 +443,7 @@ struct PanelPresenterTests {
     func dictating(key: ActionKey = .space) throws -> (Composer, Int) {
         let c = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: key)
         c.commands = Command.builtins
-        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: .function, timestamp: 0)
         _ = c.voiceHoldElapsed()
         return (c, try #require(c.voice.id))
     }
@@ -461,7 +461,7 @@ struct PanelPresenterTests {
     }
     #endif
 
-    /// Holding the right ⌘ (the voice key) and letting it go: the status line says it listens, then, once the key is let
+    /// Holding fn (the voice key) and letting it go: the status line says it listens, then, once the key is let
     /// go, that it recognizes until the final text is in, after voice input's mark (`statusIcon`, each shell drawing its
     /// own: no emoji in the status's text). What was heard shows once: in the input line, never in the status too.
     @Test func voiceInputsStatusSaysWhatGoesOnAndTheWordsShowOnceInTheInputLine() throws {
@@ -480,8 +480,10 @@ struct PanelPresenterTests {
             let model = presenter.model(for: c)
             #expect(model.inputLine == "我今天▏" && model.statusText?.contains("我今天") == false, "\(model)")
         }
-        #expect(zh.model(for: c).footer == "松开右 ⌘ 结束 · Esc 取消")
-        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 0)
+        // fn named alone (it has no side); Windows' right Ctrl with its side.
+        #expect(zh.model(for: c).footer == "松开 fn 结束 · Esc 取消" && en.model(for: c).footer == "Release fn to stop · Esc cancel")
+        #expect(windows(c).footer == "Release right Ctrl to stop · Esc cancel" && windows(c, language: "zh-Hans").footer == "松开右 Ctrl 结束 · Esc 取消")
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: [], timestamp: 0)
         #expect(c.voice == .finishing(id: id, text: "我今天"))
         #expect(status(zh) == (.hint("识别中…"), .recognizing) && status(en) == (.hint("Recognizing…"), .recognizing))
         // The footer only says what Esc does: the status says it recognizes.
@@ -494,7 +496,7 @@ struct PanelPresenterTests {
 
         // Let go before anything was heard: it says it recognizes, with no input line.
         let (d, _) = try dictating()
-        _ = d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 0)
+        _ = d.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: [], timestamp: 0)
         let (zhEmpty, enEmpty) = (zh.model(for: d), en.model(for: d))
         #expect(zhEmpty.status == .hint("识别中…") && zhEmpty.statusIcon == .recognizing && zhEmpty.inputLine == nil)
         #expect(enEmpty.status == .hint("Recognizing…") && enEmpty.statusIcon == .recognizing)
@@ -502,18 +504,21 @@ struct PanelPresenterTests {
         #expect(zh.model(for: composer()).statusIcon == nil && PanelModel.notice("英").statusIcon == nil)
     }
 
-    /// Dictating after a command's name, ⌘Return pressed with the voice key still held: what was heard shows after the
-    /// command in the input line, once; the footer says it sends once recognized.
+    /// Dictating after a command's name, Return pressed with the voice key still held (fn: Return with no modifier): what
+    /// was heard shows after the command in the input line, once; the footer says it sends once recognized.
     @Test func voiceAfterACommandShowsTheWordsOnceAndSaysItSendsOnceRecognized() throws {
         let c = composer(key: .enter)
         improveDraft(c)
         c.voiceEnabled = true
-        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: .function, timestamp: 0)
         _ = c.voiceHoldElapsed()
         let id = try #require(c.voice.id)
         _ = c.voiceText("你好", id: id)
         #expect(zh.model(for: c).inputLine == "improve › 你好▏" && zh.model(for: c).statusText == "正在听…")
-        _ = c.handleKeyDown(commandReturn)
+        #expect(zh.model(for: c).footer == "松开 fn 结束 · ⏎ 直接执行 · Esc 取消")
+        #expect(en.model(for: c).footer == "Release fn to stop · ⏎ run now · Esc cancel")
+        #expect(windows(c).footer == "Release right Ctrl to stop · Enter run now · Esc cancel")
+        _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r"))
         #expect(c.actsAfterVoice)
         let (zhModel, enModel) = (zh.model(for: c), en.model(for: c))
         #expect(zhModel.inputLine == "improve › 你好▏" && zhModel.statusText == "识别中…" && zhModel.statusIcon == .recognizing)

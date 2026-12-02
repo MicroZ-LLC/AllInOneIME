@@ -8,9 +8,9 @@
 440 Core/Sources/AllInOneIMECore/ClaudeSession.swift
 1128 Core/Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Core/Sources/AllInOneIMECore/Command.swift
-2712 Core/Sources/AllInOneIMECore/Composer.swift
+2696 Core/Sources/AllInOneIMECore/Composer.swift
 611 Core/Sources/AllInOneIMECore/Config.swift
-729 Core/Sources/AllInOneIMECore/Doctor.swift
+710 Core/Sources/AllInOneIMECore/Doctor.swift
 483 Core/Sources/AllInOneIMECore/EnglishWords.swift
 408 Core/Sources/AllInOneIMECore/EnglishWordsEngine.swift
 785 Core/Sources/AllInOneIMECore/ExtensionSources.swift
@@ -24,9 +24,9 @@
 446 Core/Sources/AllInOneIMECore/Session/InputSession+ClipboardHistory.swift
 796 Core/Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
 1405 Core/Sources/AllInOneIMECore/Session/InputSession.swift
-547 Core/Sources/AllInOneIMECore/Session/PanelPresenter.swift
+541 Core/Sources/AllInOneIMECore/Session/PanelPresenter.swift
 535 Core/Sources/AllInOneIMECore/Session/SessionTasks.swift
-716 Core/Sources/AllInOneIMECore/Settings/SettingsSchema.swift
+715 Core/Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 699 Core/Sources/AllInOneIMECore/Settings/SettingsService.swift
 432 Core/Sources/AllInOneIMECore/Settings/SettingsStore.swift
 589 Core/Sources/AllInOneIMECore/Suggestions/ExtensionCompletions.swift
@@ -49,8 +49,8 @@
 1221 Sources/AllInOneIME/FloatingPanel.swift
 427 Sources/AllInOneIME/FloatingPanelSelfTest.swift
 808 Sources/AllInOneIME/InputController.swift
-2934 Sources/AllInOneIME/SelfTest.swift
-2878 Sources/AllInOneIME/SettingsWindow.swift
+2933 Sources/AllInOneIME/SelfTest.swift
+2840 Sources/AllInOneIME/SettingsWindow.swift
 450 Sources/AllInOneIME/SuggestionsSelfTest.swift
 727 Sources/AllInOneIME/Updates.swift
 443 Sources/AllInOneIME/main.swift

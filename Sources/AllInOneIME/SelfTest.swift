@@ -978,7 +978,7 @@ enum SelfTest {
         check(!controller.composer.engineState.isAsciiMode, "default back to Chinese")
     }
 
-    /// Hold the right Command key: audio (synthesized speech played from a file instead of the
+    /// Hold fn: audio (synthesized speech played from a file instead of the
     /// microphone) is recognized on the Mac and inserted, or continues an @improve draft.
     static func testVoice(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                           snapshotDirectory: URL) {
@@ -1027,13 +1027,12 @@ enum SelfTest {
         defer { controller.services.isVoiceKeyHeld = SessionServices.macVoiceKeyHeld }
         func voiceKey(down: Bool) {
             holding = down
-            // As the system reports it: the Command flag plus the right-Command device bit.
-            let flags = down ? NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue
-                                                     | MacKeyEvents.rightCommandBit) : []
-            _ = controller.handle(event("", code: VirtualKey.rightCommand, flags: flags, type: .flagsChanged), client: client)
+            // As the system reports it: fn's key code, with the function flag while it is down.
+            let flags: NSEvent.ModifierFlags = down ? .function : []
+            _ = controller.handle(event("", code: VirtualKey.function, flags: flags, type: .flagsChanged), client: client)
         }
         /// Holds the key for the length of the file, then releases it and waits for the transcript.
-        /// With `sendWhileHolding`, ⌘Return is pressed before the key is released: the recording stops
+        /// With `sendWhileHolding`, Return is pressed before the key is released: the recording stops
         /// and the sentence goes to the model once the transcript is final.
         func dictate(_ url: URL, snapshotName: String? = nil, snapshotAt: Int = 4, sendWhileHolding: Bool = false) -> Bool {
             controller.voiceFile = (url, speed: 1)
@@ -1041,7 +1040,7 @@ enum SelfTest {
             voiceKey(down: true)
             let started = pump(timeout: 1) { if case .listening = controller.composer.voice { return true } else { return false } }
             guard started else {
-                check(false, "holding right ⌘ starts listening (\(controller.composer.voice))")
+                check(false, "holding fn starts listening (\(controller.composer.voice))")
                 return false
             }
             var snapped = false
@@ -1055,8 +1054,8 @@ enum SelfTest {
             check(!controller.composer.voice.text.isEmpty, "live transcript while listening: \(controller.composer.voice.text)")
             let released = Date()
             if sendWhileHolding {
-                check(press(controller, client, "\r", code: VirtualKey.returnKey, flags: .command) && controller.composer.actsAfterVoice,
-                      "⌘Return while holding right ⌘ stops the recording and sends once it's recognized")
+                check(press(controller, client, "\r", code: VirtualKey.returnKey, flags: .function) && controller.composer.actsAfterVoice,
+                      "Return while holding fn stops the recording and sends once it's recognized")
             }
             voiceKey(down: false)
             let done = pump(timeout: 8) { controller.composer.voice == .off }
@@ -1077,15 +1076,16 @@ enum SelfTest {
             try? FileManager.default.removeItem(at: englishAudio)
         }
 
-        // A tap is not dictation: released before the hold is confirmed, nothing is recorded.
+        // A tap is not dictation: released before the hold is confirmed, nothing is recorded. It says how to talk only
+        // where macOS does nothing on fn (System Settings → Keyboard, as this Mac has it: `Composer.fnKeyAction`).
         controller.voiceFile = (chineseAudio, speed: 1)
         voiceKey(down: true)
         voiceKey(down: false)
         let tapNotice = controller.panelModel().detail
         _ = pump(timeout: 0.5) { false }  // past the arming delay
         controller.voiceFile = nil
-        check(controller.composer.voice == .off && controller.composer.draft.isEmpty && tapNotice == "按住右 ⌘ 说话",
-              "a quick tap of right ⌘ records nothing and shows the hint")
+        check(controller.composer.voice == .off && controller.composer.draft.isEmpty && tapNotice == (VoiceInput.fnKeyAction == .nothing ? "按住 fn 说话" : nil),
+              "a quick tap of fn records nothing, and shows the hint where macOS does nothing on fn")
         _ = pump(timeout: 3) { controller.panelModel().detail == nil }  // let the hint expire
 
         // Without a command, what was said goes straight into the text.
@@ -1110,7 +1110,7 @@ enum SelfTest {
         controller.commitComposition(client)
 
         // English mode with Return as the action key: English speech continues an English @improve
-        // draft; ⌘Return while still holding right ⌘ sends it as soon as it is recognized.
+        // draft; Return while still holding fn sends it as soon as it is recognized.
         settings.actionKey = .enter
         controller.applySettings()
         tapShift(controller, client)
@@ -1118,7 +1118,7 @@ enum SelfTest {
         if dictate(englishAudio, snapshotName: "8-voice-english", snapshotAt: 17, sendWhileHolding: true) {  // README (docs/en)
             let draft = controller.composer.draft
             check(controller.composer.isLatinDraft && draft.lowercased().contains("blocker"), "English transcript: \(draft)")
-            if finishConversion(controller, "voice + ⌘Return → English polish") {
+            if finishConversion(controller, "voice + Return → English polish") {
                 check(controller.composer.choices.filter { $0.kind == .version }.allSatisfy { !$0.text.containsHan },
                       "English versions of the spoken sentence")
             }
@@ -1130,18 +1130,18 @@ enum SelfTest {
         controller.applySettings()
         needing(.composing)
 
-        // A ⌘ shortcut (a key while right ⌘ is down) is not dictation, and its release says nothing.
+        // A key with fn (fn-⌫, forward delete: a key while fn is down) is not dictation, and fn's release says nothing.
         controller.voiceFile = (chineseAudio, speed: 1)
         voiceKey(down: true)
-        _ = press(controller, client, "c", code: 0x08, flags: .command)
+        _ = press(controller, client, "\u{F728}", code: VirtualKey.forwardDelete, flags: .function)
         _ = pump(timeout: 0.5) { false }  // past the arming delay
-        check(controller.composer.voice == .off, "a ⌘ shortcut doesn't start a recording")
+        check(controller.composer.voice == .off, "a key with fn doesn't start a recording")
         voiceKey(down: false)
         // A key during dictation cancels it.
         voiceKey(down: true)
         _ = pump(timeout: 1) { if case .listening = controller.composer.voice { return true } else { return false } }
         _ = escape(controller, client)
-        check(controller.composer.voice == .off && controller.preedit.isEmpty, "Esc while holding right ⌘ cancels the recording")
+        check(controller.composer.voice == .off && controller.preedit.isEmpty, "Esc while holding fn cancels the recording")
         voiceKey(down: false)
         controller.voiceFile = nil
         controller.commitComposition(client)
