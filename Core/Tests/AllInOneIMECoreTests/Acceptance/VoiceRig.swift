@@ -3,9 +3,14 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// The rig of the voice input acceptance tests (VoiceFnAcceptanceTests.swift and
-// VoiceDroppedRecordingAcceptanceTests.swift), written from the specification only: on the Mac, voice input's key is fn
-// (🌐) held on its own.
+// The rig of the voice input acceptance tests (VoiceFnAcceptanceTests.swift, VoiceDroppedRecordingAcceptanceTests.swift,
+// the hands-free suites VoiceHandsFree*AcceptanceTests.swift and VoiceFnTapNoticeAcceptanceTests.swift), written from the
+// specification only: on the Mac, voice input's key is fn (🌐) held on its own; fn and either ⌃ pressed together and let
+// go talk hands-free.
+//
+// ⌃ is told as the modifier change of `.modifier(.control, side)`, the modifiers then carrying `.control` and that
+// side's bit (`press(_:_:)`). What macOS itself does on a press of fn (`SessionServices.fnKeyAction`) is the world's too:
+// "Do Nothing" (`.nothing`) unless a test says otherwise, so that a quick tap says how to talk.
 //
 // The system tells the input method of fn as one modifier change whose key is `.function` (the Mac's key code 0x3F):
 // while it is held the modifiers carry `.function`, once it is let go they don't; fn has no left or right, so no side
@@ -28,6 +33,8 @@ final class VoiceRig {
         var pointerMovedMeanwhile = false
         var clickedMeanwhile = false
         var now: TimeInterval = 100
+        /// What macOS does on fn, as the shell reads it at the moment it is asked (nil: the shell can't tell).
+        var fnKeyAction: FnKeyAction? = .nothing
     }
 
     let world = World()
@@ -37,21 +44,24 @@ final class VoiceRig {
 
     /// `voiceInput`: the user's setting (these tests turn it on, as it is off until the user does; nil: as `settings`
     /// has it); `shapeCode`: shape codes for pinyin (Settings → Input), none by default; `settings`: the settings read
-    /// from the user's file, the defaults if none; `ui`: the interface language.
-    init(voiceInput: Bool? = true, shapeCode: String? = nil, settings: Config = .default, ui: String = "en") {
+    /// from the user's file, the defaults if none; `ui`: the interface language; `actionKey`: the action key (⏎ by
+    /// default); `voiceSupported`: whether the system can recognize speech.
+    init(voiceInput: Bool? = true, shapeCode: String? = nil, settings: Config = .default, ui: String = "en",
+         actionKey: ActionKey = .enter, voiceSupported: Bool = true) {
         var config = settings
         config.uiLanguage = ui
         config.inputLanguages = [.chinese, .english]
         config.defaultInput = .chinese
         if let voiceInput { config.voiceInput = voiceInput }
         config.shapeCode = shapeCode
-        config.actionKey = .enter
+        config.actionKey = actionKey
         config.provider = .apple
         let fixed = config, world = world, engine = ShapeMarkEngine()
         let converter = Converter(loadConfig: { fixed }, loadJargon: { _ in [] }, appleModel: model)
         var services = SessionServices(converter: converter, loadSettings: { fixed })
         services.levelOne = { .engine(engine) }
-        services.voiceSupported = { true }
+        services.voiceSupported = { voiceSupported }
+        services.fnKeyAction = { world.fnKeyAction }
         services.isVoiceKeyHeld = { !world.held.subtracting(.capsLock).isEmpty }
         services.keyPressedWithin = { _ in world.keyPressedMeanwhile }
         services.pointerUsedWithin = { _ in world.clickedMeanwhile }
@@ -181,4 +191,102 @@ final class ShapeMarkEngine: PinyinEngine {
     func clearComposition() { base.clearComposition() }
     func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
     func selectSchema(_ id: String) -> Bool { true }
+}
+
+// MARK: - The hands-free pair: fn and a ⌃ pressed together and let go
+
+extension VoiceRig {
+    /// One way to press the pair (fn and a ⌃, nothing else) and let it go: which goes down first, which ⌃, which comes up
+    /// first.
+    struct Pair: Sendable, CustomStringConvertible {
+        var controlFirst = false
+        var side = Key.Side.left
+        var controlUpFirst = false
+
+        /// Every way: either order down, either ⌃, either of them up first.
+        static let all: [Pair] = [false, true].flatMap { controlFirst in
+            [Key.Side.left, .right].flatMap { side in
+                [false, true].map { Pair(controlFirst: controlFirst, side: side, controlUpFirst: $0) }
+            }
+        }
+
+        var description: String {
+            (controlFirst ? "⌃ then fn" : "fn then ⌃") + " (\(side) ⌃), " + (controlUpFirst ? "⌃ up first" : "fn up first")
+        }
+    }
+
+    /// The pair's keys go down in `pair`'s order, `apart` seconds between them.
+    func pressPair(_ pair: Pair, apart: TimeInterval = 0.02) {
+        if pair.controlFirst { press(pair.side, .control) } else { pressFn() }
+        wait(apart)
+        if pair.controlFirst { pressFn() } else { press(pair.side, .control) }
+    }
+
+    /// The first of the pair's keys comes up.
+    func releaseFirst(_ pair: Pair) {
+        if pair.controlUpFirst { release(pair.side, .control) } else { releaseFn() }
+    }
+
+    /// The other one comes up.
+    func releaseSecond(_ pair: Pair) {
+        if pair.controlUpFirst { releaseFn() } else { release(pair.side, .control) }
+    }
+
+    /// The whole gesture: both down, held `seconds`, then let go one after the other.
+    func tapPair(_ pair: Pair = Pair(), holding seconds: TimeInterval = 0.15) {
+        pressPair(pair)
+        wait(seconds)
+        releaseFirst(pair)
+        wait(0.02)
+        releaseSecond(pair)
+    }
+
+    /// The pair tapped from idle until hands-free dictation listens: the dictation's id.
+    func listenHandsFree(_ pair: Pair = Pair(), sourceLocation: SourceLocation = #_sourceLocation) throws -> Int {
+        tapPair(pair)
+        #expect(host.composer.listensHandsFree, "not hands-free: \(host.composer.voice)", sourceLocation: sourceLocation)
+        return try #require(dictation, "no dictation started: \(host.platformActions)", sourceLocation: sourceLocation)
+    }
+
+    /// How many times the recognizer was told to start, and to drop what it recorded.
+    var starts: Int { host.platformActions.filter { if case .startVoice = $0 { true } else { false } }.count }
+    var cancels: Int { host.platformActions.filter { if case .cancelVoice = $0 { true } else { false } }.count }
+
+    /// Every notice shown on its own since the output `start` (`SessionOutput.notice`).
+    func noticesAlone(since start: Int) -> [String] {
+        host.outputs.dropFirst(start).compactMap { if case let .notice(text) = $0 { text } else { nil } }
+    }
+
+    /// Whether `text` was said since the output `start`: as a notice of its own, or in a panel then shown.
+    func said(_ text: String, since start: Int) -> Bool {
+        host.outputs.dropFirst(start).contains { output in
+            switch output {
+            case let .notice(notice): return notice.contains(text)
+            case let .panel(model?): return VoicePanelMarkAcceptanceTests.strings(in: model).contains { $0.contains(text) }
+            default: return false
+            }
+        }
+    }
+
+    /// The panels shown since the output `start` (hidden ones left out).
+    func panels(since start: Int) -> [PanelModel] {
+        host.outputs.dropFirst(start).compactMap { if case let .panel(model?) = $0 { model } else { nil } }
+    }
+
+    /// What a quick tap of fn may find macOS does on fn, each as the shell reads it (`FnKeyAction`; `none`: can't tell).
+    enum FnFact: String, CaseIterable, Sendable {
+        case nothing, changeInputSource, emojiAndSymbols, dictation, systemDefault, other, none
+
+        var value: FnKeyAction? {
+            switch self {
+            case .nothing: .nothing
+            case .changeInputSource: .changeInputSource
+            case .emojiAndSymbols: .emojiAndSymbols
+            case .dictation: .dictation
+            case .systemDefault: .systemDefault
+            case .other: .other(7)
+            case .none: nil
+            }
+        }
+    }
 }

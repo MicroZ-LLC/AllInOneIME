@@ -10,10 +10,14 @@ import AllInOneIMETestSupport
 //     is held the modifiers contain `.function`, after its release they don't; fn has no left or right.
 // S2. With voice on in the settings and speech recognition available, fn held alone for about 0.45 s or longer starts
 //     recording; held 0.1, 0.25 or 0.35 s it doesn't. Letting go ends it and the words go into the field. A quick tap
-//     records nothing and shows the notice "按住 fn 说话" / "Hold fn to talk".
+//     records nothing; it shows the notice "按住 fn 说话" / "Hold fn to talk" only where macOS itself does nothing on fn
+//     (the shell's fact `SessionServices.fnKeyAction` reads `.nothing`; B1, which the rig sets so by default); with any
+//     other fact, or none, it says nothing (VoiceFnTapNoticeAcceptanceTests.swift has the rest of B1).
 // S3. Before the start, any of these means no recording and no notice: another key (one the input method sees, or one
 //     only the system sees, which the services' `keyPressedWithin` reflects); another modifier joining; a mouse button;
-//     pointer movement.
+//     pointer movement. But ⌃ joining fn is the hands-free pair (A6, which replaces S3's "Control joins"): no hold
+//     recording, and the pair's hands-free dictation starts when the first of them is let go
+//     (VoiceHandsFreeAcceptanceTests.swift has the pair).
 // S4. Between the start and the release, a key or a click: at the release the recording is dropped and nothing goes in.
 // S5. While held: Esc cancels; Return (no modifier, or the keypad Enter) stops and sends once recognized where a
 //     command draft is there to run. (A click or the focus leaving: VoiceDroppedRecordingAcceptanceTests.swift.)
@@ -32,7 +36,7 @@ struct VoiceFnAcceptanceTests {
     @Test func fnIsTheModifierChangeOfKeyCode0x3F() {
         #expect(VirtualKey.function == 0x3F)
         #expect(MacKeyCodes.key(0x3F) == .function)
-        #expect(Key.function.modifierKind == nil, "fn has a side")
+        #expect(Key.function.modifierKind == nil, "fn has no side: it is no modifier kind's left or right key")
     }
 
     // MARK: S2 — held alone about 0.45 s it records, let go it ends and the words go in; a tap says how
@@ -66,18 +70,25 @@ struct VoiceFnAcceptanceTests {
         #expect(rig.dictationStarted, "after \(seconds) s: \(rig.host.platformActions)")
     }
 
-    @Test(arguments: ["zh", "en"])
-    func aQuickTapOfFnRecordsNothingAndSaysHoldFnToTalk(_ ui: String) throws {
+    /// B1: the notice only where macOS does nothing on fn (`.nothing`); with any other fact, or none, nothing is said.
+    @Test(arguments: ["zh", "en"], VoiceRig.FnFact.allCases)
+    func aQuickTapOfFnRecordsNothingAndSaysHoldFnToTalkOnlyWhereMacOSDoesNothingOnFn(_ ui: String,
+                                                                                    _ fact: VoiceRig.FnFact) throws {
         let rig = VoiceRig(ui: ui)
+        rig.world.fnKeyAction = fact.value  // B1.3: `.nothing` for the notice
         let start = rig.host.outputs.count
         rig.pressFn()
         rig.wait(0.1)
         rig.releaseFn()
         rig.wait(1)
-        #expect(!rig.dictationStarted, "\(rig.host.platformActions)")
+        #expect(!rig.dictationStarted, "\(fact): \(rig.host.platformActions)")
         #expect(rig.host.composer.voice == .off && rig.host.document.isEmpty)
         let said = try #require(VoiceRig.holdToTalk[ui])
-        #expect(rig.notices(since: start).contains(said), "\(rig.notices(since: start))")
+        if fact == .nothing {
+            #expect(rig.notices(since: start).contains(said), "\(rig.notices(since: start))")
+        } else {
+            #expect(rig.notices(since: start).isEmpty, "\(fact): \(rig.notices(since: start))")
+        }
     }
 
     @Test func withNothingJoiningTheWordsGoInAtTheRelease() throws {
@@ -99,7 +110,7 @@ struct VoiceFnAcceptanceTests {
         case keyTheInputMethodSees
         /// A fn shortcut the system takes (fn-F, full screen): only the shell can tell a key went down.
         case keyOnlySystemSees
-        case shiftJoins, controlJoins, optionJoins, rightCommandJoins
+        case shiftJoins, optionJoins, rightCommandJoins
         /// The left Command held first, fn pressed with it.
         case fnWithCommandAlreadyHeld
         /// A button clicked in another app's window (the shell can tell), or in the field (the session is told too).
@@ -122,7 +133,6 @@ struct VoiceFnAcceptanceTests {
         case .keyTheInputMethodSees: rig.host.press(KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}"))
         case .keyOnlySystemSees: rig.world.keyPressedMeanwhile = true
         case .shiftJoins: rig.press(.left, .shift)
-        case .controlJoins: rig.press(.left, .control)
         case .optionJoins: rig.press(.left, .option)
         case .rightCommandJoins: rig.press(.right, .command)
         case .fnWithCommandAlreadyHeld: break
@@ -143,6 +153,25 @@ struct VoiceFnAcceptanceTests {
         rig.wait(1)
         #expect(!rig.dictationStarted && rig.host.composer.voice == .off, "\(rig.host.platformActions)")
         #expect(rig.notices(since: start).isEmpty, "held \(heldFor) s: \(rig.notices(since: start))")
+    }
+
+    /// ⌃ joining fn before the start (S3's "Control joins", now A6): no hold recording however long they are held, and
+    /// letting go of fn, the first of them up, starts the pair's hands-free dictation; nothing is said.
+    @Test(arguments: [Key.Side.left, .right], [0.3, 1.5])
+    func controlJoiningFnBeforeTheStartIsThePairsTapNotAHold(_ side: Key.Side, _ heldFor: TimeInterval) {
+        let rig = VoiceRig()
+        let start = rig.host.outputs.count
+        rig.pressFn()
+        rig.wait(0.05)
+        rig.press(side, .control)
+        rig.wait(heldFor - 0.05)
+        #expect(!rig.dictationStarted, "a hold recorded, held \(heldFor) s: \(rig.host.platformActions)")
+        rig.releaseFn()
+        #expect(rig.starts == 1 && rig.host.composer.listensHandsFree, "\(rig.host.platformActions)")
+        rig.release(side, .control)
+        rig.wait(1)
+        #expect(rig.starts == 1 && !rig.dictationEnded, "\(rig.host.platformActions)")
+        #expect(rig.notices(since: start).isEmpty && rig.noticesAlone(since: start).isEmpty, "\(rig.notices(since: start))")
     }
 
     // MARK: S4 — a key or a click between the start and the release drops the recording
