@@ -742,7 +742,9 @@ public final class Composer {
     /// Last known state of the level-one engine.
     public internal(set) var engineState = EngineSnapshot.empty
     public internal(set) var result = ConversionResult.empty
-    public private(set) var voice = Voice.off
+    /// Dictation; once it is off, whatever ended it, the next one isn't hands-free until the pair starts it
+    /// (`VoiceKeys.handsFree`).
+    public private(set) var voice = Voice.off { didSet { if voice == .off { voiceKeys.handsFree = false } } }
     /// The input languages on (`Config.inputLanguages`): with one, and no Code, a tap of Shift doesn't switch.
     public var inputLanguages: [Language] = [.chinese, .english]
     /// Code is among the inputs, after the languages (`Config.codingLanguage`, its pack installed: decision 22). Gone, the
@@ -760,7 +762,7 @@ public final class Composer {
     /// The key that runs the @ command at the start of the draft.
     public var actionKey: ActionKey
     /// The action key was pressed during dictation: the sentence goes once the transcript is final.
-    public private(set) var actsAfterVoice = false
+    public internal(set) var actsAfterVoice = false
     /// Level one. Nil while the dictionaries are being prepared; keys then go to the application.
     /// Level one: librime (or `LatinEngine` without the Chinese pack), as the controller sets it, its candidates shown
     /// without those the user removed (`levelOne`); in Hindi, `HindiEngine` in its place.
@@ -1599,9 +1601,9 @@ public final class Composer {
         case let .listening(id, text) where listensHandsFree && event.key != .escape,
              let .finishing(id, text) where event.key != .escape:
             // The final transcript hasn't arrived yet (hands-free, it would come after the key): keep what was recognized so
-            // far, then the key does what it does (Composer+VoicePair.swift).
-            actsAfterVoice = false  // another key after the action key: not sending after all
-            prefix = [.cancelVoice(id: id)] + voiceFinished(text, id: id)
+            // far, then the key does what it does (Composer+VoicePair.swift); another key after the action key: not
+            // sending after all.
+            prefix = heardSoFar(id: id, text: text)
         case let .listening(id, _), let .finishing(id, _):
             // Esc cancels; any other key while the voice key is held (an Option chord, or typing) cancels the recording.
             prefix = cancelVoice(id)
@@ -2825,13 +2827,14 @@ public final class Composer {
     // MARK: - Voice
 
     func startVoice() -> [Effect] {
-        // An accent waiting and a Hangul syllable being typed go in first: the transcript follows them.
-        var effects = typeWaitingAccent() + finishHangul()
+        // An accent waiting, a Hangul syllable being typed and Code's word held (its rows the session's, over the panel)
+        // go in first: the transcript follows them.
+        var effects = typeWaitingAccent() + finishHangul() + endCodeWord()
         if isLevelTwo { effects += backToDraft() }
-        // "@q" + hold fn: the command is picked, and the dictation is what follows it (one @'s letters composed as
-        // pinyin were its name: they go, as when its row is picked).
+        // "@q" + hold fn: the command is picked (one @'s highlighted row, `oneAtVoiceCommand`), and the dictation is what
+        // follows it (one @'s letters composed as pinyin were its name: they go, as when its row is picked).
         if paletteQuery != nil, !paletteMatches.isEmpty {
-            effects += oneAt != nil ? doOneAt(.command(paletteMatches[paletteHighlighted]), run: false) : complete(paletteMatches)
+            effects += oneAt != nil ? doOneAt(.command(oneAtVoiceCommand), run: false) : complete(paletteMatches)
         }
         // Pinyin still being typed is converted first; the transcript follows it.
         if let engine, engine.snapshot().isComposing, let text = engine.commitComposition(), !text.isEmpty {

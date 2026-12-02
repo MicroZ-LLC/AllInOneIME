@@ -29,6 +29,12 @@ extension Composer {
             case let .listening(_, text), let .finishing(_, text): return text
             }
         }
+
+        /// Recording now: not off, nor stopped and waiting for its final transcript.
+        public var isListening: Bool {
+            if case .listening = self { return true }
+            return false
+        }
     }
 
     /// What is kept of the voice key and its hands-free pair (`ModifierRoles.voiceToggle`) between changes of the
@@ -43,8 +49,12 @@ extension Composer {
         /// The pair: when the first of its keys went down on its own, and whether the other has joined it since (nil once
         /// anything else happens).
         var pair: (at: TimeInterval, both: Bool)?
-        /// The dictation started last was the pair's: it goes on with no key held (`listensHandsFree`).
+        /// The dictation running was started by the pair: it goes on with no key held (`listensHandsFree`). False once
+        /// it ends (`Composer.voice`).
         var handsFree = false
+        /// Neither the hold nor the pair starts dictation now: clipboard history's panel shows (the session's, told with
+        /// each change of the modifiers), whose keys are its own, and which would hide the recording's mark and footer.
+        var heldOff = false
 
         /// A key went down: no hold or pair goes on across it.
         mutating func keyPressed() { (armed, pair) = (false, nil) }
@@ -82,8 +92,9 @@ extension Composer {
         shiftPressedAt = nil
         let down = sided ? modifiers.contains(held) : modifiers.contains(either)
         if down {
+            // Also while the last dictation is being recognized: started, it puts that one's words in first (`voiceHeld`).
             let others = modifiers.subtracting([either, held, .capsLock])
-            guard others.isEmpty, voice == .off, voiceEnabled, engine != nil else {
+            guard others.isEmpty, !voice.isListening, voiceEnabled, engine != nil, !voiceKeys.heldOff else {
                 voiceArmed = false
                 return []
             }
@@ -135,9 +146,9 @@ extension Composer {
 
     /// `voiceHoldElapsed`, before `forField`.
     private func voiceHeld(stillHeld: Bool) -> [Effect] {
-        guard voiceArmed, voice == .off else { return [] }
+        guard voiceArmed, !voice.isListening else { return [] }
         (voiceKeys.armed, voiceKeys.handsFree) = (false, false)
-        return stillHeld ? startVoice() : []
+        return stillHeld ? endFinishing() + startVoice() : []
     }
 }
 

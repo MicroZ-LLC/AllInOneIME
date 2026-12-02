@@ -946,8 +946,10 @@ public final class InputSession {
         // off its thread (no key waits for Accessibility), and told later.
         if learningAsksPasswordField(for: event, in: context.field ?? field) { askPasswordField() }
         // One @ while the selection after the "@" key is read: a key that neither edits the draft nor is parked for the read
-        // settles it as none first (`Composer.whileSelectionIsRead`), whatever takes it then.
-        perform(composer.settleSelectionRead(before: event))
+        // settles it as none first (`Composer.whileSelectionIsRead`), whatever takes it then. Dictation hands-free, or
+        // stopped and still recognized, ends first too, what was heard in (`Composer.voiceEnded`): the keys below are as
+        // with nothing recording (⌃V opens clipboard history).
+        perform(composer.settleSelectionRead(before: event) + composer.voiceEnded(before: event))
         // Autocomplete's suggestion: Tab puts it in, Esc takes it down; any key ends its pause and stops its request.
         if let taken = autocompleteBeforeKey(event) { return taken }
         // ⌃V shows clipboard history, in place of suggestions' rows; while it shows, its keys (the same in every app).
@@ -1045,9 +1047,10 @@ public final class InputSession {
         ensureLevelOne()
         // As the settings say now. The key that switches the input language: with Caps Lock, a tap of Shift is just Shift.
         // The shape codes the right Option's tap types "`" for (turned on or off elsewhere with the focus where it was);
-        // none under clipboard history's panel, whose keys are the panel's: the pinyin behind it isn't shown.
-        let settings = services.loadSettings(), switchKey = settings.switchKey
-        (composer.shiftTapSwitches, composer.shapeCode) = (switchKey == .shift, clipboard.shown ? nil : settings.typedShapeCode)
+        // none under clipboard history's panel, whose keys are the panel's: the pinyin behind it isn't shown. No
+        // dictation starts under it either (`Composer.VoiceKeys.heldOff`).
+        let settings = services.loadSettings(), switchKey = settings.switchKey, shown = clipboard.shown
+        (composer.shiftTapSwitches, composer.shapeCode, composer.voiceKeys.heldOff) = (switchKey == .shift, shown ? nil : settings.typedShapeCode, shown)
         suggestionsModifiers(change)  // a long press of Shift turns Translate as You Type on or off
         // The key was held up to the event; the pointer and the keys are asked later, so look back that much further.
         let late = change.late, pointerUsed = services.pointerUsedWithin
@@ -1367,7 +1370,7 @@ public final class InputSession {
                 voiceArmToken += 1
                 emit(.startTimer(.voiceHold(voiceArmToken), after: delay))
             case let .startVoice(id, language):
-                emit(.platform(.startVoice(id: id, language: language)))
+                voiceStarts(id: id, language: language)
             case let .stopVoice(id):
                 emit(.platform(.stopVoice(id: id)))
             case let .cancelVoice(id):

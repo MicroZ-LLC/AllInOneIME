@@ -310,6 +310,11 @@ public final class FakeHost: @unchecked Sendable {
         apply(inInterface { session.releaseKeptDraft() })
     }
 
+    /// The user went away from the device (the Mac's screen locked, the Mac asleep: `InputSession.userAway`).
+    public func userAway() {
+        apply(inInterface { session.userAway() })
+    }
+
     /// Hands `event` to the session, as the shell does what isn't a key.
     public func send(_ event: SessionEvent) {
         if case .key = event { answerBeforeKey() }  // a key a test hands over itself comes after the focus's answer too

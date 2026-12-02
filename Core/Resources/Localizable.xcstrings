@@ -38441,6 +38441,7 @@
     },
     "Other apps may also listen for a long press of fn (WeChat's voice input does by default), and then both record: turn that shortcut off in the other app." : {
       "comment" : "别的 App 也可能在听长按 fn（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这个快捷键。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -38482,6 +38483,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "別的 App 也可能在聽長按 fn（微信的語音輸入預設就是），那樣兩邊會同時錄音：請在那個 App 裡關掉這個快速鍵。"
+          }
+        }
+      }
+    },
+    "Other apps may also listen for fn held, or fn with ⌃ (WeChat's voice input does by default), and then both record: turn those shortcuts off in the other app." : {
+      "comment" : "别的 App 也可能在听长按 fn 或 fn ⌃（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这些快捷键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch andere Apps können auf gehaltenes fn oder fn mit ⌃ reagieren (die Spracheingabe von WeChat tut das standardmäßig), dann nehmen beide auf: Schalte diese Kurzbefehle in der anderen App aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras apps también pueden escuchar fn mantenida, o fn con ⌃ (la entrada de voz de WeChat lo hace por omisión), y entonces graban las dos: desactiva esos atajos en la otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’autres apps peuvent aussi réagir à fn maintenue, ou à fn avec ⌃ (la saisie vocale de WeChat le fait par défaut), et les deux enregistrent alors : désactivez ces raccourcis dans l’autre app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのアプリも fn の長押しや fn ⌃ を監視していることがあり（WeChat の音声入力は初期設定でそうです）、その場合は両方で録音されます。そのアプリでこれらのショートカットをオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 앱도 fn 길게 누르기나 fn ⌃를 감지할 수 있으며(WeChat 음성 입력은 기본으로 그렇습니다), 그러면 양쪽에서 모두 녹음됩니다. 그 앱에서 해당 단축키를 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros apps também podem detectar fn pressionada, ou fn com ⌃ (a entrada de voz do WeChat faz isso por padrão), e então os dois gravam: desative esses atalhos no outro app."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別的 App 也可能在聽長按 fn 或 fn ⌃（微信的語音輸入預設就是），那樣兩邊會同時錄音：請在那個 App 裡關掉這些快速鍵。"
           }
         }
       }

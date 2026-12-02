@@ -242,6 +242,15 @@ extension Composer {
         return doHighlightedOneAt(run: true)
     }
 
+    /// The command dictation started with the list up picks (`startVoice`), its words then the command's text: the
+    /// highlighted row's, ↑↓ moved or not, as ⏎ would take it; where that row is no command (a file, an action on the
+    /// selection), the first the commands match, as before.
+    var oneAtVoiceCommand: Command {
+        let rows = oneAtRows
+        if rows.indices.contains(oneAtHighlighted), case let .command(command) = rows[oneAtHighlighted] { return command }
+        return paletteMatches[paletteHighlighted]
+    }
+
     /// A row clicked (`index` among those shown): done as ⏎ does it. Clicked while the selection is read after the key
     /// (`selectionPending`), the row shown is parked for the read and done once it is in; clicked while a key is parked,
     /// that key is done first, as if nothing were selected, and the row then only if it is still listed.
