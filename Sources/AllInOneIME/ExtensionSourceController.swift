@@ -120,16 +120,18 @@ final class ExtensionSourceController: ObservableObject {
         let due = loadSources().filter { ExtensionSources.shouldCheck($0, status: statuses[$0.url], automatic: automatic) }
         guard !due.isEmpty else { return }
         Task {
-            for source in due { await check(source) }
+            for source in due { await check(source, automatic: automatic) }
         }
     }
 
     // MARK: Git work
 
     /// Runs `work` for `source` (one thing at a time per source), keeping the status it returns; a failure is kept as
-    /// the source's error (git's own words), and returned.
+    /// the source's error (git's own words), and returned. One of the checks made by themselves (`automatic`: at launch,
+    /// each day) is logged at debug level only: the source's row in Settings shows it, and a check git can't make then
+    /// (an ssh key not loaded in the background: "Permission denied (publickey)") is no error of the input method's.
     @discardableResult
-    func perform(_ source: ExtensionSource,
+    func perform(_ source: ExtensionSource, automatic: Bool = false,
                  _ work: @escaping @Sendable (ExtensionSourceManager, ExtensionSourceStatus) async throws -> ExtensionSourceStatus) async -> Error? {
         guard !busy.contains(source.url) else { return SourceBusy() }
         guard let status = statuses[source.url] else { return ExtensionSourceError.notTrusted }
@@ -147,14 +149,20 @@ final class ExtensionSourceController: ObservableObject {
             failed.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             if case ExtensionSourceError.notFastForward = error { failed.fastForward = false }
             setStatus(failed, for: source.url)
-            log.error("extension source \(ExtensionSources.folderName(for: source.url), privacy: .public): \(failed.error ?? "", privacy: .public)")
+            let folder = ExtensionSources.folderName(for: source.url), said = failed.error ?? ""
+            if automatic {
+                log.debug("extension source \(folder, privacy: .public), checked by itself: \(said, privacy: .public)")
+            } else {
+                log.error("extension source \(folder, privacy: .public): \(said, privacy: .public)")
+            }
             return error
         }
     }
 
-    func check(_ source: ExtensionSource) async {
+    /// Checks `source` for updates: `automatic`, one of the checks made by themselves (`checkAll`), failing quietly.
+    func check(_ source: ExtensionSource, automatic: Bool = false) async {
         let before = statuses[source.url]?.updates.count ?? 0
-        await perform(source) { try await $0.check(source, $1) }
+        await perform(source, automatic: automatic) { try await $0.check(source, $1) }
         let after = statuses[source.url]?.updates.count ?? 0
         if after > before {
             log.notice("extension source \(ExtensionSources.folderName(for: source.url), privacy: .public): \(after) updates")
