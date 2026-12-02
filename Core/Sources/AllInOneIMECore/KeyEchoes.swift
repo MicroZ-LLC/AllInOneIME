@@ -57,13 +57,13 @@ public struct KeyEchoes: Equatable, Sendable {
     /// `key` came, at `now` on the clock its time is on (the Mac's `ProcessInfo.systemUptime`): what the first was
     /// answered when it is a copy (true: the input method took it), to answer the same and do nothing else; nil when it
     /// is new, to be handled, then told (`answered`).
-    public func copy(of key: Key, now: TimeInterval) -> Bool? {
+    public mutating func copy(of key: Key, now: TimeInterval, atTap: Bool = false) -> Bool? {
         guard Self.keepable(key, now: now) else { return nil }
         return answered.last { $0.key == key && $0.came <= now && now - $0.came <= Self.window }?.handled
     }
 
     /// A new key down came at `now` and was answered `handled`: kept for its copies.
-    public mutating func answered(_ key: Key, now: TimeInterval, handled: Bool) {
+    public mutating func answered(_ key: Key, now: TimeInterval, handled: Bool, atTap: Bool = false) {
         answered.removeAll { $0.came > now || now - $0.came > Self.window }
         guard Self.keepable(key, now: now) else { return }
         answered.append(Answered(key: key, came: now, handled: handled), keepingLast: Self.kept)
