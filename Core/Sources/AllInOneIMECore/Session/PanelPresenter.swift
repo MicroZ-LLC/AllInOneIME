@@ -356,15 +356,7 @@ public struct PanelPresenter {
             // in level two, which dictation leaves); the status only says what is going on, after voice input's mark.
             if case .listening = composer.voice {
                 (model.status, model.statusIcon) = (.hint(t.tr("正在听…", "Listening…")), .listening)
-                // The action key while the right voice key is still held (⌘Return; Space only where the voice key is
-                // the action tap's kind, ⌥Space: ⌘Space is the system's): stop and run it.
-                let key = composer.actionKey, voice = terms.voiceKey, roles = composer.modifierRoles
-                let runs = composer.draftCommand != nil, spaceRuns = roles.voiceHold.kind == roles.actionTap
-                model.footer = runs && (key == .optionSpace && spaceRuns || key == .enter)
-                    ? (key == .enter ? t.tr("松开右 \(voice) 结束 · \(enter) 直接执行 · Esc 取消", "Release right \(voice) to stop · \(enter) run now · Esc cancel")
-                                     : t.tr("松开右 \(voice) 结束 · 空格 直接执行 · Esc 取消",
-                                            "Release right \(voice) to stop · Space run now · Esc cancel"))
-                    : t.tr("松开右 \(voice) 结束 · Esc 取消", "Release right \(voice) to stop · Esc cancel")
+                model.footer = listeningFooter(composer)  // PanelPresenter+VoiceFooter.swift
             } else {
                 (model.status, model.statusIcon) = (.hint(t.tr("识别中…", "Recognizing…")), .recognizing)
                 // The status says it recognizes: the footer only what Esc does.

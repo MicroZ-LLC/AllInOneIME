@@ -15,7 +15,7 @@ public enum SettingsPlace: String, Equatable, Sendable {
 /// pinyin input method, and without an @ command that is all it does (commits go straight in). A
 /// sentence that starts with an @ command (`Command`, e.g. "@question …") collects into a *draft*
 /// (shown inline, not yet in the document) instead of being inserted, typed in Chinese or English
-/// mode or dictated (hold the right ⌘). The action key (`ActionKey`: Return by default, an
+/// mode or dictated (hold fn). The action key (`ActionKey`: Return by default, an
 /// Option tap, ⌥Space, or Space on a finished draft) starts level two: pinyin still being typed is
 /// converted first, then the command runs on the rest of the sentence; `@improve` sends it to the
 /// model, which streams three versions in the output language and rewrites in the configured styles.
@@ -35,7 +35,7 @@ public final class Composer {
         case failed(String)
     }
 
-    /// Dictation (hold the right ⌘).
+    /// Dictation (hold fn).
     public enum Voice: Equatable, Sendable {
         case off
         /// Recording; `text` is what has been recognized so far.
@@ -158,7 +158,7 @@ public final class Composer {
         /// The input language changed (Shift): the controller types with its keyboard layout. Into Code or out of it too
         /// (`input`): its language is English, whose letters it types.
         case inputLanguageChanged(Language)
-        /// The voice key (the right ⌘ on the Mac) went down on its own: call `voiceHoldElapsed` after `delay` seconds.
+        /// The voice key (fn on the Mac) went down on its own: call `voiceHoldElapsed` after `delay` seconds.
         case armVoice(delay: Double)
         /// Start recording and recognizing speech in `language`.
         case startVoice(id: Int, language: Language)
@@ -341,7 +341,7 @@ public final class Composer {
             let app = terms.terminal == .terminalApp
             return Messages(
                 notReady: t.tr("词库准备中，稍候可用", "Loading the dictionaries, one moment"),
-                holdToTalk: t.tr("按住右 \(terms.voiceKey) 说话", "Hold right \(terms.voiceKey) to talk"),
+                holdToTalk: Self.holdToTalk(t, terms),
                 didNotHear: t.tr("没听清，再说一次", "Didn't catch that, try again"),
                 chineseMode: t.tr("中", "Chinese"),
                 englishMode: t.tr("英", "English"),
@@ -777,7 +777,7 @@ public final class Composer {
     /// autocomplete and no Translate as You Type; the session offers the Code pack's rows, and where they may show the word
     /// being typed is held in the panel (`codeWord`).
     public private(set) var coding = false
-    /// Holding the right ⌘ (`ModifierRoles.voiceHold`) records speech. Off, as voice input is for now (`Features.voiceInput`), unless
+    /// Holding fn (`ModifierRoles.voiceHold`) records speech. Off, as voice input is for now (`Features.voiceInput`), unless
     /// made so directly.
     public var voiceEnabled: Bool
     /// The key that runs the @ command at the start of the draft.
@@ -1730,7 +1730,7 @@ public final class Composer {
     /// Shift-click selection doesn't count) switches the engine between Chinese and Latin input.
     /// Words already picked are kept and remaining letters are committed as typed (librime's
     /// `commit_code`); in Zhuyin and Wubi what is composed is committed converted (`commit_text`).
-    /// The voice key (`ModifierRoles.voiceHold`: the right ⌘ on the Mac) held on its own records speech until it is
+    /// The voice key (`ModifierRoles.voiceHold`: fn on the Mac) held on its own records speech until it is
     /// released (Composer+VoiceKey.swift).
     /// With the `optionTap` action key, either Option key pressed and released on its own sends
     /// the sentence. With another, a tap of the right one
@@ -1770,15 +1770,15 @@ public final class Composer {
         }
         // The right one's tap while pinyin is typed with shape codes on: "`", as its key types it (no hold, no notice).
         if tapped, let typed = shapeCodeTap(key) { return settled + typed }
-        // fn counts for the Option's tap alone (it is none with fn held).
-        return settled + modifierChanged(key: key, modifiers: modifiers.subtracting(.function), timestamp: timestamp)
+        // fn counts for the Option's tap (it is none with fn held) and the voice key (the Mac's), not for Shift's tap.
+        return settled + modifierChanged(key: key, modifiers: modifiers, timestamp: timestamp)
     }
 
     /// `flagsChanged` but for the action key's tap.
     private func modifierChanged(key: Key, modifiers: KeyModifiers, timestamp: TimeInterval) -> [Effect] {
         if let effects = handleVoiceKey(key: key, modifiers: modifiers, timestamp: timestamp) { return effects }
         let isShift = key.modifierKind == .shift
-        let others = modifiers.subtracting([.shift, .capsLock]).subtracting(.sides)
+        let others = modifiers.subtracting([.shift, .capsLock, .function]).subtracting(.sides)
         if isShift, modifiers.contains(.shift), others.isEmpty {
             shiftPressedAt = timestamp
             return []
@@ -2848,7 +2848,7 @@ public final class Composer {
         // An accent waiting and a Hangul syllable being typed go in first: the transcript follows them.
         var effects = typeWaitingAccent() + finishHangul()
         if isLevelTwo { effects += backToDraft() }
-        // "@q" + hold right ⌘: the command is picked, and the dictation is what follows it (one @'s letters composed as
+        // "@q" + hold fn: the command is picked, and the dictation is what follows it (one @'s letters composed as
         // pinyin were its name: they go, as when its row is picked).
         if paletteQuery != nil, !paletteMatches.isEmpty {
             effects += oneAt != nil ? doOneAt(.command(paletteMatches[paletteHighlighted]), run: false) : complete(paletteMatches)
@@ -3660,7 +3660,7 @@ public final class Composer {
 
     /// ⌥Space, when that is the action key (an Option tap arrives as modifier changes instead).
     /// The action key as a key press: Return, or ⌥Space (an Option tap arrives as modifier changes).
-    /// While the voice key is held for dictation, Return arrives with it (⌘Return on the Mac).
+    /// While the voice key is held for dictation, Return arrives with it (with no modifier for fn, Ctrl+Enter on Windows).
     func isActionKey(_ event: KeyEvent) -> Bool {
         let modifiers = event.modifiers.subtracting(.capsLock)
         switch actionKey {
@@ -3668,7 +3668,7 @@ public final class Composer {
             let listening: Bool
             if case .listening = voice { listening = true } else { listening = false }
             return (event.key == .enter || event.key == .keypadEnter)
-                && (modifiers.isEmpty || listening && modifiers == Modifiers.kind(modifierRoles.voiceHold.kind))
+                && (modifiers.isEmpty || listening && modifiers == voiceKeyWithKeys)
         case .optionSpace:
             return event.key == .space && modifiers == Modifiers.kind(modifierRoles.actionTap)
         case let .shortcut(key):

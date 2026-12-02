@@ -1,0 +1,52 @@
+import AllInOneIMECore
+import SwiftUI
+
+/// Common → Typing's voice input (`Features.voiceInput`, off for now): its switch, held on fn (`ModifierRoles.mac`), with
+/// what macOS itself does on fn said under it where it acts (`FnKeyAction.voiceAdvice`, while it's on); the speech
+/// models; the microphone.
+struct VoiceInputRows: View {
+    @ObservedObject var model: SettingsModel
+    /// What macOS itself does on fn, read as the switch shows (the user may have changed it in System Settings since).
+    @State private var fnKeyAction = FnKeyAction.nothing
+
+    var body: some View {
+        Toggle(isOn: $model.config.voiceInput) {
+            let advice = model.config.voiceInput ? fnKeyAction.voiceAdvice() : nil
+            titled(UIText.voiceInputLabel, [UIText.voiceInputHelp, advice].compactMap { $0 }.joined(separator: "\n"))
+        }
+        .onAppear { fnKeyAction = VoiceInput.fnKeyAction }
+        if VoiceInput.isSupported {
+            ForEach([Language.chinese, .english], id: \.self) { language in
+                LabeledContent(tr("\(language.displayName)语音模型", "\(UIText.name(language)) speech model")) {
+                    modelStatus(language)
+                }
+            }
+            LabeledContent(tr("麦克风", "Microphone")) {
+                switch model.microphone {
+                case .granted: Text(tr("已允许", "Allowed")).foregroundStyle(.secondary)
+                case .notDetermined: Button(tr("允许使用麦克风", "Allow Microphone")) { model.microphoneAction() }
+                case .denied: Button(tr("已拒绝，去系统设置打开", "Denied: Open System Settings")) { model.microphoneAction() }
+                }
+            }
+            if let error = model.voiceError { Text(error).foregroundStyle(.red) }
+        } else {
+            Text(tr("需要 macOS 26 或更新版本。", "Needs macOS 26 or later.")).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func modelStatus(_ language: Language) -> some View {
+        if let progress = model.modelProgress[language] {
+            HStack {
+                ProgressView(value: progress).frame(width: 120)
+                Text(String(format: "%.0f%%", progress * 100)).foregroundStyle(.secondary).monospacedDigit()
+            }
+        } else {
+            switch model.installedModels[language] {
+            case true?: Text(tr("已安装", "Installed")).foregroundStyle(.secondary)
+            case false?: Button(tr("下载（只需一次）", "Download (once)")) { model.downloadModel(language) }
+            case nil: ProgressView().controlSize(.small)
+            }
+        }
+    }
+}

@@ -975,8 +975,8 @@ final class AllInOneIMEInputController: IMKInputController {
             case .granted:
                 break
             case .notDetermined:
-                received(.voice(.failed(tr("请在弹窗里允许使用麦克风，然后再按住右 ⌘ 说话",
-                                           "Allow the microphone in the dialog, then hold right ⌘ again"), id: id)))
+                received(.voice(.failed(tr("请在弹窗里允许使用麦克风，然后再按住 fn 说话",
+                                           "Allow the microphone in the dialog, then hold fn again"), id: id)))
                 Task { _ = await VoiceInput.requestMicrophoneAccess() }
                 return
             case .denied:
@@ -1051,7 +1051,7 @@ final class AllInOneIMEInputController: IMKInputController {
                                     id: id)))
             VoiceInput.startDownload(missing) { [weak self] error in
                 self?.showNotice(error.map { tr("语音模型下载失败：", "Speech model download failed: ") + UIText.describe($0) }
-                                 ?? tr("\(name)语音模型已就绪：按住右 ⌘ 说话", "\(name) speech model ready: hold right ⌘ to talk"),
+                                 ?? tr("\(name)语音模型已就绪：按住 fn 说话", "\(name) speech model ready: hold fn to talk"),
                                  client: nil)
             }
         case let .failure(error):

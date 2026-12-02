@@ -16,7 +16,7 @@ extension UIText {
             return tr("@ 命令写完按 ⏎ 执行，拼音没选完也能直接按。没有 @ 时 ⏎ 就是普通回车。",
                       "Return runs a command typed with @, also on pinyin not yet picked. Without @, Return is a normal Return.")
         case .optionTap:
-            // Dictation is held on the right ⌘ (`ModifierRoles.mac`), not on an Option key: nothing to tell apart here.
+            // Dictation is held on fn (`ModifierRoles.mac`), not on an Option key: nothing to tell apart here.
             return tr("按一下 ⌥ 马上松开，左右都行。@ 命令按 ⏎ 也执行。",
                       "Press either ⌥ and let go right away. @ commands also run on Return.")
         case .optionSpace:
@@ -157,6 +157,17 @@ extension UIText {
     public static func keyHintsHelp(terms: PlatformTerms = Platform.current.terms) -> String {
         tr("候选框底部的按键说明（\(terms.enter) 上屏、Esc 取消……）。熟悉以后可以关掉，候选框更小。",
            "The keys explained at the bottom of the candidate box (\(terms.enter) inserts, Esc cancels…). Turn them off once you know them for a smaller box.")
+    }
+
+    /// Voice input's switch (the Mac's Settings → Typing, `Config.voiceInput`): its name, held on fn (`ModifierRoles.mac`),
+    /// and what it says under it: where speech is recognized, and that fn must reach the Mac (many keyboards of other
+    /// makers handle their fn themselves, and macOS never hears it: holding it then does nothing). What macOS itself does
+    /// on fn is said after it where it acts (`FnKeyAction.voiceAdvice`).
+    public static var voiceInputLabel: String { tr("按住 fn 说话，松开结束", "Hold fn to talk, release to stop") }
+    public static var voiceInputHelp: String {
+        tr("在这台 Mac 上识别，不上传。键盘要有 fn 键，而且 macOS 收得到它（不少其他品牌的键盘，fn 只在键盘里起作用，Mac 收不到）。",
+           "Recognized on this Mac, never uploaded. Needs a keyboard with an fn key that macOS sees (on many other makers' "
+               + "keyboards fn works only inside the keyboard, and the Mac never gets it).")
     }
 
     /// The characters Chinese is typed in (Settings → Input → Chinese, `Config.chineseCharacters`): its name, and what it

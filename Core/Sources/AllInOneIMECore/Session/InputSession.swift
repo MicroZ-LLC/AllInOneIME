@@ -1053,8 +1053,8 @@ public final class InputSession {
         let (late, pointerUsed, keyPressed) = (change.late, services.pointerUsedWithin, services.keyPressedWithin)
         (composer.pointerUsedWithin, composer.keyPressedWithin) = ({ pointerUsed($0 + late) }, { keyPressed($0 + late) })
         keyContext = context
-        // fn is the long press's (fn and Shift is none) and the Option's tap's (fn and Option is none: the composer's); a
-        // tap of Shift with fn held switches as it always did.
+        // fn is the long press's (fn and Shift is none), the Option's tap's (fn and Option is none: the composer's) and the
+        // Mac's voice key (the composer's); a tap of Shift with fn held switches as it always did.
         let before = composer.input
         perform(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp))
         if switchKey == .capsLock, capsLockPressed(change) {

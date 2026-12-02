@@ -58,15 +58,15 @@ struct VoiceOffTests {
         }
     }
 
-    /// Held, the voice key (the right ⌘) arms nothing, starts nothing, and let go says nothing: no "Hold right ⌘ to talk".
+    /// Held, the voice key (fn) arms nothing, starts nothing, and let go says nothing: no "Hold fn to talk".
     @Test func holdingTheVoiceKeyDoesNothing() async {
         await withInterfaceLanguage("en") {
             let host = host()
             let before = host.outputs.count
-            host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [.command, .rightCommand], timestamp: 100))
+            host.modifiers(ModifierChange(key: .function, modifiers: .function, timestamp: 100))
             #expect(!host.timers.contains { if case .voiceHold = $0 { true } else { false } }, "\(host.timers)")
             host.fireTimers()
-            host.modifiers(ModifierChange(key: .modifier(.command, .right), modifiers: [], timestamp: 103))
+            host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 103))
             #expect(host.composer.voice == .off && !host.composer.isComposing)
             #expect(!host.platformActions.contains { if case .startVoice = $0 { true } else { false } }, "\(host.platformActions)")
             let notices = host.outputs.dropFirst(before).filter { if case .notice = $0 { true } else { false } }

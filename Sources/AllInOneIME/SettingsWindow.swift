@@ -1282,7 +1282,7 @@ struct SettingsView: View {
             .settingsRow(.inputLanguages, shown: model.spot)
             ForEach(LanguagePack.catalog) { pack in packRow(pack) }
             CodeInputRow(model: model)
-            if Features.voiceInput { voiceRows }  // off for now: the setting kept as it is
+            if Features.voiceInput { VoiceInputRows(model: model) }  // off for now: the setting kept as it is
             // Chinese's scheme, characters and shape codes, rows of their own while Chinese is typed (#120: out of its chip):
             // ChineseTypingSettings.swift.
             if model.config.inputLanguages.contains(.chinese) { ChineseTypingRows(model: model) }
@@ -1295,31 +1295,6 @@ struct SettingsView: View {
         // Pointed at something in a chip (the search found fuzzy pinyin): that chip opened.
         .onChange(of: model.spot) { openChipOfSpot() }
         .onAppear { openChipOfSpot() }
-    }
-
-    /// Voice input (`Features.voiceInput`, off for now): its switch, the speech models, the microphone.
-    @ViewBuilder private var voiceRows: some View {
-        Toggle(isOn: $model.config.voiceInput) {
-            titled(tr("按住右 ⌘ 说话，松开结束", "Hold right ⌘ to talk, release to stop"),
-                   tr("在这台 Mac 上识别，不上传", "Recognized on this Mac, never uploaded"))
-        }
-        if VoiceInput.isSupported {
-            ForEach([Language.chinese, .english], id: \.self) { language in
-                LabeledContent(tr("\(language.displayName)语音模型", "\(UIText.name(language)) speech model")) {
-                    modelStatus(language)
-                }
-            }
-            LabeledContent(tr("麦克风", "Microphone")) {
-                switch model.microphone {
-                case .granted: Text(tr("已允许", "Allowed")).foregroundStyle(.secondary)
-                case .notDetermined: Button(tr("允许使用麦克风", "Allow Microphone")) { model.microphoneAction() }
-                case .denied: Button(tr("已拒绝，去系统设置打开", "Denied: Open System Settings")) { model.microphoneAction() }
-                }
-            }
-            if let error = model.voiceError { Text(error).foregroundStyle(.red) }
-        } else {
-            Text(tr("需要 macOS 26 或更新版本。", "Needs macOS 26 or later.")).font(.caption).foregroundStyle(.secondary)
-        }
     }
 
     private func openChipOfSpot() {
@@ -2682,22 +2657,6 @@ struct SettingsView: View {
     /// process's is while it draws (set after a change, by `onChange`: ~ still when ~ was just changed to #).
     static func actionKeyNote(_ key: ActionKey, trigger: String) -> String {
         UIText.$scopedCommandTrigger.withValue(trigger) { UIText.actionKeyNote(key) }
-    }
-
-    @ViewBuilder
-    private func modelStatus(_ language: Language) -> some View {
-        if let progress = model.modelProgress[language] {
-            HStack {
-                ProgressView(value: progress).frame(width: 120)
-                Text(String(format: "%.0f%%", progress * 100)).foregroundStyle(.secondary).monospacedDigit()
-            }
-        } else {
-            switch model.installedModels[language] {
-            case true?: Text(tr("已安装", "Installed")).foregroundStyle(.secondary)
-            case false?: Button(tr("下载（只需一次）", "Download (once)")) { model.downloadModel(language) }
-            case nil: ProgressView().controlSize(.small)
-            }
-        }
     }
 
     /// Amazon Bedrock: the model, the AWS profile with its keys, and the region.

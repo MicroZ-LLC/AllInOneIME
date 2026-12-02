@@ -70,7 +70,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var defaultInput: Language
     /// `@improve` also translates, as `@translate @improve` (one request with both).
     public var improveTranslates: Bool
-    /// Hold the right Command key (Windows: the right Ctrl) to dictate (on-device speech recognition): the text is inserted, or
+    /// Hold fn (Windows: the right Ctrl) to dictate (on-device speech recognition): the text is inserted, or
     /// added to the @ command being written. A trial, off until the user turns it on: kept as `voiceInputOn` in the
     /// file (0.7.7), as every file before held `"voiceInput": true` (the default, always written) while the feature was
     /// switched off; that key is no longer read nor written.

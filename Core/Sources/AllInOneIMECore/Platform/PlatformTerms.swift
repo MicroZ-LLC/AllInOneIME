@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the interface calls the keys and the places of the system it runs on (`Platform.terms`), so that the core's text
-/// names them as that system does: on the Mac its symbols (⌘C, ⌃V, right ⌥, ⌥Space, ⏎, ⇧⏎, ⌫), "this Mac", Terminal
+/// names them as that system does: on the Mac its symbols (⌘C, ⌃V, right ⌥, ⌥Space, ⏎, ⇧⏎, ⌫) and fn, "this Mac", Terminal
 /// and `.app` bundles; on Windows the keys' names (Ctrl+C, Ctrl+V, right Ctrl, Ctrl+Space, Enter, Shift+Enter,
 /// Backspace), "this PC", a terminal and the apps of the Start menu (`.lnk`, `.exe`). Esc, Tab and the arrows are
 /// written the same everywhere (Esc, Tab, ↑↓), as are the digits that pick a row.
@@ -136,8 +136,15 @@ public struct PlatformTerms: Hashable, Sendable {
         return pick(1) + "–" + (keyStyle == .symbols ? pick(count) : String(count))
     }
 
-    /// The key held to dictate, which the text says is the right one ("right ⌥"): "⌥", "Ctrl".
-    public var voiceKey: String { name(roles.voiceHold.kind) }
+    /// The key held to dictate: "fn" (the Mac's, one key, called so also where it shows 🌐), "Ctrl" (Windows' right one,
+    /// which the text says is the right one: `voiceKeyHasSide`).
+    public var voiceKey: String {
+        guard case let .modifier(kind, _) = roles.voiceHold else { return "fn" }
+        return name(kind)
+    }
+
+    /// Whether the text names the voice key with its side ("right Ctrl"): a modifier's, which has a key on each side.
+    public var voiceKeyHasSide: Bool { roles.voiceHold.modifierKind != nil }
 
     /// The key tapped on its own as the action key (`ActionKey.optionTap`): "⌥", "Ctrl".
     public var actionTap: String { name(roles.actionTap) }

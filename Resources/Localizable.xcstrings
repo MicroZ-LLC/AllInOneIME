@@ -3308,8 +3308,56 @@
         }
       }
     },
+    "%@ speech model ready: hold fn to talk" : {
+      "comment" : "%@语音模型已就绪：按住 fn 说话",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spracherkennungsmodell für %@ bereit: fn-Taste halten und sprechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo de voz (%@) listo: mantén pulsada la tecla fn para hablar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle vocal %@ prêt : maintenez fn pour parler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の音声モデルの準備ができました：fnを押したまま話してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 음성 모델 준비됨: fn을 누른 채 말하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo de fala em %@ pronto: mantenha fn pressionado para falar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@語音模型已就緒：按住 fn 說話"
+          }
+        }
+      }
+    },
     "%@ speech model ready: hold right ⌘ to talk" : {
       "comment" : "%@语音模型已就绪：按住右 ⌘ 说话",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7182,8 +7230,56 @@
         }
       }
     },
+    "Allow the microphone in the dialog, then hold fn again" : {
+      "comment" : "请在弹窗里允许使用麦克风，然后再按住 fn 说话",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube im Dialog den Zugriff auf das Mikrofon und halte dann erneut die fn-Taste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite el acceso al micrófono en el cuadro de diálogo y vuelve a mantener pulsada la tecla fn"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez le micro dans la fenêtre, puis maintenez à nouveau fn"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダイアログでマイクを許可してから、もう一度fnを押したまま話してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대화상자에서 마이크를 허용한 다음, fn을 다시 누른 채 말하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permita o microfone na caixa de diálogo e mantenha fn pressionado de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在對話框中允許使用麥克風，然後再按住 fn"
+          }
+        }
+      }
+    },
     "Allow the microphone in the dialog, then hold right ⌘ again" : {
       "comment" : "请在弹窗里允许使用麦克风，然后再按住右 ⌘ 说话",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

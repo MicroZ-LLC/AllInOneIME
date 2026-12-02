@@ -125,6 +125,8 @@ public enum Doctor {
         public var accessibility: Permission = .unknown
         /// Unknown, so not checked, while voice input is off (`Features.voiceInput`): the shell doesn't look.
         public var microphone: Permission = .unknown
+        /// What macOS itself does on fn, the voice key (`FnKeyAction`); nil, not checked: voice input off, not a Mac.
+        public var fnKey: FnKeyAction?
         /// The apps the commands control (Notes, Reminders, Terminal, Messages) and whether that's allowed (unknown: not
         /// told without asking).
         public var automation: [String: Permission] = [:]
@@ -377,18 +379,7 @@ public enum Doctor {
                                              "Some features don't fully work without it; if it's already on in System Settings, turn it off and on again.")))
         case .unknown: break
         }
-        if facts.config?.voiceInput != false {
-            switch facts.microphone {
-            case .granted: out.append(Finding(area: .permissions, status: .ok, title: t.tr("麦克风已允许", "The microphone is allowed")))
-            case .denied:
-                out.append(Finding(area: .permissions, status: .problem, title: t.tr("麦克风没有允许", "The microphone isn't allowed"),
-                                   detail: t.tr("语音输入用不了", "voice input can't work"), fix: .openPrivacy(.microphone)))
-            case .notDetermined:
-                out.append(Finding(area: .permissions, status: .ok,
-                                   title: t.tr("麦克风：第一次说话时会问", "The microphone: asked the first time you dictate")))
-            case .unknown: break
-            }
-        }
+        out += voice(facts, t)  // Doctor+Voice.swift
         let denied = facts.automation.filter { $0.value == .denied }.keys.sorted()
         if !denied.isEmpty {
             out.append(Finding(area: .permissions, status: .warning,

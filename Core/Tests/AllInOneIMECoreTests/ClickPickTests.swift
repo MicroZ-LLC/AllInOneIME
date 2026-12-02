@@ -138,7 +138,7 @@ struct ClickPickTests {
         let c = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: .enter)  // as if voice input were on
         type("@imp", c)
         _ = c.handleKeyDown(tab)
-        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: .function, timestamp: 0)
         _ = c.voiceHoldElapsed()
         #expect(c.voice != .off && c.choose(index: 0).isEmpty)
     }

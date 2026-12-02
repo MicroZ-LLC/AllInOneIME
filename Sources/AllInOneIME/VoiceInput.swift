@@ -3,7 +3,7 @@ import AVFoundation
 import Foundation
 import Speech
 
-/// Voice input: hold the right Command key, speak, release. Speech is recognized on the Mac by
+/// Voice input: hold fn, speak, release. Speech is recognized on the Mac by
 /// Apple's SpeechAnalyzer (macOS 26+); audio never leaves the machine. The language follows the
 /// input mode: Chinese → zh_CN (zh_TW, zh_HK in Taiwan's and Hong Kong's characters), English → en_US.
 enum VoiceInput {
@@ -42,6 +42,12 @@ enum VoiceInput {
     static func requestMicrophoneAccess() async -> Bool {
         guard Features.voiceInput else { return false }
         return await AVCaptureDevice.requestAccess(for: .audio)
+    }
+
+    /// What macOS itself does on a press of fn, the voice key (System Settings → Keyboard): its preference, read only (a
+    /// read of the preferences daemon's copy, as any app's own defaults are read).
+    static var fnKeyAction: FnKeyAction {
+        FnKeyAction(usageType: CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int)
     }
 
     static let microphoneSettingsURL =
