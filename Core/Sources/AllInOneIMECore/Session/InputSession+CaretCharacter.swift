@@ -12,12 +12,19 @@ extension InputSession {
 
     /// The composer's command trigger keeps its existing typed-word rule; digit punctuation reads field text first.
     func characterBeforeCaret() -> Character? {
-        keyContext.flatMap { characterBeforeCaret(in: $0) }
+        keyContext.flatMap { characterBeforeCaret(in: $0, key: keyBeingHandled) }
     }
 
-    func characterBeforeCaret(in context: FieldContext) -> Character? {
-        if [".", ",", ":"].contains(keyBeingHandled?.printableText ?? "") {
+    /// The character before the caret where `key`, digit punctuation or the magic key, is typed (nil: none, or not
+    /// known). A magic key that may be Chinese punctuation goes by the field's own character there
+    /// (`characterBeforePunctuationTrigger`); the default @ and the other magic keys by what the user typed straight into
+    /// the field, as the field confirms it.
+    func characterBeforeCaret(in context: FieldContext, key: KeyEvent?) -> Character? {
+        if [".", ",", ":"].contains(key?.printableText ?? "") {
             return characterBeforeDigitPunctuation(in: context)
+        }
+        if let typed = key?.printableText, composer.triggerMayBePunctuation(typed) {
+            return characterBeforePunctuationTrigger(in: context)
         }
         guard let typed = remembered(lastTyped.character) else { return nil }
         guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else { return typed }
@@ -25,6 +32,20 @@ extension InputSession {
         case .unknown: return typed
         case .nothing: return nil
         case let .text(before): return before == String(typed) ? typed : nil
+        }
+    }
+
+    /// What is before the caret for a magic key that may be Chinese punctuation (`Composer.triggerMayBePunctuation`):
+    /// what the field says, whoever typed it (nothing there: a sentence's start, or a selection the command works on);
+    /// where it says nothing (not read, a terminal, a password manager), what the user typed there, as for @.
+    private func characterBeforePunctuationTrigger(in context: FieldContext) -> Character? {
+        guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else {
+            return remembered(lastTyped.character)
+        }
+        switch context.beforeCaret {
+        case .unknown: return remembered(lastTyped.character)
+        case .nothing: return nil
+        case let .text(before): return before.last
         }
     }
 

@@ -859,10 +859,12 @@ public final class InputSession {
 
     /// What of the field `key` may need, given what was read of it so far (`context`): what the shell reads before it hands
     /// the key on, asking again until there is nothing more: three reads at most (whether secure input is on; what the key
-    /// may need, with the character before an "@", and once a field where suggestions may show or a command starts,
-    /// whether it's a password field all the same; the selection, unless that "@" comes right after a word or the field
-    /// isn't told yet to be no password field: `fieldMayBeRead`). Nothing of the field's text for a command where it
-    /// stays here (`FieldInfo.textStaysHere`: a terminal, a password manager). A shell where reading is cheap reads it all.
+    /// may need, with the character before an "@" (always for a magic key that may be Chinese punctuation:
+    /// `Composer.triggerMayBePunctuation`), and once a field where suggestions may show or a command starts, whether it's
+    /// a password field all the same; the selection, unless that "@" comes right after a word (or, for one that may be
+    /// Chinese punctuation, right after Chinese: `Composer.triggerOpensNoList`) or the field isn't told yet to be no
+    /// password field: `fieldMayBeRead`). Nothing of the field's text for a command where it stays here
+    /// (`FieldInfo.textStaysHere`: a terminal, a password manager). A shell where reading is cheap reads it all.
     public func fieldWants(for key: KeyEvent, given context: FieldContext) -> FieldContext.Parts {
         // First whether anything is composed at all: nothing else is read in a password field.
         var wants: FieldContext.Parts = [.secure]
@@ -878,10 +880,11 @@ public final class InputSession {
         if key.printableText == config.commandTrigger, !composer.isLevelTwo, composer.draft.isEmpty, let engine = composer.engine,
            !engine.snapshot().isComposing {
             let staysHere = (context.field ?? field).textStaysHere
-            if lastTyped.character != nil, !staysHere { wants.insert(.beforeCaret) }
+            // One that may be Chinese punctuation (! $ ^ in pinyin) reads it whoever typed it: after Chinese, it's that.
+            if lastTyped.character != nil || composer.triggerMayBePunctuation(config.commandTrigger), !staysHere { wants.insert(.beforeCaret) }
             if passwordField(for: context) == nil { wants.insert(.passwordField) }
-            let afterWord = context.read.contains(.beforeCaret)
-                && characterBeforeCaret(in: context).map(Composer.continuesWord) == true
+            let afterWord = context.read.contains(.beforeCaret) && characterBeforeCaret(in: context, key: key)
+                .map { composer.triggerOpensNoList(after: $0, trigger: config.commandTrigger) } == true
             if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !afterWord, !staysHere,
                usesSelection(in: (context.field ?? field).app, config: config), mayRead {
                 wants.formUnion([.selection, .selectedRange])  // where it is, as the field reports it: a click moves it

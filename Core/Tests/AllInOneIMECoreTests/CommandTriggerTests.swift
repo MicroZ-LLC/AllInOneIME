@@ -118,7 +118,8 @@ struct CommandTriggerTests {
     // MARK: Typing goes on
 
     /// With a trigger that types as itself, pinyin's own keys and the punctuation after a space or Chinese reach the engine
-    /// as before: only the trigger opens the list.
+    /// as before: only the trigger opens the list (! $ ^ after a space: after Chinese they're pinyin's punctuation,
+    /// TriggerPunctuationAcceptanceTests).
     @Test func otherSymbolsStillTypeWithAnAllowedTrigger() {
         for trigger in Config.commandTriggers + ["|"] {
             let composer = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -129,7 +130,9 @@ struct CommandTriggerTests {
                 _ = composer.handleKeyDown(k(symbol))
                 #expect(composer.draft.isEmpty && composer.paletteMatches.isEmpty, "\(trigger): \(symbol) opened the list")
             }
-            #expect(composer.handleKeyDown(k(trigger)).handled && composer.draft == trigger && !composer.paletteMatches.isEmpty)
+            if trigger.first.map(Config.punctuationTriggers.contains) == true { composer.characterBeforeCaret = { " " } }
+            #expect(composer.handleKeyDown(k(trigger)).handled && composer.draft == trigger && !composer.paletteMatches.isEmpty,
+                    "\(trigger) didn't open the list")
         }
     }
 
