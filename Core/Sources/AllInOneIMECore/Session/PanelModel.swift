@@ -113,6 +113,23 @@ public struct PanelModel: Equatable, Sendable {
         case error(String)
     }
 
+    /// A symbol before the status's text (`statusIcon`), by what it stands for, as `IconToken.Builtin` names the rows'
+    /// icons: each shell draws its own, the size of the text; on Apple platforms an SF Symbol (`appleSymbol`).
+    public enum StatusIcon: String, CaseIterable, Sendable {
+        /// Voice input recording (the voice key held): a microphone, in red.
+        case listening
+        /// The voice key let go, its final text awaited: a waveform, dimmed.
+        case recognizing
+
+        /// Its SF Symbol, on Apple platforms.
+        public var appleSymbol: String {
+            switch self {
+            case .listening: return "mic.fill"
+            case .recognizing: return "waveform"
+            }
+        }
+    }
+
     /// The line of input on top, with its caret: what is being typed (nothing is marked in the field: pinyin, a command's
     /// draft), a refine instruction or an `@question` conversation's next question being typed.
     public struct Input: Equatable, Sendable {
@@ -183,6 +200,8 @@ public struct PanelModel: Equatable, Sendable {
     /// The row the key that picks takes (⏎, Space; Tab too on suggestions' rows): drawn selected.
     public var highlighted: Int?
     public var status: Status
+    /// A symbol before the status's text (voice input's), drawn instead of any character in it. Nil: none.
+    public var statusIcon: StatusIcon?
     /// The line of input with its caret, first (or after `handoff`).
     public var input: Input?
     /// Where a conversation can go on, on top.
@@ -218,13 +237,14 @@ public struct PanelModel: Equatable, Sendable {
     /// Translate as You Type's chip on top; with it the panel is only as wide as it needs, unless a footer is there.
     public var chip: Chip?
 
-    public init(rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, input: Input? = nil,
+    public init(rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,
                 handoff: Handoff? = nil, header: [String] = [], candidates: String? = nil, footer: String = "", detail: String? = nil,
                 horizontal: Bool = false, transcript: Bool = false, chip: Chip? = nil, hints: [Hint] = [], note: String? = nil,
                 candidatesHint: Hint? = nil, pending: Int = 0, candidatesHighlighted: Int = 0) {
         self.rows = rows
         self.highlighted = highlighted
         self.status = status
+        self.statusIcon = statusIcon
         self.input = input
         self.handoff = handoff
         self.header = header

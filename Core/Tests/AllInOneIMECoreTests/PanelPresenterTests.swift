@@ -437,6 +437,50 @@ struct PanelPresenterTests {
         #expect([850, 1234, 9999, 12_345].map(PanelPresenter.count) == ["850", "1.2k", "9.9k", "12k"])
     }
 
+    // MARK: - Voice input
+
+    /// Holding the right ⌘ (the voice key) and letting it go: the status line says it listens, then what was heard, after
+    /// a microphone; once the key is let go, after a waveform until the final text is in. The symbol is the model's
+    /// (`statusIcon`), each shell drawing its own: no emoji in the status's text.
+    @Test func voiceInputsStatusCarriesItsSymbolNotAnEmoji() throws {
+        let c = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: .space)  // as if voice input were on
+        c.commands = Command.builtins
+        func status(_ presenter: PanelPresenter) -> (PanelModel.Status, PanelModel.StatusIcon?) {
+            let model = presenter.model(for: c)
+            #expect(!(model.statusText ?? "").unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0x1F399 },
+                    "\(model.status)")
+            return (model.status, model.statusIcon)
+        }
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
+        _ = c.voiceHoldElapsed()
+        let id = try #require(c.voice.id)
+        #expect(status(zh) == (.hint("正在听…"), .listening) && status(en) == (.hint("Listening…"), .listening))
+        _ = c.voiceText("我今天", id: id)
+        #expect(status(zh) == (.hint("我今天"), .listening) && status(en) == (.hint("我今天"), .listening))
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 0)
+        #expect(c.voice == .finishing(id: id, text: "我今天"))
+        #expect(status(zh) == (.hint("我今天"), .recognizing) && status(en) == (.hint("我今天"), .recognizing))
+        _ = c.voiceFinished("我今天有点不舒服", id: id)
+        #expect(c.voice == .off && zh.model(for: c).statusIcon == nil && en.model(for: c).statusIcon == nil)
+
+        // Let go before anything was heard: it says it recognizes.
+        let d = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: .space)
+        _ = d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
+        _ = d.voiceHoldElapsed()
+        _ = d.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [], timestamp: 0)
+        let (zhModel, enModel) = (zh.model(for: d), en.model(for: d))
+        #expect(zhModel.status == .hint("识别中…") && zhModel.statusIcon == .recognizing)
+        #expect(enModel.status == .hint("Recognizing…") && enModel.statusIcon == .recognizing)
+        // Nothing else has a symbol on its status.
+        #expect(zh.model(for: composer()).statusIcon == nil && PanelModel.notice("英").statusIcon == nil)
+    }
+
+    /// The symbols a shell maps (`StatusIcon`), each with an Apple symbol.
+    @Test func theStatusSymbolsAreTheListAShellMaps() {
+        #expect(PanelModel.StatusIcon.allCases.map(\.rawValue) == ["listening", "recognizing"])
+        #expect(PanelModel.StatusIcon.allCases.map(\.appleSymbol) == ["mic.fill", "waveform"])
+    }
+
     // MARK: - Notices and the chip
 
     @Test func aNoticeOnItsOwnIsAHint() {

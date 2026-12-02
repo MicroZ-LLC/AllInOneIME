@@ -1264,7 +1264,12 @@ final class CandidateView: NSView {
         }
     }
 
+    /// The status line as drawn: its text, after its symbol if it has one (`PanelModel.statusIcon`).
     private func statusString() -> NSAttributedString? {
+        Self.status(plainStatusString(), icon: model.statusIcon, dark: isDark)
+    }
+
+    private func plainStatusString() -> NSAttributedString? {
         switch model.status {
         case .none:
             return nil
@@ -1658,34 +1663,6 @@ final class CandidateView: NSView {
         let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2)
         image.draw(in: NSRect(origin: origin, size: size), from: .zero, operation: .sourceOver, fraction: 1,
                    respectFlipped: true, hints: nil)
-    }
-
-    private struct SymbolKey: Hashable {
-        var name: String
-        var pointSize: CGFloat
-        var color: NSColor
-        var dark: Bool
-        var inked: Bool
-    }
-    private static var symbols: [SymbolKey: NSImage] = [:]
-
-    /// An SF Symbol in `color` (`inked`: a little darker on light, lighter on dark, as on an icon's tinted square), made
-    /// once for each appearance: drawn with each key, it isn't looked up and colored again. Nil: no such symbol.
-    private static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, inked: Bool = false) -> NSImage? {
-        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, inked: inked)
-        if let image = symbols[key] { return image }
-        var ink = color
-        if inked, let rgb = color.usingColorSpace(.sRGB) {
-            ink = (dark ? rgb.blended(withFraction: 0.15, of: .white) : rgb.blended(withFraction: 0.22, of: .black)) ?? rgb
-        }
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [ink]))
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
-            return nil
-        }
-        if symbols.count > 200 { symbols.removeAll(keepingCapacity: true) }
-        symbols[key] = image
-        return image
     }
 
     // MARK: - Motion

@@ -354,7 +354,7 @@ public struct PanelPresenter {
         } else if composer.voice != .off {
             let heard = composer.voice.text
             if case .listening = composer.voice {
-                model.status = .hint("🎙 " + (heard.isEmpty ? t.tr("正在听…", "Listening…") : heard))
+                (model.status, model.statusIcon) = (.hint(heard.isEmpty ? t.tr("正在听…", "Listening…") : heard), .listening)
                 // The action key while the right voice key is still held (⌘Return; Space only where the voice key is
                 // the action tap's kind, ⌥Space: ⌘Space is the system's): stop and run it.
                 let key = composer.actionKey, voice = terms.voiceKey, roles = composer.modifierRoles
@@ -365,7 +365,7 @@ public struct PanelPresenter {
                                             "Release right \(voice) to stop · Space run now · Esc cancel"))
                     : t.tr("松开右 \(voice) 结束 · Esc 取消", "Release right \(voice) to stop · Esc cancel")
             } else {
-                model.status = .hint("🎙 " + (heard.isEmpty ? t.tr("识别中…", "Recognizing…") : heard))
+                (model.status, model.statusIcon) = (.hint(heard.isEmpty ? t.tr("识别中…", "Recognizing…") : heard), .recognizing)
                 model.footer = composer.actsAfterVoice
                     ? t.tr("识别完就发送 · Esc 取消", "Sends once recognized · Esc cancel")
                     : t.tr("识别中… · Esc 取消", "Recognizing… · Esc cancel")

@@ -73,6 +73,62 @@ extension CandidateView.Icon {
     }
 }
 
+// MARK: - Symbols as the panel draws them
+
+extension CandidateView {
+    private struct SymbolKey: Hashable {
+        var name: String
+        var pointSize: CGFloat
+        var color: NSColor
+        var dark: Bool
+        var inked: Bool
+        var weight: NSFont.Weight
+    }
+    private static var symbols: [SymbolKey: NSImage] = [:]
+
+    /// An SF Symbol in `color` (`inked`: a little darker on light, lighter on dark, as on an icon's tinted square), made
+    /// once for each appearance: drawn with each key, it isn't looked up and colored again. Semibold as on an icon's
+    /// square; one in a line of text (`status`) as heavy as the text. Nil: no such symbol.
+    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, inked: Bool = false,
+                       weight: NSFont.Weight = .semibold) -> NSImage? {
+        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, inked: inked, weight: weight)
+        if let image = symbols[key] { return image }
+        var ink = color
+        if inked, let rgb = color.usingColorSpace(.sRGB) {
+            ink = (dark ? rgb.blended(withFraction: 0.15, of: .white) : rgb.blended(withFraction: 0.22, of: .black)) ?? rgb
+        }
+        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [ink]))
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
+            return nil
+        }
+        if symbols.count > 200 { symbols.removeAll(keepingCapacity: true) }
+        symbols[key] = image
+        return image
+    }
+
+    /// The status line's `text` after its symbol (`PanelModel.statusIcon`), as a symbol goes in a line of text: the
+    /// text's size and weight, on its baseline, the rows' icon gap after it. Voice input's: a microphone in red while it
+    /// listens, a waveform dimmed while it recognizes. No symbol, or none on this Mac: `text` as it is.
+    static func status(_ text: NSAttributedString?, icon: PanelModel.StatusIcon?, dark: Bool) -> NSAttributedString? {
+        let font = Fonts.status, color: NSColor = icon == .listening ? .systemRed : .secondaryLabelColor
+        guard let text, let icon, let image = symbol(icon.appleSymbol, pointSize: font.pointSize, color: color, dark: dark,
+                                                     weight: .regular) else { return text }
+        let attachment = NSTextAttachment()
+        attachment.image = image
+        // On the text's baseline: a symbol's alignment rect runs from its baseline to its cap height.
+        attachment.bounds = NSRect(origin: NSPoint(x: 0, y: -image.alignmentRect.minY), size: image.size)
+        let line = NSMutableAttributedString(attachment: attachment)
+        // The color too, should the text system tint the symbol as a template with it.
+        line.addAttributes([.font: font, .foregroundColor: color], range: NSRange(location: 0, length: line.length))
+        // The gap: a space made as wide (kerning the symbol itself moves nothing).
+        let space = (" " as NSString).size(withAttributes: [.font: font]).width
+        line.append(NSAttributedString(string: " ", attributes: [.font: font, .kern: Metrics.iconGap - space]))
+        line.append(text)
+        return line
+    }
+}
+
 extension NSColor {
     /// An icon's color: the system's colors (they follow the appearance), a gray, or an exact sRGB one.
     static func icon(_ color: IconToken.Color) -> NSColor {
