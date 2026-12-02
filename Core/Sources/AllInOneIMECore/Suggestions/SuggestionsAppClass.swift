@@ -8,7 +8,7 @@ public enum SuggestionsAppClass: Equatable, Sendable {
     case ordinary
     /// Chat apps and browsers: the `chat` template.
     case chat
-    /// Terminals and code editors: `{match}` (a snippet as its trigger).
+    /// Terminals and code editors: a source's own `terminal` templates, else `{match}` (a snippet as its trigger).
     case codeEditor
     /// Launchers, remote desktops, virtual machines, SSH clients, password managers (`PasswordManagers`: what is typed
     /// there may be a secret, as autocomplete and learning leave them alone): no rows, and nothing looked up.
