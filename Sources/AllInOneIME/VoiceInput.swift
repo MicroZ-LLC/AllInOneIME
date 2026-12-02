@@ -376,6 +376,8 @@ final class DictationSession: @unchecked Sendable {
         let count = Int(buffer.frameLength)
         var sum: Float = 0
         for index in 0..<count { sum += samples[index] * samples[index] }
+        // A sample that is no number (a broken device) would stay in the smoothed loudness for the whole recording.
+        guard sum.isFinite else { return nil }
         let decibels = 10 * log10(max(Double(sum) / Double(count), 1e-10))
         return min(max((decibels + 50) / 40, 0), 1)
     }

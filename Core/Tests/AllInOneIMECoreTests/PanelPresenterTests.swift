@@ -448,6 +448,19 @@ struct PanelPresenterTests {
         return (c, try #require(c.voice.id))
     }
 
+    #if canImport(AppKit)
+    /// VoiceOver is told the words heard so far (they show in the input line, which is no element of the panel's): with
+    /// nothing heard, or with no voice mark, the status as ever.
+    @MainActor @Test func voiceOverIsToldTheWordsHeard() {
+        var model = PanelModel(status: .hint("Listening…"), statusIcon: .listening, input: .init(text: "hello there", caret: 11))
+        #expect(PanelAccessibility.spoken(model) == "hello there")
+        model.input = nil
+        #expect(PanelAccessibility.spoken(model) == "Listening…")
+        model = PanelModel(status: .hint("⏎ → Notes"), input: .init(text: "nihao", caret: 5))
+        #expect(PanelAccessibility.spoken(model) == "⏎ → Notes")
+    }
+    #endif
+
     /// Holding the right ⌘ (the voice key) and letting it go: the status line says it listens, then, once the key is let
     /// go, that it recognizes until the final text is in, after voice input's mark (`statusIcon`, each shell drawing its
     /// own: no emoji in the status's text). What was heard shows once: in the input line, never in the status too.
