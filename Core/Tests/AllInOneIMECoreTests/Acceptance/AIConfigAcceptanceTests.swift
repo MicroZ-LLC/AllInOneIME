@@ -332,6 +332,9 @@ struct AIConfigAcceptanceTests {
             ("openai.baseURL", "https://api.example.com/v1", { $0.openai.baseURL == "https://api.example.com/v1" }),
             ("appProfiles.WeChat.noAI", true, { $0.profile(for: AIC.wechat.bundleID)?.noAI == true }),
             ("appProfiles.WeChat.suggestionsInsert", "titleAndLink", { $0.profile(for: AIC.wechat.bundleID)?.suggestionsInsert == .titleAndLink }),
+            // The magic key (owner, 2026-12-02; AIMagicKeyAcceptanceTests); last, so a failure here
+            // leaves the others checked.
+            ("commandTrigger", "#", { $0.commandTrigger == "#" }),
         ]
         // The table covers the whole allowlist.
         let covered = Set(cases.map(\.key))

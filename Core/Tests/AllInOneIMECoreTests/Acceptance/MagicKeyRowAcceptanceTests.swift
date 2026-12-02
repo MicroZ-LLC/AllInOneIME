@@ -11,11 +11,12 @@ import Testing
 //      iCloud as |; never reset to @ nor rewritten. It isn't one of the ten, but it is still a valid magic key.
 //   5. ! $ ^ (new in 0.7.7) are taken everywhere the older symbols (~ @ # % & * +) are: the config file, the check
 //      (`Config.validCommandTrigger`, `commandTriggerProblem`), Settings' field (`SettingsService`), sync through
-//      iCloud (`ICloudSync.problem`, `applying`, `values`) and the request field ("Say what to change"), which doesn't
-//      change the magic key at all today (`commandTrigger` isn't in `AIConfig`'s allow-list): new symbols and older ones
-//      get the same refusal there, pinned by the test (the on-device model a stub). Typed at a sentence's start, each opens the command list. Everything else is refused, with a message that
-//      lists the ten symbols that work: ( ) _ and the other symbols typing needs, letters, digits, a space, nothing, two
-//      characters, another script's.
+//      iCloud (`ICloudSync.problem`, `applying`, `values`) and the request field ("Say what to change", `AIConfig`), which
+//      changes the magic key since the owner's decision of 2026-12-02: there each of the ten, new or older, is previewed
+//      and applied alike (the on-device model a stub; AIMagicKeyAcceptanceTests has the rest of that decision). Typed at
+//      a sentence's start, each opens the command list. Everything else is refused, with a message that lists the ten
+//      symbols that work: ( ) _ and the other symbols typing needs, letters, digits, a space, nothing, two characters,
+//      another script's; the request field refuses | too (kept in a config that has it, never chosen there).
 // Not seen here: the Settings window as drawn (the row of keys, its legends, the dimmed keys, VoiceOver's names), which
 // is the Mac's (MagicKeyRowMacAcceptanceTests).
 //
@@ -169,8 +170,9 @@ struct MagicKeyRowAcceptanceTests {
     }
 
     /// The request field ("Say what to change"): the model's answer that sets the magic key to one of the new symbols
-    /// comes to what the same answer with an older symbol comes to (previewed and applied, or refused alike), through the
-    /// service as Settings asks it, the on-device model a stub (`AICAppleStub`): nothing goes out.
+    /// comes to what the same answer with an older symbol comes to, and since the owner's decision of 2026-12-02 that is
+    /// previewed and applied, for every one of the ten, through the service as Settings asks it, the on-device model a
+    /// stub (`AICAppleStub`): nothing goes out.
     @Test func theRequestFieldTreatsTheNewSymbolsLikeTheOlderOnes() async throws {
         var outcomes: [String: String] = [:]
         for symbol in Self.added + Self.older {
@@ -180,14 +182,37 @@ struct MagicKeyRowAcceptanceTests {
             let answer = try await AIC.service(apple).ask("use \(symbol) as the magic key", context: AIC.context(config))
             outcomes[symbol] = Self.requestOutcome(answer.text, symbol: symbol, config: config)
         }
+        #expect(Set(outcomes.keys) == Set(Self.choosable), "asked for \(outcomes.keys.sorted())")
         let reference = try #require(outcomes["%"])
-        // The request field doesn't change the magic key (it is changed in Settings): every symbol is refused alike.
-        #expect(reference == "no preview: notAllowed", "the request field now answers \(reference) for %")
+        // The request field changes the magic key (owner, 2026-12-02): every symbol is previewed and applied alike.
+        #expect(reference == "applied", "the request field answers \(reference) for %")
         for symbol in Self.added {
-            #expect(outcomes[symbol] == reference, "\(symbol): \(outcomes[symbol] ?? "-"); % (older): \(reference)")
+            #expect(outcomes[symbol] == "applied", "\(symbol): \(outcomes[symbol] ?? "-"); % (older): \(reference)")
         }
         for symbol in Self.older {
-            #expect(outcomes[symbol] == reference, "older \(symbol): \(outcomes[symbol] ?? "-"); %: \(reference)")
+            #expect(outcomes[symbol] == "applied", "older \(symbol): \(outcomes[symbol] ?? "-"); %: \(reference)")
+        }
+    }
+
+    /// The request field refuses what Settings refuses, and | as well (an older config keeps it; it is never chosen): the
+    /// one line shown instead of a preview says which symbols work, exactly the ten, with the interface in English and in
+    /// Chinese; the magic key stays as it was. Through the service, the on-device model a stub: nothing goes out.
+    @Test func theRequestFieldRefusesEverythingElseWithTheSymbolsThatWork() async throws {
+        var config = AIC.base
+        config.commandTrigger = "^"
+        for value in Self.refused + ["|"] {
+            let shown = String(reflecting: value)
+            let apple = AICAppleStub([AIC.answer([("commandTrigger", value)])])
+            let answer = try await AIC.service(apple).ask("use \(value) as the magic key", context: AIC.context(config))
+            for chinese in [false, true] {
+                let language = chinese ? "zh" : "en"
+                guard let line = Self.requestRefusal(answer.text, config: config, env: AIC.env(chinese: chinese)) else {
+                    Issue.record("\(language): \(shown) was previewed")
+                    continue
+                }
+                let listed = Self.listedSymbols(line)
+                #expect(listed.count == 10 && Set(listed) == Set(Self.choosable), "\(language): \(shown): lists \(listed) in \(line)")
+            }
         }
     }
 
@@ -307,6 +332,15 @@ struct MagicKeyRowAcceptanceTests {
         case let .failure(failure):
             return "no preview: \(failure)"
         }
+    }
+
+    /// The one line the request field shows for `answer` instead of a preview, as the Settings page reads it (an answer it
+    /// can't read is not understood; `AIConfig.failureLine`); nil when it is previewed.
+    static func requestRefusal(_ answer: String, config: Config, env: AIConfig.Environment) -> String? {
+        let proposal = try? AIConfig.parse(answer)
+        let outcome = proposal.map { AIConfig.preview($0, config: config, environment: env) } ?? .failure(.notUnderstood)
+        guard case let .failure(failure) = outcome else { return nil }
+        return AIConfig.failureLine(failure, proposal: proposal, config: config, environment: env)
     }
 
     /// A Settings service on a config file of its own: the interface in `language`, the magic key `trigger` (nil: none
