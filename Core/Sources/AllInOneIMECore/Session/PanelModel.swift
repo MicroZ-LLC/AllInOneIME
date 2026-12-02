@@ -113,21 +113,14 @@ public struct PanelModel: Equatable, Sendable {
         case error(String)
     }
 
-    /// A symbol before the status's text (`statusIcon`), by what it stands for, as `IconToken.Builtin` names the rows'
-    /// icons: each shell draws its own, the size of the text; on Apple platforms an SF Symbol (`appleSymbol`).
+    /// A mark before the status's text (`statusIcon`), by what it stands for, as `IconToken.Builtin` names the rows'
+    /// icons: each shell draws its own, the size of the text (the Mac: `VoiceBarsView`). Voice input's is sound bars, no
+    /// microphone; its two states told apart by more than their color.
     public enum StatusIcon: String, CaseIterable, Sendable {
-        /// Voice input recording (the voice key held): a microphone, in red.
+        /// Voice input recording (the voice key held): the bars in red, moving.
         case listening
-        /// The voice key let go, its final text awaited: a waveform, dimmed.
+        /// The voice key let go, its final text awaited: the bars dimmed, low and still.
         case recognizing
-
-        /// Its SF Symbol, on Apple platforms.
-        public var appleSymbol: String {
-            switch self {
-            case .listening: return "mic.fill"
-            case .recognizing: return "waveform"
-            }
-        }
     }
 
     /// The line of input on top, with its caret: what is being typed (nothing is marked in the field: pinyin, a command's
@@ -200,7 +193,7 @@ public struct PanelModel: Equatable, Sendable {
     /// The row the key that picks takes (⏎, Space; Tab too on suggestions' rows): drawn selected.
     public var highlighted: Int?
     public var status: Status
-    /// A symbol before the status's text (voice input's), drawn instead of any character in it. Nil: none.
+    /// A mark before the status's text (voice input's), drawn instead of any character in it. Nil: none.
     public var statusIcon: StatusIcon?
     /// The line of input with its caret, first (or after `handoff`).
     public var input: Input?

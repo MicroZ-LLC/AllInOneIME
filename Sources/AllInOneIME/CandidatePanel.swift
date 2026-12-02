@@ -136,6 +136,7 @@ final class CandidatePanel: NSPanel {
         // Up already: no narrower than it shows (`CandidateView.minimumWidth`); coming up, as wide as its rows need.
         view.minimumWidth = appearing ? 0 : frame.width
         view.model = model
+        view.voiceBarsShown(true)
         let (nextFrame, side) = placement(at: anchor)
         // The pinyin candidates' line on the side nearest the caret, laid out for that side before anything is drawn: the
         // rows are never seen where the other side would have them.
@@ -226,6 +227,7 @@ final class CandidatePanel: NSPanel {
         placed = nil
         view.minimumWidth = 0
         view.panelHidden()
+        view.voiceBarsShown(false)  // still at once
         contentView?.layer?.removeAnimation(forKey: "appear")
         // No stale candidates or invisible hit target. Reuse the ordered window during a burst of typing:
         // ordering it out on every commit can stall the IME on a WindowServer fence in the client app.
@@ -1006,7 +1008,7 @@ final class CandidateView: NSView {
         }
         fitRows(height: ceil(y + p), rowsTop: rowsTop, rowsBottom: rowsBottom, width: width)
         contentSize = NSSize(width: ceil(width), height: min(ceil(y + p), ceil(y + p) - overflow))
-        updateShimmer()
+        updateMotion()
         needsDisplay = true
         // Other rows under a pointer that stayed put: the one there now (the pointer asked once, for both).
         let location = window.flatMap { $0.isVisible ? convert($0.mouseLocationOutsideOfEventStream, from: nil) : nil }
@@ -1264,35 +1266,7 @@ final class CandidateView: NSView {
         }
     }
 
-    /// The status line as drawn: its text, after its symbol if it has one (`PanelModel.statusIcon`).
-    private func statusString() -> NSAttributedString? {
-        Self.status(plainStatusString(), icon: model.statusIcon, dark: isDark)
-    }
-
-    private func plainStatusString() -> NSAttributedString? {
-        switch model.status {
-        case .none:
-            return nil
-        case let .loading(text):
-            // Rows held for what is coming say it already (and the footer who writes them).
-            guard model.pending == 0 || model.transcript else { return nil }
-            return NSAttributedString(string: text, attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.secondaryLabelColor,
-            ])
-        case let .hint(text):
-            return NSAttributedString(string: text, attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.labelColor,
-            ])
-        case .list:
-            return NSAttributedString(string: model.statusText ?? "", attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.labelColor,
-            ])
-        case let .error(message):
-            return NSAttributedString(string: "⚠︎ \(message)", attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.systemRed,
-            ])
-        }
-    }
+    // The status line as drawn (`statusString`): CommandIcons.swift, with voice input's mark.
 
     /// The footer as drawn (`PanelModel.footerHints`): a note, a few keys on keycaps with their words, the detail on the
     /// right; or, when it names no key, its words as they are. Read from the model as it is laid out.
@@ -1709,6 +1683,12 @@ final class CandidateView: NSView {
         self.sliding = nil
         link.invalidate()
         slideLink = nil
+    }
+
+    /// What moves on the panel, where the layout put it: the light over rows on their way, voice input's bars.
+    private func updateMotion() {
+        updateShimmer()
+        placeVoiceBars(status: statusFrame)
     }
 
     /// The light passing over the bars of rows on their way: on while there are some, the panel on screen, and motion on.

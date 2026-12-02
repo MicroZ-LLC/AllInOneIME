@@ -61,6 +61,11 @@ struct CandidatePanelLayoutTests {
     @Test func voiceOverSaysNothingOnceHiddenAndFollowsTheLayout() throws {
         try LayoutChild.run("accessibility")
     }
+
+    /// Voice input's mark (`VoiceBars`, `VoiceBarsView`): the bars' heights over time, still or not, and their geometry.
+    @Test func voiceInputsSoundBarsMoveAsSpecifiedAndSitSharpOnTheStatusLine() throws {
+        try LayoutChild.run("bars")
+    }
 }
 
 private enum LayoutChild {
@@ -751,6 +756,72 @@ private enum LayoutChild {
         }
     }
 
+    extension Layout {
+        static func near(_ a: [CGFloat], _ b: [CGFloat]) -> Bool { a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 1e-6 } }
+
+        /// Voice input's sound bars. Listening: at the rhythm's start (phase 0) the first bar at 45 % of its height and
+        /// each next one further up (it is where the one before was 0.15 s earlier), all between 45 % and full height,
+        /// the rhythm 1.1 s long; following the loudness, silence low and still (30 %), loud near full height. Recognizing:
+        /// still at 45 %. Reduce Motion: still at full height. At 2× and the status's 13 points: each bar 3 pixels wide, 2
+        /// apart, its sides on whole pixels, all centered on one pixel line, as tall as the profile (6, 13, 19, 11, 5)
+        /// says, the tallest between the text's capitals and its ascender. On the panel: over the status line's room for
+        /// them, moving only while the panel shows, gone once voice is over.
+        static func bars() {
+            let start = VoiceBars.shares(listening: true, time: 0)
+            expect(abs(start[0] - 0.45) < 1e-6 && zip(start, start.dropFirst()).allSatisfy { $0 < $1 }, "phase 0: \(start)")
+            for time in stride(from: 0.0, through: 2.2, by: 0.05) {
+                let shares = VoiceBars.shares(listening: true, time: time)
+                expect(shares.allSatisfy { $0 > 0.45 - 1e-6 && $0 < 1 + 1e-6 }, "between 45 % and all of it at \(time): \(shares)")
+                let later = VoiceBars.shares(listening: true, time: time + 0.15), again = VoiceBars.shares(listening: true, time: time + 1.1)
+                expect(near(Array(later.dropFirst()), Array(shares.dropLast())) && near(again, shares),
+                       "each bar 0.15 s after the one before, again after 1.1 s, at \(time): \(shares) \(later) \(again)")
+            }
+            expect(VoiceBars.shares(listening: true, time: 0.55)[0] > 1 - 1e-6, "the first bar at full height half a period in")
+            expect(near(VoiceBars.shares(listening: false, time: 0.7), [0.45, 0.45, 0.45, 0.45, 0.45]), "recognizing: still and low")
+            expect(near(VoiceBars.shares(listening: false, time: 0.7, reduceMotion: true), [0.45, 0.45, 0.45, 0.45, 0.45]),
+                   "recognizing with Reduce Motion: the same")
+            for time in [0.0, 0.3, 0.8] {
+                expect(near(VoiceBars.shares(listening: true, time: time, reduceMotion: true), [1, 1, 1, 1, 1]),
+                       "Reduce Motion: still at full height at \(time)")
+                expect(near(VoiceBars.shares(listening: true, time: time, level: 0), [0.3, 0.3, 0.3, 0.3, 0.3]),
+                       "silence: low and still at \(time)")
+                let loud = VoiceBars.shares(listening: true, time: time, level: 1)
+                expect(loud.allSatisfy { $0 > 0.86 - 1e-6 && $0 < 1 + 1e-6 }, "loud: near full height at \(time): \(loud)")
+            }
+
+            let font = NSFont.systemFont(ofSize: 13), height = VoiceBars.height(font)
+            expect(height > font.capHeight && height < font.ascender, "as tall as the text looks: \(height)")
+            let full = VoiceBars.rects([1, 1, 1, 1, 1], midY: 9.6, height: height, scale: 2)
+            expect(full.map(\.minX) == [0, 2.5, 5, 7.5, 10] && full.allSatisfy { $0.width == 1.5 }, "3 px wide, 2 apart: \(full)")
+            expect(full.allSatisfy { abs($0.midY - 9.5) < 1e-9 }, "centered on one pixel line: \(full.map(\.midY))")
+            expect(near(full.map { $0.height / height }, VoiceBars.heights.map { $0 / 19 }), "the profile: \(full.map(\.height))")
+            expect(VoiceBars.width(height: height, scale: 2) == 11.5 && VoiceBars.width(height: height, scale: 1) == 11.5,
+                   "11.5 points wide, at 1× as at 2×")
+            let low = VoiceBars.rects(VoiceBars.shares(listening: false, time: 0), midY: 9.6, height: height, scale: 2)
+            expect(near(low.map(\.height), full.map { $0.height * 0.45 }) && low.map(\.minX) == full.map(\.minX),
+                   "recognizing: 45 % as tall, in the same places")
+
+            let panel = CandidatePanel()
+            var listening = PanelModel(status: .hint("Listening…"), statusIcon: .listening, input: .init(text: "hello", caret: 5),
+                                       footer: "Release right ⌘ to stop · Esc cancel")
+            panel.show(listening, anchor: high)
+            let bars = panel.view.subviews.compactMap { $0 as? VoiceBarsView }.first
+            guard let bars else { return expect(false, "the bars are on the panel") }
+            expect(bars.icon == .listening && bars.shown && bars.frame.width == VoiceBars.width(height: height, scale: 2),
+                   "listening: shown, moving, as wide as the mark: \(bars.frame)")
+            let marks = VoiceBars.rects([1, 1, 1, 1, 1], midY: bars.midY, height: bars.markHeight, scale: 2)
+            expect(marks.allSatisfy { $0.minY >= 0 && $0.maxY <= bars.frame.height }, "in the status's line: \(marks), \(bars.frame)")
+            panel.hide()
+            expect(!bars.shown, "hidden: still at once")
+            listening.statusIcon = .recognizing
+            panel.show(listening, anchor: high)
+            expect(bars.icon == .recognizing && bars.shown, "recognizing: the same view")
+            panel.show(PanelModel(status: .hint("hello")), anchor: high)
+            expect(bars.icon == nil, "voice over: no bars")
+            panel.hide()
+        }
+    }
+
     extension PanelModel {
         func with(header: [String]) -> PanelModel {
             var model = self
@@ -776,6 +847,7 @@ private enum LayoutChild {
             case "detail": Layout.detail()
             case "tall": Layout.tall()
             case "accessibility": Layout.accessibility()
+            case "bars": Layout.bars()
             default:
                 print("unknown scenario \(scenario)")
                 exit(2)

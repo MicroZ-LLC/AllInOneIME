@@ -23588,6 +23588,53 @@
         }
       }
     },
+    "Esc cancel" : {
+      "comment" : "Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc 取消"
+          }
+        }
+      }
+    },
     "Every %@" : {
       "comment" : "每 %@",
       "localizations" : {
@@ -41302,6 +41349,7 @@
     },
     "Recognizing… · Esc cancel" : {
       "comment" : "识别中… · Esc 取消",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
