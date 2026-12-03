@@ -1,6 +1,10 @@
 import Foundation
 
 extension InputSession {
+    /// Whether a row may take the token's place here (0.6.7.1 §1): the field reported where its selection is with the last
+    /// key, and it isn't a terminal's (one never tells where its text is).
+    var suggestionsReplace: Bool { suggesting.ranges && !terminal }
+
     /// Where the token is in the field (UTF-16), by the selection it reported with the last key, before the key had it:
     /// Tab's, Return's (the token as it is: its characters right before the caret, up to the selection's end), or for a
     /// click, the key before's, where the token started then (`SuggestionsField.tokenStart`). A word Code holds as marked
