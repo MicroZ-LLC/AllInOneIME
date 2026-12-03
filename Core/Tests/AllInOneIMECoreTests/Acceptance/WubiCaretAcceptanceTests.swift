@@ -167,7 +167,9 @@ struct WubiCaretAcceptanceTests {
     static let home = KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}")
     static let end = KeyEvent(keyCode: VirtualKey.end, characters: "\u{F72B}")
     static let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
-    static let table = WubiCaretEngine.table
+    /// Each code's candidates on the first page (`WubiCaretEngine.pageSize` of them), what the panel shows before any
+    /// browsing: the candidates compared below.
+    static let table = WubiCaretEngine.table.mapValues { Array($0.prefix(WubiCaretEngine.pageSize)) }
 
     /// A composer typing Wubi 86 (`pinyinScheme` `.wubi`) over `WubiCaretEngine`, `code` typed, the candidates in a row
     /// or a column; the engine's keys so far forgotten.
