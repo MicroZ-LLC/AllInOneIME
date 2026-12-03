@@ -5,7 +5,8 @@ import Foundation
 /// terminal tells nothing of its text, so this is how an "@" right after a word ("ssh user@host") is known there
 /// (`Composer.characterBeforeCaret`). Not known after any other key (an arrow, ⌫, ⏎, a shortcut), after text the input
 /// method inserted (a result, a conversion, a draft as typed: no word being typed; Code's word held, though, is what was
-/// typed: `typedIn`), nor in another text field.
+/// typed: `typedIn`), nor in another text field. The exception is `insertedCharacter`: the last character of that text
+/// the input method inserted, kept until what forgets the rest (for a magic key that may be Chinese punctuation).
 public struct LastTyped: Equatable, Sendable {
     public private(set) var character: Character?
     /// The field's last ASCII digit, including one committed by the input method for a different key.

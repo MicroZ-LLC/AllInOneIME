@@ -736,10 +736,6 @@ extension InputSession {
 
     // MARK: - Putting a row in
 
-    /// Whether a row may take the token's place here (0.6.7.1 §1): the field reported where its selection is with the last
-    /// key, and it isn't a terminal's (one never tells where its text is).
-    var suggestionsReplace: Bool { suggesting.ranges && !terminal }
-
     /// `row` put in: what wasn't typed of it (spec 1.4), with Code's word held in place of the marked text (decision 33);
     /// where the field reports ranges, a snippet's first tab stop without its text and the caret there (or at its `$0`),
     /// else every stop's text and the caret at the end; picked before, it comes first next time. The token ends with it.
@@ -780,7 +776,8 @@ extension InputSession {
         }
         if row.caretBack > 0, suggesting.ranges, !rest.isEmpty {
             // Back into what went in: nothing of the field's last character is known.
-            emit(.moveCaret(back: min(row.caretBack, rest.utf16.count), after: text)); lastTyped.forget()
+            emit(.moveCaret(back: min(row.caretBack, rest.utf16.count), after: text))
+            lastTyped.forget()
         }
         if let pick = row.pick { services.suggestions.recordPick(pick) }
         log.notice(text.isEmpty ? "suggestions: a row put nothing in: \(suggestionsNothingPutIn(row))" : "suggestions: a row put in (\(rest.count) characters)")
