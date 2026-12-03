@@ -652,8 +652,9 @@ public final class Composer {
     /// input). Set by the controller; a composer on its own has none.
     public var readSelection: () -> Selection? = { nil }
     /// The character right before the caret where "@" is typed (nil: none, or not known). Set by the controller, from
-    /// what it typed into the field (a terminal tells nothing); a composer on its own knows none. Right after a word
-    /// (`continuesWord`) the "@" is just text: no command list.
+    /// what it typed into the field (a terminal tells nothing), or for a magic key that may be Chinese punctuation, from
+    /// the field; a composer on its own knows none. Right after a word (`continuesWord`) the "@" is just text: no command
+    /// list; right after Chinese, ! $ ^ as the magic key are pinyin's punctuation (`triggerIsChinesePunctuation`).
     public var characterBeforeCaret: () -> Character? = { nil }
     /// Whether `typed`, the letters pinyin holds and the key typed after them ("proj-"), finishes the prefix of a suggestion
     /// source that may show rows here ("PROJ-"): the composition then goes in as typed and the token starts
@@ -2195,8 +2196,9 @@ public final class Composer {
         if !composing {
             if !draft.isEmpty, let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
             if draft.isEmpty {
-                // "@" first: one @ (Composer+OneAt.swift), or a command written out ("@question …").
-                if event.printableText == commandTrigger {
+                // "@" first: one @ (Composer+OneAt.swift), or a command written out ("@question …"). A magic key pinyin
+                // types as Chinese punctuation, right after Chinese, is that punctuation (Composer+TriggerPunctuation.swift).
+                if event.printableText == commandTrigger, !triggerIsChinesePunctuation() {
                     // Right after a word it's text, as in "bob@example.com" or "ssh user@host": no list.
                     if let before = characterBeforeCaret(), Self.continuesWord(before) { return .passThrough }
                     // Text selected in the field: the command works on it, written in the panel (the field keeps it selected).
