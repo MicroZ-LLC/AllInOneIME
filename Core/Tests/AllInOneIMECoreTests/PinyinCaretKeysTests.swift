@@ -105,6 +105,40 @@ final class CaretEngine: PinyinEngine {
     func setAsciiMode(_ on: Bool) {}
 }
 
+/// librime on Wubi's lookup by pinyin, as it was seen on rime-wubi's wubi86: "zwo" typed, its hint "〔拼音〕" right after
+/// the caret ("zwo|〔拼音〕", "zw|〔拼音〕o"); ← → a letter, none past either end; ↑↓ move the highlight.
+final class HintEngine: PinyinEngine {
+    let raw = "zwo"
+    var caret = 3
+    var highlighted = 0
+
+    func processKey(_ keycode: Int32, mask: Int32) -> Bool {
+        switch keycode {
+        case RimeKey.left where mask == 0: (caret, highlighted) = (max(caret - 1, 0), 0)
+        case RimeKey.right where mask == 0: (caret, highlighted) = (min(caret + 1, raw.count), 0)
+        case RimeKey.down: highlighted = min(highlighted + 1, 2)
+        case RimeKey.up: highlighted = max(highlighted - 1, 0)
+        default: break
+        }
+        return true
+    }
+
+    func takeCommit() -> String? { nil }
+
+    func snapshot() -> EngineSnapshot {
+        let preedit = String(raw.prefix(caret)) + "〔拼音〕" + String(raw.dropFirst(caret))
+        let candidates = ["我", "握", "窝"].enumerated().map { EngineCandidate(label: String($0.offset + 1), text: $0.element) }
+        return EngineSnapshot(isComposing: true, preedit: preedit, cursor: caret, candidates: candidates, highlighted: highlighted)
+    }
+
+    func selectCandidate(onPage index: Int) -> Bool { false }
+    func commitComposition() -> String? { nil }
+    var rawInput: String { raw }
+    func clearComposition() {}
+    func setAsciiMode(_ on: Bool) {}
+    func placeCaret(atLetter letter: Int) -> Bool { PinyinCaret.place(self, atLetter: letter) }
+}
+
 /// The caret in the pinyin (PINYIN-CARET-SPEC.md), over `CaretEngine`: in a row, with the highlight on the first
 /// candidate, ← moves the caret a syllable back and → (the caret inside the pinyin) a syllable on, as ⌥← ⌥→ do; → at the
 /// end and ← → while browsing the candidates move the highlight; ← at the start does nothing (librime's ⌥← would go round
@@ -349,14 +383,46 @@ struct PinyinCaretKeysTests {
         #expect(PinyinCaret.letters(before: 5, in: "但我知道w da") == 5)
     }
 
-    /// Wubi's codes have no pinyin caret: ← → choose as before, the caret drawn while choosing.
-    @Test func wubiKeepsItsKeys() {
+    /// Wubi's codes move their caret as pinyin does (owner, 2026-12-02), a letter a step, as a click places it (librime's
+    /// ← →: its ⌥← would go to the code's start), never into what is picked; → at the end moves the highlight.
+    @Test func wubiMovesItsCaretALetterAtATime() {
         let (composer, engine) = typing()
         composer.pinyinScheme = .wubi
         press(composer, Self.left, "← in Wubi")
-        #expect(engine.keys.map(\.keycode) == [RimeKey.up] && engine.keys.map(\.mask) == [0], "\(engine.keys)")
-        press(composer, Self.right, "→ in Wubi")
-        #expect(composer.engineState.highlighted == 1 && !composer.hidesPinyinCaret && composer.placeCaret(atIndex: 0).isEmpty)
+        #expect(engine.caret == 6 && !engine.keys.isEmpty && engine.keys.allSatisfy { $0.mask == 0 }, "← a letter back: \(engine.keys)")
+        press(composer, Self.left, "← again")
+        #expect(engine.caret == 5 && composer.engineState.highlighted == 0 && !composer.hidesPinyinCaret)
+        press(composer, Self.right, "→ inside")
+        press(composer, Self.right, "→ inside")
+        #expect(engine.caret == 7 && composer.engineState.highlighted == 0, "→ a letter on, back to the end")
+        press(composer, Self.right, "→ at the end")
+        #expect(engine.caret == 7 && composer.engineState.highlighted == 1 && composer.hidesPinyinCaret, "→ at the end: candidate 2")
+        #expect(!composer.placeCaret(atIndex: 0).isEmpty, "a click places it")
+
+        // Where what is picked ends, ← does nothing: librime's ← there would take the pick back.
+        let (picked, pickedEngine) = typing()
+        picked.pinyinScheme = .wubi
+        pickedEngine.picked = 6
+        press(picked, Self.left, "← to where the pick ends")
+        let atThePick = picked.engineState
+        press(picked, Self.left, "← where the pick ends")
+        #expect(pickedEngine.caret == 6 && picked.engineState == atThePick, "never into what is picked (\(pickedEngine.caret))")
+    }
+
+    /// Wubi's lookup by pinyin ("z" then pinyin) shows its hint after the caret ("zwo|〔拼音〕"): at the end of what is typed
+    /// → moves the highlight, the caret staying, as at the end of any code.
+    @Test func wubiLookupsHintIsNotWhereTheCaretGoes() {
+        let engine = HintEngine()
+        let composer = Composer(engine: engine, actionKey: .enter)
+        composer.pinyinScheme = .wubi
+        composer.horizontalCandidates = true
+        composer.refreshEngineState()
+        press(composer, Self.right, "→ at the end of the lookup")
+        #expect(composer.engineState.highlighted == 1 && engine.caret == 3, "→ at the end: candidate 2 (\(composer.engineState))")
+        press(composer, Self.left, "← while browsing")
+        #expect(composer.engineState.highlighted == 0 && engine.caret == 3)
+        press(composer, Self.left, "← on candidate 1")
+        #expect(engine.caret == 2 && composer.engineState.preedit == "zw〔拼音〕o", "← a letter back: \(composer.engineState.preedit)")
     }
 
     @Test func aColumnTurnsThePageWithLeftAndRight() {
