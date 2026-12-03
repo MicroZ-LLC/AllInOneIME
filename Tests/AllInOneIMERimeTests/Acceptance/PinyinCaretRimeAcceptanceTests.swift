@@ -12,7 +12,8 @@ import Darwin
 // `dwzdwda` (但我知道伟大 by first letters; librime shows "d w z d w da"). In a row (the default layout), full pinyin, the
 // highlight on the first candidate of the first page: ← moves the caret one syllable back (what librime does with ⌥←),
 // the candidates recomputed for the text before it; at the start of the pinyin ← does nothing. → with the caret inside the
-// pinyin moves it forward a syllable (librime's ⌥→, so → mirrors ←); with the caret at the end → is the next candidate.
+// pinyin moves it forward one letter (owner, 2026-12-03, as Apple's Pinyin: librime's own →; it was a syllable, librime's
+// ⌥→, before; the line it shows: PinyinCaretDisplayRimeAcceptanceTests); with the caret at the end → is the next candidate.
 // While browsing (the highlight not on the first page's first) ← → move the highlight as before; ← on candidate 1 then
 // moves the caret. ⌥← ⌥→ keep their syllable steps; ⌘← ⌘→ and Home End go to the start and end of the pinyin; ↑↓ turn the
 // page; Space and digits pick from what the engine shows for the caret; Esc clears. In a column ← → keep turning the page.
@@ -44,6 +45,8 @@ enum PinyinCaretRime {
     typealias LibrimeKey = (keycode: Int32, mask: Int32)
     static let altLeft: LibrimeKey = (RimeKey.left, RimeKey.altMask)
     static let altRight: LibrimeKey = (RimeKey.right, RimeKey.altMask)
+    /// librime's → with no modifier: a letter (a key) on.
+    static let librimeRight: LibrimeKey = (RimeKey.right, 0)
     static let librimeHome: LibrimeKey = (RimeKey.home, 0)
     static let pageDown: LibrimeKey = (RimeKey.pageDown, 0)
     static let librimeSpace: LibrimeKey = (RimeKey.space, 0)
@@ -210,10 +213,12 @@ extension RimeEngineTests {
                     "→ from the start: the caret forward (\(typing.now))")
         }
 
-        /// → with the caret inside the pinyin moves it forward a syllable (librime's ⌥→: back where ← came from), then to
-        /// the end, where the candidates are all of it again; the next → browses.
+        /// → with the caret inside the pinyin moves it forward one letter (librime's →; owner, 2026-12-03): from
+        /// "d w z d|wda" to after "w", then into "da" ("d|a"), then to the end, where the candidates are all of it again;
+        /// the next → browses.
         @Test func rightInsideThePinyinMovesTheCaretBackToTheEnd() throws {
-            let forward = try R.librime([R.altLeft, R.altLeft, R.altRight]).where
+            let forward = try R.librime([R.altLeft, R.altLeft, R.librimeRight]).where
+            let further = try R.librime([R.altLeft, R.altLeft, R.librimeRight, R.librimeRight]).where
             let typing = try R.Typing(horizontal: true)
             let start = typing.now
             typing.press(R.left, "←")
@@ -223,8 +228,9 @@ extension RimeEngineTests {
             try #require(two.cursor < one.cursor && one.cursor < start.cursor, "← ← moved the caret (\(one), \(two))")
             typing.press(R.right, "→ inside the pinyin")
             #expect(typing.now.cursor > two.cursor && typing.now.highlighted == 0, "→ inside: the caret forward (\(typing.now))")
-            #expect(typing.now == forward, "→ inside: \(typing.now), librime's ⌥→: \(forward)")
-            #expect(typing.now == one, "→ mirrors ←: back where one ← put it (\(typing.now) / \(one))")
+            #expect(typing.now == forward, "→ inside: \(typing.now), librime's →: \(forward)")
+            typing.press(R.right, "→ inside the pinyin, into da")
+            #expect(typing.now == further && !typing.now.atTheEnd, "→ a letter into da: \(typing.now), librime's → →: \(further)")
             typing.press(R.right, "→ inside the pinyin")
             #expect(typing.now == start, "→: the caret back at the end, candidate 1, all of it (\(typing.now))")
             typing.press(R.right, "→ at the end")
@@ -452,7 +458,8 @@ enum PinyinCaretShuangpin {
         try PinyinCaretRime.librime(keys, typed: typed, session: { try session() }).where
     }
 
-    /// The worker's part: librime deployed with Xiaohe in `root`, then ← ← → → → on `typed`, each step against librime's own.
+    /// The worker's part: librime deployed with Xiaohe in `root`, then ← ← (a syllable each) and → (a key each, owner
+    /// 2026-12-03) on `typed`, each step against librime's own.
     static func scenario(_ root: URL) throws {
         let pack = try RemovedCandidatesFilterRimeTests.pack(root, code: "rime-lua",
                                                              script: String(contentsOf: RemovedCandidatesFilterRimeTests.script, encoding: .utf8))
@@ -465,7 +472,7 @@ enum PinyinCaretShuangpin {
         try #require(RimeService.shared.waitUntilReady(timeout: 180))
         typealias R = PinyinCaretRime
         let one = try librime([R.altLeft]), two = try librime([R.altLeft, R.altLeft])
-        let forward = try librime([R.altLeft, R.altLeft, R.altRight])
+        let forward = try librime([R.altLeft, R.altLeft, R.librimeRight])
         let typing = try R.Typing(horizontal: true, typed: typed, scheme: .xiaohe, engine: session())
         let start = typing.now
         #expect(start.atTheEnd && start.highlighted == 0, "Xiaohe: the caret starts at the end (\(start))")
@@ -475,7 +482,7 @@ enum PinyinCaretShuangpin {
         typing.press(R.left, "Xiaohe ← again")
         #expect(typing.now == two && two.cursor < one.cursor, "Xiaohe ← again: \(typing.now), librime's ⌥← ⌥←: \(two)")
         typing.press(R.right, "Xiaohe → inside the pinyin")
-        #expect(typing.now == forward && forward.cursor > two.cursor, "Xiaohe → inside: \(typing.now), librime's ⌥→: \(forward)")
+        #expect(typing.now == forward && forward.cursor > two.cursor, "Xiaohe → inside: \(typing.now), librime's →: \(forward)")
         for _ in 0..<4 where !typing.now.atTheEnd { typing.press(R.right, "Xiaohe → inside the pinyin") }
         #expect(typing.now == start, "Xiaohe →: back at the end, candidate 1 (\(typing.now))")
         typing.press(R.right, "Xiaohe → at the end")

@@ -8,7 +8,8 @@ import AllInOneIMETestSupport
 @Suite(.serialized)
 struct OneAtHighlightDuringSelectionReadTests {
     /// A field with "hello there", nothing selected, that reads the selection after the key (`selectionFollows`); "@"
-    /// typed, the read still in flight.
+    /// typed, the read still in flight. Such a field can't tell what is before the caret with the key either (owner,
+    /// 2026-12-03: else "e" before it would make the "@" text, AtWordMagicKeyAcceptanceTests).
     func reading() -> FakeHost {
         var services = SessionServices(loadSettings: { .default })
         services.levelOne = { .engine(FakeEngine()) }
@@ -22,6 +23,7 @@ struct OneAtHighlightDuringSelectionReadTests {
         var told = host.context
         told.selection = nil
         told.selectionFollows = true
+        told.beforeCaret = .unknown
         host.press(FakeHost.at, with: told)
         return host
     }
