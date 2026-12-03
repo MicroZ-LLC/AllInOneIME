@@ -13,9 +13,24 @@ struct TriggerPunctuationTests {
         for c: Character in ["好", "あ", "カ", "，", "。", "、", "！", "（", "》", "】", "“", "”", "‘", "’", "…", "—", "·", "¥", "￥"] {
             #expect(Composer.endsChinese(c), "\(c)")
         }
-        for c: Character in ["a", "Z", "3", ".", "_", "-", " ", "\n", "\t", "!", "@", "é", "한", "😀"] {
+        for c: Character in ["a", "Z", "3", ".", "_", "-", " ", "\u{3000}", "\n", "\t", "!", "@", "é", "한", "😀"] {
             #expect(!Composer.endsChinese(c), "\(c)")
         }
+    }
+
+    /// After the ideographic space (U+3000, in the CJK block) the magic key opens the list, as after any space:
+    /// "你好　!" is a command, "你好!" punctuation.
+    @Test(arguments: ["!", "$", "^"])
+    func afterAnIdeographicSpaceTheMagicKeyOpensTheList(_ trigger: String) {
+        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
+        composer.commands = Command.builtins
+        composer.commandTrigger = trigger
+        composer.setInputMode(.chinese)
+        composer.characterBeforeCaret = { "\u{3000}" }
+        #expect(!composer.triggerIsChinesePunctuation() && !composer.triggerOpensNoList(after: "\u{3000}", trigger: trigger))
+        #expect(composer.triggerOpensNoList(after: "好", trigger: trigger))
+        #expect(composer.handleKeyDown(k(trigger)).handled && composer.draft == trigger && !composer.paletteMatches.isEmpty,
+                "\(trigger) after U+3000")
     }
 
     /// In English input the magic key opens the list after Chinese as before: rime-ice's punctuation isn't typed there.

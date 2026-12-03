@@ -10,7 +10,9 @@ extension InputSession {
         return (context.field ?? field).textStaysHere ? [.selectedRange] : [.selectedRange, .beforeCaret]
     }
 
-    /// The composer's command trigger keeps its existing typed-word rule; digit punctuation reads field text first.
+    /// The character before the caret for the key being handled: digit punctuation and a magic key that may be Chinese
+    /// punctuation (! $ ^, `Composer.triggerMayBePunctuation`) read the field's own character first; the default @ and
+    /// the other magic keys keep the typed-word rule.
     func characterBeforeCaret() -> Character? {
         keyContext.flatMap { characterBeforeCaret(in: $0, key: keyBeingHandled) }
     }

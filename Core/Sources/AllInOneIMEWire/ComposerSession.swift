@@ -119,7 +119,12 @@ public final class ComposerSession: @unchecked Sendable {
             guard !self.textStaysHere, let context = self.context, !context.selText.isEmpty else { return nil }
             return Composer.Selection(text: context.selText, range: context.selection)
         }
-        composer.characterBeforeCaret = { [unowned self] in self.context?.before.last }
+        // `before` ends at the selection's start: with text selected nothing is before the caret, as on the Mac, so the
+        // magic key opens the command on the selection whatever is before it.
+        composer.characterBeforeCaret = { [weak self] in
+            guard let context = self?.context, context.selText.isEmpty else { return nil }
+            return context.before.last
+        }
         composer.secureInputActive = { [unowned self] in self.field.secure }
         applyIdentity()
     }

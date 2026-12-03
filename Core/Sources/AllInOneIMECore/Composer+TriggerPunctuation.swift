@@ -29,9 +29,10 @@ extension Composer {
     }
 
     /// Whether `c` ends Chinese text: a CJK character, kana, CJK or full-width punctuation (`joinsLines`), or the Chinese
-    /// punctuation pinyin types outside those blocks (“ ” ‘ ’ … — · ¥).
+    /// punctuation pinyin types outside those blocks (“ ” ‘ ’ … — · ¥). Never a space, the ideographic one (U+3000, in the
+    /// CJK block) included: after it the magic key opens the list, as after any space.
     static func endsChinese(_ c: Character) -> Bool {
-        joinsLines(c) || chinesePunctuationElsewhere.contains(c)
+        !c.isWhitespace && (joinsLines(c) || chinesePunctuationElsewhere.contains(c))
     }
 
     /// Chinese punctuation outside the CJK and full-width blocks: rime-ice's quotes, ellipsis, dash, middle dot and yen.
