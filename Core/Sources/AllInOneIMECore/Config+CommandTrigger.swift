@@ -33,12 +33,22 @@ extension Config {
     /// be the command trigger, kept for the config files that have it: | (offered before 0.7.7).
     public static let commandTriggers = ["~", "!", "@", "#", "$", "%", "^", "&", "*", "+"]
 
+    /// Why `value` can't be chosen as the magic key where it is picked from `commandTriggers` only (Settings → Common's
+    /// "Say what to change", `AIConfig`: owner, 2026-12-02); nil when it can. What `commandTriggerProblem` refuses, and |
+    /// too: kept where a config has it, never chosen anew.
+    public static func offeredCommandTriggerProblem(_ value: String) -> CommandTriggerProblem? {
+        if let problem = commandTriggerProblem(value) { return problem }
+        return commandTriggers.contains(value) ? nil : .notOffered(value)
+    }
+
     /// Why a command trigger is refused (`commandTriggerProblem`), as Settings says it.
     public enum CommandTriggerProblem: Error, Equatable, LocalizedError {
         /// Not one ASCII symbol: a letter, a digit, a space, nothing, several characters, or another script's.
         case notASymbol
         /// A symbol typing needs (`typingSymbols`).
         case typingSymbol(String)
+        /// A symbol that works where a config has it, but isn't offered any more (|: `offeredCommandTriggerProblem`).
+        case notOffered(String)
 
         public var errorDescription: String? { message(language: UIText.language) }
 
@@ -52,6 +62,9 @@ extension Config {
             case let .typingSymbol(symbol):
                 return t.tr("\(symbol) 打字时要用（拼音或中文标点），不能用来打开命令。可以用：\(these)",
                             "\(symbol) is needed for typing (pinyin or Chinese punctuation), so it can't open commands. These work: \(these)")
+            case let .notOffered(symbol):
+                return t.tr("\(symbol) 不能再选作魔法键了。可以用：\(these)",
+                            "\(symbol) can't be chosen as the magic key any more. These work: \(these)")
             }
         }
     }

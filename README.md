@@ -795,7 +795,8 @@ had (one you changed since is left as it is, and named).
 <img src="docs/en/settings-search.png" width="520" alt="Settings: a sentence typed in the search, and Change's preview at the top of the page, a row each, old → new, with Apply">
 
 - **What it can change:** the translation and input languages (and the default one), the rewrite styles, the candidate
-  layout, typing results out (on/off, speed, speeding up and slowing down, typos), Autocomplete (on/off: "turn on
+  layout, the magic key ("use ~ as the magic key": one of `~` `!` `@` `#` `$` `%` `^` `&` `*` `+`, as Settings offers them;
+  anything else, `|` too, is refused with the ones that work), typing results out (on/off, speed, speeding up and slowing down, typos), Autocomplete (on/off: "turn on
   autocomplete"; the row says where its text goes), using the selection, remembering
   questions, hiding sensitive information (on/off, what is hidden, words to add), checking for updates, syncing through
   iCloud (on/off; what syncs only in Settings), an app's two settings, No AI and Insert (with title, with title and
