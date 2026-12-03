@@ -39,13 +39,15 @@ extension InputSession {
 
     /// What is before the caret for a magic key that may be Chinese punctuation (`Composer.triggerMayBePunctuation`):
     /// what the field says, whoever typed it (nothing there: a sentence's start, or a selection the command works on);
-    /// where it says nothing (not read, a terminal, a password manager), what the user typed there, as for @.
+    /// where it says nothing (not read, a terminal, a password manager), what the user typed there, as for @, else
+    /// Chinese the input method put in last (`LastTyped.insertedCharacter`: only Chinese, so Latin it put in, pinyin as
+    /// typed, opens the list as before rather than counting as a word).
     private func characterBeforePunctuationTrigger(in context: FieldContext) -> Character? {
-        guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else {
-            return remembered(lastTyped.character)
-        }
+        let known = remembered(lastTyped.character)
+            ?? remembered(lastTyped.insertedCharacter).flatMap { Composer.endsChinese($0) ? $0 : nil }
+        guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else { return known }
         switch context.beforeCaret {
-        case .unknown: return remembered(lastTyped.character)
+        case .unknown: return known
         case .nothing: return nil
         case let .text(before): return before.last
         }

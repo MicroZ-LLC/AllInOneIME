@@ -10,6 +10,11 @@ public struct LastTyped: Equatable, Sendable {
     public private(set) var character: Character?
     /// The field's last ASCII digit, including one committed by the input method for a different key.
     public private(set) var fieldCharacter: Character?
+    /// The last character the input method itself put in (a candidate, a voice result, its punctuation, a row), while
+    /// nothing came after it: where the field can't tell the character before the caret, a magic key that may be Chinese
+    /// punctuation goes by it when it ends Chinese text (`InputSession.characterBeforePunctuationTrigger`). Not after a
+    /// key typed straight in (that is `character`); forgotten as `character` is.
+    public private(set) var insertedCharacter: Character?
     /// When it was typed (`ProcessInfo.systemUptime`): a click since may have moved the caret.
     public private(set) var time: TimeInterval = 0
 
@@ -20,21 +25,29 @@ public struct LastTyped: Equatable, Sendable {
     public mutating func answered(_ key: KeyEvent, passedOn: Bool, inserted: String?, at time: TimeInterval) {
         let typed = key.printableText
         if passedOn {
-            (character, fieldCharacter, self.time) = (typed?.last, Self.asciiDigit(typed), time)
+            (character, fieldCharacter, insertedCharacter, self.time) = (typed?.last, Self.asciiDigit(typed), nil, time)
         } else if let inserted {
             // What went in ends with the key's character: typed. Else it was a result or a conversion.
             character = typed.flatMap { inserted.hasSuffix($0) ? $0.last : nil }
-            (fieldCharacter, self.time) = (Self.asciiDigit(inserted), time)
+            (fieldCharacter, insertedCharacter, self.time) = (Self.asciiDigit(inserted), inserted.last, time)
         }
         // Taken by the input method with nothing inserted (pinyin, a move in the list): the field is as it was.
     }
 
     /// The input method inserted text outside a key (a click on a result, dictation, after a key), or another text field.
-    public mutating func forget() { character = nil; fieldCharacter = nil }
+    public mutating func forget() { character = nil; fieldCharacter = nil; insertedCharacter = nil }
 
-    /// Text inserted without a pass-through key is useful only when its last character is an ASCII digit.
+    /// Text the input method put in that is followed no further (a suggestion's row): as `forget`, its last character
+    /// kept as `insertedCharacter`.
+    public mutating func forget(after text: String, at time: TimeInterval) {
+        forget()
+        (insertedCharacter, self.time) = (text.last, time)
+    }
+
+    /// Text inserted without a pass-through key: no word being typed; its last character an ASCII digit for digit
+    /// punctuation, and as `insertedCharacter`.
     public mutating func committed(_ text: String, at time: TimeInterval) {
-        (character, fieldCharacter, self.time) = (nil, Self.asciiDigit(text), time)
+        (character, fieldCharacter, insertedCharacter, self.time) = (nil, Self.asciiDigit(text), text.last, time)
     }
 
     private static func asciiDigit(_ text: String?) -> Character? {
@@ -46,6 +59,6 @@ public struct LastTyped: Equatable, Sendable {
     /// typed (→ or Esc on its rows, decision 33). Its last character is the last one typed.
     public mutating func typedIn(_ text: String, at time: TimeInterval) {
         guard let last = text.last else { return }
-        (character, fieldCharacter, self.time) = (last, Self.asciiDigit(text), time)
+        (character, fieldCharacter, insertedCharacter, self.time) = (last, Self.asciiDigit(text), last, time)
     }
 }

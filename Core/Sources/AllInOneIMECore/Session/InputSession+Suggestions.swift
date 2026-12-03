@@ -775,11 +775,12 @@ extension InputSession {
             perform(composer.endCodeWord(inserting: text))
         } else if !rest.isEmpty {
             emit(.commit(intoField(rest)))
-            lastTyped.forget()
+            lastTyped.forget(after: intoField(rest), at: ProcessInfo.processInfo.systemUptime)  // its last character the field's
             followEnglishInserted(rest)
         }
         if row.caretBack > 0, suggesting.ranges, !rest.isEmpty {
-            emit(.moveCaret(back: min(row.caretBack, rest.utf16.count), after: text))
+            // Back into what went in: nothing of the field's last character is known.
+            emit(.moveCaret(back: min(row.caretBack, rest.utf16.count), after: text)); lastTyped.forget()
         }
         if let pick = row.pick { services.suggestions.recordPick(pick) }
         log.notice(text.isEmpty ? "suggestions: a row put nothing in: \(suggestionsNothingPutIn(row))" : "suggestions: a row put in (\(rest.count) characters)")
