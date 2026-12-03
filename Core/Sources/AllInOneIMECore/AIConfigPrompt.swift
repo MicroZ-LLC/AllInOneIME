@@ -5,7 +5,7 @@ import Foundation
 /// only (never a key, a word hidden from the AI, or any other part of the config), and the rules of the answer; the
 /// user's sentence is the message. Bump `version` when the wording changes (it is part of the cache key).
 public enum AIConfigPrompt {
-    public static let version = 5
+    public static let version = 6
 
     /// What the instructions say about this Mac besides the config: the models the app knows, the AWS profiles (names
     /// only), the providers offered, the language packs installed.
@@ -49,8 +49,8 @@ public enum AIConfigPrompt {
     /// tools it needs. The on-device model gets the parts that fit in its context, those the sentence is about first
     /// (`AIConfigFit`); the others get them all.
     public enum Part: String, CaseIterable, Sendable {
-        case outputLanguages, inputLanguages, rewriteStyles, candidateLayout, typing, selection, questions, privacy, updates
-        case iCloudSync, provider, aws, apps
+        case outputLanguages, inputLanguages, rewriteStyles, candidateLayout, magicKey, typing, selection, questions, privacy
+        case updates, iCloudSync, provider, aws, apps
 
         /// The part a setting is in.
         public static func of(_ setting: AIConfig.Setting) -> Part {
@@ -59,6 +59,7 @@ public enum AIConfigPrompt {
             case .inputLanguages, .defaultInput: return .inputLanguages
             case .rewriteStyles: return .rewriteStyles
             case .candidateLayout: return .candidateLayout
+            case .commandTrigger: return .magicKey
             case .typeOut, .typeOutRate, .typeOutVaries, .typeOutMistakes: return .typing
             case .useSelection: return .selection
             case .rememberQuestions: return .questions
@@ -256,7 +257,7 @@ public enum AIConfigPrompt {
                                       + "the app: \"title\" its ID with its title, \"titleAndLink\" with its title and link, "
                                       + "\"markdownLink\" a Markdown link of its title, or null as everywhere",
                                   inserts, "as above")))
-        return lines
+        return lines + [magicKeyLine(config, compact: compact)]
     }
 
     /// A base URL as the instructions (and the preview) show it: no user name or password, no query or fragment, and
@@ -306,6 +307,7 @@ public enum AIConfigPrompt {
         // Said here too: the small model has made nothing of "candidates in a row" now and then.
         add(.candidateLayout, change("CandidateLayout", ["candidateLayout"], .strings(name: "Layout", ["vertical", "horizontal"]),
                                      meaning: Self.candidateLayoutMeaning))
+        add(.magicKey, change("MagicKey", ["commandTrigger"], .strings(name: "MagicKeySymbol", Config.commandTriggers)))
         if !flags.isEmpty { choices.append(change("Switch", flags, .bool)) }
         add(.typing, change("TypeOutRate", ["typeOutRate"], .number(min: TypeOut.slowestRate, max: TypeOut.fastestRate)))
         add(.privacy, change("HideWords", ["redaction.customWords.add"], .array(.string, min: 1, max: 20)))

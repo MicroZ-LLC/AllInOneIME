@@ -3535,6 +3535,53 @@
         }
       }
     },
+    "%@ can't be chosen as the magic key any more. These work: %@" : {
+      "comment" : "%@ 不能再选作魔法键了。可以用：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kann nicht mehr als magische Taste gewählt werden. Möglich sind: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ya no se puede elegir como tecla mágica. Sirven: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ne peut plus être choisi comme touche magique. Possibles : %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ はもうマジックキーに選べません。使える記号：%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 은(는) 이제 매직 키로 고를 수 없습니다. 쓸 수 있는 기호: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ não pode mais ser escolhido como tecla mágica. Funcionam: %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 不能再選作魔法鍵了。可以用：%2$@"
+          }
+        }
+      }
+    },
     "%@ can't be typed until it is" : {
       "comment" : "装好以前打不了%@",
       "localizations" : {

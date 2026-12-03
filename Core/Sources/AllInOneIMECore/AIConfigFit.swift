@@ -68,8 +68,10 @@ public struct AIConfigFit: Sendable {
     /// `ignoring` aren't looked for (what else a sentence that names Autocomplete names: `AIConfig.onlyAutocomplete`).
     public static func relevance(_ texts: [String], answers: [String] = [], context: AIConfigPrompt.Context,
                                  ignoring: Set<String> = []) -> (parts: [AIConfigPrompt.Part], apps: [String]) {
-        let text = Words(texts.joined(separator: "\n"))
-        var parts = Set<AIConfigPrompt.Part>()
+        // The magic key named ("the magic key"): its part, and its words not looked for again ("key" is privacy's).
+        let (namesMagicKey, rest) = magicKeyNamed(texts.joined(separator: "\n"))
+        let text = Words(rest)
+        var parts: Set<AIConfigPrompt.Part> = namesMagicKey ? [.magicKey] : []
         for (part, words) in Self.words where words.contains(where: { !ignoring.contains($0) && text.contains($0) }) { parts.insert(part) }
         // A language named: the languages typed in, or translated into (the rules tell them apart).
         if Self.languageNames.contains(where: text.contains) { parts.formUnion([.outputLanguages, .inputLanguages]) }
@@ -114,7 +116,7 @@ public struct AIConfigFit: Sendable {
     /// The order the parts are added in when the sentence names none of them, and after those it names: the settings
     /// people change most first.
     static let priority: [AIConfigPrompt.Part] = [.outputLanguages, .inputLanguages, .rewriteStyles, .candidateLayout, .apps, .typing,
-                                                  .provider, .privacy, .selection, .questions, .updates, .iCloudSync, .aws]
+                                                  .provider, .privacy, .selection, .questions, .updates, .magicKey, .iCloudSync, .aws]
 
     /// The words that point to each part: English, Simplified and Traditional Chinese, Japanese, Korean, German, French,
     /// Spanish and Portuguese, lowercased. A Latin word matches at the start of a word of the text (one of three letters
