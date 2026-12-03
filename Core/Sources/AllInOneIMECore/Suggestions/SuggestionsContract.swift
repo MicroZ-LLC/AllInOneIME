@@ -66,10 +66,10 @@ public struct CompletionSource: Equatable, Hashable, Sendable {
 
 /// What a source's row inserts (`insert`), per app class: `default` (ordinary apps), `chat` and `terminal` (a class not
 /// declared uses `default`'s). Templates name an item's variables in braces: `{match}`, `{arg}`, and the item's own
-/// `variables` (`{url}`). The terminal and code editor class only says whether there are rows there: `null`, none;
-/// anything else, `{match}` is what goes in (spec 6.10). A template that doesn't start with what was typed (in any case)
-/// takes the token's place where the field reports ranges, and is skipped for the next elsewhere (0.6.7.1 §1, which
-/// replaced spec 6.13).
+/// `variables` (`{url}`). In the terminal and code editor class a source's own `terminal` templates go in, `{match}`
+/// where it declares none (spec 6.10; 0.7.7 honours them), and `null` means no rows there. A template that doesn't
+/// start with what was typed (in any case) takes the token's place where the field reports ranges, and is skipped for
+/// the next elsewhere (0.6.7.1 §1, which replaced spec 6.13).
 public struct CompletionInsert: Equatable, Hashable, Sendable {
     public enum Templates: Equatable, Hashable, Sendable {
         /// A template, or several tried in turn: the first whose variables the item all has.

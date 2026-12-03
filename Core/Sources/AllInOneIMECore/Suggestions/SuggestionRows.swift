@@ -179,17 +179,17 @@ enum PluginRows {
     }
 
     /// The templates of `source` for an app of `appClass` where the user chose `insert` (decision 28: the app's own, else
-    /// the one everywhere): the source's own for the class, the terminal and code editor class's `{match}` (spec 6.10),
-    /// or the choice's in every class. Nil: none there (`null`), whatever is chosen. The one place a row's templates are
-    /// decided.
+    /// the one everywhere): the source's own for the class (in the terminal and code editor class its `terminal` ones,
+    /// `{match}` where it has none: spec 6.10), or the choice's in every class. Nil: none there (`null`), whatever is
+    /// chosen. The one place a row's templates are decided.
     static func templates(_ source: CompletionSource, _ appClass: SuggestionsAppClass, insert: SuggestionsInsert = .source) -> [String]? {
         let chosen: CompletionInsert.Templates
         switch appClass {
         case .ordinary, .none: chosen = source.insert.default
         case .chat: chosen = source.insert.chat ?? source.insert.default
         case .codeEditor:
-            if (source.insert.terminal ?? source.insert.default) == .off { return nil }
-            return insert.templates ?? ["{match}"]
+            guard (source.insert.terminal ?? source.insert.default) != .off else { return nil }
+            chosen = source.insert.terminal ?? .templates(["{match}"])
         }
         if case let .templates(list) = chosen { return insert.templates ?? list }
         return nil
@@ -250,8 +250,8 @@ enum PluginRows {
         let key: CompletionSourceKey
         let source: CompletionSource
         let templates: [[CompletionTemplate.Part]]
-        /// The template is `{match}` (the terminal and code editor class's): an item that answers the token puts in its
-        /// match, which starts with what was typed.
+        /// The template is `{match}` (the terminal and code editor class's, where the source declares none): an item
+        /// that answers the token puts in its match, which starts with what was typed.
         let matchOnly: Bool
         /// The field reports where its text is (`InputSession.suggestionsReplace`): a template that doesn't start with
         /// what was typed can take the token's place.

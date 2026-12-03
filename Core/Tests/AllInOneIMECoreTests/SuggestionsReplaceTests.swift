@@ -468,3 +468,84 @@ struct SuggestionsReplaceTests {
         #expect(follows.rest(ranges: false) == "34 Fix")
     }
 }
+
+// MARK: - A token the field doesn't hold
+
+extension SuggestionsReplaceTests {
+    /// A key the session had twice and the field once (the key tap's key the app handed over again, before 0.7.7:
+    /// `KeyEchoes`) left the token "#122" where the field holds "#12", at its start: the link can't take the token's
+    /// place (it would start before the field's text). Nothing goes in, nothing of the row at the caret either, and the
+    /// log says why, never "a row put in (0 characters)" alone (the owner's "CR-", 2026-12-02).
+    @Test func aTokenLongerThanTheTextBeforeTheCaretPutsNothingInAndSaysWhy() async throws {
+        try await inEnglish {
+            let world = SuggestionsWorld()
+            try world.github(items: [Self.issue(1223, "Fix login")],
+                             manifest: SuggestionsPlugins.githubManifest(query: false, insert: #"{ "default": "[{title}]({url})" }"#))
+            let field = world.field()
+            field.type("#12")
+            field.host.press(SuggestionKeys.key("2"))  // the session's second "2": the field has one
+            #expect(field.settle { field.issuesShown == ["#1223"] }, "\(field.rows.map(\.text))")
+            let heard = Locked<[String]>(initialState: [])
+            let stop = CoreLog.listen { message in
+                if message.hasPrefix("suggestions: a row") { heard.withLock { $0.append(message) } }
+            }
+            defer { stop() }
+            let before = field.host.outputs.count
+            #expect(field.press(SuggestionKeys.tab))
+            #expect(field.document == "#12" && Self.edits(field, since: before).isEmpty, "\(field.document) \(Self.edits(field, since: before))")
+            let said = heard.withLock { $0 }
+            #expect(said.count == 1 && said.allSatisfy { $0.contains("longer than the text before the caret") }, "\(said)")
+            #expect(field.rows.isEmpty, "the token ended")
+        }
+    }
+}
+
+// MARK: - A plugin's own terminal template
+
+extension SuggestionsReplaceTests {
+    /// A plugin's `terminal` templates go in in terminals and code editors while the user chose nothing else (Insert: the
+    /// source's own), as its `default` and `chat` do in their classes: `["{arg} {title}", "{arg}"]` puts "#1234 Fix
+    /// login" in Terminal and in VS Code. Without a `terminal`, `{match}` there, as before; `null`, no rows; a choice
+    /// made is the choice's, there too.
+    @Test func aPluginsTerminalTemplatesGoInInTerminalsAndCodeEditors() async throws {
+        try await inEnglish {
+            let own = #"{ "default": "[{title}]({url})", "terminal": ["{arg} {title}", "{arg}"] }"#
+            for (app, terminal) in [("com.apple.Terminal", true), (SuggestionsApps.vsCode, false)] {
+                let field = try Self.world(insert: own).field(app: app, terminal: terminal)
+                field.type("#12")
+                #expect(field.settle { field.issuesShown.first == "#1234" }, "\(app): \(field.rows.map(\.text))")
+                #expect(field.press(SuggestionKeys.tab))
+                #expect(field.document == "#1234 Fix login", "\(app): \(field.document)")
+
+                let none = try Self.world(insert: #"{ "default": "{arg} {title}" }"#).field(app: app, terminal: terminal)
+                none.type("#12")
+                #expect(none.settle { none.issuesShown.first == "#1234" }, "\(app): \(none.rows.map(\.text))")
+                #expect(none.press(SuggestionKeys.tab))
+                #expect(none.document == "#1234", "\(app), no terminal templates: \(none.document)")
+
+                let chosen = try Self.world(insert: own)
+                chosen.switches.insert = .id
+                let choice = chosen.field(app: app, terminal: terminal)
+                choice.type("#12")
+                #expect(choice.settle { choice.issuesShown.first == "#1234" }, "\(app): \(choice.rows.map(\.text))")
+                #expect(choice.press(SuggestionKeys.tab))
+                #expect(choice.document == "#1234", "\(app), ID only chosen: \(choice.document)")
+            }
+        }
+    }
+
+    /// The one place a row's templates are decided (`PluginRows.templates`): a source's own `terminal` ones in the
+    /// terminal and code editor class, `{match}` where it has none, none where they're `null`, the choice's where one is made.
+    @Test func theTerminalClassHasTheSourcesOwnTemplates() {
+        func source(_ terminal: CompletionInsert.Templates?) -> CompletionSource {
+            var source = CompletionSource(name: "issues", title: LocalizedText(en: "Issues"), prefix: "#")
+            source.insert = CompletionInsert(default: .templates(["{arg} {title}"]), terminal: terminal)
+            return source
+        }
+        #expect(PluginRows.templates(source(.templates(["{arg}"])), .codeEditor) == ["{arg}"])
+        #expect(PluginRows.templates(source(nil), .codeEditor) == ["{match}"])
+        #expect(PluginRows.templates(source(.off), .codeEditor) == nil)
+        #expect(PluginRows.templates(source(.templates(["{arg}"])), .codeEditor, insert: .title) == ["{arg} {title}", "{arg}"])
+    }
+}
+

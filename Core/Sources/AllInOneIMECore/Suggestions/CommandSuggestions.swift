@@ -89,12 +89,12 @@ extension CustomCommand {
             self = preset
         }
 
-        /// What `insert` puts in per class of app: its templates in ordinary and chat apps, and whether there are rows in
-        /// terminals (any template is `{match}` there).
+        /// What `insert` puts in per class of app: its templates in ordinary and chat apps, and in terminals (its
+        /// `terminal` ones, `{match}` without them, none where they are `null`: `PluginRows.templates`).
         private static func rows(_ insert: AIConfig.JSONValue?) -> [CompletionInsert.Templates]? {
             guard case let .success(read) = CompletionDeclaration.insert(insert) else { return nil }
-            let terminal = read.terminal ?? read.default
-            return [read.default, read.chat ?? read.default, terminal == .off ? .off : .templates(["{match}"])]
+            let terminal = (read.terminal ?? read.default) == .off ? .off : read.terminal ?? .templates(["{match}"])
+            return [read.default, read.chat ?? read.default, terminal]
         }
     }
 }
