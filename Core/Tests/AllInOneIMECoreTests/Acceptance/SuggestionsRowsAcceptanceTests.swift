@@ -419,8 +419,9 @@ struct SuggestionsRowsAcceptanceTests {
         }
     }
 
-    /// In terminals and code editors whatever `insert.terminal` says (but null), `{match}` goes in (spec 6.10).
-    @Test func aTerminalTemplateInsertsTheMatchOnly() async throws {
+    /// In terminals and code editors the source's own `insert.terminal` template goes in (0.7.7, the owner's decision,
+    /// 2026-12-02: it replaced spec 6.10's "`{match}` whatever it says"); more: SuggestionsTerminalTemplatesAcceptanceTests.
+    @Test func aTerminalTemplateGoesInThere() async throws {
         try await inEnglish {
             let items = [SuggestionsItems.issue(7781, "One")]
             let manifest = SuggestionsPlugins.githubManifest(insert: #"{ "default": "{arg}", "terminal": "{arg} {url}" }"#)
@@ -428,7 +429,7 @@ struct SuggestionsRowsAcceptanceTests {
                 let field = try typedHash7(app: app, terminal: terminal, items: items, manifest: manifest)
                 #expect(field.settle { field.shown(["#7781"]) == ["#7781"] }, "\(app): \(field.rows.map(\.text))")
                 #expect(field.press(SuggestionKeys.tab))
-                #expect(field.document == "#7781", "\(app): \(field.document)")
+                #expect(field.document == "#7781 https://github.com/octo-org/octo-repo/issues/7781", "\(app): \(field.document)")
             }
         }
     }
