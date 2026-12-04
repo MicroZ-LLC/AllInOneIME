@@ -195,8 +195,9 @@ struct FrontContextTests {
         #expect(asks(type("this?", c)).isEmpty)
     }
 
-    /// One gesture in one panel: ⌫ after the magic key alone takes a pasted screenshot off too.
-    @Test func oneAtTakesAScreenshotAwayAsTheWindow() {
+    /// ⌫ after the magic key alone takes the window's chip off, the "@" staying; a pasted screenshot goes with the "@" there,
+    /// as before 0.7.7 (revision 5).
+    @Test func oneAtsBackspaceTakesOnlyTheWindowOff() throws {
         let c = composer()
         c.commands = Command.catalog([])
         _ = c.handleKeyDown(at)
@@ -209,7 +210,17 @@ struct FrontContextTests {
         _ = c.handleKeyDown(backspaceKey)
         #expect(c.draft == "@" && c.attachment == .screenshot(.recognizing))
         _ = c.handleKeyDown(backspaceKey)
-        #expect(c.draft == "@" && c.attachment == nil)
+        #expect(c.draft.isEmpty && c.attachment == nil)
+
+        let window = composer()
+        _ = window.handleKeyDown(at)
+        let read = try #require(asks(type("this?", window)).first)
+        _ = window.frontContextRead(slack, id: read)
+        for _ in 0..<5 { _ = window.handleKeyDown(backspaceKey) }
+        #expect(window.draft == "@" && window.attachment == .front(.ready(slack)))
+        _ = window.handleKeyDown(backspaceKey)
+        #expect(window.draft == "@" && window.attachment == nil)
+        #expect(asks(type("this?", window)).isEmpty)
     }
 
     // MARK: - The text that stops pointing

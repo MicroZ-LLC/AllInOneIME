@@ -3097,7 +3097,7 @@ public final class Composer {
         resetRefine()
         // Local, like a note: no AI, nothing sent, so neither a No-AI app nor secure input holds it back.
         if command.kind == .snippet { return .consumed(insertSnippet(command)) }
-        let typed = typedBesideFront(sentText)
+        let typed = typedBesideFront(sentText, saved: saved)
         // `@reply`, and any command while its screenshot (or the window) is still being read (Composer+Reply.swift).
         if let response = startReply(command, typed: typed) { return response }
         // The text selected when the draft started (`selectionInUse`): the command's text when nothing is typed after

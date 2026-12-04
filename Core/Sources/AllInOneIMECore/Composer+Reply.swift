@@ -178,14 +178,15 @@ extension Composer {
         return [.updateMarkedText, .showPanel]
     }
 
-    /// ⌫ with nothing typed after the command, or after the magic key (one @): the attachment goes (a screenshot still
-    /// being read is forgotten; the window in front isn't asked for again in this draft).
+    /// ⌫ with nothing typed after the command, or, the window in front's chip only, after the magic key (one @; a
+    /// screenshot there goes with the "@", as before 0.7.7): the attachment goes (a screenshot still being read is
+    /// forgotten; the window in front isn't asked for again in this draft).
     func removeAttachment() -> Bool {
         guard attachment != nil else { return false }
         if let command = draftCommand {
             guard draft == "\(commandTrigger)\(command.name) " else { return false }
         } else {
-            guard draft == commandTrigger, oneAt != nil else { return false }
+            guard draft == commandTrigger, oneAt != nil, frontOnDraft else { return false }
         }
         attachment = nil
         (replyState.frontID, replyState.frontAside, replyState.frontHeld) = (nil, nil, false)

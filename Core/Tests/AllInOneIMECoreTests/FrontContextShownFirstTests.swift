@@ -282,4 +282,21 @@ struct FrontContextShownFirstTests {
         _ = host.press(enterKey)
         #expect(host.composer.isLevelTwo)
     }
+
+    // MARK: - ⌘R
+
+    /// A saved question asked again (⌘R) never reads the window (revision 5): it was asked about another one.
+    @Test func reaskingASavedQuestionNeverReadsTheWindow() throws {
+        let c = composer()
+        let entry = QuestionHistory.Entry(question: "what does this mean", answer: "It means hello.", date: Date(timeIntervalSince1970: 1))
+        c.questionHistory = QuestionHistory(entries: [entry])
+        _ = c.handleKeyDown(at)
+        type("q", c)
+        _ = c.handleKeyDown(tab)
+        _ = c.handleKeyDown(k("1"))
+        #expect(c.showsSavedAnswer)
+        let effects = c.handleKeyDown(k("r", mods: .command)).effects
+        #expect(asks(effects).isEmpty && c.attachment == nil)
+        #expect(effects.contains { if case .reask(.question, "what does this mean", _) = $0 { true } else { false } }, "\(effects)")
+    }
 }

@@ -288,7 +288,12 @@ extension Composer {
     /// now has it, `followFrontUse`): all of it beside the window, but nothing when it is only the pointer (the window's text
     /// is then what is asked about: `FrontPointer.isOnlyPointer`); for `@translate` and `@improve`, whose text the window's
     /// is, what is left once the pointer goes, their instruction (`FrontPointer.remainder`: "上面的，翻成日语" → "翻成日语").
-    func typedBesideFront(_ typed: String) -> String {
+    /// A saved question asked again (`saved`, ⌘R) was typed about another window: it never takes this one (revision 5).
+    func typedBesideFront(_ typed: String, saved: Bool = false) -> String {
+        if saved {
+            replyState.frontDone = true
+            setFront(nil, inUse: false)
+        }
         followFrontUse(final: true)
         guard case .front(.ready)? = attachment else { return typed }
         if draftCommand?.kind == .convert { return FrontPointer.remainder(typed) }
