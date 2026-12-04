@@ -1,47 +1,76 @@
 import Testing
 @testable import AllInOneIMECore
 
-/// Whether a request points at what is in front (`FrontPointer`): every shipped interface language's words and English,
-/// whole words where the language spaces them, and the phrases that point at nothing left out.
+/// Whether a request points at what is in front (`FrontPointer`): the review's rule (0.7.7, revision 2). A pointer word
+/// alone isn't enough: it has to stand where it points, in a short request that isn't itself a text to work on.
 struct FrontPointerTests {
+    /// The review's "Points" list, and more of each language.
     @Test(arguments: [
-        // Simplified Chinese
-        "这个怎么回", "总结这个", "上面说的是什么意思", "他说的对吗", "帮我回对方", "翻译这段", "以上",
-        // Traditional Chinese
-        "這個怎麼回", "總結這篇", "她說的是什麼",
+        "这个怎么回", "总结这个", "summarize this", "translate this", "summarize this page", "what does this mean?",
+        "上面说的是什么意思", "把这个翻成英文", "これを要約して", "이거 요약해줘", "résume ça", "fasse das hier zusammen",
+        // Simplified and Traditional Chinese
+        "他说的对吗", "翻译这段", "这是什么", "这个是什么意思", "这条消息怎么回", "總結這個", "這個怎麼回", "她說的是什麼", "以上",
+        "总结一下这个吧？",
         // Japanese
-        "これを要約して", "上記を翻訳", "この内容を説明して",
+        "上記を翻訳", "この内容を説明して", "これは何", "これってどういう意味", "これにどう返信する？", "これを英語に翻訳して",
         // Korean
-        "이거 요약해줘", "이것을 번역해", "위의 내용 정리",
-        // German
-        "fasse diese Nachricht zusammen", "was steht oben", "erkläre das hier",
-        // Spanish
-        "resume esto", "traduce lo de arriba", "qué significa eso",
-        // French
-        "résume ceci", "traduis ça", "explique cette page",
-        // Portuguese
-        "resuma isto", "traduza isso", "o que está acima",
+        "이것을 번역해 주세요", "이 메시지에 답장해줘", "위 내용 요약해줘", "이게 뭐야",
+        // German, Spanish, French, Portuguese
+        "Übersetze diese Nachricht", "was steht oben", "Was bedeutet das?", "Resume esto", "Traduce este mensaje",
+        "Resume este texto", "¿Qué significa eso?", "Traduis ce message", "Résume cet article", "ça veut dire quoi",
+        "Résume le texte ci-dessus", "Resuma isto", "Traduza esta mensagem", "Resuma o texto acima",
         // English
-        "summarize this", "What does the above mean?", "translate this page", "reply to what she said", "THIS",
+        "please summarize this for me", "what does that say", "translate these files", "What does the above mean?",
+        "reply to what she said", "THIS",
     ])
-    func pointsInEveryLanguage(_ text: String) {
+    func points(_ text: String) {
         #expect(FrontPointer.points(at: text), "\(text)")
     }
 
+    /// The review's "Doesn't point" list, and the same letters inside other words.
     @Test(arguments: [
-        "今天天气怎么样", "what's the weather today", "thistle", "thesis", "aboveground", "breathis",
-        "这个月的报告", "這個星期六", "this morning I ran", "above all, be kind", "一百以上的数",
-        "このまま送って", "それから行く", "こちらこそ", "ce soir", "estación", "isotope", "obendrein", "",
+        // R1: a text to work on
+        "improve this sentence: I has a apple", "translate this to French: hello", "summarize \"this\"", "这个\n那个",
+        "send this to jane@example.com", "summarize this www.example.com", "summarize this example.com/page",
+        // R2: too long
+        "I think this is a good idea", "请帮我把这个很长很长的句子改得更加通顺一些好吗",
+        // R3: not where it points
+        "please improve this sentence", "这个方案我觉得可以", "这个月的报告", "この文を英語にして", "ça va bien", "isso é ótimo",
+        "diese Idee ist gut", "estoy cansado", "summarize this, briefly", "这个翻译不对", "それはどうかな", "이번 주",
+        // Not a pointer at all
+        "今天天气怎么样", "what's the weather today", "thistle", "thesis", "aboveground", "breathis", "這個星期六",
+        "this morning I ran", "above all, be kind", "一百以上的数", "このまま送って", "それから行く", "ce soir", "estación",
+        "isotope", "obendrein", "帮我回对方", "",
     ])
-    func pointsNotElsewhere(_ text: String) {
+    func pointsNot(_ text: String) {
         #expect(!FrontPointer.points(at: text), "\(text)")
     }
 
-    @Test func aWordInsideAnotherWordIsNoPointerButThePointerBesideItIs() {
-        #expect(!FrontPointer.points(at: "a thistle"))
-        #expect(FrontPointer.points(at: "a thistle, this one"))
-        #expect(FrontPointer.points(at: "(this)"))
-        #expect(!FrontPointer.points(at: "이번 주"))  // 이 alone is no pointer
+    /// While the text is typed, a spaced word at its end may still become another: it points once something but a
+    /// letter or a space follows it, or at the action key (`final`).
+    @Test func aWordStillBeingTypedPointsOnlyOnceItEnds() {
+        for text in ["summarize this", "summarize this ", "esto", "translate the above", "summarize this page",
+                     "please improve this", "summarize this please", "이거"] {
+            #expect(!FrontPointer.points(at: text, final: false), "\(text)")
+            #expect(FrontPointer.points(at: text, final: true), "\(text)")
+        }
+        for text in ["summarize this?", "summarize this.", "what does this page s", "总结这个", "これを要約して", "이거 요약해"] {
+            #expect(FrontPointer.points(at: text, final: false), "\(text)")
+        }
+        // "estoy", "thistle", "this sentence": what the word became doesn't point.
+        for text in ["estoy", "thistle", "please improve this sentence"] {
+            #expect(!FrontPointer.points(at: text, final: true), "\(text)")
+        }
+    }
+
+    /// `@translate` and `@improve`: "this into <language>" points too; elsewhere it is a text.
+    @Test func intoALanguagePointsForTheWritingCommands() {
+        for text in ["translate this into Japanese", "this to French", "这个翻成日语", "这个译成英文"] {
+            #expect(FrontPointer.points(at: text, converts: true), "\(text)")
+            #expect(!FrontPointer.points(at: text), "\(text)")
+        }
+        #expect(!FrontPointer.points(at: "this to my friend", converts: true))
+        #expect(!FrontPointer.points(at: "translate this into Japanese", final: false, converts: true))
     }
 
     @Test(arguments: [("这个", true), ("这个吧", true), ("上面的", true), ("this", true), ("this page", true), ("This?", true),
@@ -49,5 +78,13 @@ struct FrontPointerTests {
                       ("今天天气", false), ("", false)])
     func onlyThePointer(_ text: String, _ only: Bool) {
         #expect(FrontPointer.isOnlyPointer(text) == only, "\(text)")
+    }
+
+    /// What is left for `@translate` and `@improve` once the pointer goes: the instruction.
+    @Test(arguments: [("上面的，翻成日语", "翻成日语"), ("this page into Japanese", "into Japanese"), ("这个", ""),
+                      ("把这个翻成英文", "翻成英文"), ("Please translate this page", "translate"), ("上面说的，改正式一点", "改正式一点"),
+                      ("今天天气", "今天天气")])
+    func remainder(_ text: String, _ left: String) {
+        #expect(FrontPointer.remainder(text) == left, "\(text) → \(FrontPointer.remainder(text))")
     }
 }
