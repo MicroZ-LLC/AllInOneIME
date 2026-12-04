@@ -43,7 +43,7 @@ public struct ConversationShape: Equatable, Sendable {
     /// A field of a form (a mail's To and Subject): the walk counts them where it reads (`fields`). A text area is
     /// none of them: a chat may show its messages as text views one can select from.
     public static let formFieldRoles: Set<String> = ["AXTextField", "AXComboBox"]
-    static let searchSubrole = "AXSearchField"
+    public static let searchSubrole = "AXSearchField"
     /// What holds the items of a list: a field in one is an item being edited (Finder's rename: a field in its cell, in
     /// its row of the file list), which scrolls with the others; a chat's composer stays put under its messages.
     static let listRoles: Set<String> = ["AXRow", "AXCell", "AXTable", "AXOutline", "AXList", "AXBrowser", "AXGrid"]
@@ -55,8 +55,9 @@ public struct ConversationShape: Equatable, Sendable {
     public var inPage: Bool { above.last == "AXWebArea" }
     public var inToolbar: Bool { !inPage && above.contains("AXToolbar") }
 
-    /// Whether the focused element is a field text is typed in (`fieldRoles`, `selectsText`).
-    public var isTextField: Bool { role.map(Self.fieldRoles.contains) ?? false || selectsText }
+    /// Whether the focused element is a field text is typed in (`fieldRoles`, `selectsText`); never a
+    /// page itself (a web area tells a selected range, and what is before it are the browser's tabs).
+    public var isTextField: Bool { role != "AXWebArea" && (role.map(Self.fieldRoles.contains) ?? false || selectsText) }
 
     /// Why the focused element has no conversation's messages, before anything above it is read; nil: it may have.
     /// Not where it is no text field (a file list: Finder's names were taken for messages), a search field, a toolbar's

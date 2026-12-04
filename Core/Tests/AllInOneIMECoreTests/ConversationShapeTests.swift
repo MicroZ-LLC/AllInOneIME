@@ -38,6 +38,8 @@ struct ConversationShapeTests {
     @Test func aFileListIsNoFieldSoNothingAboveItIsAConversation() {
         let finder = ConversationShape(role: "AXOutline", above: ["AXScrollArea", "AXSplitGroup"], pieces: [12, 9, 30, 17, 25, 8, 21, 14, 25])
         #expect(finder.fieldRefusal == .noTextField)
+        // A page itself, focused, tells a selected text range: no field all the same (before it are the browser's tabs).
+        #expect(ConversationShape(role: "AXWebArea", selectsText: true, above: ["AXScrollArea", "AXGroup"]).fieldRefusal == .noTextField)
         #expect(finder.refusal == .noTextField)
         for role in ["AXList", "AXTable", "AXGroup", "AXWebArea", "AXButton", "AXStaticText"] {
             #expect(ConversationShape(role: role, above: Self.chatAbove, pieces: Self.chatPieces).fieldRefusal == .noTextField, "\(role)")

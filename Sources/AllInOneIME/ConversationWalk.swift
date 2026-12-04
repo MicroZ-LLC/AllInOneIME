@@ -30,6 +30,9 @@ struct ConversationWalk {
     /// toolbar outside one (an address bar: no conversation's). Neither where it is no text field: nothing above it is asked.
     var inPage: Bool { shape.inPage }
     var inToolbar: Bool { shape.inToolbar }
+    /// Whether the focused element is no conversation's field (`ConversationShape.fieldRefusal`): nothing is remembered
+    /// for it either.
+    var noConversation: Bool { shape.fieldRefusal != nil }
 
     init(deadline: TimeInterval) { self.deadline = deadline }
 
@@ -100,10 +103,14 @@ struct ConversationWalk {
 
     /// The elements above `field` with their roles, nearest first: up to the page (its web area) where it is in one, else
     /// up to the window (not it).
+    /// How far up at the most: a page's field is deep below its web area (a thread's composer in a list's item), and one
+    /// whose page wasn't reached would go by a native window's rules.
+    private static let levels = 48
+
     private func ancestors(of field: AXUIElement) -> [(element: AXUIElement, role: String?)] {
         var chain: [(element: AXUIElement, role: String?)] = []
         var current = field
-        for _ in 0..<24 {
+        for _ in 0..<Self.levels {
             guard let parent = ConversationReader.element(current, kAXParentAttribute, by: deadline) else { break }
             let role = ConversationReader.string(parent, kAXRoleAttribute, by: deadline)
             if role == kAXWindowRole as String { break }
@@ -133,7 +140,11 @@ struct ConversationWalk {
             }
         } else {
             if Self.skippedRoles.contains(role) {
-                if ConversationShape.formFieldRoles.contains(role) { fieldsMet += 1 }
+                // A search field among the messages (a chat's own search) is no form's.
+                if ConversationShape.formFieldRoles.contains(role),
+                   ConversationReader.string(element, kAXSubroleAttribute, by: deadline) != ConversationShape.searchSubrole {
+                    fieldsMet += 1
+                }
                 return
             }
             if Self.textRoles.contains(role) || role == kAXButtonRole as String && depth > 0, let text = text(of: element) {

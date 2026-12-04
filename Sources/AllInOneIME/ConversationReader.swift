@@ -43,8 +43,9 @@ enum ConversationReader {
             var walk = ConversationWalk(deadline: deadline)
             read.messages = walk.messages(above: focused)
             read.name = walk.name
-            read.titleIsSpecific = walk.inPage || read.name != nil
-            read.inToolbar = walk.inToolbar
+            // A search field, an item of a list, no field: as a toolbar's field to the session, nothing kept for it.
+            read.titleIsSpecific = !walk.noConversation && (walk.inPage || read.name != nil)
+            read.inToolbar = walk.noConversation
             // Which rule, never what was read: how the rules are checked in real apps.
             if let refusal = walk.refusal { log.notice("auto language: no messages taken (\(refusal.rawValue, privacy: .public))") }
         }

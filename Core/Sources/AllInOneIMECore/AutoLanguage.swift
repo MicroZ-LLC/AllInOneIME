@@ -201,8 +201,9 @@ public struct ConversationRead: Equatable, Sendable {
     /// (a browser tab's, an Electron app's page), or one with the chat's name found (`name`). False: a native app's
     /// window title, which may be the same for all its chats; no language is remembered by it (`InputSession`).
     public var titleIsSpecific: Bool
-    /// The field is in a toolbar (a browser's address bar, a search field): no conversation's. Only its own text and the
-    /// app's starting input tell its language; nothing is remembered for it.
+    /// The field is no conversation's: in a toolbar (a browser's address bar), a search field, an item edited in a list,
+    /// or no field text is typed in (`ConversationShape.fieldRefusal`). Only its own text and the app's starting input
+    /// tell its language; nothing is remembered for it.
     public var inToolbar: Bool
 
     public init(title: String? = nil, name: String? = nil, before: String? = nil, messages: String? = nil,
