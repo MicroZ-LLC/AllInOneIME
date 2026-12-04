@@ -1500,6 +1500,7 @@ You don't need AWS: click Change ▾ in Settings → AI and pick one of the card
 - With Claude Opus 5.5 or Sonnet 5.5 chosen, requests carry the Claude API's refusal fallback (`fallbacks: "default"`): when a safety classifier declines, the server retries on another model.
 - In the config file: `provider` (`"bedrock"`, `"anthropic"`, `"gemini"`, `"openai"`), and `model`, `baseURL`, `effort` and `temperature` under `anthropic`, `gemini` and `openai` (unset ones use the defaults).
 - A model that refuses the temperature (a reasoning model, or one that won't take it along with top_p) is asked again without it, once, and from then on gets none; on Amazon Bedrock too. Which models is kept in `~/Library/Caches/AllInOneIME/unsupported-temperature.json` (their provider and name only); Settings → AI then says how many ("Models that get no temperature"), and Forget sends them the temperature again. Other models still get the one you set; Gemini and AllInOneIME Cloud are left as they are.
+- An OpenAI-compatible service that answers a streamed request with nothing, or with an error after the answer started (not an HTTP error such as 401 or 429), gets the request again once without streaming; when that answers, that service and model are asked without streaming until the app restarts (kept in memory only, nowhere on disk), and Test Connection says "(without streaming…)". An answer that had begun isn't sent again. Such an error is shown with its status and detail, under the name of the provider in use.
 
 ### Apple Intelligence on this Mac (macOS 26)
 
