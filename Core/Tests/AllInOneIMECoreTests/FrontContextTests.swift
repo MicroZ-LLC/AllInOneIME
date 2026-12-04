@@ -249,15 +249,18 @@ struct FrontContextTests {
 
     // MARK: - The action key
 
-    /// A word that ends the text counts at the action key: asked then, and the request waits for it.
-    @Test func theActionKeyAsksForTheLastWordThenSendsIt() throws {
+    /// A word that ends the text counts at the action key: asked then, its chip shown, nothing sent (revision 3: nothing
+    /// of the window goes before its chip was shown); the next key sends it.
+    @Test func theActionKeyAsksForTheLastWordAndTheNextKeySendsIt() throws {
         let c = composer()
         #expect(asks(draft(c, "question", "how do I answer this")).isEmpty)
         let waiting = c.handleKeyDown(enterKey).effects
         let id = try #require(asks(waiting).first)
         #expect(started(waiting) == nil && !c.isLevelTwo)
-        let effects = c.frontContextRead(slack, id: id)
-        let (command, input) = try #require(started(effects))
+        let read = c.frontContextRead(slack, id: id)
+        #expect(started(read) == nil && !c.isLevelTwo && header(c) == ["Slack: conversation, 2 messages"])
+        #expect(read.contains(.notice(FrontContext.sendAgain(InterfaceWords(language: c.messages.language)))))
+        let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
         #expect(command == .question)
         #expect(input == Prompt.withFrontContext("how do I answer this", slack, limit: FrontContext.limit(c.provider)))
     }
@@ -280,10 +283,11 @@ struct FrontContextTests {
         #expect(started(effects) == nil && effects.contains(.notice("too long")) && asks(effects).isEmpty)
         #expect(c.attachment == nil && !c.isLevelTwo)
         #expect(c.frontContextRead(slack, id: id).isEmpty)  // a late answer does nothing
-        // Tried again: at the action key, not before.
+        // Tried again: at the action key, not before; its chip shown, then the next key sends.
         let again = c.handleKeyDown(enterKey).effects
         let retry = try #require(asks(again).first)
-        #expect(started(c.frontContextRead(slack, id: retry))?.0 == .question)
+        #expect(started(c.frontContextRead(slack, id: retry)) == nil && c.attachment == .front(.ready(slack)))
+        #expect(started(c.handleKeyDown(enterKey).effects)?.0 == .question)
         // Timed out while typing: read again once the text changes.
         let typing = composer()
         let first = try #require(asks(draft(typing, "question", "this?")).first)
@@ -300,7 +304,8 @@ struct FrontContextTests {
         let effects = c.handleKeyDown(enterKey).effects
         let id = try #require(asks(effects).first)
         #expect(started(effects) == nil)
-        #expect(started(c.frontContextRead(slack, id: id))?.0 == .question)
+        #expect(started(c.frontContextRead(slack, id: id)) == nil && c.attachment == .front(.ready(slack)))
+        #expect(started(c.handleKeyDown(enterKey).effects)?.0 == .question)
     }
 
     // MARK: - Context or the text worked on

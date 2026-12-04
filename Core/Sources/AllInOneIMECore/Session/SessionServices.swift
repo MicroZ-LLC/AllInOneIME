@@ -116,6 +116,9 @@ public struct SessionServices {
     /// made now, on the session's thread, run off it (it may block for seconds), nil from it when nothing is readable.
     /// Nil: this shell reads no window (the default: Windows and the others answer "nothing readable" through it).
     public var frontContext: (_ app: String?) -> (@Sendable () -> FrontContext?)? = { _ in nil }
+    /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be
+    /// shorter).
+    public var frontPause: TimeInterval = FrontPointer.pause
     /// Errors only the user can fix (a permission, an account): their notice stays up longer, the text on the clipboard
     /// too. Called off the session's thread.
     public var needsTheUser: @Sendable (Error) -> Bool

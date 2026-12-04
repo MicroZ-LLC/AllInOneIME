@@ -1352,7 +1352,7 @@ public final class InputSession {
                 // After the key has been answered: if the system asks whether this may read the clipboard, the app isn't
                 // left waiting for the key (and doesn't paste on its own meanwhile).
                 emit(.readClipboard(id: id))
-            case .recognizeText, .readFrontContext:
+            case .recognizeText, .readFrontContext, .frontPause:
                 readAttached(effect)  // a screenshot's text, the window in front (InputSession+FrontContext.swift)
             case .cancelConversion:
                 tasks.cancel(.request)
@@ -1570,7 +1570,7 @@ public final class InputSession {
             say(tr("已发送给 ", "Sent to ") + recipient.displayName)
         case let .saved(outcome):
             saved(outcome)
-        case .recognized, .recognitionFailed, .front:
+        case .recognized, .recognitionFailed, .front, .frontPaused:
             perform(attachedRead(update))
         case let .programs(missing, check):
             programsChecked(missing: missing, check: check)

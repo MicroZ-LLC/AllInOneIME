@@ -3301,6 +3301,53 @@
         }
       }
     },
+    "%@ again to send with it" : {
+      "comment" : "再按 %@ 连同它一起发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drück noch einmal %@, um es mitzusenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ otra vez para enviarlo con la ventana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez de nouveau sur %@ pour l’envoyer avec la fenêtre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度 %@ を押すと、ウインドウの内容と一緒に送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 한 번 더 누르면 창 내용과 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %@ de novo para enviar com a janela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再按 %@ 連同它一起傳送"
+          }
+        }
+      }
+    },
     "%@ ask · %@ insert · %@ pick · %@ copy · Esc back" : {
       "comment" : "%@ 追问 · %@ 上屏 · %@ 选 · %@ 复制 · Esc 返回",
       "localizations" : {

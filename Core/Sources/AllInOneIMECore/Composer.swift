@@ -129,6 +129,10 @@ public final class Composer {
         /// Read the window the field is in (`FrontContext`), off the main thread, and hand it to `frontContextRead(_:id:)`
         /// (nil: nothing readable), or why not to `frontContextFailed(_:id:)` (Composer+FrontContext.swift).
         case readFrontContext(id: Int)
+        /// Wait for a typing pause (`SessionServices.frontPause`) and hand its end to `frontPaused(id:)`: a word that ends
+        /// the request points then (Composer+FrontContext.swift). The next one, or the draft's end, makes this one's end do
+        /// nothing.
+        case frontPause(id: Int)
         case cancelConversion
         /// Show or refresh the candidate panel.
         case showPanel
@@ -1210,16 +1214,6 @@ public final class Composer {
     /// The draft is shown in the candidate panel, not marked in the field: a command on the selection (`selection`), or
     /// while the selection is still being read (`selectionPending`: marked text would take its place).
     public var draftInPanel: Bool { selection != nil || selectionPending }
-
-    /// `effects` for a field the draft isn't in (`draftInPanel`): nothing is marked there, so what would show the
-    /// marked text again shows the panel.
-    /// The window in front is asked for here once the draft points at it (`askFrontIfPointed`).
-    func forField(_ effects: [Effect]) -> [Effect] {
-        let effects = effects + askFrontIfPointed(after: effects)
-        guard draftInPanel, effects.contains(.updateMarkedText) else { return effects }
-        let panel = effects.contains(.showPanel) || effects.contains(.hidePanel)
-        return effects.filter { $0 != .updateMarkedText } + (panel ? [] : [.showPanel])
-    }
 
     /// The field's selection changed while a command was written on it (a click, the app's own keys): the command is
     /// given up, and nothing goes in; the field stays as the user left it.

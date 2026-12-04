@@ -22,8 +22,13 @@ import Foundation
 /// only whole ("this" yes, "thistle" no; a Korean word may carry a particle: 이거를); Chinese and Japanese, which write
 /// none, anywhere, once the phrases where they point at nothing are taken out (这个月, この前, それから). While the text is
 /// typed (`final` false) a spaced word that ends it is still being written ("esto" on the way to "estoy", "this" to
-/// "thistle"): it counts only once something but a letter or a space follows it, or at the action key.
+/// "thistle"): it counts only once something but a letter or a space follows it, typing pauses on it (`pause`), or at the
+/// action key.
 public enum FrontPointer {
+    /// How long typing pauses before a word that ends the request counts (`Composer.frontPaused`): a word typed on within
+    /// it is still being written.
+    public static let pause: TimeInterval = 0.5
+
     /// Whether `text` (what is typed after the command, or after the magic key) points at what is in front. `final`: at
     /// the action key (else the last word may still be being typed); `converts`: for `@translate` and `@improve`.
     public static func points(at text: String, final: Bool = true, converts: Bool = false) -> Bool {

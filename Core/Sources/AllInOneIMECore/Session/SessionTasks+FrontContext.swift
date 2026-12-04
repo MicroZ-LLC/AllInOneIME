@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - What is in front: the web page, the window
+// MARK: - What is in front: the web page, the window; what is attached: a screenshot
 
 extension SessionTasks {
     /// The web page (`PageSource.reader`): a blocking read of up to seconds, on a queue of its own rather than the pool
@@ -23,6 +23,31 @@ extension SessionTasks {
             } catch {
                 Self.log.notice("front context \(id): not read in time")
                 post(.front(nil, timedOut: true, request: id))
+            }
+        }
+    }
+
+    /// The typing pause `id` waits for (`Composer.Effect.frontPause`): `seconds` (`SessionServices.frontPause`) without
+    /// blocking anything, then `TaskUpdate.frontPaused`. A newer pause, or the draft's end, leaves it to end unheard: the
+    /// composer answers only the one it waits for.
+    public func frontPause(_ id: Int, after seconds: TimeInterval) {
+        start(nil) { post in
+            try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+            post(.frontPaused(request: id))
+        }
+    }
+    /// A screenshot pasted into the draft, read on the device (`ScreenText.recognize`) in `languages`, for request `id`.
+    /// The image goes nowhere and isn't kept; the log has only how many lines were read.
+    public func recognize(_ image: Data, id: Int, languages: [String], with recognizer: any TextRecognizer) {
+        let started = Date()
+        start(nil) { post in
+            do {
+                let (text, small) = try await ScreenText.recognizeWithImage(image, with: recognizer, languages: languages)
+                Self.log.notice("screenshot \(id): \(text?.lineCount ?? 0) lines read in \(String(format: "%.2f", Date().timeIntervalSince(started)))s")
+                post(.recognized(text, image: small, request: id))
+            } catch {
+                Self.log.notice("screenshot \(id): not read (\(String(describing: type(of: error))))")
+                post(.recognitionFailed(error, request: id))
             }
         }
     }

@@ -135,6 +135,13 @@ public struct FrontContext: Equatable, Sendable {
                     "Nothing readable in this window: take a screenshot and press \(paste) to paste it")
     }
 
+    /// The notice when the action key brought the window (no chip before it): nothing was sent, the next key sends it with
+    /// the request. ⏎ as `terms` names it: commands run on it whatever the action key.
+    public static func sendAgain(_ t: InterfaceWords, terms: PlatformTerms = Platform.current.terms) -> String {
+        let enter = terms.enter
+        return t.tr("再按 \(enter) 连同它一起发送", "\(enter) again to send with it")
+    }
+
     /// The notice when the read took longer than `timeout`: with the action key pressed (`sending`), nothing was sent;
     /// else it is read again when the request is.
     public static func timedOut(_ t: InterfaceWords, sending: Bool = true) -> String {

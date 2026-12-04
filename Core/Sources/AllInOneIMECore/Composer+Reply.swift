@@ -188,7 +188,7 @@ extension Composer {
             guard draft == commandTrigger, oneAt != nil else { return false }
         }
         attachment = nil
-        (replyState.frontID, replyState.frontAside) = (nil, nil)
+        (replyState.frontID, replyState.frontAside, replyState.frontHeld) = (nil, nil, false)
         replyState.recognitionID = nil
         replyState.startWhenRead = false
         replyState.image = nil
@@ -404,6 +404,16 @@ struct ReplyState {
     var frontRetry: String?
     /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
     var frontAside: Composer.Front?
+    /// The typing pause waited for (`Composer.Effect.frontPause`) and the text it is for; the text typing paused on, or
+    /// the action key was pressed on: a word that ends it points (`Composer.frontPaused`).
+    var frontPause: (id: Int, text: String)?
+    var frontPaused: String?
+    /// Whether the window's chip was on the draft as the panel last showed it: the action key sends it only then
+    /// (`Composer.waitForFront`). Whether the action key asked for it, nothing sent (`Composer.holdForFront`), and whether
+    /// the next key sending it was said in this draft.
+    var frontShown = false
+    var frontHeld = false
+    var frontHeldSaid = false
 
     /// The draft is done: what it had attached goes (the hooks stay).
     mutating func draftEnded() {
@@ -412,6 +422,7 @@ struct ReplyState {
         frontDone = false
         frontRetry = nil
         frontAside = nil
+        (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid) = (nil, nil, false, false, false)
         recognitionID = nil
         startWhenRead = false
         context = nil

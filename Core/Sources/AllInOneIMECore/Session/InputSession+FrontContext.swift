@@ -30,19 +30,23 @@ extension InputSession {
     }
 
     /// What the draft has attached, read (`Composer.Effect.recognizeText`: a screenshot's text, on the device, the image
-    /// going nowhere; `.readFrontContext`: the window in front).
+    /// going nowhere; `.readFrontContext`: the window in front; `.frontPause`: the typing pause before a word that ends the
+    /// request points at it).
     func readAttached(_ effect: Composer.Effect) {
         switch effect {
         case let .recognizeText(image, id):
             tasks.recognize(image, id: id, languages: ScreenText.languages(services.loadSettings()), with: services.recognizeText)
         case let .readFrontContext(id):
             readFront(id)
+        case let .frontPause(id):
+            tasks.frontPause(id, after: services.frontPause)
         default:
             break
         }
     }
 
-    /// The answer to `readAttached`, to the composer (`TaskUpdate.recognized`, `.recognitionFailed`, `.front`).
+    /// The answer to `readAttached`, to the composer (`TaskUpdate.recognized`, `.recognitionFailed`, `.front`,
+    /// `.frontPaused`).
     func attachedRead(_ update: TaskUpdate) -> [Composer.Effect] {
         switch update {
         case let .recognized(text, image, request):
@@ -51,6 +55,8 @@ extension InputSession {
             return composer.recognitionFailed(composer.messages.reply.describe(failure: error), id: request)
         case let .front(context, timedOut, request):
             return frontAnswered(context, timedOut: timedOut, id: request)
+        case let .frontPaused(request):
+            return composer.frontPaused(id: request)
         default:
             return []
         }
