@@ -118,6 +118,45 @@ public struct FrontContext: Equatable, Sendable {
         t.tr("读取窗口超时，没有发送；再试一次", "Reading the window took too long, so nothing was sent; try again")
     }
 
+    /// The visible text of a window, as the shell read its elements into `root` (`PageNode`s, Accessibility's roles): top
+    /// to bottom, the pieces on one row joined by a space, a field's text (a document's visible part) on lines of its own,
+    /// at most `limit` characters. Only what is inside `viewport` (the window's frame; nil: all of it). Never a password
+    /// field's value nor anything in it, whatever the shell put there.
+    public static func windowLines(_ root: PageNode, viewport: CGRect?, limit: Int = ReplyContext.Limits.message) -> [String] {
+        var lines: [String] = [], current = "", lastY: CGFloat = -.infinity, total = 0
+        func flush() {
+            let text = current.trimmingCharacters(in: .whitespaces)
+            if !text.isEmpty { lines.append(text); total += text.count + 1 }
+            current = ""
+        }
+        func walk(_ node: PageNode) {
+            guard total < limit, !node.isPassword, node.role != "AXSecureTextField" else { return }
+            if let viewport, let frame = node.frame, frame.height <= 1 || !frame.intersects(viewport) { return }
+            if let text = nonEmpty(node.value) {
+                if node.isField || text.contains("\n") {
+                    flush()
+                    for line in text.components(separatedBy: .newlines) { current = line; flush() }
+                    return
+                }
+                if let frame = node.frame, abs(frame.minY - lastY) > 4 {
+                    flush()
+                    lastY = frame.minY
+                }
+                current += (current.isEmpty ? "" : " ") + text
+                return
+            }
+            node.children.forEach(walk)
+        }
+        walk(root)
+        flush()
+        var kept: [String] = [], count = 0
+        for line in lines where count < limit {
+            kept.append(String(line.prefix(limit - count)))
+            count += line.count + 1
+        }
+        return kept
+    }
+
     static func nonEmpty(_ text: String?) -> String? {
         guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text

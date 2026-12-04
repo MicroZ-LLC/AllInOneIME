@@ -1,0 +1,72 @@
+import AllInOneIMECore
+import ApplicationServices
+import Foundation
+import UniformTypeIdentifiers
+
+/// What the reader of the window in front keeps of what Accessibility tells (the input method's `FrontWindowReader` and
+/// `FrontContextReader`, which walk the elements off the main thread): an element as a `PageNode` (`node(_:)`), whether
+/// the walk goes into it (`goesInto`), and a selected plain-text file's first characters (`plainText`). Never a password
+/// field's value, nor anything in one.
+public enum FrontWindowNodes {
+    /// The key under which the walk passes a field's visible text (`kAXVisibleCharacterRangeAttribute`'s string) to `node`.
+    public static let visibleText = "visibleText"
+    /// The key under which the walk passes an element's frame (`CGRect`, top-left origin) to `node`.
+    public static let frame = "frame"
+    /// Never read into: the app's bars and menus, and controls, whose words are the app's, not the window's content.
+    public static let skippedRoles: Set<String> = [
+        kAXMenuBarRole, kAXMenuRole, kAXMenuItemRole, kAXToolbarRole, kAXScrollBarRole, kAXButtonRole, kAXCheckBoxRole,
+        kAXRadioButtonRole, kAXPopUpButtonRole, kAXMenuButtonRole, kAXImageRole, kAXSliderRole, kAXIncrementorRole,
+        kAXValueIndicatorRole, kAXDisclosureTriangleRole, kAXSplitterRole, kAXGrowAreaRole,
+    ]
+    /// Whose words are their value (else their title, else their description).
+    public static let textRoles: Set<String> = [kAXStaticTextRole, "AXHeading"]
+
+    /// Whether `attributes` (by name, as Accessibility gives them) are a password field's: its subrole, or a role of its
+    /// own.
+    public static func isPassword(_ attributes: [String: Any]) -> Bool {
+        attributes[kAXRoleAttribute] as? String == "AXSecureTextField"
+            || attributes[kAXSubroleAttribute] as? String == kAXSecureTextFieldSubrole
+    }
+
+    /// What of an element is kept, from its attributes (by name; `visibleText` and `frame` as the walk adds them): its
+    /// role, subrole and frame; a field's visible text (else its value); a static text's value (else its title, else its
+    /// description). A password field keeps nothing: no value, and the walk doesn't go into it (`goesInto`).
+    public static func node(_ attributes: [String: Any]) -> PageNode {
+        func text(_ name: String) -> String? {
+            guard let text = (attributes[name] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
+            else { return nil }
+            return text
+        }
+        let role = text(kAXRoleAttribute) ?? ""
+        let secure = isPassword(attributes)
+        var node = PageNode(role: role, subrole: secure ? kAXSecureTextFieldSubrole : text(kAXSubroleAttribute),
+                            frame: attributes[frame] as? CGRect)
+        guard !secure else { return node }
+        if node.isField {
+            node.value = text(visibleText) ?? text(kAXValueAttribute)
+        } else if textRoles.contains(role) {
+            node.value = text(kAXValueAttribute) ?? text(kAXTitleAttribute) ?? text(kAXDescriptionAttribute)
+        }
+        return node
+    }
+
+    /// Whether the walk reads what is in `node`: not a password field's, not a field's (its text is its value), not what
+    /// `skippedRoles` names, not a text whose words were read.
+    public static func goesInto(_ node: PageNode) -> Bool {
+        !node.isPassword && !node.isField && !skippedRoles.contains(node.role) && node.value == nil
+    }
+
+    /// A plain-text file's first characters, at most `limit`: read from its start, never whole (`limit` × 4 bytes at
+    /// most); nil for any other kind of file, or one that isn't UTF-8. It reads the disk: off the main thread.
+    public static func plainText(_ url: URL, limit: Int) -> String? {
+        guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .text),
+              let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: limit * 4) else { return nil }
+        // A character cut at the end of what was read is dropped; one that isn't UTF-8 elsewhere: not text.
+        var text = String(decoding: data, as: UTF8.self)
+        while text.hasSuffix("\u{FFFD}") { text.removeLast() }
+        guard !text.contains("\u{FFFD}") else { return nil }
+        return String(text.prefix(limit))
+    }
+}

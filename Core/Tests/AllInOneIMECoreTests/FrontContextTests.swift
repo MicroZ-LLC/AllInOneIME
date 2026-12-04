@@ -379,3 +379,24 @@ struct FrontContextTests {
         #expect(!body.contains("bob@acme.com") && body.contains("[EMAIL_1]"))
     }
 }
+
+/// A window's visible text from the elements the shell read (`FrontContext.windowLines`).
+struct FrontWindowLinesTests {
+    @Test func rowsAndFieldsInReadingOrderAndNeverAPassword() {
+        let window = CGRect(x: 0, y: 0, width: 800, height: 600)
+        let root = PageNode(role: "AXWindow", frame: window, children: [
+            PageNode(role: "AXStaticText", value: "Name", frame: CGRect(x: 10, y: 10, width: 50, height: 20)),
+            PageNode(role: "AXStaticText", value: "Alice", frame: CGRect(x: 70, y: 11, width: 50, height: 20)),
+            PageNode(role: "AXTextField", subrole: "AXSecureTextField", value: "hunter2", frame: CGRect(x: 10, y: 40, width: 200, height: 20),
+                     children: [PageNode(role: "AXStaticText", value: "hunter2")]),
+            PageNode(role: "AXSecureTextField", value: "hunter3", frame: CGRect(x: 10, y: 60, width: 200, height: 20)),
+            PageNode(role: "AXTextArea", value: "first line\nsecond line", frame: CGRect(x: 10, y: 80, width: 600, height: 400)),
+            PageNode(role: "AXStaticText", value: "off screen", frame: CGRect(x: 10, y: 900, width: 50, height: 20)),
+            PageNode(role: "AXStaticText", value: "pinned", frame: CGRect(x: 10, y: 0, width: 50, height: 1)),
+        ])
+        let lines = FrontContext.windowLines(root, viewport: window)
+        #expect(lines == ["Name Alice", "first line", "second line"])
+        #expect(!lines.joined().contains("hunter"))
+        #expect(FrontContext.windowLines(root, viewport: window, limit: 12) == ["Name Alice", "f"])
+    }
+}

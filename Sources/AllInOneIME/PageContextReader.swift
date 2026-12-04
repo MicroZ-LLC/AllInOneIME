@@ -8,6 +8,9 @@ import ApplicationServices
 enum PageContextReader {
     /// The browsers whose pages are read.
     static let browsers: Set = ["com.google.Chrome"]
+    /// The longest a page is read for, and the most elements read of it (the window in front's too: `FrontContextReader`).
+    static let budget: TimeInterval = 3
+    static let elementLimit = 6000
 
     /// Whether a page may be read for `app` now: the setting, a browser, Accessibility already allowed.
     static func applies(app: String?, enabled: Bool) -> Bool {
@@ -125,7 +128,7 @@ enum PageContextReader {
     /// a password field. Out of time while reading it: what was read by then. `pointer`: the mouse location, top-left
     /// origin (only the main thread may read it, hence passed in). Blocks for at most about `budget` seconds: run it off
     /// the main thread.
-    static func read(pid: pid_t, pointer: CGPoint, budget: TimeInterval = 3) -> PageContext? {
+    static func read(pid: pid_t, pointer: CGPoint, budget: TimeInterval = PageContextReader.budget) -> PageContext? {
         let deadline = Date().addingTimeInterval(budget)
         boundCalls()
         let app = AXUIElementCreateApplication(pid)
@@ -184,7 +187,7 @@ enum PageContextReader {
         let viewport: CGRect?
         let deadline: Date
         var count = 0
-        static let limit = 6000
+        static let limit = PageContextReader.elementLimit
         static let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
                             kAXValueAttribute, "AXPlaceholderValue", "AXDOMIdentifier", "AXInvalid", "AXRequired",
                             kAXPositionAttribute, kAXSizeAttribute] as [CFString]

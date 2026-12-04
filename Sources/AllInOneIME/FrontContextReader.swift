@@ -1,0 +1,142 @@
+import AllInOneIMECore
+import AllInOneIMEMac
+import AppKit
+import ApplicationServices
+
+/// The window the field is in, read for a request that points at it (`FrontContext`, `SessionServices.frontContext`;
+/// the core decides when, and what of it goes): through Accessibility only, never the screen, and never asked for here
+/// (`AXIsProcessTrusted`). By the app: a chat app's conversation above the field (`ConversationWalk`), Chrome's or Safari's
+/// page (`PageContextReader`), Finder's selected files, and any other app's focused window, its visible text
+/// (`FrontWindowReader`); a way that reads nothing falls back to the window's text. Nothing during secure input, nothing in
+/// a window whose focus is a password field, nothing of the input method's own windows; within `budget` seconds, off the
+/// main thread. Nil: nothing readable (an app that shows Accessibility nothing, as WeChat 4). Nothing of it is logged
+/// here.
+enum FrontContextReader {
+    static let budget = PageContextReader.budget
+    /// The browsers whose page is read: Chrome's, its tree woken first (`PageContextReader.wake`), and Safari's, always
+    /// built.
+    static let browsers = PageContextReader.browsers.union(["com.apple.Safari"])
+    static let finder = "com.apple.finder"
+
+    /// The reader for `app` (the app being typed in), made on the main thread, where the pointer and the app's name are
+    /// read; nil where nothing can be read (no Accessibility, no such process, the input method's own app).
+    @MainActor
+    static func reader(for app: String?) -> (@Sendable () -> FrontContext?)? {
+        guard let app, !isOwn(app), AXIsProcessTrusted(), let pid = FocusedField.process(of: app), pid != getpid() else { return nil }
+        let name = AppNames.name(for: app)
+        let mouse = NSEvent.mouseLocation, height = NSScreen.screens.first?.frame.height ?? 0
+        let pointer = CGPoint(x: mouse.x, y: height - mouse.y)  // top-left origin, as Accessibility has it
+        return { read(app: app, pid: pid, name: name, pointer: pointer) }
+    }
+
+    /// The input method's own apps (the input method, its settings, its installer): never read.
+    static func isOwn(_ app: String) -> Bool { app.lowercased().hasPrefix("com.allinoneime.") }
+
+    /// The window in front of `pid` (`app`, called `name`), as `reader` says. Any thread but the main one.
+    static func read(app: String, pid: pid_t, name: String, pointer: CGPoint) -> FrontContext? {
+        guard !SecureInput.isOn else { return nil }
+        let deadline = ProcessInfo.processInfo.systemUptime + budget
+        PageContextReader.boundCalls()
+        let application = AXUIElementCreateApplication(pid)
+        let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
+        if let focused, ConversationReader.isSecure(focused, by: deadline) { return nil }
+        var source: FrontContext.Source?
+        if AppClass(app: app) == .chat, let focused {
+            source = conversation(above: focused, deadline: deadline)
+        } else if browsers.contains(app) {
+            source = page(pid: pid, app: app, pointer: pointer)
+        } else if app == finder {
+            source = files(in: application, deadline: deadline)
+        }
+        if let context = nonEmpty(source, name) { return context }
+        var window = FrontWindowReader(deadline: deadline)
+        return nonEmpty(window.read(application), name)
+    }
+
+    private static func nonEmpty(_ source: FrontContext.Source?, _ name: String) -> FrontContext? {
+        guard let source else { return nil }
+        let context = FrontContext(app: name, source: source)
+        return context.isEmpty ? nil : context
+    }
+
+    // MARK: A chat app's conversation
+
+    /// The messages above the focused field, as far as what goes (`ReplyContext.Limits.message`), and the conversation's
+    /// name where the window shows one; nil in a toolbar's field (a search field), or where none were read.
+    static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
+        var walk = ConversationWalk(deadline: deadline, characters: ReplyContext.Limits.message,
+                                    elements: PageContextReader.elementLimit)
+        guard let messages = walk.messages(above: focused) else { return nil }
+        return .conversation(name: walk.name, messages: messages.components(separatedBy: "\n"))
+    }
+
+    // MARK: A browser's page
+
+    /// The page in front, its visible part (`PageContextReader.read`): Chrome's tree woken first and let go after.
+    static func page(pid: pid_t, app: String, pointer: CGPoint) -> FrontContext.Source? {
+        let wakes = PageContextReader.browsers.contains(app)
+        if wakes { PageContextReader.wake(pid: pid) }
+        defer { if wakes { PageContextReader.release(pid: pid) } }
+        return PageContextReader.read(pid: pid, pointer: pointer).map(FrontContext.Source.page)
+    }
+
+    // MARK: Finder's selection
+
+    /// The items selected in Finder's focused window: their names, their paths (the item's own address, else the window's
+    /// folder and the name, where that file is there), and a plain-text file's first characters, as many as go.
+    static func files(in application: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
+        guard let window = ConversationReader.element(application, kAXFocusedWindowAttribute, by: deadline, perCall: 0.25)
+        else { return nil }
+        let folder = ConversationReader.string(window, kAXDocumentAttribute, by: deadline).flatMap(URL.init(string:))
+        var files: [FrontContext.File] = []
+        for item in selectedItems(in: window, deadline: deadline).prefix(50) {
+            guard let name = itemName(item, deadline: deadline) else { continue }
+            var url = itemURL(item, deadline: deadline)
+            if url == nil, let folder, folder.isFileURL {
+                let candidate = folder.appendingPathComponent(name)
+                if FileManager.default.fileExists(atPath: candidate.path) { url = candidate }
+            }
+            files.append(FrontContext.File(name: name, path: url?.path, contents: url.flatMap { FrontWindowNodes.plainText($0, limit: ReplyContext.Limits.message) }))
+        }
+        return files.isEmpty ? nil : .files(files)
+    }
+
+    /// The selected rows or children of the first list in `window` (breadth first) that has some.
+    private static func selectedItems(in window: AXUIElement, deadline: TimeInterval) -> [AXUIElement] {
+        var queue = [window], seen = 0
+        while !queue.isEmpty, seen < 400, ProcessInfo.processInfo.systemUptime < deadline {
+            let element = queue.removeFirst()
+            seen += 1
+            for name in [kAXSelectedRowsAttribute, kAXSelectedChildrenAttribute] {
+                if let selected = elements(element, name), !selected.isEmpty { return selected }
+            }
+            queue += ConversationReader.children(element, by: deadline)
+        }
+        return []
+    }
+
+    private static func elements(_ element: AXUIElement, _ name: String) -> [AXUIElement]? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+        return value as? [AXUIElement]
+    }
+
+    /// An item's name: its file name, title or value, else the first text in it (a list's row: its name cell's field).
+    private static func itemName(_ item: AXUIElement, deadline: TimeInterval) -> String? {
+        if let name = ["AXFilename", kAXTitleAttribute, kAXValueAttribute]
+            .lazy.compactMap({ ConversationReader.string(item, $0, by: deadline) }).first { return name }
+        for child in ConversationReader.children(item, by: deadline) {
+            if let name = itemName(child, deadline: deadline) { return name }
+        }
+        return nil
+    }
+
+    /// An item's own address (`kAXURLAttribute`), on it or on what is in it (a row's cells), where Finder tells it.
+    private static func itemURL(_ item: AXUIElement, deadline: TimeInterval, depth: Int = 0) -> URL? {
+        if let url = ConversationReader.string(item, kAXURLAttribute, by: deadline).flatMap(URL.init(string:)), url.isFileURL {
+            return url
+        }
+        guard depth < 3 else { return nil }
+        return ConversationReader.children(item, by: deadline).lazy.compactMap { itemURL($0, deadline: deadline, depth: depth + 1) }.first
+    }
+}

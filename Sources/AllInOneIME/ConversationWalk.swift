@@ -12,6 +12,9 @@ import Foundation
 /// composer, or of a group around it, nearer than the sidebar's list of other conversations, which is never reached.
 struct ConversationWalk {
     let deadline: TimeInterval
+    /// The most characters of messages read, and elements visited: `ConversationReader`'s, or the window in front's
+    /// (`FrontContextReader`), which reads more.
+    let characters: Int, elements: Int
     private var texts: [String] = []
     private var count = 0, visited = 0, nameVisited = 0
     /// The conversation's name (`ConversationReader.nameIdentifiers`), where the walk came by it.
@@ -20,7 +23,10 @@ struct ConversationWalk {
     /// toolbar outside one (an address bar, a search field: no conversation's).
     private(set) var inPage = false, inToolbar = false
 
-    init(deadline: TimeInterval) { self.deadline = deadline }
+    init(deadline: TimeInterval, characters: Int = ConversationReader.messageCharacters,
+         elements: Int = ConversationReader.elementLimit) {
+        (self.deadline, self.characters, self.elements) = (deadline, characters, elements)
+    }
 
     /// Outside a page, these carry a message's text (AXValue, else AXDescription, else AXTitle); a button too, but not
     /// one that is the field's own sibling (attach, emoji, send): only in a container below it (a message with a link).
@@ -31,11 +37,10 @@ struct ConversationWalk {
 
     private var timeUp: Bool { ProcessInfo.processInfo.systemUptime >= deadline }
     private var full: Bool {
-        count >= ConversationReader.messageCharacters
-            || visited >= ConversationReader.elementLimit - ConversationReader.nameElements || timeUp
+        count >= characters || visited >= elements - ConversationReader.nameElements || timeUp
     }
 
-    /// The text of what comes before `field`, nearest first, as far as `messageCharacters`, joined oldest first, one
+    /// The text of what comes before `field`, nearest first, as far as `characters`, joined oldest first, one
     /// piece a line: from each element above it on the way up, the siblings before the one on the way, last first, each
     /// read depth first from its end. A chat's message list comes before its composer; its last messages are the
     /// nearest. Nil where nothing was read, and in a field in a toolbar (an address bar, a search field). Nothing of a
@@ -66,7 +71,7 @@ struct ConversationWalk {
             if !inPage, texts.count > before { reading = false }
         }
         guard !texts.isEmpty else { return nil }
-        return String(texts.reversed().joined(separator: "\n").suffix(ConversationReader.messageCharacters))
+        return String(texts.reversed().joined(separator: "\n").suffix(characters))
     }
 
     /// The elements above `field` with their roles, nearest first: up to the page (its web area) where it is in one, else
