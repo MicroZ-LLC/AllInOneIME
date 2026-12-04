@@ -6,10 +6,12 @@ import InputMethodKit
 
 /// What Accessibility tells of the conversation a field is in (`SessionOutput.readConversation`, `AutoLanguage`): the
 /// focused window's title, and, in any app that shows them to Accessibility, the last messages above the field and the
-/// conversation's name (`ConversationWalk`). Where this app may use Accessibility already (`AXIsProcessTrusted`: never
-/// asked for here), never in or around a password field, never during secure input, within `budget` seconds all told:
-/// each call bounded by what is left of it just before it is made (`string`, `element`, `children` here), none made
-/// once it is spent. Off the main thread: it waits on the app. Nothing of it is kept or logged here (lengths only).
+/// conversation's name (`ConversationWalk`): only where the focused element is a field text is typed in and no search
+/// field, toolbar's field or item of a list, and what was read looks like a conversation's (`ConversationShape`). Where
+/// this app may use Accessibility already (`AXIsProcessTrusted`: never asked for here), never in or around a password
+/// field, never during secure input, within `budget` seconds all told: each call bounded by what is left of it just
+/// before it is made (`string`, `element`, `children`, `selectsText` here), none made once it is spent. Off the main
+/// thread: it waits on the app. Nothing of it is kept or logged here (the rule that refused it at most).
 enum ConversationReader {
     /// The most read all told, and how many elements (`nameElements` of them for the conversation's name at most) and
     /// characters of messages.
@@ -43,6 +45,8 @@ enum ConversationReader {
             read.name = walk.name
             read.titleIsSpecific = walk.inPage || read.name != nil
             read.inToolbar = walk.inToolbar
+            // Which rule, never what was read: how the rules are checked in real apps.
+            if let refusal = walk.refusal { log.notice("auto language: no messages taken (\(refusal.rawValue, privacy: .public))") }
         }
         return read
     }
@@ -68,6 +72,16 @@ enum ConversationReader {
 
     static func children(_ element: AXUIElement, by deadline: TimeInterval) -> [AXUIElement] {
         bound(element, by: deadline, perCall: 0.05) ? PageContextReader.children(element) : []
+    }
+
+    /// Whether `element` tells a selected text range (a field text is typed in, whatever its role: a page's
+    /// content-editable); not where it couldn't be asked in time.
+    static func selectsText(_ element: AXUIElement, by deadline: TimeInterval) -> Bool {
+        guard bound(element, by: deadline, perCall: 0.05) else { return false }
+        var range: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &range) == .success,
+              let range else { return false }
+        return CFGetTypeID(range) == AXValueGetTypeID()
     }
 
     /// Whether `element` is a password field; one whose subrole couldn't be asked in time counts as one: nothing of it.

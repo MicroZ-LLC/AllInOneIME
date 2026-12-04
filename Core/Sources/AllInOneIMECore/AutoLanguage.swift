@@ -187,7 +187,8 @@ public struct ConversationRead: Equatable, Sendable {
         public static let title = Parts(rawValue: 1 << 0)
         /// The field's text before the caret (`AutoLanguage.scanned` characters at most).
         public static let text = Parts(rawValue: 1 << 1)
-        /// The last messages near the field, where the shell can read them cheaply (best effort).
+        /// The last messages near the field, where the shell can read them cheaply (best effort) and they are a
+        /// conversation's (`ConversationShape`).
         public static let messages = Parts(rawValue: 1 << 2)
     }
 
