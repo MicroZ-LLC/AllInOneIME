@@ -2405,6 +2405,53 @@
         }
       }
     },
+    "@ reads the window in front and the Chrome page" : {
+      "comment" : "@ 读眼前的窗口和 Chrome 的网页",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ liest das Fenster im Vordergrund und die Chrome-Seite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lee la ventana en primer plano y la página de Chrome"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lit la fenêtre au premier plan et la page Chrome"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ が手前のウインドウと Chrome のページを読む"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@가 앞에 있는 창과 Chrome 페이지를 읽음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lê a janela em primeiro plano e a página do Chrome"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ 讀取眼前的視窗和 Chrome 的網頁"
+          }
+        }
+      }
+    },
     "@%@ doesn't use the selection; it stays as it is" : {
       "comment" : "@%@ 不用选中的文字，它保持原样",
       "localizations" : {
@@ -2501,6 +2548,7 @@
     },
     "@agent and @reply take the Chrome page along" : {
       "comment" : "@agent 和 @reply 带上 Chrome 里的网页",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

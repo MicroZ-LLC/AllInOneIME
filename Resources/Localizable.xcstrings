@@ -33879,6 +33879,53 @@
         }
       }
     },
+    "Say “this”, “above” or “what he said” after @ (as in “@ summarize this”) and the text you can see in the window in front goes along: a chat's conversation, a web page, Finder's selected files or another app's window, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility." : {
+      "comment" : "在 @ 后说“这个”“上面”“他说的”（如“@ 总结这个”），就读眼前窗口里看得到的文字：聊天的对话、网页、访达里选中的文件，或别的 App 的窗口，发送前先显示出来；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag nach @ „das hier“, „diese“ oder „oben“ (etwa „@ fasse das hier zusammen“), und der sichtbare Text im Fenster im Vordergrund kommt mit: die Unterhaltung eines Chats, eine Webseite, die im Finder ausgewählten Dateien oder das Fenster einer anderen App, angezeigt, bevor etwas gesendet wird; @agent und @reply nehmen auch die Chrome-Seite mit. Nur was sichtbar ist, nie ein Passwortfeld, kein Bildschirmfoto; erfordert Bedienungshilfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe «esto», «eso» o «lo de arriba» después de @ (como en «@ resume esto») y el texto que ves en la ventana en primer plano va también: la conversación de un chat, una página web, los archivos seleccionados en Finder o la ventana de otra app, que se muestra antes de enviar nada; @agent y @reply también llevan la página de Chrome. Solo lo visible, nunca un campo de contraseña, sin capturas de pantalla; necesita Accesibilidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrivez « ceci », « ça » ou « ci-dessus » après @ (comme dans « @ résume ceci ») et le texte visible dans la fenêtre au premier plan est joint : la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app, affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ の後に「これ」「上記」「この」と書くと（例：「@ これを要約して」）、手前のウインドウで見えているテキストも一緒に送ります。チャットの会話、Web ページ、Finder で選択したファイル、ほかの App のウインドウで、送信前に表示します。@agent と @reply は Chrome のページも一緒に送ります。見えている部分だけで、パスワード欄は読まず、画面の撮影もしません。アクセシビリティが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ 뒤에 '이거', '위의', '그거'라고 쓰면(예: '@ 이거 요약해줘') 앞에 있는 창에 보이는 텍스트도 함께 보냅니다. 채팅의 대화, 웹 페이지, Finder에서 선택한 파일, 다른 앱의 창이며, 보내기 전에 먼저 표시됩니다. @agent와 @reply는 Chrome 페이지도 함께 보냅니다. 보이는 부분만 읽고 암호 필드는 읽지 않으며 화면을 캡처하지 않습니다. 손쉬운 사용이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escreva “isto”, “isso” ou “acima” depois de @ (como em “@ resuma isto”) e o texto que você vê na janela em primeiro plano vai junto: a conversa de um chat, uma página web, os arquivos selecionados no Finder ou a janela de outro app, mostrado antes de qualquer envio; @agent e @reply levam também a página do Chrome. Só o que está visível, nunca um campo de senha, sem captura de tela; requer Acessibilidade."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 @ 後說「這個」「上面」「他說的」（如「@ 總結這個」），就讀取眼前視窗裡看得到的文字：聊天的對話、網頁、Finder 裡選取的檔案，或其他 App 的視窗，傳送前先顯示出來；@agent 和 @reply 也帶上 Chrome 的網頁。只讀看得到的部分，不讀密碼框，不截圖；需要「輔助使用」權限。"
+          }
+        }
+      }
+    },
     "Say what to change" : {
       "comment" : "想改什么，直接说",
       "localizations" : {
@@ -37533,6 +37580,7 @@
     },
     "The address and what's on screen go along, never a password field; needs Accessibility." : {
       "comment" : "网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
