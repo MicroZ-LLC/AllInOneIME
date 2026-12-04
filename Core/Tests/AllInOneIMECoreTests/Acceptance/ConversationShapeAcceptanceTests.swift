@@ -77,7 +77,7 @@ struct ConversationShapeAcceptanceTests {
     }
 
     /// A content-editable and the like: no field's role, but a selected text range.
-    @Test(arguments: ["AXGroup", "AXWebArea", "AXScrollArea", "AXStaticText", "AXLink", nil] as [String?])
+    @Test(arguments: ["AXGroup", "AXScrollArea", "AXStaticText", "AXLink", nil] as [String?])
     func anyOtherRoleThatTellsASelectedTextRangeIsAField(_ role: String?) {
         let shape = Shape(role: role, selectsText: true, above: nativePane, pieces: fiveMessages)
         #expect(shape.isTextField)
@@ -85,6 +85,21 @@ struct ConversationShapeAcceptanceTests {
         #expect(shape.refusal == nil)
         let without = Shape(role: role, selectsText: false, above: nativePane, pieces: fiveMessages)
         #expect(without.refusal?.rawValue == "no text field", "the same element telling no selected text range")
+    }
+
+    // MARK: 2a — a web page itself
+
+    /// A focused page tells a selected text range (what is selected in it to read), but no text is typed in it.
+    @Test func aWebPageItselfIsNeverAFieldEvenWhereItTellsASelectedTextRange() {
+        for selectsText in [true, false] {
+            for above in [nativePane, ["AXScrollArea", "AXGroup"], [] as [String?]] {
+                let page = Shape(role: "AXWebArea", selectsText: selectsText, above: above, pieces: fiveMessages)
+                #expect(!page.isTextField, "selectsText: \(selectsText) \(above)")
+                #expect(page.fieldRefusal == Shape.Refusal.noTextField, "selectsText: \(selectsText) \(above)")
+                #expect(page.refusal == Shape.Refusal.noTextField, "selectsText: \(selectsText) \(above)")
+                #expect(page.refusal?.rawValue == "no text field", "selectsText: \(selectsText) \(above)")
+            }
+        }
     }
 
     // MARK: 3 — a search field
