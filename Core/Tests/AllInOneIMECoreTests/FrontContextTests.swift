@@ -274,7 +274,9 @@ struct FrontContextTests {
         #expect(input == Prompt.withFrontContext("how do I answer this?", slack, limit: FrontContext.limit(c.provider)))
     }
 
-    @Test func aReadThatTimesOutSendsNothingAndIsTriedAgain() throws {
+    /// A read that took too long sends nothing then; it isn't asked for again in the draft, and the next action key sends
+    /// the request without it (revision 5: a read that hangs isn't waited for again and again).
+    @Test func aReadThatTimesOutSendsNothingThenTheNextKeySendsWithout() throws {
         let c = composer()
         let id = try #require(asks(draft(c, "question", "this?")).first)
         _ = c.handleKeyDown(enterKey)
@@ -283,17 +285,24 @@ struct FrontContextTests {
         #expect(started(effects) == nil && effects.contains(.notice("too long")) && asks(effects).isEmpty)
         #expect(c.attachment == nil && !c.isLevelTwo)
         #expect(c.frontContextRead(slack, id: id).isEmpty)  // a late answer does nothing
-        // Tried again: at the action key, not before; its chip shown, then the next key sends.
         let again = c.handleKeyDown(enterKey).effects
-        let retry = try #require(asks(again).first)
-        #expect(started(c.frontContextRead(slack, id: retry)) == nil && c.attachment == .front(.ready(slack)))
-        #expect(started(c.handleKeyDown(enterKey).effects)?.0 == .question)
-        // Timed out while typing: read again once the text changes.
+        #expect(asks(again).isEmpty)
+        #expect(started(again).map { $0.0 == .question && $0.1 == "this?" } == true)
+        // Timed out while typing: not read again as the text changes; the key sends without it.
         let typing = composer()
         let first = try #require(asks(draft(typing, "question", "this?")).first)
         #expect(!typing.startsWhenFrontRead)
         _ = typing.frontContextFailed("too long", id: first)
-        #expect(asks(type(" What is this?", typing)).count == 1)
+        #expect(asks(type(" What is this?", typing)).isEmpty)
+        let sent = typing.handleKeyDown(enterKey).effects
+        #expect(asks(sent).isEmpty && started(sent)?.1 == "this? What is this?")
+    }
+
+    /// The notice says what the next key does.
+    @Test func theTimeoutNoticeSaysTheNextKeySendsWithout() {
+        let english = InterfaceWords(language: "en")
+        #expect(FrontContext.timedOut(english, terms: .mac).contains("sends without it"))
+        #expect(!FrontContext.timedOut(english, sending: false, terms: .mac).contains("again"))
     }
 
     @Test func thePointerTypedWithTheActionKeyIsReadFirst() throws {
@@ -331,7 +340,9 @@ struct FrontContextTests {
         let note = FrontContext(app: "Notes", source: .window(title: nil, lines: ["Bonjour", "tout le monde"]))
         let c = composer()
         let effects = draft(c, "translate", "this page into Japanese")
-        let id = try #require(asks(effects).first)  // "this page " was enough
+        #expect(asks(effects).isEmpty)  // "Japanese" may still be being typed
+        let pause = try #require(effects.compactMap { if case let .frontPause(id) = $0 { id } else { nil } }.last)
+        let id = try #require(asks(c.frontPaused(id: pause)).first)
         _ = c.frontContextRead(note, id: id)
         let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
         #expect(command == .edit)

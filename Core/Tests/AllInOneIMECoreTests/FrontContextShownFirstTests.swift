@@ -147,30 +147,53 @@ struct FrontContextShownFirstTests {
         #expect(started(c.handleKeyDown(enterKey).effects)?.0 == .question)
     }
 
-    /// The key asks; during the read, another key waits for it and sends (the chip was shown by then).
-    @Test func aSecondKeyDuringTheReadWaitsAndSends() throws {
+    /// The key asks; during the read, another key sends nothing (revision 5): the window goes only once its chip named
+    /// what was read, and the key after that sends.
+    @Test func aSecondKeyDuringTheReadSendsNothing() throws {
         let c = composer()
         draft(c, "question", "summarize this")
         let id = try #require(asks(c.handleKeyDown(enterKey).effects).first)
         #expect(c.startsWhenFrontRead)
-        #expect(started(c.handleKeyDown(enterKey).effects) == nil)
+        let second = c.handleKeyDown(enterKey).effects
+        #expect(started(second) == nil && asks(second).isEmpty && !c.isLevelTwo)
+        #expect(second.contains(.notice(FrontContext.reading(InterfaceWords(language: c.messages.language)))))
         let effects = c.frontContextRead(slack, id: id)
-        #expect(!effects.contains(sendAgain(c)))
-        let (_, input) = try #require(started(effects))
+        #expect(started(effects) == nil && effects.contains(sendAgain(c)) && c.attachment == .front(.ready(slack)))
+        let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
         #expect(input == Prompt.withFrontContext("summarize this", slack, limit: FrontContext.limit(c.provider)))
     }
 
-    /// One @ ("@summarize this", ⏎ at once): the row's command asks for the window and sends nothing; ⏎ again sends it.
+    /// One @ ("@summarize this", ⏎ at once): the key picks no row (revision 5): the draft stays, the window is asked for;
+    /// another key during the read does nothing; once read, Ask AI is first, and ⏎ asks the AI with the window.
     @Test func oneAtsKeyAtOnceShowsTheWindowFirst() throws {
         let c = composer()
         _ = c.handleKeyDown(at)
         type("summarize this", c)
         let held = c.handleKeyDown(enterKey).effects
         let id = try #require(asks(held).first)
-        #expect(started(held) == nil && !c.isLevelTwo)
+        #expect(started(held) == nil && !c.isLevelTwo && c.draft == "@summarize this" && c.oneAt != nil)
+        let during = c.handleKeyDown(enterKey).effects
+        #expect(started(during) == nil && asks(during).isEmpty && c.draft == "@summarize this")
         #expect(started(c.frontContextRead(slack, id: id)) == nil && c.attachment == .front(.ready(slack)))
-        let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
-        #expect(input.contains("Alice: lunch at 12?"), "\(input)")
+        #expect(c.oneAtRows.first == .write(.question))
+        let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
+        #expect(command == .question && input.contains("Alice: lunch at 12?"), "\(input)")
+    }
+
+    /// One @, the key at once, nothing readable: the row the key was pressed on is done then, as without the window.
+    @Test func oneAtsKeyWithNothingReadableDoesTheRow() throws {
+        let c = composer()
+        _ = c.handleKeyDown(at)
+        type("summarize this", c)
+        let row = try #require(c.oneAtRows.first)
+        let id = try #require(asks(c.handleKeyDown(enterKey).effects).first)
+        let effects = c.frontContextRead(nil, id: id)
+        #expect(c.attachment == nil && c.oneAt == nil)
+        guard case let .write(command) = row else {
+            Issue.record("the first row: \(row)")
+            return
+        }
+        #expect(started(effects)?.0 == command && c.draftCommand == command, "\(row): \(effects)")
     }
 
     /// Nothing readable after the key asked: nothing of the window can go, so the request goes now, as the key meant.

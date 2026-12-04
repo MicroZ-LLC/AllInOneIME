@@ -396,12 +396,10 @@ struct ReplyState {
     var sentFollowUp: (text: ScreenText, image: PromptImage?)?
     var seesImages: () -> Bool = { false }
     /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
-    /// asked for (or taken away) in this draft (`Composer+FrontContext.swift`).
+    /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
     var readsFront: () -> Bool = { false }
     var frontID: Int?
     var frontDone = false
-    /// The text whose read took too long: not asked again for it but at the action key.
-    var frontRetry: String?
     /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
     var frontAside: Composer.Front?
     /// The typing pause waited for (`Composer.Effect.frontPause`) and the text it is for; the text typing paused on, or
@@ -420,7 +418,6 @@ struct ReplyState {
         attachment = nil
         frontID = nil
         frontDone = false
-        frontRetry = nil
         frontAside = nil
         (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid) = (nil, nil, false, false, false)
         recognitionID = nil

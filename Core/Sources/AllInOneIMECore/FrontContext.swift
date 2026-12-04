@@ -142,11 +142,12 @@ public struct FrontContext: Equatable, Sendable {
         return t.tr("再按 \(enter) 连同它一起发送", "\(enter) again to send with it")
     }
 
-    /// The notice when the read took longer than `timeout`: with the action key pressed (`sending`), nothing was sent;
-    /// else it is read again when the request is.
-    public static func timedOut(_ t: InterfaceWords, sending: Bool = true) -> String {
-        guard sending else { return t.tr("读取窗口超时；发送时会再读一次", "Reading the window took too long; it's read again when you send") }
-        return t.tr("读取窗口超时，没有发送；再试一次", "Reading the window took too long, so nothing was sent; try again")
+    /// The notice when the read took longer than `timeout`: it isn't read again in this draft, and the request goes without
+    /// it; with the action key pressed (`sending`), nothing was sent, and ⏎ (as `terms` names it) sends it now.
+    public static func timedOut(_ t: InterfaceWords, sending: Bool = true, terms: PlatformTerms = Platform.current.terms) -> String {
+        guard sending else { return t.tr("读取窗口超时；请求不带它发送", "Reading the window took too long; the request goes without it") }
+        let enter = terms.enter
+        return t.tr("读取窗口超时，没有发送；按 \(enter) 不带它发送", "Reading the window took too long, so nothing was sent; \(enter) sends without it")
     }
 
     /// The visible text of a window, as the shell read its elements into `root` (`PageNode`s, Accessibility's roles): top

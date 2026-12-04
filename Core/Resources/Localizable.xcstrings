@@ -42402,8 +42402,56 @@
         }
       }
     },
+    "Reading the window took too long, so nothing was sent; %@ sends without it" : {
+      "comment" : "读取窗口超时，没有发送；按 %@ 不带它发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert, es wurde nichts gesendet; %@ sendet ohne es"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado, así que no se envió nada; %@ lo envía sin ella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps, rien n’a été envoyé ; %@ envoie sans elle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎたため、何も送信していません。%@ を押すとウインドウなしで送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸려 아무것도 보내지 않았습니다. %@ 키를 누르면 창 없이 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais, então nada foi enviado; %@ envia sem ela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時，沒有傳送；按 %@ 不帶它傳送"
+          }
+        }
+      }
+    },
     "Reading the window took too long, so nothing was sent; try again" : {
       "comment" : "读取窗口超时，没有发送；再试一次",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42451,6 +42499,7 @@
     },
     "Reading the window took too long; it's read again when you send" : {
       "comment" : "读取窗口超时；发送时会再读一次",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42492,6 +42541,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讀取視窗逾時；傳送時會再讀一次"
+          }
+        }
+      }
+    },
+    "Reading the window took too long; the request goes without it" : {
+      "comment" : "读取窗口超时；请求不带它发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert; die Anfrage geht ohne es"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado; la solicitud se envía sin ella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps ; la demande part sans elle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎました。リクエストはウインドウなしで送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸렸습니다. 요청은 창 없이 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais; o pedido vai sem ela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時；請求不帶它傳送"
           }
         }
       }
