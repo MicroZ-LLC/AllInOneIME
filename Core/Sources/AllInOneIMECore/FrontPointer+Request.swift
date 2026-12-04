@@ -41,6 +41,8 @@ extension FrontPointer {
                 }
             }
             while let last = kept.last {
+                // The 的 of a pointer ("他说的") or of 说的 ("上面说的") stays.
+                if (documentPlaces + keptBeforeDe).contains(where: { match($0, at: kept.count - $0.units.count, in: kept) }) { break }
                 let count: Int? = last.kind == .mark ? 1
                     : trailing.first { match($0, at: kept.count - $0.units.count, in: kept) }?.units.count
                 guard let count else { break }
@@ -89,11 +91,12 @@ extension FrontPointer {
         // MARK: R3
 
         /// Where it points at the window (units' ranges): each pointer in pointing position, with the front noun after
-        /// it. `converts`: `@translate` and `@improve`, where "this into Japanese" points.
+        /// it. `converts`: `@translate` and `@improve`, where only a request that is the pointer points (`converted`).
         func pointers(converts: Bool) -> [Range<Int>] {
+            if converts { return converted().map { [$0.pointer] } ?? [] }
             var found: [Range<Int>] = [], start = 0
             while start < units.count {
-                if let range = pointer(at: start, converts: converts) {
+                if let range = pointer(at: start) {
                     found.append(range)
                     start = range.upperBound
                 } else {
@@ -103,10 +106,12 @@ extension FrontPointer {
             return found
         }
 
-        private func pointer(at start: Int, converts: Bool) -> Range<Int>? {
-            for place in places where match(place, at: start, in: units) && free(start, place) {
-                if place.units == ["以", "上"], start > 0, units[start - 1].text.last?.isNumber == true { continue }
+        private func pointer(at start: Int) -> Range<Int>? {
+            for place in documentPlaces + whatIsThis where match(place, at: start, in: units) && free(start, place) {
                 return start..<start + place.units.count
+            }
+            for place in locationWords where match(place, at: start, in: units) && free(start, place) {
+                if locates(start, start + place.units.count) { return start..<start + place.units.count }
             }
             for word in demonstratives where match(word.phrase, at: start, in: units) && free(start, word.phrase) {
                 let end = start + word.phrase.units.count
@@ -114,11 +119,61 @@ extension FrontPointer {
                     return start..<end + noun.units.count
                 }
                 guard word.pronoun, !beyondBare else { continue }
-                if !word.far && (end == units.count || converts && goesInto(at: end)) || inFrame(word, start, end) {
-                    return start..<end
-                }
+                if !word.far && end == units.count || inFrame(word, start, end) { return start..<end }
             }
             return nil
+        }
+
+        /// For `@translate` and `@improve` (0.7.7, revision 5): the request is only the pointer, else it is the text to
+        /// work on. In order: 把 or 将, or none; one pointer (a demonstrative alone, as "this" or "这个" point as the last
+        /// word, or before a front noun; a place); 的, 说的 or 发的, or none; then nothing, "into <language>" ("这个翻成日
+        /// 语", "this page into Japanese") and nothing after, or a separator and the instruction ("上面的，翻成日语", "this
+        /// page, more formal"). Never a frame ("这个怎么卖", "what does this mean") nor "这是什么". The pointer, and where
+        /// what goes with it ends (the instruction after it: `FrontPointer.remainder`); nil: it doesn't point.
+        func converted() -> (pointer: Range<Int>, end: Int)? {
+            let start = units.first.map { chineseObjectMarks.contains($0.text) } == true ? 1 : 0
+            guard let pointer = convertedPointer(at: start) else { return nil }
+            var end = pointer.upperBound
+            if let joiner = joiners.first(where: { match($0, at: end, in: units) }) { end += joiner.units.count }
+            guard end == units.count || goesInto(at: end) || separators.contains(units[end].text) else { return nil }
+            return (pointer, end)
+        }
+
+        private func convertedPointer(at start: Int) -> Range<Int>? {
+            if let place = allPlaces.first(where: { match($0, at: start, in: units) && free(start, $0) }) {
+                return start..<start + place.units.count
+            }
+            for word in demonstratives where match(word.phrase, at: start, in: units) && free(start, word.phrase) {
+                let end = start + word.phrase.units.count
+                if let noun = frontNouns.first(where: { match($0, at: end, in: units, open: true) }) {
+                    return start..<end + noun.units.count
+                }
+                if word.pronoun, !word.far, !beyondBare { return start..<end }
+            }
+            return nil
+        }
+
+        /// Whether the location word at `start..<end` ("above", "上面", "以上", "上の", "위의", "oben", "arriba") stands for
+        /// what is above (0.7.7, revision 5): (1) the whole request, or (2) its start, before 的, 说的, 写的, 这, 内容, a front
+        /// noun or a comma ("上面说的对吗", "上面，翻成日语"); (3) before a front noun, 的, の or 의 between or not ("上面的消
+        /// 息", "上の内容", "위의 내용", "above message"); (4) after one ("the message above", "texto acima", "mensaje de
+        /// arriba", "Nachricht oben"); (5) after 把 or 将, or a request verb ("总结上面", "总结一下上面", "translate above").
+        /// Never 以上 after a number, a measure word or a time unit ("100以上", "三个月以上"). Elsewhere it says where a thing
+        /// is ("书在桌子上面", "机の上の本", "the temperature is above 30").
+        func locates(_ start: Int, _ end: Int) -> Bool {
+            if units[start].text == "以", start > 0, units[start - 1].text.last?.isNumber == true || amounts.contains(units[start - 1].text) {
+                return false
+            }
+            let noun = { (index: Int) in frontNouns.contains { match($0, at: index, in: self.units, open: true) } }
+            if start == 0, end == units.count || noun(end) || locationFollowers.contains(where: { match($0, at: end, in: units) }) {
+                return true
+            }
+            if noun(end) || nounLinks.contains(where: { match($0, at: end, in: units) && noun(end + $0.units.count) }) { return true }
+            let nounBefore = { (index: Int) in frontNouns.contains { match($0, at: index - $0.units.count, in: self.units) } }
+            if nounBefore(start) || start > 1 && units[start - 1].text == "de" && nounBefore(start - 1) { return true }
+            let verbEnd = start >= 2 && units[start - 2].text == "一" && units[start - 1].text == "下" ? start - 2 : start
+            if verbEnd > 0, chineseObjectMarks.contains(units[verbEnd - 1].text) { return true }
+            return requestVerbs.contains { match($0, at: verbEnd - $0.units.count, in: units) }
         }
 
         private func free(_ start: Int, _ phrase: Phrase) -> Bool {
@@ -190,13 +245,16 @@ extension FrontPointer {
     static let joiners: [Phrase] = phrases(["说的", "說的", "发的", "發的", "的"])
 
     /// Whether `phrase` is in `units` at `start`, unit by unit: the same text, a word that is still being typed never; a
-    /// Korean phrase's last word only its start (a particle may follow), being typed too where `open` allows it.
+    /// Korean phrase's last word only its start (a particle may follow; after one syllable, only a particle: 글을, not
+    /// 글로벌), being typed too where `open` allows it.
     static func match(_ phrase: Phrase, at start: Int, in units: [Unit], open: Bool = false) -> Bool {
         guard start >= 0, start + phrase.units.count <= units.count else { return false }
         for (offset, text) in phrase.units.enumerated() {
             let unit = units[start + offset]
-            if phrase.prefix, offset == phrase.units.count - 1 {
+            if phrase.ending != .exact, offset == phrase.units.count - 1 {
                 guard unit.kind == .word, unit.text.hasPrefix(text), !unit.open || open else { return false }
+                let after = String(unit.text.dropFirst(text.count))
+                guard phrase.ending == .prefix || after.isEmpty || koreanParticles.contains(after) else { return false }
             } else {
                 guard unit.text == text, !unit.open else { return false }
             }

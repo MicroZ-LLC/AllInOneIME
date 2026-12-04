@@ -20,20 +20,54 @@ extension FrontPointer {
         let tongue: Tongue
     }
 
-    /// Words that point wherever they stand, a one-line draft having nothing else above it ("the above", "上面", "上記",
-    /// "위의", "oben", "lo de arriba", "ci-dessus", "acima", "what she said", "他说的"). The longest first.
-    static let places: [Phrase] = phrases([
-        "above", "the above", "what he said", "what she said", "what they said", "what he wrote", "what she wrote",
-        "what they wrote",
-        "上面", "上边", "上邊", "上述", "上文", "以上", "他说的", "她说的", "他们说的", "对方说的", "他发的", "她发的", "他们发的",
-        "对方发的", "他說的", "她說的", "他們說的", "對方說的", "他發的", "她發的", "他們發的", "對方發的", "这是什么", "這是什麼",
-        "上記", "上の", "相手の",
-        "위의", "위에", "위 내용",
-        "oben", "obige", "obigen", "obiges", "obigem", "obiger", "das hier",
-        "arriba", "lo de arriba",
-        "ci-dessus", "au-dessus",
+    /// Places that name only what is above in a document or a conversation: they point wherever they stand, a one-line
+    /// draft having nothing else above it ("the above", "上述", "上記", "위 내용", "obige", "lo de arriba", "ci-dessus",
+    /// "what she said", "他说的"). The longest first.
+    static let documentPlaces: [Phrase] = phrases([
+        "the above", "what he said", "what she said", "what they said", "what he wrote", "what she wrote", "what they wrote",
+        "上述", "上文", "他说的", "她说的", "他们说的", "对方说的", "他发的", "她发的", "他们发的", "对方发的", "他写的", "她写的",
+        "他们写的", "对方写的", "他說的", "她說的", "他們說的", "對方說的", "他發的", "她發的", "他們發的", "對方發的", "他寫的",
+        "她寫的", "他們寫的", "對方寫的",
+        "上記", "위 내용", "obige", "obigen", "obiges", "obigem", "obiger", "lo de arriba", "ci-dessus",
+    ])
+
+    /// Places that also say where a thing is, or that it is more ("above 30 degrees", "书在桌子上面", "机の上の本", "三个月
+    /// 以上", "책상 위에"): they point only where they stand for what is above (`Request.locates`, 0.7.7, revision 5).
+    static let locationWords: [Phrase] = phrases([
+        "above", "上面", "上边", "上邊", "以上", "上の", "相手の", "위의", "위에", "oben", "das hier", "arriba", "au-dessus",
         "acima",
     ])
+
+    /// A question that points as a place does ("这是什么"), but only for the AI's questions: for `@translate` and
+    /// `@improve` it is a sentence to translate (`Request.converted`).
+    static let whatIsThis: [Phrase] = phrases(["这是什么", "這是什麼"])
+
+    /// Every place, the longest first: what `@translate` and `@improve` take as the pointer (`Request.converted`).
+    static let allPlaces: [Phrase] = (documentPlaces + locationWords)
+        .sorted { ($0.units.count, $0.units.joined().count) > ($1.units.count, $1.units.joined().count) }
+
+    /// What a request asks to be done with what is above, before the location word that points at it ("总结上面",
+    /// "translate above", "explica arriba"), 一下 between or not. German's "fasse … zusammen" is its "summarize".
+    static let requestVerbs: [Phrase] = phrases([
+        "总结", "概括", "翻译", "回复", "回", "解释", "看看", "分析", "總結", "翻譯", "回覆", "解釋",
+        "summarize", "summarise", "translate", "explain", "reply to", "answer", "要約", "翻訳", "説明", "返信",
+        "요약", "번역", "설명", "답장", "resume", "traduce", "explica", "résume", "traduis", "explique", "übersetze",
+        "erkläre", "fasse", "fass", "resuma", "traduza",
+    ])
+    /// After a location word at the start of a request: what makes it stand for what is above ("上面的", "上面说的", "上面
+    /// 写的", "上面这段", "上面内容"), as a front noun or a comma does.
+    static let locationFollowers: [Phrase] = phrases(["的", "说的", "說的", "写的", "寫的", "这", "這", "内容", "內容", ",", "，", "、"])
+    /// What may come between a location word and the front noun after it ("上面的消息", "上の内容", "위의 내용").
+    static let nounLinks: [Phrase] = phrases(["的", "の", "의"])
+    /// What 以上 after it makes "more than": a number (its last character), a measure word, a time unit ("100以上", "三个月
+    /// 以上", "18岁以上").
+    static let amounts: Set<String> = ["个", "個", "天", "月", "年", "时", "時", "岁", "歲", "%", "％", "周", "週", "次", "人",
+                                       "元", "块", "塊", "分", "秒", "米", "斤", "度", "倍", "名", "位", "件", "本", "页", "頁"]
+    /// What 的 at the end belongs to, so that it stays: "上面说的", "他写的".
+    static let keptBeforeDe: [Phrase] = phrases(["说的", "說的", "发的", "發的", "写的", "寫的"])
+    /// For `@translate` and `@improve`: what puts an instruction after the pointer ("上面的，翻成日语", "this page, more
+    /// formal").
+    static let separators: Set<String> = [",", "，", "、", ";", "；"]
 
     static let demonstratives: [Demonstrative] = {
         func list(_ words: [String], _ tongue: Tongue, pronoun: Bool = true, far: Bool = false) -> [Demonstrative] {
@@ -72,7 +106,7 @@ extension FrontPointer {
     ])
 
     /// Phrases with a pointer in them that point at nothing: a time ("this morning", 这个月, この前), a conjunction
-    /// (それから), an idiom ("above all"; 以上 after a number, "100以上", is "more than": `numberBefore`).
+    /// (それから), an idiom ("above all"; 以上 after a number, "100以上", is "more than": `amounts`).
     static let exceptions: [Phrase] = phrases([
         "this morning", "this afternoon", "this evening", "this week", "this weekend", "this month", "this year",
         "this quarter", "above all", "diese woche", "diesen monat", "dieses jahr", "cette semaine", "cette année",

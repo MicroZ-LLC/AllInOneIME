@@ -11,16 +11,22 @@ import Foundation
 /// - R2 length: a text, not a request about one: more than 6 words, or more than 15 Chinese or Japanese characters, where
 ///   the pointer is a bare demonstrative (the last word, a closed frame); more than 12 words, or 30 characters, where it
 ///   is a demonstrative before a front noun ("this page", "这封邮件") or a place ("above", "上面").
-/// - R3 position: a word that points must stand where it points. A place ("above", "上面", "上記", "위의", "oben") anywhere;
-///   a demonstrative ("this", "这个", "これ", "이거", "dies", "esto", "ça", "isto") only as the last word, before a front
-///   noun ("this page", "这条消息", "この内容"), in a closed frame ("what does this mean", "这个怎么回", "把这个…", "これを要約
-///   して", "이거 요약해줘", "ça veut dire", "qué significa eso", "fasse das zusammen"), or, for `@translate` and `@improve`,
-///   before "into <language>" ("这个翻成日语"). "That" and its like ("eso", "isso", "cela", "das", "それ", "그거") only
-///   before a front noun or in a closed frame: "I know that" is a sentence. The adjectives ("この", "ce", "este", "이") only
-///   before a front noun.
+/// - R3 position: a word that points must stand where it points. A place that names only what is above in a document or a
+///   conversation ("the above", "上述", "上記", "ci-dessus", "what she said", "他说的") anywhere; a word that also says
+///   where a thing is ("above", "上面", "以上", "上の", "위의", "oben", "arriba", "acima") only where it stands for what is
+///   above (`Request.locates`: "上面说的对吗", "总结上面", "the message above", "上の内容"; not "书在桌子上面", "above 30
+///   degrees", "三个月以上"); a demonstrative ("this", "这个", "これ", "이거", "dies", "esto", "ça", "isto") only as the last
+///   word, before a front noun ("this page", "这条消息", "この内容"), or in a closed frame ("what does this mean", "这个怎么
+///   回", "把这个…", "これを要約して", "이거 요약해줘", "ça veut dire", "qué significa eso", "fasse das zusammen"). "That"
+///   and its like ("eso", "isso", "cela", "das", "それ", "그거") only before a front noun or in a closed frame: "I know that"
+///   is a sentence. The adjectives ("この", "ce", "este", "이") only before a front noun.
+/// - For `@translate` and `@improve`, which work on a text, the request is the text unless it is only the pointer, as
+///   `Request.converted` has it (0.7.7, revision 5): 把, one pointer, 的, and then nothing, "into <language>" ("这个翻成日
+///   语"), or a comma and an instruction ("上面的，翻成日语"). A frame ("这个怎么卖", "what does this mean") is a sentence to
+///   translate there.
 ///
 /// First the text is normalised: lowercased; "please" and its kin dropped; at the end, punctuation, Chinese particles
-/// (的, 吧, 一下…) and German separable particles ("fasse das zusammen"). Where a language writes spaces the words count
+/// (的, 吧, 一下…; not the 的 of "他说的" or "上面说的") and German separable particles ("fasse das zusammen"). Where a language writes spaces the words count
 /// only whole ("this" yes, "thistle" no; a Korean word may carry a particle: 이거를); Chinese and Japanese, which write
 /// none, anywhere, once the phrases where they point at nothing are taken out (这个月, この前, それから). While the text is
 /// typed (`final` false) a spaced word that ends it is still being written ("esto" on the way to "estoy", "this" to
@@ -41,18 +47,19 @@ public enum FrontPointer {
     /// Whether `text` is only the pointer ("这个", "this page", "上面的"): with nothing else, the window's text is the text
     /// worked on rather than context for a request (`Composer`, as a screenshot's: `ScreenText`).
     public static func isOnlyPointer(_ text: String) -> Bool {
-        points(at: text) && remainder(text).isEmpty
+        guard let request = Request(text, final: true) else { return false }
+        let pointers = request.pointers(converts: false)
+        guard !pointers.isEmpty else { return false }
+        let gone = Set(pointers.flatMap { request.joined($0) })
+        return request.units.indices.allSatisfy { gone.contains($0) }
     }
 
-    /// `text` without what points at the window and the words that only join it or ask nicely: what is left is an
-    /// instruction for the window's text ("上面的，翻成日语" → "翻成日语", "this page into Japanese" → "into Japanese",
-    /// "这个" → ""). `text` itself where it doesn't point.
+    /// For `@translate` and `@improve`: `text` without what points at the window (`Request.converted`: 把, the pointer,
+    /// 的) and the words that ask nicely; what is left is an instruction for the window's text ("上面的，翻成日语" →
+    /// "翻成日语", "this page into Japanese" → "into Japanese", "这个" → ""). `text` itself where it doesn't point.
     public static func remainder(_ text: String) -> String {
-        guard let request = Request(text, final: true) else { return text }
-        let constructs = request.pointers(converts: true)
-        guard !constructs.isEmpty else { return text }
-        var gone = Set(request.dropped)
-        for construct in constructs { gone.formUnion(request.joined(construct).flatMap { request.units[$0].range }) }
+        guard let request = Request(text, final: true), let converted = request.converted() else { return text }
+        let gone = Set(request.dropped + request.units[..<converted.end].flatMap(\.range))
         var kept = ""
         for (index, character) in request.original.enumerated() where !gone.contains(index) {
             if character.isWhitespace, kept.last?.isWhitespace != false { continue }
@@ -81,16 +88,23 @@ public enum FrontPointer {
     }
 
     /// A word list's entry as units: matched unit by unit; a Korean one's last word may go on (a particle: 이거를), but
-    /// for the adjective 이, which must stand alone.
+    /// for the adjective 이, which must stand alone, and a word of one syllable, which only a particle may follow (글을,
+    /// not 글로벌 or 글자: `koreanParticles`).
     struct Phrase: Sendable {
+        /// How its last unit matches a word: whole, as a word's start, or whole or before a particle.
+        enum Ending: Sendable { case exact, prefix, particle }
         let units: [String]
-        let prefix: Bool
+        let ending: Ending
 
         init(_ text: String) {
             units = FrontPointer.units(Array(text)).map(\.text)
-            prefix = text != "이" && text.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) }
+            let korean = text.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) }
+            ending = !korean || text == "이" ? .exact : units.last?.count == 1 ? .particle : .prefix
         }
     }
+
+    /// What may follow a Korean word of one syllable that points ("이 글을 요약해줘").
+    static let koreanParticles: Set<String> = ["을", "를", "은", "는", "이", "가", "의", "에"]
 
     static func units(_ characters: [Character]) -> [Unit] {
         var units: [Unit] = [], start: Int?

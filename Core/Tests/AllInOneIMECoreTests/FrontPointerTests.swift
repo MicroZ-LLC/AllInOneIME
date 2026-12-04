@@ -16,7 +16,7 @@ struct FrontPointerTests {
         // Korean
         "이것을 번역해 주세요", "이 메시지에 답장해줘", "위 내용 요약해줘", "이게 뭐야",
         // German, Spanish, French, Portuguese
-        "Übersetze diese Nachricht", "was steht oben", "Was bedeutet das?", "Resume esto", "Traduce este mensaje",
+        "Übersetze diese Nachricht", "Was bedeutet das?", "Resume esto", "Traduce este mensaje",
         "Resume este texto", "¿Qué significa eso?", "Traduis ce message", "Résume cet article", "ça veut dire quoi",
         "Résume le texte ci-dessus", "Resuma isto", "Traduza esta mensagem", "Resuma o texto acima",
         // English
@@ -64,8 +64,8 @@ struct FrontPointerTests {
         // A place
         ("could you tell me briefly what the above is really all about", true),
         ("could you tell me very briefly what the above is really all about", false),
-        ("我觉得上面说的方案还不错但是预算那部分还需要我再仔细地想一想", true),
-        ("我觉得上面说的方案还不错但是预算那部分还需要我们再仔细地想一想", false),
+        ("我觉得上文说的方案还不错但是预算那部分还需要我再仔细地想一想", true),
+        ("我觉得上文说的方案还不错但是预算那部分还需要我们再仔细地想一想", false),
         // R1 first
         ("what does this page say about revenue: briefly", false), ("上面说的方案：还需要再想一想", false),
     ])
@@ -73,10 +73,10 @@ struct FrontPointerTests {
         #expect(FrontPointer.points(at: text) == points, "\(text)")
     }
 
-    /// For `@translate` and `@improve`, "this into <language>" is a bare demonstrative: 6 words at most.
+    /// For `@translate` and `@improve`, "this" with an instruction is a bare demonstrative: 6 words at most.
     @Test func intoALanguageKeepsTheBareLimit() {
-        #expect(FrontPointer.points(at: "could you translate this into Japanese", converts: true))
-        #expect(!FrontPointer.points(at: "could you now translate this into Japanese", converts: true))
+        #expect(FrontPointer.points(at: "this, make it more formal", converts: true))
+        #expect(!FrontPointer.points(at: "this, make it a bit more formal", converts: true))
     }
 
     /// "That" and its like (revision 3): never as the last word ("I know that" is a sentence), nor before "into
@@ -115,12 +115,12 @@ struct FrontPointerTests {
 
     /// `@translate` and `@improve`: "this into <language>" points too; elsewhere it is a text.
     @Test func intoALanguagePointsForTheWritingCommands() {
-        for text in ["translate this into Japanese", "this to French", "这个翻成日语", "这个译成英文"] {
+        for text in ["this into Japanese", "this to French", "这个翻成日语", "这个译成英文"] {
             #expect(FrontPointer.points(at: text, converts: true), "\(text)")
             #expect(!FrontPointer.points(at: text), "\(text)")
         }
         #expect(!FrontPointer.points(at: "this to my friend", converts: true))
-        #expect(!FrontPointer.points(at: "translate this into Japanese", final: false, converts: true))
+        #expect(!FrontPointer.points(at: "this into Japanese", final: false, converts: true))
     }
 
     @Test(arguments: [("这个", true), ("这个吧", true), ("上面的", true), ("this", true), ("this page", true), ("This?", true),
@@ -132,9 +132,58 @@ struct FrontPointerTests {
 
     /// What is left for `@translate` and `@improve` once the pointer goes: the instruction.
     @Test(arguments: [("上面的，翻成日语", "翻成日语"), ("this page into Japanese", "into Japanese"), ("这个", ""),
-                      ("把这个翻成英文", "翻成英文"), ("Please translate this page", "translate"), ("上面说的，改正式一点", "改正式一点"),
-                      ("今天天气", "今天天气")])
+                      ("把这个翻成英文", "翻成英文"), ("Please translate this page", "Please translate this page"),
+                      ("上面说的，改正式一点", "改正式一点"), ("this page, more formal", "more formal"), ("他说的", ""),
+                      ("今天天气", "今天天气"), ("这个怎么卖", "这个怎么卖")])
     func remainder(_ text: String, _ left: String) {
         #expect(FrontPointer.remainder(text) == left, "\(text) → \(FrontPointer.remainder(text))")
+    }
+
+    // MARK: - Revision 5
+
+    /// `@translate` and `@improve` (the review's D(a)): only a request that is the pointer points, alone, with 的, into a
+    /// language, or before a separator and an instruction.
+    @Test(arguments: ["这个", "this", "上面的", "这封邮件", "this page into Japanese", "这个翻成日语", "把这个翻成日语",
+                      "上面的，翻成日语", "this page, more formal", "他说的", "上面说的", "上面说的，改正式一点", "将这段译成英文",
+                      "the above", "這個", "이거", "これ", "esto"])
+    func convertsPointsOnlyAtThePointer(_ text: String) {
+        #expect(FrontPointer.points(at: text, converts: true), "\(text)")
+    }
+
+    /// ... and what it doesn't take: a frame, 这是什么, a pointer inside a sentence: the sentence is the text to translate.
+    @Test(arguments: ["这个怎么卖", "这是什么", "我很喜欢这个", "I love this", "这条消息已被撤回", "This page is under construction",
+                      "what does this mean", "これください", "이게 뭐예요", "书在桌子上面", "translate this into Japanese",
+                      "这个翻成日语吧好不好", "turn this into a poem", "that", "this into Japanese, more formal"])
+    func convertsDoesNotPointInASentence(_ text: String) {
+        #expect(!FrontPointer.points(at: text, converts: true), "\(text)")
+    }
+
+    /// Location words (the review's D(b)): where they stand for what is above.
+    @Test(arguments: ["上面说的对吗", "总结上面", "translate the above", "summarize the message above", "上の内容を要約して",
+                      "위의 내용 요약해줘", "上面", "上面的", "上面说的", "above", "以上", "总结以上", "总结一下上面", "上面的消息怎么回",
+                      "上面这段什么意思", "把上面的翻成英文", "explain above", "texto acima", "mensaje de arriba",
+                      "Nachricht oben", "le message au-dessus", "fasse das hier zusammen", "das hier"])
+    func locationWordsPointWhereTheyStandForWhatIsAbove(_ text: String) {
+        #expect(FrontPointer.points(at: text), "\(text)")
+    }
+
+    /// ... and where they say where a thing is, or "more than".
+    @Test(arguments: ["书在桌子上面", "机の上の本", "책상 위에 있어요", "the temperature is above 30", "三个月以上", "需要三个月以上",
+                      "18岁以上", "vivo arriba", "au-dessus de la table", "the temperature is above 30 degrees", "机の上の本はどこ",
+                      "was steht oben", "猫在上面睡觉"])
+    func locationWordsDoNotPointWhereTheySayWhereAThingIs(_ text: String) {
+        #expect(!FrontPointer.points(at: text), "\(text)")
+    }
+
+    /// "他说的" and its kin point wherever they stand, whole too: the 的 is the pointer's, not a particle to drop.
+    @Test(arguments: ["他说的", "总结他说的", "總結他說的", "翻译他说的", "她写的是什么意思", "对方发的"])
+    func whatHeSaidPointsAnywhere(_ text: String) {
+        #expect(FrontPointer.points(at: text), "\(text)")
+    }
+
+    /// Korean one-syllable front nouns (the review's #9): whole, or before a particle; not the start of another word.
+    @Test func koreanOneSyllableNounsMatchWhole() {
+        for text in ["이 글 요약해줘", "이 글을 요약해줘", "이 글의 내용"] { #expect(FrontPointer.points(at: text), "\(text)") }
+        for text in ["이 글로벌 기업", "이 글자", "이 글씨 예쁘다"] { #expect(!FrontPointer.points(at: text), "\(text)") }
     }
 }
