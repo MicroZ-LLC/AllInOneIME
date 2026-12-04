@@ -181,22 +181,29 @@ offered for an arbitrary sentence.
 **The window in front (0.7.7).** A request that points at what is in front of you takes the text of the window you
 type in, without copying it: `@ 总结这个`, `@ 这个怎么回`, `@question what does this mean`, `@ summarize this page`,
 `@translate 上面的，翻成日语`. A chat app gives its conversation, a browser its page (Chrome, Edge, Arc, Brave, the other
-Chromium browsers and Safari), Finder the selected files (a plain-text file's text too), any other app the window's
+Chromium browsers and Safari), Finder the selected files (a plain-text file's text too, not on a network volume), any other app the window's
 visible text, read with Accessibility, never the screen. The panel names it before anything is sent ("Slack:
 conversation, 12 messages", "Page: <title>", "Finder: 2 files", "Notes: window text, 8 lines"; "Reading…" while it's
 read, as you type on), and Ask AI goes first once it's read. Only a short request whose words stand for the window
 counts: "this" as its last word, before page, message, email, file or text, or in "what does this mean"; 上面, 这个怎么回,
 把这个…, これを要約して, 이거 요약해줘; "that" (and eso, isso, cela, das, それ, 그거) only before such a word or in "what does
-that mean", never as the last word. `@please improve this sentence`, `@improve I know that`, `@ 这个方案我觉得可以`, and
+that mean", never as the last word. Words that also say where a thing is (above, 上面, 以上, 上の, 위에, oben, arriba,
+acima) count only where they stand for what's above: alone or at the start (`上面说的对吗`), next to page, message and
+the like (`the message above`, `上の内容`), or after summarize, translate, explain or reply to (`总结上面`); `书在桌子上面`,
+`above 30 degrees` and `三个月以上` are text. `@please improve this sentence`, `@improve I know that`, `@ 这个方案我觉得可以`, and
 anything with a colon, a quote, a link, or more than six words (fifteen Chinese characters), twelve (thirty) where the
 request names what it points at ("this page", 上面: `@question what does this page say about revenue` points), is the text
 to work on, as before. A word at the end that you're still typing counts once a punctuation mark follows it or you pause
 for half a second, so the panel names the window before you send. Nothing of the window is sent before that: when the
-action key is what makes the request point, it reads the window and shows it, sends nothing, and says so; ⏎ again sends
-it. With nothing but the pointer (`@translate 这个`) the window's text is what's worked on; `@translate` and `@improve`
-take what else you type as their instruction; other commands take the window as what your request is about. Change the
-text so that it no longer points and the window is set aside, not sent; ⌫ with nothing typed after the command takes it
-off for that draft. Nothing readable (WeChat 4 shows Accessibility nothing): a hint to paste a screenshot with ⌃V. Never
+action key is what makes the request point, it reads the window and shows it, sends nothing (in One @ it picks no row:
+once the window is read Ask AI is first), and says so; ⏎ again, once the panel names the window, sends it. With nothing
+but the pointer (`@translate 这个`) the window's text is what's worked on. `@translate` and `@improve` take the window
+only when the request is the pointer, alone, into a language or before a comma and their instruction (`@translate this
+page into Japanese`, `@translate 把这个翻成日语`, `@translate 上面的，翻成日语`); `@translate 这个怎么卖` or `@translate I love
+this` translates what you typed, as before. Other commands take the window as what your request is about. Change the
+text so that it no longer points and the window is set aside, not sent; ⌫ with nothing typed after the command (or after
+a lone `@`) takes it off for that draft. A read that takes too long isn't tried again in that draft: ⏎ sends without the
+window. A saved question asked again with ⌘R never reads it. Nothing readable (WeChat 4 shows Accessibility nothing): a hint to paste a screenshot with ⌃V. Never
 during secure input, in an app with No AI, in a password field, a terminal or a password manager; Settings → More
 Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off. See [Privacy](#privacy).
 
@@ -1641,7 +1648,9 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   makes the request point, it only reads and shows the window, and ⏎ again sends it). It goes only with that request,
   to the AI you chose, with sensitive information hidden as for any request; a question asked with it isn't kept in your
   recent questions. Never read: during secure input, in an app with No AI, in a field the Mac hasn't told is no password
-  field (nor any password field's value), in a terminal or a password manager, the input method's own windows. Nothing of it is kept or logged (only its kind and length).
+  field (nor any password field's value), in a terminal or a password manager, the input method's own windows; a file
+  selected in Finder on a network volume isn't opened. AllInOneIME keeps nothing of it and logs only its kind and length;
+  a CLI answering questions keeps it in that CLI's own session history, as it keeps the questions.
 - Hide sensitive information (Settings → More Settings → Privacy; on by default for new installs since 0.7.6, while an install from before keeps its setting, off unless you turned it on): before any request goes out (`@improve`, `@translate`, `@question`, your prompt commands and prompt plugins, with every provider including AllInOneIME Cloud), email addresses, phone numbers, payment card numbers (Luhn-checked), API keys and tokens (`sk-`, `sk-ant-`, `AKIA…`, `ghp_`, `xox…` and long random strings), IP addresses and your own words (a codename, a name) are replaced on the Mac with placeholders such as `[EMAIL_1]`, `[PHONE_1]`, `[ITEM_1]`; the same value gets the same placeholder. The model's results get the real values back before they're shown or inserted, and the panel says "2 items hidden from the AI". A result whose placeholder the model changed beyond recognition is shown as written, marked "⚠ placeholder changed". Jargon list entries holding a hidden value aren't sent. Each kind can be left out in the config (`"phones": false`). Full-width forms (`zhang＠example.com`, `１３８…`) are found too, and a value or phrase may be split by a line break. It recognizes formatted values like emails, numbers and keys; it can't recognize names or addresses (add those as your own words), nor look-alike letters from other alphabets. Applies to requests to your AI service; `@agent` (with the Chrome page it takes along), plugins that fetch from a website (`@stock`) or open one (`@x`) and script extensions send text as typed. In the config: `redaction` (`enabled`, `emails`, `phones`, `cards`, `keys`, `ips`, `customWords`).
 - Autocomplete (off by default) reads the text around the caret after each pause (up to 1,500 characters before it and
   200 after it, never during secure input, in a password field it can tell (without Accessibility a few aren't told:
