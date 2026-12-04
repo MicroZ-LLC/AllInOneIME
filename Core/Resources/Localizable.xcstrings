@@ -2170,6 +2170,53 @@
         }
       }
     },
+    "(without streaming: this service didn't answer a streamed request)" : {
+      "comment" : "（没有用流式：这个服务对流式请求没有回答）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(ohne Streaming: Dieser Dienst hat auf eine gestreamte Anfrage nicht geantwortet)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sin streaming: este servicio no respondió a una solicitud en streaming)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sans streaming : ce service n’a pas répondu à une requête en streaming)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（ストリーミングなし：このサービスはストリーミングのリクエストに応答しませんでした）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(스트리밍 없이: 이 서비스는 스트리밍 요청에 응답하지 않았습니다)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sem streaming: este serviço não respondeu a uma solicitação com streaming)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（沒有用串流：這個服務對串流請求沒有回應）"
+          }
+        }
+      }
+    },
     "(write the title on GitHub)" : {
       "comment" : "（标题在 GitHub 上写）",
       "localizations" : {

@@ -135,13 +135,7 @@ public enum HTTPProviders {
 
     /// The events in one `data:` payload. Throws for an error event and a refusal.
     static func events(fromData payload: String, provider: Provider) throws -> [BedrockStreamEvent] {
-        guard let object = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else {
-            throw ProviderError.invalidResponse(provider, BedrockClient.capped(payload, 200))
-        }
-        if let error = object["error"] as? [String: Any] {
-            throw ProviderError.stream(provider: provider, type: BedrockClient.capped(errorType(error) ?? "error", 100),
-                                       message: BedrockClient.capped(error["message"] as? String ?? ""))
-        }
+        let object = try streamObject(fromData: payload, provider: provider)
         switch provider {
         case .anthropic:
             switch object["type"] as? String {
@@ -218,17 +212,21 @@ public enum HTTPProviders {
                      message: BedrockClient.capped(message))
     }
 
-    private static func errorType(_ error: [String: Any]) -> String? {
+    static func errorType(_ error: [String: Any]) -> String? {
         error["type"] as? String ?? error["status"] as? String ?? (error["code"]).map { "\($0)" }
     }
 }
 
 /// Reads a server-sent event stream: the `data:` lines, each turned into events by `HTTPProviders`.
 enum SSEStream {
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`).
-    static func events(_ request: URLRequest, provider: Provider, session: URLSession,
-                       warmth: ConnectionWarmth? = nil) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        AsyncThrowingStream { continuation in
+    /// `warmth` told of an answer (`ConnectionWarmth.answered`). `throwingUnanswered`: an OpenAI-compatible stream of Chat
+    /// Completions chunks with no text in any ends with `UnansweredStream` (asked again without streaming,
+    /// `StreamingSupport`), not with nothing.
+    static func events(_ request: URLRequest, provider: Provider, session: URLSession, warmth: ConnectionWarmth? = nil,
+                       throwingUnanswered: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+        // Never in an error, even where a service echoes it.
+        let secret = HTTPProviders.secret(of: request)
+        return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     // Every redirect is refused: the key (in a header) and the text reach the base URL's host and no
@@ -243,18 +241,25 @@ enum SSEStream {
                             body.append(byte)
                             if body.count >= 64 * 1024 { break }
                         }
-                        throw HTTPProviders.httpError(provider: provider, status: http.statusCode, body: body)
+                        throw HTTPProviders.httpError(provider: provider, status: http.statusCode,
+                                                      body: HTTPProviders.hiding(secret, in: body))
                     }
                     warmth?.answered(request.url)
+                    // An OpenAI-compatible service's problem object outside the `data:` lines, after them or in their place.
+                    var check = StreamCheck(provider: provider, secret: secret)
                     for try await line in bytes.lines {
-                        guard line.hasPrefix("data:") else { continue }  // event names, comments, keep-alives
+                        guard line.hasPrefix("data:") else {
+                            if let problem = check.read(line: line) { throw problem }
+                            continue  // event names, comments, keep-alives
+                        }
                         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
                         if payload.isEmpty { continue }
                         if payload == "[DONE]" { break }
-                        for event in try HTTPProviders.events(fromData: payload, provider: provider) {
-                            continuation.yield(event)
-                        }
+                        let events = try HTTPProviders.events(fromData: payload, provider: provider, hiding: secret)
+                        check.read(payload: payload, events: events)
+                        for event in events { continuation.yield(event) }
                     }
+                    if throwingUnanswered, check.unanswered { throw UnansweredStream() }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
