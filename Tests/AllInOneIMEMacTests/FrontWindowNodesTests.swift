@@ -84,4 +84,34 @@ struct FrontWindowNodesTests {
         #expect(FrontWindowNodes.plainText(pipe, limit: 100) == nil)
         #expect(FrontWindowNodes.plainText(subfolder, limit: 100) == nil)
     }
+
+    /// The focused element is no password field only when its subrole was read and says so, or it has none; any other
+    /// answer (none in time, the element gone) can't tell, and nothing is read (0.7.7, revision 5).
+    @Test func aFieldIsNoPasswordOnlyWhenItsSubroleTellsSo() {
+        #expect(FrontWindowNodes.isPassword(subroleRead: .success, kAXSecureTextFieldSubrole as CFString) == true)
+        #expect(FrontWindowNodes.isPassword(subroleRead: .success, kAXSearchFieldSubrole as CFString) == false)
+        #expect(FrontWindowNodes.isPassword(subroleRead: .success, nil) == false)
+        #expect(FrontWindowNodes.isPassword(subroleRead: .noValue, nil) == false)
+        #expect(FrontWindowNodes.isPassword(subroleRead: .attributeUnsupported, nil) == false)
+        for error in [AXError.cannotComplete, .invalidUIElement, .apiDisabled, .failure, .notImplemented] {
+            #expect(FrontWindowNodes.isPassword(subroleRead: error, nil) == nil, "\(error.rawValue)")
+        }
+    }
+
+    /// A Finder file on a volume that isn't this Mac's is never read: told by the volume mounted deepest above it.
+    @Test func aFileOnANetworkVolumeIsNotLocal() {
+        let mounts: [(path: String, local: Bool)] = [("/", true), ("/System/Volumes/Data", true), ("/Volumes/Share", false),
+                                                     ("/Volumes/Share/Inner", true), ("/Volumes/USB", true)]
+        #expect(FrontWindowNodes.isLocal("/Users/someone/notes.txt", mounts: mounts))
+        #expect(FrontWindowNodes.isLocal("/Volumes/USB/notes.txt", mounts: mounts))
+        #expect(!FrontWindowNodes.isLocal("/Volumes/Share/notes.txt", mounts: mounts))
+        #expect(!FrontWindowNodes.isLocal("/Volumes/Share", mounts: mounts))
+        #expect(FrontWindowNodes.isLocal("/Volumes/Share/Inner/a.txt", mounts: mounts))
+        #expect(FrontWindowNodes.isLocal("/Volumes/Shared/a.txt", mounts: mounts))  // another name: under "/"
+        #expect(!FrontWindowNodes.isLocal("/a.txt", mounts: []))
+        // This Mac's own: its root is local.
+        let here = FrontWindowNodes.mounts()
+        #expect(here.contains { $0.path == "/" && $0.local }, "\(here)")
+        #expect(FrontWindowNodes.isLocal(NSTemporaryDirectory(), mounts: here))
+    }
 }

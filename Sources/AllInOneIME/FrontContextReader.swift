@@ -9,8 +9,9 @@ import ApplicationServices
 /// (`PageContextReader`: every Chromium browser the input method knows, `ChromiumApps.isBrowser`, its tree woken for the
 /// read and let go after, as `@agent`'s; Safari's, always built), an Electron app's page (its tree woken once, as its
 /// fields' reads wake it: `FocusedField`), Finder's selected files, and any other app's focused window, its visible text
-/// (`FrontWindowReader`); a way that reads nothing falls back to the window's text. Nothing during secure input, nothing
-/// where the focused element can't be told to be no password field, nothing of the input method's own windows; within the
+/// (`FrontWindowReader`); a way that reads nothing falls back to the window's text. Nothing during secure input (asked
+/// again after an Electron app's wake), nothing where the focused element can't be told to be no password field
+/// (`isNoPassword`), nothing of the input method's own windows, no file on a volume that isn't this Mac's; within the
 /// budgets below, off the main thread. Nil: nothing readable (an app that shows Accessibility nothing, as WeChat 4). Nothing
 /// of it is logged here.
 enum FrontContextReader {
@@ -52,8 +53,10 @@ enum FrontContextReader {
         // An Electron app tells nothing until its tree is woken: woken (once per process) and its focused element asked.
         let electron = wakesTree(app)
         let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
-        guard let focused = woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
-              !ConversationReader.isSecure(focused, by: deadline) else { return nil }
+        // The wake takes time, and the focus may move between the key and the read: secure input is asked again.
+        guard !SecureInput.isOn,
+              let focused = woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
+              isNoPassword(focused, by: deadline) else { return nil }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
             source = conversation(above: focused, deadline: deadline)
@@ -67,6 +70,18 @@ enum FrontContextReader {
         if let context = nonEmpty(source, name) { return context }
         var window = FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget)
         return nonEmpty(window.read(application), name)
+    }
+
+    /// Whether `element` is surely no password field: its subrole read in 0.25 s at most (a busy Electron or Chromium app
+    /// may miss 0.05 s), three ways (`FrontWindowNodes.isPassword(subroleRead:_:)`); one that can't be told is taken for
+    /// one (0.7.7, revision 5).
+    static func isNoPassword(_ element: AXUIElement, by deadline: TimeInterval) -> Bool {
+        let left = deadline - ProcessInfo.processInfo.systemUptime
+        guard left > 0 else { return false }
+        AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.25, left))))
+        var subrole: CFTypeRef?
+        let read = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
+        return FrontWindowNodes.isPassword(subroleRead: read, subrole) == false
     }
 
     private static func nonEmpty(_ source: FrontContext.Source?, _ name: String) -> FrontContext? {
@@ -99,20 +114,25 @@ enum FrontContextReader {
     // MARK: Finder's selection
 
     /// The items selected in Finder's focused window: their names, their paths (the item's own address, else the window's
-    /// folder and the name, where that file is there), and a plain-text file's first characters, as many as go.
+    /// folder and the name, where that file is there), and a plain-text file's first characters, as many as go. A file on
+    /// a volume that isn't this Mac's (a network share) is never looked at or read, whose wait no deadline bounds: its
+    /// name, and its address where Finder tells it (0.7.7, revision 5).
     static func files(in application: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
         guard let window = ConversationReader.element(application, kAXFocusedWindowAttribute, by: deadline, perCall: 0.25)
         else { return nil }
         let folder = ConversationReader.string(window, kAXDocumentAttribute, by: deadline).flatMap(URL.init(string:))
+        let mounts = FrontWindowNodes.mounts()
+        let local = { (url: URL) in url.isFileURL && FrontWindowNodes.isLocal(url.path, mounts: mounts) }
         var files: [FrontContext.File] = []
         for item in selectedItems(in: window, deadline: deadline).prefix(50) {
             guard let name = itemName(item, deadline: deadline) else { continue }
             var url = itemURL(item, deadline: deadline)
-            if url == nil, let folder, folder.isFileURL {
+            if url == nil, let folder, local(folder) {
                 let candidate = folder.appendingPathComponent(name)
                 if FileManager.default.fileExists(atPath: candidate.path) { url = candidate }
             }
-            files.append(FrontContext.File(name: name, path: url?.path, contents: url.flatMap { FrontWindowNodes.plainText($0, limit: ReplyContext.Limits.message) }))
+            let contents = url.flatMap { local($0) ? FrontWindowNodes.plainText($0, limit: ReplyContext.Limits.message) : nil }
+            files.append(FrontContext.File(name: name, path: url?.path, contents: contents))
         }
         return files.isEmpty ? nil : .files(files)
     }

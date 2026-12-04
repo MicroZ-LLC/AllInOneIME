@@ -28,6 +28,17 @@ public enum FrontWindowNodes {
             || attributes[kAXSubroleAttribute] as? String == kAXSecureTextFieldSubrole
     }
 
+    /// Whether the focused element is a password field, by how the read of its subrole went (`FocusedField.isSecure(in:)`'s
+    /// rule): read, by what it says; none (`.noValue`, `.attributeUnsupported`), no; any other answer (none in time, the
+    /// element gone), nil: it can't be told, and the reader reads nothing then.
+    public static func isPassword(subroleRead: AXError, _ subrole: CFTypeRef?) -> Bool? {
+        switch subroleRead {
+        case .success: return subrole as? String == kAXSecureTextFieldSubrole
+        case .noValue, .attributeUnsupported: return false
+        default: return nil
+        }
+    }
+
     /// What of an element is kept, from its attributes (by name; `visibleText` and `frame` as the walk adds them): its
     /// role, subrole and frame; a field's visible text (else its value); a static text's value (else its title, else its
     /// description). A password field keeps nothing: no value, and the walk doesn't go into it (`goesInto`).
@@ -54,6 +65,29 @@ public enum FrontWindowNodes {
     /// `skippedRoles` names, not a text whose words were read.
     public static func goesInto(_ node: PageNode) -> Bool {
         !node.isPassword && !node.isField && !skippedRoles.contains(node.role) && node.value == nil
+    }
+
+    /// The volumes mounted (where, and whether on this Mac: `MNT_LOCAL`, what `.volumeIsLocalKey` tells), from the
+    /// kernel's mount table as it has it (`MNT_NOWAIT`): no volume is asked, so a network volume that hangs holds nothing
+    /// up, as asking a file on it would.
+    public static func mounts() -> [(path: String, local: Bool)] {
+        let count = getfsstat(nil, 0, MNT_NOWAIT)
+        guard count > 0 else { return [] }
+        let table = Array<statfs>(unsafeUninitializedCapacity: Int(count)) { buffer, filled in
+            filled = Int(max(getfsstat(buffer.baseAddress, Int32(buffer.count * MemoryLayout<statfs>.stride), MNT_NOWAIT), 0))
+        }
+        return table.map { volume in
+            var name = volume.f_mntonname
+            let path = withUnsafeBytes(of: &name) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            return (path, volume.f_flags & UInt32(MNT_LOCAL) != 0)
+        }
+    }
+
+    /// Whether `path` is on a volume of this Mac, by `mounts`: the one mounted deepest above it. Unknown: no.
+    public static func isLocal(_ path: String, mounts: [(path: String, local: Bool)]) -> Bool {
+        let volume = mounts.filter { path == $0.path || path.hasPrefix($0.path.hasSuffix("/") ? $0.path : $0.path + "/") }
+            .max { $0.path.count < $1.path.count }
+        return volume?.local == true
     }
 
     /// A plain-text file's first characters, at most `limit`: read from its start, never whole (`limit` × 4 bytes at
