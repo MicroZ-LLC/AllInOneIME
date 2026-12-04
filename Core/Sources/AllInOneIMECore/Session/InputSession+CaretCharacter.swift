@@ -10,15 +10,6 @@ extension InputSession {
         return (context.field ?? field).textStaysHere ? [.selectedRange] : [.selectedRange, .beforeCaret]
     }
 
-    /// What the magic key `trigger` reads of the field around the caret, where its text doesn't stay here: the character
-    /// before it once the user typed straight in (as "@" right after a word); for one that may be Chinese punctuation, that
-    /// character whoever typed it, and where the selection is (one call: never the text), which wins over what was typed
-    /// or put in (`characterBeforePunctuationTrigger`).
-    func triggerCaretWants(_ trigger: String) -> FieldContext.Parts {
-        if composer.triggerMayBePunctuation(trigger) { return [.beforeCaret, .selectedRange] }
-        return lastTyped.character != nil ? [.beforeCaret] : []
-    }
-
     /// `key` answered with `response`: what it typed or the input method put in with it is the last typed
     /// (`LastTyped.answered`), unless a snippet's caret went back into it (its `{cursor}`): nothing of the character
     /// before the caret is known then.
@@ -28,57 +19,55 @@ extension InputSession {
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
     }
 
-    /// The character before the caret for the key being handled: digit punctuation and a magic key that may be Chinese
-    /// punctuation (! $ ^, `Composer.triggerMayBePunctuation`) read the field's own character first; the default @ and
-    /// the other magic keys keep the typed-word rule.
+    /// A candidate's row clicked (`SessionEvent.pick`): what it puts in is the character before the caret, as for one
+    /// picked with a key (`LastTyped.clicked`); nothing put in (a part picked, pinyin left): nothing known.
+    func pickClicked(_ choice: Int) {
+        let effects = composer.pickClicked(choice)
+        perform(effects)
+        if effects.contains(where: { if case .commit = $0 { true } else { false } }) { lastTyped.clicked() } else { lastTyped.forget() }
+    }
+
+    /// `effects`, done before the key being handled goes on (what a recording heard, put in as the key ends it): what they
+    /// put in is before the caret for the key, which the field told before it went in (`characterBeforeTrigger`).
+    func performBeforeKey(_ effects: [Composer.Effect]) {
+        perform(effects)
+        let put = effects.last { if case .commit = $0 { true } else { false } }
+        guard case let .commit(text)? = put, let last = text.last, keyContext != nil else { return }
+        keyContext?.read.insert(.beforeCaret)
+        keyContext?.beforeCaret = .text(String(last))
+    }
+
+    /// The character before the caret for the key being handled: digit punctuation's, or the magic key's
+    /// (`characterBeforeTrigger`).
     func characterBeforeCaret() -> Character? {
         keyContext.flatMap { characterBeforeCaret(in: $0, key: keyBeingHandled) }
     }
 
     /// The character before the caret where `key`, digit punctuation or the magic key, is typed (nil: none, or not
-    /// known). A magic key that may be Chinese punctuation goes by the field's own character there
-    /// (`characterBeforePunctuationTrigger`); the default @ and the other magic keys by what the user typed straight into
-    /// the field, as the field confirms it.
+    /// known).
     func characterBeforeCaret(in context: FieldContext, key: KeyEvent?) -> Character? {
         if [".", ",", ":"].contains(key?.printableText ?? "") {
             return characterBeforeDigitPunctuation(in: context)
         }
-        if let typed = key?.printableText, composer.triggerMayBePunctuation(typed) {
-            return characterBeforePunctuationTrigger(in: context)
-        }
-        guard let typed = remembered(lastTyped.character) else { return nil }
-        guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else { return typed }
-        switch context.beforeCaret {
-        case .unknown: return typed
-        case .nothing: return nil
-        case let .text(before): return before == String(typed) ? typed : nil
-        }
+        return characterBeforeTrigger(in: context)
     }
 
-    /// What is before the caret for a magic key that may be Chinese punctuation (`Composer.triggerMayBePunctuation`):
-    /// what the field says, whoever typed it (nothing there: a sentence's start, or a selection the command works on);
-    /// where it says nothing (not read, a terminal, a password manager), what the user typed there, as for @, else
-    /// Chinese the input method put in last (`LastTyped.insertedCharacter`: only Chinese, so Latin it put in, pinyin as
-    /// typed, opens the list as before rather than counting as a word). Neither where the field tells a selection: the
-    /// command works on it.
-    private func characterBeforePunctuationTrigger(in context: FieldContext) -> Character? {
+    /// What is before the caret for the magic key, which opens the command list only at the start
+    /// (`Composer.magicKeyAtStart`): nothing where the field tells a selection (the command works on it); what the field
+    /// says, whoever typed it (nothing there: the start); where it says nothing (not read, a terminal, a password
+    /// manager), what the session knows: the key typed straight in last, else the last text the input method put in
+    /// (`LastTyped.insertedCharacter`: a candidate picked with a key or a click, pinyin put in as typed, punctuation).
+    /// Nil where none of these is known either: the list opens, as at the start.
+    private func characterBeforeTrigger(in context: FieldContext) -> Character? {
+        if context.selectedRange?.isEmpty == false { return nil }
         guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else {
-            return rememberedBeforeTrigger(in: context)
+            return remembered(lastTyped.character) ?? remembered(lastTyped.insertedCharacter)
         }
         switch context.beforeCaret {
-        case .unknown: return rememberedBeforeTrigger(in: context)
+        case .unknown: return remembered(lastTyped.character) ?? remembered(lastTyped.insertedCharacter)
         case .nothing: return nil
         case let .text(before): return before.last
         }
-    }
-
-    /// The character before the caret as the session knows it, where the field doesn't tell it: what the user typed
-    /// there, else Chinese the input method put in last; nothing where the field tells a selection (made where the input
-    /// method didn't see it: a shortcut the app's menu took).
-    private func rememberedBeforeTrigger(in context: FieldContext) -> Character? {
-        if context.selectedRange?.isEmpty == false { return nil }
-        return remembered(lastTyped.character)
-            ?? remembered(lastTyped.insertedCharacter).flatMap { Composer.endsChinese($0) ? $0 : nil }
     }
 
     private func characterBeforeDigitPunctuation(in context: FieldContext) -> Character? {
@@ -92,8 +81,11 @@ extension InputSession {
         return remembered(lastTyped.fieldCharacter)
     }
 
+    /// `character`, unless the caret may have moved since it was typed or put in: a mouse button or the wheel used since,
+    /// but for the click that put it in (`LastTyped.clicked`).
     private func remembered(_ character: Character?) -> Character? {
-        guard let character, !caretMayHaveMoved(within: ProcessInfo.processInfo.systemUptime - lastTyped.time) else { return nil }
+        let since = ProcessInfo.processInfo.systemUptime - lastTyped.time - lastTyped.ownClick
+        guard let character, since <= 0 || !caretMayHaveMoved(within: since) else { return nil }
         return character
     }
 }

@@ -45,11 +45,10 @@ extension InputSessionTests {
                 }
                 return hosts
             }
-            func at(_ host: FakeHost) -> FieldContext.Parts {
-                host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure))
-            }
-            // Asked for: an editor's selection (and, after a character typed, the one before the caret first); none of a
-            // password manager's, as none of a terminal's.
+            /// What the key reads of the field, read after read as the Mac reads it.
+            func at(_ host: FakeHost) -> FieldContext.Parts { host.context(wantedFor: FakeHost.at).read }
+            // Asked for: an editor's selection (the character before the caret first: only the start opens the list); none
+            // of a password manager's, as none of a terminal's.
             let typed = fields()
             for host in typed { host.press(KeyEvent(keyCode: 0, characters: "a")) }
             #expect(at(typed[0]).contains(.beforeCaret), "\(at(typed[0]))")
@@ -116,7 +115,7 @@ extension InputSessionTests {
             let model = StubAppleModel(answer: ["1. Sure\n2. Fine\n3. OK"])
             func reply(_ app: String) -> FakeHost {
                 let host = inApp(app, settings) { $0.converter = Converter(loadConfig: { settings.config }, appleModel: model) }
-                host.document = "Bank PIN 4815, door code 1623"
+                host.document = "Bank PIN 4815, door code 1623\n"  // the draft on a line of its own: where the magic key opens the list
                 pick("rep", in: host)
                 host.type("ok")
                 #expect(host.composer.draftCommand == .reply, "\(host.composer.draft)")

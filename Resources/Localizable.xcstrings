@@ -41305,49 +41305,49 @@
         }
       }
     },
-    "Typed at the start of a sentence, it opens the commands." : {
-      "comment" : "句首打它，打开命令。",
+    "Typed at the start of a line, it opens the commands." : {
+      "comment" : "行首打它，打开命令。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Am Satzanfang getippt, öffnet es die Befehle."
+            "value" : "Am Zeilenanfang getippt, öffnet es die Befehle."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escrito al inicio de una frase, abre los comandos."
+            "value" : "Escrito al inicio de una línea, abre los comandos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tapé en début de phrase, il ouvre les commandes."
+            "value" : "Tapé en début de ligne, il ouvre les commandes."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文頭で入力するとコマンドが開きます。"
+            "value" : "行頭で入力するとコマンドが開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "문장 시작에 입력하면 명령이 열립니다."
+            "value" : "줄 시작에 입력하면 명령이 열립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Digitado no início de uma frase, abre os comandos."
+            "value" : "Digitado no início de uma linha, abre os comandos."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在句首輸入即可開啟命令清單。"
+            "value" : "在行首輸入即可開啟命令清單。"
           }
         }
       }

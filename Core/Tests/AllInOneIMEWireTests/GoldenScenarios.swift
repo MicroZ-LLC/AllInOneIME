@@ -23,14 +23,16 @@ enum GoldenScenarios {
         ("settings", settings),
     ]
 
-    /// Notepad, the handshake, "hi " and "@improve hello" up to its level two.
+    /// Notepad, the handshake, "hi", a new line and "@improve hello" up to its level two.
     static func improveHello(_ w: GoldenWriter) {
         w.hello()
         w.open(1)
         w.focus(1, serial: 1)
-        w.comment("\"hi\" and a space: plain English passes through")
-        w.type(1, "hi ")
-        w.comment("Shift+2 types \"@\" after a space: a draft starts (after a letter, \"@\" would just be text)")
+        w.comment("\"hi\" and Return: plain English passes through, Notepad breaks the line")
+        w.type(1, "hi")
+        w.enter(1)
+        w.comment("Shift+2 types \"@\" at the start of a line: a draft starts (anywhere else, after a word or a space, \"@\" is")
+        w.comment("just text)")
         w.shiftDown(1)
         w.keyDown(1, vk: 0x32, scan: 0x03, text: "@", modifiers: GoldenWriter.shift)
         w.caret(1)
@@ -45,7 +47,7 @@ enum GoldenScenarios {
 
     static func notepadImprove(_ directory: URL) throws -> String {
         let w = try GoldenWriter(fixture: fixture, directory: directory, header: [
-            "Notepad: \"hi \", then \"@improve helo\", Return, and the first version picked with 1 (§10).",
+            "Notepad: \"hi\", Return, then \"@improve helo\", Return, and the first version picked with 1 (§10).",
             "The provider's stream: \"Hello.\" / \"Hi there.\" / \"Hello!\" (fixtures/improve-hello.json).",
         ])
         improveHello(w)

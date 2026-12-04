@@ -364,18 +364,19 @@ enum Reselect {
             press("\r", VirtualKey.returnKey)
             settle(from: before, expecting: way == "wechat-async" ? clipboard : selected + clipboard)
         case "wechat-caret", "slack-caret":
-            // Nothing selected: "hi there", the caret after "hi ".
-            make(app: way == "wechat-caret" ? weChat : slack, text: "hi there", selection: NSRange(location: 3, length: 0))
+            // Nothing selected: "hi⏎there", the caret at the start of the second line, where the magic key opens the
+            // command list (owner, 2026-12-03: only at the start; after "hi " it is text).
+            make(app: way == "wechat-caret" ? weChat : slack, text: "hi\nthere", selection: NSRange(location: 3, length: 0))
             command("mysig")
             let before = field.calls.count
             press("\r", VirtualKey.returnKey)
-            settle(from: before, expecting: "hi \(signature)there")
+            settle(from: before, expecting: "hi\n\(signature)there")
         case "wechat-caret-esc":
-            make(app: weChat, text: "hi there", selection: NSRange(location: 3, length: 0))
+            make(app: weChat, text: "hi\nthere", selection: NSRange(location: 3, length: 0))
             let before = field.calls.count
             trigger()
             for _ in 0..<3 where controller.composer.isComposing { press("\u{1B}", VirtualKey.escape) }
-            settle(from: before, expecting: "hi there")
+            settle(from: before, expecting: "hi\nthere")
         case "slack-return", "textedit-return":
             make(app: way == "slack-return" ? slack : textEdit)
             bold(clicking: false, expecting: wrapped)

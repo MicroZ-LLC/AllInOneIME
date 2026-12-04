@@ -56,8 +56,16 @@ struct WeChatSelectionAcceptanceTests {
         await withInterfaceLanguage("en") {
             let host = field(app: Self.weChat, told: .unknown, trigger: character)
             #expect(host.session.passwordField == .unknown && !host.session.secureInputActive())
-            let wants = host.session.fieldWants(for: character == "@" ? FakeHost.at : KeyEvent(keyCode: 0, characters: character),
-                                                given: FieldContext(read: .secure))
+            let key = character == "@" ? FakeHost.at : KeyEvent(keyCode: 0, characters: character)
+            // Where the key asks for the character before the caret first, told it as the field has it (owner, 2026-12-03:
+            // the magic key opens the list only at the start, `MagicKeyAtStartAcceptanceTests`), then asked again.
+            var told = FieldContext(read: .secure)
+            var wants = host.session.fieldWants(for: key, given: told)
+            if wants.contains(.beforeCaret) {
+                told.read.insert(.beforeCaret)
+                told.beforeCaret = host.context.beforeCaret
+                wants.formUnion(host.session.fieldWants(for: key, given: told))
+            }
             #expect(wants.contains(.selection), "the key asks for the selection: \(wants)")
             trigger(host, character)
             #expect(host.composer.selection?.text == Self.selected,

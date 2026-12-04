@@ -651,10 +651,9 @@ public final class Composer {
     /// The field's selection, asked for when "@" starts a draft (nil: none, or not to be used: the setting, secure
     /// input). Set by the controller; a composer on its own has none.
     public var readSelection: () -> Selection? = { nil }
-    /// The character right before the caret where "@" is typed (nil: none, or not known). Set by the controller, from
-    /// what it typed into the field (a terminal tells nothing), or for a magic key that may be Chinese punctuation, from
-    /// the field; a composer on its own knows none. Right after a word (`continuesWord`) the "@" is just text: no command
-    /// list; right after Chinese, ! $ ^ as the magic key are pinyin's punctuation (`triggerIsChinesePunctuation`).
+    /// The character right before the caret where the magic key is typed (nil: none, or not known). Set by the controller,
+    /// from the field, else from what it typed or put in there (a terminal tells nothing); a composer on its own knows
+    /// none. Only with nothing before it on its line does the magic key open the command list (`magicKeyAtStart`).
     public var characterBeforeCaret: () -> Character? = { nil }
     /// Whether `typed`, the letters pinyin holds and the key typed after them ("proj-"), finishes the prefix of a suggestion
     /// source that may show rows here ("PROJ-"): the composition then goes in as typed and the token starts
@@ -741,8 +740,10 @@ public final class Composer {
     /// Text the user didn't type is in the draft (pasted, dictated, a draft given back): a command in it that
     /// runs code (`Command.runsCode`) stays text. Something copied from a web page may hide "@py …".
     private var draftHasOutsideText = false
-    /// Last known state of the level-one engine.
-    public internal(set) var engineState = EngineSnapshot.empty
+    /// Last known state of the level-one engine; its line with the caret at either end is the whole pinyin's
+    /// (`wholePinyinSeen`, Composer+PinyinCaret.swift).
+    public internal(set) var engineState = EngineSnapshot.empty { didSet { rememberWholePinyin() } }
+    var wholePinyinSeen: (raw: String, preedit: String)?
     public internal(set) var result = ConversionResult.empty
     /// Dictation; once it is off, whatever ended it, the next one isn't hands-free until the pair starts it
     /// (`VoiceKeys.handsFree`).
@@ -930,12 +931,13 @@ public final class Composer {
         actionKey == .space && (!engineState.isAsciiMode || draft.hasSuffix(" ") || draftEndsWithVoice)
     }
 
-    /// Inline text: the draft followed by the engine's composition and any speech being recognized.
+    /// Inline text: the draft followed by the engine's composition (its pinyin in syllables: `pinyinLine`) and any speech
+    /// being recognized.
     public var markedText: String {
         if isLevelTwo { return shownDraft }
         // What is being typed or said goes in at the cursor; what follows it (`tail`, shown the same) after.
         let shown = shownDraft, after = Self.shownLength(tail)
-        return String(shown.dropLast(after)) + (engineState.isComposing ? engineState.preedit : "") + (pendingAccent ?? "") + hangul.preedit
+        return String(shown.dropLast(after)) + (engineState.isComposing ? pinyinLine.text : "") + (pendingAccent ?? "") + hangul.preedit
             + appendix(voice.text) + String(shown.suffix(after))
     }
 
@@ -944,7 +946,7 @@ public final class Composer {
         let before = shownDraft.count - Self.shownLength(tail) + (pendingAccent?.count ?? 0) + hangul.preedit.count
         if voice != .off { return before + appendix(voice.text).count }
         guard !isLevelTwo, engineState.isComposing else { return before }
-        return before + min(max(engineState.cursor, 0), engineState.preedit.count)
+        return before + pinyinLine.caret
     }
 
     // MARK: The cursor in a command's text
@@ -1614,7 +1616,9 @@ public final class Composer {
             break
         }
         // ⌥1 … on numbered choices first, before a dead key could wait (Composer+NumberedPicks.swift).
-        let response = handleNumberedPick(event) ?? dispatchKey(event, afterVoice: afterVoice || !prefix.isEmpty && draftEndsWithVoice)
+        // What the recording put in is before the caret for the key (Composer+MagicKeyStart.swift).
+        let response = handleNumberedPick(event)
+            ?? afterPutting(prefix) { dispatchKey(event, afterVoice: afterVoice || !prefix.isEmpty && draftEndsWithVoice) }
         return Response(effects: prefix + response.effects, handled: response.handled)
     }
 
@@ -2196,11 +2200,9 @@ public final class Composer {
         if !composing {
             if !draft.isEmpty, let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
             if draft.isEmpty {
-                // "@" first: one @ (Composer+OneAt.swift), or a command written out ("@question …"). A magic key pinyin
-                // types as Chinese punctuation, right after Chinese, is that punctuation (Composer+TriggerPunctuation.swift).
-                if event.printableText == commandTrigger, !triggerIsChinesePunctuation() {
-                    // Right after a word it's text, as in "bob@example.com" or "ssh user@host": no list.
-                    if let before = characterBeforeCaret(), Self.continuesWord(before) { return .passThrough }
+                // "@" first: one @ (Composer+OneAt.swift), or a command written out ("@question …"). Only at the start:
+                // anywhere else it is the key as any other symbol is (Composer+MagicKeyStart.swift), "bob@example.com".
+                if event.printableText == commandTrigger, magicKeyAtStart() {
                     // Text selected in the field: the command works on it, written in the panel (the field keeps it selected).
                     // Where the field reads it after the key, the draft waits in the panel for it (`selectionPending`).
                     selection = readSelection().flatMap { Selection.isNone($0.text) ? nil : $0 }
@@ -2438,12 +2440,6 @@ public final class Composer {
     }
 
     // MARK: - Command palette
-
-    /// Whether an "@" right after `c` is part of a word, as in an email address or `user@host`, and not a command: an
-    /// ASCII letter or digit, ".", "_" or "-". (Not after Chinese: "谢谢@张三" is a mention.)
-    public static func continuesWord(_ c: Character) -> Bool {
-        c.isASCII && (c.isLetter || c.isNumber || c == "." || c == "_" || c == "-")
-    }
 
     /// Keys while a command name is typed after "@" inside a command's text (`palette`): letters narrow the list, Tab,
     /// Space, Return or a digit pick a command, ↑↓ move, ⌫ edits, Esc removes the "@…". Any other key, or a letter no

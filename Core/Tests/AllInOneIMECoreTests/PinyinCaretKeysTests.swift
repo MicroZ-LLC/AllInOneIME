@@ -140,9 +140,10 @@ final class HintEngine: PinyinEngine {
 }
 
 /// The caret in the pinyin (PINYIN-CARET-SPEC.md), over `CaretEngine`: in a row, with the highlight on the first
-/// candidate, ← moves the caret a syllable back and → (the caret inside the pinyin) a syllable on, as ⌥← ⌥→ do; → at the
-/// end and ← → while browsing the candidates move the highlight; ← at the start does nothing (librime's ⌥← would go round
-/// to the end). ⌘← ⌘→ go to the start and end, as Home and End. In a column ← → turn the page as before.
+/// candidate, ← moves the caret to the syllable boundary before it (librime's ← a letter at a time, as a click places it)
+/// and → (the caret inside the pinyin) a letter on, librime's → (owner, 2026-12-03, as Apple's Pinyin); → at the end and
+/// ← → while browsing the candidates move the highlight; ← at the start does nothing. ⌘← ⌘→ go to the start and end, as
+/// Home and End. In a column ← → turn the page as before. The line the panel shows: PinyinCaretDisplayAcceptanceTests.
 @Suite(MacTerms())
 struct PinyinCaretKeysTests {
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
@@ -176,8 +177,8 @@ struct PinyinCaretKeysTests {
         #expect(line(composer) == "d w z d w da|")
         press(composer, Self.left, "←")
         #expect(line(composer) == "d w z d w|da", "← a syllable back: \(line(composer))")
-        #expect(engine.keys.map(\.keycode) == [RimeKey.left] && engine.keys.map(\.mask) == [RimeKey.altMask],
-                "← is librime's ⌥← (\(engine.keys))")
+        #expect(!engine.keys.isEmpty && engine.keys.allSatisfy { $0.keycode == RimeKey.left && $0.mask == 0 },
+                "← is librime's ← to the syllable's start (\(engine.keys))")
         press(composer, Self.left, "← again")
         #expect(line(composer) == "d w z d|wda" && composer.engineState.highlighted == 0)
     }
@@ -188,8 +189,10 @@ struct PinyinCaretKeysTests {
         press(composer, Self.left, "←")
         engine.keys = []
         press(composer, Self.right, "→ inside")
-        #expect(line(composer) == "d w z d w|da", "→ a syllable on: \(line(composer))")
-        #expect(engine.keys.map(\.keycode) == [RimeKey.right] && engine.keys.map(\.mask) == [RimeKey.altMask])
+        #expect(line(composer) == "d w z d w|da", "→ a letter on: \(line(composer))")
+        #expect(engine.keys.map(\.keycode) == [RimeKey.right] && engine.keys.map(\.mask) == [0], "librime's → (\(engine.keys))")
+        press(composer, Self.right, "→ inside, into da")
+        #expect(line(composer) == "d w z d w d|a" && composer.engineState.highlighted == 0)
         press(composer, Self.right, "→ inside")
         #expect(line(composer) == "d w z d w da|" && composer.engineState.highlighted == 0)
         press(composer, Self.right, "→ at the end")
@@ -248,8 +251,8 @@ struct PinyinCaretKeysTests {
         let (composer, _) = typing()
         _ = composer.placeCaret(atIndex: 3)
         #expect(line(composer) == "d w|zdwda")
-        // The line is "d wzdwda" now: 6 is after its fifth letter.
-        _ = composer.placeCaret(atIndex: 6)
+        // The line shows every syllable apart, "d w| z d w da": 9 is after its fifth letter.
+        _ = composer.placeCaret(atIndex: 9)
         #expect(line(composer) == "d w z d w|da", "the line as it is now (\(line(composer)))")
     }
 
@@ -344,7 +347,7 @@ struct PinyinCaretKeysTests {
         host.type("dwzdwda")
         #expect(host.panel?.input?.caret == 12 && host.panel?.input?.text == "d w z d w da", "\(String(describing: host.panel?.input))")
         host.send(.placeCaret(5))
-        #expect(host.panel?.input?.caret == 5 && host.panel?.input?.text == "d w zdwda", "\(String(describing: host.panel?.input))")
+        #expect(host.panel?.input?.caret == 5 && host.panel?.input?.text == "d w z d w da", "\(String(describing: host.panel?.input))")
         #expect(host.panel?.rows.first?.text == "dwz#0-1" && host.document.isEmpty)
     }
 

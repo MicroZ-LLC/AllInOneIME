@@ -73,9 +73,9 @@ struct AIConfigMagicKeyTests {
         var config = Config.default
         config.commandTrigger = "%"
         let full = AIConfigPrompt.settings(.init(config: config), compact: false).filter { $0.hasPrefix("commandTrigger:") }
-        #expect(full == [##"commandTrigger: the magic key, one symbol: typed at the start of a sentence, it opens the command list — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+" — now "%""##])
+        #expect(full == [##"commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+" — now "%""##])
         let compact = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
-        #expect(compact == [#"commandTrigger: the magic key, one symbol: typed at the start of a sentence, it opens the command list — now "%""#])
+        #expect(compact == [#"commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list — now "%""#])
         let schema = AIConfigPrompt.schema(.init(config: config), scope: .init(parts: [.magicKey]))
         let expected = GuidedSchema.object(name: "MagicKey", properties: [
             .init(name: "key", schema: .strings(name: "MagicKeyKey", ["commandTrigger"])),

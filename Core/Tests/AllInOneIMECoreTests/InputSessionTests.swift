@@ -156,8 +156,11 @@ struct InputSessionTests {
             }
             #expect(host.document == "bob@" && !host.composer.isComposing, "no command list after a word (\(host.preedit))")
             host.document += " "
+            if !host.press(FakeHost.at) { host.document += "@" }
+            #expect(host.document == "bob@ @" && host.composer.draft.isEmpty, "after a space too: only the start opens the list")
+            host.document += "\n"
             host.press(FakeHost.at)
-            #expect(host.composer.draft == "@", "after a space it opens")
+            #expect(host.composer.draft == "@", "on a line of its own it opens")
         }
     }
 
@@ -234,10 +237,12 @@ struct InputSessionTests {
             #expect(host.preedit == "nihao" && host.panel?.input?.caret == 5 && host.document == "Hi ", "\(host.preedit)")
             host.press(KeyEvent(keyCode: VirtualKey.space, characters: " "))
             #expect(host.document == "Hi 你好" && host.preedit.isEmpty && host.panel == nil, "\(host.document) | \(host.preedit)")
-            // A command's draft: in the input line, the panel with it.
+            // A command's draft (on a line of its own: only there does the magic key open the list): in the input line, the
+            // panel with it.
+            host.document += "\n"
             host.composer.setInputMode(.english)
             host.type("@improve ok")
-            #expect(host.preedit == "improve › ok" && host.document == "Hi 你好", "\(host.preedit)")
+            #expect(host.preedit == "improve › ok" && host.document == "Hi 你好\n", "\(host.preedit)")
             // The app empties the field meanwhile: nothing of ours is there, and the draft is kept.
             host.document = ""
             host.type("!")
@@ -310,15 +315,15 @@ struct InputSessionTests {
     @Test func aClickLeavesNothing() async {
         await inEnglish {
             let host = host()
-            host.document = "Hi "
+            host.document = "Hi\n"
             host.type("nihao")
             host.send(.pointerDown)
-            #expect(host.document == "Hi " && host.preedit.isEmpty && host.panel == nil, "\(host.document)")
+            #expect(host.document == "Hi\n" && host.preedit.isEmpty && host.panel == nil, "\(host.document)")
             host.composer.setInputMode(.english)
             host.type("@improve ok")
             #expect(host.preedit == "improve › ok")
             host.send(.pointerDown)
-            #expect(host.document == "Hi " && host.preedit.isEmpty && host.panel == nil && !host.composer.isComposing, "\(host.document)")
+            #expect(host.document == "Hi\n" && host.preedit.isEmpty && host.panel == nil && !host.composer.isComposing, "\(host.document)")
             host.composer.setInputMode(.chinese)
             host.type("wo")
             #expect(host.preedit == "wo", "the next key starts afresh")
@@ -331,10 +336,13 @@ struct InputSessionTests {
             let a = KeyEvent(keyCode: 0, characters: "a")
             #expect(host.session.fieldWants(for: a, given: FieldContext()) == [.secure], "first whether anything is composed")
             #expect(host.session.fieldWants(for: a, given: FieldContext(read: .secure)) == [.secure], "then nothing else at idle")
-            #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure, .passwordField],
-                    "\"@\" may start a command: first whether it's a password field, nothing of it read until it's told none")
+            #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure, .passwordField, .beforeCaret],
+                    "\"@\" may start a command: first whether it's a password field and what is before the caret, nothing else")
             host.send(.passwordField(false, focus: host.session.fieldSession))
-            #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure, .selection, .selectedRange],
+            #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure, .beforeCaret, .selectedRange],
+                    "\"@\" may start a command: where it is")
+            let atStart = FieldContext(read: [.secure, .beforeCaret, .selectedRange], beforeCaret: .nothing)
+            #expect(host.session.fieldWants(for: FakeHost.at, given: atStart) == [.secure, .beforeCaret, .selectedRange, .selection],
                     "\"@\" may start a command on the selection")
             host.type("ni")
             #expect(host.session.fieldWants(for: a, given: FieldContext(read: .secure)) == [.secure], "composing: nothing is marked to check")

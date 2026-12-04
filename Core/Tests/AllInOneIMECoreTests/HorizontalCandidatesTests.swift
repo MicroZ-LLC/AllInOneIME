@@ -29,10 +29,11 @@ struct HorizontalCandidatesTests {
         #expect(e.keys.map(\.keycode) == [RimeKey.down, RimeKey.up, RimeKey.pageDown, RimeKey.pageUp])
         _ = c.handleKeyDown(right)
         #expect(c.engineState.highlighted == 1 && c.engineState.isComposing && c.draft.isEmpty)
-        // On the first candidate, ← is the caret's: librime's ⌥← (a syllable back), not its ↑.
+        // On the first candidate, ← is the caret's (to the syllable boundary before it, placed: FakeEngine has no caret to
+        // place, so nothing moves), not its ↑.
         let (first, engine) = pinyin(horizontal: true)
         #expect(first.handleKeyDown(left).handled)
-        #expect(engine.keys.map(\.keycode) == [RimeKey.left] && engine.keys.map(\.mask) == [RimeKey.altMask])
+        #expect(!engine.keys.contains { $0.keycode == RimeKey.up } && first.engineState.highlighted == 0, "\(engine.keys)")
     }
 
     @Test func arrowsInAColumn() {

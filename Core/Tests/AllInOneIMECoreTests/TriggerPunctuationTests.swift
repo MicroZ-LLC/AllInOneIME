@@ -3,58 +3,46 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A magic key pinyin types as Chinese punctuation (! $ ^) right after Chinese is that punctuation (owner, 2026-12-02):
-/// what counts as Chinese before the caret, and where the rule doesn't apply (English input). The behaviour itself is
-/// TriggerPunctuationAcceptanceTests'.
+/// The magic key opens the command list only at the start (owner, 2026-12-03): what counts as the start, and the key
+/// elsewhere as any other symbol, ! $ ^ (pinyin's punctuation) as well as the others. The behaviour in a field is
+/// MagicKeyAtStartAcceptanceTests' and TriggerPunctuationAcceptanceTests'.
 struct TriggerPunctuationTests {
-    /// Chinese text ends with a CJK character, kana, CJK or full-width punctuation, or the Chinese punctuation pinyin types
-    /// outside those blocks; nothing else does.
-    @Test func whatEndsChineseText() {
-        for c: Character in ["好", "あ", "カ", "，", "。", "、", "！", "（", "》", "】", "“", "”", "‘", "’", "…", "—", "·", "¥", "￥"] {
-            #expect(Composer.endsChinese(c), "\(c)")
+    /// The start: nothing before the caret, nothing known of it, or a line break; anything else is not (a space, the
+    /// ideographic one too, a word, Chinese, punctuation).
+    @Test func whatIsTheStart() {
+        #expect(Composer.opensList(after: nil))
+        for c: Character in ["\n", "\r", "\r\n", "\u{2028}", "\u{2029}"] {
+            #expect(Composer.opensList(after: c), "\(String(reflecting: c))")
         }
-        for c: Character in ["a", "Z", "3", ".", "_", "-", " ", "\u{3000}", "\n", "\t", "!", "@", "é", "한", "😀"] {
-            #expect(!Composer.endsChinese(c), "\(c)")
+        for c: Character in ["a", "Z", "3", ".", "_", "-", " ", "\u{3000}", "\t", "!", "@", "好", "，", "…", "¥", "😀"] {
+            #expect(!Composer.opensList(after: c), "\(String(reflecting: c))")
         }
     }
 
-    /// After the ideographic space (U+3000, in the CJK block) the magic key opens the list, as after any space:
-    /// "你好　!" is a command, "你好!" punctuation.
-    @Test(arguments: ["!", "$", "^"])
-    func afterAnIdeographicSpaceTheMagicKeyOpensTheList(_ trigger: String) {
+    /// After the ideographic space (U+3000) the magic key is the key it is, as after any space: "你好　!" is no command.
+    @Test(arguments: ["!", "$", "^", "@"])
+    func afterAnIdeographicSpaceTheMagicKeyIsItsKey(_ trigger: String) {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
         composer.commands = Command.builtins
         composer.commandTrigger = trigger
         composer.setInputMode(.chinese)
         composer.characterBeforeCaret = { "\u{3000}" }
-        #expect(!composer.triggerIsChinesePunctuation() && !composer.triggerOpensNoList(after: "\u{3000}", trigger: trigger))
-        #expect(composer.triggerOpensNoList(after: "好", trigger: trigger))
-        #expect(composer.handleKeyDown(k(trigger)).handled && composer.draft == trigger && !composer.paletteMatches.isEmpty,
-                "\(trigger) after U+3000")
+        #expect(!composer.magicKeyAtStart())
+        #expect(!composer.handleKeyDown(k(trigger)).handled && composer.draft.isEmpty, "\(trigger) after U+3000")
     }
 
-    /// In English input the magic key opens the list after Chinese as before: rime-ice's punctuation isn't typed there.
-    @Test(arguments: ["!", "$", "^"])
-    func inEnglishInputTheMagicKeyStillOpensTheListAfterChinese(_ trigger: String) {
-        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
-        composer.commands = Command.builtins
-        composer.commandTrigger = trigger
-        composer.characterBeforeCaret = { "好" }
-        composer.setInputMode(.english)
-        #expect(!composer.triggerMayBePunctuation(trigger))
-        #expect(composer.handleKeyDown(k(trigger)).handled && composer.draft == trigger && !composer.paletteMatches.isEmpty,
-                "\(trigger) after 好 in English input")
-    }
-
-    /// Only ! $ ^, and only as the one-symbol magic key, may be punctuation; @ and the others never are.
-    @Test func onlyPunctuationTriggersMayBePunctuation() {
-        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
-        composer.setInputMode(.chinese)
-        for trigger in Config.commandTriggers + ["|"] {
-            #expect(composer.triggerMayBePunctuation(trigger) == ["!", "$", "^"].contains(trigger), "\(trigger)")
+    /// In English input too: after 好 the magic key is text; after a line break, or nothing known, the list opens.
+    @Test(arguments: ["!", "$", "^", "@", "~"])
+    func inEnglishInputTheSameRule(_ trigger: String) {
+        for (before, opens) in [("好" as Character?, false), ("a", false), ("\n", true), (nil, true)] {
+            let composer = Composer(engine: FakeEngine(), actionKey: .enter)
+            composer.commands = Command.builtins
+            composer.commandTrigger = trigger
+            composer.characterBeforeCaret = { before }
+            composer.setInputMode(.english)
+            let response = composer.handleKeyDown(k(trigger))
+            #expect(response.handled == opens && (composer.draft == trigger) == opens && composer.paletteMatches.isEmpty != opens,
+                    "\(trigger) after \(String(reflecting: before)) in English input: \(composer.draft)")
         }
-        #expect(!composer.triggerMayBePunctuation("!!") && !composer.triggerMayBePunctuation(""))
-        #expect(composer.triggerOpensNoList(after: "好", trigger: "!") && !composer.triggerOpensNoList(after: "好", trigger: "@"))
-        #expect(composer.triggerOpensNoList(after: "a", trigger: "@") && !composer.triggerOpensNoList(after: " ", trigger: "!"))
     }
 }

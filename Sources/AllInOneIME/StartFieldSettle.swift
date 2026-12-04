@@ -6,7 +6,7 @@ import AppKit
 /// from the input method (this process's own, through the field's input context) some time after the key is posted,
 /// never during the click. So the field is emptied after it is in and before the example's first key goes out: emptied
 /// sooner, the old "@…" lands in front of the example; later, the magic key arrives after the old text (and right after
-/// a letter it is only text, no list: `Composer.continuesWord`). A fixed delay is too short on a busy Mac and slow on an
+/// text it is only text, no list: `Composer.magicKeyAtStart`). A fixed delay is too short on a busy Mac and slow on an
 /// idle one, so it is looked at, on the main queue every `interval` (nothing waits on the main thread).
 ///
 /// Nothing of a draft is ever in the field (the input method marks none: it shows in the panel), so what the field

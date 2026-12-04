@@ -213,7 +213,9 @@ struct OneAtTests {
             host.press(FakeHost.enter)
             #expect(host.settle(timeout: 15) { host.document == "j" }, "⏎ waited for the run for \"j\": \(host.document)")
             #expect(Date().timeIntervalSince(pressed) < 4.5, "⏎ started the run in its pause")
-            // Another draft of the same field: what the one before printed went with it.
+            // Another draft of the same field (on a line of its own: only there does the magic key open the list): what the
+            // one before printed went with it.
+            host.document += "\n"
             host.type("@people")
             host.press(FakeHost.tab)
             #expect(host.settle(timeout: 15) { host.composer.currentList != nil })
@@ -327,6 +329,8 @@ struct OneAtTests {
         var told = host.context
         told.selection = nil
         told.selectionFollows = true
+        // Nothing told of what is before the caret, nothing typed here: the magic key opens the list, as at the start.
+        told.beforeCaret = .unknown
         host.press(FakeHost.at, with: told)
         #expect(host.composer.selectionPending)
         host.type(text)
@@ -518,6 +522,7 @@ struct OneAtTests {
 
             let told = field(ScriptFolder())
             told.document = "hello there"
+            told.caretOffset = 0
             told.press(FakeHost.at)
             #expect(!told.composer.selectionPending)
             told.press(FakeHost.enter)
@@ -535,6 +540,7 @@ struct OneAtTests {
             #expect(!host.composer.isComposing && !host.composer.selectionPending, "⌫ took the \"@\" back")
             var told = host.context
             told.selectionFollows = true
+            told.beforeCaret = .unknown  // as `reading`'s: nothing known before the caret, the list opens
             host.press(FakeHost.at, with: told)
             #expect(host.composer.selectionPending && host.selectionReads.count == 2)
             host.send(.selection(Composer.Selection(text: "hello there"), id: first ?? -1))
@@ -545,12 +551,12 @@ struct OneAtTests {
             parked.press(shiftEnterKey)
             var again = parked.context
             again.selectionFollows = true
-            parked.press(FakeHost.at, with: again)
-            #expect(parked.document == "hello there@" && parked.composer.selectionPending, "\(parked.document)")
+            // The next "@" settles the read: the parked ⇧⏎ puts the first in as typed, and the second follows it, text (only
+            // the start opens the list, owner 2026-12-03); the old answer, late, is taken by nothing.
+            if !parked.press(FakeHost.at, with: again) { parked.document += "@" }
+            #expect(parked.document == "hello there@@" && !parked.composer.selectionPending, "\(parked.document)")
             parked.send(.selection(Composer.Selection(text: "hello there"), id: old ?? -1))
-            #expect(parked.composer.selection == nil && parked.composer.selectionPending)
-            parked.send(.selection(Composer.Selection(text: "hello there"), id: parked.selectionReads.last ?? -1))
-            #expect(parked.composer.selection?.text == "hello there" && !parked.composer.selectionPending)
+            #expect(parked.composer.selection == nil && !parked.composer.isComposing && parked.document == "hello there@@")
         }
     }
 

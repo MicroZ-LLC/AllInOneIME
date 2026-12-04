@@ -511,6 +511,7 @@ struct QuestionSessionBackendsTests {
             // A question typed: Ask AI highlighted, the session chosen started, once (its sign-in not looked at: since 0.7.4
             // the CLI chosen is tried as it is).
             host.press(FakeHost.escape)
+            host.document += "\n"  // a line of its own: only there does the magic key open the list
             host.press(FakeHost.at)
             host.type("what is rust?")
             #expect(host.composer.oneAtRows.first == .write(.question), "\(host.composer.oneAtRows.map(\.id))")

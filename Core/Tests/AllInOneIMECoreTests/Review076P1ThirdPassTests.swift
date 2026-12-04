@@ -244,6 +244,7 @@ struct Review076FieldLeftTests {
             let model = ThirdPassModel()
             let host = ThirdPass.host(model: model)
             host.selection = nil
+            host.document += "\n"  // the draft on a line of its own: only there does the magic key open the list
             try ThirdPass.toldNone(host)
             host.type("@reply")
             host.press(FakeHost.tab)
@@ -269,6 +270,7 @@ struct Review076OptionTapReadTests {
     private func replyDrafted(_ model: ThirdPassModel) throws -> FakeHost {
         let host = ThirdPass.host(model: model, actionKey: .optionTap)
         host.selection = nil
+        host.document += "\n"  // the draft on a line of its own: only there does the magic key open the list
         try ThirdPass.toldNone(host)
         host.type("@reply")
         host.press(FakeHost.tab)

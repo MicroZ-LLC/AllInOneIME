@@ -296,7 +296,8 @@ final class GoldenWriter {
         var fields: [String: JSONValue] = ["type": "keyDown", "sid": .number(Double(sid)), "t": .number(Double(t)),
                                            "key": .object(key)]
         if let ctx = documents[sid]?.context { fields["ctx"] = Self.json(ctx) }
-        let typed = text.flatMap { $0.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F } ? $0 : nil }
+        // Return the engine lets through: Notepad breaks the line.
+        let typed = text == "\r" ? "\r\n" : text.flatMap { $0.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F } ? $0 : nil }
         send(fields, applyTo: sid, typed: typed, timedOut: timedOut)
     }
 

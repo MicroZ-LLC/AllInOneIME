@@ -119,7 +119,7 @@ extension SettingsSpot {
         case .appInserts:
             return tr("这里的 App 用它自己的选择；选「关闭」，那个 App 里就不显示建议。", "An app here inserts its own choice; with Off it shows no suggestions.")
         case .clipboardHistory: return UIText.clipboardHistoryHelp()
-        case .magicKey: return tr("句首打它，打开命令。", "Typed at the start of a sentence, it opens the commands.")
+        case .magicKey: return tr("行首打它，打开命令。", "Typed at the start of a line, it opens the commands.")
         case .menuBarIcon: return tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away")
         case .iCloudSync: return Self.iCloudNote
         case .previousAppSettings: return Self.previousNote

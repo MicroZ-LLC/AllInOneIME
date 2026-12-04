@@ -226,7 +226,7 @@ struct SettingsSchema {
             store.config.actionKey = key
         }
         add(text("commandTrigger", tr("魔法键", "Magic key"),
-                 tr("输入一个符号，例如 @ 或 ~。打在句首打开命令列表。", "Type one symbol, such as @ or ~, to open commands at the start of a sentence."),
+                 tr("输入一个符号，例如 @ 或 ~。打在行首打开命令列表。", "Type one symbol, such as @ or ~, to open commands at the start of a line."),
                  value: config.commandTrigger, placeholder: "@"), to: &fields) { value in
             guard let trigger = value.string else {
                 throw SettingsProblem(.badValue, field: "commandTrigger", message: SettingsService.badValue)

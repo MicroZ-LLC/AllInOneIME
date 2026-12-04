@@ -37,6 +37,12 @@ import AllInOneIMETestSupport
 // no text" tells where the caret is (`FieldContext.selectedRange`) and that the character before it is unknown, so the
 // new rule applies there as in a terminal. A WeChat-like field (`tellsNoText`) can't tell the character either, so the
 // rule is the same there (one behaviour everywhere).
+//
+// The owner's decision of 2026-12-03 (the magic key only at the start, MagicKeyAtStartAcceptanceTests) changed cases 8, 9
+// and 10: the list opens only where nothing is before the caret on its line, or nothing is known of it. After any text
+// the input method put in (Latin as typed too: nihao！) or a space typed (你好 ！), and after Chinese for the default @
+// (你好@), the magic key gives its own character, as where it isn't the magic key; after a digit typed, ! is ！ (你好3！).
+// Where nothing is known (6, 7) the list opens as before.
 @Suite(.serialized)
 struct TriggerPunctuationAfterOwnCommitAcceptanceTests {
     typealias Base = TriggerPunctuationAcceptanceTests
@@ -321,15 +327,16 @@ struct TriggerPunctuationAfterOwnCommitAcceptanceTests {
     }
 
     /// 你好 put in, then a digit typed straight in (你好3), then the magic key: what was typed last counts, after it the
-    /// magic key is text (你好3!), as after any digit.
+    /// magic key gives its own character, as after any digit: pinyin's punctuation (你好3！; owner, 2026-12-03).
     @Test(arguments: Field.silent, punctuationTriggers)
-    func whatWasTypedAfterTheChineseCounts(field: Field, trigger: String) {
+    func whatWasTypedAfterTheChineseCounts(field: Field, trigger: String) throws {
         let rig = Rig(field, trigger: trigger)
         rig.pinyin("nihao")
         rig.type("3")
         #expect(rig.document == "你好3", "\(field): \(rig.state)")
         rig.magicKey()
-        #expect(rig.document == "你好3" + trigger && rig.idle, "\(field) 你好3\(trigger): \(rig.state)")
+        let mark = try Self.mark(trigger)
+        #expect(rig.document == "你好3" + mark && rig.idle, "\(field) 你好3\(trigger): \(rig.state)")
     }
 
     // MARK: 7. A session's start, nothing typed: the list
@@ -344,53 +351,55 @@ struct TriggerPunctuationAfterOwnCommitAcceptanceTests {
         }
     }
 
-    // MARK: 8. After Latin text the input method put in, or a space: the list
+    // MARK: 8. After Latin text the input method put in, or a space: the key's own character
 
-    /// nihao, Return (the pinyin put in as typed), then the magic key: the list opens, as before.
+    /// nihao, Return (the pinyin put in as typed), then the magic key: text the input method put in is before the caret,
+    /// so the key gives its own character (nihao！), no list (owner, 2026-12-03; it opened the list before).
     @Test(arguments: Field.silent, punctuationTriggers)
-    func afterLatinTextTheInputMethodPutInTheListOpens(field: Field, trigger: String) throws {
+    func afterLatinTextTheInputMethodPutInTheMagicKeyIsThePunctuation(field: Field, trigger: String) throws {
         let rig = Rig(field, trigger: trigger)
         rig.pinyin("nihao", pick: FakeHost.enter)
         #expect(rig.document == "nihao", "\(field): \(rig.state)")
         rig.magicKey()
         let mark = try Self.mark(trigger)
-        #expect(rig.listOpen && rig.document == "nihao" && !rig.document.hasSuffix(mark),
-                "\(field) nihao\(trigger): \(rig.state)")
+        #expect(rig.document == "nihao" + mark && rig.idle, "\(field) nihao\(trigger): \(rig.state)")
     }
 
-    /// 你好, then a space (你好 ), then the magic key: the list opens, as before.
+    /// 你好, then a space (你好 ), then the magic key: a space is not the start, the key gives its own character (你好 ！),
+    /// no list (owner, 2026-12-03; it opened the list before).
     @Test(arguments: Field.silent, punctuationTriggers)
-    func afterASpaceTheListOpens(field: Field, trigger: String) {
+    func afterASpaceTheMagicKeyIsThePunctuation(field: Field, trigger: String) throws {
         let rig = Rig(field, trigger: trigger)
         rig.pinyin("nihao")
         rig.type(" ")
         #expect(rig.document == "你好 ", "\(field): \(rig.state)")
         rig.magicKey()
-        #expect(rig.listOpen && rig.document == "你好 ", "\(field) 你好 \(trigger): \(rig.state)")
+        let mark = try Self.mark(trigger)
+        #expect(rig.document == "你好 " + mark && rig.idle, "\(field) 你好 \(trigger): \(rig.state)")
     }
 
-    // MARK: 9. The default @: as today
+    // MARK: 9. The default @: text after what the input method put in
 
-    /// 你好 (or 好，, or nihao as typed) put in by the input method, then @: the list opens, as today ("谢谢@张三" is a
-    /// mention); ! there, not the magic key, is ！ as pinyin types it.
+    /// 你好 (or 好，, or nihao as typed) put in by the input method, then @: text (你好@; owner, 2026-12-03: only the start
+    /// opens the list, "谢谢@张三" goes in as typed); ! there, not the magic key, is ！ as pinyin types it.
     @Test(arguments: Field.silent)
-    func theDefaultAtAfterWhatTheInputMethodPutInOpensTheList(field: Field) {
+    func theDefaultAtAfterWhatTheInputMethodPutInIsText(field: Field) {
         let chinese = Rig(field, trigger: "@")
         chinese.pinyin("nihao")
         chinese.magicKey()
-        #expect(chinese.listOpen && chinese.document == "你好", "\(field) 你好@: \(chinese.state)")
+        #expect(chinese.idle && chinese.document == "你好@", "\(field) 你好@: \(chinese.state)")
 
         let punctuated = Rig(field, trigger: "@")
         punctuated.pinyin("hao")
         punctuated.type(",")
         punctuated.magicKey()
-        #expect(punctuated.listOpen && punctuated.document == "好，", "\(field) 好，@: \(punctuated.state)")
+        #expect(punctuated.idle && punctuated.document == "好，@", "\(field) 好，@: \(punctuated.state)")
 
         let latin = Rig(field, trigger: "@")
         latin.pinyin("nihao", pick: FakeHost.enter)
         #expect(latin.document == "nihao", "\(field): \(latin.state)")
         latin.magicKey()
-        #expect(latin.listOpen && latin.document == "nihao", "\(field) nihao@: \(latin.state)")
+        #expect(latin.idle && latin.document == "nihao@", "\(field) nihao@: \(latin.state)")
 
         let bang = Rig(field, trigger: "@")
         bang.pinyin("nihao")
@@ -400,8 +409,8 @@ struct TriggerPunctuationAfterOwnCommitAcceptanceTests {
 
     // MARK: 10. A field that tells the character before the caret: as #244 has it
 
-    /// TextEdit-like: 你好 put in, then the magic key: the punctuation; an empty field, or a space before the caret: the
-    /// list.
+    /// TextEdit-like: 你好 put in, then the magic key: the punctuation; an empty field: the list; a space before the caret:
+    /// the punctuation too (owner, 2026-12-03: a space is not the start).
     @Test(arguments: Field.telling, punctuationTriggers)
     func whereTheFieldTellsTheCharacter244IsAsItWas(field: Field, trigger: String) throws {
         let mark = try Self.mark(trigger)
@@ -414,22 +423,33 @@ struct TriggerPunctuationAfterOwnCommitAcceptanceTests {
         there.magicKey()
         #expect(there.document == "你好" + mark && there.idle, "\(field) 你好\(trigger) (already there): \(there.state)")
 
-        for document in ["", "你好 "] {
-            let rig = Rig(field, trigger: trigger, document: document)
-            rig.magicKey()
-            #expect(rig.listOpen && rig.document == document, "\(field) \(String(reflecting: document)) \(trigger): \(rig.state)")
-        }
+        let empty = Rig(field, trigger: trigger)
+        empty.magicKey()
+        #expect(empty.listOpen && empty.document.isEmpty, "\(field) \(trigger) in an empty field: \(empty.state)")
+
+        let spaced = Rig(field, trigger: trigger, document: "你好 ")
+        spaced.magicKey()
+        #expect(spaced.document == "你好 " + mark && spaced.idle, "\(field) 你好 \(trigger): \(spaced.state)")
     }
 
     /// Where the field tells the character before the caret, it decides over what the input method put in: 你好 put in,
-    /// then the app's own space after it, or the caret at the field's start (neither seen by the input method): the list.
+    /// then the caret at the field's start (not seen by the input method): the list; then the app's own newline after it:
+    /// the list (owner, 2026-12-03: the start of a line); then the app's own space after it: the punctuation (a space is
+    /// not the start).
     @Test(arguments: Field.telling, punctuationTriggers)
-    func whatTheFieldTellsDecidesOverWhatTheInputMethodPutIn(field: Field, trigger: String) {
+    func whatTheFieldTellsDecidesOverWhatTheInputMethodPutIn(field: Field, trigger: String) throws {
+        let mark = try Self.mark(trigger)
         let spaced = Rig(field, trigger: trigger)
         spaced.pinyin("nihao")
         spaced.host.document = "你好 "
         spaced.magicKey()
-        #expect(spaced.listOpen && spaced.document == "你好 ", "\(field) 你好 (the app's space) \(trigger): \(spaced.state)")
+        #expect(spaced.document == "你好 " + mark && spaced.idle, "\(field) 你好 (the app's space) \(trigger): \(spaced.state)")
+
+        let newline = Rig(field, trigger: trigger)
+        newline.pinyin("nihao")
+        newline.host.document = "你好\n"
+        newline.magicKey()
+        #expect(newline.listOpen && newline.document == "你好\n", "\(field) 你好⏎ (the app's newline) \(trigger): \(newline.state)")
 
         let atStart = Rig(field, trigger: trigger)
         atStart.pinyin("nihao")

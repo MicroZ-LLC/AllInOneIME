@@ -17,17 +17,18 @@ struct HostFieldSwitchTests {
     }
 
     /// `@q` + the focus lost without a click + another field of the same app: nothing of `"@q"` shows or goes in
-    /// there, it types as any field, and the first field doesn't get `"@q"` back later.
+    /// there, it types as any field, and the first field doesn't get `"@q"` back later. The "@" on a line of its own: only
+    /// at the start does the magic key open the list (owner, 2026-12-03).
     @Test(arguments: HostProfile.allCases)
     func atListDroppedWhenAnotherFieldOfTheSameAppTakesTheFocus(_ profile: HostProfile) throws {
         let (run, failures) = try Self.run("""
             LANG english
-            TEXT "你好|"
+            TEXT "你好\\n|"
             TYPE "@q"
             EXPECT preedit "q"
             EXPECT panel shown
             FOCUS away
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT panel hidden
             EXPECT nolost
             FOCUS otherfield
@@ -43,14 +44,14 @@ struct HostFieldSwitchTests {
             EXPECT nolost
             FOCUS away
             FOCUS back
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel hidden
             EXPECT preedit none
             EXPECT nolost
             """, on: profile)
         #expect(failures.isEmpty, "[\(profile.rawValue)] \(failures)")
-        #expect(run.host.document == "你好" && !run.host.session.keepsDraft, "[\(profile.rawValue)] \(run.host.document)")
+        #expect(run.host.document == "你好\n" && !run.host.session.keepsDraft, "[\(profile.rawValue)] \(run.host.document)")
     }
 
     /// The same with pinyin, the focus going straight to the other field (no `FOCUS away` first): it composes its own.
