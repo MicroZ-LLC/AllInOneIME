@@ -171,7 +171,8 @@ struct DashboardSources {
 final class FloatingPanel: ObservableObject {
     static let shared = FloatingPanel(sources: .live)
 
-    static let width: CGFloat = 300
+    /// The list's width; the widgets' when `--showcase` draws them (`PanelWidgets.style`, a design only).
+    static var width: CGFloat { PanelWidgets.style?.width ?? 300 }
     static let headerHeight: CGFloat = 42
     static let maxHeight: CGFloat = 420
     static let notesShown = 5
@@ -400,9 +401,9 @@ final class FloatingPanel: ObservableObject {
         return window
     }
 
-    /// The window's height now: the header, and the lists up to `maxHeight`.
+    /// The window's height now: the header, and the lists up to `maxHeight` (the widgets: all of them, measured).
     var height: CGFloat {
-        min(Self.headerHeight + 1 + listHeight, Self.maxHeight)
+        PanelWidgets.style.map { min(listHeight, $0.maxHeight) } ?? min(Self.headerHeight + 1 + listHeight, Self.maxHeight)
     }
 
     /// To the height the lists need, its top edge in place (moved up if it would leave the screen).
@@ -1045,6 +1046,10 @@ struct FloatingPanelView: View {
     static var glass = true
 
     var body: some View {
+        if let style = PanelWidgets.style { PanelWidgetsView(panel: panel, style: style) } else { list }
+    }
+
+    @ViewBuilder private var list: some View {
         let _ = panel.language  // drawn again in the other language
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         let dark = scheme == .dark
@@ -1129,7 +1134,7 @@ struct FloatingPanelView: View {
             if let message = panel.message {
                 Text(message).font(.system(size: 11)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
-            if let update = updates.available { updateNotice(update) }
+            if let update = updates.available { PanelUpdateNotice(update: update, panel: panel) }
             autocompleteSwitch
             ExtensionSourceNotice(sources: extensionSources) { panel.click { SettingsWindow.shared.show(page: .commands) } }
             section(tr("笔记", "Notes", key: "panel.notes"), CommandIcons.icon(for: .note)) { notes }
@@ -1372,38 +1377,9 @@ struct FloatingPanelView: View {
 
     // MARK: Parts
 
-    /// A row two fingers swipe to the left, to its 「移除」 button (or, far enough, away at once); the
-    /// right-click menu and VoiceOver remove it too.
+    /// A row two fingers swipe to the left, to its 「移除」 button (`View.swipeable`).
     private func swipeable<Content: View>(_ row: PanelRow, @ViewBuilder _ content: () -> Content) -> some View {
-        let offset = panel.swipedRow == row ? panel.swipeOffset : 0
-        let label = tr("移除", "Remove")
-        let gap = max(0, -offset - 6)
-        return content()
-            .offset(x: offset)
-            .background(alignment: .trailing) {
-                if gap > 0 {
-                    Button { panel.dismiss(row) } label: {
-                        Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                            .lineLimit(1).fixedSize()
-                            .opacity(min(1, gap / 44))
-                            .frame(width: gap)
-                            .frame(maxHeight: .infinity)
-                            .background(Color.red.opacity(scheme == .dark ? 0.75 : 0.85))
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, -5)
-                    .accessibilityHidden(true)
-                }
-            }
-            // Slid away into the card's margin, not over the next card; the hover highlight still shows.
-            .padding(.horizontal, 5).padding(.vertical, 2)
-            .clipShape(Rectangle())
-            .padding(.horizontal, -5).padding(.vertical, -2)
-            .onHover { panel.hover(row, $0) }
-            .contextMenu { Button(label) { panel.dismiss(row) } }
-            .accessibilityAction(named: label) { panel.dismiss(row) }
+        content().swipeable(row, in: panel, scheme: scheme)
     }
 
     private func section<Content: View>(_ title: String, _ icon: CandidateView.Icon,
@@ -1455,88 +1431,7 @@ struct FloatingPanelView: View {
         .accessibilityHint(WeekStatsText.pageTitle(language: UIText.language))
     }
 
-    /// "AllInOneIME 0.7.0 is available": a click opens Settings → About, where Update is.
-    private func updateNotice(_ update: UpdateManifest) -> some View {
-        Button { panel.click { SettingsWindow.shared.show(page: .about) } } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
-                Text(UpdateText.available(update.version)).font(.system(size: 12)).lineLimit(1)
-                Spacer(minLength: 4)
-                Text(tr("更新…", "Update…")).font(.system(size: 12)).foregroundStyle(Color.accentColor)
-            }
-            .rowHover()
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(tr("打开设置里的「关于」", "Opens Settings → About"))
-    }
-
     private func line(_ text: String) -> some View {
         Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// The panel's glass, the system's own like the candidate panel's: Liquid Glass on macOS 26 (Clear or
-/// Tinted, as set in Appearance), a frosted material before; both solid with Reduce Transparency.
-private struct GlassView: NSViewRepresentable {
-    var cornerRadius: CGFloat
-
-    static var isLiquid: Bool {
-        if #available(macOS 26.0, *) { return true }
-        return false
-    }
-
-    func makeNSView(context: Context) -> NSView {
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView()
-            glass.cornerRadius = cornerRadius
-            return glass
-        }
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
-        view.state = .active  // the window is never key: keep it frosted, not flat gray
-        return view
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
-}
-
-/// A soft highlight under the pointer.
-private struct HoverHighlight<S: Shape>: ViewModifier {
-    let shape: S
-    @State private var hovering = false
-
-    func body(content: Content) -> some View {
-        content
-            .background(shape.fill(Color.primary.opacity(hovering ? 0.08 : 0)))
-            .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
-    }
-}
-
-private extension View {
-    func hoverHighlight<S: Shape>(_ shape: S) -> some View { modifier(HoverHighlight(shape: shape)) }
-
-    /// A list row: the whole row is clickable and lights up under the pointer, its text where it was.
-    func rowHover() -> some View {
-        padding(.horizontal, 5).padding(.vertical, 2)
-            .contentShape(Rectangle())
-            .hoverHighlight(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .padding(.horizontal, -5).padding(.vertical, -2)
-    }
-}
-
-/// A symbol drawn white on a colored rounded square, like the command list's icons.
-private struct IconView: View {
-    let icon: CandidateView.Icon
-    var size: CGFloat = 18
-
-    var body: some View {
-        Image(systemName: icon.symbol)
-            .font(.system(size: size * 0.55, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous).fill(Color(nsColor: icon.color)))
-            .accessibilityHidden(true)
     }
 }

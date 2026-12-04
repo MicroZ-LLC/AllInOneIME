@@ -15,6 +15,15 @@ import SwiftUI
 enum PanelShowcase {
     static let backdrop = CGRect(x: 120, y: 160, width: 760, height: 450)
 
+    /// `options`, the command's words: `style=A|B` among them draws the panel as widgets instead, a design only
+    /// (`PanelWidgetsShowcase`).
+    static func run(output: URL, dark: Bool, chinese: Bool, options: [String]) -> Never {
+        if let style = PanelWidgetsShowcase.style(in: options) {
+            PanelWidgetsShowcase.run(output: output, dark: dark, chinese: chinese, style: style, options: options)
+        }
+        run(output: output, dark: dark, chinese: chinese)
+    }
+
     static func run(output: URL, dark: Bool, chinese: Bool) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
