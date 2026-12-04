@@ -209,6 +209,9 @@ public struct Config: Codable, Equatable, Sendable {
     /// from before the setting); off, the panel leaves them out (`PanelModel.withoutKeyHints`), a smaller panel for one who
     /// knows them.
     public var keyHints: Bool = true
+    /// Whether the Mac's Text Replacements (`SessionServices.textReplacements`) are offered among the candidates (#249):
+    /// on by default.
+    public var textReplacements: Bool = true
     /// The key that switches the input language (`SwitchKey`): a tap of Shift (the default, also for a file from before
     /// the setting), or a press of Caps Lock, whose lock is turned off again at once (Settings → Input). Written into the
     /// file only when it isn't Shift.
@@ -419,9 +422,6 @@ public struct Config: Codable, Equatable, Sendable {
         case extensionSources
         case provider, anthropic, gemini, openai
     }
-
-    /// The names of every key a config file may hold, those it only reads (`typeOutSpeed`) too.
-    public static var allKeys: [String] { CodingKeys.allCases.map(\.rawValue) }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
