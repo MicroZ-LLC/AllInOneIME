@@ -188,16 +188,17 @@ read, as you type on), and Ask AI goes first once it's read. Only a short reques
 counts: "this" as its last word, before page, message, email, file or text, or in "what does this mean"; 上面, 这个怎么回,
 把这个…, これを要約して, 이거 요약해줘; "that" (and eso, isso, cela, das, それ, 그거) only before such a word or in "what does
 that mean", never as the last word. `@please improve this sentence`, `@improve I know that`, `@ 这个方案我觉得可以`, and
-anything with a colon, a quote, a link, or more than six words (fifteen Chinese characters) is the text to work on, as
-before. A word at the end that you're still typing counts once a punctuation mark follows it or you pause for half a
-second, so the panel names the window before you send. Nothing of the window is sent before that: when the action key is
-what makes the request point, it reads the window and shows it, sends nothing, and says so; ⏎ again sends it. With
-nothing but the pointer (`@translate 这个`) the window's text is what's worked on; `@translate` and `@improve` take what
-else you type as their instruction; other commands take the window as what your request is about. Change the text so
-that it no longer points and the window is set aside, not sent; ⌫ with nothing typed after the command takes it off for
-that draft. Nothing readable (WeChat 4 shows Accessibility nothing): a hint to paste a screenshot with ⌃V. Never during
-secure input, in an app with No AI, in a password field, a terminal or a password manager; Settings → More Settings →
-Privacy → "@ reads the window in front and the Chrome page" turns it off. See [Privacy](#privacy).
+anything with a colon, a quote, a link, or more than six words (fifteen Chinese characters), twelve (thirty) where the
+request names what it points at ("this page", 上面: `@question what does this page say about revenue` points), is the text
+to work on, as before. A word at the end that you're still typing counts once a punctuation mark follows it or you pause
+for half a second, so the panel names the window before you send. Nothing of the window is sent before that: when the
+action key is what makes the request point, it reads the window and shows it, sends nothing, and says so; ⏎ again sends
+it. With nothing but the pointer (`@translate 这个`) the window's text is what's worked on; `@translate` and `@improve`
+take what else you type as their instruction; other commands take the window as what your request is about. Change the
+text so that it no longer points and the window is set aside, not sent; ⌫ with nothing typed after the command takes it
+off for that draft. Nothing readable (WeChat 4 shows Accessibility nothing): a hint to paste a screenshot with ⌃V. Never
+during secure input, in an app with No AI, in a password field, a terminal or a password manager; Settings → More
+Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off. See [Privacy](#privacy).
 
 `@question`, `@improve`, `@translate` and `@reply` send to the AI you chose in Settings → AI only when you press the action key (a screenshot is read on
 this Mac and its text is sent; a question about one sends the image too, made smaller, to an AI that can see images); `@open` searches only on this

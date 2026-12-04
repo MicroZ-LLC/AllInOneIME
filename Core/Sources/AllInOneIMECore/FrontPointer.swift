@@ -8,7 +8,9 @@ import Foundation
 /// Text typed after @ is usually the text to work on ("@please improve this sentence", "@ 这个方案我觉得可以"), so a
 /// pointer word alone isn't enough; false wins, in this order:
 /// - R1 content: a colon, a line break, a quote mark, a link or an email address: the text is there to be worked on.
-/// - R2 length: more than 6 words, or more than 15 Chinese or Japanese characters: a text, not a request about one.
+/// - R2 length: a text, not a request about one: more than 6 words, or more than 15 Chinese or Japanese characters, where
+///   the pointer is a bare demonstrative (the last word, a closed frame); more than 12 words, or 30 characters, where it
+///   is a demonstrative before a front noun ("this page", "这封邮件") or a place ("above", "上面").
 /// - R3 position: a word that points must stand where it points. A place ("above", "上面", "上記", "위의", "oben") anywhere;
 ///   a demonstrative ("this", "这个", "これ", "이거", "dies", "esto", "ça", "isto") only as the last word, before a front
 ///   noun ("this page", "这条消息", "この内容"), in a closed frame ("what does this mean", "这个怎么回", "把这个…", "これを要約

@@ -3,8 +3,8 @@ import Foundation
 // MARK: - A request as the pointing rule reads it (`FrontPointer`)
 
 extension FrontPointer {
-    /// A request typed after @, normalised (`FrontPointer`'s first step), once it passed R1 and R2 (nil otherwise); R3 is
-    /// `pointers`.
+    /// A request typed after @, normalised (`FrontPointer`'s first step), once it passed R1 and R2's longer limit (nil
+    /// otherwise); R3, and R2's shorter limit for a bare demonstrative, are `pointers`.
     struct Request {
         /// Its characters as typed (lowercased where that changed how many there are).
         let original: [Character]
@@ -17,6 +17,8 @@ extension FrontPointer {
         /// It ended with a German separable particle, dropped: the verb closes a frame around its last word ("fasse das
         /// zusammen").
         private(set) var closedBySeparable = false
+        /// Longer than R2 allows a bare demonstrative ("this", "这个"): only one before a front noun, or a place, points.
+        private(set) var beyondBare = false
 
         init?(_ text: String, final: Bool) {
             let lower = Array(text.lowercased())
@@ -48,7 +50,9 @@ extension FrontPointer {
             }
             units = kept
             // R2: a text, not a request about one.
-            guard units.filter({ $0.kind == .word }).count <= 6, units.filter({ $0.kind == .unspaced }).count <= 15 else { return nil }
+            let words = units.filter { $0.kind == .word }.count, characters = units.filter { $0.kind == .unspaced }.count
+            guard words <= namedLimit.words, characters <= namedLimit.characters else { return nil }
+            beyondBare = words > bareLimit.words || characters > bareLimit.characters
             for start in units.indices {
                 for phrase in exceptions where match(phrase, at: start, in: units) { blocked.formUnion(start..<start + phrase.units.count) }
             }
@@ -109,7 +113,7 @@ extension FrontPointer {
                 if let noun = frontNouns.first(where: { match($0, at: end, in: units, open: true) }) {
                     return start..<end + noun.units.count
                 }
-                guard word.pronoun else { continue }
+                guard word.pronoun, !beyondBare else { continue }
                 if !word.far && (end == units.count || converts && goesInto(at: end)) || inFrame(word, start, end) {
                     return start..<end
                 }
@@ -175,6 +179,12 @@ extension FrontPointer {
             return lower..<range.upperBound + (joiner?.units.count ?? 0)
         }
     }
+
+    /// R2: the most words, and Chinese or Japanese characters, a request may have and still point. A bare demonstrative
+    /// says little of what it stands for, so the request around it must be short ("I think this is a good idea" is a
+    /// text); a front noun or a place says it outright ("what does this page say about revenue").
+    static let bareLimit = (words: 6, characters: 15)
+    static let namedLimit = (words: 12, characters: 30)
 
     static let veutDire = Phrase("veut dire")
     static let joiners: [Phrase] = phrases(["说的", "說的", "发的", "發的", "的"])

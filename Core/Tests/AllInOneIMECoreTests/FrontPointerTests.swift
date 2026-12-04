@@ -46,6 +46,39 @@ struct FrontPointerTests {
         #expect(!FrontPointer.points(at: text), "\(text)")
     }
 
+    /// R2 by the pointer's kind: a bare demonstrative (the last word, a closed frame) points in at most 6 words or 15
+    /// Chinese characters; one before a front noun, or a place, in at most 12 words or 30 characters. Each limit from
+    /// both sides; R1 still wins.
+    @Test(arguments: [
+        // A bare demonstrative
+        ("can you quickly summarize all this", true), ("can you quickly summarize all of this", false),
+        ("what does this mean in short", true), ("what does this mean in plain words", false),
+        ("你能不能现在帮我把这个翻成英文", true), ("你能不能现在就帮我把这个翻成英文", false),
+        ("I think this is a good idea", false), ("please improve this sentence", false),
+        // A demonstrative before a front noun
+        ("what does this page say about revenue", true),
+        ("what does this page say about our revenue and costs last quarter", true),
+        ("what does this page say about our revenue and costs for last quarter", false),
+        ("你帮我仔细看看这封邮件里说的下周开会的时间和地点到底是哪一天", true),
+        ("你帮我仔细地看看这封邮件里说的下周开会的时间和地点到底是哪一天", false),
+        // A place
+        ("could you tell me briefly what the above is really all about", true),
+        ("could you tell me very briefly what the above is really all about", false),
+        ("我觉得上面说的方案还不错但是预算那部分还需要我再仔细地想一想", true),
+        ("我觉得上面说的方案还不错但是预算那部分还需要我们再仔细地想一想", false),
+        // R1 first
+        ("what does this page say about revenue: briefly", false), ("上面说的方案：还需要再想一想", false),
+    ])
+    func lengthDependsOnThePointer(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text) == points, "\(text)")
+    }
+
+    /// For `@translate` and `@improve`, "this into <language>" is a bare demonstrative: 6 words at most.
+    @Test func intoALanguageKeepsTheBareLimit() {
+        #expect(FrontPointer.points(at: "could you translate this into Japanese", converts: true))
+        #expect(!FrontPointer.points(at: "could you now translate this into Japanese", converts: true))
+    }
+
     /// "That" and its like (revision 3): never as the last word ("I know that" is a sentence), nor before "into
     /// <language>"; before a front noun or in a closed frame, as "this" and its like.
     @Test(arguments: ["I know that", "that", "eso", "isso", "cela", "das", "それ", "그거", "Fasse das", "Resume eso",
