@@ -3,30 +3,28 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-// The widgets' other cards (`PanelWidgetsView`): this week's stats, autocomplete's switch, and B's column of the Mac's
+// The panel's other cards (`FloatingPanelView`): this week's stats, autocomplete's switch, and the column of the Mac's
 // own (`SystemColumn`).
 
 /// This week's stats: the count big, its unit, the change from last week, and the days so far as a sparkline; a click
-/// opens Settings → This Week, as the list's row does.
+/// opens Settings → This Week. All of it from its row (`DashboardSources.weekStats`), never the stats store.
 struct WeekWidget: View {
     @ObservedObject var panel: FloatingPanel
     let row: WeekStatsMenuBar.Row
 
     var body: some View {
-        let text = WeekStatsText(WeekStatsShared.store.stats.snapshot(for: .current), language: UIText.language)
-        let days = text.week.days.filter { !$0.isFuture }.map { Double($0.commandCount) }
         Button { panel.click { panel.sources.openWeekStats() } } label: {
             WidgetCard(title: WeekStatsText.sidebarTitle(language: UIText.language), icon: CommandIcons.icon(for: .stats)) {
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(verbatim: text.count).font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                        Text(verbatim: row.count).font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Text(text.countUnit).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: row.unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     if let percent = row.percent { trend(percent) }
-                    Sparkline(values: days, color: .accentColor).frame(height: 30).padding(.top, 8)
+                    Sparkline(values: row.days.map(Double.init), color: .accentColor).frame(height: 30).padding(.top, 8)
                 }
             }
             .contentShape(Rectangle())
@@ -92,61 +90,60 @@ struct AutocompleteWidget: View {
     }
 }
 
-// MARK: - B: the Mac's own
 
-/// Sample readings for B's widgets: a design only, nothing of the Mac is read. Live, each needs its own code: the CPU
-/// and memory `host_statistics64` sampled on a timer, the battery IOKit's power sources (`IOPSCopyPowerSourcesInfo`).
-struct PanelSystemSample {
-    /// The last minute's samples, oldest first, 0…1; the last one is now.
-    var cpu: [Double]
-    var memory: [Double]
-    var battery: Double
+// MARK: - The Mac's own
 
-    static let design = PanelSystemSample(
-        cpu: [0.18, 0.26, 0.21, 0.34, 0.29, 0.17, 0.22, 0.31, 0.19, 0.25, 0.2, 0.23],
-        memory: [0.61, 0.62, 0.62, 0.64, 0.66, 0.65, 0.65, 0.67, 0.68, 0.67, 0.68, 0.68],
-        battery: 0.82)
-}
-
-/// B's column: the date and a big clock, the CPU, memory and battery rings, the CPU and memory sparklines.
+/// The right column: the date and a big clock over this week's days, the CPU, memory and battery rings, the CPU and
+/// memory sparklines, as `SystemMetrics` and `PanelClock` read them while the panel is down. It observes them itself,
+/// so only it is drawn again on each sample.
 struct SystemColumn: View {
     static let width: CGFloat = 210
-    let now: Date
-    var sample = PanelSystemSample.design
+    @ObservedObject var metrics: SystemMetrics
+    @ObservedObject var clock: PanelClock
+
+    static var cpuName: String { tr("处理器", "CPU") }
+    static var memoryName: String { tr("内存", "Memory") }
 
     var body: some View {
-        VStack(spacing: PanelWidgetsView.gap) {
-            // As tall as the cards beside it leave room for, up to a point: past it, the column ends before the grid.
-            ClockWidget(now: now).frame(maxHeight: 260).layoutPriority(1)
-            RingsWidget(sample: sample)
-            HStack(spacing: PanelWidgetsView.gap) {
-                SparkWidget(name: "CPU", values: sample.cpu, color: .blue)
-                SparkWidget(name: "MEM", values: sample.memory, color: .purple)
+        VStack(spacing: FloatingPanelView.gap) {
+            // What the cards beside leave goes to the clock's card first (the clock in its middle), up to a point, then to
+            // the sparklines, up to theirs; past that the column ends before the cards do.
+            ClockWidget(date: clock.date).frame(maxHeight: ClockWidget.maxHeight).layoutPriority(2)
+            RingsWidget(cpu: metrics.cpu, memory: metrics.memory, battery: metrics.battery)
+            HStack(spacing: FloatingPanelView.gap) {
+                SparkWidget(name: Self.cpuName, value: metrics.cpu, values: metrics.cpuHistory, color: .blue)
+                SparkWidget(name: Self.memoryName, value: metrics.memory, values: metrics.memoryHistory, color: .purple)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            .layoutPriority(1)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// "23%"; "–" before there's a value (the CPU's first two seconds).
+    static func percent(_ value: Double?) -> String {
+        value.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
     }
 }
 
-/// The date, and the time big (the panel's `now`: live, it would need a timer on the minute).
+/// The date, the time big, and this week's days under it, all in the card's middle: a taller card leaves even room
+/// above and below, never a block of blank between the clock and the days.
 struct ClockWidget: View {
-    let now: Date
+    static let maxHeight: CGFloat = 236
+    let date: Date
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let locale = Locale(identifier: UIText.language)
         VStack(alignment: .leading, spacing: 0) {
-            Text(now.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).locale(locale)))
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
-            Text(now.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "en_GB"))))
-                .font(.system(size: 46, weight: .bold, design: .rounded).monospacedDigit())
+            Text(date.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).locale(locale)))
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+            Text(date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "en_GB"))))
+                .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Spacer(minLength: 10)
-            WeekStrip(now: now).accessibilityHidden(true)
+            WeekStrip(now: date).padding(.top, 12).accessibilityHidden(true)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .widgetCard(scheme)
         .accessibilityElement(children: .combine)
     }
@@ -188,38 +185,73 @@ private extension DateFormatter {
     }
 }
 
-/// CPU, memory and battery as rings, the percent inside.
+/// The CPU, the memory and, on a Mac with one, the battery as rings, the percent inside, spread evenly across the card:
+/// two or three, the card as tall either way.
 struct RingsWidget: View {
-    let sample: PanelSystemSample
+    enum Ring: Hashable { case cpu, memory, battery }
+
+    let cpu: Double?
+    let memory: Double?
+    let battery: BatteryReading?
     @Environment(\.colorScheme) private var scheme
+
+    /// The CPU and the memory always; the battery only with one (none on a Mac mini or an iMac).
+    static func rings(battery: BatteryReading?) -> [Ring] {
+        battery == nil ? [.cpu, .memory] : [.cpu, .memory, .battery]
+    }
 
     var body: some View {
         HStack(spacing: 0) {
-            RingGauge(label: Text(verbatim: "CPU"), value: sample.cpu.last ?? 0, color: .blue)
-            Spacer(minLength: 0)
-            RingGauge(label: Text(verbatim: "MEM"), value: sample.memory.last ?? 0, color: .purple)
-            Spacer(minLength: 0)
-            RingGauge(label: Text(Image(systemName: "battery.75percent")), value: sample.battery, color: .green)
+            ForEach(Self.rings(battery: battery), id: \.self) { ring in gauge(ring).frame(maxWidth: .infinity) }
         }
-        .padding(.horizontal, 14).padding(.vertical, 12)
+        .padding(.horizontal, 6).padding(.vertical, 12)
         .widgetCard(scheme)
+    }
+
+    @ViewBuilder
+    private func gauge(_ ring: Ring) -> some View {
+        switch ring {
+        case .cpu:
+            RingGauge(label: Text(SystemColumn.cpuName), value: cpu, color: .blue)
+        case .memory:
+            RingGauge(label: Text(SystemColumn.memoryName), value: memory, color: .purple)
+        case .battery:
+            let low = (battery?.fraction ?? 1) < 0.2 && battery?.charging == false
+            RingGauge(label: Text(Image(systemName: Self.batterySymbol(battery)))
+                        .accessibilityLabel(battery?.charging == true ? tr("电池，正在充电", "Battery, charging") : tr("电池", "Battery")),
+                      value: battery?.fraction, color: low ? .red : .green)
+        }
+    }
+
+    /// The battery as the menu bar draws it: a bolt while it charges, else about how full.
+    static func batterySymbol(_ battery: BatteryReading?) -> String {
+        guard let battery else { return "battery.0percent" }
+        if battery.charging { return "battery.100percent.bolt" }
+        switch battery.fraction {
+        case ..<0.13: return "battery.0percent"
+        case ..<0.38: return "battery.25percent"
+        case ..<0.63: return "battery.50percent"
+        case ..<0.88: return "battery.75percent"
+        default: return "battery.100percent"
+        }
     }
 }
 
 struct RingGauge: View {
     let label: Text
-    let value: Double
+    let value: Double?
     let color: Color
 
     var body: some View {
         VStack(spacing: 5) {
             label.font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.7).frame(height: 13)
             ZStack {
                 Circle().stroke(color.opacity(0.2), lineWidth: 5)
-                Circle().trim(from: 0, to: value)
+                Circle().trim(from: 0, to: value ?? 0)
                     .stroke(color.gradient, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Text(verbatim: "\(Int((value * 100).rounded()))%").font(.system(size: 11.5, weight: .bold, design: .rounded))
+                Text(verbatim: SystemColumn.percent(value)).font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
             }
             .frame(width: 46, height: 46)
         }
@@ -230,6 +262,7 @@ struct RingGauge: View {
 /// A reading's name and its value now, over its last minute as a sparkline.
 struct SparkWidget: View {
     let name: String
+    let value: Double?
     let values: [Double]
     let color: Color
     @Environment(\.colorScheme) private var scheme
@@ -237,28 +270,32 @@ struct SparkWidget: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: name).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                Text(name).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 2)
-                Text(verbatim: "\(Int(((values.last ?? 0) * 100).rounded()))%")
-                    .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit())
+                Text(verbatim: SystemColumn.percent(value))
+                    .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit()).lineLimit(1)
             }
-            Sparkline(values: values, color: color).frame(height: 20)
+            // A tenth of the whole at least, so a reading that barely moves draws a calm line, not a zigzag.
+            Sparkline(values: values, color: color, minimumSpan: 0.1).frame(minHeight: 20, maxHeight: 44)
         }
         .padding(10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .widgetCard(scheme, radius: 14)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// A line through `values` (lowest at the bottom, highest at the top) over a wash of its color, the last point marked.
+/// A line through `values` (lowest at the bottom, highest at the top, over at least `minimumSpan`) over a wash of its
+/// color, the last point marked.
 struct Sparkline: View {
     let values: [Double]
     let color: Color
+    var minimumSpan = 0.0001
 
     var body: some View {
         GeometryReader { proxy in
-            let points = Self.points(values, in: proxy.size)
+            let points = Self.points(values, in: proxy.size, minimumSpan: minimumSpan)
             ZStack(alignment: .topLeading) {
                 Path { path in
                     guard let first = points.first, let last = points.last else { return }
@@ -278,15 +315,17 @@ struct Sparkline: View {
         .accessibilityHidden(true)
     }
 
-    static func points(_ values: [Double], in size: CGSize) -> [CGPoint] {
+    /// Where `values` go in `size`; a range narrower than `minimumSpan` is drawn in the middle of one that wide.
+    static func points(_ values: [Double], in size: CGSize, minimumSpan: Double = 0.0001) -> [CGPoint] {
         guard values.count > 1, let low = values.min(), let high = values.max() else {
-            return values.isEmpty ? [] : [CGPoint(x: size.width, y: size.height / 2)]
+            return values.isEmpty ? [] : [CGPoint(x: size.width - 3, y: size.height / 2)]
         }
-        let span = max(high - low, 0.0001)
+        let span = max(high - low, minimumSpan)
+        let bottom = low - (span - (high - low)) / 2
         let inset: CGFloat = 3  // the last point's mark stays inside
         return values.enumerated().map { index, value in
             CGPoint(x: inset + (size.width - 2 * inset) * CGFloat(index) / CGFloat(values.count - 1),
-                    y: inset + (size.height - 2 * inset) * CGFloat(1 - (value - low) / span))
+                    y: inset + (size.height - 2 * inset) * CGFloat(1 - (value - bottom) / span))
         }
     }
 }

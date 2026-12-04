@@ -3,47 +3,35 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// The menu bar panel drawn as widgets on one wide pane of glass: a design for the owner to choose from, not a look
-/// anyone can turn on. Only `--showcase OUT-DIR style=A|B` sets it (`PanelWidgetsShowcase`); no setting, command or key
-/// does, so the panel people use stays the list (`FloatingPanelView`). Both run the same panel (`FloatingPanel`): the same
-/// rows, clicks, swipes, states and header; only how they're drawn differs.
-@MainActor
-enum PanelWidgets {
-    enum Style: String, CaseIterable {
-        /// Today's content as widgets: the reminders as a to-do card, the notes on a sticky note, the Claude tasks and the
-        /// background commands with their status, this week's stats with a big number and a sparkline.
-        case a = "A"
-        /// A, and widgets that need no permission: the date and a big clock; CPU, memory and battery rings; CPU and
-        /// memory sparklines (`PanelSystemSample`: sample values, nothing of the Mac is read).
-        case b = "B"
-
-        nonisolated var width: CGFloat { self == .a ? PanelWidgetsView.gridWidth + 2 * PanelWidgetsView.padding
-            : PanelWidgetsView.gridWidth + PanelWidgetsView.gap + SystemColumn.width + 2 * PanelWidgetsView.padding }
-        /// Taller than the list's (`FloatingPanel.maxHeight`): the cards sit side by side, so more shows at once.
-        nonisolated var maxHeight: CGFloat { 600 }
-    }
-
-    /// Nil: the list. Set only by `--showcase … style=`.
-    static var style: Style?
-
-    /// What's behind the panel, blurred, for an offscreen render (nothing is behind its window there): drawn as its
-    /// glass, `origin` being where the panel's top left corner is on the image.
-    static var behind: (image: NSImage, origin: CGPoint)?
-}
-
 private struct WidgetsHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-/// The widgets (`PanelWidgets`): the header, any notice, then the cards in rows on the glass; B adds a column of the
-/// Mac's own (`SystemColumn`). Follows light and dark mode and the interface language (`tr`), as the list does.
-struct PanelWidgetsView: View {
+/// What the menu bar panel shows, as widgets on one wide pane of glass: the header with the counts and a refresh
+/// button, any notice, then the cards in rows (the reminders, the notes, this week; the Claude tasks and autocomplete;
+/// the background commands while there are any) and the column of the Mac's own beside them (`SystemColumn`). Follows
+/// light and dark mode and the interface language (`tr`).
+struct FloatingPanelView: View {
+    /// What VoiceOver says a note's row does, by where it was saved (its id's scheme).
+    static func openHint(_ id: String) -> String {
+        if SavedNotes.isInNotes(id) { return tr("在备忘录里打开", "Opens it in Notes") }
+        if id.lowercased().hasPrefix("file:") { return tr("打开这个 Markdown 文件", "Opens the Markdown file") }
+        return tr("在 Notion 里打开", "Opens it in Notion")
+    }
+
     @ObservedObject var panel: FloatingPanel
-    let style: PanelWidgets.Style
+    /// A new version, as a strip at the top (`UpdateController`).
     @ObservedObject var updates: UpdateController = .shared
     @ObservedObject var extensionSources: ExtensionSourceController = .shared
     @Environment(\.colorScheme) private var scheme
+
+    /// Frosted glass (what's behind the window, blurred). Off for the self-test's images: an offscreen rendering has
+    /// nothing behind it, so they show the solid color instead.
+    static var glass = true
+    /// What's behind the panel, blurred, for `--showcase`'s offscreen render (nothing is behind its window there): drawn
+    /// as its glass, `origin` being where the panel's top left corner is on the image.
+    static var behind: (image: NSImage, origin: CGPoint)?
 
     static let cornerRadius: CGFloat = 26
     static let gap: CGFloat = 10
@@ -52,6 +40,7 @@ struct PanelWidgetsView: View {
     static let wideColumn: CGFloat = 236
     static let narrowColumn: CGFloat = 170
     static let gridWidth = wideColumn + 2 * narrowColumn + 2 * gap
+    static let width = gridWidth + gap + SystemColumn.width + 2 * padding
 
     var body: some View {
         let _ = panel.language  // drawn again in the other language
@@ -62,7 +51,7 @@ struct PanelWidgetsView: View {
             })
         }
         .scrollIndicators(.automatic)
-        .frame(width: style.width, height: max(0, min(panel.listHeight, style.maxHeight)))
+        .frame(width: Self.width, height: max(0, min(panel.listHeight, FloatingPanel.maxHeight)))
         .background { glass }
         .clipShape(shape)
         .overlay { edge(shape) }
@@ -75,21 +64,18 @@ struct PanelWidgetsView: View {
         VStack(alignment: .leading, spacing: Self.gap) {
             header
             notices
-            if style == .b {
-                HStack(alignment: .top, spacing: Self.gap) {
-                    grid
-                    SystemColumn(now: panel.now).frame(width: SystemColumn.width).frame(maxHeight: .infinity)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            } else {
+            HStack(alignment: .top, spacing: Self.gap) {
                 grid
+                SystemColumn(metrics: panel.metrics, clock: panel.clock).frame(width: SystemColumn.width).frame(maxHeight: .infinity)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Self.padding)
     }
 
     /// Three columns: the to-do card, the sticky note, this week; the tasks under the first two, autocomplete under
-    /// this week; the background commands, while there are any, across.
+    /// this week; the background commands, while there are any, across. When the column beside is the taller (little
+    /// to list), the tasks' row grows to end with it: no hole under the cards.
     private var grid: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             row {
@@ -97,11 +83,11 @@ struct PanelWidgetsView: View {
                 NotesWidget(panel: panel)
                 if let week = panel.weekStats { WeekWidget(panel: panel, row: week).frame(width: Self.narrowColumn) }
             }
-            row {
+            HStack(alignment: .top, spacing: Self.gap) {
                 TasksWidget(panel: panel)
                 AutocompleteWidget(panel: panel).frame(width: Self.narrowColumn)
             }
-            if !panel.scriptRuns.isEmpty { ScriptRunsWidget(panel: panel) }
+            if !panel.scriptRuns.isEmpty { ScriptRunsWidget(panel: panel).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(width: Self.gridWidth)
     }
@@ -144,7 +130,7 @@ struct PanelWidgetsView: View {
         .padding(.horizontal, 2)
     }
 
-    /// What went wrong with a click, a new version, an extension source's trouble: each a strip across, as in the list.
+    /// What went wrong with a click, a new version, an extension source's trouble: each a strip across.
     @ViewBuilder
     private var notices: some View {
         if let message = panel.message {
@@ -163,33 +149,34 @@ struct PanelWidgetsView: View {
 
     // MARK: Glass
 
-    /// The system's glass on screen; in an offscreen render, the backdrop blurred (`PanelWidgets.behind`) and tinted
-    /// as the system's would be.
+    /// The system's glass on screen; in an offscreen render, the backdrop blurred (`behind`) and tinted as the
+    /// system's would be.
     @ViewBuilder
     private var glass: some View {
         let dark = scheme == .dark
         ZStack {
-            if let behind = PanelWidgets.behind {
+            if let behind = Self.behind {
                 Color.clear.overlay(alignment: .topLeading) {
                     Image(nsImage: behind.image).offset(x: -behind.origin.x, y: -behind.origin.y)
                 }
                 (dark ? Color(white: 0.1).opacity(0.6) : Color.white.opacity(0.55))
-            } else if FloatingPanelView.glass {
+            } else if Self.glass {
                 GlassView(cornerRadius: Self.cornerRadius)
             } else {
                 Color(nsColor: CandidateView.background)
             }
             // Light falling on the glass from above (Liquid Glass lights itself).
-            if !GlassView.isLiquid || PanelWidgets.behind != nil {
+            if !GlassView.isLiquid || Self.behind != nil {
                 LinearGradient(colors: [.white.opacity(dark ? 0.07 : 0.28), .white.opacity(0)], startPoint: .top, endPoint: .center)
             }
         }
     }
 
-    /// A bright upper edge fading downwards over a hairline, as the list's (Liquid Glass draws its own on screen).
+    /// A bright upper edge fading downwards, the edge of a glass pane, over a hairline that keeps it apart from a
+    /// background of the same color (Liquid Glass draws its own on screen).
     @ViewBuilder
     private func edge(_ shape: RoundedRectangle) -> some View {
-        if !GlassView.isLiquid || !FloatingPanelView.glass || PanelWidgets.behind != nil {
+        if !GlassView.isLiquid || !Self.glass || Self.behind != nil {
             let dark = scheme == .dark
             ZStack {
                 shape.strokeBorder(Color.black.opacity(dark ? 0.5 : 0.1), lineWidth: 0.5)

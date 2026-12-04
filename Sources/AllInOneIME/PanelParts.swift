@@ -3,8 +3,8 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-// The menu bar panel's parts, shared by its list (`FloatingPanelView`) and its widgets (`PanelWidgetsView`): one look
-// for a row under the pointer, one swipe to remove, one kind of icon, one glass.
+// The menu bar panel's parts (`FloatingPanelView`): one look for a row under the pointer, one swipe to remove, one kind
+// of icon, one glass.
 
 /// The panel's glass, the system's own like the candidate panel's: Liquid Glass on macOS 26 (Clear or
 /// Tinted, as set in Appearance), a frosted material before; both solid with Reduce Transparency.
@@ -57,37 +57,60 @@ extension View {
     }
 
     /// A row of `panel`'s that two fingers swipe to the left, to its 「移除」 button (or, far enough, away at once); the
-    /// right-click menu and VoiceOver remove it too. It slides away into `margin`, the room around it in its card.
-    func swipeable(_ row: PanelRow, in panel: FloatingPanel, scheme: ColorScheme, margin: CGFloat = 5) -> some View {
-        let offset = panel.swipedRow == row ? panel.swipeOffset : 0
+    /// right-click menu and VoiceOver remove it too. Swiped, the row stays where it is and narrows (its text ends in
+    /// "…", its circle and its time stay whole), its button filling the room it leaves: all inside its card.
+    func swipeable(_ row: PanelRow, in panel: FloatingPanel, scheme: ColorScheme) -> some View {
+        let open = panel.swipedRow == row ? max(0, -panel.swipeOffset) : 0
         let label = tr("移除", "Remove")
-        let gap = max(0, -offset - 6)
-        return self
-            .offset(x: offset)
-            .background(alignment: .trailing) {
+        let gap = max(0, open - 6)
+        return Narrowed(by: open) { self }
+            .overlay(alignment: .trailing) {
                 if gap > 0 {
-                    Button { panel.dismiss(row) } label: {
-                        Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                            .lineLimit(1).fixedSize()
-                            .opacity(min(1, gap / 44))
-                            .frame(width: gap)
-                            .frame(maxHeight: .infinity)
-                            .background(Color.red.opacity(scheme == .dark ? 0.75 : 0.85))
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .contentShape(Rectangle())
+                    // Over the row, as wide as the swipe but never wider than the row: what a long swipe squeezes
+                    // past the row's narrowest goes under it.
+                    GeometryReader { proxy in
+                        Button { panel.dismiss(row) } label: {
+                            Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                                .lineLimit(1).fixedSize()
+                                .opacity(min(1, gap / 44))
+                                .frame(width: min(gap, proxy.size.width))
+                                .frame(maxHeight: .infinity)
+                                .background(Color.red.opacity(scheme == .dark ? 0.75 : 0.85))
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                     }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, -5)
                     .accessibilityHidden(true)
                 }
             }
-            // Slid away into the card's margin, not over the next card; the hover highlight still shows.
-            .padding(.horizontal, margin).padding(.vertical, 2)
-            .clipShape(Rectangle())
-            .padding(.horizontal, -margin).padding(.vertical, -2)
             .onHover { panel.hover(row, $0) }
             .contextMenu { Button(label) { panel.dismiss(row) } }
             .accessibilityAction(named: label) { panel.dismiss(row) }
+    }
+}
+
+/// Its one view laid out `by` points narrower than offered, at the leading edge, while it stays as wide as offered
+/// itself: a row swiped open (`swipeable`) never pushes past its card, however far the fingers go.
+private struct Narrowed: Layout {
+    var by: CGFloat
+
+    var animatableData: CGFloat {
+        get { by }
+        set { by = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        let width = proposal.width ?? view.sizeThatFits(.unspecified).width
+        let height = view.sizeThatFits(ProposedViewSize(width: max(0, width - by), height: proposal.height)).height
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading,
+                              proposal: ProposedViewSize(width: max(0, bounds.width - by), height: bounds.height))
     }
 }
 

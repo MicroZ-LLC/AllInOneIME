@@ -4,15 +4,15 @@ import AppKit
 import CoreImage
 import SwiftUI
 
-/// `AllInOneIME --showcase OUT-DIR [dark] [zh] style=A|B [backdrop=colorful|light|dark] [long|many|empty]`: the menu bar
-/// panel drawn as widgets (`PanelWidgets`, a design only) with the self-test's sample data (`PanelStandIns`), two sample
-/// background commands and this week's sample (`WeekStatsSamples`); `long`: long titles and replies, to see what is cut;
-/// `many`: more reminders and tasks than fit (the tasks' search field, "2 more…"); `empty`: nothing yet. Drawn
-/// offscreen, so it needs no unlocked screen and shows nothing: over the showcase's colorful backdrop (or a plain light
-/// or dark one), the glass being that backdrop blurred (`PanelWidgets.behind`), as the system blurs what's behind the
-/// window. Writes `panel.png` at the panel's size in points and `panel-2x.png` at twice it (a Retina screen's pixels),
-/// then `panel-swipe.png` and `panel-swipe-2x.png` with the first task swiped open to its Remove button. Nothing real
-/// is read or run.
+/// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [nobattery]`: the menu bar
+/// panel drawn with the self-test's sample data (`PanelStandIns`: this week's sample, the Mac's readings fixed by
+/// `FakeSampler`, the clock stopped at the sample's time) and two sample background commands; `long`: long titles and
+/// replies, to see what is cut; `many`: more reminders and tasks than fit (the tasks' search field, "2 more…"); `empty`:
+/// nothing yet; `nobattery`: a Mac without a battery (no battery ring). Drawn offscreen, so it needs no unlocked screen
+/// and shows nothing: over the showcase's colorful backdrop (or a plain light or dark one), the glass being that
+/// backdrop blurred (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes `panel.png`, then
+/// `panel-swipe.png` with the first task swiped open to its Remove button, at twice the panel's size in points (a Retina
+/// screen's pixels). Nothing real is read or run.
 @MainActor
 enum PanelWidgetsShowcase {
     /// The backdrop around the panel.
@@ -20,24 +20,17 @@ enum PanelWidgetsShowcase {
 
     enum Backdrop: String { case colorful, light, dark }
 
-    nonisolated static func style(in options: [String]) -> PanelWidgets.Style? {
-        options.lazy.compactMap { $0.hasPrefix("style=") ? PanelWidgets.Style(rawValue: $0.dropFirst(6).uppercased()) : nil }.first
-    }
-
-    static func run(output: URL, dark: Bool, chinese: Bool, style: PanelWidgets.Style, options: [String]) -> Never {
+    static func run(output: URL, dark: Bool, chinese: Bool, options: [String]) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         UIText.choice = chinese ? "zh" : "en"
-        PanelWidgets.style = style
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let backdrop = options.lazy.compactMap { $0.hasPrefix("backdrop=") ? Backdrop(rawValue: String($0.dropFirst(9))) : nil }.first
             ?? .colorful
-        // This week's sample, never the user's counts.
-        let week = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-week-\(UUID().uuidString)")
-        WeekStatsShared.use(WeekStatsSamples.store(in: week), icons: WeekStatsSamples.icon)
         let stand = PanelStandIns()
         stand.sample(chinese: chinese)
+        stand.sampler = FakeSampler.design(battery: !options.contains("nobattery"))
         let samples = PanelWidgetSamples(stand: stand, chinese: chinese)
         if options.contains("long") { samples.lengthen() }
         if options.contains("many") { samples.multiply() }
@@ -52,6 +45,10 @@ enum PanelWidgetsShowcase {
         panel.checksOcclusion = false  // an invisible window never counts as seen
         let screen = NSScreen.screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875)
         panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
+        // The sparklines' samples at once, then nothing more: both images show the same.
+        for _ in 0..<11 { panel.metrics.sample() }
+        panel.metrics.stop()
+        panel.clock.stop()
         settle(1.5)
         draw(panel, over: backdrop, chinese: chinese, appearance: appearance, to: output, name: "panel")
         if case let .list(rows) = panel.tasks, let row = rows.first {
@@ -60,11 +57,10 @@ enum PanelWidgetsShowcase {
             draw(panel, over: backdrop, chinese: chinese, appearance: appearance, to: output, name: "panel-swipe")
         }
         panel.closeDropDown()
-        try? FileManager.default.removeItem(at: week)
         exit(0)
     }
 
-    /// The panel over the backdrop, its glass the backdrop blurred, at 1× and 2×.
+    /// The panel over the backdrop, its glass the backdrop blurred, at 2×.
     private static func draw(_ panel: FloatingPanel, over backdrop: Backdrop, chinese: Bool, appearance: NSAppearance?,
                              to output: URL, name: String) {
         let panelSize = CGSize(width: FloatingPanel.width, height: ceil(panel.height))
@@ -73,8 +69,8 @@ enum PanelWidgetsShowcase {
               let blurred = blur(back, size: size) else { return print("  could not draw the backdrop") }
         let backImage = NSImage(size: size)
         backImage.addRepresentation(back)
-        PanelWidgets.behind = (blurred, CGPoint(x: margin, y: margin))
-        defer { PanelWidgets.behind = nil }
+        FloatingPanelView.behind = (blurred, CGPoint(x: margin, y: margin))
+        defer { FloatingPanelView.behind = nil }
         let scene = ZStack(alignment: .topLeading) {
             Image(nsImage: backImage)
             FloatingPanelView(panel: panel)
@@ -82,15 +78,10 @@ enum PanelWidgetsShowcase {
                 .shadow(color: .black.opacity(0.3), radius: 18, y: 8)  // the window's
                 .offset(x: margin, y: margin)
         }
-        for (scale, suffix) in [(CGFloat(1), ""), (CGFloat(2), "-2x")] {
-            let url = output.appendingPathComponent("\(name)\(suffix).png")
-            guard let png = bitmap(scene, size: size, scale: scale, appearance: appearance)?.representation(using: .png, properties: [:]),
-                  (try? png.write(to: url)) != nil else {
-                print("  could not write \(url.path)")
-                continue
-            }
-            print("  \(url.path) (\(Int(size.width * scale))×\(Int(size.height * scale)))")
-        }
+        let url = output.appendingPathComponent("\(name).png")
+        guard let png = bitmap(scene, size: size, scale: 2, appearance: appearance)?.representation(using: .png, properties: [:]),
+              (try? png.write(to: url)) != nil else { return print("  could not write \(url.path)") }
+        print("  \(url.path) (\(Int(size.width * 2))×\(Int(size.height * 2)))")
     }
 
     /// `view` drawn offscreen in `appearance`, `scale` pixels a point.
@@ -206,10 +197,11 @@ struct PanelWidgetSamples {
         }
     }
 
-    /// Nothing saved, added or started yet.
+    /// Nothing saved, added, started or counted yet.
     func empty() {
         stand.reminders = []
         stand.sessions = []
+        stand.week = nil
         SavedNotesStore.save(SavedNotes(), to: stand.defaults)
     }
 

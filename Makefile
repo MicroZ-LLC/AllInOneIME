@@ -744,16 +744,17 @@ screenshots: selftest
 	swift Scripts/make-readme-images.swift "$(OUT)" docs
 	swift Scripts/make-readme-images.swift "$(OUT)" docs/en en
 
-# The menu bar panel on screen, frosted glass over a colorful window (an offscreen render can't blur):
-# docs/panel-glass.png, docs/panel-swipe.png (a row swiped open), docs/candidates-glass.png (the
-# candidate panel), docs/candidates-horizontal.png (in a row), docs/language-menu.png (Settings → General's
-# interface language menu, open) and docs/note-save-to-menu.png (@note's Save to menu, open; the release notes show
-# them cropped), and docs/en/ in English. Run it with CFFIXED_USER_HOME set to a sample home, so the Plugins page
-# lists none of your plugins. Shows
-# windows for a few seconds; needs the screen unlocked.
+# The menu bar panel drawn offscreen over a colorful backdrop, its glass that backdrop blurred, with sample data:
+# docs/panel-glass.png, docs/panel-swipe.png (a row swiped open); then on screen, frosted glass over a colorful window:
+# docs/candidates-glass.png (the candidate panel), docs/candidates-horizontal.png (in a row), docs/language-menu.png
+# (Settings → General's interface language menu, open) and docs/note-save-to-menu.png (@note's Save to menu, open; the
+# release notes show them cropped), and docs/en/ in English. Run it with CFFIXED_USER_HOME set to a sample home, so the
+# Plugins page lists none of your plugins. Shows windows for a few seconds; needs the screen unlocked.
 panel-images: app
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs/en
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs zh
+	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs/en screen
+	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs zh screen
 	mv docs/en/panel.png docs/en/panel-glass.png && mv docs/en/candidates.png docs/en/candidates-glass.png
 	mv docs/panel.png docs/panel-glass.png && mv docs/candidates.png docs/candidates-glass.png
 

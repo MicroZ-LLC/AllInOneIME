@@ -2,8 +2,9 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-// The widgets' cards of the panel's lists (`PanelWidgetsView`): the same rows, clicks, swipes and states as the list's
-// sections (`FloatingPanelView`), drawn as cards.
+// The panel's cards that list things (`FloatingPanelView`): the reminders, the notes, the Claude tasks and the background
+// commands, each row clicked to open, swiped or right-clicked away, and each card's loading, permission, failed and
+// empty states.
 
 /// The reminders as a to-do card: how many at the top right, a round check circle on each.
 struct RemindersWidget: View {
@@ -79,7 +80,7 @@ struct RemindersWidget: View {
             .accessibilityHint(tr("打开提醒事项", "Opens Reminders"))
         }
         .rowHover()
-        .swipeable(.reminder(reminder.id), in: panel, scheme: scheme, margin: 12)
+        .swipeable(.reminder(reminder.id), in: panel, scheme: scheme)
     }
 }
 
@@ -137,7 +138,7 @@ struct NotesWidget: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityHint(FloatingPanelView.openHint(note.id))
-        .swipeable(.note(note.id), in: panel, scheme: .light, margin: 10)
+        .swipeable(.note(note.id), in: panel, scheme: .light)
     }
 
     /// Yellow paper with a darker strip where it sticks, a little dimmer in dark mode.
@@ -222,7 +223,7 @@ struct TasksWidget: View {
             .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
-        .swipeable(.task(row.id), in: panel, scheme: scheme, margin: 12)
+        .swipeable(.task(row.id), in: panel, scheme: scheme)
     }
 }
 
@@ -255,7 +256,7 @@ struct ScriptRunsWidget: View {
             .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(tr("打开它的输出", "Opens what it printed"))
-        .swipeable(.scriptRun(run.id), in: panel, scheme: scheme, margin: 12)
+        .swipeable(.scriptRun(run.id), in: panel, scheme: scheme)
     }
 }
 
@@ -273,7 +274,7 @@ struct StatusRow: View {
                 HStack(spacing: 6) {
                     Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                     Spacer(minLength: 6)
-                    if let ago { Text(ago).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                    if let ago { Text(ago).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1) }
                 }
                 if let line { Text(line).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
             }
