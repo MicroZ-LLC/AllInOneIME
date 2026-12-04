@@ -7648,7 +7648,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ : %2$@ fichiers"
+            "value" : "%1$@ : %2$@ fichiers"
           }
         },
         "ja" : {
@@ -7695,7 +7695,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ : conversation, %2$@ messages"
+            "value" : "%1$@ : conversation, %2$@ messages"
           }
         },
         "ja" : {
@@ -7789,7 +7789,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ : texte de la fenêtre, %2$@ lignes"
+            "value" : "%1$@ : texte de la fenêtre, %2$@ lignes"
           }
         },
         "ja" : {
@@ -35855,7 +35855,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien de lisible dans cette fenêtre : faites une capture d’écran et appuyez sur %@ pour la coller"
+            "value" : "Rien de lisible dans cette fenêtre : faites une capture d’écran et appuyez sur %@ pour la coller"
           }
         },
         "ja" : {
@@ -39211,7 +39211,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Page : %@"
+            "value" : "Page : %@"
           }
         },
         "ja" : {
@@ -42232,7 +42232,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La lecture de la fenêtre a pris trop de temps, rien n’a été envoyé ; réessayez"
+            "value" : "La lecture de la fenêtre a pris trop de temps, rien n’a été envoyé ; réessayez"
           }
         },
         "ja" : {

@@ -33897,7 +33897,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Écrivez « ceci », « ça » ou « ci-dessus » après @ (comme dans « @ résume ceci ») et le texte visible dans la fenêtre au premier plan est joint : la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app, affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
+            "value" : "Écrivez « ceci », « ça » ou « ci-dessus » après @ (comme dans « @ résume ceci ») et le texte visible dans la fenêtre au premier plan est joint : la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app, affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
           }
         },
         "ja" : {
