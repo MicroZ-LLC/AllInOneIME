@@ -89,3 +89,10 @@ struct EnglishWordsSection: View {
         if !result.words.isEmpty || refused { adding = "" }
     }
 }
+
+extension SettingsView {
+    /// The English words pinyin offers are under English's options, or Chinese's without English.
+    static func showsEnglishWords(under language: Language, _ config: Config) -> Bool {
+        language == .english || (language == .chinese && !config.inputLanguages.contains(.english))
+    }
+}

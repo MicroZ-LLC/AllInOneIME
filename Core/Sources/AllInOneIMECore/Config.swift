@@ -209,8 +209,9 @@ public struct Config: Codable, Equatable, Sendable {
     /// from before the setting); off, the panel leaves them out (`PanelModel.withoutKeyHints`), a smaller panel for one who
     /// knows them.
     public var keyHints: Bool = true
-    /// Whether the Mac's Text Replacements (`SessionServices.textReplacements`) are offered among the candidates (#249):
-    /// on by default.
+    /// Whether the Mac's Text Replacements (`SessionServices.textReplacements`) are offered among the candidates (#249,
+    /// `TextReplacementsEngine`): on by default (also for a file from before the setting), written into the file only
+    /// when off. Off for one whose shortcut is a syllable they type ("wo"): its phrase moves the second candidate.
     public var textReplacements: Bool = true
     /// The key that switches the input language (`SwitchKey`): a tap of Shift (the default, also for a file from before
     /// the setting), or a press of Caps Lock, whose lock is turned off again at once (Settings → Input). Written into the
@@ -408,7 +409,7 @@ public struct Config: Codable, Equatable, Sendable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
         case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
-        case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints
+        case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
@@ -517,8 +518,8 @@ public struct Config: Codable, Equatable, Sendable {
         typeOutVaries = try c.decodeIfPresent(Bool.self, forKey: .typeOutVaries) ?? (older == "random")
         typeOutMistakes = try c.decodeIfPresent(Bool.self, forKey: .typeOutMistakes) ?? d.typeOutMistakes
         // Not chosen (a file from before the setting) or a value a later version added: the default, in a row; key hints
-        // on (`decodePanel`).
-        (candidateLayout, keyHints) = try Self.decodePanel(c, default: d)
+        // and Text Replacements on (`decodePanel`).
+        (candidateLayout, keyHints, textReplacements) = try Self.decodePanel(c, default: d)
         // The same: Shift.
         switchKey = (try? c.decodeIfPresent(SwitchKey.self, forKey: .switchKey)).flatMap { $0 } ?? d.switchKey
         checkForUpdates = try c.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? d.checkForUpdates
