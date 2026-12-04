@@ -212,8 +212,6 @@ extension SelfTest {
         // After a space it is text: the list opens only at the start.
         line.type("echo \(t)")
         check(controller.composer.draft.isEmpty && line.shell == "echo \(t)", "after a space \(t) is text (\(line.shell))")
-        line.press("\r", code: VirtualKey.returnKey)
-        line.shell = ""
         // Another magic key: "@" is text, no list (a chat app's own mention list works as always).
         if t != "@" {
             line.press("\r", code: VirtualKey.returnKey)
