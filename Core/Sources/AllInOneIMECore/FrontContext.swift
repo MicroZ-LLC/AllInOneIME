@@ -51,8 +51,16 @@ public struct FrontContext: Equatable, Sendable {
         provider == .apple ? ReplyContext.Limits.screenshotOnDevice : ReplyContext.Limits.message
     }
 
-    /// Nothing in it worth sending.
-    public var isEmpty: Bool { text(limit: Self.limit(.bedrock)).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Nothing in it worth sending: no message, no file, a page with neither visible text nor a selection, a window with no
+    /// lines. A title alone is no text (a window whose app shows Accessibility nothing but its title, as WeChat 4's).
+    public var isEmpty: Bool {
+        switch source {
+        case let .conversation(_, messages): return Self.lines(messages).isEmpty
+        case let .page(page): return Self.nonEmpty(page.visible) == nil && Self.nonEmpty(page.selection) == nil
+        case let .files(files): return files.isEmpty
+        case let .window(_, lines): return Self.lines(lines).isEmpty
+        }
+    }
 
     /// Its text, at most `limit` characters: a conversation's latest messages (its last lines whole); a page's title, address
     /// and visible text; the files' names and paths, then a plain-text file's contents; a window's title and lines; each
@@ -113,9 +121,11 @@ public struct FrontContext: Equatable, Sendable {
                     "Nothing readable in this window: take a screenshot and press \(paste) to paste it")
     }
 
-    /// The notice when the read took longer than `timeout`: nothing is sent.
-    public static func timedOut(_ t: InterfaceWords) -> String {
-        t.tr("读取窗口超时，没有发送；再试一次", "Reading the window took too long, so nothing was sent; try again")
+    /// The notice when the read took longer than `timeout`: with the action key pressed (`sending`), nothing was sent;
+    /// else it is read again when the request is.
+    public static func timedOut(_ t: InterfaceWords, sending: Bool = true) -> String {
+        guard sending else { return t.tr("读取窗口超时；发送时会再读一次", "Reading the window took too long; it's read again when you send") }
+        return t.tr("读取窗口超时，没有发送；再试一次", "Reading the window took too long, so nothing was sent; try again")
     }
 
     /// The visible text of a window, as the shell read its elements into `root` (`PageNode`s, Accessibility's roles): top

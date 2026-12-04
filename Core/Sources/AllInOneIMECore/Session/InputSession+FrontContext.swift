@@ -56,20 +56,30 @@ extension InputSession {
         }
     }
 
+    /// Whether the composer may ask for the window in front (`Composer.readsFrontContext`): the switch on
+    /// (`Config.agentPageContext`), and a field that may be read as the selection may (`fieldMayNotBeRead`: secure input
+    /// off, a field known to be no password field; one not asked about yet is asked now, and the window is asked for once it
+    /// is told), whose text doesn't stay here (a terminal, a password manager).
+    func frontMayBeRead() -> Bool {
+        agentPageContext && !fieldTextStaysHere && fieldMayBeReadOrAsks()
+    }
+
     /// The window in front asked for by the composer (`Composer.Effect.readFrontContext`): the shell's reader
     /// (`SessionServices.frontContext`), made here and run off this thread (`SessionTasks.readFront`). A shell with none
-    /// for the app, and where nothing may leave the device (secure input, a password field) or the field's text stays here
-    /// (a terminal, a password manager), answer nothing readable at once: nothing waits for a read that won't come.
+    /// for the app, and a field that may not be read now (`frontMayBeRead`), answer nothing readable at once: nothing waits
+    /// for a read that won't come.
     func readFront(_ id: Int) {
-        guard !nothingLeavesDevice(), !fieldTextStaysHere, let reader = services.frontContext(app) else {
+        guard !fieldMayNotBeRead(), !fieldTextStaysHere, let reader = services.frontContext(app) else {
             return perform(composer.frontContextRead(nil, id: id))
         }
         tasks.readFront(reader, id: id)
     }
 
-    /// The window's read answered (`TaskUpdate.front`): to the composer, or, not read in time, why not.
+    /// The window's read answered (`TaskUpdate.front`): to the composer, or, not read in time, why not (and whether
+    /// something was waiting to be sent).
     func frontAnswered(_ context: FrontContext?, timedOut: Bool, id: Int) -> [Composer.Effect] {
         guard timedOut else { return composer.frontContextRead(context, id: id) }
-        return composer.frontContextFailed(FrontContext.timedOut(InterfaceWords(language: composer.messages.language)), id: id)
+        let words = InterfaceWords(language: composer.messages.language)
+        return composer.frontContextFailed(FrontContext.timedOut(words, sending: composer.startsWhenFrontRead), id: id)
     }
 }

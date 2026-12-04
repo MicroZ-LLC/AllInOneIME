@@ -178,14 +178,14 @@ extension Composer {
         return [.updateMarkedText, .showPanel]
     }
 
-    /// ⌫ with nothing typed after the command: the attachment goes (a screenshot still being read is forgotten). The window
-    /// in front also with nothing typed after the magic key (one @), and it isn't asked for again in this draft.
+    /// ⌫ with nothing typed after the command, or after the magic key (one @): the attachment goes (a screenshot still
+    /// being read is forgotten; the window in front isn't asked for again in this draft).
     func removeAttachment() -> Bool {
-        guard let attached = attachment else { return false }
+        guard attachment != nil else { return false }
         if let command = draftCommand {
             guard draft == "\(commandTrigger)\(command.name) " else { return false }
         } else {
-            guard case .front = attached, draft == commandTrigger, oneAt != nil else { return false }
+            guard draft == commandTrigger, oneAt != nil else { return false }
         }
         attachment = nil
         (replyState.frontID, replyState.frontAside) = (nil, nil)
@@ -400,6 +400,8 @@ struct ReplyState {
     var readsFront: () -> Bool = { false }
     var frontID: Int?
     var frontDone = false
+    /// The text whose read took too long: not asked again for it but at the action key.
+    var frontRetry: String?
     /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
     var frontAside: Composer.Front?
 
@@ -408,6 +410,7 @@ struct ReplyState {
         attachment = nil
         frontID = nil
         frontDone = false
+        frontRetry = nil
         frontAside = nil
         recognitionID = nil
         startWhenRead = false

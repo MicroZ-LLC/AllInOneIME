@@ -41,7 +41,7 @@ extension Composer {
         let files = fileQuery != nil && oneAtFiles.query == fileQuery ? oneAtFiles.rows : []
         let key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
                            app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
-                           language: messages.language, screenshot: attachment != nil)
+                           language: messages.language, screenshot: attachmentPutsAskFirst)
         if let cached = oneAtCache, cached.key == key { return cached.rows }
         // The commands the letters start (nothing typed: all of them, as the command list keeps them).
         let named = letters.map { matches(for: $0) } ?? (text.isEmpty && selection == nil ? matches(for: "") : [])
@@ -82,7 +82,7 @@ extension Composer {
         var files: [String]
         var main: Language
         var language: String
-        /// A screenshot is attached: Ask AI first (`screenshotFirst`).
+        /// A screenshot is attached, or the window read: Ask AI first (`screenshotFirst`).
         var screenshot = false
     }
 
