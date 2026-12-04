@@ -372,6 +372,21 @@ struct FrontContextTests {
         #expect(input == "this sentence")
     }
 
+    /// `@translate` and `@improve` (revision 5): a sentence with a pointer in it is the text to translate, as before the
+    /// feature: never asked for, at the pause nor at the action key; what is typed goes.
+    @Test(arguments: ["I love this", "what does this mean", "This page is under construction", "the temperature is above 30"])
+    func translateASentenceWithAPointerTranslatesTheSentence(_ text: String) throws {
+        let c = composer()
+        let typed = draft(c, "translate", text)
+        #expect(asks(typed).isEmpty)
+        for pause in typed.compactMap({ if case let .frontPause(id) = $0 { id } else { nil } }) {
+            #expect(asks(c.frontPaused(id: pause)).isEmpty)
+        }
+        let effects = c.handleKeyDown(enterKey).effects
+        #expect(asks(effects).isEmpty && c.attachment == nil)
+        #expect(started(effects).map { $0.0 == .translate && $0.1 == text } == true, "\(effects)")
+    }
+
     /// Point 15 through one @: "please improve this sentence" never asks, and Improve runs at once on what is typed.
     @Test func oneAtsImproveRowDoesNotWaitForTheWindow() throws {
         let c = composer()
