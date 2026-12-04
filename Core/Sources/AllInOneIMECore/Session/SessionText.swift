@@ -166,7 +166,8 @@ public enum SessionText {
     }
 
     /// The lines about what the draft has attached (`Composer.attachment`): a screenshot being read, or read (two: on
-    /// this device, as `terms` call it, and only its text is sent), or the message copied into `@reply`; none without.
+    /// this device, as `terms` call it, and only its text is sent), the message copied into `@reply`, or the window in
+    /// front being read, then what was read (`FrontContext.chip`); none without.
     public static func attachmentHeader(_ composer: Composer, language: String,
                                         terms: PlatformTerms = Platform.current.terms) -> [String] {
         let t = InterfaceWords(language: language)
@@ -188,6 +189,10 @@ public enum SessionText {
         case let .copiedText(message)?:
             let count = message.count
             return [t.tr("复制的消息 · \(count) 字", "Copied message · \(count) characters")]
+        case .front(.reading)?:
+            return [FrontContext.reading(t)]
+        case let .front(.ready(front))?:
+            return [front.chip(t, limit: FrontContext.limit(composer.provider))]
         case nil:
             return []
         }
@@ -323,7 +328,7 @@ extension SessionText {
         case let .screenshot(.ready(text))? where composer.sendsFollowUpImage: return [screenshotSent(text, language: language)]
         case let .screenshot(.ready(text))?:
             return [t.tr("截图 · \(text.lineCount) 行 · 只发送认出的文字", "Screenshot · \(text.lineCount) lines · only its text is sent")]
-        case .copiedText?, nil: return []
+        case .copiedText?, .front?, nil: return []
         }
     }
 }

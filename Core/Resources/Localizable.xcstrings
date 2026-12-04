@@ -7582,6 +7582,100 @@
         }
       }
     },
+    "%@: %@ files" : {
+      "comment" : "%@：%@ 个文件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ Dateien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : %2$@ fichiers"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@ 個のファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 파일 %2$@개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ arquivos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@ 個檔案"
+          }
+        }
+      }
+    },
+    "%@: conversation, %@ messages" : {
+      "comment" : "%@：对话，%@ 条消息",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Unterhaltung, %2$@ Nachrichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversación, %2$@ mensajes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : conversation, %2$@ messages"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：会話、%2$@ 件のメッセージ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 대화, 메시지 %2$@개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversa, %2$@ mensagens"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：對話，%2$@ 則訊息"
+          }
+        }
+      }
+    },
     "%@: starts in %@" : {
       "comment" : "%@：用%@开始",
       "localizations" : {
@@ -7625,6 +7719,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@：用%@開始"
+          }
+        }
+      }
+    },
+    "%@: window text, %@ lines" : {
+      "comment" : "%@：窗口文字，%@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Fenstertext, %2$@ Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: texto de la ventana, %2$@ líneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : texte de la fenêtre, %2$@ lignes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：ウインドウのテキスト、%2$@ 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 창 텍스트, %2$@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: texto da janela, %2$@ linhas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：視窗文字，%2$@ 行"
           }
         }
       }
@@ -35648,6 +35789,53 @@
         }
       }
     },
+    "Nothing readable in this window: take a screenshot and press %@ to paste it" : {
+      "comment" : "这个窗口里没有读得到的文字；可以截图后按 %@ 贴进来",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Fenster ist nichts lesbar: Mach ein Bildschirmfoto und drück %@, um es einzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada legible en esta ventana: haz una captura de pantalla y pulsa %@ para pegarla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de lisible dans cette fenêtre : faites une capture d’écran et appuyez sur %@ pour la coller"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このウインドウには読み取れるテキストがありません。スクリーンショットを撮って %@ で貼り付けてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 창에는 읽을 수 있는 텍스트가 없습니다. 스크린샷을 찍고 %@ 키로 붙여 넣으세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada legível nesta janela: faça uma captura de tela e pressione %@ para colá-la"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個視窗裡沒有讀得到的文字；可以截圖後按 %@ 貼進來"
+          }
+        }
+      }
+    },
     "Nothing to undo from the last 10 minutes" : {
       "comment" : "10 分钟内没有可以撤销的设置修改",
       "localizations" : {
@@ -38957,6 +39145,53 @@
         }
       }
     },
+    "Page: %@" : {
+      "comment" : "网页：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページ：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網頁：%@"
+          }
+        }
+      }
+    },
     "Paste it" : {
       "comment" : "粘贴",
       "localizations" : {
@@ -41927,6 +42162,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "辨識截圖逾時；請再試一次"
+          }
+        }
+      }
+    },
+    "Reading the window took too long, so nothing was sent; try again" : {
+      "comment" : "读取窗口超时，没有发送；再试一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert, es wurde nichts gesendet; versuch es noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado, así que no se envió nada; inténtalo de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps, rien n’a été envoyé ; réessayez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎたため、何も送信していません。もう一度お試しください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸려 아무것도 보내지 않았습니다. 다시 시도하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais, então nada foi enviado; tente de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時，沒有傳送；再試一次"
+          }
+        }
+      }
+    },
+    "Reading…" : {
+      "comment" : "读取中…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gelesen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取り中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lendo…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取中…"
           }
         }
       }

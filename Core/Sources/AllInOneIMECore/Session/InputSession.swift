@@ -169,8 +169,8 @@ public final class InputSession {
     private(set) var preparingScripts: [Int: (script: ScriptCommand, arguments: [String])] = [:]
     /// The page asked for while `@agent …` is written (`wakePageIfAgent`), and the focus it was asked for in; what waits
     /// for a page being read.
-    private var wokenPage: PageSource?
-    private var pageLookedFor = -1
+    var wokenPage: PageSource?
+    var pageLookedFor = -1
     private var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
     /// `@reply`'s message as the composer sent it and with the web page added, for its refines.
     private var replyWithPage: (input: String, full: String)?
@@ -202,6 +202,7 @@ public final class InputSession {
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
         composer.readFieldText = { [weak self] in self?.readFieldText() }
         composer.pageContextApplies = { [weak self] in self.map { $0.agentPageContext && $0.pageSource() != nil } ?? false }
+        composer.readsFrontContext = { [weak self] in self.map { $0.agentPageContext && !$0.fieldTextStaysHere } ?? false }
         composer.finishesSuggestionPrefix = { [weak self] typed in self?.suggestionsPrefixFinished(by: typed) ?? false }
         // This week's stats: the characters typed, as a number (InputSession+WeekStats.swift).
         composer.typedIntoField = { [weak self] typed in self?.countTyped(typed) }
@@ -1351,9 +1352,8 @@ public final class InputSession {
                 // After the key has been answered: if the system asks whether this may read the clipboard, the app isn't
                 // left waiting for the key (and doesn't paste on its own meanwhile).
                 emit(.readClipboard(id: id))
-            case let .recognizeText(image, id):
-                // On the device: the image goes nowhere.
-                tasks.recognize(image, id: id, languages: ScreenText.languages(services.loadSettings()), with: services.recognizeText)
+            case .recognizeText, .readFrontContext:
+                readAttached(effect)  // a screenshot's text, the window in front (InputSession+FrontContext.swift)
             case .cancelConversion:
                 tasks.cancel(.request)
                 if let run = scriptRun { services.cancelScript(run.run) }
@@ -1570,10 +1570,8 @@ public final class InputSession {
             say(tr("已发送给 ", "Sent to ") + recipient.displayName)
         case let .saved(outcome):
             saved(outcome)
-        case let .recognized(text, image, request):
-            perform(composer.recognized(text, image: image, id: request))
-        case let .recognitionFailed(error, request):
-            perform(composer.recognitionFailed(composer.messages.reply.describe(failure: error), id: request))
+        case .recognized, .recognitionFailed, .front:
+            perform(attachedRead(update))
         case let .programs(missing, check):
             programsChecked(missing: missing, check: check)
         case let .noteFolderNamed(name, settings):
@@ -1742,19 +1740,6 @@ public final class InputSession {
 
     // MARK: - The web page
 
-    /// `@agent …` being written in a web browser: its page is asked for now, ready by ⏎; the draft given up (Esc, deleted,
-    /// refused, another command), it's given back.
-    private func wakePageIfAgent() {
-        // `@reply` with nothing selected, copied or pasted takes the page too.
-        let writingAgent = composer.draftCommand == .agent || composer.draftCommand == .reply && composer.replyTakesPage
-        if wokenPage != nil, !writingAgent { return releasePage() }
-        guard agentPageContext, wokenPage == nil, pageLookedFor != fieldSession, writingAgent else { return }
-        pageLookedFor = fieldSession
-        guard let page = pageSource() else { return }
-        wokenPage = page
-        page.wake()
-    }
-
     /// An `@question` about to be asked (`modelAhead`: typed or picked, or one @'s Ask AI row highlighted) while the
     /// questions go to a session (a CLI is the AI chosen, `Converter.questionSession`): the session's process starts now
     /// (off this thread), so that the answer doesn't wait for the agent to start. Once while the question stays ahead;
@@ -1778,19 +1763,6 @@ public final class InputSession {
             guard !Task.isCancelled, !secureInput.value() else { return }
             session.prewarm()
         }
-    }
-
-    /// The web page the field is in (`SessionServices.page`), never where the field's text stays here
-    /// (`FieldInfo.textStaysHere`: a terminal, a password manager).
-    private func pageSource() -> PageSource? {
-        fieldTextStaysHere ? nil : services.page(app)
-    }
-
-    /// The page given back, if `@agent` asked for it.
-    private func releasePage() {
-        wokenPage?.release()
-        wokenPage = nil
-        pageLookedFor = -1  // written again in this field, asked for again
     }
 
     deinit {

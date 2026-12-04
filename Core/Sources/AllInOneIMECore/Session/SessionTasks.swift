@@ -67,6 +67,8 @@ public enum TaskUpdate: Sendable {
     /// `text` nil: none was found, but the image can be sent (`image`).
     case recognized(ScreenText?, image: PromptImage?, request: Int)
     case recognitionFailed(any Error, request: Int)
+    /// The window in front read for request `request` (`readFront`): nil, nothing readable; `timedOut`, not read in time.
+    case front(FrontContext?, timedOut: Bool, request: Int)
     /// The commands whose program isn't installed, by check `check` (`InputSession.setCommands`).
     case programs(missing: Set<String>, check: Int)
     /// The name of a folder `@note` saves to, looked up (`MarkdownFolderDestination.name`), for `settings`.
@@ -641,15 +643,6 @@ public final class SessionTasks {
     }
 
     // MARK: - Work that ends on its own
-
-    /// The web page (`PageSource.reader`): a blocking read of up to seconds, on a queue of its own rather than the pool.
-    /// Its id: what `TaskUpdate.page` answers.
-    public func readPage(_ read: @escaping @Sendable () -> PageContext?) -> TaskID {
-        serial += 1
-        let (id, deliver) = (TaskID(slot: nil, serial: serial), deliver)
-        DispatchQueue.global(qos: .userInitiated).async { deliver(.task(id, .page(read()))) }
-        return id
-    }
 
     /// Whether each command's program is installed (`needed`: a command's name and its program), off the session's
     /// thread: the first check asks the user's shell for its PATH, which takes a moment.

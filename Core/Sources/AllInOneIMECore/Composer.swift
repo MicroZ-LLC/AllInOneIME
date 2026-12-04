@@ -126,6 +126,9 @@ public final class Composer {
         /// `Platform.current.text`), and hand it to `recognized(_:id:)`, or why not to `recognitionFailed(_:id:)`
         /// (Composer+Reply.swift).
         case recognizeText(image: Data, id: Int)
+        /// Read the window the field is in (`FrontContext`), off the main thread, and hand it to `frontContextRead(_:id:)`
+        /// (nil: nothing readable), or why not to `frontContextFailed(_:id:)` (Composer+FrontContext.swift).
+        case readFrontContext(id: Int)
         case cancelConversion
         /// Show or refresh the candidate panel.
         case showPanel
@@ -1210,7 +1213,9 @@ public final class Composer {
 
     /// `effects` for a field the draft isn't in (`draftInPanel`): nothing is marked there, so what would show the
     /// marked text again shows the panel.
+    /// The window in front is asked for here once the draft points at it (`askFrontIfPointed`).
     func forField(_ effects: [Effect]) -> [Effect] {
+        let effects = effects + askFrontIfPointed(after: effects)
         guard draftInPanel, effects.contains(.updateMarkedText) else { return effects }
         let panel = effects.contains(.showPanel) || effects.contains(.hidePanel)
         return effects.filter { $0 != .updateMarkedText } + (panel ? [] : [.showPanel])
@@ -3098,8 +3103,8 @@ public final class Composer {
         resetRefine()
         // Local, like a note: no AI, nothing sent, so neither a No-AI app nor secure input holds it back.
         if command.kind == .snippet { return .consumed(insertSnippet(command)) }
-        let typed = sentText
-        // `@reply`, and any command while its screenshot is still being read (Composer+Reply.swift).
+        let typed = typedBesideFront(sentText)
+        // `@reply`, and any command while its screenshot (or the window) is still being read (Composer+Reply.swift).
         if let response = startReply(command, typed: typed) { return response }
         // The text selected when the draft started (`selectionInUse`): the command's text when nothing is typed after
         // it; a question typed after it is about it. Otherwise what is typed is the text (and for `@improve` and
@@ -3113,7 +3118,7 @@ public final class Composer {
         } else {
             input = selected ?? typed
         }
-        if let screenshot, command.kind != .convert { input = Prompt.withScreenshot(input, screenshot) }
+        if let screenshot, command.kind != .convert { input = withAttached(input, screenshot) }
         if command.kind == .message { return startMessage(command, input: input) }
         if command.kind == .settings, !isLevelTwo {
             return .consumed(finish(committing: "") + [command == .stats ? .openSettingsAt(.weekStats) : .openSettings, used(command)])
@@ -3222,12 +3227,6 @@ public final class Composer {
         highlightOverride = nil
         activeCommand = command
         return requestCounter
-    }
-
-    /// The response to the action key once `start` is the request's effect (`beginRequest`): the panel shows it, each of
-    /// `commands` (it and those inside its text) counts as used, and code in the text that wasn't run (`codeLeft`) is said.
-    func requestStarted(_ start: Effect, commands: [Command], codeLeft: Bool) -> Response {
-        .consumed([start, .updateMarkedText, .showPanel] + commands.map(used) + (codeLeft ? [.notice(messages.codeNotRun)] : []))
     }
 
     // MARK: Snippets

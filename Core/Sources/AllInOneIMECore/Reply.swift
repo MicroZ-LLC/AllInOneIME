@@ -15,7 +15,8 @@ public struct FieldText: Equatable, Sendable {
 
 /// What `@reply` knows when it's sent, nearest first: what the user typed after it (`intent`), the text selected in the
 /// field, a message copied and pasted in (⌃V), a screenshot of the conversation (read on the device: `ScreenText`), the
-/// text around the caret, and the language to reply in, the other party's (`language`). The Chrome page, when it applies,
+/// window the field is in (read for a request that points at it: `FrontContext`), the text around the caret, and the
+/// language to reply in, the other party's (`language`). The Chrome page, when it applies,
 /// is added by the shell (`Prompt.replyMessage(_:page:)`). Each layer is capped (`Limits`).
 public struct ReplyContext: Equatable, Sendable {
     public enum Limits {
@@ -38,26 +39,29 @@ public struct ReplyContext: Equatable, Sendable {
     public var message: String?
     /// The screenshot's transcript, rendered and capped ("them: …" / "me: …" when both sides are there).
     public var screenshot: String?
+    /// The window's text (`FrontContext.text(limit:)`, capped as the screenshot is).
+    public var window: String?
     public var field: FieldText?
     /// The reply's language by its English name ("Japanese"); nil: the other party's, as the prompt says.
     public var language: String?
 
     public init(intent: String = "", selection: String? = nil, message: String? = nil, screenshot: String? = nil,
-                field: FieldText? = nil, language: String? = nil) {
+                window: String? = nil, field: FieldText? = nil, language: String? = nil) {
         self.intent = intent
         self.selection = selection
         self.message = message
         self.screenshot = screenshot
+        self.window = window
         self.field = field
         self.language = language
     }
 
     /// The context from what the composer has, each layer capped; the language is told from the first of the other
-    /// party's last 3 messages, the screenshot, the message, the selection and the field after the caret that has text
-    /// (`Platform.current.languages`, at least `languageConfidence` sure), Chinese in the characters the user types in
-    /// (`chinese`, `Config.typedChinese`), whichever the other party writes.
-    public static func make(intent: String, selection: String?, message: String?, screen: ScreenText?, field: FieldText?,
-                            provider: Provider, chinese: ChineseCharacters = .simplified) -> ReplyContext {
+    /// party's last 3 messages, the screenshot, the window, the message, the selection and the field after the caret that
+    /// has text (`Platform.current.languages`, at least `languageConfidence` sure), Chinese in the characters the user
+    /// types in (`chinese`, `Config.typedChinese`), whichever the other party writes.
+    public static func make(intent: String, selection: String?, message: String?, screen: ScreenText?, window: String? = nil,
+                            field: FieldText?, provider: Provider, chinese: ChineseCharacters = .simplified) -> ReplyContext {
         func nonEmpty(_ text: String?) -> String? {
             guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
             return text
@@ -68,13 +72,14 @@ public struct ReplyContext: Equatable, Sendable {
             intent: cappedIntent(intent),
             selection: nonEmpty(selection).map { String($0.prefix(Limits.selection)) },
             message: nonEmpty(message).map { lastLines($0, limit: Limits.message) },
-            screenshot: nonEmpty(transcript?.text(limit: limit)))
+            screenshot: nonEmpty(transcript?.text(limit: limit)),
+            window: nonEmpty(window).map { lastLines($0, limit: limit) })
         if let field {
             let before = String(field.before.suffix(Limits.fieldBefore)), after = String(field.after.prefix(Limits.fieldAfter))
             if nonEmpty(before) != nil || nonEmpty(after) != nil { context.field = FieldText(before: before, after: after) }
         }
         let them = transcript.map { $0.last(3).joined(separator: "\n") }
-        let sources = [them, context.screenshot, context.message, context.selection, context.field?.after]
+        let sources = [them, context.screenshot, context.window, context.message, context.selection, context.field?.after]
         if let text = sources.lazy.compactMap(nonEmpty).first { context.language = language(of: text, chinese: chinese) }
         return context
     }
@@ -94,7 +99,7 @@ public struct ReplyContext: Equatable, Sendable {
 
     /// Nothing to reply to and nothing to say: no request (`Composer.Messages.replyHint`).
     public var isEmpty: Bool {
-        intent.isEmpty && selection == nil && message == nil && screenshot == nil && field == nil
+        intent.isEmpty && selection == nil && message == nil && screenshot == nil && window == nil && field == nil
     }
 
     /// The English name of the language `text` is written in, when `Platform.current.languages` is sure enough: Chinese
@@ -187,7 +192,7 @@ public enum ReplyParser {
 
 extension Prompt {
     /// Bump when the wording of `replySystem` or `replyMessage` changes (part of `@reply`'s cache key).
-    public static let replyVersion = 1
+    public static let replyVersion = 2
 
     /// The instructions of `@reply`: three replies, separated by "---", shaped for the kind of app (a chat message, an
     /// email body), in `tone`.
@@ -203,6 +208,7 @@ extension Prompt {
             could send as their own. The user's message gives what is known, in tags, nearest first: <intent> what the \
             user wants to say (missing: answer sensibly on their behalf), <selected_text> text they selected, \
             <their_message> a message they copied, <screenshot> the conversation as read from a screenshot, \
+            <window> the text of the window they are typing in (the conversation or the page, read by the input method), \
             <field_before_caret> and <field_after_caret> the text around their cursor, <page> the web page they are on.
 
             Write 3 different replies the user could send, separated by a line containing only ---. Nothing else: no \
@@ -230,7 +236,8 @@ extension Prompt {
         if !context.intent.isEmpty { parts.append("<intent>\(escaped(context.intent))</intent>") }
         if let language = context.language { parts.append("<reply_language>\(language)</reply_language>") }
         for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),
-                            ("screenshot", context.screenshot), ("field_before_caret", context.field?.before),
+                            ("screenshot", context.screenshot), ("window", context.window),
+                            ("field_before_caret", context.field?.before),
                             ("field_after_caret", context.field?.after)] {
             if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 parts.append("<\(tag)>\n\(escaped(text))\n</\(tag)>")
