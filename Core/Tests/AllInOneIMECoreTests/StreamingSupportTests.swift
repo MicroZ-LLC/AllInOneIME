@@ -72,6 +72,19 @@ struct StreamingSupportTests {
         #expect(StubURLProtocol.requests(host: host).last?.value(forHTTPHeaderField: "Accept") == "application/json")
     }
 
+    /// The request without streaming waits at least a minute (nothing comes until the whole answer is written); the
+    /// streamed one keeps the configured 15 s.
+    @Test func theWholeAnswerWaitsLonger() async {
+        let host = "streaming-timeout.test"
+        #expect(config(host).timeoutSeconds == 15)
+        StubURLProtocol.register(host: host, [Self.sse(#"data: {"choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}"#
+            + "\n\ndata: [DONE]\n\n"), Self.whole])
+        let sent = await send(host)
+        #expect(sent.error == nil, "\(sent)")
+        let timeouts = StubURLProtocol.requests(host: host).map(\.timeoutInterval)
+        #expect(timeouts.count == 2 && timeouts.first == 15 && (timeouts.last ?? 0) >= 60, "\(timeouts)")
+    }
+
     /// An HTTP error whose body echoes the key: the error has the rest, never the key; for every provider.
     @Test func theKeyInAnHTTPErrorIsMasked() async {
         let host = "streaming-http-key.test"

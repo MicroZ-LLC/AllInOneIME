@@ -10,6 +10,9 @@ import FoundationNetworking
 enum WholeAnswer {
     /// The most of a body read: an answer is a few kilobytes.
     static let limit = 4 * 1024 * 1024
+    /// The least time the request waits, in seconds: without streaming nothing arrives until the whole answer is
+    /// written, so the configured wait (15 s by default, between a stream's chunks) would cut off a slow model.
+    static let minimumTimeout: TimeInterval = 60
 
     /// `warmth` told of an answer (`ConnectionWarmth.answered`), as `SSEStream.events`.
     static func events(_ streamed: URLRequest, provider: Provider, session: URLSession,
@@ -44,7 +47,8 @@ enum WholeAnswer {
         }
     }
 
-    /// `request` with `"stream": false` in its body, and JSON accepted: nothing else changed.
+    /// `request` with `"stream": false` in its body, JSON accepted, and at least `minimumTimeout` to answer: nothing
+    /// else changed.
     static func unstreamed(_ request: URLRequest, provider: Provider) throws -> URLRequest {
         guard let data = request.httpBody, var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw ProviderError.invalidResponse(provider, "no request body")
@@ -53,6 +57,7 @@ enum WholeAnswer {
         var request = request
         request.httpBody = try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys, .withoutEscapingSlashes])
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = max(request.timeoutInterval, minimumTimeout)
         return request
     }
 
