@@ -97,8 +97,9 @@ extension Composer {
     /// @) whose text points at it (`FrontPointer`) and would take it (`frontInUse`), with no selection (nor one being read)
     /// and nothing attached, and not asked for (or taken away) in this draft yet.
     var frontWanted: Bool {
-        guard !replyState.frontDone, attachment == nil, selection == nil, !selectionPending, !isLevelTwo, voice == .off,
-              readsFrontContext(), aiAllowed(), !secureInputActive(), frontInUse else { return false }
+        // The draft's own state first: this runs on every key (`forField`), the session's hooks only for a draft.
+        guard !draft.isEmpty, !replyState.frontDone, attachment == nil, selection == nil, !selectionPending, !isLevelTwo,
+              voice == .off, frontInUse, readsFrontContext(), aiAllowed(), !secureInputActive() else { return false }
         return FrontPointer.points(at: draftCommand == nil ? String(draft.dropFirst(commandTrigger.count)) : sentText)
     }
 
