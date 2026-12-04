@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import ApplicationServices
 
@@ -70,14 +71,15 @@ enum PageContextReader {
     }
 
     /// Turned on by an earlier run that ended before turning it off (a crash, a reinstall): off again, for the
-    /// processes that are still Chrome. At launch.
+    /// processes that are still a Chromium browser (Chrome for `@agent`, any of them for the window in front:
+    /// `FrontContextReader`). At launch.
     static func releaseLeftOver() {
         let pids = (UserDefaults.standard.array(forKey: ownedKey) as? [Int]) ?? []
         guard !pids.isEmpty else { return }
         UserDefaults.standard.removeObject(forKey: ownedKey)
         queue.async {
             boundCalls()
-            for pid in pids.map(pid_t.init) where NSRunningApplication(processIdentifier: pid).map({ browsers.contains($0.bundleIdentifier ?? "") }) == true {
+            for pid in pids.map(pid_t.init) where NSRunningApplication(processIdentifier: pid).map({ ChromiumApps.isBrowser($0.bundleIdentifier ?? "") }) == true {
                 _ = turnOff(pid)
                 log.notice("page context: Chrome's accessibility tree turned off again (left on by an earlier run)")
             }
