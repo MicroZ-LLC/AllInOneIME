@@ -62,7 +62,7 @@ enum WeekStatsImages {
         }
     }
 
-    /// The menu bar panel dropped down, its row of the week on top, with the self-test's stand-ins for the rest.
+    /// The menu bar panel dropped down, its card of the week from `store`, with the self-test's stand-ins for the rest.
     private static func menuBar(_ name: String, _ store: WeekStatsStore, _ output: URL, _ appearance: NSAppearance.Name,
                                 chinese: Bool) {
         let stand = PanelStandIns()

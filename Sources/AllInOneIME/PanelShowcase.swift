@@ -3,19 +3,23 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// `AllInOneIME --showcase OUT-DIR [dark] [zh]`: the menu bar panel as it looks on screen, for the release
-/// notes and the wiki. The real panel with the self-test's sample data (English; `zh`: Chinese) drops down over a
-/// colorful window, so its frosted glass has something to blur, and is captured with `screencapture`:
-/// `panel.png` as it opens, `panel-swipe.png` with a task swiped open to its Remove button, and the candidate
-/// panel under a line being typed: `candidates.png` in a column, `candidates-horizontal.png` in a row; then two
-/// settings menus open (`captureLanguageMenu`): `language-menu.png` and `note-save-to-menu.png`. An
-/// offscreen render can't show the glass (nothing is behind it). Needs the screen unlocked; the windows
-/// are up for about four seconds. Nothing real is read: Notes, Reminders and Claude Code are stand-ins.
+/// `AllInOneIME --showcase OUT-DIR [dark] [zh] …`: the menu bar panel drawn offscreen with sample data
+/// (`PanelWidgetsShowcase`), for the README, the release notes and the wiki. With `screen`, what only the screen can show
+/// instead, captured with `screencapture` over a colorful window (its frosted glass has something to blur): the candidate
+/// panel under a line being typed, `candidates.png` in a column and `candidates-horizontal.png` in a row; then two
+/// settings menus open (`captureLanguageMenu`): `language-menu.png` and `note-save-to-menu.png`. That needs the screen
+/// unlocked; the windows are up for a few seconds.
 @MainActor
 enum PanelShowcase {
     static let backdrop = CGRect(x: 120, y: 160, width: 760, height: 450)
 
-    static func run(output: URL, dark: Bool, chinese: Bool) -> Never {
+    /// `options`, the command's words (`PanelWidgetsShowcase` reads the panel's).
+    static func run(output: URL, dark: Bool, chinese: Bool, options: [String]) -> Never {
+        if options.contains("screen") { runOnScreen(output: output, dark: dark, chinese: chinese) }
+        PanelWidgetsShowcase.run(output: output, dark: dark, chinese: chinese, options: options)
+    }
+
+    static func runOnScreen(output: URL, dark: Bool, chinese: Bool) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -27,17 +31,6 @@ enum PanelShowcase {
         back.level = .normal
         back.orderFrontRegardless()
 
-        // This week's row on top: the design's sample week, never the user's counts.
-        let week = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-week-\(UUID().uuidString)")
-        WeekStatsShared.use(WeekStatsSamples.store(in: week), icons: WeekStatsSamples.icon)
-        let stand = PanelStandIns()
-        stand.sample(chinese: chinese)
-        let panel = FloatingPanel(sources: stand.sources)
-        panel.prepareWindow = { $0.appearance = appearance }
-        // Under an icon near the backdrop's top right, as from the menu bar.
-        let anchor = CGRect(x: backdrop.maxX - 120, y: backdrop.maxY - 40, width: 22, height: 24)
-        panel.show(below: anchor)
-
         func capture(_ name: String) {
             let height = NSScreen.screens[0].frame.height  // screencapture counts from the top
             let task = Process()
@@ -48,52 +41,36 @@ enum PanelShowcase {
             task.waitUntilExit()
             print("  \(output.appendingPathComponent(name).path)")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        let footer = chinese ? "空格 选词 · 开头打 @ 用命令" : "Space picks · @ for commands"
+        // As under a line being typed at the backdrop's left.
+        let line = NSRect(x: backdrop.minX + 60, y: backdrop.maxY - 150, width: 2, height: 20)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             MainActor.assumeIsolated {
-                capture("panel.png")
-                // The candidate panel, as under a line being typed at the backdrop's left.
-                panel.closeDropDown()
                 let rows = (chinese ? ["哦", "噢", "喔", "欧", "偶"] : ["oh", "ok", "of", "on", "out"]).enumerated().map {
                     PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
                 }
-                let line = NSRect(x: backdrop.minX + 60, y: backdrop.maxY - 150, width: 2, height: 20)
                 CandidatePanel.shared.appearance = appearance
-                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 0,
-                                                      footer: chinese ? "空格 选词 · 开头打 @ 用命令" : "Space picks · @ for commands"),
-                                           anchor: line)
+                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 0, footer: footer), anchor: line)
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
             MainActor.assumeIsolated {
                 capture("candidates.png")
                 // The same in a row (`candidateLayout`), the second highlighted as → would.
                 let rows = (chinese ? ["我们", "我门", "握们", "沃们", "卧"] : ["we", "well", "were", "went", "west"]).enumerated().map {
                     PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
                 }
-                let line = NSRect(x: backdrop.minX + 60, y: backdrop.maxY - 150, width: 2, height: 20)
-                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 1,
-                                                      footer: chinese ? "空格 选词 · 开头打 @ 用命令" : "Space picks · @ for commands",
+                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 1, footer: footer,
                                                       detail: chinese ? "第 1 页" : "page 1", horizontal: true),
                                            anchor: line)
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
             MainActor.assumeIsolated {
                 capture("candidates-horizontal.png")
                 CandidatePanel.shared.hide()
-                panel.show(below: anchor)
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.2) {
-            MainActor.assumeIsolated {
-                if case let .list(rows) = panel.tasks, let row = rows.first { panel.showSwiped(.task(row.id)) }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    MainActor.assumeIsolated {
-                        capture("panel-swipe.png")
-                        panel.closeDropDown()
-                        captureLanguageMenu(output: output, appearance: appearance)
-                    }
-                }
+                back.orderOut(nil)
+                captureLanguageMenu(output: output, appearance: appearance)
             }
         }
         app.run()
