@@ -46,6 +46,23 @@ struct FrontPointerTests {
         #expect(!FrontPointer.points(at: text), "\(text)")
     }
 
+    /// "That" and its like (revision 3): never as the last word ("I know that" is a sentence), nor before "into
+    /// <language>"; before a front noun or in a closed frame, as "this" and its like.
+    @Test(arguments: ["I know that", "that", "eso", "isso", "cela", "das", "それ", "그거", "Fasse das", "Resume eso",
+                      "Traduza isso", "Résume cela", "translate that into Japanese"])
+    func farWordsDoNotPointAsTheLastWord(_ text: String) {
+        #expect(!FrontPointer.points(at: text, converts: true), "\(text)")
+    }
+
+    /// ... and where they do point: a frame of their language, a front noun; the near ones as before.
+    @Test(arguments: ["what does that mean", "what does that say", "translate that page", "Was bedeutet das?",
+                      "Fasse das zusammen", "¿Qué significa eso?", "O que significa isso?",
+                      "Que veut dire cela ?", "cela veut dire quoi", "それを要約して", "그거 요약해줘", "summarize this",
+                      "Resume esto", "Résume ceci", "Résume ça", "Fasse dies zusammen", "これ", "이거"])
+    func farWordsPointInAFrameOrBeforeAFrontNoun(_ text: String) {
+        #expect(FrontPointer.points(at: text), "\(text)")
+    }
+
     /// While the text is typed, a spaced word at its end may still become another: it points once something but a
     /// letter or a space follows it, or at the action key (`final`).
     @Test func aWordStillBeingTypedPointsOnlyOnceItEnds() {

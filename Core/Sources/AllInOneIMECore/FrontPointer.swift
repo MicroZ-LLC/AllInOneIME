@@ -10,10 +10,12 @@ import Foundation
 /// - R1 content: a colon, a line break, a quote mark, a link or an email address: the text is there to be worked on.
 /// - R2 length: more than 6 words, or more than 15 Chinese or Japanese characters: a text, not a request about one.
 /// - R3 position: a word that points must stand where it points. A place ("above", "上面", "上記", "위의", "oben") anywhere;
-///   a demonstrative ("this", "这个", "これ", "이거", "das", "esto", "ça", "isso") only as the last word, before a front noun
-///   ("this page", "这条消息", "この内容"), in a closed frame ("what does this mean", "这个怎么回", "把这个…", "これを要約して",
-///   "이거 요약해줘", "ça veut dire"), or, for `@translate` and `@improve`, before "into <language>" ("这个翻成日语"). The
-///   adjectives ("この", "ce", "este", "이") only before a front noun.
+///   a demonstrative ("this", "这个", "これ", "이거", "dies", "esto", "ça", "isto") only as the last word, before a front
+///   noun ("this page", "这条消息", "この内容"), in a closed frame ("what does this mean", "这个怎么回", "把这个…", "これを要約
+///   して", "이거 요약해줘", "ça veut dire", "qué significa eso", "fasse das zusammen"), or, for `@translate` and `@improve`,
+///   before "into <language>" ("这个翻成日语"). "That" and its like ("eso", "isso", "cela", "das", "それ", "그거") only
+///   before a front noun or in a closed frame: "I know that" is a sentence. The adjectives ("この", "ce", "este", "이") only
+///   before a front noun.
 ///
 /// First the text is normalised: lowercased; "please" and its kin dropped; at the end, punctuation, Chinese particles
 /// (的, 吧, 一下…) and German separable particles ("fasse das zusammen"). Where a language writes spaces the words count

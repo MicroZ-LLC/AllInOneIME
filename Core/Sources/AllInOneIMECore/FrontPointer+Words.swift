@@ -10,10 +10,13 @@ extension FrontPointer {
     enum Tongue: Sendable { case english, chinese, japanese, korean, german, spanish, french, portuguese }
 
     /// A demonstrative ("this", "这个", "これ", "이거"): `pronoun` if it points alone (the last word, a frame, "into
-    /// <language>"); else only before a front noun ("この内容", "ce message", "이 메시지").
+    /// <language>"); else only before a front noun ("この内容", "ce message", "이 메시지"). `far`: "that" and its like ("eso",
+    /// "isso", "cela", "das", "それ", "그거") point alone only in a frame, never as the last word nor before "into <language>":
+    /// "I know that" is a sentence of its own (0.7.7, revision 3).
     struct Demonstrative: Sendable {
         let phrase: Phrase
         let pronoun: Bool
+        let far: Bool
         let tongue: Tongue
     }
 
@@ -33,19 +36,20 @@ extension FrontPointer {
     ])
 
     static let demonstratives: [Demonstrative] = {
-        func list(_ words: [String], _ tongue: Tongue, pronoun: Bool = true) -> [Demonstrative] {
-            phrases(words).map { Demonstrative(phrase: $0, pronoun: pronoun, tongue: tongue) }
+        func list(_ words: [String], _ tongue: Tongue, pronoun: Bool = true, far: Bool = false) -> [Demonstrative] {
+            phrases(words).map { Demonstrative(phrase: $0, pronoun: pronoun, far: far, tongue: tongue) }
         }
         let chinese = ["个", "些", "条", "段", "篇", "封", "页", "张", "句", "则"].map { "这" + $0 }
             + ["個", "些", "條", "段", "篇", "封", "頁", "張", "句", "則"].map { "這" + $0 }
-        let all = list(["this", "these", "that"], .english) + list(chinese, .chinese)
-            + list(["これ", "それ"], .japanese) + list(["この", "その"], .japanese, pronoun: false)
-            + list(["이거", "이것", "이건", "이걸", "이게", "그거", "그것", "그건"], .korean)
+        let all = list(["this", "these"], .english) + list(["that"], .english, far: true) + list(chinese, .chinese)
+            + list(["これ"], .japanese) + list(["それ"], .japanese, far: true) + list(["この", "その"], .japanese, pronoun: false)
+            + list(["이거", "이것", "이건", "이걸", "이게"], .korean) + list(["그거", "그것", "그건"], .korean, far: true)
             + list(["이"], .korean, pronoun: false)
-            + list(["das", "dies", "dieses", "diese", "diesen", "diesem", "dieser"], .german)
-            + list(["esto", "eso"], .spanish) + list(["este", "esta"], .spanish, pronoun: false)
-            + list(["ceci", "cela", "ça"], .french) + list(["ce", "cette", "cet"], .french, pronoun: false)
-            + list(["isto", "isso"], .portuguese)
+            + list(["dies", "dieses", "diese", "diesen", "diesem", "dieser"], .german) + list(["das"], .german, far: true)
+            + list(["esto"], .spanish) + list(["eso"], .spanish, far: true) + list(["este", "esta"], .spanish, pronoun: false)
+            + list(["ceci", "ça"], .french) + list(["cela"], .french, far: true)
+            + list(["ce", "cette", "cet"], .french, pronoun: false)
+            + list(["isto"], .portuguese) + list(["isso"], .portuguese, far: true)
         return all.sorted { $0.phrase.units.joined().count > $1.phrase.units.joined().count }
     }()
 
@@ -84,7 +88,10 @@ extension FrontPointer {
     /// Words dropped wherever they are: they ask nicely, and point at nothing.
     static let fillers: [Phrase] = phrases(["please", "pls", "for me", "bitte", "por favor", "s'il te plaît", "s'il vous plaît"])
     /// Dropped at the end, again and again: Chinese particles, and German separable particles ("fasse das zusammen").
-    static let trailing: [Phrase] = phrases(["的", "吧", "呢", "吗", "嗎", "啊", "呀", "了", "一下", "zusammen", "durch"])
+    static let trailing: [Phrase] = phrases(["的", "吧", "呢", "吗", "嗎", "啊", "呀", "了", "一下"] + separable)
+    /// The German separable particles: the verb's own end, which closes a frame around what is before it ("fasse das
+    /// zusammen", "lies das durch").
+    static let separable = ["zusammen", "durch"]
 
     // MARK: Frames
 
@@ -92,6 +99,12 @@ extension FrontPointer {
     static let chineseFrames: [Phrase] = phrases([
         "怎么", "怎样", "如何", "什么", "啥", "说的", "讲的", "写的", "对吗", "对不对",
         "怎麼", "怎樣", "什麼", "說的", "講的", "寫的", "對嗎", "對不對",
+    ])
+    /// Before a demonstrative of German, Spanish, French or Portuguese: its meaning is asked about, as "what does this
+    /// mean" asks ("was bedeutet das", "qué significa eso", "que veut dire cela", "o que significa isso").
+    static let meaningAsked: [Phrase] = phrases([
+        "was bedeutet", "was heißt", "was heisst", "qué significa", "que significa", "qué quiere decir", "que quiere decir",
+        "que quer dizer", "que veut dire", "que signifie",
     ])
     /// Before a Chinese demonstrative: it is what is worked on ("把这个翻成英文").
     static let chineseObjectMarks: Set<String> = ["把", "将", "將"]

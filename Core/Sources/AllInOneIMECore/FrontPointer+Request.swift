@@ -14,6 +14,9 @@ extension FrontPointer {
         private(set) var dropped: [Int] = []
         /// The units inside a phrase that points at nothing (`exceptions`).
         private(set) var blocked: Set<Int> = []
+        /// It ended with a German separable particle, dropped: the verb closes a frame around its last word ("fasse das
+        /// zusammen").
+        private(set) var closedBySeparable = false
 
         init?(_ text: String, final: Bool) {
             let lower = Array(text.lowercased())
@@ -39,6 +42,7 @@ extension FrontPointer {
                 let count: Int? = last.kind == .mark ? 1
                     : trailing.first { match($0, at: kept.count - $0.units.count, in: kept) }?.units.count
                 guard let count else { break }
+                if count == 1, separable.contains(last.text) { closedBySeparable = true }
                 dropped += kept.suffix(count).flatMap(\.range)
                 kept.removeLast(count)
             }
@@ -106,7 +110,9 @@ extension FrontPointer {
                     return start..<end + noun.units.count
                 }
                 guard word.pronoun else { continue }
-                if end == units.count || inFrame(word, start, end) || converts && goesInto(at: end) { return start..<end }
+                if !word.far && (end == units.count || converts && goesInto(at: end)) || inFrame(word, start, end) {
+                    return start..<end
+                }
             }
             return nil
         }
@@ -116,14 +122,16 @@ extension FrontPointer {
         }
 
         /// Whether the demonstrative at `start..<end` stands in a closed frame of its language: asked about ("what does this
-        /// mean", "这个怎么回", "これは何", "이게 뭐야", "ça veut dire quoi") or worked on ("把这个…").
+        /// mean", "这个怎么回", "これは何", "이게 뭐야", "ça veut dire quoi", "qué significa eso") or worked on ("把这个…",
+        /// "fasse das zusammen").
         private func inFrame(_ word: Demonstrative, _ start: Int, _ end: Int) -> Bool {
+            let meaning = meaningAsked.contains { match($0, at: start - $0.units.count, in: units) }
             switch word.tongue {
             case .english:
                 return start >= 2 && units[start - 2].text == "what" && ["does", "do"].contains(units[start - 1].text)
                     && end < units.count && !units[end].open && ["mean", "say"].contains(units[end].text)
             case .french:
-                return word.phrase.units == ["ça"] && match(FrontPointer.veutDire, at: end, in: units)
+                return meaning || match(FrontPointer.veutDire, at: end, in: units)
             case .chinese:
                 if start > 0, chineseObjectMarks.contains(units[start - 1].text) { return true }
                 let next = end < units.count && units[end].text == "是" ? end + 1 : end
@@ -132,8 +140,10 @@ extension FrontPointer {
                 return japaneseRequest(after: end)
             case .korean:
                 return end < units.count && units[end].kind == .word && koreanRequests.contains { units[end].text.hasPrefix($0) }
-            case .german, .spanish, .portuguese:
-                return false
+            case .german:
+                return meaning || closedBySeparable && end == units.count
+            case .spanish, .portuguese:
+                return meaning
             }
         }
 
