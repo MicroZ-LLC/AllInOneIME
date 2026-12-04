@@ -82,22 +82,36 @@ public struct FrontContext: Equatable, Sendable {
     }
 
     /// What the panel calls it, in the interface language `t`'s: "Slack: conversation, 12 messages", "Page: <title>",
-    /// "Finder: 2 files", "Notes: window text, 8 lines". The counts are of what goes (`limit`).
+    /// "Finder: 2 files", "Notes: window text, 8 lines" (one: "1 message", "1 file", "1 line"). The counts are of what goes
+    /// (`limit`).
     public func chip(_ t: InterfaceWords, limit: Int = ReplyContext.Limits.message) -> String {
         switch source {
         case .conversation:
             let count = text(limit: limit).split(separator: "\n").count
+            guard count != 1 else { return t.tr("\(app)：对话，1 条消息", "\(app): conversation, 1 message") }
             return t.tr("\(app)：对话，\(count) 条消息", "\(app): conversation, \(count) messages")
         case let .page(page):
             let title = Self.nonEmpty(page.title) ?? Self.nonEmpty(page.url) ?? app
             return t.tr("网页：\(SessionText.preview(title, limit: 40))", "Page: \(SessionText.preview(title, limit: 40))")
         case let .files(files):
             let count = files.count
+            guard count != 1 else { return t.tr("\(app)：1 个文件", "\(app): 1 file") }
             return t.tr("\(app)：\(count) 个文件", "\(app): \(count) files")
         case let .window(title, lines):
             let count = Self.lines(lines).count + (Self.nonEmpty(title) == nil ? 0 : 1)
+            guard count != 1 else { return t.tr("\(app)：窗口文字，1 行", "\(app): window text, 1 line") }
             return t.tr("\(app)：窗口文字，\(count) 行", "\(app): window text, \(count) lines")
         }
+    }
+
+    /// The panel's line under the chip where more goes than it names: the text of the files selected (Finder's plain-text
+    /// files), "The text of 2 files goes too". Nil: nothing more.
+    public func contentsNote(_ t: InterfaceWords) -> String? {
+        guard case let .files(files) = source else { return nil }
+        let count = files.filter { Self.nonEmpty($0.contents) != nil }.count
+        guard count > 0 else { return nil }
+        guard count != 1 else { return t.tr("1 个文件的内容也会发送", "The text of 1 file goes too") }
+        return t.tr("\(count) 个文件的内容也会发送", "The text of \(count) files goes too")
     }
 
     /// What it is, in the request (`Prompt.withFrontContext`).

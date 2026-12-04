@@ -7677,6 +7677,53 @@
         }
       }
     },
+    "%@: 1 file" : {
+      "comment" : "%@：1 个文件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : 1 fichier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：1 個のファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 파일 1개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 arquivo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：1 個檔案"
+          }
+        }
+      }
+    },
     "%@: conversation, %@ messages" : {
       "comment" : "%@：对话，%@ 条消息",
       "localizations" : {
@@ -7720,6 +7767,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：對話，%2$@ 則訊息"
+          }
+        }
+      }
+    },
+    "%@: conversation, 1 message" : {
+      "comment" : "%@：对话，1 条消息",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Unterhaltung, 1 Nachricht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversación, 1 mensaje"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : conversation, 1 message"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：会話、1 件のメッセージ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 대화, 메시지 1개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversa, 1 mensagem"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：對話，1 則訊息"
           }
         }
       }
@@ -7814,6 +7908,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：視窗文字，%2$@ 行"
+          }
+        }
+      }
+    },
+    "%@: window text, 1 line" : {
+      "comment" : "%@：窗口文字，1 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Fenstertext, 1 Zeile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: texto de la ventana, 1 línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : texte de la fenêtre, 1 ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：ウインドウのテキスト、1 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 창 텍스트, 1줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: texto da janela, 1 linha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：視窗文字，1 行"
           }
         }
       }
@@ -42261,6 +42402,53 @@
         }
       }
     },
+    "Reading the window took too long; it's read again when you send" : {
+      "comment" : "读取窗口超时；发送时会再读一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert; es wird beim Senden noch einmal gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado; se volverá a leer al enviar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps ; elle sera relue à l’envoi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎました。送信するときにもう一度読み取ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸렸습니다. 보낼 때 다시 읽습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais; ela será lida de novo ao enviar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時；傳送時會再讀一次"
+          }
+        }
+      }
+    },
     "Reading…" : {
       "comment" : "读取中…",
       "localizations" : {
@@ -59333,6 +59521,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字也已在剪貼簿中。"
+          }
+        }
+      }
+    },
+    "The text of %@ files goes too" : {
+      "comment" : "%@ 个文件的内容也会发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text von %@ Dateien wird mitgesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se envía el texto de %@ archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte de %@ fichiers est aussi envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個のファイルの内容も送信されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 %@개의 내용도 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto de %@ arquivos também é enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個檔案的內容也會傳送"
+          }
+        }
+      }
+    },
+    "The text of 1 file goes too" : {
+      "comment" : "1 个文件的内容也会发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text von 1 Datei wird mitgesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se envía el texto de 1 archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte de 1 fichier est aussi envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個のファイルの内容も送信されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 1개의 내용도 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto de 1 arquivo também é enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個檔案的內容也會傳送"
           }
         }
       }

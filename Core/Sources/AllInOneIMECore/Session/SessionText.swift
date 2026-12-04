@@ -167,7 +167,8 @@ public enum SessionText {
 
     /// The lines about what the draft has attached (`Composer.attachment`): a screenshot being read, or read (two: on
     /// this device, as `terms` call it, and only its text is sent), the message copied into `@reply`, or the window in
-    /// front being read, then what was read (`FrontContext.chip`); none without.
+    /// front being read, then what was read (`FrontContext.chip`, and Finder's files' text going too:
+    /// `FrontContext.contentsNote`); none without.
     public static func attachmentHeader(_ composer: Composer, language: String,
                                         terms: PlatformTerms = Platform.current.terms) -> [String] {
         let t = InterfaceWords(language: language)
@@ -192,7 +193,7 @@ public enum SessionText {
         case .front(.reading)?:
             return [FrontContext.reading(t)]
         case let .front(.ready(front))?:
-            return [front.chip(t, limit: FrontContext.limit(composer.provider))]
+            return [front.chip(t, limit: FrontContext.limit(composer.provider))] + (front.contentsNote(t).map { [$0] } ?? [])
         case nil:
             return []
         }

@@ -419,6 +419,20 @@ struct FrontContextTests {
         #expect(window.text(limit: 100) == "Groceries\nmilk\neggs")
         #expect(page.text(limit: 100) == "Example\nhttps://example.com\nHello")
         #expect(files.text(limit: 100) == "a.txt (/tmp/a.txt)\nb.png")
+        #expect(files.contentsNote(en) == nil && page.contentsNote(en) == nil)
+    }
+
+    /// One of a kind is said so ("1 message", not "1 messages"); Finder's files whose text goes are said under the chip.
+    @Test func chipsSayOneAsOne() {
+        let en = InterfaceWords(language: "en")
+        let one = FrontContext(app: "Slack", source: .conversation(name: nil, messages: ["Bob: ok"]))
+        let file = FrontContext(app: "Finder", source: .files([.init(name: "a.txt", contents: "hello")]))
+        let line = FrontContext(app: "Notes", source: .window(title: nil, lines: ["milk"]))
+        #expect(one.chip(en) == "Slack: conversation, 1 message")
+        #expect(file.chip(en) == "Finder: 1 file" && line.chip(en) == "Notes: window text, 1 line")
+        #expect(file.contentsNote(en) == "The text of 1 file goes too")
+        let two = FrontContext(app: "Finder", source: .files([.init(name: "a.txt", contents: "x"), .init(name: "b.md", contents: "y")]))
+        #expect(two.contentsNote(en) == "The text of 2 files goes too")
     }
 
     @Test func whatGoesIsCappedAsCopiedTextIs() {
