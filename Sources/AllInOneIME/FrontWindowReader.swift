@@ -43,21 +43,37 @@ struct FrontWindowReader {
         return node
     }
 
-    /// `element`'s attributes for `FrontWindowNodes.node`, read at once; a field's visible text only for a field that
-    /// isn't a password field.
+    /// `element`'s attributes for `FrontWindowNodes.node`: its role and subrole first, then only what its node keeps: a
+    /// field's visible text (its value only where it tells none), a text's value, title and description. Nothing more of a
+    /// password field; never a whole document's value across processes just to be dropped.
     private func attributes(of element: AXUIElement) -> [String: Any] {
-        let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute]
-        var values: CFArray?
+        var attributes = values(of: element, [kAXRoleAttribute, kAXSubroleAttribute])
+        if let frame = PageContextReader.frame(element) { attributes[FrontWindowNodes.frame] = frame }
+        guard !attributes.isEmpty, !FrontWindowNodes.isPassword(attributes) else { return attributes }
+        let kind = FrontWindowNodes.node(attributes)
+        if kind.isField {
+            if let visible = visibleText(of: element) {
+                attributes[FrontWindowNodes.visibleText] = visible
+            } else {
+                attributes.merge(values(of: element, [kAXValueAttribute])) { $1 }
+            }
+        } else if FrontWindowNodes.textRoles.contains(kind.role) {
+            attributes.merge(values(of: element, [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute])) { $1 }
+        }
+        return attributes
+    }
+
+    /// `names` of `element` that are strings, in one call, within what is left before the deadline (50 ms at most).
+    private func values(of element: AXUIElement, _ names: [String]) -> [String: Any] {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return [:] }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.05, left))))
+        var values: CFArray?
         AXUIElementCopyMultipleAttributeValues(element, names as CFArray, [], &values)
         let all = (values as? [Any]) ?? []
         var attributes: [String: Any] = [:]
-        for (index, name) in names.enumerated() where index < all.count { attributes[name] = all[index] as? String }
-        if let frame = PageContextReader.frame(element) { attributes[FrontWindowNodes.frame] = frame }
-        if !FrontWindowNodes.isPassword(attributes), FrontWindowNodes.node(attributes).isField, let visible = visibleText(of: element) {
-            attributes[FrontWindowNodes.visibleText] = visible
+        for (index, name) in names.enumerated() where index < all.count {
+            if let value = all[index] as? String { attributes[name] = value }
         }
         return attributes
     }

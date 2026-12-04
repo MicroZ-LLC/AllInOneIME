@@ -72,4 +72,16 @@ struct FrontWindowNodesTests {
         #expect(FrontWindowNodes.plainText(image, limit: 100) == nil)
         #expect(FrontWindowNodes.plainText(binary, limit: 100) == nil)
     }
+
+    /// A named pipe called ".txt" is no file to read: its open would wait for a writer, forever.
+    @Test func aNamedPipeIsNeverOpened() throws {
+        let folder = TestScratch.temporary("FrontWindowNodesTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let pipe = folder.appendingPathComponent("pipe.txt"), subfolder = folder.appendingPathComponent("notes.txt")
+        #expect(mkfifo(pipe.path, 0o600) == 0)
+        try FileManager.default.createDirectory(at: subfolder, withIntermediateDirectories: true)
+        #expect(FrontWindowNodes.plainText(pipe, limit: 100) == nil)
+        #expect(FrontWindowNodes.plainText(subfolder, limit: 100) == nil)
+    }
 }

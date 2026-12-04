@@ -57,9 +57,14 @@ public enum FrontWindowNodes {
     }
 
     /// A plain-text file's first characters, at most `limit`: read from its start, never whole (`limit` × 4 bytes at
-    /// most); nil for any other kind of file, or one that isn't UTF-8. It reads the disk: off the main thread.
+    /// most); nil for any other kind of file, or one that isn't UTF-8. Only a regular file that is on this Mac: never a
+    /// named pipe (whose open would wait for a writer), nor a file in iCloud not downloaded (or not current), which reading
+    /// would download. It reads the disk: off the main thread.
     public static func plainText(_ url: URL, limit: Int) -> String? {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .ubiquitousItemDownloadingStatusKey]
         guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .text),
+              let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
+              values.ubiquitousItemDownloadingStatus.map({ $0 == .current }) ?? true,
               let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: limit * 4) else { return nil }
