@@ -1081,7 +1081,7 @@ final class Harness: NSObject, NSApplicationDelegate {
     }
 
     /// 6d. "@" right after a word is text (an email address, `ssh user@host`): in English "bob@example.com" goes in as
-    ///     typed, no command list. After a space or at the start "@" opens the list, and → on it leaves the "@" as typed
+    ///     typed, no command list. At the start (not after a space) "@" opens the list, and → on it leaves the "@" as typed
     ///     and the key moves the caret on, as before. (A terminal's → only ends the list, the "@" going in after it: the
     ///     self-test checks that on a fake Ghostty line; this is a text view.) The address is typed once no panel of the
     ///     input method is up, and the list is watched for from the "@" on, key by key.
@@ -1119,7 +1119,7 @@ final class Harness: NSObject, NSApplicationDelegate {
                 + "marked '\(marked)'\(markedSeen.isEmpty ? "" : ", '\(markedSeen)' on the way")\(listShown ? ", a panel shown" : ""))")
         space()
         at()
-        check(waitUntil(2) { self.marked == "@" }, "after a space, @ opens the list (marked '\(marked)')")
+        check(waitUntil(2) { self.committed.hasSuffix(" @") } && marked.isEmpty, "after a space, @ is text (committed '\(committed)')")
         reset()
         // At the start of "ab" (← ← take the caret there): "@", then → puts the "@" in and moves the caret past "a".
         textView.string = ""

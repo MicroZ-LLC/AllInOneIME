@@ -212,7 +212,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 | Field | Meaning |
 |---|---|
 | `sel` | the document selection `[start, end]` in absolute ACP; omitted when unknown |
-| `before` | up to `limits.contextBefore` UTF-16 units before the selection start, or before our composition if one exists. The core needs only the last grapheme (`continuesWord`); 32 units covers the longest common clusters. |
+| `before` | up to `limits.contextBefore` UTF-16 units before the selection start, or before our composition if one exists. The core needs only the last grapheme (the start-of-line check for the Magic key); 32 units covers the longest common clusters. |
 | `selText` | sent only for a non-empty selection, capped at `limits.selection` |
 | `selTruncated` | true if `selText` was cut off |
 | `comp` | the length of our composition as the document has it now; omitted with no composition |
