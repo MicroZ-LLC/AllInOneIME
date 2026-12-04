@@ -178,8 +178,8 @@ fileprivate struct PWUnknownField {
     }
 
     /// Whether "@" asks the field for its selection, once secure input is read off and, where it asks for it first, the
-    /// character before the caret is told (owner, 2026-12-03: "@" right after a word reads no selection, so the selection
-    /// is asked for once that character is known, `AtWordMagicKeyAcceptanceTests`).
+    /// character before the caret is told (owner, 2026-12-03: "@" opens the list only at the start, so a session may ask
+    /// for the selection once that character is known, `MagicKeyAtStartAcceptanceTests`).
     var selectionWanted: Bool {
         var told = FieldContext(read: .secure)
         var wants = host.session.fieldWants(for: FakeHost.at, given: told)

@@ -790,8 +790,9 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         case at = "@", hash = "#"
     }
 
-    /// A prefix starting with the magic key is never used (decision 24; spec 6.14): typing it opens the command list, the
-    /// program never runs, no rows; Settings says why under the command.
+    /// A prefix starting with the magic key is never used (decision 24; spec 6.14): typing it at the start opens the command
+    /// list, the program never runs, no rows; Settings says why under the command. Typed after other text (`x @J1`) the
+    /// magic key is text (owner, 2026-12-03: it opens the list only at the start), and the prefix isn't used there either.
     @Test(arguments: MagicKey.allCases)
     func aPrefixStartingWithTheMagicKeyIsNeverUsed(_ magic: MagicKey) async throws {
         try await inEnglish {
@@ -806,10 +807,17 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             let state = command.suggestionsState(world.config, status: nil)
             #expect(state?.problem == true && state?.text.isEmpty == false, "Settings says why: \(String(describing: state))")
             let field = world.field()
-            field.type("x \(magic.rawValue)J1")
+            field.type("\(magic.rawValue)J1")
             #expect(field.host.composer.draft.hasPrefix(magic.rawValue), "the command list opened: \(field.host.composer.draft)")
             field.idle(0.8)
             #expect(!field.rows.contains { ($0.text + $0.comment).contains("J12") }, "\(field.rows.map(\.text))")
+            #expect(program.calls.isEmpty, "never run: \(program.calls)")
+
+            let after = world.field()
+            after.type("x \(magic.rawValue)J1")
+            #expect(!after.host.composer.draft.hasPrefix(magic.rawValue), "no command list after x: \(after.host.composer.draft)")
+            after.idle(0.8)
+            #expect(!after.rows.contains { ($0.text + $0.comment).contains("J12") }, "\(after.rows.map(\.text))")
             #expect(program.calls.isEmpty, "never run: \(program.calls)")
         }
     }

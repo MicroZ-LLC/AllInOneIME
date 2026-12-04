@@ -156,7 +156,7 @@ fileprivate enum PMContext {
     /// Whether "@" (typed first in the field) asks the field for its selection, once secure input is read off.
     static func selectionWanted(_ host: FakeHost) -> Bool {
         // Where "@" asks for the character before the caret first, told it as the field has it (owner, 2026-12-03: "@"
-        // right after a word reads no selection, `AtWordMagicKeyAcceptanceTests`), then asked again.
+        // opens the list only at the start, `MagicKeyAtStartAcceptanceTests`), then asked again.
         var told = FieldContext(read: .secure)
         var wants = host.session.fieldWants(for: FakeHost.at, given: told)
         if wants.contains(.beforeCaret) {

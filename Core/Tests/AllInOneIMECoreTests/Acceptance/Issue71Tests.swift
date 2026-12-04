@@ -29,7 +29,8 @@ struct Issue71Tests {
         await withInterfaceLanguage("en") {
             let model = PasswordFieldModel()
             let host = PasswordFieldRig.host(password: false, model: model)
-            host.type("x!@abc123")
+            // "@" at the start: the only place it opens the command list (owner, 2026-12-03; after "x!" it is text).
+            host.type("@abc123")
             #expect(host.session.passwordField == .no)
             #expect(!aiRows(host).isEmpty, "normal field still offers an AI row")
             host.press(FakeHost.enter)

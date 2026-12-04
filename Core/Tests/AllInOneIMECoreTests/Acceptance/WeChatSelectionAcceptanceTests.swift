@@ -58,7 +58,7 @@ struct WeChatSelectionAcceptanceTests {
             #expect(host.session.passwordField == .unknown && !host.session.secureInputActive())
             let key = character == "@" ? FakeHost.at : KeyEvent(keyCode: 0, characters: character)
             // Where the key asks for the character before the caret first, told it as the field has it (owner, 2026-12-03:
-            // the magic key right after a word reads no selection, `AtWordMagicKeyAcceptanceTests`), then asked again.
+            // the magic key opens the list only at the start, `MagicKeyAtStartAcceptanceTests`), then asked again.
             var told = FieldContext(read: .secure)
             var wants = host.session.fieldWants(for: key, given: told)
             if wants.contains(.beforeCaret) {

@@ -161,12 +161,13 @@ struct WeChatReselectPathsAcceptanceTests {
 
     // MARK: 5. Nothing changes elsewhere
 
-    /// Nothing selected in WeChat ("hi there", the caret after "hi "): `~mysig` ⏎ puts the snippet in at the caret,
-    /// nothing selected backwards, nothing else taken out, and the ⏎ doesn't reach WeChat.
+    /// Nothing selected in WeChat ("hi⏎there", the caret at the second line's start, where the magic key opens the list:
+    /// owner, 2026-12-03): `~mysig` ⏎ puts the snippet in at the caret, nothing selected backwards, nothing else taken out,
+    /// and the ⏎ doesn't reach WeChat.
     @Test func inWeChatWithNothingSelectedTheResultGoesInAtTheCaret() throws {
         let report = try WeChatReselectChild.run("wechat-caret")
         #expect(report["selectionRead"] == "", "\(report)")
-        #expect(report["document"] == "hi Best wishesthere" && report["marked"] == "", "\(report)")
+        #expect(report["document"] == "hi\nBest wishesthere" && report["marked"] == "", "\(report)")
         #expect(report["selectBackwards"] == "", "\(report)")
         Self.expectNoReturnReachedWeChat(report)
     }
@@ -174,7 +175,7 @@ struct WeChatReselectPathsAcceptanceTests {
     /// Nothing selected in WeChat: the trigger, then Esc, leaves the field as it was, nothing marked.
     @Test func inWeChatWithNothingSelectedEscLeavesNothing() throws {
         let report = try WeChatReselectChild.run("wechat-caret-esc")
-        #expect(report["composing"] == "false" && report["document"] == "hi there" && report["marked"] == "", "\(report)")
+        #expect(report["composing"] == "false" && report["document"] == "hi\nthere" && report["marked"] == "", "\(report)")
         #expect(report["selectBackwards"] == "", "\(report)")
     }
 
@@ -190,10 +191,10 @@ struct WeChatReselectPathsAcceptanceTests {
         #expect(report["document"] == Self.wrapped && report["marked"] == "", "\(report)")
     }
 
-    /// Nothing selected in Slack: the snippet at the caret, as before.
+    /// Nothing selected in Slack (the caret at a line's start): the snippet at the caret, as before.
     @Test func inSlackWithNothingSelectedTheResultGoesInAtTheCaret() throws {
         let report = try WeChatReselectChild.run("slack-caret")
-        #expect(report["document"] == "hi Best wishesthere" && report["marked"] == "", "\(report)")
+        #expect(report["document"] == "hi\nBest wishesthere" && report["marked"] == "", "\(report)")
         #expect(report["selectBackwards"] == "", "\(report)")
     }
 

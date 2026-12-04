@@ -48,8 +48,9 @@ private final class Review076Model: AppleModelBackend, @unchecked Sendable {
 private enum Review076Field {
     static let editor = "com.example.editor"
     static let passwordManagers = ["com.1password.1password", "com.bitwarden.desktop"]
-    /// The text before and after the caret: a password field's own.
-    static let before = "hunter2-PIN-4921 "
+    /// The text before and after the caret: a password field's own. The caret at a line's start, where "@" opens the
+    /// command list (owner, 2026-12-03: only there).
+    static let before = "hunter2-PIN-4921\n"
     static let after = " safe-combination-33-12-08"
     static let secrets = ["hunter2", "4921", "33-12-08"]
 
