@@ -4,8 +4,10 @@ import Testing
 import AllInOneIMETestSupport
 
 // Acceptance tests for "front context for @" (0.7.7, owner 2026-12-03), written from the spec's acceptance points 1-12
-// by a separate agent, without reading the implementation's own tests (AGENTS.md rule 11). Front context = the text of
-// what is in front of the user (the window the field is in), read on request.
+// and its Revisions 2-4 (2026-12-04) by a separate agent, without reading the implementation's own tests (AGENTS.md rule
+// 11). Front context = the text of what is in front of the user (the window the field is in), read on request. Point 9
+// and Revision 4's limits (the pointing rule alone) are in FrontPointerAcceptanceTests.swift; points 13-18 (the window
+// following the text as it is typed) in FrontContextFollowsTextAcceptanceTests.swift, with this suite's stand-ins.
 //
 // Through a field's session (`FakeHost`), typed as the user types it: Chinese as pinyin (the stand-in engine knows the
 // phrases), English with the input on English. The shell is a stand-in (`Shell`): `SessionServices.frontContext` is
@@ -51,6 +53,8 @@ struct FrontContextAcceptanceTests {
         "zhegezenmehui": ["这个怎么回"],
         "zhegezenmehuiweiwanyidian": ["这个怎么回，委婉一点"],
         "zhegeshishenmeyisi": ["这个是什么意思"],
+        "shangmianshuodeshishenmeyisi": ["上面说的是什么意思"],
+        "shangmiandefanchengriyu": ["上面的，翻成日语"],
         "jintiantianqizenmeyang": ["今天天气怎么样"],
         "mingtianxiawusandiantixingwokanzhege": ["明天下午3点提醒我看这个"],
         "jizhuzhege": ["记住这个"],
@@ -194,7 +198,7 @@ struct FrontContextAcceptanceTests {
         let secureInput: Locked<Bool>
 
         init(_ shell: Shell, config: Config = Suite.config(), app: String = Suite.editor, english: Bool = false,
-             selected: String? = nil, recognizer: (any TextRecognizer)? = nil) {
+             selected: String? = nil, recognizer: (any TextRecognizer)? = nil, field: (FakeHost) -> Void = { _ in }) {
             let engine = FakeEngine()
             engine.dictionary.merge(Suite.pinyin) { $1 }
             let (model, notes, outside, secureInput) = (Model(), Notes(), Locked<[String]>(initialState: []), Locked(initialState: false))
@@ -231,6 +235,7 @@ struct FrontContextAcceptanceTests {
                 host.document = selected
                 host.selection = 0..<(selected as NSString).length
             }
+            field(host)
             host.focus()
             if english { host.composer.setInputMode(.english) }
         }
@@ -318,13 +323,15 @@ struct FrontContextAcceptanceTests {
 
     // MARK: - 1. A pointer, no selection, no attachment: asked once, "Reading…", then the chip
 
+    /// Revised (Revision 2): the chip appears when the rule says the text points. "上面" (above) is a place pointer, which
+    /// points wherever it stands.
     @Test(arguments: kinds)
     func point01_pointerAsksOnceShowsReadingThenTheChip(kind: Kind) throws {
         let field = Field(Shell(kind.context, held: true))
         defer { field.shell.letGo(4) }
         field.pick("question")
-        field.write(pinyin: "zhegeshishenmeyisi")
-        #expect(field.host.composer.draft == "@question 这个是什么意思", "\(field.host.composer.draft)")
+        field.write(pinyin: "shangmianshuodeshishenmeyisi")
+        #expect(field.host.composer.draft == "@question 上面说的是什么意思", "\(field.host.composer.draft)")
         // Asked as soon as the request points at the window, before anything is sent.
         #expect(field.settle { field.shell.reads == 1 }, "the shell's reader never ran")
         #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
@@ -333,7 +340,7 @@ struct FrontContextAcceptanceTests {
         #expect(field.model.requests.isEmpty, "something was sent before the action key")
         // Typing goes on while it is read (it never waits), and more pointer words don't ask again.
         field.write(pinyin: "zhege")
-        #expect(field.host.composer.draft == "@question 这个是什么意思这个", "typing waited for the read: \(field.host.composer.draft)")
+        #expect(field.host.composer.draft == "@question 上面说的是什么意思这个", "typing waited for the read: \(field.host.composer.draft)")
         #expect(field.shell.asks == 1, "asked again while it was read: \(field.shell.asks)")
         field.shell.letGo()
         #expect(field.settle { field.header.contains(kind.chip) }, "the chip: \(field.header)")
@@ -357,6 +364,23 @@ struct FrontContextAcceptanceTests {
         english.type("this")
         #expect(english.settle { english.header.contains("Page: Quarterly results") }, "@translate this: \(english.header)")
         #expect(english.shell.asks == 1, "@translate this: asked \(english.shell.asks) times")
+    }
+
+    /// Revised: the window is asked for when the rule first says the text points, not at a pointer word. "what does
+    /// that" doesn't point ("that" as the last word never does, Revision 3), however long typing pauses on it; "what does
+    /// that page say" does ("that" before a front noun), and then the chip shows.
+    @Test func point01_chipAppearsWhenTheRuleSaysTheTextPoints() {
+        let field = Field(Shell(Suite.page), english: true)
+        field.pick("question")
+        field.type("what does that")
+        field.wait(1.2)
+        #expect(field.shell.asks == 0, "\"what does that\": asked \(field.shell.asks) times")
+        #expect(!field.headersShown.contains(Suite.reading), "\(field.headersShown)")
+        field.type(" page say")
+        #expect(field.host.composer.draft == "@question what does that page say", "\(field.host.composer.draft)")
+        #expect(field.settle(3) { field.header.contains("Page: Quarterly results") }, "the chip: \(field.header)")
+        #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
+        #expect(field.model.requests.isEmpty, "sent before the action key")
     }
 
     // MARK: - 2. No pointer: never asked
@@ -507,6 +531,33 @@ struct FrontContextAcceptanceTests {
         #expect(sent?.prompt.contains("这个是什么意思") == true, "\(sent?.prompt ?? "")")
     }
 
+    /// Revision 2, the field gate: the window is read only where the selection would be read for the same command. A
+    /// field told to be a password field (secure input off), and one the shell can't tell apart from one (no
+    /// Accessibility): whether the selection goes with "@question" there decides whether the window may be asked for.
+    @Test(arguments: ["password field", "can't tell"])
+    func revision2_windowReadOnlyWhereTheSelectionWouldBe(kind: String) {
+        let told: (FakeHost) -> Void = { host in
+            if kind == "password field" { host.passwordField = true } else { host.cannotTellPasswordField = true }
+        }
+        let selected = "The board meets on Thursday."
+        let selection = Field(Shell(Suite.window), selected: selected, field: told)
+        selection.wait(0.2)
+        selection.pick("question")
+        selection.write(pinyin: "shangmianshuodeshishenmeyisi")
+        selection.wait(0.3)
+        let selectionRead = selection.returnSends(timeout: 2)?.prompt.contains(selected) == true
+
+        let field = Field(Shell(Suite.window), field: told)
+        field.wait(0.2)
+        field.pick("question")
+        field.write(pinyin: "shangmianshuodeshishenmeyisi")
+        field.wait(0.6)
+        _ = field.returnSends(timeout: 2)
+        #expect(!selectionRead, "\(kind): the selection was read (the gate's premise)")
+        #expect((field.shell.asks > 0) == selectionRead, "\(kind): asked \(field.shell.asks) times; selection read: \(selectionRead)")
+        #expect(!field.headersShown.contains(Suite.reading), "\(kind): \(field.headersShown)")
+    }
+
     // MARK: - 5. Taken off with the existing gesture, and it doesn't come back in the draft
 
     @Test func point05_removedChipDoesNotComeBack() {
@@ -596,9 +647,45 @@ struct FrontContextAcceptanceTests {
         #expect(asked.contains("what does this page say about revenue"), "the question isn't in the prompt: \(asked)")
     }
 
+    /// Revised (Revision 2, review section E): `@translate` with a pointer and an instruction. The window's text is the
+    /// text worked on (it is in the request; the pointer isn't sent as text to translate, as it would be in a request
+    /// about it), and the rest is the instruction (the language asked for goes along).
+    @Test func point07_translateWithAPointerAndAnInstructionWorksOnTheWindow() {
+        let chinese = Field(Shell(Suite.window))
+        chinese.pick("translate")
+        chinese.write(pinyin: "shangmiandefanchengriyu")
+        #expect(chinese.host.composer.draft == "@translate 上面的，翻成日语", "\(chinese.host.composer.draft)")
+        #expect(chinese.settle { chinese.header.contains("Notes: window text, 4 lines") }, "\(chinese.header)")
+        let prompt = chinese.returnSends()?.prompt ?? ""
+        #expect(prompt.contains("Bread \(Suite.marker)"), "the window's text isn't what is translated: \(prompt)")
+        #expect(!prompt.contains("上面"), "the pointer was sent as text: \(prompt)")
+        #expect(["日语", "日本語", "Japanese"].contains { prompt.contains($0) }, "the instruction (Japanese) is lost: \(prompt)")
+
+        let english = Field(Shell(Suite.page), english: true)
+        english.pick("translate")
+        english.type("this page into Japanese")
+        #expect(english.host.composer.draft == "@translate this page into Japanese", "\(english.host.composer.draft)")
+        #expect(english.settle { english.header.contains("Page: Quarterly results") }, "\(english.header)")
+        let asked = english.returnSends()?.prompt ?? ""
+        #expect(asked.contains(Suite.marker), "the page's text isn't what is translated: \(asked)")
+        #expect(!asked.contains("this page"), "the pointer was sent as text: \(asked)")
+        #expect(asked.contains("Japanese") || asked.contains("日本語"), "the instruction (Japanese) is lost: \(asked)")
+    }
+
     // MARK: - 8. Nothing readable: no chip, the hint once, sent without context
 
-    @Test(arguments: [nil, FrontContext(app: "WeChat", source: .window(title: nil, lines: []))])
+    /// Revised (Revision 2): empty means no text. A window with no lines, or a page with no visible text and no selection,
+    /// is nothing readable whatever its title.
+    static let nothingReadable: [FrontContext?] = [
+        nil,
+        FrontContext(app: "WeChat", source: .window(title: nil, lines: [])),
+        FrontContext(app: "WeChat", source: .window(title: "Design review", lines: [])),
+        FrontContext(app: "Safari", source: .page(PageContext(url: "https://example.com/blank", title: "Quarterly results"))),
+        FrontContext(app: "Safari", source: .page(PageContext(url: "https://example.com/blank", title: "Quarterly results",
+                                                              selection: "", visible: ""))),
+    ]
+
+    @Test(arguments: nothingReadable)
     func point08_nothingReadableHintsOnceAndSendsWithout(answer: FrontContext?) {
         let keys: (Field) -> Void = { field in
             field.pick("translate")
@@ -611,8 +698,11 @@ struct FrontContextAcceptanceTests {
         field.wait(0.3)
         let hints = field.noticesSaid.filter { $0.lowercased().contains("screenshot") }
         #expect(hints.count == 1, "the hint: \(field.noticesSaid)")
-        #expect(!field.header.contains(Suite.reading) && field.header.allSatisfy { !$0.contains("WeChat") && !$0.hasPrefix("Page:") },
-                "a chip: \(field.header)")
+        let chipped = { (line: String) in
+            ["WeChat", "Safari", "Page:", "Design review", "Quarterly results"].contains { line.contains($0) }
+        }
+        #expect(!field.header.contains(Suite.reading) && !field.header.contains(where: chipped), "a chip: \(field.header)")
+        #expect(!field.headersShown.contains(where: chipped), "a chip was shown: \(field.headersShown)")
         // More pointer words: not asked again, the hint not said again.
         field.write(pinyin: "zhege")
         field.wait(0.3)
@@ -626,50 +716,6 @@ struct FrontContextAcceptanceTests {
         let sent = again.returnSends()?.prompt
         #expect(sent != nil, "the request wasn't sent")
         #expect(sent == without, "with nothing readable: \(sent ?? "nil"); without the feature: \(without ?? "nil")")
-    }
-
-    // MARK: - 9. The pointing rule
-
-    /// Requests that point at what is in front, as users type them, in every shipped interface language and English.
-    static let pointing: [(language: String, texts: [String])] = [
-        ("en", ["summarize this", "How should I reply to this?", "translate the above", "what does this page say",
-                "is what he said true", "Explain this."]),
-        ("zh-Hans", ["总结这个", "这个怎么回", "上面说的是什么意思", "他说的对吗", "翻译这段", "这是什么"]),
-        ("zh-Hant", ["總結這個", "這個怎麼回", "上面說的是什麼意思", "他說的對嗎", "翻譯這段"]),
-        ("ja", ["これを要約して", "この内容を翻訳して", "上記を要約して", "これにどう返信する？"]),
-        ("ko", ["이거 요약해줘", "이것을 번역해 주세요", "이 메시지에 답장해줘", "위 내용 요약해줘"]),
-        ("de", ["Fasse das hier zusammen", "Übersetze diese Nachricht", "Was bedeutet dieser Text?", "Fasse den Text oben zusammen"]),
-        ("es", ["Resume esto", "Traduce este mensaje", "¿Qué significa eso?", "Resume lo de arriba", "Resume este texto"]),
-        ("fr", ["Résume ceci", "Traduis ce message", "Que veut dire cela ?", "Résume ça", "Résume le texte ci-dessus",
-                "Résume cet article"]),
-        ("pt-BR", ["Resuma isto", "Traduza esta mensagem", "O que significa isso?", "Resuma o texto acima", "Resuma este texto"]),
-    ]
-
-    @Test func point09_pointerWordsOfEveryShippedLanguageAndEnglishPoint() {
-        for (language, texts) in Suite.pointing {
-            for text in texts {
-                #expect(FrontPointer.points(at: text), "\(language): \(text.debugDescription) doesn't point")
-            }
-        }
-    }
-
-    /// The same letters inside other words, where the language writes words apart: no pointer.
-    static let notPointing: [(language: String, texts: [String])] = [
-        ("en", ["thistle", "a thistle in the garden", "the theses were long", "aboveboard deal", "what's the weather today",
-                "translate hello world"]),
-        ("de", ["Diesel ist teuer", "obendrein kam er zu spät"]),
-        ("es", ["Estoy cansado", "el resto del día", "un queso y un peso"]),
-        ("fr", ["une recette de cuisine", "la cassette est vieille", "une cigarette"]),
-        ("pt-BR", ["já tinha visto", "uma história longa", "o compromisso"]),
-        ("zh-Hans", ["今天天气怎么样", "帮我写一封邮件"]),
-    ]
-
-    @Test func point09_sameLettersInsideOtherWordsDoNotPoint() {
-        for (language, texts) in Suite.notPointing {
-            for text in texts {
-                #expect(!FrontPointer.points(at: text), "\(language): \(text.debugDescription) points")
-            }
-        }
     }
 
     // MARK: - 10. Non-AI commands and @agent never ask
