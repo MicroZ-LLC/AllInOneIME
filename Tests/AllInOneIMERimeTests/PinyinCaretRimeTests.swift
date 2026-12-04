@@ -55,7 +55,7 @@ extension RimeEngineTests {
 
         /// With English words (`EnglishWordsEngine`, as the app has it): the same caret, the same keys. "bedrock" has the
         /// word first (the letters as typed, the caret at their end): ← moves librime's caret, and the page is librime's for
-        /// the letters before it; back at the end (→), the word is first again, highlighted.
+        /// the letters before it; back at the end (→ a letter at a time), the word is first again, highlighted.
         @Test(arguments: ["dwzdwda", "bedrock"])
         func englishWordsMoveTheSameCaret(typed: String) throws {
             _ = try RimeFixture.startup.get()
@@ -74,7 +74,10 @@ extension RimeEngineTests {
                 #expect(english.engineState.candidates.map(\.text) == alone.engineState.candidates.map(\.text) && english.engineState.highlighted == 0,
                         "\(name): librime's page for the letters before the caret (\(english.engineState.candidates.map(\.text)))")
             }
-            Self.press(english, Self.right, "→ to the end")
+            // → a letter at a time (owner, 2026-12-03: as Apple's Pinyin) to the end.
+            for _ in 0..<typed.count where english.engineState.cursor < english.engineState.preedit.count {
+                Self.press(english, Self.right, "→ to the end")
+            }
             #expect(english.engineState == start, "back at the end: as typed (\(english.engineState))")
         }
 
@@ -91,7 +94,8 @@ extension RimeEngineTests {
             try #require(start.candidates.first?.text == "Bedrock" && start.highlighted == 0, "\(start)")
             for _ in 0..<rights { Self.press(english, Self.right, "→ at the end") }
             #expect(english.engineState.highlighted == rights && base.snapshot().highlighted == rights - 1 && english.hidesPinyinCaret)
-            let effects = english.placeCaret(atIndex: english.engineState.preedit.count)
+            // At the end of the line as the panel shows it (`markedText`: the pinyin in syllables, not librime's own line).
+            let effects = english.placeCaret(atIndex: english.markedText.count)
             #expect(english.engineState == start && !english.hidesPinyinCaret, "\(english.engineState)")
             #expect(effects.contains(.updateMarkedText) && commits(effects).isEmpty)
         }
@@ -138,7 +142,8 @@ extension RimeEngineTests {
             Self.press(composer, Self.right, "→ at the end")
             Self.press(composer, Self.right, "→ at the end")
             #expect(composer.engineState.highlighted == 2 && composer.hidesPinyinCaret)
-            let effects = composer.placeCaret(atIndex: composer.engineState.preedit.count)
+            // At the end of the line as the panel shows it (`markedText`: the pinyin in syllables, not librime's own line).
+            let effects = composer.placeCaret(atIndex: composer.markedText.count)
             #expect(composer.engineState.highlighted == 0 && Self.line(composer.engineState) == "d w z d w da|" && !composer.hidesPinyinCaret)
             #expect(effects.contains(.updateMarkedText) && commits(effects).isEmpty)
         }

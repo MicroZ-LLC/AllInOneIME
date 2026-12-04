@@ -9,7 +9,7 @@ import Foundation
 /// the draft shows so ("你好 · 翻译中…"); Esc stops it, the draft kept, and typing on (⌫ too) stops it and goes on with
 /// the draft. A failure keeps the draft, with a notice, and ⏎ tries again; so does secure input on at ⏎ (while it's on,
 /// nothing collects: text goes in as typed). A draft already in the target language goes in as typed, and so does one in
-/// an app with no AI, with a notice. An @ command typed at the start of a sentence works as anywhere.
+/// an app with no AI, with a notice. An @ command typed at the start of a line works as anywhere.
 extension Composer {
     /// Translate as You Type takes what would go into the field now into its draft instead: it's on, nothing else is being
     /// written (an @ command, a command's selection, results), the language typed isn't the one it translates into,

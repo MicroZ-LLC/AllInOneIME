@@ -459,7 +459,8 @@ struct KeptDraftControllerTests {
         static func double() {
             make()
             let (field, elsewhere) = (OffMainField(), OffMainField())
-            field.insertText("ab", replacementRange: NSRange(location: NSNotFound, length: 0))
+            // On a line of its own: only at the start does the magic key open the list (owner, 2026-12-03).
+            field.insertText("ab\n", replacementRange: NSRange(location: NSNotFound, length: 0))
             draft(in: field)
             controller.deactivateServer(field)
             OffMain.say("keptOnLeave", controller.session.keepsDraft)

@@ -164,6 +164,7 @@ struct Review076NeverAskedFieldTests {
             let model = SecondPassModel()
             let host = host(model: model, passwordField: true)
             host.selection = nil
+            host.document += "\n"  // the draft on a line of its own: only there does the magic key open the list
             host.type("@reply")
             host.press(FakeHost.tab)
             host.type("ok")
@@ -178,6 +179,7 @@ struct Review076NeverAskedFieldTests {
             // whatever the session knows: the check held of itself). The premise first: told none, the tap reads the text.
             let tapped = self.host(passwordField: true, actionKey: .optionTap)
             tapped.selection = nil
+            tapped.document += "\n"  // the draft on a line of its own: only there does the magic key open the list
             tapped.type("@reply")
             tapped.press(FakeHost.tab)
             tapped.type("ok")

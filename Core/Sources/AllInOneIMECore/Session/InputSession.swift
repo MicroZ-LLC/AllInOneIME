@@ -263,8 +263,7 @@ public final class InputSession {
                 // round, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
                 let rows = panelModel().rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
-                perform(composer.pickClicked(choice))
-                lastTyped.forget()
+                pickClicked(choice)
             case let .delete(row):
                 // Clipboard history's rows and suggestions' are none of the engine's.
                 guard !clipboard.shown, !suggesting.shown else { return }
@@ -859,11 +858,10 @@ public final class InputSession {
 
     /// What of the field `key` may need, given what was read of it so far (`context`): what the shell reads before it hands
     /// the key on, asking again until there is nothing more: three reads at most (whether secure input is on; what the key
-    /// may need, with the character before an "@" (always for a magic key that may be Chinese punctuation, with where the
-    /// selection is: `Composer.triggerMayBePunctuation`), and once a field where suggestions may show or a command starts,
-    /// whether it's a password field all the same; the selection, unless that "@" comes right after a word (or, for one
-    /// that may be Chinese punctuation, right after Chinese: `Composer.triggerOpensNoList`) or the field isn't told yet to
-    /// be no password field: `fieldMayBeRead`). Nothing of the field's text for a command where it stays here
+    /// may need, with the character before the magic key and where the selection is, and once a field where suggestions
+    /// may show or a command starts, whether it's a password field all the same; the selection, unless something is
+    /// before that key on its line (it opens no list then: `Composer.opensList(after:)`) or the field isn't told yet to be
+    /// no password field: `fieldMayBeRead`). Nothing of the field's text for a command where it stays here
     /// (`FieldInfo.textStaysHere`: a terminal, a password manager). A shell where reading is cheap reads it all.
     public func fieldWants(for key: KeyEvent, given context: FieldContext) -> FieldContext.Parts {
         // First whether anything is composed at all: nothing else is read in a password field.
@@ -871,22 +869,21 @@ public final class InputSession {
         guard context.read.contains(.secure), !context.secure, !field.secure else { return wants }
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
         if composer.draftInPanel, selectionReported != nil { wants.insert(.selectedRange) }
-        // "@" may start a command where level one would start one (`Composer.handleLevelOne`: an engine, nothing composed
-        // in it, no draft): on the selection, unless it comes right after a word ("bob@example.com"). A field not told yet
-        // is asked whether it's a password field (a command run there must know), and its selection isn't read unless
-        // that says none (`fieldMayBeRead`). Where the field's text stays here (a terminal, a password manager) neither
-        // the character before the caret nor the selection is read: the command starts as in a terminal.
+        // The magic key may start a command where level one would start one (`Composer.handleLevelOne`: an engine, nothing
+        // composed in it, no draft) and only at the start (`Composer.magicKeyAtStart`): it reads the character before the
+        // caret, whoever typed it, and where the selection is, which wins over what was typed or put in; then the
+        // selection, unless something is before it on its line ("bob@example.com"). A field not told yet is asked whether
+        // it's a password field (a command run there must know), and its selection isn't read unless that says none
+        // (`fieldMayBeRead`). Where the field's text stays here (a terminal, a password manager) neither the character
+        // before the caret nor the selection is read: the command starts as in a terminal.
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         if key.printableText == config.commandTrigger, !composer.isLevelTwo, composer.draft.isEmpty, let engine = composer.engine,
            !engine.snapshot().isComposing {
             let staysHere = (context.field ?? field).textStaysHere
-            // One that may be Chinese punctuation (! $ ^ in pinyin) reads it whoever typed it: after Chinese, it's that; and
-            // where the selection is, which wins over what was typed or put in (`triggerCaretWants`).
-            if !staysHere { wants.formUnion(triggerCaretWants(config.commandTrigger)) }
+            if !staysHere { wants.formUnion(mayRead ? [.beforeCaret, .selectedRange] : .beforeCaret) }
             if passwordField(for: context) == nil { wants.insert(.passwordField) }
-            let afterWord = context.read.contains(.beforeCaret) && characterBeforeCaret(in: context, key: key)
-                .map { composer.triggerOpensNoList(after: $0, trigger: config.commandTrigger) } == true
-            if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !afterWord, !staysHere,
+            let notAtStart = context.read.contains(.beforeCaret) && !Composer.opensList(after: characterBeforeCaret(in: context, key: key))
+            if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !notAtStart, !staysHere,
                usesSelection(in: (context.field ?? field).app, config: config), mayRead {
                 wants.formUnion([.selection, .selectedRange])  // where it is, as the field reports it: a click moves it
             }
@@ -953,7 +950,7 @@ public final class InputSession {
         // settles it as none first (`Composer.whileSelectionIsRead`), whatever takes it then. Dictation hands-free, or
         // stopped and still recognized, ends first too, what was heard in (`Composer.voiceEnded`): the keys below are as
         // with nothing recording (⌃V opens clipboard history).
-        perform(composer.settleSelectionRead(before: event) + composer.voiceEnded(before: event))
+        performBeforeKey(composer.settleSelectionRead(before: event) + composer.voiceEnded(before: event))
         // Autocomplete's suggestion: Tab puts it in, Esc takes it down; any key ends its pause and stops its request.
         if let taken = autocompleteBeforeKey(event) { return taken }
         // ⌃V shows clipboard history, in place of suggestions' rows; while it shows, its keys (the same in every app).

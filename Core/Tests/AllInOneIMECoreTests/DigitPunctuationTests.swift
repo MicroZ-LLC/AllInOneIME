@@ -104,10 +104,16 @@ struct DigitPunctuationTests {
         #expect(typed.fieldCharacter == nil)
     }
 
+    /// What digit punctuation reads of the field leaves the magic key's rule as it is (owner, 2026-12-03): after 好 it is
+    /// text, at a line's start it opens the list.
     @Test func punctuationContextDoesNotChangeCommandTriggerAfterCommittedText() {
-        let host = host()
-        host.document = "好"
-        host.press(FakeHost.at)
-        #expect(host.composer.draft == "@")
+        let after = host()
+        after.document = "好"
+        after.press(FakeHost.at)
+        #expect(after.composer.draft.isEmpty)
+        let start = host()
+        start.document = "好\n"
+        start.press(FakeHost.at)
+        #expect(start.composer.draft == "@")
     }
 }

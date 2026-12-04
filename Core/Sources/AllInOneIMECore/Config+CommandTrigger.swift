@@ -2,9 +2,9 @@ import Foundation
 
 /// What the command trigger (`Config.commandTrigger`) can be.
 extension Config {
-    /// Why `value` can't be the command trigger; nil when it can. It opens the command list where a sentence starts, after
-    /// a space and after Chinese (but those pinyin types as Chinese punctuation: `punctuationTriggers`), and goes in as
-    /// itself when no command follows: one ASCII symbol, and not one typing needs there (`typingSymbols`).
+    /// Why `value` can't be the command trigger; nil when it can. It opens the command list at the start (nothing before the
+    /// caret on its line: `Composer.magicKeyAtStart`), goes in as the key it is anywhere else, and as itself when no
+    /// command follows: one ASCII symbol, and not one typing needs there (`typingSymbols`).
     public static func commandTriggerProblem(_ value: String) -> CommandTriggerProblem? {
         guard value.unicodeScalars.count == 1, let scalar = value.unicodeScalars.first, (33...126).contains(scalar.value),
               !CharacterSet.alphanumerics.contains(scalar) else { return .notASymbol }
@@ -24,10 +24,10 @@ extension Config {
 
     /// The symbols pinyin's punctuation types as Chinese that the magic key may be all the same, as the Mac keyboard's
     /// number row offers them (owner, 2026-12-01): ! (！), $ (¥) and ^ (……); rime-ice types ~ @ # % & * + as themselves.
-    /// As the magic key, with nothing composed, it opens the list at a sentence's start, after a space or a line break,
-    /// and where the character before the caret isn't known (a terminal, a field that tells nothing); right after Chinese
-    /// text or punctuation it is the punctuation, in Chinese input (owner, 2026-12-02: `Composer.triggerIsChinesePunctuation`),
-    /// and right after a word it is text, as any magic key. Typed while pinyin is composed, it is the punctuation as before.
+    /// As the magic key, with nothing composed, it opens the list at the start, as any magic key (with nothing before the
+    /// caret on its line, or where nothing is known of it: a terminal after a click); anywhere else it is the
+    /// punctuation, in Chinese input (owner, 2026-12-03: `Composer.magicKeyAtStart`), "你好！", "hello！". Typed while pinyin
+    /// is composed, it is the punctuation as before.
     public static let punctuationTriggers: Set<Character> = ["!", "$", "^"]
 
     /// The symbols the magic key is picked from (Settings' row of keys; what a refused value says works), left to right

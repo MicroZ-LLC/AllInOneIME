@@ -39,27 +39,29 @@ struct HostDraftTests {
         }.joined(separator: "\n")
     }
 
+    /// The draft on a line of its own: only at the start does the magic key open the list (owner, 2026-12-03).
     @Test(arguments: HostProfile.allCases)
     func aCommandDraftIsNeverInTheField(_ profile: HostProfile) throws {
         for language in ["english", "chinese"] {
             let (run, failures, insertions) = try Self.run("""
                 LANG \(language)
-                TEXT "Hi |"
-                \(Self.typedAndChecked("@question what is the plan for today", field: "Hi |"))
+                TEXT "Hi\\n|"
+                \(Self.typedAndChecked("@question what is the plan for today", field: "Hi\\n|"))
                 EXPECT preedit "question › what is the plan for today"
                 EXPECT panel shown
                 KEY escape
-                EXPECT doc "Hi |"
+                EXPECT doc "Hi\\n|"
                 EXPECT marked none
                 """, on: profile)
             #expect(failures.isEmpty, "\(language): \(failures)")
             #expect(insertions.isEmpty, "\(language): \(insertions)")
-            #expect(run.host.document == "Hi ")
+            #expect(run.host.document == "Hi\n")
         }
     }
 
     /// ⌘V in a command's draft pastes the clipboard into the draft (`Composer.pastesIntoCommand`): 2000 characters, lines
-    /// and Chinese among them, in the panel's input line, none of it in the field.
+    /// and Chinese among them, in the panel's input line, none of it in the field. The draft on a line of its own (only
+    /// there does the magic key open the list).
     @Test(arguments: HostProfile.allCases)
     func aLongPasteIntoADraftIsNeverInTheField(_ profile: HostProfile) throws {
         let line = "第一行 the first line of a long note, 0123456789.\n"
@@ -67,10 +69,10 @@ struct HostDraftTests {
         #expect(pasted.count == 2000)
         let (run, failures, insertions) = try Self.run("""
             LANG english
-            TEXT "Hi |"
+            TEXT "Hi\\n|"
             TYPE "@improve "
             KEY cmd+v
-            EXPECT doc "Hi |"
+            EXPECT doc "Hi\\n|"
             EXPECT marked none
             EXPECT panel shown
             """, on: profile) { $0.host.clipboard = .text(pasted) }
@@ -80,7 +82,7 @@ struct HostDraftTests {
         #expect(input.hasPrefix("improve › 第一行 the first line") && input.count > 1000, "the paste is the draft's: \(input.prefix(60))…")
         // Esc: the draft goes, and with it the paste; the field as it was.
         run.press(.key(.escape, modifiers: []))
-        #expect(run.host.document == "Hi " && run.host.marked.isEmpty)
+        #expect(run.host.document == "Hi\n" && run.host.marked.isEmpty)
     }
 
     /// Dictation (`Features.voiceInput`, off for now in a release; on here as its tests have it): what is heard so far

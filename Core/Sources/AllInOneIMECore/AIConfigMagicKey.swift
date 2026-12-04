@@ -26,7 +26,7 @@ extension AIConfigPrompt {
     /// schema) and the one in use (an older config's | too, as it is).
     static func magicKeyLine(_ config: Config, compact: Bool) -> (part: Part, text: String) {
         let symbols = Config.commandTriggers.map { AIConfig.JSONValue.string($0).json }.joined(separator: ", ")
-        return (.magicKey, "commandTrigger: the magic key, one symbol: typed at the start of a sentence, it opens the command list"
+        return (.magicKey, "commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list"
                     + (compact ? "" : " — one of \(symbols)") + " — now \(AIConfig.JSONValue.string(config.commandTrigger).json)")
     }
 }

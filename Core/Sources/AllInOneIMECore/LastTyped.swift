@@ -6,18 +6,25 @@ import Foundation
 /// (`Composer.characterBeforeCaret`). Not known after any other key (an arrow, ⌫, ⏎, a shortcut), after text the input
 /// method inserted (a result, a conversion, a draft as typed: no word being typed; Code's word held, though, is what was
 /// typed: `typedIn`), nor in another text field. The exception is `insertedCharacter`: the last character of that text
-/// the input method inserted, kept until what forgets the rest (for a magic key that may be Chinese punctuation).
+/// the input method inserted, kept until what forgets the rest (for the magic key, which opens the list only at the start).
 public struct LastTyped: Equatable, Sendable {
     public private(set) var character: Character?
     /// The field's last ASCII digit, including one committed by the input method for a different key.
     public private(set) var fieldCharacter: Character?
-    /// The last character the input method itself put in (a candidate, a voice result, its punctuation, a row), while
-    /// nothing came after it: where the field can't tell the character before the caret, a magic key that may be Chinese
-    /// punctuation goes by it when it ends Chinese text (`InputSession.characterBeforePunctuationTrigger`). Not after a
-    /// key typed straight in (that is `character`); forgotten as `character` is.
+    /// The last character the input method itself put in (a candidate picked with a key or a click, a voice result, its
+    /// punctuation, a row), while nothing came after it: where the field can't tell the character before the caret, the
+    /// magic key goes by it (`InputSession.characterBeforeTrigger`). Not after a key typed straight in (that is
+    /// `character`); forgotten as `character` is.
     public private(set) var insertedCharacter: Character?
     /// When it was typed (`ProcessInfo.systemUptime`): a click since may have moved the caret.
-    public private(set) var time: TimeInterval = 0
+    public private(set) var time: TimeInterval = 0 { didSet { ownClick = 0 } }
+    /// How long after `time` a mouse button used was the click that put it in (`clicked`), none of the field's: 0 but
+    /// for a candidate's row clicked.
+    public private(set) var ownClick: TimeInterval = 0
+
+    /// How long a click on a candidate's row may take to let its button go: the row picks on the button's down, and the
+    /// system tells only when a button was last used.
+    public static let clickLetGo: TimeInterval = 1
 
     public init() {}
 
@@ -34,6 +41,11 @@ public struct LastTyped: Equatable, Sendable {
         }
         // Taken by the input method with nothing inserted (pinyin, a move in the list): the field is as it was.
     }
+
+    /// What the input method just put in (`committed`) came from a click on a candidate's row: it is the character before
+    /// the caret as one picked with a key is (owner, 2026-12-03); the click's own button, down before the pick and up
+    /// after it, moved no caret (`clickLetGo`), only one used after that may have.
+    public mutating func clicked() { ownClick = Self.clickLetGo }
 
     /// The input method inserted text outside a key (a click on a result, dictation, after a key), or another text field.
     public mutating func forget() { character = nil; fieldCharacter = nil; insertedCharacter = nil }

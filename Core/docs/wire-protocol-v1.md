@@ -186,7 +186,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 ```json
 {"type":"keyDown","sid":1,"t":5000100,
  "key":{"vk":50,"scan":3,"text":"@","textIgnoringModifiers":"@","modifiers":["shift","leftShift"]},
- "ctx":{"sel":[3,3],"before":"hi "}}
+ "ctx":{"sel":[4,4],"before":"hi\r\n"}}
 ```
 
 **`key` fields:**
@@ -305,7 +305,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 
 ```json
 {"type":"apply","sid":1,"focus":1,"outputs":[{"op":"commit","text":"Hello."},{"op":"panel","shown":false}]}
-{"type":"applied","re":5,"ok":true,"ctx":{"sel":[9,9],"before":"hi Hello."}}
+{"type":"applied","re":5,"ok":true,"ctx":{"sel":[10,10],"before":"hi\r\nHello."}}
 ```
 
 **Delivery on the DLL side:**
@@ -387,28 +387,28 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 < {"v":1,"id":1,"re":1,"type":"welcome","version":1,"engine":"$any","enginePid":"$any","capabilities":[],"limits":{"contextBefore":32,"selection":10002}}
 > {"id":2,"type":"open","sid":1,"field":{"app":"win:notepad.exe","process":"notepad.exe","scopes":[0],"layout":"00000409"}}
 > {"id":3,"type":"focus","sid":1,"focus":1}
-# "hi" and a space: plain English passes through
+# "hi" and Return: plain English passes through, Notepad breaks the line
 > {"id":4,"type":"keyDown","sid":1,"t":1000,"key":{"vk":72,"scan":35,"text":"h","textIgnoringModifiers":"h"},"ctx":{"sel":[0,0]}}
 < {"id":2,"re":4,"type":"result"}
 > {"id":5,"type":"keyDown","sid":1,"t":1120,"key":{"vk":73,"scan":23,"text":"i","textIgnoringModifiers":"i"},"ctx":{"sel":[1,1],"before":"h"}}
 < {"id":3,"re":5,"type":"result"}
-> {"id":6,"type":"keyDown","sid":1,"t":1250,"key":{"vk":32,"scan":57,"text":" ","textIgnoringModifiers":" "},"ctx":{"sel":[2,2],"before":"hi"}}
+> {"id":6,"type":"keyDown","sid":1,"t":1250,"key":{"vk":13,"scan":28,"text":"\r","textIgnoringModifiers":"\r"},"ctx":{"sel":[2,2],"before":"hi"}}
 < {"id":4,"re":6,"type":"result"}
-# Shift+2 types "@" after a space: a draft starts (after a letter, "@" would just be text)
-> {"id":7,"type":"keyDown","sid":1,"t":1400,"key":{"vk":16,"scan":42,"modifiers":["shift","leftShift"]},"ctx":{"sel":[3,3],"before":"hi "}}
+# Shift+2 types "@" at the start of a line: a draft starts (anywhere else, after a word or a space, "@" is just text)
+> {"id":7,"type":"keyDown","sid":1,"t":1400,"key":{"vk":16,"scan":42,"modifiers":["shift","leftShift"]},"ctx":{"sel":[4,4],"before":"hi\r\n"}}
 < {"id":5,"re":7,"type":"result"}
-> {"id":8,"type":"keyDown","sid":1,"t":1480,"key":{"vk":50,"scan":3,"text":"@","textIgnoringModifiers":"@","modifiers":["shift","leftShift"]},"ctx":{"sel":[3,3],"before":"hi "}}
+> {"id":8,"type":"keyDown","sid":1,"t":1480,"key":{"vk":50,"scan":3,"text":"@","textIgnoringModifiers":"@","modifiers":["shift","leftShift"]},"ctx":{"sel":[4,4],"before":"hi\r\n"}}
 < {"id":6,"re":8,"type":"result","handled":true,"outputs":[{"op":"composition","text":"@","caret":1,"segments":[{"from":0,"to":1,"style":"draft"}]},{"op":"panel","shown":true}]}
 > {"id":9,"type":"caret","sid":1,"rect":[812,440,9,20],"hwnd":"$any"}
-> {"id":10,"type":"keyUp","sid":1,"t":1550,"key":{"vk":16,"scan":42},"ctx":{"sel":[4,4],"before":"hi ","comp":1}}
+> {"id":10,"type":"keyUp","sid":1,"t":1550,"key":{"vk":16,"scan":42},"ctx":{"sel":[5,5],"before":"hi\r\n","comp":1}}
 < {"id":7,"re":10,"type":"result"}
 # … "improve hell": ids 11–22 and 8–19, the same shape, the composition growing …
-> {"id":23,"type":"keyDown","sid":1,"t":3900,"key":{"vk":79,"scan":24,"text":"o","textIgnoringModifiers":"o"},"ctx":{"sel":[16,16],"before":"hi ","comp":13}}
+> {"id":23,"type":"keyDown","sid":1,"t":3900,"key":{"vk":79,"scan":24,"text":"o","textIgnoringModifiers":"o"},"ctx":{"sel":[17,17],"before":"hi\r\n","comp":13}}
 < {"id":20,"re":23,"type":"result","handled":true,"outputs":[{"op":"composition","text":"@improve hello","caret":14,"segments":[{"from":0,"to":14,"style":"draft"}]}]}
-> {"id":24,"type":"keyDown","sid":1,"t":4300,"key":{"vk":13,"scan":28,"text":"\r","textIgnoringModifiers":"\r"},"ctx":{"sel":[17,17],"before":"hi ","comp":14}}
+> {"id":24,"type":"keyDown","sid":1,"t":4300,"key":{"vk":13,"scan":28,"text":"\r","textIgnoringModifiers":"\r"},"ctx":{"sel":[18,18],"before":"hi\r\n","comp":14}}
 < {"id":21,"re":24,"type":"result","handled":true,"outputs":[{"op":"composition","text":"@improve hello","caret":14,"segments":[{"from":0,"to":14,"style":"converted"}]}]}
 #! run tasks        (the three versions stream into the engine's panel: no frames)
-> {"id":25,"type":"keyDown","sid":1,"t":6100,"key":{"vk":49,"scan":2,"text":"1","textIgnoringModifiers":"1"},"ctx":{"sel":[17,17],"before":"hi ","comp":14}}
+> {"id":25,"type":"keyDown","sid":1,"t":6100,"key":{"vk":49,"scan":2,"text":"1","textIgnoringModifiers":"1"},"ctx":{"sel":[18,18],"before":"hi\r\n","comp":14}}
 < {"id":22,"re":25,"type":"result","handled":true,"outputs":[{"op":"commit","text":"Hello."},{"op":"panel","shown":false}]}
 > {"id":26,"type":"blur","sid":1}
 < {"id":23,"re":26,"type":"result"}
@@ -420,7 +420,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 ```
 #! click row 0
 < {"id":22,"type":"apply","sid":1,"focus":1,"outputs":[{"op":"commit","text":"Hello."},{"op":"panel","shown":false}]}
-> {"id":25,"re":22,"type":"applied","ok":true,"ctx":{"sel":[9,9],"before":"hi Hello."}}
+> {"id":25,"re":22,"type":"applied","ok":true,"ctx":{"sel":[10,10],"before":"hi\r\nHello."}}
 ```
 
 **Other goldens:**

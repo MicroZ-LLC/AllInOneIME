@@ -61464,49 +61464,49 @@
         }
       }
     },
-    "Type one symbol, such as @ or ~, to open commands at the start of a sentence." : {
-      "comment" : "输入一个符号，例如 @ 或 ~。打在句首打开命令列表。",
+    "Type one symbol, such as @ or ~, to open commands at the start of a line." : {
+      "comment" : "输入一个符号，例如 @ 或 ~。打在行首打开命令列表。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib am Satzanfang ein Symbol wie @ oder ~ ein, um Befehle zu öffnen."
+            "value" : "Gib am Zeilenanfang ein Symbol wie @ oder ~ ein, um Befehle zu öffnen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe un símbolo, como @ o ~, al inicio de una frase para abrir los comandos."
+            "value" : "Escribe un símbolo, como @ o ~, al inicio de una línea para abrir los comandos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saisissez un symbole, comme @ ou ~, en début de phrase pour ouvrir les commandes."
+            "value" : "Saisissez un symbole, comme @ ou ~, en début de ligne pour ouvrir les commandes."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文頭で @ や ~ などの記号を1つ入力するとコマンドが開きます。"
+            "value" : "行頭で @ や ~ などの記号を1つ入力するとコマンドが開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "문장 시작에 @ 또는 ~ 같은 기호 하나를 입력하면 명령이 열립니다."
+            "value" : "줄 시작에 @ 또는 ~ 같은 기호 하나를 입력하면 명령이 열립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Digite um símbolo, como @ ou ~, no início de uma frase para abrir os comandos."
+            "value" : "Digite um símbolo, como @ ou ~, no início de uma linha para abrir os comandos."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在句首輸入一個符號，例如 @ 或 ~，即可開啟命令清單。"
+            "value" : "在行首輸入一個符號，例如 @ 或 ~，即可開啟命令清單。"
           }
         }
       }
