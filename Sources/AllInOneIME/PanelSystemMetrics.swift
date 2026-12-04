@@ -107,7 +107,8 @@ struct MachSystemSampler: SystemSampling {
 
 /// The CPU, the memory and the battery as the panel shows them, sampled every `interval` seconds between `start` and
 /// `stop` (the panel down and seen): the values now, 0…1, and the last `capacity` of each (a minute at 2 s) for the
-/// sparklines. Only memory: nothing is written. `stop` keeps what was read, so the panel opens with it.
+/// sparklines. Only memory: nothing is written. `stop` keeps what was read, so the panel opens with it; stopped for
+/// longer than the sparklines span, it's no longer the last minute's, and they start anew.
 @MainActor
 final class SystemMetrics: ObservableObject {
     /// The share of the CPU busy since the sample before; nil until two samples were taken.
@@ -124,19 +125,23 @@ final class SystemMetrics: ObservableObject {
     let capacity: Int
     private let sampler: any SystemSampling
     private let schedule: PanelSchedule
+    private let now: @MainActor () -> Date
     private var timer: (any PanelTimer)?
     /// The CPU's ticks at the last sample: the next sample's CPU is what changed since.
     private var lastTicks: (busy: UInt64, total: UInt64)?
+    /// When the last sample was taken.
+    private var sampled: Date?
 
     /// Whether its timer is on (between `start` and `stop`).
     var isRunning: Bool { timer != nil }
 
     init(sampler: any SystemSampling = MachSystemSampler(), interval: TimeInterval = 2, capacity: Int = 30,
-         schedule: @escaping PanelSchedule = PanelTimers.mainRunLoop) {
+         schedule: @escaping PanelSchedule = PanelTimers.mainRunLoop, now: @escaping @MainActor () -> Date = Date.init) {
         self.sampler = sampler
         self.interval = interval
         self.capacity = max(1, capacity)
         self.schedule = schedule
+        self.now = now
     }
 
     /// A sample now (the first: the CPU needs a second one, `interval` later), then one every `interval`. Started
@@ -144,6 +149,10 @@ final class SystemMetrics: ObservableObject {
     func start() {
         guard timer == nil else { return }
         lastTicks = nil  // the CPU while the panel was up last time isn't now's
+        // Stopped for longer than the sparklines span (the panel closed a while): what they hold isn't the last minute's.
+        if let sampled, now().timeIntervalSince(sampled) > Double(capacity) * interval {
+            (cpu, cpuHistory, memoryHistory) = (nil, [], [])
+        }
         sample()
         timer = schedule(interval, interval) { [weak self] in self?.sample() }
     }
@@ -156,6 +165,7 @@ final class SystemMetrics: ObservableObject {
 
     /// One sample, now.
     func sample() {
+        sampled = now()
         if let ticks = sampler.cpuTicks() {
             // A counter that went back (it wrapped) gives no value this time.
             if let last = lastTicks, ticks.total > last.total, ticks.busy >= last.busy {

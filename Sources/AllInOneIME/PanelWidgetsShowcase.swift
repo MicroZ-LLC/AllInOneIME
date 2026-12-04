@@ -4,15 +4,16 @@ import AppKit
 import CoreImage
 import SwiftUI
 
-/// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [nobattery]`: the menu bar
-/// panel drawn with the self-test's sample data (`PanelStandIns`: this week's sample, the Mac's readings fixed by
-/// `FakeSampler`, the clock stopped at the sample's time) and two sample background commands; `long`: long titles and
-/// replies, to see what is cut; `many`: more reminders and tasks than fit (the tasks' search field, "2 more…"); `empty`:
-/// nothing yet; `nobattery`: a Mac without a battery (no battery ring). Drawn offscreen, so it needs no unlocked screen
-/// and shows nothing: over the showcase's colorful backdrop (or a plain light or dark one), the glass being that
-/// backdrop blurred (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes `panel.png`, then
-/// `panel-swipe.png` with the first task swiped open to its Remove button, at twice the panel's size in points (a Retina
-/// screen's pixels). Nothing real is read or run.
+/// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [nobattery]
+/// [swipe=reminder|note]`: the menu bar panel drawn with the self-test's sample data (`PanelStandIns`: this week's
+/// sample, the Mac's readings fixed by `FakeSampler`, the clock stopped at the sample's time, 12-hour in English and
+/// 24-hour in Chinese as the self-test's images are, whatever this Mac uses) and two sample background commands; `long`:
+/// long titles and replies, to see what is cut; `many`: more reminders and tasks than fit (the tasks' search field,
+/// "2 more…"); `empty`: nothing yet; `nobattery`: a Mac without a battery (no battery ring). Drawn offscreen, so it needs
+/// no unlocked screen and shows nothing: over the showcase's colorful backdrop (or a plain light or dark one), the glass
+/// being that backdrop blurred (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes
+/// `panel.png`, then `panel-swipe.png` with the first task (with `swipe=`, the first reminder or note) swiped open to its
+/// Remove button, at twice the panel's size in points (a Retina screen's pixels). Nothing real is read or run.
 @MainActor
 enum PanelWidgetsShowcase {
     /// The backdrop around the panel.
@@ -25,6 +26,7 @@ enum PanelWidgetsShowcase {
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         UIText.choice = chinese ? "zh" : "en"
+        UIText.clock24 = chinese
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let backdrop = options.lazy.compactMap { $0.hasPrefix("backdrop=") ? Backdrop(rawValue: String($0.dropFirst(9))) : nil }.first
             ?? .colorful
@@ -51,13 +53,26 @@ enum PanelWidgetsShowcase {
         panel.clock.stop()
         settle(1.5)
         draw(panel, over: backdrop, chinese: chinese, appearance: appearance, to: output, name: "panel")
-        if case let .list(rows) = panel.tasks, let row = rows.first {
-            panel.showSwiped(.task(row.id))
+        if let row = rowToSwipe(in: panel, options: options) {
+            panel.showSwiped(row)
             settle(0.3)
             draw(panel, over: backdrop, chinese: chinese, appearance: appearance, to: output, name: "panel-swipe")
         }
         panel.closeDropDown()
         exit(0)
+    }
+
+    /// The first task, or with `swipe=reminder` or `swipe=note` the first of those.
+    private static func rowToSwipe(in panel: FloatingPanel, options: [String]) -> PanelRow? {
+        switch options.first(where: { $0.hasPrefix("swipe=") }).map({ String($0.dropFirst(6)) }) {
+        case "reminder":
+            if case let .list(items) = panel.reminders, let item = items.first { return .reminder(item.id) }
+        case "note":
+            return panel.notes.first.map { .note($0.id) }
+        default:
+            if case let .list(rows) = panel.tasks, let row = rows.first { return .task(row.id) }
+        }
+        return nil
     }
 
     /// The panel over the backdrop, its glass the backdrop blurred, at 2×.

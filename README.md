@@ -975,7 +975,7 @@ Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box
 - Autocomplete: its switch, with the model it asks, where the text goes and how many suggestions were shown and taken (see [Autocomplete](#autocomplete-beta-new)).
 - Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at a time: scroll for more, or search their titles and replies in the search box; with their progress as a ring and the first line of the last reply; click one to open it in Terminal and go on.
 - Background Commands, while there are any: your commands running in the background (`background`) and those done lately; click one to see what it printed.
-- On the right, this Mac's own: the date and the time, big, over this week's days; CPU, memory and (on a Mac with a battery) the battery as rings; CPU and memory over the last minute as lines. Memory is "Memory Used" as Activity Monitor counts it (app memory, wired and compressed).
+- On the right, this Mac's own: the date and the time, big (following the Mac's 12/24-hour setting), over this week's days; CPU, memory and (on a Mac with a battery) the battery as rings; CPU and memory over the last minute as lines. Memory is "Memory Used" as Activity Monitor counts it (app memory, wired and compressed).
 
 Swipe a row (a note, a reminder or a task) to the left with two fingers to show its Remove button, or all the way to remove it at once; with a mouse, right-click it. Removing only takes it off the panel: the note stays in Notes, the reminder in Reminders (not completed), the task in Claude Code.
 

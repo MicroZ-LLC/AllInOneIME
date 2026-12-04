@@ -34,6 +34,10 @@ struct SystemMetricsTests {
         try MetricsChild.run("runloop")
     }
 
+    @Test func startedAgainAfterLongerThanTheSparklinesSpanTheyStartAnew() throws {
+        try MetricsChild.run("stale")
+    }
+
     @Test func theClockIsReadAgainOnEachNewMinute() throws {
         try MetricsChild.run("clock")
     }
@@ -268,6 +272,30 @@ private enum MetricsChild {
         Check.expect(!metrics.isRunning && sampler.calls == whileRunning, "none after stop: \(sampler.calls) vs \(whileRunning)")
     }
 
+    /// The sparklines span `capacity` × `interval` (0.1 s here, a minute in the panel): stopped for longer, what they
+    /// held isn't the last span's any more, so a start begins them anew (the CPU too: it waits for its second sample, as
+    /// on the first start); started again sooner, they go on.
+    @MainActor func staleScenario() {
+        let sampler = FakeSampler()
+        sampler.ticks = (0...200).map { (UInt64($0 * 10), UInt64($0 * 100)) }
+        sampler.memories = [(1, 4)]
+        let metrics = SystemMetrics(sampler: sampler, interval: 0.05, capacity: 2)
+        metrics.start()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        metrics.stop()
+        Check.expect(metrics.memoryHistory.count == 2 && metrics.cpuHistory.count == 2 && metrics.cpu != nil,
+                     "a full span read: \(metrics.memoryHistory) \(metrics.cpuHistory)")
+        metrics.start()
+        metrics.stop()
+        Check.expect(metrics.memoryHistory.count == 2 && metrics.cpuHistory.count == 2 && metrics.cpu != nil,
+                     "started again at once: they go on \(metrics.memoryHistory) \(metrics.cpuHistory)")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        metrics.start()
+        Check.expect(metrics.memoryHistory.count == 1 && metrics.cpuHistory.isEmpty && metrics.cpu == nil && metrics.memory != nil,
+                     "started after longer than the span: anew \(metrics.memoryHistory) \(metrics.cpuHistory) \(String(describing: metrics.cpu))")
+        metrics.stop()
+    }
+
     @MainActor func clockScenario() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Kolkata") ?? .current  // a half-hour zone: minutes start alike
@@ -310,6 +338,7 @@ private enum MetricsChild {
             case "battery": batteryScenario()
             case "timers": timersScenario()
             case "runloop": runloopScenario()
+            case "stale": staleScenario()
             case "clock": clockScenario()
             default:
                 print("FAIL: no scenario \(scenario)")

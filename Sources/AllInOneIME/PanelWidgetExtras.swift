@@ -106,15 +106,15 @@ struct SystemColumn: View {
 
     var body: some View {
         VStack(spacing: FloatingPanelView.gap) {
-            // What the cards beside leave goes to the clock's card first (the clock in its middle), up to a point, then to
-            // the sparklines, up to theirs; past that the column ends before the cards do.
-            ClockWidget(date: clock.date).frame(maxHeight: ClockWidget.maxHeight).layoutPriority(2)
+            // The sparklines as tall as they're meant to be first, then what the cards beside leave goes to the clock's
+            // card (the clock in its middle), up to a point; past that the column ends before the cards do.
+            ClockWidget(date: clock.date).frame(maxHeight: ClockWidget.maxHeight).layoutPriority(1)
             RingsWidget(cpu: metrics.cpu, memory: metrics.memory, battery: metrics.battery)
             HStack(spacing: FloatingPanelView.gap) {
                 SparkWidget(name: Self.cpuName, value: metrics.cpu, values: metrics.cpuHistory, color: .blue)
                 SparkWidget(name: Self.memoryName, value: metrics.memory, values: metrics.memoryHistory, color: .purple)
             }
-            .layoutPriority(1)
+            .layoutPriority(2)
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }
@@ -125,8 +125,9 @@ struct SystemColumn: View {
     }
 }
 
-/// The date, the time big, and this week's days under it, all in the card's middle: a taller card leaves even room
-/// above and below, never a block of blank between the clock and the days.
+/// The date, the time big (with the 12- or 24-hour clock, as the Mac shows times), and this week's days under it, all
+/// in the card's middle: a taller card leaves even room above and below, never a block of blank between the clock and
+/// the days.
 struct ClockWidget: View {
     static let maxHeight: CGFloat = 236
     let date: Date
@@ -134,18 +135,44 @@ struct ClockWidget: View {
 
     var body: some View {
         let locale = Locale(identifier: UIText.language)
+        let time = Self.time(date, clock24: UIText.clock24 ?? ReminderDraft.systemUses24HourClock, language: UIText.language)
         VStack(alignment: .leading, spacing: 0) {
             Text(date.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).locale(locale)))
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
-            Text(date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "en_GB"))))
-                .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
-                .lineLimit(1).minimumScaleFactor(0.6)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if time.periodFirst, let period = time.period { periodText(period) }
+                Text(verbatim: time.digits)
+                    .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                if !time.periodFirst, let period = time.period { periodText(period) }
+            }
             WeekStrip(now: date).padding(.top, 12).accessibilityHidden(true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .widgetCard(scheme)
         .accessibilityElement(children: .combine)
+    }
+
+    private func periodText(_ period: String) -> some View {
+        Text(verbatim: period).font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+            .lineLimit(1).fixedSize()
+    }
+
+    /// The time as the panel's reminders show times (`ReminderDraft.clock`): with the 24-hour clock "09:41", else "9:41"
+    /// and its "AM" or "PM" in `language` (「上午」, 「下午」, before it where the language puts it first).
+    static func time(_ date: Date, clock24: Bool, language: String, calendar: Calendar = .current)
+        -> (digits: String, period: String?, periodFirst: Bool) {
+        let hour = calendar.component(.hour, from: date), minute = calendar.component(.minute, from: date)
+        if clock24 { return (String(format: "%02d:%02d", hour, minute), nil, false) }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language)
+        // "h:mm a" in English, "ah:mm" in Chinese, "aK:mm" in Japanese: where its AM/PM goes.
+        let pattern = DateFormatter.dateFormat(fromTemplate: "hma", options: 0, locale: formatter.locale) ?? "h:mm a"
+        let end = pattern.endIndex
+        let periodFirst = (pattern.firstIndex(of: "a") ?? end) < (pattern.firstIndex { "hK".contains($0) } ?? end)
+        let period = hour < 12 ? formatter.amSymbol : formatter.pmSymbol
+        return (String(format: "%d:%02d", hour % 12 == 0 ? 12 : hour % 12, minute), period, periodFirst)
     }
 }
 
@@ -277,7 +304,7 @@ struct SparkWidget: View {
                     .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit()).lineLimit(1)
             }
             // A tenth of the whole at least, so a reading that barely moves draws a calm line, not a zigzag.
-            Sparkline(values: values, color: color, minimumSpan: 0.1).frame(minHeight: 20, maxHeight: 44)
+            Sparkline(values: values, color: color, minimumSpan: 0.1).frame(minHeight: 20, idealHeight: 44, maxHeight: 44)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .topLeading)
