@@ -4,27 +4,38 @@ section: Added
 
 ## en
 
-- Ask about what is in front of you without copy and paste: a request after @ that points at it ("@ how do I answer
-  this", "@ 总结这个", `@translate this`, "@ what does the above mean") reads the text of the window you are typing in,
-  through Accessibility, never the screen: a chat app's conversation, the visible part of the page in Chrome or Safari,
-  the files selected in Finder (a plain-text file's first characters too), any other app's visible window text. The
-  panel shows what was read before anything is sent ("Slack: conversation, 12 messages", "Page: …", "Finder: 2 files",
-  "Notes: window text, 8 lines"), "Reading…" meanwhile; the action key waits for it as for a screenshot. Only the pointer
-  ("@translate 这个") works on that text; with more ("@ 这个怎么回，委婉一点") it is context. Selected text or a ⌃V
-  screenshot still comes first. ⌫ with nothing typed after the command takes it off for that draft. Only AI commands
-  (one @'s Ask AI, `@question`, `@reply`, `@translate`, `@improve`, your prompt commands), never `@agent`, `@note`,
-  `@reminder` or scripts; never during secure input, in an app with No AI, from a password field or from AllInOneIME's
-  own windows; Hide sensitive information covers it. Where a window shows nothing (WeChat 4) it says so once: paste a
-  screenshot with ⌃V. The switch is Settings → Privacy → "@ reads the window in front and the Chrome page" (the
-  `agentPageContext` key, as before).
+- Ask about what is in front of you without copy and paste: a short request after @ that points at it ("@ 总结这个",
+  "@ 这个怎么回", "@ what does this page say", `@translate 上面的，翻成日语`) reads the text of the window you are typing in,
+  through Accessibility, never the screen: a chat app's conversation, the visible part of the page in Chrome, Edge, Arc,
+  Brave, the other Chromium browsers and Safari, the files selected in Finder (a plain-text file's first characters too,
+  which the panel says), any other app's visible window text. The panel shows what was read before anything is sent
+  ("Slack: conversation, 12 messages", "Page: …", "Finder: 2 files", "Notes: window text, 8 lines"), "Reading…"
+  meanwhile, and one @ puts Ask AI first once it has been read. Only words that stand for the window count: "this" as
+  the last word, before page, message, email, file or text, or in "what does this mean"; 上面, 这个怎么回, 把这个…;
+  "@please improve this sentence", "@ 这个方案我觉得可以", anything with a colon, a quote or a link, or more than six words,
+  is the text to work on, as before. A word at the end still being typed counts at the action key, which reads the window
+  then and sends once it's read. Change the text so it no longer points and the window is set aside, not sent. Only the
+  pointer ("@translate 这个") works on that text; `@translate` and `@improve` take the rest as their instruction; other
+  commands take the window as what the request is about. Selected text or a ⌃V screenshot still comes first. ⌫ with
+  nothing typed after the command takes it off for that draft. Only AI commands (one @'s rows, `@question`, `@reply`,
+  `@translate`, `@improve`, your prompt commands), never `@agent`, `@note`, `@reminder` or scripts; never during secure
+  input, in an app with No AI, in a field not known to be no password field, in a terminal or a password manager, from
+  AllInOneIME's own windows; Hide sensitive information covers it. Where a window shows nothing (WeChat 4) it says so
+  once: paste a screenshot with ⌃V. The switch is Settings → More Settings → Privacy → "@ reads the window in front and
+  the Chrome page" (the `agentPageContext` key, as before).
 
 ## zh-CN
 
-- 不用复制粘贴就能问眼前的内容：@ 后面的话指着眼前的东西（“@ 这个怎么回”、“@ 总结这个”、`@translate this`、“@ 上面是什么意思”）时，
-  通过辅助功能读取正在打字的窗口里的文字，从不截屏：聊天 App 的对话、Chrome 或 Safari 网页里看得到的部分、访达里选中的文件（纯文本文件也读开头
-  一段）、其他 App 窗口里看得到的文字。发送之前面板先显示读到了什么（“Slack：对话，12 条消息”、“网页：…”、“访达：2 个文件”、“备忘录：窗口文字，
-  8 行”），读取时显示“读取中…”；执行键像等截图识别一样等它读完。只有指代词（“@translate 这个”）时处理的就是这段文字；还写了别的
-  （“@ 这个怎么回，委婉一点”）时它是上下文。选中的文字和 ⌃V 的截图仍然优先。命令后面什么都没写时按 ⌫ 拿掉它，这条草稿里不再读。只用于 AI
-  命令（一个 @ 的问 AI、`@question`、`@reply`、`@translate`、`@improve`、你的提示词命令），不用于 `@agent`、`@note`、`@reminder` 和
-  脚本；系统安全输入、不用 AI 的 App、密码框和 AllInOneIME 自己的窗口都不读；“发送前隐藏敏感信息”同样适用。窗口里什么都读不到时（微信 4）提示一次：
-  用 ⌃V 贴截图。开关在设置 → 隐私 →“@ 读眼前的窗口和 Chrome 的网页”（仍是 `agentPageContext`）。
+- 不用复制粘贴就能问眼前的内容：@ 后面短短一句、指着眼前的东西（“@ 总结这个”、“@ 这个怎么回”、“@ what does this page say”、
+  `@translate 上面的，翻成日语`）时，通过辅助功能读取正在打字的窗口里的文字，从不截屏：聊天 App 的对话、Chrome、Edge、Arc、Brave 等
+  Chromium 浏览器和 Safari 网页里看得到的部分、访达里选中的文件（纯文本文件也读开头一段，候选框会写明）、其他 App 窗口里看得到的文字。
+  发送之前面板先显示读到了什么（“Slack：对话，12 条消息”、“网页：…”、“访达：2 个文件”、“备忘录：窗口文字，8 行”），读取时显示“读取中…”，
+  读好以后一个 @ 把问 AI 排第一。只有确实指着窗口的词才算：“这个”在句末、后面跟着消息、网页、文章、文件这类词、或在“这个怎么回”
+  “把这个…”里，“上面”，英文的 this 在句末或在 this page、what does this mean 里；“@please improve this sentence”、“@ 这个方案我觉得可以”，
+  以及带冒号、引号、链接或超过六个词的，都是要处理的文字本身，和以前一样。句末还在打的英文词要按执行键时才算，这时读窗口、读好再发送。
+  改了字、不再指着窗口时，窗口放到一边，不发送。只有指代词（“@translate 这个”）时处理的就是这段文字；`@translate`、`@improve` 把另外打的字
+  当作要求；别的命令把窗口当作请求说的内容。选中的文字和 ⌃V 的截图仍然优先。命令后面什么都没写时按 ⌫ 拿掉它，这条草稿里不再读。只用于
+  AI 命令（一个 @ 的各行、`@question`、`@reply`、`@translate`、`@improve`、你的提示词命令），不用于 `@agent`、`@note`、`@reminder` 和
+  脚本；系统安全输入、不用 AI 的 App、还没确认不是密码框的输入框、终端、密码管理器和 AllInOneIME 自己的窗口都不读；“发送前隐藏敏感信息”
+  同样适用。窗口里什么都读不到时（微信 4）提示一次：用 ⌃V 贴截图。开关在设置 →“更多设置”→“隐私”→“@ 读眼前的窗口和 Chrome 的网页”
+  （仍是 `agentPageContext`）。
