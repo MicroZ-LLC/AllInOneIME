@@ -105,6 +105,11 @@ struct FrontContextAcceptanceTests {
 
     static let reading = "Reading…"
 
+    /// The ceiling of a wait for what should come (a chip, a request): it ends as soon as that has come, so only a
+    /// failure waits it out, and a busy CI runner may take seconds over milliseconds of work. A wait for what shouldn't
+    /// come (nothing sent, never asked) keeps its own short one.
+    static let patience: TimeInterval = 30
+
     // MARK: - Stand-ins
 
     /// The on-device model (`Provider.apple`): keeps each request, answers it with one line.
@@ -273,18 +278,31 @@ struct FrontContextAcceptanceTests {
         }
 
         /// The answers of the session's work handed over until `condition` holds (false: not within `timeout` seconds).
+        /// Waited for suspended, never blocking a thread (`FakeHost.settle` blocks its own): the session's work runs on
+        /// the concurrency pool, and a test blocked on one of its threads leaves that work one fewer. On Linux the pool
+        /// has a thread per core and adds one a second when they all wait: on CI's 4 cores, with 16 tests at once, the
+        /// tests waiting held them all, and milliseconds of work came after their ceilings.
         @discardableResult
-        func settle(_ timeout: TimeInterval = 10, until condition: () -> Bool) -> Bool {
-            host.settle(timeout: timeout, until: condition)
+        func settle(_ timeout: TimeInterval = Suite.patience, until condition: () -> Bool) async -> Bool {
+            let deadline = Date().addingTimeInterval(timeout)
+            while true {
+                if host.settle(timeout: 0, until: condition) { return true }  // what came handed over, then asked
+                if Date() >= deadline { return false }
+                do {
+                    try await Task.sleep(nanoseconds: 10_000_000)
+                } catch {
+                    return host.settle(timeout: 0, until: condition)
+                }
+            }
         }
 
         /// The answers of the session's work handed over for `seconds`, whatever comes.
-        func wait(_ seconds: TimeInterval) { host.settle(timeout: seconds) { false } }
+        func wait(_ seconds: TimeInterval) async { await settle(seconds) { false } }
 
         /// ⏎, and the request that reached the AI for it (nil: none within `timeout` seconds).
-        func returnSends(timeout: TimeInterval = 10) -> AppleModelRequest? {
+        func returnSends(timeout: TimeInterval = Suite.patience) async -> AppleModelRequest? {
             host.press(FakeHost.enter)
-            settle(timeout) { !model.requests.isEmpty }
+            await settle(timeout) { !model.requests.isEmpty }
             return model.requests.first
         }
 
@@ -330,10 +348,11 @@ struct FrontContextAcceptanceTests {
     }
 
     /// The prompt the same keys give where the page-context switch is off (the request as it goes without the feature).
-    static func promptWithoutFeature(app: String = Suite.editor, english: Bool = false, _ keys: (Field) -> Void) -> String? {
+    static func promptWithoutFeature(app: String = Suite.editor, english: Bool = false,
+                                     _ keys: (Field) -> Void) async -> String? {
         let field = Field(Shell(nil), config: Suite.config(switchOn: false), app: app, english: english)
         keys(field)
-        return field.returnSends()?.prompt
+        return await field.returnSends()?.prompt
     }
 
     // MARK: - 1. A pointer, no selection, no attachment: asked once, "Reading…", then the chip
@@ -341,14 +360,14 @@ struct FrontContextAcceptanceTests {
     /// Revised (Revision 2): the chip appears when the rule says the text points. "上面" (above) is a place pointer, which
     /// points wherever it stands.
     @Test(arguments: kinds)
-    func point01_pointerAsksOnceShowsReadingThenTheChip(kind: Kind) throws {
+    func point01_pointerAsksOnceShowsReadingThenTheChip(kind: Kind) async throws {
         let field = Field(Shell(kind.context, held: true))
         defer { field.shell.letGo(4) }
         field.pick("question")
         field.write(pinyin: "shangmianshuodeshishenmeyisi")
         #expect(field.host.composer.draft == "@question 上面说的是什么意思", "\(field.host.composer.draft)")
         // Asked as soon as the request points at the window, before anything is sent.
-        #expect(field.settle { field.shell.reads == 1 }, "the shell's reader never ran")
+        #expect(await field.settle { field.shell.reads == 1 }, "the shell's reader never ran")
         #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
         #expect(field.shell.askedFor == [Suite.editor], "\(field.shell.askedFor)")
         #expect(field.header.contains(Suite.reading), "while it is read: \(field.header)")
@@ -358,55 +377,55 @@ struct FrontContextAcceptanceTests {
         #expect(field.host.composer.draft == "@question 上面说的是什么意思这个", "typing waited for the read: \(field.host.composer.draft)")
         #expect(field.shell.asks == 1, "asked again while it was read: \(field.shell.asks)")
         field.shell.letGo()
-        #expect(field.settle { field.header.contains(kind.chip) }, "the chip: \(field.header)")
+        #expect(await field.settle { field.header.contains(kind.chip) }, "the chip: \(field.header)")
         #expect(!field.header.contains(Suite.reading), "\(field.header)")
         field.write(pinyin: "zhege")
-        field.wait(0.2)
+        await field.wait(0.2)
         #expect(field.shell.asks == 1 && field.shell.reads == 1, "asked \(field.shell.asks), read \(field.shell.reads)")
         #expect(field.header.contains(kind.chip), "\(field.header)")
     }
 
     /// The owner's own examples: one @ ("@ 总结这个") and an English command ("@translate this").
-    @Test func point01_oneAtAndEnglishPointersAskOnce() {
+    @Test func point01_oneAtAndEnglishPointersAskOnce() async {
         let oneAt = Field(Shell(Suite.window))
         oneAt.type("@")
         oneAt.write(pinyin: "zongjiezhege")
-        #expect(oneAt.settle { oneAt.header.contains("Notes: window text, 4 lines") }, "one @: \(oneAt.header)")
+        #expect(await oneAt.settle { oneAt.header.contains("Notes: window text, 4 lines") }, "one @: \(oneAt.header)")
         #expect(oneAt.shell.asks == 1, "one @: asked \(oneAt.shell.asks) times")
 
         let english = Field(Shell(Suite.page), english: true)
         english.pick("translate")
         english.type("this")
-        #expect(english.settle { english.header.contains("Page: Quarterly results") }, "@translate this: \(english.header)")
+        #expect(await english.settle { english.header.contains("Page: Quarterly results") }, "@translate this: \(english.header)")
         #expect(english.shell.asks == 1, "@translate this: asked \(english.shell.asks) times")
     }
 
     /// Revised: the window is asked for when the rule first says the text points, not at a pointer word. "what does
     /// that" doesn't point ("that" as the last word never does, Revision 3), however long typing pauses on it; "what does
     /// that page say" does ("that" before a front noun), and then the chip shows.
-    @Test func point01_chipAppearsWhenTheRuleSaysTheTextPoints() {
+    @Test func point01_chipAppearsWhenTheRuleSaysTheTextPoints() async {
         let field = Field(Shell(Suite.page), english: true)
         field.pick("question")
         field.type("what does that")
-        field.wait(1.2)
+        await field.wait(1.2)
         #expect(field.shell.asks == 0, "\"what does that\": asked \(field.shell.asks) times")
         #expect(!field.headersShown.contains(Suite.reading), "\(field.headersShown)")
         field.type(" page say")
         #expect(field.host.composer.draft == "@question what does that page say", "\(field.host.composer.draft)")
-        #expect(field.settle(3) { field.header.contains("Page: Quarterly results") }, "the chip: \(field.header)")
+        #expect(await field.settle { field.header.contains("Page: Quarterly results") }, "the chip: \(field.header)")
         #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
         #expect(field.model.requests.isEmpty, "sent before the action key")
     }
 
     // MARK: - 2. No pointer: never asked
 
-    @Test func point02_requestWithoutPointerNeverAsks() {
+    @Test func point02_requestWithoutPointerNeverAsks() async {
         let oneAt = Field(Shell(Suite.window))
         oneAt.type("@")
         oneAt.write(pinyin: "jintiantianqizenmeyang")
         #expect(oneAt.host.composer.draft == "@今天天气怎么样", "\(oneAt.host.composer.draft)")
-        oneAt.wait(0.2)
-        let sent = oneAt.returnSends()
+        await oneAt.wait(0.2)
+        let sent = await oneAt.returnSends()
         #expect(sent != nil, "the request wasn't sent")
         #expect(oneAt.shell.asks == 0 && oneAt.shell.reads == 0, "asked \(oneAt.shell.asks), read \(oneAt.shell.reads)")
         #expect(!oneAt.headersShown.contains(Suite.reading), "\(oneAt.headersShown)")
@@ -414,70 +433,70 @@ struct FrontContextAcceptanceTests {
         let english = Field(Shell(Suite.window), english: true)
         english.pick("question")
         english.type("what is the capital of France")
-        english.wait(0.2)
-        #expect(english.returnSends() != nil, "the request wasn't sent")
+        await english.wait(0.2)
+        #expect(await english.returnSends() != nil, "the request wasn't sent")
         #expect(english.shell.asks == 0, "asked \(english.shell.asks) times")
     }
 
     // MARK: - 3. A selection or a ⌃V attachment: never asked
 
-    @Test func point03_withSelectionNeverAsks() {
+    @Test func point03_withSelectionNeverAsks() async {
         let selected = "The board meets on Thursday."
         let command = Field(Shell(Suite.window), selected: selected)
         command.pick("question")
         command.write(pinyin: "zhegeshishenmeyisi")
-        command.wait(0.2)
-        let sent = command.returnSends()
+        await command.wait(0.2)
+        let sent = await command.returnSends()
         #expect(command.shell.asks == 0, "@question with a selection: asked \(command.shell.asks) times")
         #expect(sent?.prompt.contains(selected) == true, "the selection is what it's about: \(sent?.prompt ?? "nothing sent")")
 
         let oneAt = Field(Shell(Suite.window), selected: selected)
         oneAt.type("@")
         oneAt.write(pinyin: "zongjiezhege")
-        oneAt.wait(0.2)
-        _ = oneAt.returnSends()
+        await oneAt.wait(0.2)
+        _ = await oneAt.returnSends()
         #expect(oneAt.shell.asks == 0, "one @ with a selection: asked \(oneAt.shell.asks) times")
     }
 
-    @Test func point03_withPastedScreenshotNeverAsks() {
+    @Test func point03_withPastedScreenshotNeverAsks() async {
         let field = Field(Shell(Suite.window), recognizer: Recognizer())
         field.host.clipboard = .image(Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
         field.pick("question")
         field.press(FakeHost.controlV)
-        #expect(field.settle { field.headersShown.contains { $0.contains("Screenshot") } && !field.header.isEmpty },
+        #expect(await field.settle { field.headersShown.contains { $0.contains("Screenshot") } && !field.header.isEmpty },
                 "the screenshot wasn't attached: \(field.header)")
-        #expect(field.settle { !field.host.composer.readingScreenshot }, "the screenshot was never read")
+        #expect(await field.settle { !field.host.composer.readingScreenshot }, "the screenshot was never read")
         field.write(pinyin: "zhegeshishenmeyisi")
-        field.wait(0.2)
-        let sent = field.returnSends()
+        await field.wait(0.2)
+        let sent = await field.returnSends()
         #expect(field.shell.asks == 0, "asked \(field.shell.asks) times")
         #expect(sent?.prompt.contains("Invoice 2291") == true, "the screenshot's text goes: \(sent?.prompt ?? "nothing sent")")
     }
 
-    @Test func point03_withPastedTextInReplyNeverAsks() {
+    @Test func point03_withPastedTextInReplyNeverAsks() async {
         let field = Field(Shell(Suite.conversation), app: Suite.slackApp)
         field.host.clipboard = .text("Are we still on for lunch tomorrow?")
         field.pick("reply")
         field.press(FakeHost.controlV)
-        #expect(field.settle { field.header.contains { $0.contains("Copied message") } }, "not attached: \(field.header)")
+        #expect(await field.settle { field.header.contains { $0.contains("Copied message") } }, "not attached: \(field.header)")
         field.write(pinyin: "zhegezenmehui")
-        field.wait(0.2)
-        let sent = field.returnSends()
+        await field.wait(0.2)
+        let sent = await field.returnSends()
         #expect(field.shell.asks == 0, "asked \(field.shell.asks) times")
         #expect(sent?.prompt.contains("lunch tomorrow") == true, "the pasted message goes: \(sent?.prompt ?? "nothing sent")")
         #expect(sent?.prompt.contains(Suite.marker) == false, "the window went along with the pasted message")
     }
 
     /// "The first that exists wins; never two": the window attached, then a screenshot pasted: one attachment goes.
-    @Test func point03_screenshotPastedAfterTheWindowNeverTwo() {
+    @Test func point03_screenshotPastedAfterTheWindowNeverTwo() async {
         let field = Field(Shell(Suite.window), recognizer: Recognizer())
         field.host.clipboard = .image(Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
         field.pick("question")
         field.write(pinyin: "zhegeshishenmeyisi")
-        #expect(field.settle { field.header.contains("Notes: window text, 4 lines") }, "\(field.header)")
+        #expect(await field.settle { field.header.contains("Notes: window text, 4 lines") }, "\(field.header)")
         field.press(FakeHost.controlV)
-        #expect(field.settle { !field.host.composer.readingScreenshot }, "the screenshot was never read")
-        let sent = field.returnSends()?.prompt ?? ""
+        #expect(await field.settle { !field.host.composer.readingScreenshot }, "the screenshot was never read")
+        let sent = await field.returnSends()?.prompt ?? ""
         let both = sent.contains("Invoice 2291") && sent.contains(Suite.marker)
         #expect(!both, "the window and the screenshot both went: \(sent)")
         #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
@@ -486,23 +505,23 @@ struct FrontContextAcceptanceTests {
     // MARK: - 4. Secure input, No AI, the switch off: never asked, no chip, as today
 
     /// Secure input comes on (another app's password field) while the command is written: the pointer typed then.
-    @Test func point04_secureInputNeverAsks() {
-        let keys: (Field) -> Void = { field in
+    @Test func point04_secureInputNeverAsks() async {
+        let keys: (Field) async -> Void = { field in
             field.pick("question")
             field.secureInput.withLock { $0 = true }
             field.write(pinyin: "zhegeshishenmeyisi")
-            field.wait(0.2)
+            await field.wait(0.2)
         }
         let today = Field(Shell(nil), config: Suite.config(switchOn: false))
-        keys(today)
+        await keys(today)
         let todayDraft = today.host.composer.draft
-        let todaySent = today.returnSends(timeout: 1)
+        let todaySent = await today.returnSends(timeout: 1)
 
         let field = Field(Shell(Suite.window))
-        keys(field)
+        await keys(field)
         #expect(field.host.composer.draft == "@question 这个是什么意思", "\(field.host.composer.draft)")
         #expect(field.host.composer.draft == todayDraft, "\(field.host.composer.draft) vs \(todayDraft)")
-        let sent = field.returnSends(timeout: 1)
+        let sent = await field.returnSends(timeout: 1)
         #expect(field.shell.asks == 0 && field.shell.reads == 0, "asked \(field.shell.asks), read \(field.shell.reads)")
         #expect(!field.headersShown.contains(Suite.reading) && !field.headersShown.contains { $0.hasPrefix("Notes:") },
                 "a chip: \(field.headersShown)")
@@ -510,13 +529,13 @@ struct FrontContextAcceptanceTests {
         #expect(field.host.composer.draft == today.host.composer.draft, "\(field.host.composer.draft) vs \(today.host.composer.draft)")
     }
 
-    @Test func point04_noAIAppNeverAsks() {
+    @Test func point04_noAIAppNeverAsks() async {
         let field = Field(Shell(Suite.window), app: Suite.bankApp)
         field.pick("question")
         field.write(pinyin: "zhegeshishenmeyisi")
         #expect(field.host.composer.draft == "@question 这个是什么意思", "\(field.host.composer.draft)")
-        field.wait(0.2)
-        let sent = field.returnSends(timeout: 1)
+        await field.wait(0.2)
+        let sent = await field.returnSends(timeout: 1)
         #expect(field.shell.asks == 0, "asked \(field.shell.asks) times")
         #expect(!field.headersShown.contains(Suite.reading) && !field.headersShown.contains { $0.hasPrefix("Notes:") },
                 "a chip: \(field.headersShown)")
@@ -525,19 +544,19 @@ struct FrontContextAcceptanceTests {
         let oneAt = Field(Shell(Suite.window), app: Suite.bankApp)
         oneAt.type("@")
         oneAt.write(pinyin: "zongjiezhege")
-        oneAt.wait(0.2)
+        await oneAt.wait(0.2)
         #expect(oneAt.shell.asks == 0, "one @: asked \(oneAt.shell.asks) times")
     }
 
-    @Test func point04_switchOffNeverAsks() {
-        let keys: (Field) -> Void = { field in
+    @Test func point04_switchOffNeverAsks() async {
+        let keys: (Field) async -> Void = { field in
             field.pick("question")
             field.write(pinyin: "zhegeshishenmeyisi")
-            field.wait(0.2)
+            await field.wait(0.2)
         }
         let field = Field(Shell(Suite.window), config: Suite.config(switchOn: false))
-        keys(field)
-        let sent = field.returnSends()
+        await keys(field)
+        let sent = await field.returnSends()
         #expect(field.shell.asks == 0, "asked \(field.shell.asks) times")
         #expect(!field.headersShown.contains(Suite.reading) && !field.headersShown.contains { $0.hasPrefix("Notes:") },
                 "a chip: \(field.headersShown)")
@@ -550,24 +569,24 @@ struct FrontContextAcceptanceTests {
     /// field told to be a password field (secure input off), and one the shell can't tell apart from one (no
     /// Accessibility): whether the selection goes with "@question" there decides whether the window may be asked for.
     @Test(arguments: ["password field", "can't tell"])
-    func revision2_windowReadOnlyWhereTheSelectionWouldBe(kind: String) {
+    func revision2_windowReadOnlyWhereTheSelectionWouldBe(kind: String) async {
         let told: (FakeHost) -> Void = { host in
             if kind == "password field" { host.passwordField = true } else { host.cannotTellPasswordField = true }
         }
         let selected = "The board meets on Thursday."
         let selection = Field(Shell(Suite.window), selected: selected, field: told)
-        selection.wait(0.2)
+        await selection.wait(0.2)
         selection.pick("question")
         selection.write(pinyin: "shangmianshuodeshishenmeyisi")
-        selection.wait(0.3)
-        let selectionRead = selection.returnSends(timeout: 2)?.prompt.contains(selected) == true
+        await selection.wait(0.3)
+        let selectionRead = await selection.returnSends(timeout: 2)?.prompt.contains(selected) == true
 
         let field = Field(Shell(Suite.window), field: told)
-        field.wait(0.2)
+        await field.wait(0.2)
         field.pick("question")
         field.write(pinyin: "shangmianshuodeshishenmeyisi")
-        field.wait(0.6)
-        _ = field.returnSends(timeout: 2)
+        await field.wait(0.6)
+        _ = await field.returnSends(timeout: 2)
         #expect(!selectionRead, "\(kind): the selection was read (the gate's premise)")
         #expect((field.shell.asks > 0) == selectionRead, "\(kind): asked \(field.shell.asks) times; selection read: \(selectionRead)")
         #expect(!field.headersShown.contains(Suite.reading), "\(kind): \(field.headersShown)")
@@ -575,11 +594,11 @@ struct FrontContextAcceptanceTests {
 
     // MARK: - 5. Taken off with the existing gesture, and it doesn't come back in the draft
 
-    @Test func point05_removedChipDoesNotComeBack() {
+    @Test func point05_removedChipDoesNotComeBack() async {
         let field = Field(Shell(Suite.window))
         field.pick("question")
         field.write(pinyin: "zhege")
-        #expect(field.settle { field.header.contains("Notes: window text, 4 lines") }, "\(field.header)")
+        #expect(await field.settle { field.header.contains("Notes: window text, 4 lines") }, "\(field.header)")
         // ⌫ to nothing typed after the command, then ⌫ again: the existing gesture that removes an attachment.
         field.press(backspaceKey)
         field.press(backspaceKey)
@@ -590,22 +609,22 @@ struct FrontContextAcceptanceTests {
         // More pointer words in the same draft: not asked again, no chip.
         field.write(pinyin: "zhegeshishenmeyisi")
         field.write(pinyin: "zhege")
-        field.wait(0.3)
+        await field.wait(0.3)
         #expect(field.shell.asks == 1, "asked again: \(field.shell.asks)")
         #expect(!field.header.contains("Notes: window text, 4 lines") && !field.header.contains(Suite.reading), "\(field.header)")
-        let sent = field.returnSends()
+        let sent = await field.returnSends()
         #expect(sent != nil, "the request wasn't sent")
         #expect(sent?.prompt.contains(Suite.marker) == false, "the window went after it was taken off: \(sent?.prompt ?? "")")
     }
 
     /// Revised (Revision 5): in One @, ⌫ on a lone "@" takes off only the window's chip; the @ stays (One @ open), and
     /// the pointer typed again in the same draft doesn't bring it back.
-    @Test func point05_oneAtBackspaceOnALoneAtTakesOffOnlyTheWindowChip() {
+    @Test func point05_oneAtBackspaceOnALoneAtTakesOffOnlyTheWindowChip() async {
         let chip = "Notes: window text, 4 lines"
         let field = Field(Shell(Suite.window))
         field.type("@")
         field.write(pinyin: "zhege")
-        #expect(field.settle { field.header.contains(chip) }, "\(field.header)")
+        #expect(await field.settle { field.header.contains(chip) }, "\(field.header)")
         field.press(backspaceKey)
         field.press(backspaceKey)
         #expect(field.host.composer.draft == "@", "\(field.host.composer.draft)")
@@ -615,17 +634,17 @@ struct FrontContextAcceptanceTests {
         #expect(!field.header.contains(chip), "the chip wasn't taken off: \(field.header)")
         field.write(pinyin: "zhege")
         #expect(field.host.composer.draft == "@这个", "\(field.host.composer.draft)")
-        field.wait(0.6)
+        await field.wait(0.6)
         #expect(field.shell.asks == 1, "asked again: \(field.shell.asks)")
         #expect(!field.header.contains(chip) && !field.header.contains(Suite.reading), "back: \(field.header)")
-        let sent = field.returnSends()
+        let sent = await field.returnSends()
         #expect(sent != nil, "the request wasn't sent")
         #expect(sent?.prompt.contains(Suite.marker) == false, "the window went after it was taken off: \(sent?.prompt ?? "")")
     }
 
     /// Revision 5: in One @, a screenshot pasted ("@x", ⌃V) and ⌫ to the lone "@" and past it behave as before the
     /// feature (the switch off).
-    @Test func point05_oneAtBackspaceWithAPastedScreenshotAsBefore() {
+    @Test func point05_oneAtBackspaceWithAPastedScreenshotAsBefore() async {
         let image = ClipboardContent.image(Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
         let today = Field(Shell(nil), config: Suite.config(switchOn: false), english: true, recognizer: Recognizer())
         let field = Field(Shell(Suite.window), english: true, recognizer: Recognizer())
@@ -634,12 +653,12 @@ struct FrontContextAcceptanceTests {
             one.host.clipboard = image
             one.type("@x")
             one.press(FakeHost.controlV)
-            one.settle { one.headersShown.contains { $0.contains("Screenshot") } && !one.host.composer.readingScreenshot }
-            one.wait(0.3)
+            await one.settle { one.headersShown.contains { $0.contains("Screenshot") } && !one.host.composer.readingScreenshot }
+            await one.wait(0.3)
             states[index].append("\(one.host.composer.draft) | \(one.header) | \(one.host.panel != nil)")
             for _ in 0..<3 {
                 one.press(backspaceKey)
-                one.wait(0.3)
+                await one.wait(0.3)
                 states[index].append("\(one.host.composer.draft) | \(one.header) | \(one.host.panel != nil)")
             }
         }
@@ -663,24 +682,24 @@ struct FrontContextAcceptanceTests {
     /// it"), and nothing is sent; the next key sends the request with the window, once. Commands that work on the text,
     /// and One @ (point 24 has One @'s rows; point 27 @question).
     @Test(arguments: ["translate", "improve", ""])
-    func point06_actionKeyWhileReadingSendsNothingThenTheNamedChipAndTheNextKeySends(command: String) {
+    func point06_actionKeyWhileReadingSendsNothingThenTheNamedChipAndTheNextKeySends(command: String) async {
         let field = Field(Shell(Suite.window, held: true))
         defer { field.shell.letGo(2) }
         Suite.pointAtOnce(command)(field)
         let draft = field.host.composer.draft
-        #expect(field.settle { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
+        #expect(await field.settle { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
         field.press(FakeHost.enter)
-        field.wait(0.5)
+        await field.wait(0.5)
         #expect(field.model.requests.isEmpty, "sent while \"Reading…\" showed: \(field.model.requests.map(\.prompt))")
         field.shell.letGo()
-        #expect(field.settle(3) { field.header.contains("Notes: window text, 4 lines") }, "the named chip: \(field.header)")
-        field.wait(0.5)
+        #expect(await field.settle { field.header.contains("Notes: window text, 4 lines") }, "the named chip: \(field.header)")
+        await field.wait(0.5)
         #expect(field.model.requests.isEmpty, "sent when the read ended, before another key: \(field.model.requests.map(\.prompt))")
         #expect(field.host.composer.draft == draft, "the draft: \(field.host.composer.draft)")
         let again = field.noticesSaid.filter { $0.localizedCaseInsensitiveContains("again") }
         #expect(again.count == 1, "the notice: \(field.noticesSaid)")
         field.press(FakeHost.enter)
-        #expect(field.settle { !field.model.requests.isEmpty }, "the next action key sent nothing")
+        #expect(await field.settle { !field.model.requests.isEmpty }, "the next action key sent nothing")
         let prompt = field.model.requests.first?.prompt ?? ""
         #expect(prompt.contains("Bread \(Suite.marker)"), "sent without the window's text: \(prompt)")
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
@@ -690,17 +709,17 @@ struct FrontContextAcceptanceTests {
     /// Revision 6: nothing readable, the request goes at once without the window, as now: the key pressed while
     /// "Reading…" showed sends when the read ends, no further key, the request the same keys give without the feature.
     @Test(arguments: ["question", ""])
-    func point06_nothingReadableTheKeyWhileReadingSendsWithoutTheWindow(command: String) {
-        let without = Suite.promptWithoutFeature(Suite.pointAtOnce(command))
+    func point06_nothingReadableTheKeyWhileReadingSendsWithoutTheWindow(command: String) async {
+        let without = await Suite.promptWithoutFeature(Suite.pointAtOnce(command))
         let field = Field(Shell(nil, held: true))
         defer { field.shell.letGo(2) }
         Suite.pointAtOnce(command)(field)
-        #expect(field.settle { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
+        #expect(await field.settle { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
         field.press(FakeHost.enter)
-        field.wait(0.5)
+        await field.wait(0.5)
         #expect(field.model.requests.isEmpty, "sent while \"Reading…\" showed: \(field.model.requests.map(\.prompt))")
         field.shell.letGo()
-        #expect(field.settle(3) { !field.model.requests.isEmpty }, "nothing readable: the key held sent nothing once read")
+        #expect(await field.settle { !field.model.requests.isEmpty }, "nothing readable: the key held sent nothing once read")
         let sent = field.model.requests.first?.prompt
         #expect(sent == without, "now: \(sent ?? "nil"); without the feature: \(without ?? "nil")")
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
@@ -708,12 +727,12 @@ struct FrontContextAcceptanceTests {
 
     // MARK: - 7. Only the pointer: the text worked on; with more: context
 
-    @Test func point07_onlyThePointerIsTheTextWorkedOn() {
+    @Test func point07_onlyThePointerIsTheTextWorkedOn() async {
         let field = Field(Shell(Suite.window))
         field.pick("translate")
         field.write(pinyin: "zhege")
-        #expect(field.settle { field.header.contains("Notes: window text, 4 lines") }, "\(field.header)")
-        let sent = field.returnSends()
+        #expect(await field.settle { field.header.contains("Notes: window text, 4 lines") }, "\(field.header)")
+        let sent = await field.returnSends()
         let prompt = sent?.prompt ?? ""
         #expect(prompt.contains("Bread \(Suite.marker)"), "the window's text isn't what is translated: \(prompt)")
         #expect(!prompt.contains("这个"), "the pointer itself was sent as the text: \(prompt)")
@@ -721,23 +740,23 @@ struct FrontContextAcceptanceTests {
 
     /// The spec's own example of a request that is only the pointer, through one @: "@ 总结这个" (summarize this). Whatever
     /// row ⏎ takes, the window's text is what the request is about.
-    @Test func point07_summarizeThisThroughOneAtTakesTheWindow() {
+    @Test func point07_summarizeThisThroughOneAtTakesTheWindow() async {
         let field = Field(Shell(Suite.window))
         field.type("@")
         field.write(pinyin: "zongjiezhege")
-        #expect(field.settle { field.header.contains("Notes: window text, 4 lines") }, "\(field.header)")
+        #expect(await field.settle { field.header.contains("Notes: window text, 4 lines") }, "\(field.header)")
         let rows = field.host.panel?.rows.map { "\($0.text) | \($0.comment)" } ?? []
-        let prompt = field.returnSends()?.prompt ?? ""
+        let prompt = await field.returnSends()?.prompt ?? ""
         #expect(prompt.contains("Bread \(Suite.marker)"), "the window's text isn't in the request: \(prompt); rows: \(rows)")
     }
 
-    @Test func point07_moreThanThePointerTakesItAsContext() {
+    @Test func point07_moreThanThePointerTakesItAsContext() async {
         let field = Field(Shell(Suite.conversation), app: Suite.slackApp)
         field.type("@")
         field.write(pinyin: "zhegezenmehuiweiwanyidian")
         #expect(field.host.composer.draft == "@这个怎么回，委婉一点", "\(field.host.composer.draft)")
-        #expect(field.settle { field.header.contains("Slack: conversation, 3 messages") }, "\(field.header)")
-        let sent = field.returnSends()
+        #expect(await field.settle { field.header.contains("Slack: conversation, 3 messages") }, "\(field.header)")
+        let sent = await field.returnSends()
         let prompt = sent?.prompt ?? ""
         #expect(prompt.contains(Suite.marker), "the conversation isn't in the prompt: \(prompt)")
         #expect(prompt.contains("委婉一点"), "the request isn't in the prompt: \(prompt)")
@@ -745,8 +764,8 @@ struct FrontContextAcceptanceTests {
         let question = Field(Shell(Suite.page), english: true)
         question.pick("question")
         question.type("what does this page say about revenue")
-        #expect(question.settle { question.header.contains("Page: Quarterly results") }, "\(question.header)")
-        let asked = question.returnSends()?.prompt ?? ""
+        #expect(await question.settle { question.header.contains("Page: Quarterly results") }, "\(question.header)")
+        let asked = await question.returnSends()?.prompt ?? ""
         #expect(asked.contains(Suite.marker), "the page isn't in the prompt: \(asked)")
         #expect(asked.contains("what does this page say about revenue"), "the question isn't in the prompt: \(asked)")
     }
@@ -754,13 +773,13 @@ struct FrontContextAcceptanceTests {
     /// Revised (Revision 2, review section E): `@translate` with a pointer and an instruction. The window's text is the
     /// text worked on (it is in the request; the pointer isn't sent as text to translate, as it would be in a request
     /// about it), and the rest is the instruction (the language asked for goes along).
-    @Test func point07_translateWithAPointerAndAnInstructionWorksOnTheWindow() {
+    @Test func point07_translateWithAPointerAndAnInstructionWorksOnTheWindow() async {
         let chinese = Field(Shell(Suite.window))
         chinese.pick("translate")
         chinese.write(pinyin: "shangmiandefanchengriyu")
         #expect(chinese.host.composer.draft == "@translate 上面的，翻成日语", "\(chinese.host.composer.draft)")
-        #expect(chinese.settle { chinese.header.contains("Notes: window text, 4 lines") }, "\(chinese.header)")
-        let prompt = chinese.returnSends()?.prompt ?? ""
+        #expect(await chinese.settle { chinese.header.contains("Notes: window text, 4 lines") }, "\(chinese.header)")
+        let prompt = await chinese.returnSends()?.prompt ?? ""
         #expect(prompt.contains("Bread \(Suite.marker)"), "the window's text isn't what is translated: \(prompt)")
         #expect(!prompt.contains("上面"), "the pointer was sent as text: \(prompt)")
         #expect(["日语", "日本語", "Japanese"].contains { prompt.contains($0) }, "the instruction (Japanese) is lost: \(prompt)")
@@ -769,8 +788,8 @@ struct FrontContextAcceptanceTests {
         english.pick("translate")
         english.type("this page into Japanese")
         #expect(english.host.composer.draft == "@translate this page into Japanese", "\(english.host.composer.draft)")
-        #expect(english.settle { english.header.contains("Page: Quarterly results") }, "\(english.header)")
-        let asked = english.returnSends()?.prompt ?? ""
+        #expect(await english.settle { english.header.contains("Page: Quarterly results") }, "\(english.header)")
+        let asked = await english.returnSends()?.prompt ?? ""
         #expect(asked.contains(Suite.marker), "the page's text isn't what is translated: \(asked)")
         #expect(!asked.contains("this page"), "the pointer was sent as text: \(asked)")
         #expect(asked.contains("Japanese") || asked.contains("日本語"), "the instruction (Japanese) is lost: \(asked)")
@@ -790,16 +809,21 @@ struct FrontContextAcceptanceTests {
     ]
 
     @Test(arguments: nothingReadable)
-    func point08_nothingReadableHintsOnceAndSendsWithout(answer: FrontContext?) {
+    func point08_nothingReadableHintsOnceAndSendsWithout(answer: FrontContext?) async {
         let keys: (Field) -> Void = { field in
             field.pick("translate")
             field.write(pinyin: "zhege")
         }
-        let without = Suite.promptWithoutFeature(keys)
+        let without = await Suite.promptWithoutFeature(keys)
         let field = Field(Shell(answer))
         keys(field)
-        #expect(field.settle { field.shell.reads == 1 }, "not read")
-        field.wait(0.3)
+        #expect(await field.settle { field.shell.reads == 1 }, "not read")
+        // The read answered (its hint said, "Reading…" gone), then a moment for anything more.
+        let answered = { (one: Field) in
+            one.noticesSaid.contains { $0.lowercased().contains("screenshot") } && !one.header.contains(Suite.reading)
+        }
+        await field.settle { answered(field) }
+        await field.wait(0.3)
         let hints = field.noticesSaid.filter { $0.lowercased().contains("screenshot") }
         #expect(hints.count == 1, "the hint: \(field.noticesSaid)")
         let chipped = { (line: String) in
@@ -809,22 +833,21 @@ struct FrontContextAcceptanceTests {
         #expect(!field.headersShown.contains(where: chipped), "a chip was shown: \(field.headersShown)")
         // More pointer words: not asked again, the hint not said again.
         field.write(pinyin: "zhege")
-        field.wait(0.3)
+        await field.wait(0.3)
         #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
         #expect(field.noticesSaid.filter { $0.lowercased().contains("screenshot") }.count == 1, "\(field.noticesSaid)")
         // Sent, the request as it goes without the feature.
         let again = Field(Shell(answer))
         keys(again)
-        again.settle { again.shell.reads == 1 }
-        again.wait(0.3)
-        let sent = again.returnSends()?.prompt
+        await again.settle { again.shell.reads == 1 && answered(again) }
+        let sent = await again.returnSends()?.prompt
         #expect(sent != nil, "the request wasn't sent")
         #expect(sent == without, "with nothing readable: \(sent ?? "nil"); without the feature: \(without ?? "nil")")
     }
 
     // MARK: - 10. Non-AI commands and @agent never ask
 
-    @Test func point10_nonAICommandsAndAgentNeverAsk() {
+    @Test func point10_nonAICommandsAndAgentNeverAsk() async {
         // `@note` and `@reminder`, typed in Chinese.
         for (command, letters) in [("note", "jizhuzhege"), ("reminder", "mingtianxiawusandiantixingwokanzhege")] {
             let field = Field(Shell(Suite.window))
@@ -832,9 +855,9 @@ struct FrontContextAcceptanceTests {
             field.write(pinyin: letters)
             #expect(field.host.composer.draft.hasPrefix("@\(command) ") && field.host.composer.draft.contains("这个"),
                     "\(field.host.composer.draft)")
-            field.wait(0.2)
+            await field.wait(0.2)
             field.press(FakeHost.enter)
-            field.wait(0.3)
+            await field.wait(0.3)
             #expect(field.shell.asks == 0, "@\(command): asked \(field.shell.asks) times")
             #expect(!field.headersShown.contains(Suite.reading), "@\(command): \(field.headersShown)")
         }
@@ -844,9 +867,9 @@ struct FrontContextAcceptanceTests {
             field.pick(command)
             field.type("summarize this page")
             #expect(field.host.composer.draft == "@\(command) summarize this page", "\(field.host.composer.draft)")
-            field.wait(0.2)
+            await field.wait(0.2)
             field.press(FakeHost.enter)
-            field.wait(0.3)
+            await field.wait(0.3)
             #expect(field.shell.asks == 0, "@\(command): asked \(field.shell.asks) times")
             #expect(!field.headersShown.contains(Suite.reading), "@\(command): \(field.headersShown)")
         }
@@ -858,20 +881,20 @@ struct FrontContextAcceptanceTests {
         "Please write to jane.doe@example.com about the \(marker) invoice.",
     ]))
 
-    @Test func point12_redactionHidesTheContextAsTypedText() {
+    @Test func point12_redactionHidesTheContextAsTypedText() async {
         // Typed: how the switch hides an email in what the user typed.
         let typed = Field(Shell(nil), config: Suite.config(redaction: true), english: true)
         typed.pick("question")
         typed.type("who is jane.doe@example.com")
-        let typedPrompt = typed.returnSends()?.prompt ?? ""
+        let typedPrompt = await typed.returnSends()?.prompt ?? ""
         #expect(!typedPrompt.contains("jane.doe@example.com") && typedPrompt.contains("[EMAIL_1]"), "typed: \(typedPrompt)")
 
         // The window's text: as the text worked on, and as context.
         let worked = Field(Shell(Suite.secretWindow), config: Suite.config(redaction: true))
         worked.pick("translate")
         worked.write(pinyin: "zhege")
-        #expect(worked.settle { worked.header.contains { $0.hasPrefix("Mail:") } }, "\(worked.header)")
-        let workedPrompt = worked.returnSends()?.prompt ?? ""
+        #expect(await worked.settle { worked.header.contains { $0.hasPrefix("Mail:") } }, "\(worked.header)")
+        let workedPrompt = await worked.returnSends()?.prompt ?? ""
         #expect(workedPrompt.contains(Suite.marker), "the window's text wasn't sent: \(workedPrompt)")
         #expect(!workedPrompt.contains("jane.doe@example.com"), "@translate 这个: the email went: \(workedPrompt)")
         #expect(workedPrompt.contains("[EMAIL_1]"), "@translate 这个: \(workedPrompt)")
@@ -879,8 +902,8 @@ struct FrontContextAcceptanceTests {
         let context = Field(Shell(Suite.secretWindow), config: Suite.config(redaction: true), english: true)
         context.pick("question")
         context.type("what should I answer to this")
-        #expect(context.settle { context.header.contains { $0.hasPrefix("Mail:") } }, "\(context.header)")
-        let contextPrompt = context.returnSends()?.prompt ?? ""
+        #expect(await context.settle { context.header.contains { $0.hasPrefix("Mail:") } }, "\(context.header)")
+        let contextPrompt = await context.returnSends()?.prompt ?? ""
         #expect(contextPrompt.contains(Suite.marker), "the window's text wasn't sent: \(contextPrompt)")
         #expect(!contextPrompt.contains("jane.doe@example.com"), "@question: the email went: \(contextPrompt)")
         #expect(contextPrompt.contains("[EMAIL_1]"), "@question: \(contextPrompt)")
@@ -888,8 +911,8 @@ struct FrontContextAcceptanceTests {
         let reply = Field(Shell(Suite.secretWindow), config: Suite.config(redaction: true), app: Suite.slackApp)
         reply.pick("reply")
         reply.write(pinyin: "zhegezenmehui")
-        #expect(reply.settle { reply.header.contains { $0.hasPrefix("Mail:") } }, "\(reply.header)")
-        let replyPrompt = reply.returnSends()?.prompt ?? ""
+        #expect(await reply.settle { reply.header.contains { $0.hasPrefix("Mail:") } }, "\(reply.header)")
+        let replyPrompt = await reply.returnSends()?.prompt ?? ""
         #expect(replyPrompt.contains(Suite.marker), "the window's text wasn't sent: \(replyPrompt)")
         #expect(!replyPrompt.contains("jane.doe@example.com"), "@reply: the email went: \(replyPrompt)")
     }
@@ -897,34 +920,36 @@ struct FrontContextAcceptanceTests {
 
 // MARK: - 6 and 22. The read that doesn't end: fails as a screenshot's does, and isn't waited for again
 
-/// A suite of its own: its tests wait out the screenshot's timeout (`ScreenText.timeout`, 20 s), alongside the others.
-@Suite
+/// A suite of its own: its tests wait out the screenshot's timeout (`ScreenText.timeout`, 20 s), alongside the others,
+/// one at a time: each holds a read that doesn't end, and with it a thread of the global queue the shell's reads run
+/// on (`SessionTasks.offThePool`), of which Linux has one a core.
+@Suite(.serialized)
 struct FrontContextTimeoutAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
 
-    @Test func point06_readPastTheTimeoutFailsAsAScreenshotDoes() {
+    @Test func point06_readPastTheTimeoutFailsAsAScreenshotDoes() async {
         let field = Suite.Field(Suite.Shell(Suite.window, held: true))
         defer { field.shell.letGo(2) }
         field.pick("translate")
         field.write(pinyin: "zhege")
         let started = Date()
-        #expect(field.settle { field.shell.reads == 1 }, "not read")
+        #expect(await field.settle { field.shell.reads == 1 }, "not read")
         field.press(FakeHost.enter)
         let draft = field.host.composer.draft
         let saidBefore = field.noticesSaid.count
         // Still waiting a little before the timeout.
-        field.wait(max(0, ScreenText.timeout - 2 - Date().timeIntervalSince(started)))
+        await field.wait(max(0, ScreenText.timeout - 2 - Date().timeIntervalSince(started)))
         #expect(field.model.requests.isEmpty, "sent while the read went on")
         #expect(field.host.composer.draft == draft, "\(field.host.composer.draft)")
         // After it: nothing sent, the attachment gone, a notice, the draft kept.
-        let failed = field.settle(ScreenText.timeout + 10) {
+        let failed = await field.settle(ScreenText.timeout + Suite.patience) {
             !field.header.contains(Suite.reading) && field.noticesSaid.count > saidBefore
                 && field.noticesSaid.last.map { !$0.contains(Suite.reading) } == true
         }
         let elapsed = Date().timeIntervalSince(started)
         #expect(failed, "never failed: \(field.header), \(field.noticesSaid)")
         #expect(elapsed >= ScreenText.timeout - 1, "failed after \(elapsed) s")
-        field.wait(0.3)
+        await field.wait(0.3)
         #expect(field.model.requests.isEmpty, "sent after the timeout: \(field.model.requests.map(\.prompt))")
         #expect(field.host.composer.draft == draft, "the draft: \(field.host.composer.draft)")
         #expect(!field.header.contains { $0.hasPrefix("Notes:") }, "\(field.header)")
@@ -934,32 +959,33 @@ struct FrontContextTimeoutAcceptanceTests {
 
     /// Revision 5: the read that timed out (point 6's way: the action key waited for it) isn't waited for again; the next
     /// action key sends at once the request as it goes without the feature, nothing of the window in it.
-    @Test func point22_afterATimeoutTheNextActionKeySendsWithoutTheWindow() {
+    @Test func point22_afterATimeoutTheNextActionKeySendsWithoutTheWindow() async {
         let keys: (Suite.Field) -> Void = { field in
             field.pick("translate")
             field.write(pinyin: "zhege")
         }
-        let without = Suite.promptWithoutFeature(keys)
+        let without = await Suite.promptWithoutFeature(keys)
         let field = Suite.Field(Suite.Shell(Suite.window, held: true))
         defer { field.shell.letGo(3) }
         keys(field)
         let started = Date()
-        #expect(field.settle { field.shell.reads == 1 }, "not read")
+        #expect(await field.settle { field.shell.reads == 1 }, "not read")
         field.press(FakeHost.enter)
         let saidBefore = field.noticesSaid.count
-        let failed = field.settle(ScreenText.timeout + 10) {
+        let failed = await field.settle(ScreenText.timeout + Suite.patience) {
             !field.header.contains(Suite.reading) && field.noticesSaid.count > saidBefore
         }
         #expect(failed, "never timed out: \(field.header), \(field.noticesSaid)")
         #expect(Date().timeIntervalSince(started) >= ScreenText.timeout - 1, "timed out early")
-        field.wait(0.3)
+        await field.wait(0.3)
         #expect(field.model.requests.isEmpty, "sent after the timeout: \(field.model.requests.map(\.prompt))")
-        // The next action key: sent at once (not after another wait), without the window.
+        // The next action key: sent at once (not after another wait: sooner than another timeout, which a busy
+        // machine's seconds don't reach), without the window.
         let pressed = Date()
-        let sent = field.returnSends(timeout: 5)?.prompt
+        let sent = await field.returnSends()?.prompt
         let took = Date().timeIntervalSince(pressed)
-        #expect(sent != nil, "the next action key sent nothing within 5 s")
-        #expect(took < 5, "sent after \(took) s")
+        #expect(sent != nil, "the next action key sent nothing")
+        #expect(took < ScreenText.timeout - 1, "sent after \(took) s: the window waited for again")
         #expect(sent?.contains(Suite.marker) == false, "the window went: \(sent ?? "")")
         #expect(sent == without, "now: \(sent ?? "nil"); without the feature: \(without ?? "nil")")
         #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
