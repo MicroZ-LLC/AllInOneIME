@@ -80,7 +80,8 @@ struct ShapeCodeRimeTests {
             try fm.createSymbolicLink(at: folder, withDestinationURL: tables)
         } else {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-            try fm.copyItem(at: RimeFixture.sharedData.appendingPathComponent(ShapeCode.cangjie.tablePath),
+            // The pack's own table: rime-lua-aux-code's, as `make deps` puts it in the pack's data (rime-quick/aux_code).
+            try fm.copyItem(at: auxCode.appendingPathComponent(ShapeCode.cangjie.tablePath),
                             to: pack.appendingPathComponent(ShapeCode.cangjie.tablePath))
         }
         let store = LanguagePackStore(directory: root.appendingPathComponent("LanguagePacks"))

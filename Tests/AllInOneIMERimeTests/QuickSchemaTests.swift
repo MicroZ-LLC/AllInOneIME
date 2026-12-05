@@ -21,14 +21,13 @@ struct QuickSchemaTests {
     }
 
     /// The data the pack has is what `make deps` fetched, each repository's license beside it, and the Cangjie shape codes'
-    /// table (beside rime-ice's too, where `make pack` takes it); the schema is as the patch expects it: its own switch of
-    /// characters third, what it takes from a repository the app hasn't.
+    /// table (`make pack` merges it with rime-ice's in a folder of its own, never in rime-ice's); the schema is as the
+    /// patch expects it: its own switch of characters third, what it takes from a repository the app hasn't.
     @Test(.enabled(if: runs, "needs the Quick data (make deps)"))
     func theDataIsRimeQuicks() throws {
         for name in PinyinScheme.quickData + ["rime-quick/LICENSE", "rime-quick/AUTHORS", "rime-cangjie/LICENSE", "rime-cangjie/AUTHORS",
                                               ShapeCode.cangjie.tablePath] {
             #expect(FileManager.default.fileExists(atPath: Self.data.appendingPathComponent(name).path), "\(name)")
-            #expect(FileManager.default.fileExists(atPath: RimeFixture.sharedData.appendingPathComponent(name).path), "\(name) beside rime-ice's")
         }
         for repository in ["rime-quick", "rime-cangjie"] {
             let license = try String(contentsOf: Self.data.appendingPathComponent("\(repository)/LICENSE"), encoding: .utf8)

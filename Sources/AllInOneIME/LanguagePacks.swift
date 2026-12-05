@@ -56,7 +56,8 @@ final class LanguagePackManager: ObservableObject {
         switch state(pack) {
         case .installed: return true
         case .notInstalled: return false
-        // An update on its way, or one that failed (`Doctor.Facts.Pack.outdated`'s fix): the pack it replaces types on.
+        // An update or repair on its way, or one that failed (`Doctor.Facts.Pack.outdated`'s or `damaged`'s fix): the pack
+        // it replaces types on.
         case .downloading, .failed: return store.installed(pack) != nil
         }
     }

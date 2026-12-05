@@ -150,8 +150,9 @@ enum DoctorSession {
             case .downloading: state = .downloading
             case .notInstalled, .failed: state = packs.isInstalled(pack) ? .installed : .missing
             }
-            // Installed, but from before a file the settings' choice needs was its own (Quick's, the Cangjie table).
-            if state == .installed, RimeDirectories.override == nil, packs.store.lacksFiles(pack, for: config) { state = .outdated }
+            // Installed, but without a file of its own its version has (damaged: the same version again repairs it), or
+            // from before a file the settings' choice needs was its own (outdated: Quick's, the Cangjie table).
+            if state == .installed, RimeDirectories.override == nil { state = .of(pack, in: packs.store, for: config) }
             facts.packs[language] = state
         }
         facts.skippedExtensions = LiveExtensions.current(config).skipped.prefix(10).map {

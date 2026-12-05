@@ -152,9 +152,9 @@ ZHUYIN_BUILT := $(RIME_DATA)/bopomofo.schema.yaml
 WUBI_DATA  := $(DEPS)/rime-wubi
 WUBI_BUILT := $(RIME_DATA)/wubi86.dict.yaml
 QUICK_DATA  := $(DEPS)/rime-quick
-# The Cangjie shape codes' table, the last file the Chinese pack's own data puts beside rime-ice's (a folder from
-# before it did is made again).
-QUICK_BUILT := $(RIME_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
+# The Cangjie shape codes' table, the last file of the Chinese pack's own data (a folder from before it had it, Quick's
+# alone as the app carried it, is made again).
+QUICK_BUILT := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 # The shape codes' (its sources' licenses last).
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
@@ -252,8 +252,9 @@ $(WUBI_BUILT): $(RIME_BUILT)
 
 # The Chinese pack's own data beyond rime-ice's in QUICK_DATA, as the pack has it: Quick's (each repository's LICENSE
 # and AUTHORS in a folder of its name) and the Cangjie shape codes' table (aux_code/, as rime-lua-aux-code's archive has
-# it); then beside rime-ice's, where `make pack` takes it, and the Rime tests and the self-test read it.
-$(QUICK_BUILT): $(RIME_BUILT) $(AUX_CODE_BUILT)
+# it). Never put in RIME_DATA: `make pack` merges the two in a folder of its own (PACK_DATA), and the Rime tests read it
+# here.
+$(QUICK_BUILT): $(AUX_CODE_BUILT)
 	rm -rf $(QUICK_DATA) && mkdir -p $(QUICK_DATA)
 	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.schema.yaml,$(RIME_QUICK_SCHEMA_SHA256),$(QUICK_DATA))
 	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.dict.yaml,$(RIME_QUICK_DICT_SHA256),$(QUICK_DATA))
@@ -265,7 +266,6 @@ $(QUICK_BUILT): $(RIME_BUILT) $(AUX_CODE_BUILT)
 	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),AUTHORS,$(RIME_CANGJIE_AUTHORS_SHA256),$(QUICK_DATA)/rime-cangjie)
 	mkdir -p $(QUICK_DATA)/aux_code
 	cp $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE) $(QUICK_DATA)/aux_code/
-	ditto $(QUICK_DATA) $(RIME_DATA)
 	touch $@
 
 # The shape codes' filter and tables in AUX_CODE_DATA (lua/aux_code.lua, aux_code/*.txt), the Rime tests' folder of
@@ -678,11 +678,23 @@ check: lint test
 check-ios:
 	cd $(CORE) && xcodebuild -scheme AllInOneIMECore -destination generic/platform=iOS -derivedDataPath .build/ios -quiet build
 
+# The Chinese pack's data as the pack has it, in this checkout's build folder: rime-ice's (RIME_DATA, cloned: on APFS
+# it takes no room) with the pack's own (QUICK_DATA) over it. Made anew each time, never in RIME_DATA itself: a
+# ThirdParty several checkouts share (ALLINONEIME_THIRDPARTY) is read by other branches too, whose `make pack` takes
+# RIME_DATA as it is (a 1.0.x pack must not get Quick's data).
+PACK_DATA := $(BUILD_DIR)/packs/$(PACK_ID)-data
+define pack-data
+	rm -rf $(PACK_DATA) && mkdir -p $(dir $(PACK_DATA))
+	cp -cR $(RIME_DATA) $(PACK_DATA)
+	ditto $(QUICK_DATA) $(PACK_DATA)
+endef
+
 # build/packs/zh-pinyin-<version>.tar.xz, its .sha256, and its packs.json entry (.json) for
-# Scripts/build-packs-index.swift: rime-ice's data with the pack's own beside it (QUICK_BUILT), not the app's Zhuyin and
+# Scripts/build-packs-index.swift: rime-ice's data with the pack's own beside it (PACK_DATA), not the app's Zhuyin and
 # Wubi data. The minimum app version is PACK_MIN_APP.
 pack: $(RIME_BUILT) $(QUICK_BUILT)
-	EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh $(RIME_DATA) $(PACK_ID) $(PACK_VERSION) $(PACK_MIN_APP) "rime-ice $(RIME_ICE_TAG)" "$(PACK_URL)" $(PACK)
+	$(pack-data)
+	EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh $(PACK_DATA) $(PACK_ID) $(PACK_VERSION) $(PACK_MIN_APP) "rime-ice $(RIME_ICE_TAG)" "$(PACK_URL)" $(PACK)
 
 # Every pack: Chinese, Korean, Hindi.
 packs: pack $(KO_PACK) $(HI_PACK)
@@ -714,7 +726,8 @@ $(HI_PACK): $(CORE)/LanguagePacks/hi-phonetic/hindi.json
 # The Chinese pack from this checkout's data, into the installed input method's packs folder, without a
 # download (a developer's Mac before the pack is published).
 install-pack: $(RIME_BUILT) $(QUICK_BUILT)
-	"$$($(INSTALLED_APP))/Contents/MacOS/$(APP_NAME)" --adopt-pack "$(abspath $(RIME_DATA))" $(PACK_VERSION)
+	$(pack-data)
+	"$$($(INSTALLED_APP))/Contents/MacOS/$(APP_NAME)" --adopt-pack "$(abspath $(PACK_DATA))" $(PACK_VERSION)
 
 # Stops the running IME (macOS relaunches it on next use), replaces the bundle, registers it
 # (--register also keeps it in the user's input sources, so Ctrl+Space reaches it).

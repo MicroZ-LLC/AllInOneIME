@@ -7,7 +7,8 @@ import Testing
 /// header, never in the app), beside what the app links in: the app's tables linked file by file into the pack's own
 /// `aux_code` (never in place of its Cangjie table, never into the app's folder an earlier version linked whole), the
 /// settings that need the newer pack (`LanguagePack.filesNeeded`, the Doctor's `outdated`), its update (only a newer
-/// version replaces an installed pack), and the schema list without a schema the pack hasn't.
+/// version replaces an installed pack, or the same one a pack of it without its own files: the Doctor's `damaged`), and
+/// the schema list without a schema the pack hasn't.
 struct ChinesePackOwnDataTests {
     let root = TestScratch.temporary("pack-own-\(UUID().uuidString)", isDirectory: true)
     var store: LanguagePackStore { LanguagePackStore(directory: root.appendingPathComponent("packs", isDirectory: true)) }
@@ -130,12 +131,14 @@ struct ChinesePackOwnDataTests {
         let quick = findings(scheme: .quick, shapeCode: nil, language: "en")
         let update = quick.first { $0.status == .warning }
         #expect(update?.title == "The Chinese language pack needs an update")
-        #expect(update?.detail == "Quick (Sucheng) needs its newer version; until then pinyin types as before")
+        #expect(update?.detail == "Quick (Sucheng) needs a newer Chinese language pack; until then pinyin types as before")
         #expect(update?.fix == .downloadPack(.chinese))
         #expect(quick.contains { $0.status == .ok && $0.title.contains("Chinese") }, "still installed")
         let cangjie = findings(scheme: nil, shapeCode: .cangjie, language: "zh-Hans").first { $0.status == .warning }
         #expect(cangjie?.title == "中文语言包需要更新")
-        #expect(cangjie?.detail == "仓颉辅助码要用新版的语言包，更新以前照常打拼音")
+        #expect(cangjie?.detail == "仓颉辅助码要用新版的中文语言包，更新以前照常打拼音")
+        let cangjieInEnglish = findings(scheme: nil, shapeCode: .cangjie, language: "en").first { $0.status == .warning }
+        #expect(cangjieInEnglish?.detail == "Cangjie shape codes need a newer Chinese language pack; until then pinyin types as before")
     }
 
     /// Quick picked with a pack without its schema: the schema list names full pinyin's alone (nothing librime would fail
@@ -170,8 +173,7 @@ struct ChinesePackOwnDataTests {
         await #expect(throws: LanguagePackError.noNewerVersion("zh-pinyin")) { try await lib.library().install(.chinesePinyin) }
         #expect(lib.store.installed(.chinesePinyin) == first)
 
-        let files = ["default.yaml": "2", "rime_ice.schema.yaml": "2", "build/rime_ice.table.bin": "2",
-                     "quick5.schema.yaml": "quick", ShapeCode.cangjie.tablePath: "日\ta\n"]
+        let files = Self.packFiles(version: "2")
         try lib.serveIndex([lib.publish(try lib.archive()), lib.publish(try lib.archive(version: "1.1.0", files: files), version: "1.1.0")])
         #expect(try await lib.library().install(.chinesePinyin).version == "1.1.0")
         let folder = lib.store.folder(.chinesePinyin)
@@ -181,5 +183,78 @@ struct ChinesePackOwnDataTests {
                             lib.publish(try lib.archive(version: "1.2.0", files: files), version: "1.2.0", minAppVersion: "9.0.0")])
         await #expect(throws: LanguagePackError.noNewerVersion("zh-pinyin")) { try await lib.library().install(.chinesePinyin) }
         #expect(lib.store.installed(.chinesePinyin)?.version == "1.1.0")
+    }
+
+    /// What a 1.1.0 pack's archive has: rime-ice's files and its own (`LanguagePack.ownFiles`).
+    static func packFiles(version text: String) -> [String: String] {
+        var files = ["default.yaml": text, "rime_ice.schema.yaml": text, "build/rime_ice.table.bin": text]
+        for path in LanguagePack.chinesePinyin.ownFiles?.files ?? [] { files[path] = "# \(path)" }
+        return files
+    }
+
+    /// A pack of 1.1.0 or later without one of its own files (removed by hand, a copy made without them) is damaged, not
+    /// outdated: whatever the settings pick, and the Doctor's fix downloads the same version again, which repairs it. One
+    /// of 1.0.0 without them is only outdated, and only for what needs them.
+    @Test func aPackOfTheNewVersionWithoutItsOwnFilesIsDamaged() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let own = try #require(LanguagePack.chinesePinyin.ownFiles)
+        #expect(own.since == "1.1.0")
+        #expect(Set(own.files) == Set(PinyinScheme.quickData + [ShapeCode.cangjie.tablePath]))
+        #expect(LanguagePack.koreanHangul.ownFiles == nil)
+        var quick = Config.fresh
+        quick.pinyinScheme = PinyinScheme.quick.rawValue
+
+        try setUp(version: "1.0.0")
+        #expect(!store.lacksOwnFiles(.chinesePinyin), "1.0.0 never had them")
+        #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: .fresh) == .installed)
+        #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: quick) == .outdated)
+
+        try setUp(version: "1.1.0", own: Dictionary(uniqueKeysWithValues: own.files.map { ($0, "x") }))
+        #expect(!store.lacksOwnFiles(.chinesePinyin))
+        #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: quick) == .installed)
+        try FileManager.default.removeItem(at: pack.appendingPathComponent("quick5.dict.yaml"))
+        #expect(store.lacksOwnFiles(.chinesePinyin))
+        #expect(store.installed(.chinesePinyin) != nil, "still installed: pinyin types on")
+        #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: .fresh) == .damaged, "whatever the settings pick")
+        #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: quick) == .damaged)
+
+        var config = quick
+        config.setOrder([Language.chinese, .english])
+        var facts = Doctor.Facts()
+        facts.config = config
+        facts.packs = [.chinese: .damaged]
+        let damaged = Doctor.findings(facts, language: "en").first { $0.area == .languagePacks && $0.status == .problem }
+        #expect(damaged?.title == "The Chinese language pack is damaged")
+        #expect(damaged?.fix == .downloadPack(.chinese))
+    }
+
+    /// The Doctor's fix for such a pack: the same version, downloaded again, replaces it, its files back; a whole one of
+    /// that version isn't downloaded again.
+    @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
+    func theSameVersionAgainRepairsAPackWithoutItsOwnFiles() async throws {
+        let lib = TestPackLibrary()
+        defer { lib.cleanUp() }
+        try lib.serveIndex([lib.publish(try lib.archive(version: "1.1.0", files: Self.packFiles(version: "1")), version: "1.1.0")])
+        let first = try await lib.library().install(.chinesePinyin)
+        let folder = lib.store.folder(.chinesePinyin)
+        let removed = folder.appendingPathComponent(ShapeCode.cangjie.tablePath)
+        try FileManager.default.removeItem(at: removed)
+        #expect(lib.store.lacksOwnFiles(.chinesePinyin))
+
+        let repaired = try await lib.library().install(.chinesePinyin)
+        #expect(repaired.version == "1.1.0" && repaired == first)
+        #expect(FileManager.default.fileExists(atPath: removed.path))
+        #expect(!lib.store.lacksOwnFiles(.chinesePinyin))
+        await #expect(throws: LanguagePackError.noNewerVersion("zh-pinyin")) { try await lib.library().install(.chinesePinyin) }
+    }
+
+    /// Settings' failed download says there is no newer version in the interface language, without the pack's id.
+    @Test func noNewerVersionIsSaidInTheInterfaceLanguage() {
+        let error = LanguagePackError.noNewerVersion("zh-pinyin")
+        let english = UIText.$scopedLanguage.withValue("en") { error.errorDescription }
+        let chinese = UIText.$scopedLanguage.withValue("zh-Hans") { error.errorDescription }
+        #expect(english == "The language library has no newer version yet; the installed one stays in use")
+        #expect(chinese == "语言包库里还没有更新的版本，装着的这个照常用")
+        #expect(![english, chinese].contains { $0?.contains("zh-pinyin") ?? true })
     }
 }

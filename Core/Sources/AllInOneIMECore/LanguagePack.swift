@@ -48,6 +48,15 @@ public struct LanguagePack: Sendable, Equatable, Hashable, Identifiable {
         guard scheme.isPinyin, let code = config.typedShapeCode, code.isPackTable else { return [] }
         return [code.tablePath]
     }
+
+    /// The files the pack has of its own from a version on, whatever the settings pick (`filesNeeded` names those they
+    /// need): for Chinese, Quick's data and the Cangjie shape codes' table since 1.1.0. An installed pack of that version
+    /// or later without one of them is damaged (`LanguagePackStore.lacksOwnFiles`), not outdated: no newer version is
+    /// needed, the same one downloaded again has them.
+    public var ownFiles: (since: String, files: [String])? {
+        guard self == .chinesePinyin else { return nil }
+        return ("1.1.0", PinyinScheme.quickData + ShapeCode.allCases.filter(\.isPackTable).map(\.tablePath))
+    }
 }
 
 /// A pack's `pack.json`, at the top of its archive: which pack and version the data is.
@@ -98,7 +107,8 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
     /// The library has no version of the pack this app can use.
     case notOffered(String)
     /// The pack is installed, and the library has no newer version of it this app can use (an update asked for before
-    /// it is published): the installed one stays.
+    /// it is published): the installed one stays. Said in the interface language, under the pack's name (Settings'
+    /// failed download), so without its id.
     case noNewerVersion(String)
     case invalidEntry(String)
     case hashMismatch
@@ -118,7 +128,8 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
         case let .unsupportedSchema(schema): return "The language packs need a newer AllInOneIME (index schema \(schema))"
         case .malformedIndex: return "The language pack index can't be read"
         case let .notOffered(id): return "No version of \(id) for this AllInOneIME is available yet"
-        case let .noNewerVersion(id): return "No newer version of \(id) than the one installed is available yet"
+        case .noNewerVersion:
+            return tr("语言包库里还没有更新的版本，装着的这个照常用", "The language library has no newer version yet; the installed one stays in use")
         case let .invalidEntry(detail): return "The language pack index has a bad entry: \(detail)"
         case .hashMismatch: return "The download doesn't match the signed index; nothing was changed"
         case let .unpack(detail): return "Couldn't unpack the language pack: \(detail)"
@@ -334,6 +345,15 @@ public struct LanguagePackStore: Sendable {
     public func lacksFiles(_ pack: LanguagePack, for config: Config) -> Bool {
         let folder = folder(pack)
         return pack.filesNeeded(by: config).contains { !FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
+    }
+
+    /// Whether the installed `pack` is of a version that has files of its own (`LanguagePack.ownFiles`) and lacks one of
+    /// them (removed by hand, or a copy made without them): damaged, which the same version downloaded again repairs
+    /// (`LanguagePackLibrary.install`).
+    public func lacksOwnFiles(_ pack: LanguagePack) -> Bool {
+        guard let own = pack.ownFiles, let record = installed(pack), SemVer.compare(record.version, own.since) >= 0 else { return false }
+        let folder = folder(pack)
+        return own.files.contains { !FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
     }
 }
 

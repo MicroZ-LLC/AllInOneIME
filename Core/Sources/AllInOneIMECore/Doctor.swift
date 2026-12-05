@@ -93,7 +93,9 @@ public enum Doctor {
         public enum Permission: Equatable, Sendable { case granted, denied, notDetermined, unknown }
 
         /// A language pack: `outdated`, installed and whole, but without a file of its own what the settings pick needs
-        /// (`LanguagePack.filesNeeded`: Quick's, the Cangjie shape codes' table, which an earlier pack hasn't).
+        /// (`LanguagePack.filesNeeded`: Quick's, the Cangjie shape codes' table, which an earlier pack hasn't); `damaged`,
+        /// without a file it must have, or one of its own its version has (`LanguagePackStore.lacksOwnFiles`). `of` says
+        /// which an installed one is.
         public enum Pack: Equatable, Sendable { case installed, missing, damaged, downloading, outdated }
 
         public enum Connection: Equatable, Sendable {

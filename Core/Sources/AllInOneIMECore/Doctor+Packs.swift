@@ -25,11 +25,16 @@ extension Doctor {
                                    detail: t.tr("可以重新下载", "it can be downloaded again"), fix: .downloadPack(language)))
             case .outdated:
                 installed.append(name)
-                let what = config.typedPinyin == .quick ? TypingWay.quick.name(in: t.language) : t.tr("仓颉辅助码", "Cangjie shape codes")
+                // A sentence each, not one with a name put in: "Quick needs", "Cangjie shape codes need".
+                let quick = TypingWay.quick.name(in: t.language)
+                let detail = config.typedPinyin == .quick
+                    ? t.tr("\(quick)要用新版的中文语言包，更新以前照常打拼音",
+                           "\(quick) needs a newer Chinese language pack; until then pinyin types as before")
+                    : t.tr("仓颉辅助码要用新版的中文语言包，更新以前照常打拼音",
+                           "Cangjie shape codes need a newer Chinese language pack; until then pinyin types as before")
                 out.append(Finding(area: .languagePacks, status: .warning,
                                    title: t.tr("\(name)语言包需要更新", "The \(name) language pack needs an update"),
-                                   detail: t.tr("\(what)要用新版的语言包，更新以前照常打拼音", "\(what) needs its newer version; until then pinyin types as before"),
-                                   fix: .downloadPack(language)))
+                                   detail: detail, fix: .downloadPack(language)))
             }
         }
         if !installed.isEmpty {
@@ -37,5 +42,16 @@ extension Doctor {
                                title: t.tr("语言包已安装：", "Language packs installed: ") + installed.joined(separator: t.tr("、", ", "))))
         }
         return out
+    }
+}
+
+extension Doctor.Facts.Pack {
+    /// An installed, whole `pack`'s state for `config`: `damaged` when it lacks a file of its own its version has
+    /// (`LanguagePackStore.lacksOwnFiles`: the same version downloaded again repairs it), `outdated` when it is from
+    /// before a file `config` needs was its own (`LanguagePackStore.lacksFiles`: its newer version has it), else
+    /// `installed`.
+    public static func of(_ pack: LanguagePack, in store: LanguagePackStore, for config: Config) -> Self {
+        if store.lacksOwnFiles(pack) { return .damaged }
+        return store.lacksFiles(pack, for: config) ? .outdated : .installed
     }
 }
