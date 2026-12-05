@@ -4,10 +4,10 @@ import Testing
 import AllInOneIMETestSupport
 
 // The rig of the voice input acceptance tests (VoiceFnAcceptanceTests.swift, VoiceDroppedRecordingAcceptanceTests.swift,
-// the hands-free suites VoiceHandsFree*AcceptanceTests.swift, VoiceFnTapNoticeAcceptanceTests.swift, and the review
-// round's VoiceRecordingStartsAcceptanceTests.swift and VoiceAwayAcceptanceTests.swift), written from the specification
-// only: on the Mac, voice input's key is fn (🌐) held on its own; fn and either ⌃ pressed together and let go talk
-// hands-free.
+// the hands-free suites VoiceHandsFree*AcceptanceTests.swift, VoiceFnTapNoticeAcceptanceTests.swift, the review
+// round's VoiceRecordingStartsAcceptanceTests.swift and VoiceAwayAcceptanceTests.swift, and the silence round's
+// VoiceSilenceAcceptanceTests.swift and VoiceEndLogAcceptanceTests.swift), written from the specification only: on the
+// Mac, voice input's key is fn (🌐) held on its own; fn and either ⌃ pressed together and let go talk hands-free.
 //
 // ⌃ is told as the modifier change of `.modifier(.control, side)`, the modifiers then carrying `.control` and that
 // side's bit (`press(_:_:)`). What macOS itself does on a press of fn (`SessionServices.fnKeyAction`) is the world's too:
@@ -351,5 +351,92 @@ extension VoiceRig {
     /// Where the output since `start` that tells the recognizer to `action` is, if one does.
     func told(_ action: PlatformAction, since start: Int) -> Int? {
         host.outputs.indices.dropFirst(start).first { host.outputs[$0] == .platform(action) }
+    }
+}
+
+// MARK: - Time going by as on the Mac: each timer at its own moment
+
+extension VoiceRig {
+    /// The session's timers as the Mac runs them: each one the session starts (`SessionOutput.startTimer`) fires once, when
+    /// its own delay has gone by since it was started (the shell's `asyncAfter`), in the order they come due, the session's
+    /// clock (`SessionServices.uptime`) reading that moment. (`VoiceRig.wait` fires whatever was started with a delay no
+    /// longer than that one wait, which a silence counted across several waits doesn't fit.) Made with the rig, before
+    /// anything is done with it; from then on the only thing that moves time. Times here are sums of halves, quarters,
+    /// eighths and sixteenths, so that "30 s since" is exactly 30 s on the clock.
+    final class Clock {
+        let rig: VoiceRig
+        /// The timers started and not fired yet: which, and when each comes due.
+        private var pending: [(id: TimerID, due: TimeInterval)] = []
+        /// How many of the host's outputs have been looked at for timers started.
+        private var seen = 0
+
+        init(_ rig: VoiceRig) {
+            self.rig = rig
+        }
+
+        /// `seconds` go by: every timer that comes due meanwhile fires at its moment, also one started by another.
+        func advance(_ seconds: TimeInterval) {
+            noteStarted()
+            let end = rig.world.now + seconds
+            while let next = pending.indices.filter({ pending[$0].due <= end })
+                .min(by: { pending[$0].due < pending[$1].due }) {
+                let timer = pending.remove(at: next)
+                rig.world.now = max(rig.world.now, timer.due)
+                rig.host.send(.timer(timer.id))
+                noteStarted()
+            }
+            rig.world.now = end
+        }
+
+        /// The timers started and not fired yet, taken off the clock: the test fires them when it says (late, as when the
+        /// Mac was busy or asleep).
+        func takePending() -> [TimerID] {
+            noteStarted()
+            defer { pending = [] }
+            return pending.map(\.id)
+        }
+
+        /// The timers the session started since last looked: started now, as nothing moved time since.
+        private func noteStarted() {
+            for output in rig.host.outputs.dropFirst(seen) {
+                if case let .startTimer(id, seconds) = output { pending.append((id, rig.world.now + seconds)) }
+            }
+            seen = rig.host.outputs.count
+        }
+
+        /// fn and the left ⌃ tapped together, on this clock: fn down, ⌃ 1/16 s later, both held 1/8 s, then both let go at
+        /// the same moment, fn first: the moment the first was let go is now.
+        func tapPair() {
+            rig.pressFn()
+            advance(1 / 16)
+            rig.press(.left, .control)
+            advance(1 / 8)
+            rig.releaseFn()
+            rig.release(.left, .control)
+        }
+
+        /// The pair tapped: hands-free dictation listens from now, `heard` (if any) told at once. Its id.
+        func listenHandsFree(heard: String = "", sourceLocation: SourceLocation = #_sourceLocation) throws -> Int {
+            let before = rig.starts
+            tapPair()
+            #expect(rig.host.composer.listensHandsFree, "not hands-free: \(rig.host.composer.voice)",
+                    sourceLocation: sourceLocation)
+            #expect(rig.starts == before + 1, "\(rig.host.platformActions)", sourceLocation: sourceLocation)
+            let id = try #require(rig.dictation, "no dictation started: \(rig.host.platformActions)",
+                                  sourceLocation: sourceLocation)
+            if !heard.isEmpty { rig.host.send(.voice(.text(heard, id: id))) }
+            return id
+        }
+
+        /// fn held on its own until dictation listens (a second on this clock), still held: the dictation's id.
+        func listen(sourceLocation: SourceLocation = #_sourceLocation) throws -> Int {
+            let before = rig.starts
+            rig.pressFn()
+            advance(1)
+            #expect(rig.starts == before + 1 && !rig.host.composer.listensHandsFree, "\(rig.host.platformActions)",
+                    sourceLocation: sourceLocation)
+            return try #require(rig.dictation, "no dictation started: \(rig.host.platformActions)",
+                                sourceLocation: sourceLocation)
+        }
     }
 }

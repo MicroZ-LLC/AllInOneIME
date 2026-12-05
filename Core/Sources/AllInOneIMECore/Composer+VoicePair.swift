@@ -11,7 +11,8 @@ import Foundation
 /// and starts a new one (the hold too: `voiceHeld`). Not while clipboard history's panel shows (`VoiceKeys.heldOff`).
 ///
 /// While it records: Esc cancels; the action key that runs a command draft stops and runs it once recognized, as during
-/// a hold; fn held alone does nothing; a click or the focus leaving drops it, as a hold's (`leftWhileListening`). Any
+/// a hold; fn held alone does nothing; left on with no new words heard for `voiceSilenceLimit`, it stops by itself as the
+/// tap again stops it (`voiceSilent`); a click or the focus leaving drops it, as a hold's (`leftWhileListening`). Any
 /// other key stops it and puts in first what was recognized so far, then does what it does (`handleOtherKeyDown`): the
 /// final transcript would only arrive after the key, which must be answered now, so the words the recognizer hadn't
 /// told yet are not in them. The session's own keys (clipboard history's ⌃V, suggestions' rows) come after that end
@@ -93,7 +94,7 @@ extension Composer {
     /// The shell keeps one recognizer: the words it hadn't told yet are not in them.
     func endFinishing() -> [Effect] {
         guard case let .finishing(id, text) = voice else { return [] }
-        return heardSoFar(id: id, text: text)
+        return heardSoFar(id: id, text: text, because: .nextRecording)
     }
 
     /// Before the session's own keys see `event` (clipboard history's ⌃V, suggestions' rows, autocomplete's Tab): a key
@@ -105,17 +106,29 @@ extension Composer {
         guard event.key != .escape, !isActionKey(event) else { return [] }
         switch voice {
         case let .listening(id, text) where voiceKeys.handsFree, let .finishing(id, text):
-            return heardSoFar(id: id, text: text)
+            return heardSoFar(id: id, text: text, because: .anotherKey)
         case .listening, .off:
             return []
         }
     }
 
     /// The recording `id` dropped and what was heard of it (`text`) in, as its final transcript would go; not sending after
-    /// the action key after all.
-    func heardSoFar(id: Int, text: String) -> [Effect] {
+    /// the action key after all. `reason`: why, for the log (`VoiceEnd`).
+    func heardSoFar(id: Int, text: String, because reason: VoiceEnd) -> [Effect] {
+        voiceEnds(reason, heard: .putIn)
         actsAfterVoice = false
         return [.cancelVoice(id: id)] + voiceFinished(text, id: id)
+    }
+
+    /// Hands-free dictation `id` heard no new words for `voiceSilenceLimit` (the session's clock): it was left on, and
+    /// stops by itself as the pair's tap again stops it, what was heard going in once recognized (`releaseVoice`), nothing
+    /// run or sent; having heard nothing at all, it is dropped as Esc drops it, with nothing to say. A hold's, or one
+    /// ended meanwhile: nothing.
+    public func voiceSilent(id: Int) -> [Effect] {
+        guard case let .listening(listening, text) = voice, listening == id, voiceKeys.handsFree else { return [] }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return forField(cancelVoice(id, because: .silence)) }
+        voiceEnds(.silence, heard: .toCome)
+        return forField(releaseVoice(id: id, text: text))
     }
 
     /// Whether the dictation running was started by the pair's tap (`voiceKeys.handsFree`) and still records: the panel's

@@ -12,7 +12,8 @@ import AllInOneIMETestSupport
 //     (`pointerMovedWithin`). Either order down, either up first, no time limit.
 // A2. From idle, the gesture sends one `startVoice` at once, no timer needed; then `composer.voice` is `.listening` and
 //     `composer.listensHandsFree`. The second key's release does nothing more.
-// A3. With no key pressed it records however long; a timer that comes due doesn't end it.
+// A3. With no key pressed it records however long, as long as new words keep coming; no timer that comes due ends it
+//     but its silence's (the owner, 2026-12-05: 30 s with no new words end it, VoiceSilenceAcceptanceTests.swift).
 // A4. The gesture again: one `stopVoice`, the state `.finishing(the words heard)`; the final text goes in as at fn's
 //     release, or into the draft where a command is there.
 // A5. Any of A1's interruptions, or another modifier held before the gesture: neither start nor stop, and nothing said.
@@ -62,18 +63,24 @@ struct VoiceHandsFreeAcceptanceTests {
         #expect(rig.stops == 1 && rig.cancels == 0, "\(pair): \(rig.host.platformActions)")
     }
 
-    // MARK: A3 — it records however long, timers or not
+    // MARK: A3 — it records however long while new words come, whatever timer comes due
 
-    @Test func handsFreeDictationGoesOnWithNoKeyHeldHoweverLongAndWhateverTimerComesDue() throws {
-        let rig = VoiceRig()
-        let id = try rig.listenHandsFree()
-        rig.wait(1)
-        rig.host.send(.voice(.text("hello", id: id)))
-        for seconds in [0.45, 1, 5, 60, 600] as [TimeInterval] { rig.wait(seconds) }
-        rig.host.send(.voice(.text("hello world", id: id)))
-        rig.host.fireTimers()  // every timer started so far, due or not
-        rig.wait(3600)
-        #expect(rig.host.composer.voice == .listening(id: id, text: "hello world"), "\(rig.host.composer.voice)")
+    /// An hour with no key pressed, new words every 29.5 s at the latest (each told again in between, settling), every
+    /// timer firing as it comes due (`VoiceRig.Clock`): it records all along.
+    @Test func handsFreeDictationGoesOnWithNoKeyHeldHoweverLongWhileNewWordsComeWhateverTimerComesDue() throws {
+        let rig = VoiceRig(), clock = VoiceRig.Clock(rig)
+        let id = try clock.listenHandsFree()
+        var heard = ""
+        for (index, gap) in ([1, 0.45, 5, 29.5, 10, 29.5] + Array(repeating: 29.5, count: 120)).enumerated() {
+            clock.advance(gap / 2)
+            if !heard.isEmpty { rig.host.send(.voice(.text(heard, id: id))) }
+            clock.advance(gap / 2)
+            heard = "hello world \(index)"
+            rig.host.send(.voice(.text(heard, id: id)))
+        }
+        #expect(rig.world.now - 100 > 3600, "\(rig.world.now)")
+        clock.advance(29.5)
+        #expect(rig.host.composer.voice == .listening(id: id, text: heard), "\(rig.host.composer.voice)")
         #expect(rig.host.composer.listensHandsFree)
         #expect(rig.starts == 1 && !rig.dictationEnded, "\(rig.host.platformActions)")
     }

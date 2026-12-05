@@ -23,8 +23,8 @@ extension InputSession {
         }
         autocompleteLeft(.ignored)
         clipboardLeft()
-        if case .cancel = event { perform(composer.appTookMarkedText()) } else { perform(composer.leaveField()) }
-        if case .cancel = event { return }
+        if case .cancel = event { return perform(composer.appTookMarkedText()) }
+        if case .pointerDown = event { perform(composer.leaveField(.pointer)) } else { perform(composer.leaveField()) }
         suggestionsClicked()
     }
 
