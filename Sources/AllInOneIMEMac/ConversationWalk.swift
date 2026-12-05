@@ -188,7 +188,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     /// `element` and what is in it, depth first from its end: in a page its static texts' values (and in a list's row, a
-    /// button's title where nothing is in it: a sender's name), never a bar's or tabs'; elsewhere the text of the elements
+    /// button's title where nothing is in it: a sender's name), never a bar's or tabs' nor another pane's (`collectPage`);
+    /// elsewhere the text of the elements
     /// that carry one (`textRoles`, a button below `depth` 0), counting a form's fields passed by (`fieldsMet`); nothing
     /// from where the field's pane ends on (`paneEnded`: `endsPane`). The first list it comes to (`listRoles`) is read
     /// row by row (`collectRows`), unless other text was read before it (`readBeforeList`): the pane ends there.
@@ -207,14 +208,9 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         if tree.isSecure(element) { return }
         var place = place
         place.link = place.link || role == "AXLink"
-        if inPage {
-            if conversationPageSkippedRoles.contains(role) { return }
-            if role == kAXStaticTextRole as String, let text = tree.string(element, kAXValueAttribute) {
-                return add(text, place)
-            }
-        } else if !collectNative(element, role: role, depth: depth, in: place) {
-            return
-        }
+        let goesInto = inPage ? collectPage(element, role: role, depth: depth, in: place)
+            : collectNative(element, role: role, depth: depth, in: place)
+        guard goesInto else { return }
         if place.row == nil, conversationListRoles.contains(role) {
             guard !readBeforeList else {
                 paneEnded = true
@@ -231,6 +227,19 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             collect(child, depth: depth + 1, inPage: inPage, in: place)
             if done { return }
         }
+    }
+
+    /// In a page, what `element` (of `role`) gives: nothing of a bar, tabs or a menu, nor of another pane below the level
+    /// being read (a navigation, a complementary pane, a dialog in a plain group: `conversationNestedPaneSubroles`, at any
+    /// depth, 0.7.7, revision 8; at the level's own, `endsPane` ends the field's pane there); a static text's value.
+    /// Whether the walk goes into it.
+    private mutating func collectPage(_ element: Tree.Element, role: String, depth: Int, in place: Place) -> Bool {
+        if conversationPageSkippedRoles.contains(role) { return false }
+        if role == kAXStaticTextRole as String, let text = tree.string(element, kAXValueAttribute) {
+            add(text, place)
+            return false
+        }
+        return depth == 0 || tree.string(element, kAXSubroleAttribute).map(conversationNestedPaneSubroles.contains) != true
     }
 
     /// Outside a page, what `element` (of `role`) gives: nothing of another field or a bar (a form's field counted), the
@@ -380,6 +389,9 @@ private let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXL
 private let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
 /// Before a thread's composer, what is another thread's composer: its item and the items before it are that thread's.
 private let conversationThreadFieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole]
+/// In a page, never read into at any depth: another pane (a navigation's list of conversations, a complementary thread,
+/// a dialog). Not a tab panel below the level being read: it may hold the field's own messages (a conversation's tabs).
+private let conversationNestedPaneSubroles = conversationBesideSubroles.subtracting(["AXTabPanel"])
 /// What holds a list's items, each of them a row: a message, where they are a conversation's.
 private let conversationListRoles: Set<String> = [kAXListRole, kAXTableRole, kAXOutlineRole, kAXGridRole]
 /// The most characters, all told, of what may be read between a composer and its list (a line, a bar: "Ann is typing…",

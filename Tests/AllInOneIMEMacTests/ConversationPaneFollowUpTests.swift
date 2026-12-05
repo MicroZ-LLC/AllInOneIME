@@ -127,4 +127,31 @@ struct ConversationPaneFollowUpTests {
         #expect(chip == "Telegram: conversation, 3 messages", "\(chip ?? "nothing")")
         #expect(elements(source) == [7, 8, 11, 12, 15, 16], "\(elements(source))")
     }
+
+    // MARK: Finding 3: another pane inside a plain group
+
+    /// A navigation, a complementary pane or a dialog in a plain group beside an empty new chat: never read, at any
+    /// depth; the chat app gives nothing.
+    @Test(arguments: ["AXLandmarkNavigation", "AXLandmarkComplementary", "AXApplicationDialog"])
+    func anotherPaneInAPlainGroupIsNeverRead(subrole: String) throws {
+        let tree = FixtureTree("""
+        AXWindow (0,0,800,600) title=T5|nl=0
+          AXWebArea (0,0,800,600) title=T5|nl=0
+            AXGroup (0,0,200,600)
+              AXGroup/\(subrole) (0,0,200,600)
+                AXList (0,0,200,600)
+                  AXGroup (0,0,200,50)
+                    AXStaticText (10,10,150,20) val=T12|nl=0
+                    AXStaticText (10,30,150,20) val=T40|nl=0
+                  AXGroup (0,50,200,50)
+                    AXStaticText (10,60,150,20) val=T12|nl=0
+                    AXStaticText (10,80,150,20) val=T40|nl=0
+            AXGroup (200,0,600,600)
+              AXTextArea (200,540,600,60) val=T1|nl=1 <== FOCUSED
+        """)
+        let read = try walk(tree)
+        #expect(read == nil, "the other pane's \(elements(read))")
+        let context = try front(tree)
+        #expect(context == nil, "the window: \(context.map { $0.chip(en) } ?? "")")
+    }
 }
