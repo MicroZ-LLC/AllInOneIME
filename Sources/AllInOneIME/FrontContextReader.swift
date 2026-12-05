@@ -100,8 +100,7 @@ enum FrontContextReader {
     static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
-        guard let messages = walk.messages(above: focused) else { return nil }
-        return .conversation(name: walk.name, messages: messages.components(separatedBy: "\n"))
+        return walk.source(above: focused)
     }
 
     // MARK: A browser's page
