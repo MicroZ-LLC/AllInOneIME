@@ -542,6 +542,20 @@ link: `@sig` ⏎ puts it in at once (Tab or Space only complete the name). Its `
   input and in apps set to No AI. Extension bundles can ship them too (`snippets` in `extension.json`, see
   [docs/extensions.md](docs/extensions.md)).
 
+**macOS Text Replacements** work too (new). While you type Chinese (full pinyin, Shuangpin, Zhuyin's keys, Wubi's codes,
+and the English words among pinyin's candidates), when the letters you typed are a shortcut in System Settings >
+Keyboard > Text Replacements (in any case), its full text is a candidate: the second when your letters have candidates
+of their own (the first stays chosen), else the first. Pick it as any candidate: its number (⇧ and its number in
+Zhuyin), a click, ↑↓ then ⏎ or Tab, or Space while it's the chosen one (not in Zhuyin, where Space is a tone). Its line
+breaks are kept, and nothing is learned from it. Nothing is ever replaced by itself: a space or a punctuation mark after
+the shortcut does what it always does. Only shortcuts of letters are offered (none with digits, spaces or marks), and
+only where the input method gets the letters as you type them (not where the app takes the keys itself, such as secure
+input or a terminal). The list is read as you start typing, so a change in System Settings shows from the next word, no
+restart. Turn them off in Settings → More Settings → Input and keys → Chinese → Text Replacements (`textReplacements`),
+for instance when a shortcut of yours is a syllable you type (`wo`), whose full text would push the second candidate
+down. Both remain: snippets are AllInOneIME's own, with placeholders, typed after `@`; Text Replacements are the Mac's,
+plain text, and sync through iCloud as macOS syncs them.
+
 ### Script extensions
 
 Add your own commands as programs: a script in any language (bash, Python, Node, Swift, …) with a few lines of
@@ -761,8 +775,8 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
 - **More Settings**: the settings you rarely change, in five groups, a row each with what's in it; a click opens the
   group as a page of its own, with a back button.
   - **Input and keys**: each input's options under its name (English's words; Chinese's language pack, fuzzy pinyin,
-    Personal Dictionaries and Removed candidates; Code's coding language, the coding languages installed and the coding
-    language library), then the action key.
+    Personal Dictionaries, Removed candidates and Text Replacements; Code's coding language, the coding languages
+    installed and the coding language library), then the action key.
   - **Suggestions**: their switch, with Insert and "In these apps" under More… (open by itself once either is set).
   - **Privacy**: hiding sensitive information before sending, the words to hide (while it's on), Apps without AI, what
     `@agent` and `@reply` take from Chrome, learning English words, Learned…, and sending an anonymous install ID with
@@ -1557,6 +1571,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `menuBarIcon` | The menu bar icon and its drop-down panel | `true` |
 | `candidateLayout` | Pinyin and Hindi candidates: `"vertical"` (one under the other) or `"horizontal"` (side by side; ← → choose, in pinyin moving the caret in it first, ↑↓ turn the page) | `"horizontal"` |
 | `keyHints` | The keys explained at the bottom of the candidate box (⏎ inserts, Esc cancels…); `false` leaves them out (what is going on, the page and the time a result took still show) | `true` |
+| `textReplacements` | While typing Chinese, a shortcut from macOS's Text Replacements (System Settings > Keyboard) typed in letters offers its full text as a candidate (see Snippets); `false` turns that off | `true` |
 | `chineseCharacters` | The characters pinyin types and the AI writes your Chinese in: `"simplified"`, `"taiwan"` (Traditional, Taiwan's characters and words) or `"hongkong"` (Traditional, Hong Kong's characters) | absent (follows the Mac's preferred languages) |
 | `pinyinScheme` | How pinyin is typed: absent or `"full"` for full pinyin, or a Shuangpin scheme (rime-ice's schema): `"double_pinyin_flypy"` (Xiaohe), `"double_pinyin"` (Ziranma), `"double_pinyin_mspy"` (Microsoft), `"double_pinyin_sogou"` (Sogou), `"double_pinyin_abc"` (Zhineng ABC), `"double_pinyin_jiajia"` (Pinyin Jiajia) or `"double_pinyin_ziguang"` (Ziguang); or `"bopomofo"` for Zhuyin (rime-bopomofo's schema), `"wubi86"` for Wubi 86 (rime-wubi's) | absent (full pinyin) |
 | `shapeCode` | Shape codes after `` ` `` while typing pinyin (not Zhuyin or Wubi): absent for off, or the table: `"moqi"` (Moqi, 墨奇码), `"flypy"` (Xiaohe shape, 鹤形), `"wubi86"` (Wubi 86) or `"cangjie"` (Cangjie) | absent (off) |

@@ -35161,6 +35161,53 @@
         }
       }
     },
+    "Show macOS Text Replacements" : {
+      "comment" : "显示 macOS 文本替换",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS-Textersetzungen anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar las sustituciones de texto de macOS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les remplacements de texte de macOS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS のユーザ辞書を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 텍스트 대치 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar as substituições de texto do macOS"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示 macOS 替代文字"
+          }
+        }
+      }
+    },
     "shows" : {
       "comment" : "显示",
       "localizations" : {
@@ -37480,6 +37527,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "試執行"
+          }
+        }
+      }
+    },
+    "Text Replacements" : {
+      "comment" : "文本替换",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textersetzungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sustituciones de texto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacements de texte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ユーザ辞書"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "텍스트 대치"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substituições de texto"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替代文字"
           }
         }
       }
@@ -43621,6 +43715,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "@agent 交給 Claude Code 時，它會在背景工作，完成後通知你；按一下通知即可在「終端機」中繼續。關閉時：它會在「終端機」中打開。"
+          }
+        }
+      }
+    },
+    "When what you type matches a shortcut in System Settings > Keyboard > Text Replacements, its full text is a candidate" : {
+      "comment" : "输入的字母和“系统设置 > 键盘 > 文本替换”里的缩写一致时，把全文作为候选词",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn das Getippte einem Kürzel unter Systemeinstellungen > Tastatur > Textersetzungen entspricht, ist sein ganzer Text ein Kandidat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando lo que escribes coincide con una abreviatura de Ajustes del Sistema > Teclado > Sustituciones de texto, su texto completo es un candidato"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand ce que vous tapez correspond à un raccourci de Réglages Système > Clavier > Remplacements de texte, son texte complet est un candidat"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力した文字が「システム設定 > キーボード > ユーザ辞書」の入力と一致すると、その全文が候補になります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력한 글자가 '시스템 설정 > 키보드 > 텍스트 대치'의 단축키와 같으면 전체 문구가 후보가 됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando o que você digita corresponde a um atalho em Ajustes do Sistema > Teclado > Substituições de Texto, o texto completo é um candidato"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入的字母和「系統設定 > 鍵盤 > 替代文字」裡的輸入碼一致時，把全文作為候選詞"
           }
         }
       }

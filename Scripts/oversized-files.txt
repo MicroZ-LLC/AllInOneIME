@@ -8,7 +8,7 @@
 440 Core/Sources/AllInOneIMECore/ClaudeSession.swift
 1128 Core/Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Core/Sources/AllInOneIMECore/Command.swift
-2680 Core/Sources/AllInOneIMECore/Composer.swift
+2671 Core/Sources/AllInOneIMECore/Composer.swift
 611 Core/Sources/AllInOneIMECore/Config.swift
 710 Core/Sources/AllInOneIMECore/Doctor.swift
 483 Core/Sources/AllInOneIMECore/EnglishWords.swift
@@ -49,7 +49,7 @@
 777 Sources/AllInOneIME/FloatingPanel.swift
 798 Sources/AllInOneIME/InputController.swift
 2933 Sources/AllInOneIME/SelfTest.swift
-2840 Sources/AllInOneIME/SettingsWindow.swift
+2838 Sources/AllInOneIME/SettingsWindow.swift
 450 Sources/AllInOneIME/SuggestionsSelfTest.swift
 727 Sources/AllInOneIME/Updates.swift
 443 Sources/AllInOneIME/main.swift

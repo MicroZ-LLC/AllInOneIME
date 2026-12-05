@@ -655,14 +655,15 @@ struct RemovedCandidatesTests {
     // MARK: - The engines level one has
 
     /// Any engine the controller sets that isn't one with English words is put in one without (so it leaves out those
-    /// removed all the same); `primaryEngine` stays the one set. One with words, and `LatinEngine`, are as they are.
+    /// removed all the same); `primaryEngine` stays the one set. One with words is as it is, `LatinEngine` too. Either
+    /// is shown with the Mac's Text Replacements among its candidates (`TextReplacementsEngine`, #249).
     @Test func everyPinyinEngineLeavesThemOut() {
         let fake = FakeEngine()
         let c = Composer(engine: fake, actionKey: .enter)
-        #expect(c.engine is EnglishWordsEngine && c.primaryEngine === fake)
+        #expect((c.engine as? TextReplacementsEngine)?.base.base === fake && c.primaryEngine === fake)
         let mixed = EnglishWordsEngine(base: FakeEngine(), dictionary: EnglishDictionary([]))
         c.engine = mixed
-        #expect(c.engine === mixed && c.primaryEngine === mixed)
+        #expect((c.engine as? TextReplacementsEngine)?.base === mixed && c.primaryEngine === mixed)
         let latin = LatinEngine()
         c.engine = latin
         #expect(c.engine === latin && c.primaryEngine === latin)

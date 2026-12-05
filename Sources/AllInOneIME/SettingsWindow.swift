@@ -2138,9 +2138,10 @@ struct SettingsView: View {
         model.point(at: spot, search: typed)
     }
 
-    /// What an input's chip opens: a language's pack, its own settings (Chinese's fuzzy pinyin, personal dictionaries and
-    /// the candidates removed, French's keyboard layout), the English words pinyin offers (English's, or Chinese's without
-    /// English), and its place among the languages; Code's coding language and packs.
+    /// What an input's chip opens: a language's pack, its own settings (Chinese's fuzzy pinyin, personal dictionaries, the
+    /// candidates removed and the Mac's Text Replacements among them, French's keyboard layout), the English words pinyin
+    /// offers (English's, or Chinese's without English: `showsEnglishWords`, EnglishWordsSettings.swift), and its place
+    /// among the languages; Code's coding language and packs.
     @ViewBuilder func inputOptions(_ input: Input) -> some View {
         switch input {
         case .code:
@@ -2153,16 +2154,12 @@ struct SettingsView: View {
             if language == .chinese {
                 PersonalDictionariesSection(model: model, dictionaries: personalDictionaries)
                 RemovedCandidatesSection(model: model)
+                TextReplacementsSection(model: model)
             }
             if Self.showsEnglishWords(under: language, model.config) {
                 EnglishWordsSection(model: model)
             }
         }
-    }
-
-    /// The English words pinyin offers are under English's options, or Chinese's without English.
-    static func showsEnglishWords(under language: Language, _ config: Config) -> Bool {
-        language == .english || (language == .chinese && !config.inputLanguages.contains(.english))
     }
 
     @ViewBuilder private func languageOptions(_ language: Language) -> some View {

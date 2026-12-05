@@ -780,36 +780,24 @@ public final class Composer {
     /// The engine the controller set (`engine`), also while Hindi's is in its place: what to check for which
     /// engine level one has (`LatinEngine` without the Chinese pack).
     public private(set) var primaryEngine: PinyinEngine?
-    /// It as level one shows it (`shown`).
+    /// It as level one shows it (`shown`, TextReplacements.swift).
     private var levelOne: PinyinEngine?
     /// The candidates the user removed (`Config.removedCandidates`), by their text: level one never shows them
     /// (`EnglishWordsEngine.removedCandidates`), whatever engine it is given later. The session sets them from the
     /// settings; one removed here (`deleteCandidate(index:)`) is among them at once.
     public var removedCandidates: [String] {
-        get { (levelOne as? EnglishWordsEngine)?.removedCandidates ?? removedKept }
+        get { (levelOne as? TextReplacementsEngine)?.base.removedCandidates ?? removedKept }
         set {
             removedKept = newValue
-            (levelOne as? EnglishWordsEngine)?.removedCandidates = newValue
+            (levelOne as? TextReplacementsEngine)?.base.removedCandidates = newValue
         }
     }
     /// What `removedCandidates` was last set to, with those removed here since: an engine put in later gets them.
-    private var removedKept: [String] = []
-
-    /// `engine` as level one shows it, leaving out those removed (`removedKept`): an engine with English words among its
-    /// candidates (`EnglishWordsEngine`) as it is, given them besides those it has; any other in one without words, which
-    /// leaves them out all the same (an engine set without rime-ice's English dictionary, a test's). `LatinEngine` has no
-    /// candidates.
-    private func shown(_ engine: PinyinEngine?) -> PinyinEngine? {
-        if let level = engine as? EnglishWordsEngine {
-            // librime deployed again: one removed under the engine before stays out under this one.
-            let own = Set(level.removedCandidates)
-            level.removedCandidates += removedKept.filter { !own.contains($0) }
-            removedKept = level.removedCandidates
-            return level
-        }
-        guard let engine, !(engine is LatinEngine) else { return engine }
-        return EnglishWordsEngine(base: engine, dictionary: EnglishDictionary([]), removedCandidates: removedKept)
-    }
+    var removedKept: [String] = []
+    /// The Mac's Text Replacements (`SessionServices.textReplacements`), shortcut to phrase, read when a composition
+    /// starts to offer among level one's candidates (`TextReplacementsEngine`); none while they are off
+    /// (`Config.textReplacements`). Set by the session; a composer on its own offers none.
+    public var textReplacements: () -> [String: String] = { [:] }
     /// Hindi's engine, on the Hindi pack's tables (`hindiTables`, set by the controller once the pack is installed).
     private var hindiEngine: HindiEngine?
     public var hindiTables: HindiTables? {
@@ -1835,7 +1823,7 @@ public final class Composer {
         let shown = engine.snapshot().candidates
         guard shown.indices.contains(index), engine.deleteCandidate(onPage: index) else { return [] }
         // Removed for good where level one leaves those removed out (Hindi's engine deletes nothing).
-        guard let level = engine as? EnglishWordsEngine else { return afterEngineChange(engine, effects: []) }
+        guard let level = (engine as? TextReplacementsEngine)?.base else { return afterEngineChange(engine, effects: []) }
         removedKept = level.removedCandidates  // an engine put in later (librime deployed again) leaves it out too
         return afterEngineChange(engine, effects: [.candidateRemoved(shown[index].text)])
     }

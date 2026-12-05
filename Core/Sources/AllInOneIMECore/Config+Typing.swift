@@ -44,6 +44,9 @@ extension Config {
 }
 
 public extension Config {
+    /// The names of every key a config file may hold, those it only reads (`typeOutSpeed`) too.
+    static var allKeys: [String] { CodingKeys.allCases.map(\.rawValue) }
+
     /// Keys earlier versions wrote that this one no longer reads: saving keeps a file's unknown keys, so an upgraded
     /// user's file still holds them. Known, so the doctor doesn't report them and the Assistant refuses them as the
     /// config's own, not as unreadable; ignored otherwise. `voiceInput`: before 0.7.7 always written as true while voice
