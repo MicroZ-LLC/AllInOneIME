@@ -2077,7 +2077,7 @@ public final class Composer {
     public func commitAll(convertingComposition: Bool = true, because reason: VoiceEnd = .focusLost) -> [Effect] {
         // A key parked for the selection read after the "@" key is done first: the read gives up with the field.
         var effects = parkedForSelection != nil ? selectionRead(nil) : []
-        if leavesNothing { return effects + dropCommandDraft() }
+        if leavesNothing { return effects + dropCommandDraft(because: reason) }
         typePendingAccent()
         var spoken = ""
         if let id = voice.id {
