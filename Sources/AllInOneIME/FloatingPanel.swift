@@ -117,9 +117,6 @@ struct DashboardSources {
     }
     /// Where a click on it goes: Settings → This Week.
     var openWeekStats: @MainActor () -> Void = { SettingsWindow.shared.show(page: .week) }
-    /// The Mac's CPU, memory and battery, for the panel's right column (`SystemMetrics`); the self-test's and
-    /// `--showcase`'s are fixed (`FakeSampler`).
-    var sampler: any SystemSampling = MachSystemSampler()
 
     @MainActor static var live: DashboardSources {
         DashboardSources(
@@ -169,8 +166,8 @@ struct DashboardSources {
 /// asks Claude Code itself when it's opened or refreshed and when @agent starts a task, and every
 /// 15 s only while it's expanded, a task it lists isn't done and AgentMonitor isn't looking anyway.
 /// Notes is asked (for edited titles and deleted notes) only when it's running already. While it's down and seen,
-/// its right column reads the Mac's CPU, memory and battery every 2 s and the clock on the minute (`SystemMetrics`,
-/// `PanelClock`). Off, nothing else of it runs: no timers, no other observers, no window.
+/// its right column reads the clock on the minute (`PanelClock`). Off, nothing else of it runs: no timers, no other
+/// observers, no window.
 @MainActor
 final class FloatingPanel: ObservableObject {
     static let shared = FloatingPanel(sources: .live)
@@ -285,14 +282,12 @@ final class FloatingPanel: ObservableObject {
     /// A row was swiped and let go: the scroll's momentum after it moves nothing.
     private var swallowingMomentum = false
 
-    /// The right column's readings of the Mac and its clock: running only while the panel is down and seen.
-    let metrics: SystemMetrics
+    /// The right column's clock: running only while the panel is down and seen.
     let clock: PanelClock
 
     init(sources: DashboardSources) {
         self.sources = sources
         now = sources.now()
-        metrics = SystemMetrics(sampler: sources.sampler)
         clock = PanelClock(now: sources.now)
     }
 
@@ -318,7 +313,7 @@ final class FloatingPanel: ObservableObject {
     /// means closed).
     var isIdle: Bool {
         observers.isEmpty && screenEvents == nil && reminderTimer == nil && agentTimer == nil && changeTimer == nil && messageTimer == nil
-            && window == nil && outsideClicks.isEmpty && scrollMonitor == nil && !metrics.isRunning && !clock.isRunning
+            && window == nil && outsideClicks.isEmpty && scrollMonitor == nil && !clock.isRunning
     }
 
     // MARK: - Dropped down from the menu bar
@@ -390,7 +385,6 @@ final class FloatingPanel: ObservableObject {
         CandidatePanel.unhideAppIfHidden()
         window.orderFrontRegardless()
         observe(window)
-        metrics.start()
         clock.start()
         reminderTimer = repeating(reminderInterval) { $0.tick() }
         scheduleAgents()
@@ -405,7 +399,6 @@ final class FloatingPanel: ObservableObject {
         screenEvents = nil
         for timer in [reminderTimer, agentTimer, changeTimer, messageTimer] { timer?.invalidate() }
         (reminderTimer, agentTimer, changeTimer, messageTimer) = (nil, nil, nil, nil)
-        metrics.stop()
         clock.stop()
         window?.orderOut(nil)
         window = nil
@@ -446,17 +439,15 @@ final class FloatingPanel: ObservableObject {
             window.orderFrontRegardless()
         }
         // Seen again after a while unseen (the screen unlocked, the display awake): what changed meanwhile. Unseen, the
-        // Mac's readings and the clock stop.
+        // clock stops.
         on(NSWindow.didChangeOcclusionStateNotification, window) { panel, _ in
             guard panel.isOnScreen else {
                 panel.unseen = true
-                panel.metrics.stop()
                 panel.clock.stop()
                 return
             }
             guard panel.unseen else { return }
             panel.unseen = false
-            panel.metrics.start()
             panel.clock.start()
             panel.tick()
             if panel.tasksUnfinished { panel.lookAtTasks(force: false) }

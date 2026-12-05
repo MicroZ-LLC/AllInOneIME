@@ -52,7 +52,7 @@ extension SelfTest {
         let wasActive = NSApp.isActive
         panel.toggleDropDown(below: anchor)
         check(panel.droppedDown && panel.window?.isVisible == true, "the menu bar icon's click drops it down")
-        check(pump(timeout: 3) { loaded() } && panel.metrics.isRunning && panel.clock.isRunning, "it reads the stand-ins; the Mac's readings and the clock run")
+        check(pump(timeout: 3) { loaded() } && panel.clock.isRunning, "it reads the stand-ins; the clock runs")
         if let window = panel.window {
             // Key only to type in the tasks' search field (becomesKeyOnlyIfNeeded); never main, and showing it
             // or clicking it never activates the input method: the app being typed in stays in front.
