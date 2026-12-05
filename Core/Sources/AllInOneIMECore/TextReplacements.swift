@@ -49,9 +49,10 @@ public struct TextReplacements: Sendable {
 /// first, or moved onto), the whole phrase goes in, its lines kept, and the composition is cleared: the engine is given
 /// no pick and commits nothing, so nothing is learned. With the highlight moved onto it, a punctuation key, "[" and "]"
 /// put it in as they put in the engine's candidate highlighted (Apple's Pinyin's way): the whole phrase, then the key's
-/// mark, the engine's with nothing composed. Nothing puts it in by itself: where it is first, unmoved onto, a punctuation
-/// key and Shift are the engine's, as without it, and so is the composition put in another way (the action key, the
-/// field left) unless the highlight was moved onto it. The rows after it are numbered one on, picked by those numbers
+/// mark, the engine's with nothing composed; but in full pinyin and Shuangpin "[" and "]" put in a phrase in Chinese's
+/// first or last character alone, as rime-ice's do with its own (`character`). Nothing puts it in by itself: where it
+/// is first, unmoved onto, a punctuation key and Shift are the engine's, as without it, and so is the composition put
+/// in another way (the action key, the field left) unless the highlight was moved onto it. The rows after it are numbered one on, picked by those numbers
 /// (Zhuyin's ⇧ and a digit: its digits type); where the engine numbers its rows otherwise, they keep their labels and
 /// the phrase has none. It can't be removed (⌃⌦, a right-click): it is the Mac's. Main thread only, as the engine.
 public final class TextReplacementsEngine: PinyinEngine {
@@ -131,6 +132,9 @@ public final class TextReplacementsEngine: PinyinEngine {
             return base.processKey(key, mask: mask)
         }
         if chosen, Self.putsInBeforeItsMark(keycode, mask: mask, scheme: base.scheme) {
+            if let character = Self.character(of: shown.phrase, for: keycode, mask: mask, scheme: base.scheme) {
+                return pick(character)
+            }
             return pick(shown.phrase, then: keycode, mask: mask)
         }
         guard mask == 0 else { return nil }
@@ -172,28 +176,33 @@ public final class TextReplacementsEngine: PinyinEngine {
     }
 
     /// Whether `keycode` (with `mask`) puts the candidate highlighted in before its mark, as librime does: a punctuation
-    /// key, ⇧ and one (`EnglishWordsEngine.isPunctuation`), "[" or "]"; not a key the scheme types with (Zhuyin's , . ; /
-    /// -, the ; of Shuangpin's Microsoft, Sogou and Ziguang), which go on composing.
+    /// key, ⇧ and one (`EnglishWordsEngine.isPunctuation`), "[" or "]"; not a key the scheme types with
+    /// (`PinyinScheme.typesWith`: Zhuyin's , . ; / -, the ; of Shuangpin's Microsoft, Sogou and Ziguang), which go on
+    /// composing.
     static func putsInBeforeItsMark(_ keycode: Int32, mask: Int32, scheme: PinyinScheme) -> Bool {
-        guard mask & ~RimeKey.shiftMask == 0,
-              EnglishWordsEngine.isPunctuation(keycode) || mask == 0 && (keycode == 0x5B || keycode == 0x5D),
-              let scalar = Unicode.Scalar(UInt32(keycode)) else { return false }
-        guard mask == 0 else { return true }
-        switch scheme {
-        case .zhuyin: return !PinyinScheme.zhuyinInitials.contains(Character(scalar))
-        case .microsoft, .sogou, .ziguang: return scalar != ";"
-        default: return true
-        }
+        guard mask & ~RimeKey.shiftMask == 0 else { return false }
+        return (EnglishWordsEngine.isPunctuation(keycode) || mask == 0 && EnglishWordsEngine.isBracket(keycode))
+            && !scheme.typesWith(keycode, mask: mask)
+    }
+
+    /// The character of `phrase` "[" (its first) or "]" (its last) puts in, its spaces and lines aside, when the phrase
+    /// is Chinese (has Han) and the scheme pinyin (full or Shuangpin; Wubi and Zhuyin put the whole phrase in, then the
+    /// mark). Nil: the phrase goes in whole before the key's mark, as any candidate that isn't Chinese.
+    static func character(of phrase: String, for keycode: Int32, mask: Int32, scheme: PinyinScheme) -> String? {
+        guard mask == 0, EnglishWordsEngine.isBracket(keycode), scheme.isPinyin, phrase.containsHan else { return nil }
+        let text = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (keycode == 0x5B ? text.first : text.last).map(String.init)
     }
 
     /// The phrase put in: what was typed for it goes, nothing of it to the engine; then `keycode`, a mark's, to the engine
-    /// with nothing composed (what it puts in goes after the phrase).
+    /// with nothing composed (what it puts in goes after the phrase; a key it doesn't take, English punctuation's, goes
+    /// on to the field after the phrase, as after the engine's own candidate).
     private func pick(_ phrase: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
         base.clearComposition()
         // What the engine put in before (nothing, as a rule) stays before the phrase.
         (picked, chosen) = ((base.takeCommit() ?? "") + phrase, false)
-        if let keycode { _ = base.processKey(keycode, mask: mask) }
-        return true
+        guard let keycode else { return true }
+        return base.processKey(keycode, mask: mask)
     }
 
     public func takeCommit() -> String? {
