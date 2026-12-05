@@ -18,9 +18,8 @@ private extension View {
 
 /// What the menu bar panel shows, as widgets on one wide pane of glass: the header with the counts and a refresh
 /// button, any notice, then the cards in rows (the reminders, the notes, this week; the Claude tasks and autocomplete;
-/// the background commands while there are any) and the clock's column beside them (`ClockColumn`). Taller
-/// than the panel may be, the cards scroll under the header, which stays where it is. Follows light and dark mode and
-/// the interface language (`tr`).
+/// the background commands while there are any). Taller than the panel may be, the cards scroll under the header,
+/// which stays where it is. Follows light and dark mode and the interface language (`tr`).
 struct FloatingPanelView: View {
     /// What VoiceOver says a note's row does, by where it was saved (its id's scheme).
     static func openHint(_ id: String) -> String {
@@ -49,7 +48,7 @@ struct FloatingPanelView: View {
     static let wideColumn: CGFloat = 236
     static let narrowColumn: CGFloat = 170
     static let gridWidth = wideColumn + 2 * narrowColumn + 2 * gap
-    static let width = gridWidth + gap + ClockColumn.width + 2 * padding
+    static let width = gridWidth + 2 * padding
 
     /// Between the header and the cards, the part on the cards' side: room for their shadows when they scroll under it.
     private static let shadowRoom: CGFloat = 6
@@ -86,25 +85,17 @@ struct FloatingPanelView: View {
         }
     }
 
-    private var cards: some View {
-        HStack(alignment: .top, spacing: Self.gap) {
-            grid
-            ClockColumn(clock: panel.clock).frame(width: ClockColumn.width).frame(maxHeight: .infinity)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
     /// Three columns: the to-do card, the sticky note, this week; the tasks under the first two, autocomplete under
-    /// this week; the background commands, while there are any, across. When the column beside is the taller (little
-    /// to list), the tasks' row grows to end with it: no hole under the cards.
-    private var grid: some View {
+    /// this week; the background commands, while there are any, across. Cards side by side are as tall as the tallest:
+    /// the columns end together, no hole under a card.
+    private var cards: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             row {
                 RemindersWidget(panel: panel).frame(width: Self.wideColumn)
                 NotesWidget(panel: panel)
                 if let week = panel.weekStats { WeekWidget(panel: panel, row: week).frame(width: Self.narrowColumn) }
             }
-            HStack(alignment: .top, spacing: Self.gap) {
+            row {
                 TasksWidget(panel: panel)
                 AutocompleteWidget(panel: panel).frame(width: Self.narrowColumn)
             }

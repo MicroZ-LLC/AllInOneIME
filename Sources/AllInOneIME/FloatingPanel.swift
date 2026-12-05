@@ -165,9 +165,8 @@ struct DashboardSources {
 /// looks at the tasks and the tasks @agent starts, and reads the reminders again every 60 s. It
 /// asks Claude Code itself when it's opened or refreshed and when @agent starts a task, and every
 /// 15 s only while it's expanded, a task it lists isn't done and AgentMonitor isn't looking anyway.
-/// Notes is asked (for edited titles and deleted notes) only when it's running already. While it's down and seen,
-/// its right column reads the clock on the minute (`PanelClock`). Off, nothing else of it runs: no timers, no other
-/// observers, no window.
+/// Notes is asked (for edited titles and deleted notes) only when it's running already. Off,
+/// nothing else of it runs: no timers, no other observers, no window.
 @MainActor
 final class FloatingPanel: ObservableObject {
     static let shared = FloatingPanel(sources: .live)
@@ -282,13 +281,9 @@ final class FloatingPanel: ObservableObject {
     /// A row was swiped and let go: the scroll's momentum after it moves nothing.
     private var swallowingMomentum = false
 
-    /// The right column's clock: running only while the panel is down and seen.
-    let clock: PanelClock
-
     init(sources: DashboardSources) {
         self.sources = sources
         now = sources.now()
-        clock = PanelClock(now: sources.now)
     }
 
     // MARK: - On and off
@@ -313,7 +308,7 @@ final class FloatingPanel: ObservableObject {
     /// means closed).
     var isIdle: Bool {
         observers.isEmpty && screenEvents == nil && reminderTimer == nil && agentTimer == nil && changeTimer == nil && messageTimer == nil
-            && window == nil && outsideClicks.isEmpty && scrollMonitor == nil && !clock.isRunning
+            && window == nil && outsideClicks.isEmpty && scrollMonitor == nil
     }
 
     // MARK: - Dropped down from the menu bar
@@ -385,7 +380,6 @@ final class FloatingPanel: ObservableObject {
         CandidatePanel.unhideAppIfHidden()
         window.orderFrontRegardless()
         observe(window)
-        clock.start()
         reminderTimer = repeating(reminderInterval) { $0.tick() }
         scheduleAgents()
         refreshReminders()
@@ -399,7 +393,6 @@ final class FloatingPanel: ObservableObject {
         screenEvents = nil
         for timer in [reminderTimer, agentTimer, changeTimer, messageTimer] { timer?.invalidate() }
         (reminderTimer, agentTimer, changeTimer, messageTimer) = (nil, nil, nil, nil)
-        clock.stop()
         window?.orderOut(nil)
         window = nil
         (readingReminders, readRemindersAgain, askingAgents, askingNotes) = (false, false, false, false)
@@ -438,17 +431,14 @@ final class FloatingPanel: ObservableObject {
             CandidatePanel.unhideAppIfHidden()
             window.orderFrontRegardless()
         }
-        // Seen again after a while unseen (the screen unlocked, the display awake): what changed meanwhile. Unseen, the
-        // clock stops.
+        // Seen again after a while unseen (the screen unlocked, the display awake): what changed meanwhile.
         on(NSWindow.didChangeOcclusionStateNotification, window) { panel, _ in
             guard panel.isOnScreen else {
                 panel.unseen = true
-                panel.clock.stop()
                 return
             }
             guard panel.unseen else { return }
             panel.unseen = false
-            panel.clock.start()
             panel.tick()
             if panel.tasksUnfinished { panel.lookAtTasks(force: false) }
         }
