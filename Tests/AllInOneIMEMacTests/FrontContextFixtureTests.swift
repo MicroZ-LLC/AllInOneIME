@@ -89,6 +89,21 @@ struct FrontContextFixtureTests {
         #expect(context.chip(en) == "TextEdit: window text, 2 lines")
         #expect(context.text(limit: ReplyContext.Limits.message) == "First line\nSecond line")
     }
+
+    // MARK: Safari: the page's name
+
+    /// The on-screen check: Safari's chip named the page's address: its web area tells no title. Now its window's title.
+    @Test func aPageIsNamedByItsWebAreaElseItsWindowElseItsAddress() {
+        let address = "https://example.com/news"
+        func chip(web: String?, window: String?) -> String {
+            let title = FrontWindowNodes.pageTitle(web: web, window: window)
+            return FrontContext(app: "Safari", source: .page(PageContext(url: address, title: title, visible: "Hello"))).chip(en)
+        }
+        #expect(chip(web: nil, window: "Example news") == "Page: Example news")
+        #expect(chip(web: " ", window: "Example news") == "Page: Example news")
+        #expect(chip(web: "Example page", window: "Example window") == "Page: Example page")
+        #expect(chip(web: nil, window: nil) == "Page: \(address)")
+    }
 }
 
 /// What of a window is its content (`FrontWindowNodes.window`).
