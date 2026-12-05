@@ -241,29 +241,31 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     /// button's title where nothing is in it: a sender's name), never a bar's or tabs' nor another pane's (`collectPage`);
     /// elsewhere the text of the elements
     /// that carry one (`textRoles`, a button below `depth` 0), counting a form's fields passed by (`fieldsMet`); nothing
-    /// from where the field's pane ends on (`paneEnded`: `endsPane`). The first list it comes to (`listRoles`) is read
-    /// row by row (`collectRows`), unless other text was read before it (`readBeforeList`): the pane ends there.
+    /// from where the field's pane ends on (`paneEnded`: `endsPane`), nothing of a password field. The first list it
+    /// comes to (`listRoles`) is read row by row (`collectRows`), unless other text was read before it
+    /// (`readBeforeList`): the pane ends there.
     private mutating func collect(_ element: Tree.Element, depth: Int, inPage: Bool, in place: Place) {
         guard !done, depth < 12 else { return }
         visited += 1
         guard case let .told(told) = heed(tree.answer(element, kAXRoleAttribute)) else { return }
         let role = told ?? ""
-        if depth == 0, endsPane(element, role: role, inPage: inPage) {
-            paneEnded = true
-            return
-        }
-        // Its subrole got no answer: nothing of it.
-        if cutShort { return }
         if place.thread, conversationThreadFieldRoles.contains(role) {
             fieldMet = true
             return
         }
-        if tree.isSecure(element) { return }
+        // Its subrole, asked once (0.7.7, revision 9): whether it is a password field (one not told is taken for one, and
+        // stops the walk: `heed`) and whether it is another pane.
+        guard case let .told(subrole) = heed(tree.answer(element, kAXSubroleAttribute)),
+              subrole != kAXSecureTextFieldSubrole as String else { return }
+        if depth == 0, endsPane(element, role: role, subrole: subrole, inPage: inPage) {
+            paneEnded = true
+            return
+        }
         var place = place
         place.link = place.link || role == "AXLink"
-        let goesInto = inPage ? collectPage(element, role: role, depth: depth, in: place)
-            : collectNative(element, role: role, depth: depth, in: place)
-        guard goesInto, !cutShort else { return }
+        let goesInto = inPage ? collectPage(element, role: role, subrole: subrole, depth: depth, in: place)
+            : collectNative(element, role: role, subrole: subrole, depth: depth, in: place)
+        guard goesInto else { return }
         if place.row == nil, conversationListRoles.contains(role) {
             guard !readBeforeList else {
                 paneEnded = true
@@ -282,26 +284,27 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         }
     }
 
-    /// In a page, what `element` (of `role`) gives: nothing of a bar, tabs or a menu, nor of another pane below the level
-    /// being read (a navigation, a complementary pane, a dialog in a plain group: `conversationNestedPaneSubroles`, at any
-    /// depth, 0.7.7, revision 8; at the level's own, `endsPane` ends the field's pane there); a static text's value.
-    /// Whether the walk goes into it.
-    private mutating func collectPage(_ element: Tree.Element, role: String, depth: Int, in place: Place) -> Bool {
+    /// In a page, what `element` (of `role` and `subrole`) gives: nothing of a bar, tabs or a menu, nor of another pane
+    /// below the level being read (a navigation, a complementary pane, a dialog in a plain group:
+    /// `conversationNestedPaneSubroles`, at any depth, 0.7.7, revision 8; at the level's own, `endsPane` ends the field's
+    /// pane there); a static text's value. Whether the walk goes into it.
+    private mutating func collectPage(_ element: Tree.Element, role: String, subrole: String?, depth: Int,
+                                      in place: Place) -> Bool {
         if conversationPageSkippedRoles.contains(role) { return false }
         if role == kAXStaticTextRole as String, let text = tree.string(element, kAXValueAttribute) {
             add(text, place)
             return false
         }
-        return depth == 0 || decisive(element, kAXSubroleAttribute).map(conversationNestedPaneSubroles.contains) != true
+        return depth == 0 || subrole.map(conversationNestedPaneSubroles.contains) != true
     }
 
-    /// Outside a page, what `element` (of `role`) gives: nothing of another field or a bar (a form's field counted), the
-    /// text of one that carries it. Whether the walk goes into it.
-    private mutating func collectNative(_ element: Tree.Element, role: String, depth: Int, in place: Place) -> Bool {
+    /// Outside a page, what `element` (of `role` and `subrole`) gives: nothing of another field or a bar (a form's field
+    /// counted), the text of one that carries it. Whether the walk goes into it.
+    private mutating func collectNative(_ element: Tree.Element, role: String, subrole: String?, depth: Int,
+                                        in place: Place) -> Bool {
         if conversationSkippedRoles.contains(role) {
             // A search field among the messages (a chat's own search) is no form's.
-            if ConversationShape.formFieldRoles.contains(role),
-               tree.string(element, kAXSubroleAttribute) != ConversationShape.searchSubrole {
+            if ConversationShape.formFieldRoles.contains(role), subrole != ConversationShape.searchSubrole {
                 fieldsMet += 1
             }
             return false
@@ -361,14 +364,14 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         return tree.string(item, "AXDOMIdentifier")
     }
 
-    /// Whether `element` (of `role`), on the way up beside the field's, ends the field's pane: a splitter; in a page
-    /// another pane (`conversationBesideSubroles`) or a resizer (a slider no wider than `conversationResizerWidth`, or
-    /// one whose frame isn't told: Slack's, an input not shown; not a voice note's player).
-    private mutating func endsPane(_ element: Tree.Element, role: String, inPage: Bool) -> Bool {
+    /// Whether `element` (of `role` and `subrole`), on the way up beside the field's, ends the field's pane: a splitter;
+    /// in a page another pane (`conversationBesideSubroles`) or a resizer (a slider no wider than
+    /// `conversationResizerWidth`, or one whose frame isn't told: Slack's, an input not shown; not a voice note's player).
+    private func endsPane(_ element: Tree.Element, role: String, subrole: String?, inPage: Bool) -> Bool {
         if ConversationShape.endsPane(role) { return true }
         guard inPage else { return false }
         if role == kAXSliderRole as String { return (tree.frame(of: element)?.width ?? 0) <= conversationResizerWidth }
-        return decisive(element, kAXSubroleAttribute).map(conversationBesideSubroles.contains) == true
+        return subrole.map(conversationBesideSubroles.contains) == true
     }
 
     private mutating func add(_ text: String, _ place: Place, label: Bool = false) {

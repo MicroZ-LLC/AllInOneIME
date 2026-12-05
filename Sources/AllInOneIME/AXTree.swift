@@ -62,8 +62,6 @@ struct AXTree: AccessibilityTree {
         return text as? String
     }
 
-    func isSecure(_ element: AXUIElement) -> Bool { ConversationReader.isSecure(element, by: deadline) }
-
     func selectsText(_ element: AXUIElement) -> Bool { ConversationReader.selectsText(element, by: deadline) }
 
     func same(_ element: AXUIElement, _ other: AXUIElement) -> Bool { CFEqual(element, other) }

@@ -33,8 +33,6 @@ public protocol AccessibilityTree {
     func frame(of element: Element) -> CGRect?
     /// The part of a field's text on screen; nil where the field doesn't tell it.
     func visibleText(of element: Element) -> String?
-    /// Whether `element` is a password field; one that can't be told in time counts as one.
-    func isSecure(_ element: Element) -> Bool
     /// Whether `element` tells a selected text range (a field text is typed in, whatever its role); not where it
     /// couldn't be asked in time.
     func selectsText(_ element: Element) -> Bool

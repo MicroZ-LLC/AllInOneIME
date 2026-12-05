@@ -19,9 +19,10 @@ struct FixtureTree: AccessibilityTree {
         var children: [Int] = []
     }
 
-    /// How many times the walk asked an element's DOM id.
+    /// How many times the walk asked an element's DOM id, and each element's string by name (keyed by `key`).
     final class Reads {
         var domIDs = 0
+        var asked: [String: Int] = [:]
     }
 
     private(set) var nodes: [Node] = []
@@ -146,6 +147,7 @@ struct FixtureTree: AccessibilityTree {
 
     func string(_ element: Int, _ name: String) -> String? {
         if name == "AXDOMIdentifier" { reads.domIDs += 1 }
+        reads.asked[Self.key(element, name), default: 0] += 1
         guard !unanswered.contains(Self.key(element, name)), timeUpAt != Self.key(element, name),
               let text = nodes[element].strings[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
@@ -165,7 +167,6 @@ struct FixtureTree: AccessibilityTree {
         PageNode.fieldRoles.contains(nodes[element].role) ? nodes[element].strings[kAXValueAttribute] : nil
     }
 
-    func isSecure(_ element: Int) -> Bool { nodes[element].strings[kAXSubroleAttribute] == kAXSecureTextFieldSubrole }
     func selectsText(_ element: Int) -> Bool { PageNode.fieldRoles.contains(nodes[element].role) }
     func same(_ element: Int, _ other: Int) -> Bool { element == other }
 }

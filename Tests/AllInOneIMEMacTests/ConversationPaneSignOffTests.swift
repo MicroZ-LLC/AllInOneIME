@@ -95,6 +95,35 @@ struct ConversationPaneSignOffTests {
         #expect(!cutShort)
     }
 
+    // MARK: Finding 3: a subrole read once
+
+    /// Each element's subrole is asked once at the most: whether it is a password field and whether it is another pane
+    /// come from the same answer.
+    @Test func eachSubroleIsAskedOnce() throws {
+        let tree = FixtureTree(Self.channel())
+        _ = try walk(tree)
+        let twice = tree.reads.asked.filter { $0.key.hasSuffix(" \(kAXSubroleAttribute)") && $0.value > 1 }
+        #expect(twice.isEmpty, "asked again: \(twice.keys.sorted())")
+    }
+
+    /// From that one answer, nothing of a password field is read, nor of what is in it (a page's masked text).
+    @Test func aPasswordFieldAmongTheMessagesIsNeverRead() throws {
+        let tree = FixtureTree("""
+        AXWindow (0,0,800,600) title=T5|nl=0
+          AXWebArea (0,0,800,600) title=T5|nl=0
+            AXGroup/AXApplicationDialog (0,0,800,600)
+              AXGroup (0,0,800,400)
+                AXStaticText (10,10,300,20) val=T20|nl=0
+                AXTextField/AXSecureTextField (10,40,300,20)
+                  AXStaticText (10,40,300,20) val=T12|nl=0
+                AXStaticText (10,70,300,20) val=T22|nl=0
+                AXStaticText (10,100,300,20) val=T24|nl=0
+              AXTextArea (0,520,800,60) val=T1|nl=1 <== FOCUSED
+        """)
+        let read = elements(try walk(tree))
+        #expect(read == [5, 8, 9], "\(read)")
+    }
+
     // MARK: Finding 6: nothing more asked once stopped
 
     /// Once a read got no answer, the items older than the one it stopped in are never asked for their DOM id: the last
