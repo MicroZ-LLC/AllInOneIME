@@ -9,7 +9,8 @@ import ApplicationServices
 /// (`PageContextReader`: every Chromium browser the input method knows, `ChromiumApps.isBrowser`, its tree woken for the
 /// read and let go after, as `@agent`'s; Safari's, always built), an Electron app's page (its tree woken once, as its
 /// fields' reads wake it: `FocusedField`), Finder's selected files, and any other app's focused window, its visible text
-/// (`FrontWindowReader`); a way that reads nothing falls back to the window's text. Nothing during secure input (asked
+/// (`FrontWindowReader`); a way that reads nothing falls back to the window's text, but a chat app's, whose window holds
+/// other conversations: nothing readable then (`FrontContextWays`). Nothing during secure input (asked
 /// again after an Electron app's wake), nothing where the focused element can't be told to be no password field
 /// (`isNoPassword`), nothing of the input method's own windows, no file on a volume that isn't this Mac's; within the
 /// budgets below, off the main thread. Nil: nothing readable (an app that shows Accessibility nothing, as WeChat 4). Nothing
@@ -89,8 +90,8 @@ enum FrontContextReader {
 
     /// The messages above the focused field, as far as what goes (`ReplyContext.Limits.message`), and the conversation's
     /// name where the window shows one; nil where the field or what was read above it is no conversation's
-    /// (`ConversationShape`: a search field, a toolbar's, an item in a list, a note's editor), or where none were read:
-    /// the window's text is read instead.
+    /// (`ConversationShape`: a search field, a toolbar's, an item in a list, too little to be a conversation's), or where
+    /// none were read: nothing readable then, never the window's text (`FrontContextWays`).
     static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
