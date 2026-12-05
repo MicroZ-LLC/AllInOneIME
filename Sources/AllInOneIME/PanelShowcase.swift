@@ -169,11 +169,8 @@ enum PanelShowcase {
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 VStack(alignment: .leading, spacing: 14) {
                     Text(chinese ? "第四季度计划" : "Q4 Planning").font(.system(size: 44, weight: .heavy))
-                    ForEach(chinese ? ["上线新手引导", "改版价格页", "招两位工程师", "用户访谈", "进入欧洲市场"]
-                                    : ["Ship the onboarding flow", "Review the pricing page", "Hire two engineers",
-                                       "Customer interviews", "Launch in Europe"], id: \.self) {
-                        Text("• " + $0).font(.system(size: 24, weight: .semibold))
-                    }
+                    // One bullet: the candidate window under it hides the rest, and a half-hidden line looks cut off.
+                    Text("• " + (chinese ? "上线新手引导" : "Ship the onboarding flow")).font(.system(size: 24, weight: .semibold))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -90,7 +90,7 @@ enum PanelWidgetsShowcase {
         var size = CGSize(width: panelSize.width + 2 * margin, height: panelSize.height + 2 * margin)
         if let aspect = siteAspect { size.width = max(size.width, (size.height * aspect).rounded()) }
         let origin = CGPoint(x: ((size.width - panelSize.width) / 2).rounded(), y: margin)
-        guard let back = bitmap(BackdropView(kind: backdrop, chinese: chinese), size: size, scale: 2, appearance: appearance),
+        guard let back = bitmap(BackdropView(kind: backdrop, chinese: chinese, showsText: siteAspect == nil), size: size, scale: 2, appearance: appearance),
               let blurred = blur(back, size: size) else { return print("  could not draw the backdrop") }
         let backImage = NSImage(size: size)
         backImage.addRepresentation(back)
@@ -165,6 +165,8 @@ enum PanelWidgetsShowcase {
     private struct BackdropView: View {
         let kind: Backdrop
         let chinese: Bool
+        /// Off for `site`: the wide backdrop shows its slide's edges beside the panel, and cut-off text looks broken.
+        let showsText: Bool
 
         var body: some View {
             switch kind {
@@ -175,19 +177,23 @@ enum PanelWidgetsShowcase {
                     LinearGradient(colors: [Color(red: 0.98, green: 0.6, blue: 0.3), Color(red: 0.92, green: 0.3, blue: 0.45),
                                             Color(red: 0.6, green: 0.3, blue: 0.9), Color(red: 0.25, green: 0.55, blue: 0.95)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    VStack(alignment: .leading, spacing: 18) {
-                        Text(chinese ? "第四季度计划" : "Q4 Planning").font(.system(size: 52, weight: .heavy))
-                        ForEach(chinese ? ["上线新手引导", "改版价格页", "招两位工程师", "用户访谈", "进入欧洲市场", "年终总结"]
-                                        : ["Ship the onboarding flow", "Review the pricing page", "Hire two engineers",
-                                           "Customer interviews", "Launch in Europe", "Year in review"], id: \.self) {
-                            Text("• " + $0).font(.system(size: 30, weight: .semibold))
-                        }
-                    }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(48)
+                    if showsText { slide }
                 }
             }
+        }
+
+        private var slide: some View {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(chinese ? "第四季度计划" : "Q4 Planning").font(.system(size: 52, weight: .heavy))
+                ForEach(chinese ? ["上线新手引导", "改版价格页", "招两位工程师", "用户访谈", "进入欧洲市场", "年终总结"]
+                                : ["Ship the onboarding flow", "Review the pricing page", "Hire two engineers",
+                                   "Customer interviews", "Launch in Europe", "Year in review"], id: \.self) {
+                    Text("• " + $0).font(.system(size: 30, weight: .semibold))
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(48)
         }
     }
 }
