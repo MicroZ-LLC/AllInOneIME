@@ -41,7 +41,7 @@ struct ChineseTypingRows: View {
         .pickerStyle(.menu)
     }
 
-    /// Common → the shape codes after "`" (`ShapeCode`): Off, or one of the tables the app carries.
+    /// Common → the shape codes after "`" (`ShapeCode`): Off, or one of the tables (the app's; Cangjie's the Chinese pack's).
     private var shapeCodeRow: some View {
         Picker(selection: Binding(get: { model.config.typedShapeCode }, set: { model.setShapeCode($0) })) {
             Text(UIText.shapeCodeOff).tag(ShapeCode?.none)

@@ -5985,6 +5985,53 @@
         }
       }
     },
+    "%@ needs its newer version; until then pinyin types as before" : {
+      "comment" : "%@要用新版的语言包，更新以前照常打拼音",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ braucht seine neuere Version; bis dahin tippt Pinyin wie bisher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ necesita su versión más reciente; hasta entonces, el pinyin se escribe como antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a besoin de sa version plus récente ; d’ici là, le pinyin se tape comme avant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@には新しいバージョンが必要です。更新するまではピンインでこれまでどおり入力できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에는 새 버전이 필요함. 그때까지 병음은 전처럼 입력됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ precisa da versão mais recente; até lá, o pinyin digita como antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@要用新版的語言套件，更新以前照常打拼音"
+          }
+        }
+      }
+    },
     "%@ open · Tab complete path · ↑↓ choose · %@ copy path · Esc cancel" : {
       "comment" : "%@ 打开 · Tab 补全路径 · ↑↓ 选择 · %@ 复制路径 · Esc 取消",
       "localizations" : {
@@ -17042,6 +17089,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "倉頡"
+          }
+        }
+      }
+    },
+    "Cangjie shape codes" : {
+      "comment" : "仓颉辅助码",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cangjie-Formcodes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Códigos de forma Cangjie"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes de forme Cangjie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡の補助コード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창힐(仓颉) 자형 보조 코드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Códigos de forma Cangjie"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡輔助碼"
           }
         }
       }
@@ -55175,6 +55269,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未安裝%@語言套件"
+          }
+        }
+      }
+    },
+    "The %@ language pack needs an update" : {
+      "comment" : "%@语言包需要更新",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachpaket für %@ braucht ein Update"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paquete de idioma %@ necesita una actualización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pack de langue %@ doit être mis à jour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の言語パックの更新が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 언어 팩을 업데이트해야 함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pacote de idioma %@ precisa de uma atualização"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@語言套件需要更新"
           }
         }
       }

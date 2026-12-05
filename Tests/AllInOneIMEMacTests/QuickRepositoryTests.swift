@@ -3,8 +3,8 @@ import Foundation
 import Testing
 
 /// Quick (速成, `PinyinScheme.quick`) in what the Mac shell and the release are made of, as Wubi 86's are
-/// (WubiRepositoryTests): the settings search's words, the data the Makefile fetches and the app carries, its license on
-/// the disk image and in the notices (with what its Cangjie table's header says), the documentation.
+/// (WubiRepositoryTests): the settings search's words, the data the Makefile fetches and the Chinese pack carries (not
+/// the app: its Cangjie table's header says GPL), the notices (with what that header says), the documentation.
 struct QuickRepositoryTests {
     private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent()
@@ -24,7 +24,7 @@ struct QuickRepositoryTests {
         #expect(PinyinScheme.others.contains(.quick))
     }
 
-    @Test func theAppCarriesRimeQuicksDataAndItsLicenses() throws {
+    @Test func theChinesePackCarriesRimeQuicksDataAndItsLicenses() throws {
         let makefile = try read("Makefile")
         #expect(makefile.contains("QUICK_FILES := " + PinyinScheme.quickData.joined(separator: " ")))
         #expect(makefile.contains("RIME_QUICK_COMMIT := 207d1efcc0dc9574510b61be861544edcf993736"))
@@ -36,14 +36,16 @@ struct QuickRepositoryTests {
                      "0b7a801720bbf04cea06c55577c159e2e67b9bbb763bf00026a8520497772799"] {
             #expect(makefile.contains(hash), "every file checked: \(hash)")
         }
-        #expect(makefile.contains(#"ditto $(QUICK_DATA) "$(APP)/Contents/SharedSupport/rime-quick""#))
-        #expect(makefile.contains(#"EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES) $(QUICK_FILES)""#), "the pack leaves it out")
+        #expect(!makefile.contains("SharedSupport/rime-quick"), "the app carries none of it")
+        #expect(makefile.contains(#"EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh"#), "the pack has it")
+        #expect(makefile.contains("pack: $(RIME_BUILT) $(QUICK_BUILT)") && makefile.contains("AUX_CODE_PACK_TABLE := cangjie5_quick_code.txt"))
         #expect(makefile.contains("deps: ") && makefile.contains("$(QUICK_BUILT) $(AUX_CODE_BUILT)"), "make deps fetches it")
-        #expect(try read("Scripts/make-dmg.sh").contains(#"cp "$thirdparty/rime-quick/rime-quick/LICENSE" "$stage/LICENSE-Quick-data-LGPL-3.0.txt""#))
-        #expect(try read("Resources/DMG-ReadMe.txt").contains("LICENSE-Quick-data-LGPL-3.0.txt"))
+        // The disk image has no Quick data, so no license of its own for it.
+        #expect(try !read("Scripts/make-dmg.sh").contains("Quick"))
+        #expect(try !read("Resources/DMG-ReadMe.txt").contains("Quick"))
         let notices = try read("THIRD_PARTY_NOTICES.md")
         #expect(notices.contains("## rime-quick and rime-cangjie (Quick)") && notices.contains("quick5.custom.yaml"))
-        #expect(notices.contains("LICENSE-Quick-data-LGPL-3.0.txt") && notices.contains("cangjie5.base.dict.yaml"))
+        #expect(notices.contains("Chinese language pack (zh-pinyin, since its version 1.1.0)") && notices.contains("cangjie5.base.dict.yaml"))
         #expect(notices.contains(#"says "License: GPL""#), "the Cangjie table's header is noted")
     }
 

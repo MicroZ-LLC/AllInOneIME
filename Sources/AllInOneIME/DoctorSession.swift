@@ -141,14 +141,18 @@ enum DoctorSession {
         let packs = LanguagePackManager.shared
         for language in config.inputLanguages {
             guard let pack = LanguagePack.for(language) else { continue }
+            var state: Doctor.Facts.Pack
             switch packs.state(pack) {
             case .installed:
                 let folder = packs.store.folder(pack)
                 let whole = pack.requiredFiles.allSatisfy { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
-                facts.packs[language] = packs.isInstalled(pack) && (whole || RimeDirectories.override != nil) ? .installed : .damaged
-            case .downloading: facts.packs[language] = .downloading
-            case .notInstalled, .failed: facts.packs[language] = packs.isInstalled(pack) ? .installed : .missing
+                state = packs.isInstalled(pack) && (whole || RimeDirectories.override != nil) ? .installed : .damaged
+            case .downloading: state = .downloading
+            case .notInstalled, .failed: state = packs.isInstalled(pack) ? .installed : .missing
             }
+            // Installed, but from before a file the settings' choice needs was its own (Quick's, the Cangjie table).
+            if state == .installed, RimeDirectories.override == nil, packs.store.lacksFiles(pack, for: config) { state = .outdated }
+            facts.packs[language] = state
         }
         facts.skippedExtensions = LiveExtensions.current(config).skipped.prefix(10).map {
             $0.file.lastPathComponent + ": " + UIText.describe($0.problem, file: $0.file)

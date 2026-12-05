@@ -5,9 +5,10 @@ import Testing
 @testable import AllInOneIMERime
 
 /// Shape codes (`ShapeCode`) on the real librime and rime-ice, set up as the app sets them up: rime-lua-aux-code's filter
-/// with the app's other scripts (the pack's `lua/`, `LanguagePackStore.linkCode`), its tables linked into the pack
-/// (`LanguagePackStore.linkData`), the patch the settings write (`FuzzyPinyin.apply` with the shape codes) and a full
-/// check. Each table puts a character it knows first, in full pinyin and in Microsoft Shuangpin; a pick commits the
+/// with the app's other scripts (the pack's `lua/`, `LanguagePackStore.linkCode`), the app's tables linked into the pack's
+/// `aux_code` beside its own Cangjie table (`LanguagePackStore.linkData`, `ShapeCode.appTables`; pack 1.1.0), the patch
+/// the settings write (`FuzzyPinyin.apply` with the shape codes) and a full check; with pack 1.0.0 (no Cangjie table, the
+/// folder an earlier app linked whole), the app's three tables and no Cangjie filter. Each table puts a character it knows first, in full pinyin and in Microsoft Shuangpin; a pick commits the
 /// character alone; Backspace takes back the letters, then "`"; off is as before (rime-ice's own filter on "`"); Zhuyin
 /// isn't touched. In a process of its own each (`RimeWorker`).
 struct ShapeCodeRimeTests {
@@ -16,7 +17,7 @@ struct ShapeCodeRimeTests {
         RimeWorker.scenario == nil && (RimeWorker.dataAvailable && FileManager.default.fileExists(atPath: tables.path)
             && FileManager.default.fileExists(atPath: TraditionalChineseRimeTests.openCC.path) || RimeWorker.required)
     }
-    /// Where `make deps` puts the filter and the tables the app carries.
+    /// Where `make deps` puts the filter and the tables (the app takes three; Cangjie's is the pack's: `make pack`).
     static let auxCode = RimeFixture.thirdParty.appendingPathComponent("rime-aux-code")
     static let tables = auxCode.appendingPathComponent(ShapeCode.folder)
 
@@ -33,6 +34,12 @@ struct ShapeCodeRimeTests {
     func offIsAsBeforeAndZhuyinIsUntouched() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try RimeWorker.run("shape-code-off-zhuyin", root: root)
+    }
+
+    @Test(.enabled(if: runs, "needs rime-ice, OpenCC's data and the shape codes' tables (make deps)"))
+    func anEarlierPackHasTheAppsTablesAndNoCangjie() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try RimeWorker.run("shape-code-pack-1.0.0", root: root)
     }
 
     /// The patch for each schema: the filter in the place of rime-ice's on "`" (its own index in each), the table, the
@@ -57,14 +64,27 @@ struct ShapeCodeRimeTests {
     // MARK: Set up as the app
 
     /// The Chinese pack in `root` as the app has it: rime-ice's data, its `lua/` the app's scripts (rime-ice's, the filter
-    /// of the candidates removed, aux_code.lua), the tables linked in (`LanguagePackStore.linkData`).
-    static func pack(_ root: URL) throws -> URL {
+    /// of the candidates removed, aux_code.lua), the app's tables linked in (`LanguagePackStore.linkData`) beside the
+    /// pack's own Cangjie table in its own `aux_code` (1.1.0). `earlier`: pack 1.0.0, without it, its `aux_code` the link
+    /// to the whole folder 0.7.6 made.
+    static func pack(_ root: URL, earlier: Bool = false) throws -> URL {
+        let fm = FileManager.default
         let pack = try RemovedCandidatesFilterRimeTests.pack(root, code: "rime-lua",
                                                              script: String(contentsOf: RemovedCandidatesFilterRimeTests.script, encoding: .utf8))
-        try FileManager.default.copyItem(at: auxCode.appendingPathComponent("lua/aux_code.lua"),
-                                         to: root.appendingPathComponent("rime-lua/aux_code.lua"))
+        try fm.copyItem(at: auxCode.appendingPathComponent("lua/aux_code.lua"), to: root.appendingPathComponent("rime-lua/aux_code.lua"))
+        // The fixture links rime-ice's data in; the pack's own aux_code is a folder, as an archive unpacks it.
+        let folder = pack.appendingPathComponent(ShapeCode.folder)
+        try? fm.removeItem(at: folder)
+        if earlier {
+            try fm.createSymbolicLink(at: folder, withDestinationURL: tables)
+        } else {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try fm.copyItem(at: RimeFixture.sharedData.appendingPathComponent(ShapeCode.cangjie.tablePath),
+                            to: pack.appendingPathComponent(ShapeCode.cangjie.tablePath))
+        }
         let store = LanguagePackStore(directory: root.appendingPathComponent("LanguagePacks"))
-        try store.linkData(.chinesePinyin, from: auxCode, names: [ShapeCode.folder])
+        try store.linkData(.chinesePinyin, from: auxCode, names: ShapeCode.appTables)
+        #expect((try? fm.destinationOfSymbolicLink(atPath: folder.path)) == nil, "the pack's own folder, never a link")
         return pack
     }
 
@@ -183,6 +203,25 @@ struct ShapeCodeRimeTests {
             session = try #require(RimeService.shared.makeSession())
             #expect(session.selectSchema("bopomofo"))
             #expect(type("su3", in: session).contains("你"), "Zhuyin: ㄋㄧˇ")
+        },
+        "shape-code-pack-1.0.0": { root in
+            let pack = try pack(root, earlier: true), user = root.appendingPathComponent("Rime")
+            #expect(!FileManager.default.fileExists(atPath: pack.appendingPathComponent(ShapeCode.cangjie.tablePath).path))
+            let fm = FileManager.default
+            #expect(try fm.contentsOfDirectory(atPath: tables.path).allSatisfy {
+                (try? fm.destinationOfSymbolicLink(atPath: tables.appendingPathComponent($0).path)) == nil
+            }, "nothing linked into the folder the link went to")
+            // The app's tables work as with the new pack.
+            #expect(try apply(.moqi, scheme: .full, pack: pack, user: user, start: true) == .written)
+            var session = try #require(RimeService.shared.makeSession())
+            #expect(type("yu`da", in: session).first == "鱼")
+            // Cangjie: no filter without its table, "`" rime-ice's as with shape codes off; nothing failed to deploy.
+            #expect(try apply(.cangjie, scheme: .full, pack: pack, user: user, start: false) == .written)
+            let patch = try String(contentsOf: user.appendingPathComponent("rime_ice.custom.yaml"), encoding: .utf8)
+            #expect(!patch.contains("aux_code"), "\(patch)")
+            session = try #require(RimeService.shared.makeSession())
+            #expect(session.selectSchema("rime_ice"))
+            #expect(type("nihao", in: session).contains("你好"))
         },
     ]
 }

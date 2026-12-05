@@ -53,8 +53,12 @@ final class LanguagePackManager: ObservableObject {
     func isInstalled(_ pack: LanguagePack) -> Bool {
         // The self-test's own data (`--rime-data`) stands in for the Chinese pack.
         if pack == .chinesePinyin, RimeDirectories.override != nil { return true }
-        if case .installed = state(pack) { return true }
-        return false
+        switch state(pack) {
+        case .installed: return true
+        case .notInstalled: return false
+        // An update on its way, or one that failed (`Doctor.Facts.Pack.outdated`'s fix): the pack it replaces types on.
+        case .downloading, .failed: return store.installed(pack) != nil
+        }
     }
 
     /// Whether `language` can be typed now: English always, others once their pack is installed.
@@ -151,10 +155,11 @@ final class LanguagePackManager: ObservableObject {
     }
 }
 
-/// Starts librime on the Chinese pack: its Lua linked to the app's (Zhuyin's, Wubi's and Quick's data too), the fuzzy pinyin
-/// patch written (the characters too, with the app's OpenCC data for them; for the Shuangpin scheme, Zhuyin, Wubi or Quick
-/// typed with as well, listed to deploy), and a full check when the pack changed since the last deployment. Deploys again
-/// if it was running already (the pack was installed anew in the same folder).
+/// Starts librime on the Chinese pack: its Lua linked to the app's (Zhuyin's and Wubi's data too, and the shape codes'
+/// tables beside the pack's own; Quick's data is the pack's), the fuzzy pinyin patch written (the characters too, with the
+/// app's OpenCC data for them; for the Shuangpin scheme, Zhuyin, Wubi or Quick typed with as well, listed to deploy), and
+/// a full check when the pack changed since the last deployment. Deploys again if it was running already (the pack was
+/// installed anew in the same folder).
 enum RimeStartup {
     private static let deployedKey = "rimeDeployedPack"
 
@@ -170,7 +175,7 @@ enum RimeStartup {
         } catch {
             log.error("could not link the Rime scripts: \(String(describing: error), privacy: .public)")
         }
-        // Zhuyin's, Wubi's and Quick's data beside the pack's, before their patches are written (they read the schema).
+        // Zhuyin's and Wubi's data beside the pack's, before their patches are written (they read the schema).
         do {
             try store.linkData(.chinesePinyin, from: RimeDirectories.zhuyin, names: PinyinScheme.zhuyinData)
         } catch {
@@ -181,14 +186,16 @@ enum RimeStartup {
         } catch {
             log.error("could not link Wubi's data: \(String(describing: error), privacy: .public)")
         }
+        // Quick's data is the pack's own (since its 1.1.0): links an earlier build made to the app's copy go, its files stay.
         do {
-            try store.linkData(.chinesePinyin, from: RimeDirectories.quick, names: PinyinScheme.quickData)
+            try store.linkData(.chinesePinyin, from: nil, names: PinyinScheme.quickData)
         } catch {
-            log.error("could not link Quick's data: \(String(describing: error), privacy: .public)")
+            log.error("could not unlink Quick's data: \(String(describing: error), privacy: .public)")
         }
-        // The shape codes' tables too (`ShapeCode`), before the patch is written (it has their filter only when they're there).
+        // The shape codes' tables too (`ShapeCode.appTables`), each beside the pack's own (its Cangjie table), before the
+        // patch is written (it has their filter only when they're there).
         do {
-            try store.linkData(.chinesePinyin, from: RimeDirectories.auxCode, names: [ShapeCode.folder])
+            try store.linkData(.chinesePinyin, from: RimeDirectories.auxCode, names: ShapeCode.appTables)
         } catch {
             log.error("could not link the shape codes' tables: \(String(describing: error), privacy: .public)")
         }

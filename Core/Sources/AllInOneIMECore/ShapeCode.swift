@@ -4,8 +4,9 @@ import Foundation
 /// "`" and the first letters of a character's shape code in one of these tables leave only the candidates with it: a
 /// character whose code starts with them, a word with such a character (those whose first character it is first). The
 /// filter is HowcanoeWang/rime-lua-aux-code's `aux_code.lua` (MIT, unmodified, the app's other Lua beside it), its
-/// tables the app carries (`Contents/SharedSupport/rime-aux-code/aux_code`, linked into the Chinese pack as `aux_code`:
-/// `LanguagePackStore.linkData`); nothing is downloaded. On, it takes the place of rime-ice's own filter on "`" (search.lua's
+/// tables the app carries (`Contents/SharedSupport/rime-aux-code/aux_code`, linked into the Chinese pack's `aux_code` file
+/// by file: `LanguagePackStore.linkData`, `appTables`) but Cangjie's, which is the pack's own (`isPackTable`). On, it
+/// takes the place of rime-ice's own filter on "`" (search.lua's
 /// radical pinyin) in the patch of each pinyin schema (`patch`): one meaning per key. Full pinyin and every Shuangpin
 /// scheme; never Zhuyin or Wubi (their keys aren't pinyin, and their patches have none of this).
 public enum ShapeCode: String, CaseIterable, Sendable {
@@ -15,7 +16,8 @@ public enum ShapeCode: String, CaseIterable, Sendable {
     case flypy
     /// 五笔 86 (rime/rime-wubi's table, LGPL-3.0).
     case wubi86
-    /// 仓颉五代's first and last codes (rime/rime-cangjie's table, LGPL-3.0).
+    /// 仓颉五代's first and last codes (rime/rime-cangjie's table, LGPL-3.0; made from its cangjie5.dict.yaml, whose header
+    /// says "License: GPL": the Chinese pack's since its 1.1.0, not the app's).
     case cangjie
     // Not 自然码's: its only table (copperay/ZRM_Aux-code) has no license and says "禁止商用" (no commercial use), so the
     // app doesn't carry it; a config naming it ("ziranma") is off, as one a later version adds.
@@ -29,6 +31,19 @@ public enum ShapeCode: String, CaseIterable, Sendable {
         case .cangjie: "cangjie5_quick_code"
         }
     }
+
+    /// Its table in the shared data, where the filter reads it: "aux_code/moqi_aux_code.txt".
+    public var tablePath: String { "\(Self.folder)/\(table).txt" }
+
+    /// Whether its table is the Chinese pack's own (Cangjie's, since the pack's 1.1.0: what it is made from has a GPL
+    /// header, and the app carries no such file) rather than one the app carries and links in. An earlier pack hasn't
+    /// it: until the newer one is there the shape code leaves typing as it was (`patch`), and the Doctor says the pack
+    /// needs an update (`LanguagePack.filesNeeded`).
+    public var isPackTable: Bool { self == .cangjie }
+
+    /// The tables the app carries, as linked into the pack (`LanguagePackStore.linkData`): beside the pack's own, never
+    /// in their place.
+    public static var appTables: [String] { allCases.filter { !$0.isPackTable }.map(\.tablePath) }
 
     /// The one `Config.shapeCode` names; nil (off) for none, "off", and one this version doesn't carry.
     public init?(setting: String?) {
@@ -66,7 +81,7 @@ public enum ShapeCode: String, CaseIterable, Sendable {
     }
 
     func patch(schema: String, sharedData: URL, characters: ChineseCharacters) -> String? {
-        guard ["lua/\(Self.luaFilter).lua", "\(Self.folder)/\(table).txt"].allSatisfy({
+        guard ["lua/\(Self.luaFilter).lua", tablePath].allSatisfy({
             FileManager.default.fileExists(atPath: sharedData.appendingPathComponent($0).path)
         }) else { return nil }
         let heading = "  # Shape codes (\(name(in: "en"))): Settings → Input → Chinese → Typing. In the place of rime-ice's filter on \"`\"."

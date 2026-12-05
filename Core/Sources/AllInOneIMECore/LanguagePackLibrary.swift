@@ -119,11 +119,15 @@ public struct LanguagePackLibrary: Sendable {
     // MARK: Installing
 
     /// Fetches the index and installs the newest usable version of `pack`. `progress` gets the share
-    /// downloaded (0…1), from any thread.
+    /// downloaded (0…1), from any thread. An installed pack is replaced only by a newer version (an update: one that has
+    /// files the settings need, `Doctor.Facts.Pack.outdated`); with none, nothing is downloaded and it stays.
     @discardableResult
     public func install(_ pack: LanguagePack, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
         let index = try await fetchIndex()
         guard let entry = newest(pack, in: index) else { throw LanguagePackError.notOffered(pack.id) }
+        if let installed = store.installed(pack), SemVer.compare(entry.version, installed.version) <= 0 {
+            throw LanguagePackError.noNewerVersion(pack.id)
+        }
         return try await install(entry, pack: pack, progress: progress)
     }
 
