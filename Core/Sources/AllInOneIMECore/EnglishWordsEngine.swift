@@ -16,9 +16,10 @@ import Foundation
 /// laid out anew without it (`deleteCandidate`).
 ///
 /// While the page shown isn't librime's (words on it, candidates left out), ↑↓ (← → in a row), Space, the digits and a
-/// click pick by the place shown, numbered as shown; a punctuation key puts the word highlighted in before its mark; a
-/// key librime commits its highlighted candidate on (Space, a punctuation mark, rime-ice's [ ]) finds librime's highlight
-/// moved onto the candidate shown highlighted first, never one left out; anything else goes to librime as it would.
+/// click pick by the place shown, numbered as shown; a punctuation key, [ and ] put the word highlighted in before their
+/// mark (a word has no character to pick); a key librime commits its highlighted candidate on (Space, a punctuation mark,
+/// rime-ice's [ ]) finds librime's highlight moved onto the candidate shown highlighted first, never one left out; a key
+/// the scheme types with (Shuangpin's ";") and anything else go to librime as they would.
 /// Letters librime commits exactly as they were typed (⏎, a tap of Shift) are told (`rawCommitted`): what the session
 /// learns words from. In Zhuyin (`PinyinScheme.zhuyin`) Latin letters are Zhuyin keys: no words among its candidates,
 /// nothing typed learned as one, and its digits, punctuation and Space always librime's. In Wubi (`PinyinScheme.wubi`)
@@ -297,6 +298,8 @@ public final class EnglishWordsEngine: PinyinEngine {
         guard mask & ~RimeKey.shiftMask == 0 else { return nil }  // releases and shortcuts are librime's
         // Zhuyin's digits, punctuation and Space are its keys (a tone, ㄅ, ㄝ…), whatever the page: only ↑↓ move here.
         if scheme == .zhuyin, mask != 0 || keycode != RimeKey.up && keycode != RimeKey.down { return nil }
+        // A key the scheme types with (Shuangpin's ";", a final) goes on composing, whatever is highlighted.
+        if scheme.typesWith(keycode, mask: mask) { return nil }
         let (snap, entries) = current()
         guard !Self.isLibrimes(entries, of: snap) else { return nil }
         guard let at = highlighted(snap, entries) else { return nothingShown(keycode, mask: mask) }
@@ -320,12 +323,10 @@ public final class EnglishWordsEngine: PinyinEngine {
             // No row with that number: librime's own digit past its page (it would pick nothing there), else nothing (it
             // would pick a candidate not shown).
             return place >= snap.candidates.count ? toLibrime(highlighting: entries[at]) : true
-        case 0x5B, 0x5D:
-            // [ and ] pick a candidate's first or last character (rime-ice): a word has none to pick.
-            guard word == nil else { return true }
-            return toLibrime(highlighting: entries[at])
         default:
-            guard Self.isPunctuation(keycode) else { return nil }
+            // A punctuation mark, [ or ]: the word highlighted goes in before it (librime's mark with nothing composed),
+            // else librime's candidate shown highlighted is librime's to put in ([ and ] its first or last character).
+            guard Self.isPunctuation(keycode) || Self.isBracket(keycode) else { return nil }
             guard let word else { return toLibrime(highlighting: entries[at]) }
             return pick(word, then: keycode, mask: mask)
         }
@@ -347,7 +348,7 @@ public final class EnglishWordsEngine: PinyinEngine {
             _ = base.processKey(RimeKey.returnKey, mask: 0)
             return base.processKey(keycode, mask: mask)
         }
-        return mask == 0 && ((0x30...0x39).contains(keycode) || keycode == 0x5B || keycode == 0x5D) ? true : nil
+        return mask == 0 && ((0x30...0x39).contains(keycode) || Self.isBracket(keycode)) ? true : nil
     }
 
     /// Marks that go in after the word highlighted: not those librime uses while composing (' between syllables, - =
@@ -358,6 +359,10 @@ public final class EnglishWordsEngine: PinyinEngine {
         let character = Character(scalar)
         return !character.isLetter && !character.isNumber && !"'-=[]`".contains(character)
     }
+
+    /// [ or ]: rime-ice's keys for its candidate's first or last character (`select_first_character`,
+    /// `select_last_character`); a word, which has none to pick, goes in before the mark.
+    static func isBracket(_ keycode: Int32) -> Bool { keycode == 0x5B || keycode == 0x5D }
 
     /// The highlight moved to `place`: a word, or librime's candidate (its highlight moved there); past the page's
     /// ends, librime's key (its page turns, from its own last or first candidate, whether shown or not).
@@ -452,14 +457,15 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
     }
 
-    /// `word` put in: what was typed for it goes, then `keycode` (a punctuation mark) to librime with nothing composed.
+    /// `word` put in: what was typed for it goes, then `keycode` (a punctuation mark) to librime with nothing composed;
+    /// one librime doesn't take then (English punctuation's) goes on to the field after the word, as after its own.
     private func pick(_ word: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
         base.clearComposition()
         picked = (picked ?? "") + word
         cursor = nil
         rawBefore = nil
-        if let keycode { _ = base.processKey(keycode, mask: mask) }
-        return true
+        guard let keycode else { return true }
+        return base.processKey(keycode, mask: mask)
     }
 
     public func takeCommit() -> String? {

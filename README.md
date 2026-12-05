@@ -581,7 +581,10 @@ and the English words among pinyin's candidates), when the letters you typed are
 Keyboard > Text Replacements (in any case), its full text is a candidate: the second when your letters have candidates
 of their own (the first stays chosen), else the first. Pick it as any candidate: its number (⇧ and its number in
 Zhuyin), a click, ↑↓ then ⏎ or Tab, ↓ then a punctuation mark (the text goes in, then the mark), or Space while it's the chosen one (not in Zhuyin, where Space is a tone). Its line
-breaks are kept, and nothing is learned from it. Nothing is ever replaced by itself: a space or a punctuation mark after
+breaks are kept, and nothing is learned from it. In full pinyin and Shuangpin, `[` and `]` put in the first or last
+character of the highlighted candidate when it is Chinese, this text included (as rime-ice does with its own);
+otherwise (an English word, text in Latin letters) the candidate goes in, then the bracket.
+Nothing is ever replaced by itself: a space or a punctuation mark after
 the shortcut does what it always does. Only shortcuts of letters are offered (none with digits, spaces or marks), and
 only where the input method gets the letters as you type them (not where the app takes the keys itself, such as secure
 input). It works in terminals too. The list is read as you start typing, so a change in System Settings shows from the next
