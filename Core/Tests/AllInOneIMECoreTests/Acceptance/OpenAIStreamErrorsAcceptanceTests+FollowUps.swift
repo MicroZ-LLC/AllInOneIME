@@ -223,7 +223,7 @@ extension OpenAIStreamErrorsAcceptanceTests {
         let host = "oai252-cut-off.test"
         let stream = Self.emptyAssistant + "\n\n" + Self.finish("length") + "\n\ndata: [DONE]\n\n"
         StubURLProtocol.register(host: host, [Self.sse(stream), Self.json(Self.completion(Self.answer)), Self.sse(stream)])
-        let client = client(), config = openAI(host)
+        StubURLProtocol.register(host: host, [Self.sse(stream), Self.sse(stream), Self.json(Self.completion(Self.answer))])
 
         let first = await send(client, config)
         #expect(first.error == nil, "\(Self.shown(first.error))")

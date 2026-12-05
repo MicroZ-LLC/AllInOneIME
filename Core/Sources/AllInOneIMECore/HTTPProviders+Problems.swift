@@ -74,24 +74,27 @@ extension HTTPProviders {
 
 /// What an OpenAI-compatible stream says besides its events (#248): a JSON object sent outside the `data:` lines (a
 /// problem object, `{"title", "detail", "status"}`, after the stream started on a line of its own, or as the whole body
-/// over several lines), and whether it answered in Chat Completions chunks with no text in any and wasn't cut off
-/// (`unanswered`: a reasoning model that spent its tokens thinking would be cut off without streaming too). The other
-/// providers' streams are read as before.
+/// over several lines; in a body sent as `application/json`, also a whole Chat Completions answer), and whether it
+/// answered in Chat Completions chunks with no text in any and wasn't cut off (`unanswered`: a reasoning model that spent
+/// its tokens thinking would be cut off without streaming too). The other providers' streams are read as before.
 struct StreamCheck {
     let provider: Provider
     /// The key, masked in what an object says (`HTTPProviders.secret`).
     let secret: String?
+    /// Whether the body was sent as `application/json`: an object in it may be the whole answer, not streamed.
+    let json: Bool
     private var lines: [String] = []
     private var size = 0
     private var chunks = false
     private var answered = false
     private var cutOff = false
-    /// The most of one object read: a problem is a few hundred bytes.
-    private static let limit = 64 * 1024
+    /// The most of one object read: a problem is a few hundred bytes, a whole answer a few kilobytes.
+    private var limit: Int { json ? WholeAnswer.limit : 64 * 1024 }
 
-    init(provider: Provider, secret: String?) {
+    init(provider: Provider, secret: String?, json: Bool) {
         self.provider = provider
         self.secret = secret
+        self.json = json
     }
 
     /// Whether Chat Completions chunks came, none had text, and none said it was cut off.
@@ -106,21 +109,25 @@ struct StreamCheck {
         cutOff = cutOff || events.contains(.messageStop(reason: "max_tokens"))
     }
 
-    /// A line that isn't `data:` read; the error the object it ends says, if it is one.
-    mutating func read(line: String) -> ProviderError? {
-        guard provider == .openai else { return nil }
+    /// A line that isn't `data:` read: the events of the whole answer (`json`) the object it ends is, else none. Throws the
+    /// error the object says, if it is one.
+    mutating func read(line: String) throws -> [BedrockStreamEvent] {
+        guard provider == .openai else { return [] }
         let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard !lines.isEmpty || trimmed.hasPrefix("{") else { return nil }
+        guard !lines.isEmpty || trimmed.hasPrefix("{") else { return [] }
         lines.append(line)
         size += line.utf8.count
-        guard size <= Self.limit else {
+        guard size <= limit else {
             (lines, size) = ([], 0)
-            return nil
+            return []
         }
-        guard trimmed.hasSuffix("}") else { return nil }
-        let text = HTTPProviders.hiding(secret, in: lines.joined(separator: "\n"))
-        guard let object = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return nil }
+        guard trimmed.hasSuffix("}") else { return [] }
+        let body = lines.joined(separator: "\n"), text = HTTPProviders.hiding(secret, in: body)
+        guard let object = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return [] }
         (lines, size) = ([], 0)
-        return HTTPProviders.problem(in: object, provider: provider)
+        if let problem = HTTPProviders.problem(in: object, provider: provider) { throw problem }
+        // An answer's text is read as it is, the key not masked.
+        guard json, object["choices"] != nil else { return [] }
+        return try WholeAnswer.events(fromBody: Array(body.utf8), provider: provider)
     }
 }

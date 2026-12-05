@@ -1118,7 +1118,7 @@ profile 的 `region`；设置里填的「区域」又优先于这两者。
 - 选 Claude Opus 5.5、Sonnet 5.5 时会带上 Claude API 的拒答兜底（`fallbacks: "default"`）：安全分类器拒绝时，服务端自动换一个模型重试。
 - 配置文件里对应 `provider`（`"bedrock"`、`"anthropic"`、`"gemini"`、`"openai"`），以及 `anthropic`、`gemini`、`openai` 各自的 `model`、`baseURL`、`effort`、`temperature`（不填就用默认值）。
 - 模型不接受 temperature 时（推理模型，或不能和 top_p 一起设的模型），会去掉它再发一次，之后就不再发给这个模型；Amazon Bedrock 也一样。哪些模型记在 `~/Library/Caches/AllInOneIME/unsupported-temperature.json` 里（只有服务和模型的名字）；设置 →「AI」里会写有几个（「不发 temperature 的模型」），点「忘掉」就会重新发。别的模型照样用你设的值；Gemini 和 AllInOneIME Cloud 不变。
-- 兼容 OpenAI 的服务对流式请求什么都没回答，或者流式开始后、还没输出任何回答文字就返回错误（不是 401、429 这类 HTTP 错误）时，会不用流式再发一次；这次有回答的话，这个服务和模型之后都不用流式，直到 App 重新启动（只记在内存里，不写到磁盘上），「测试连接」也会注明「没有用流式」。已经开始输出的回答不会重发。这种错误会显示状态码和详情，前面是正在用的服务的名字。
+- 兼容 OpenAI 的服务对流式请求什么都没回答，或者流式开始后、还没输出任何回答文字就返回错误（不是 401、429 这类 HTTP 错误）时，会不用流式再发一次。流里什么都没有，或者错误不是流里的 `data:` 事件（不能流式的服务），而不用流式的这次有回答的话，这个服务和模型之后都不用流式，直到 App 重新启动（只记在内存里，不写到磁盘上），「测试连接」也会注明「没有用流式」；流里的错误事件（`data: {"error": …}`）多半是一时的，下一次请求仍然用流式。已经开始输出的回答不会重发。这种错误会显示状态码和详情，前面是正在用的服务的名字。对流式请求直接回一整段 JSON 回答（`Content-Type: application/json`）的，读作回答。
 
 ### 本机的 Apple Intelligence（macOS 26）
 
