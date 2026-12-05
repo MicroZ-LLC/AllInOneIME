@@ -12,8 +12,8 @@ import Foundation
 /// browser tab's, Notion's) the static texts before the field, level by level, but no bar's or tabs' (a header), within
 /// the field's pane: never past a pane (a dialog, a landmark, a tab panel: Slack's conversation is a dialog beside its
 /// sidebar), another pane beside it (a navigation, a complementary one, a dialog) or a resizer, and only the message
-/// list once the walk comes to one; a list it comes to after other text was read is beside that text, and ends the
-/// pane; a composer in a list's item (a thread's) has the items before it for its messages (0.7.7, revision 7: never
+/// list once the walk comes to one; a list it comes to after more text than a bar's was read is beside that text, and
+/// ends the pane; a composer in a list's item (a thread's) has the items before it for its messages (0.7.7, revision 7: never
 /// the sidebar's other conversations, the tab rail or a header). Elsewhere, where apps show messages as other elements (Catalyst's
 /// groups of static texts and buttons whose text is in their description, AppKit's table cells), the elements before
 /// the field that carry text, level by level toward the window, stopping at the first level that gave any: the list of
@@ -63,9 +63,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
     /// Whether the walk reads no further: it is full, it read the conversation's list, or the field's pane ended.
     private var done: Bool { full || listRead || paneEnded }
-    /// Whether more was read than a line between a composer and its list ("Ann is typing…"): a list then is beside what
-    /// was read (a list of channels, of conversations), never its messages.
-    private var readBeforeList: Bool { pieces.count > 1 || pieces.contains { $0.text.count > conversationTypingCharacters } }
+    /// Whether more was read than a bar between a composer and its list ("Ann is typing…", "Replying to Ann", an
+    /// attachment's name and size), by its characters all told, whatever its pieces: a list then is beside what was read
+    /// (a list of channels, of conversations), never its messages (0.7.7, revision 8).
+    private var readBeforeList: Bool { count > conversationTypingCharacters }
 
     /// The text of what comes before `field`, nearest first, as far as `characters`, joined oldest first, one
     /// piece a line (a message a line where they are a list's rows: `rows`): from each element above it on the way up,
@@ -352,7 +353,8 @@ private let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXL
 private let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
 /// What holds a list's items, each of them a row: a message, where they are a conversation's.
 private let conversationListRoles: Set<String> = [kAXListRole, kAXTableRole, kAXOutlineRole, kAXGridRole]
-/// The most characters of what may be read between a composer and its list (one line: "Ann is typing…").
+/// The most characters, all told, of what may be read between a composer and its list (a line, a bar: "Ann is typing…",
+/// "Replying to Ann").
 let conversationTypingCharacters = 60
 /// How many of a list's last items are asked for their DOM id at the most, to tell whether its items tell a message's.
 let conversationIDScan = 10
