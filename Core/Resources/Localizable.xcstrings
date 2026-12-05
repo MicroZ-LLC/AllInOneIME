@@ -7836,7 +7836,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ : conversation, %2$@ lignes"
+            "value" : "%1$@ : conversation, %2$@ lignes"
           }
         },
         "ja" : {
@@ -7930,7 +7930,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : conversation, 1 ligne"
+            "value" : "%@ : conversation, 1 ligne"
           }
         },
         "ja" : {
