@@ -276,13 +276,27 @@ struct FrontContextTests {
         #expect(input == Prompt.withFrontContext("how do I answer this", slack, limit: FrontContext.limit(c.provider)))
     }
 
-    @Test func theActionKeyWaitsForTheReadThenSendsIt() throws {
+    /// The action key while "Reading…" shows sends nothing, then nor once the window is read (revision 6): the chip names
+    /// what was read, the notice says the next key sends, and it does.
+    @Test func theActionKeyWhileReadingShowsTheChipThenTheNextKeySends() throws {
         let c = composer()
         let id = try #require(asks(draft(c, "question", "how do I answer this?")).first)
         let waiting = c.handleKeyDown(enterKey).effects
-        #expect(started(waiting) == nil && asks(waiting).isEmpty && !c.isLevelTwo)
-        let (_, input) = try #require(started(c.frontContextRead(slack, id: id)))
+        #expect(started(waiting) == nil && asks(waiting).isEmpty && !c.isLevelTwo && c.startsWhenFrontRead)
+        let read = c.frontContextRead(slack, id: id)
+        #expect(started(read) == nil && !c.isLevelTwo && header(c) == ["Slack: conversation, 2 messages"])
+        #expect(read.contains(.notice(FrontContext.sendAgain(InterfaceWords(language: c.messages.language)))))
+        let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
         #expect(input == Prompt.withFrontContext("how do I answer this?", slack, limit: FrontContext.limit(c.provider)))
+    }
+
+    /// ... and with nothing read, the request goes then, without it.
+    @Test func theActionKeyWhileReadingSendsWithoutWhenNothingIsRead() throws {
+        let c = composer()
+        let id = try #require(asks(draft(c, "question", "how do I answer this?")).first)
+        _ = c.handleKeyDown(enterKey)
+        let (_, input) = try #require(started(c.frontContextRead(nil, id: id)))
+        #expect(input == "how do I answer this?" && c.attachment == nil)
     }
 
     /// A read that took too long sends nothing then; it isn't asked for again in the draft, and the next action key sends

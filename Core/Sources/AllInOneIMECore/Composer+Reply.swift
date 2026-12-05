@@ -408,11 +408,15 @@ struct ReplyState {
     var frontPause: (id: Int, text: String)?
     var frontPaused: String?
     /// Whether the window's chip was on the draft as the panel last showed it: the action key sends it only then
-    /// (`Composer.waitForFront`). Whether the action key asked for it, nothing sent (`Composer.holdForFront`), and whether
-    /// the next key sending it was said in this draft.
+    /// (`Composer.waitForFront`). Whether the action key asked for it, or came while it was read, nothing sent
+    /// (`Composer.holdForFront`), whether that key does one @'s row as ⏎ does (`frontHeldRuns`; Tab only picks a command)
+    /// should nothing be read, and whether the next key sending it was said in this draft.
     var frontShown = false
     var frontHeld = false
+    var frontHeldRuns = true
     var frontHeldSaid = false
+    /// The read timed out in this draft: one @ puts Ask AI first (`Composer.attachmentPutsAskFirst`).
+    var frontTimedOut = false
 
     /// The draft is done: what it had attached goes (the hooks stay).
     mutating func draftEnded() {
@@ -420,7 +424,7 @@ struct ReplyState {
         frontID = nil
         frontDone = false
         frontAside = nil
-        (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid) = (nil, nil, false, false, false)
+        (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, frontTimedOut) = (nil, nil, false, false, false, false)
         recognitionID = nil
         startWhenRead = false
         context = nil

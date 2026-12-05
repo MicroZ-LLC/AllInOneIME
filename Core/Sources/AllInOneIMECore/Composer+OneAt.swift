@@ -170,10 +170,10 @@ extension Composer {
             // No row at all (a text in an app with No AI, nothing offered for the key alone): the text goes in as typed,
             // never a dead end.
             if oneAtRows.isEmpty, selection == nil { return .consumed(finishOneAsTyped()) }
-            return .consumed(holdOneAtForFront() ?? doHighlightedOneAt(run: true))
+            return .consumed(holdOneAtForFront(run: true) ?? doHighlightedOneAt(run: true))
         case .tab where plain:
             guard !oneAtRows.isEmpty else { return lone ? commitPalette(then: event) : .consumed() }
-            return .consumed(doHighlightedOneAt(run: false))
+            return .consumed(holdOneAtForFront(run: false) ?? doHighlightedOneAt(run: false))
         case .arrow(.up), .arrow(.down):
             guard plain else { return nil }
             moveOneAtHighlight(by: event.key == .arrow(.up) ? -1 : 1)
@@ -240,7 +240,7 @@ extension Composer {
     func oneAtActionKey() -> [Effect]? {
         guard oneAt != nil else { return nil }
         if oneAtRows.isEmpty, selection == nil { return finishOneAsTyped() }
-        return holdOneAtForFront() ?? doHighlightedOneAt(run: true)
+        return holdOneAtForFront(run: true) ?? doHighlightedOneAt(run: true)
     }
 
     /// The command dictation started with the list up picks (`startVoice`), its words then the command's text: the
