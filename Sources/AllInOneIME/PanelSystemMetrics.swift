@@ -6,8 +6,8 @@ import IOKit.ps
 // The menu bar panel's readings of the Mac itself, for its right column (`SystemColumn`): the CPU and the memory every
 // few seconds, the battery every 30 s and when a power source changes (read off the main thread), and the clock on the
 // minute, only while the panel is down (`FloatingPanel` starts and stops them). Nothing here needs a permission, an
-// entitlement or a setting; nothing is written anywhere and nothing leaves the Mac: the last minute's samples are kept
-// in memory, for the sparklines.
+// entitlement or a setting; nothing is written anywhere and nothing leaves the Mac: only the values now are kept, in
+// memory.
 
 /// A started timer: what stops it (`Timer` is one; tests pass their own).
 protocol PanelTimer: AnyObject {
@@ -148,11 +148,11 @@ private final class PowerSourceWatch: PanelTimer {
 }
 
 /// The CPU, the memory and the battery as the panel shows them, between `start` and `stop` (the panel down and seen): the
-/// CPU and the memory sampled every `interval` seconds, the values now, 0…1, and the last `capacity` of each (a minute at
-/// 2 s) for the sparklines; the battery read at the start, every `batteryInterval` seconds and when a power source
-/// changes, off the main thread (IOKit asks powerd), what it read shown on the main thread. Only memory: nothing is
-/// written. `stop` keeps what was read, so the panel opens with it; stopped for longer than the sparklines span, it's no
-/// longer the last minute's, and they start anew.
+/// CPU and the memory sampled every `interval` seconds, the values now, 0…1 (no history: only the newest sample's); the
+/// battery read at the start, every `batteryInterval` seconds and when a power source changes, off the main thread
+/// (IOKit asks powerd), what it read shown on the main thread. Only memory: nothing is written. `stop` keeps what was
+/// read, so the panel opens with it; stopped for longer than `staleAfter`, the CPU it shows is no longer now's, and it
+/// waits for its next sample.
 @MainActor
 final class SystemMetrics: ObservableObject {
     /// The share of the CPU busy since the sample before; nil until two samples were taken.
@@ -162,12 +162,10 @@ final class SystemMetrics: ObservableObject {
     /// Nil without an internal battery: the panel shows no battery ring then. A read that fails changes nothing: the last
     /// good one stays (the ring doesn't flash).
     @Published private(set) var battery: BatteryReading?
-    /// The last `capacity` values, oldest first.
-    @Published private(set) var cpuHistory: [Double] = []
-    @Published private(set) var memoryHistory: [Double] = []
 
     let interval: TimeInterval
-    let capacity: Int
+    /// Stopped longer than this (the panel closed a while), the CPU shown last isn't now's: a minute, whatever `interval`.
+    static let staleAfter: TimeInterval = 60
     /// How often the battery is read: it changes slowly, and a power source change is told at once anyway.
     static let batteryInterval: TimeInterval = 30
     private let sampler: any SystemSampling
@@ -189,11 +187,10 @@ final class SystemMetrics: ObservableObject {
     /// Whether its timer is on (between `start` and `stop`).
     var isRunning: Bool { timer != nil }
 
-    init(sampler: any SystemSampling = MachSystemSampler(), interval: TimeInterval = 2, capacity: Int = 30,
+    init(sampler: any SystemSampling = MachSystemSampler(), interval: TimeInterval = 2,
          schedule: @escaping PanelSchedule = PanelTimers.mainRunLoop, now: @escaping @MainActor () -> Date = Date.init) {
         self.sampler = sampler
         self.interval = interval
-        self.capacity = max(1, capacity)
         self.schedule = schedule
         self.now = now
     }
@@ -204,10 +201,8 @@ final class SystemMetrics: ObservableObject {
     func start() {
         guard timer == nil else { return }
         lastTicks = nil  // the CPU while the panel was up last time isn't now's
-        // Stopped for longer than the sparklines span (the panel closed a while): what they hold isn't the last minute's.
-        if let sampled, now().timeIntervalSince(sampled) > Double(capacity) * interval {
-            (cpu, cpuHistory, memoryHistory) = (nil, [], [])
-        }
+        // Stopped a while: no CPU until the next sample gives now's (the memory's first sample is now's anyway).
+        if let sampled, now().timeIntervalSince(sampled) > Self.staleAfter { cpu = nil }
         sample()
         ticks = 0
         timer = schedule(interval, interval) { [weak self] in self?.tick() }
@@ -218,7 +213,7 @@ final class SystemMetrics: ObservableObject {
         }
     }
 
-    /// No timer any more, no power source watched; the values and the history stay.
+    /// No timer any more, no power source watched; the values stay.
     func stop() {
         timer?.invalidate()
         powerWatch?.invalidate()
@@ -252,27 +247,18 @@ final class SystemMetrics: ObservableObject {
         if let ticks = sampler.cpuTicks() {
             // A counter that went back (it wrapped) gives no value this time.
             if let last = lastTicks, ticks.total > last.total, ticks.busy >= last.busy {
-                let value = Self.clamp(Double(ticks.busy - last.busy) / Double(ticks.total - last.total))
-                cpu = value
-                Self.append(value, to: &cpuHistory, capacity: capacity)
+                cpu = Self.clamp(Double(ticks.busy - last.busy) / Double(ticks.total - last.total))
             }
             lastTicks = ticks
         }
         if let read = sampler.memory(), read.total > 0 {
-            let value = Self.clamp(Double(read.used) / Double(read.total))
-            memory = value
-            Self.append(value, to: &memoryHistory, capacity: capacity)
+            memory = Self.clamp(Double(read.used) / Double(read.total))
         }
     }
 
     /// Into 0…1 (nothing that isn't a number: 0).
     nonisolated static func clamp(_ value: Double) -> Double {
         value.isNaN ? 0 : min(1, max(0, value))
-    }
-
-    private static func append(_ value: Double, to history: inout [Double], capacity: Int) {
-        history.append(value)
-        if history.count > capacity { history.removeFirst(history.count - capacity) }
     }
 }
 

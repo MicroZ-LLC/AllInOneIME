@@ -93,9 +93,9 @@ struct AutocompleteWidget: View {
 
 // MARK: - The Mac's own
 
-/// The right column: the date and a big clock over this week's days, the CPU, memory and battery rings, the CPU and
-/// memory sparklines, as `SystemMetrics` and `PanelClock` read them while the panel is down. It observes them itself,
-/// so only it is drawn again on each sample.
+/// The right column: the date and a big clock over this week's days, then the CPU, memory and battery rings, as
+/// `SystemMetrics` and `PanelClock` read them while the panel is down. It observes them itself, so only it is drawn
+/// again on each sample.
 struct SystemColumn: View {
     static let width: CGFloat = 210
     @ObservedObject var metrics: SystemMetrics
@@ -106,15 +106,11 @@ struct SystemColumn: View {
 
     var body: some View {
         VStack(spacing: FloatingPanelView.gap) {
-            // The sparklines as tall as they're meant to be first, then what the cards beside leave goes to the clock's
-            // card (the clock in its middle), up to a point; past that the column ends before the cards do.
-            ClockWidget(date: clock.date).frame(maxHeight: ClockWidget.maxHeight).layoutPriority(1)
+            // The rings card as tall as it's meant to be, whatever the column's height; all the rest goes to the clock's
+            // card (the clock in its middle), so the column ends where the cards beside it do.
+            ClockWidget(date: clock.date)
             RingsWidget(cpu: metrics.cpu, memory: metrics.memory, battery: metrics.battery)
-            HStack(spacing: FloatingPanelView.gap) {
-                SparkWidget(name: Self.cpuName, value: metrics.cpu, values: metrics.cpuHistory, color: .blue)
-                SparkWidget(name: Self.memoryName, value: metrics.memory, values: metrics.memoryHistory, color: .purple)
-            }
-            .layoutPriority(2)
+                .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }
@@ -129,7 +125,6 @@ struct SystemColumn: View {
 /// in the card's middle: a taller card leaves even room above and below, never a block of blank between the clock and
 /// the days.
 struct ClockWidget: View {
-    static let maxHeight: CGFloat = 236
     let date: Date
     @Environment(\.colorScheme) private var scheme
 
@@ -138,15 +133,15 @@ struct ClockWidget: View {
         let time = Self.time(date, clock24: UIText.clock24 ?? ReminderDraft.systemUses24HourClock, language: UIText.language)
         VStack(alignment: .leading, spacing: 0) {
             Text(date.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).locale(locale)))
-                .font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 if time.periodFirst, let period = time.period { periodText(period) }
                 Text(verbatim: time.digits)
-                    .font(.system(size: 58, weight: .bold, design: .rounded).monospacedDigit())
+                    .font(.system(size: 64, weight: .bold, design: .rounded).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.6)
                 if !time.periodFirst, let period = time.period { periodText(period) }
             }
-            WeekStrip(now: date).padding(.top, 12).accessibilityHidden(true)
+            WeekStrip(now: date).padding(.top, 14).accessibilityHidden(true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -155,7 +150,7 @@ struct ClockWidget: View {
     }
 
     private func periodText(_ period: String) -> some View {
-        Text(verbatim: period).font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+        Text(verbatim: period).font(.system(size: 18, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
             .lineLimit(1).fixedSize()
     }
 
@@ -196,13 +191,13 @@ struct WeekStrip: View {
         HStack(spacing: 0) {
             ForEach(days, id: \.self) { day in
                 let today = calendar.isDate(day, inSameDayAs: now)
-                VStack(spacing: 3) {
+                VStack(spacing: 4) {
                     Text(verbatim: symbols[(calendar.component(.weekday, from: day) - 1) % symbols.count])
-                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                     Text(verbatim: "\(calendar.component(.day, from: day))")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                        .font(.system(size: 12.5, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(today ? Color.white : Color.primary)
-                        .frame(width: 21, height: 21)
+                        .frame(width: 24, height: 24)
                         .background(Circle().fill(today ? Color.accentColor : Color.clear))
                 }
                 .frame(maxWidth: .infinity)
@@ -239,7 +234,7 @@ struct RingsWidget: View {
         HStack(spacing: 0) {
             ForEach(Self.rings(battery: battery), id: \.self) { ring in gauge(ring).frame(maxWidth: .infinity) }
         }
-        .padding(.horizontal, 6).padding(.vertical, 12)
+        .padding(.horizontal, 6).padding(.vertical, 18)
         .widgetCard(scheme)
     }
 
@@ -278,59 +273,31 @@ struct RingGauge: View {
     let color: Color
 
     var body: some View {
-        VStack(spacing: 5) {
-            label.font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.7).frame(height: 13)
+        VStack(spacing: 10) {
+            label.font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.7).frame(height: 15)
             ZStack {
-                Circle().stroke(color.opacity(0.2), lineWidth: 5)
+                Circle().stroke(color.opacity(0.2), lineWidth: 6)
                 Circle().trim(from: 0, to: value ?? 0)
-                    .stroke(color.gradient, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .stroke(color.gradient, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Text(verbatim: SystemColumn.percent(value)).font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+                Text(verbatim: SystemColumn.percent(value)).font(.system(size: 13.5, weight: .bold, design: .rounded).monospacedDigit())
             }
-            .frame(width: 46, height: 46)
+            .frame(width: 50, height: 50)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-/// A reading's name and its value now, over its last minute as a sparkline.
-struct SparkWidget: View {
-    let name: String
-    let value: Double?
-    let values: [Double]
-    let color: Color
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(name).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 2)
-                Text(verbatim: SystemColumn.percent(value))
-                    .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit()).lineLimit(1)
-            }
-            // A tenth of the whole at least, so a reading that barely moves draws a calm line, not a zigzag.
-            Sparkline(values: values, color: color, minimumSpan: 0.1).frame(minHeight: 20, idealHeight: 44, maxHeight: 44)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .widgetCard(scheme, radius: 14)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A line through `values` (lowest at the bottom, highest at the top, over at least `minimumSpan`) over a wash of its
-/// color, the last point marked.
+/// A line through `values` (lowest at the bottom, highest at the top) over a wash of its color, the last point marked:
+/// This Week's days so far (`WeekWidget`).
 struct Sparkline: View {
     let values: [Double]
     let color: Color
-    var minimumSpan = 0.0001
 
     var body: some View {
         GeometryReader { proxy in
-            let points = Self.points(values, in: proxy.size, minimumSpan: minimumSpan)
+            let points = Self.points(values, in: proxy.size)
             ZStack(alignment: .topLeading) {
                 Path { path in
                     guard let first = points.first, let last = points.last else { return }
@@ -350,12 +317,12 @@ struct Sparkline: View {
         .accessibilityHidden(true)
     }
 
-    /// Where `values` go in `size`; a range narrower than `minimumSpan` is drawn in the middle of one that wide.
-    static func points(_ values: [Double], in size: CGSize, minimumSpan: Double = 0.0001) -> [CGPoint] {
+    /// Where `values` go in `size`; values all the same are drawn across the middle.
+    static func points(_ values: [Double], in size: CGSize) -> [CGPoint] {
         guard values.count > 1, let low = values.min(), let high = values.max() else {
             return values.isEmpty ? [] : [CGPoint(x: size.width - 3, y: size.height / 2)]
         }
-        let span = max(high - low, minimumSpan)
+        let span = max(high - low, 0.0001)
         let bottom = low - (span - (high - low)) / 2
         let inset: CGFloat = 3  // the last point's mark stays inside
         return values.enumerated().map { index, value in
