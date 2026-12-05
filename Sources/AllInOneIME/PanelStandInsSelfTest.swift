@@ -4,7 +4,7 @@ import AppKit
 
 /// Stand-ins for everything the menu bar panel reads and opens, for the self-test and `--showcase`: sample data, and a
 /// record of what it asked for. Nothing reaches Notes, EventKit or Claude Code; the setting, the frame and the saved
-/// notes stay in memory; this week's stats and the Mac's readings are fixed.
+/// notes stay in memory; this week's stats are fixed.
 @MainActor
 final class PanelStandIns {
     var now = Date()
@@ -30,8 +30,6 @@ final class PanelStandIns {
     var commandTrigger = "@"
     /// This week's stats as the panel's card shows them (nil: no command counted yet), never the user's.
     var week: WeekStatsMenuBar.Row?
-    /// The Mac's readings: fixed, never this Mac's.
-    var sampler = FakeSampler.design()
     let defaults = MemoryKeyValueStore()
 
     /// `transcriptReads`: the transcripts read (not those the panel already read as they are).
@@ -100,7 +98,6 @@ final class PanelStandIns {
         sources.autocompleteDestination = { nil }
         sources.commandTrigger = { self.commandTrigger }
         sources.weekStats = { self.week }
-        sources.sampler = sampler
         return sources
     }
 
@@ -140,45 +137,4 @@ final class PanelStandIns {
                                     spoken: title + (chinese ? "，比上周同期多 18%" : ", 18% more than the same days last week"),
                                     count: "132", unit: chinese ? "次指令" : "commands", days: days)
     }
-}
-
-/// Fixed readings of the Mac, for the self-test and `--showcase`: the CPU busy as `cpuValues` say, one a sample in turn
-/// (round and round), the memory used likewise, and `batteryReading` (nil: none, as on a Mac mini).
-final class FakeSampler: SystemSampling {
-    let cpuValues: [Double]
-    let memoryValues: [Double]
-    let batteryReading: BatteryReading?
-    private var cpuIndex = 0, memoryIndex = 0
-    private var ticks: (busy: UInt64, total: UInt64) = (0, 0)
-    private static let installed: UInt64 = 16 << 30
-
-    init(cpu: [Double], memory: [Double], battery: BatteryReading?) {
-        (cpuValues, memoryValues, batteryReading) = (cpu, memory, battery)
-    }
-
-    /// The design's readings: a calm CPU about a quarter busy, two thirds of the memory used, the battery 82% full.
-    static func design(battery: Bool = true) -> FakeSampler {
-        FakeSampler(cpu: [0.18, 0.26, 0.21, 0.34, 0.29, 0.17, 0.22, 0.31, 0.19, 0.25, 0.2, 0.23],
-                    memory: [0.61, 0.62, 0.62, 0.64, 0.66, 0.65, 0.65, 0.67, 0.68, 0.67, 0.68, 0.68],
-                    battery: battery ? BatteryReading(fraction: 0.82, charging: false) : nil)
-    }
-
-    func cpuTicks() -> (busy: UInt64, total: UInt64)? {
-        guard !cpuValues.isEmpty else { return nil }
-        // The first sample has nothing before it: the next one's value is the first of `cpuValues`.
-        if ticks.total > 0 {
-            ticks.busy += UInt64((cpuValues[cpuIndex % cpuValues.count] * 1000).rounded())
-            cpuIndex += 1
-        }
-        ticks.total += 1000
-        return ticks
-    }
-
-    func memory() -> (used: UInt64, total: UInt64)? {
-        guard !memoryValues.isEmpty else { return nil }
-        defer { memoryIndex += 1 }
-        return (UInt64(memoryValues[memoryIndex % memoryValues.count] * Double(Self.installed)), Self.installed)
-    }
-
-    func battery() -> BatteryReading? { batteryReading }
 }

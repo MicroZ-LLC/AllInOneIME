@@ -46,7 +46,7 @@
 939 Sources/AllInOneIME/ElectronSelfTest.swift
 573 Sources/AllInOneIME/ExtensionSourcesSelfTest.swift
 680 Sources/AllInOneIME/ExtensionSourcesSettings.swift
-751 Sources/AllInOneIME/FloatingPanel.swift
+744 Sources/AllInOneIME/FloatingPanel.swift
 798 Sources/AllInOneIME/InputController.swift
 2933 Sources/AllInOneIME/SelfTest.swift
 2838 Sources/AllInOneIME/SettingsWindow.swift
