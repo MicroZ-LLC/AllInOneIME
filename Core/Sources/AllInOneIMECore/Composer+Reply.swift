@@ -410,10 +410,12 @@ struct ReplyState {
     /// Whether the window's chip was on the draft as the panel last showed it: the action key sends it only then
     /// (`Composer.waitForFront`). Whether the action key asked for it, or came while it was read, nothing sent
     /// (`Composer.holdForFront`), whether that key does one @'s row as ⏎ does (`frontHeldRuns`; Tab only picks a command)
-    /// should nothing be read, and whether the next key sending it was said in this draft.
+    /// should nothing be read, and the draft it was pressed on (it is done only on the same), and whether the next key
+    /// sending it was said in this draft.
     var frontShown = false
     var frontHeld = false
     var frontHeldRuns = true
+    var frontHeldOn: Composer.HeldDraft?
     var frontHeldSaid = false
     /// The read timed out in this draft: one @ puts Ask AI first (`Composer.attachmentPutsAskFirst`).
     var frontTimedOut = false

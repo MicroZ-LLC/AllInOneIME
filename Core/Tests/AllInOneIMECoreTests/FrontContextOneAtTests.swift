@@ -102,6 +102,47 @@ struct FrontContextOneAtTests {
         #expect(started(effects)?.0 == command && c.attachment == nil, "\(effects)")
     }
 
+    /// ... but only on the text the key was pressed on (the fourth review's F1): retyped since ("@3*7") and nothing
+    /// readable, nothing is done (no "21" goes in), only the notice says why; the draft and its rows stay.
+    @Test(arguments: [true, false])
+    func nothingReadableAfterTheTextChangedDoesNothing(enter: Bool) throws {
+        let c = composer()
+        let id = try readingAfterAPause(c)
+        #expect(started(c.handleKeyDown(enter ? enterKey : tab).effects) == nil)
+        for _ in 0..<"summarize this".count { _ = c.handleKeyDown(backspaceKey) }
+        type("3*7", c)
+        #expect(c.draft == "@3*7" && c.oneAtRows.first == OneAt.Action.value("21"), "the premise: \(c.oneAtRows)")
+        let effects = c.frontContextRead(nil, id: id)
+        #expect(started(effects) == nil && c.draft == "@3*7" && c.oneAt != nil, "\(effects)")
+        #expect(!effects.contains(.commit("21")) && c.attachment == nil, "\(effects)")
+        #expect(effects.contains(.notice(FrontContext.nothingReadable(InterfaceWords(language: c.messages.language)))))
+    }
+
+    /// ... nor once the highlight was moved with ↓ after the key: that row wasn't the key's.
+    @Test func nothingReadableAfterTheHighlightMovedDoesNothing() throws {
+        let c = composer()
+        let id = try readingAfterAPause(c)
+        _ = c.handleKeyDown(enterKey)
+        _ = c.handleKeyDown(downKey)
+        let highlighted = c.oneAtHighlighted
+        let effects = c.frontContextRead(nil, id: id)
+        #expect(started(effects) == nil && c.draft == "@summarize this" && c.oneAtHighlighted == highlighted, "\(effects)")
+    }
+
+    /// The same text with nothing readable: ⏎ held while "Reading…" showed does its row then, no further key.
+    @Test func nothingReadableOnTheSameTextDoesTheRow() throws {
+        let c = composer()
+        let id = try readingAfterAPause(c)
+        let row = try #require(c.oneAtRows.first)
+        _ = c.handleKeyDown(enterKey)
+        let effects = c.frontContextRead(nil, id: id)
+        guard case let .write(command) = row else {
+            Issue.record("the first row: \(row)")
+            return
+        }
+        #expect(started(effects)?.0 == command, "\(effects)")
+    }
+
     /// A row moved to with ↓ is done as chosen while the window is read: Translate on the typed words at once.
     @Test func aRowMovedToRunsWhileReading() throws {
         let c = composer()

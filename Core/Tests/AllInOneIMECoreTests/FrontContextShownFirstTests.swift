@@ -207,6 +207,27 @@ struct FrontContextShownFirstTests {
         #expect(effects.contains(.notice(FrontContext.nothingReadable(InterfaceWords(language: c.messages.language)))))
     }
 
+    /// ... the key while "Reading…" shows too, but only on the text it was pressed on (the fourth review's F1): retyped
+    /// since, nothing readable, nothing is sent without a key, only the notice shows; the next key sends the new text.
+    @Test(arguments: [true, false])
+    func nothingReadableSendsOnlyTheTextTheKeyWasPressedOn(edited: Bool) throws {
+        let c = composer()
+        let id = try #require(asks(draft(c, "question", "summarize this?")).first)
+        #expect(started(c.handleKeyDown(enterKey).effects) == nil && c.readingFrontContext)
+        if edited {
+            for _ in 0..<"this?".count { _ = c.handleKeyDown(backspaceKey) }
+            type("the news", c)
+        }
+        let effects = c.frontContextRead(nil, id: id)
+        #expect(effects.contains(.notice(FrontContext.nothingReadable(InterfaceWords(language: c.messages.language)))))
+        guard edited else {
+            #expect(started(effects)?.1 == "summarize this?", "\(effects)")
+            return
+        }
+        #expect(started(effects) == nil && c.draft == "@question summarize the news" && c.attachment == nil, "\(effects)")
+        #expect(started(c.handleKeyDown(enterKey).effects)?.1 == "summarize the news")
+    }
+
     /// The notice is said once a draft.
     @Test func theNoticeIsSaidOnce() throws {
         let c = composer()

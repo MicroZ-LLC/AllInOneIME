@@ -58,7 +58,9 @@ extension Composer {
     /// screenshot pasted is the way then). If the action key was pressed for it (`frontHeld`: it asked for it, or came
     /// while "Reading…" showed), nothing is sent now: the chip names what was read, and the next key sends (`heldNotice`
     /// says so; revision 6); nothing read, the request goes now (in one @, the highlighted row is done, as the key did it),
-    /// as the key meant: nothing of the window goes with it. Another read's answer does nothing.
+    /// as the key meant: nothing of the window goes with it. Only on the draft the key was pressed on, though: one edited
+    /// since (or one @'s highlight moved) was no key's, and only the notice shows (the fourth review's F1). Another read's
+    /// answer does nothing.
     public func frontContextRead(_ context: FrontContext?, id: Int) -> [Effect] {
         guard replyState.frontID == id, front == .reading else { return [] }
         replyState.frontID = nil
@@ -72,10 +74,11 @@ extension Composer {
         }
         setFront(nil, inUse: false)
         effects.insert(.notice(FrontContext.nothingReadable(InterfaceWords(language: messages.language))), at: 0)
-        if held, !isLevelTwo, draftCommand != nil {
+        guard held, replyState.frontHeldOn == heldDraft else { return forField(effects) }
+        if !isLevelTwo, draftCommand != nil {
             setLevelOnePhase()
             effects += startAction().effects
-        } else if held, oneAt != nil {
+        } else if oneAt != nil {
             effects += doHighlightedOneAt(run: replyState.frontHeldRuns)
         }
         return forField(effects)
@@ -195,7 +198,7 @@ extension Composer {
     /// as the key does the row in one @); read, that is said now (`heldNotice`).
     private func holdForFront(_ ask: [Effect], run: Bool) -> [Effect] {
         replyState.startWhenRead = false
-        (replyState.frontHeld, replyState.frontHeldRuns) = (readingFrontContext, run)
+        (replyState.frontHeld, replyState.frontHeldRuns, replyState.frontHeldOn) = (readingFrontContext, run, heldDraft)
         return ask + heldNotice() + [.updateMarkedText, .showPanel]
     }
 
@@ -204,8 +207,24 @@ extension Composer {
     /// one @'s row).
     private func holdWhileReading(run: Bool) -> [Effect] {
         replyState.startWhenRead = false
-        (replyState.frontHeld, replyState.frontHeldRuns) = (true, run)
+        (replyState.frontHeld, replyState.frontHeldRuns, replyState.frontHeldOn) = (true, run, heldDraft)
         return [.notice(FrontContext.reading(InterfaceWords(language: messages.language))), .showPanel]
+    }
+
+    /// What a key held for the window is pressed on (`ReplyState.frontHeldOn`): the draft, the pinyin still composed in
+    /// it, one @'s text and highlighted row as they are with it.
+    struct HeldDraft: Equatable {
+        var draft: String
+        var composing: String
+        var oneAt: String?
+        var row: String?
+    }
+
+    /// The draft as it is now, as a held key would find it (`HeldDraft`).
+    private var heldDraft: HeldDraft {
+        let typed = oneAt?.text, rows = typed == nil ? [] : oneAtRows
+        let row = rows.indices.contains(oneAtHighlighted) ? rows[oneAtHighlighted].id : nil
+        return HeldDraft(draft: draft, composing: engineState.isComposing ? engineState.preedit : "", oneAt: typed, row: row)
     }
 
     /// "⏎ again to send with it", once a draft, when the chip of a window the action key brought names what was read.
