@@ -9,9 +9,13 @@ import Testing
 struct ConversationPaneSignOffTests {
     let en = InterfaceWords(language: "en")
 
-    func walk(_ tree: FixtureTree) throws -> FrontContext.Source? {
+    func walk(_ tree: FixtureTree) throws -> FrontContext.Source? { try walkCutShort(tree).source }
+
+    /// What the walk read, and whether a read without an answer cut it short (`cutShort`, for the log).
+    func walkCutShort(_ tree: FixtureTree) throws -> (source: FrontContext.Source?, cutShort: Bool) {
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
-        return walk.source(above: try #require(tree.focused))
+        let source = walk.source(above: try #require(tree.focused))
+        return (source, walk.cutShort)
     }
 
     /// The elements (by number) whose text `source` holds.
@@ -39,14 +43,55 @@ struct ConversationPaneSignOffTests {
     /// The texts (by number) of `rows` of `channel()`.
     static func texts(ofRows rows: [Int]) -> [Int] { rows.flatMap { [row($0) + 2, row($0) + 3] }.sorted() }
 
+    // MARK: Finding 1: one read not answered in a long read
+
+    /// A role inside a message row gets no answer while time is left (a busy app, a row re-rendered): the walk stops
+    /// there, as at the deadline, and the rows nearer the field stay; nothing older is read.
+    @Test func aRoleNotToldInARowKeepsTheNearerRows() throws {
+        var tree = FixtureTree(Self.channel())
+        tree.leaveUnanswered(kAXRoleAttribute, of: Self.row(9) + 2)
+        let (source, cutShort) = try walkCutShort(tree)
+        #expect(elements(source) == Self.texts(ofRows: [10, 11]), "\(elements(source))")
+        #expect(source.map { FrontContext(app: "Chat", source: $0).chip(en) } == "Chat: conversation, 2 messages")
+        #expect(cutShort)
+    }
+
+    /// The same in an item before a thread's composer: the item it stopped in may be the thread before's (its composer
+    /// further up in it), so that item goes too, as where its field is met.
+    @Test func aRoleNotToldInAThreadsItemDropsThatItem() throws {
+        var tree = FixtureTree("""
+        AXWindow (0,0,800,600) title=T5|nl=0
+          AXWebArea (0,0,800,600) title=T5|nl=0
+            AXGroup/AXLandmarkMain (0,0,800,600)
+              AXList (0,0,800,600)
+                AXGroup (0,0,800,60)
+                  AXButton (10,5,80,20) title=T8|nl=0
+                  AXStaticText (10,30,300,20) val=T30|nl=0
+                AXGroup (0,60,800,60)
+                  AXButton (10,65,80,20) title=T8|nl=0
+                  AXStaticText (10,90,300,20) val=T32|nl=0
+                AXGroup (0,120,800,60)
+                  AXButton (10,125,80,20) title=T8|nl=0
+                  AXStaticText (10,150,300,20) val=T34|nl=0
+                AXGroup (0,540,800,60)
+                  AXGroup (0,540,800,60)
+                    AXTextArea (0,540,800,60) val=T1|nl=1 <== FOCUSED
+        """)
+        tree.leaveUnanswered(kAXRoleAttribute, of: 8)
+        let read = elements(try walk(tree))
+        #expect(read == [12, 13], "\(read)")
+    }
+
     // MARK: Finding 2: the deadline's own timeout
 
     /// The read the reader's deadline ends (its timeout what was left, Accessibility's timer a little early, the clock not
-    /// past it yet) is the deadline's, not a busy app's: what was read stays, and nothing more is asked.
+    /// past it yet) is the deadline's, not a busy app's: what was read stays, and nothing more is asked; the log doesn't
+    /// count it as a busy app's.
     @Test func aReadTheDeadlineEndsKeepsWhatWasRead() throws {
         var tree = FixtureTree(Self.channel())
         tree.runOutOfTime(at: kAXRoleAttribute, of: Self.row(9) + 2)
-        let source = try walk(tree)
+        let (source, cutShort) = try walkCutShort(tree)
         #expect(elements(source) == Self.texts(ofRows: [10, 11]), "\(elements(source))")
+        #expect(!cutShort)
     }
 }

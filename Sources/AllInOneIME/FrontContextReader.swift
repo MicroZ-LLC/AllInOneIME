@@ -95,7 +95,11 @@ enum FrontContextReader {
     static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
-        return walk.source(above: focused)
+        let source = walk.source(above: focused)
+        // Which rule, never what was read: how often a busy app leaves a read without an answer, measured in real apps.
+        if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
+        if walk.cutShort { log.notice("front context: a read not answered in time cut the conversation's read short") }
+        return source
     }
 
     // MARK: A browser's page

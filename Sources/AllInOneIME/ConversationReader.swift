@@ -39,6 +39,7 @@ enum ConversationReader {
             read.inToolbar = walk.noConversation
             // Which rule, never what was read: how the rules are checked in real apps.
             if let refusal = walk.refusal { log.notice("auto language: no messages taken (\(refusal.rawValue, privacy: .public))") }
+            if walk.cutShort { log.notice("auto language: a read not answered in time cut the messages' read short") }
         }
         return read
     }
