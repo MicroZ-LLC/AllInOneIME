@@ -550,7 +550,7 @@ Zhuyin), a click, ↑↓ then ⏎ or Tab, or Space while it's the chosen one (no
 breaks are kept, and nothing is learned from it. Nothing is ever replaced by itself: a space or a punctuation mark after
 the shortcut does what it always does. Only shortcuts of letters are offered (none with digits, spaces or marks), and
 only where the input method gets the letters as you type them (not where the app takes the keys itself, such as secure
-input or a terminal). The list is read as you start typing, so a change in System Settings shows from the next word, no
+input). It works in terminals too. The list is read as you start typing, so a change in System Settings shows from the next word, no
 restart. Turn them off in Settings → More Settings → Input and keys → Chinese → Text Replacements (`textReplacements`),
 for instance when a shortcut of yours is a syllable you type (`wo`), whose full text would push the second candidate
 down. Both remain: snippets are AllInOneIME's own, with placeholders, typed after `@`; Text Replacements are the Mac's,
