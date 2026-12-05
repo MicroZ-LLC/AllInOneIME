@@ -389,8 +389,8 @@ public final class RimeSession: PinyinEngine {
     }
 
     /// The way the session types (`selectSchema`), nil for full pinyin: a Shuangpin scheme two keys a syllable, its
-    /// preedit spelled out; Zhuyin and Wubi (`isPinyin` false), their tap of Shift committing what is composed, converted
-    /// (their patches: `commit_text`).
+    /// preedit spelled out; Zhuyin, Wubi and Quick (`isPinyin` false), their tap of Shift committing what is composed,
+    /// converted (their patches: `commit_text`).
     private var typed: PinyinScheme? { schema.flatMap(PinyinScheme.init(rawValue:)) }
     /// The session types Zhuyin (rime-bopomofo's schema): its fluency editor commits only on Return, the composition
     /// converted (a tap of Shift too, here: `processKey`); a pick, Space (its `toggle_selection`) and a ⇧digit only
@@ -432,8 +432,8 @@ public final class RimeSession: PinyinEngine {
         guard !learns else { return api.pointee.process_key(id, keycode, mask) != 0 }
         if mask & RimeKey.releaseMask != 0 {
             // A tap of Shift (rime-ice: `Shift_L: commit_code`): librime commits the part picked and the letters after
-            // it, and learns the part; in Zhuyin and Wubi (`commit_text`) all of it converted, as Zhuyin's Return. Put in
-            // here; librime then only switches to Latin.
+            // it, and learns the part; in Zhuyin, Wubi and Quick (`commit_text`) all of it converted, as Zhuyin's Return.
+            // Put in here; librime then only switches to Latin.
             if shift, shiftTap, let before = composition(), before.picked || typed?.isPinyin == false {
                 put(typed?.isPinyin == false ? before.preview : before.converted + before.lettersAfterThePick(input: rawInput, shuangpin: typed?.isShuangpin ?? false))
             }

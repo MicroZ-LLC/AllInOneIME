@@ -7,7 +7,7 @@ import Foundation
 /// tables the app carries (`Contents/SharedSupport/rime-aux-code/aux_code`, linked into the Chinese pack as `aux_code`:
 /// `LanguagePackStore.linkData`); nothing is downloaded. On, it takes the place of rime-ice's own filter on "`" (search.lua's
 /// radical pinyin) in the patch of each pinyin schema (`patch`): one meaning per key. Full pinyin and every Shuangpin
-/// scheme; never Zhuyin or Wubi (their keys aren't pinyin, and their patches have none of this).
+/// scheme; never Zhuyin, Wubi or Quick (their keys aren't pinyin, and their patches have none of this).
 public enum ShapeCode: String, CaseIterable, Sendable {
     /// 墨奇码 (gaboolic/moqima-tables, MIT).
     case moqi
@@ -60,12 +60,9 @@ public enum ShapeCode: String, CaseIterable, Sendable {
     static let radicalFilter = "lua_filter@*search@radical_pinyin"
 
     /// Replaces rime-ice's filter on "`" with this table's and sets its trigger. Without the Lua script or table in
-    /// `sharedData` typing stays as it was.
-    public func patch(schema: String, sharedData: URL) -> String? {
-        patch(schema: schema, sharedData: sharedData, characters: .simplified)
-    }
-
-    func patch(schema: String, sharedData: URL, characters: ChineseCharacters) -> String? {
+    /// `sharedData` typing stays as it was. `characters` is the user's setting, never assumed: with Traditional ones,
+    /// Wubi 86's and Xiaohe's filter goes before the conversion (their tables index Simplified glyphs).
+    public func patch(schema: String, sharedData: URL, characters: ChineseCharacters) -> String? {
         guard ["lua/\(Self.luaFilter).lua", "\(Self.folder)/\(table).txt"].allSatisfy({
             FileManager.default.fileExists(atPath: sharedData.appendingPathComponent($0).path)
         }) else { return nil }

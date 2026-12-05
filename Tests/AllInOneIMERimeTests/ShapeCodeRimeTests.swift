@@ -46,10 +46,11 @@ struct ShapeCodeRimeTests {
             let index = try #require(filters.firstIndex(of: "lua_filter@*search@radical_pinyin"), "\(scheme): \(filters)")
             #expect(filters.last == "uniquifier", "\(scheme): \(filters)")
             let pack = try Self.pack(root.appendingPathComponent(scheme.rawValue))
-            let patch = try #require(ShapeCode.moqi.patch(schema: text, sharedData: pack), "\(scheme)")
+            let patch = try #require(ShapeCode.moqi.patch(schema: text, sharedData: pack, characters: .simplified), "\(scheme)")
             #expect(patch.contains("  engine/filters/@\(index): lua_filter@*aux_code\n"), "\(scheme): \(patch)")
             #expect(patch.contains("  aux_code/dictionary: moqi_aux_code\n  aux_code/learn_trigger: \"`\"\n"), "\(scheme): \(patch)")
-            #expect(ShapeCode.moqi.patch(schema: text, sharedData: shared) == nil, "\(scheme): rime-ice's data alone has no filter")
+            #expect(ShapeCode.moqi.patch(schema: text, sharedData: shared, characters: .simplified) == nil,
+                    "\(scheme): rime-ice's data alone has no filter")
         }
         try? FileManager.default.removeItem(at: root)
     }
