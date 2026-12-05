@@ -57,18 +57,19 @@ struct ShapeCodeTests {
     @Test func thePatchTakesRimeIcesPlaceWithTheScriptAndTheTable() throws {
         let shared = try shared(tables: [.moqi])
         defer { try? FileManager.default.removeItem(at: shared.deletingLastPathComponent()) }
-        let patch = try #require(ShapeCode.moqi.patch(schema: Self.schema, sharedData: shared))
+        let patch = try #require(ShapeCode.moqi.patch(schema: Self.schema, sharedData: shared, characters: .simplified))
         #expect(patch.contains("  engine/filters/@2: lua_filter@*aux_code\n"), "\(patch)")
         #expect(patch.contains("  aux_code/dictionary: moqi_aux_code\n  aux_code/learn_trigger: \"`\"\n"), "\(patch)")
         #expect(!patch.contains("no_learn_trigger") && !patch.contains("update"), "\(patch)")
         // A schema without rime-ice's filter on "`": after the others.
         let other = Self.schema.replacingOccurrences(of: "    - lua_filter@*search@radical_pinyin\n", with: "")
-        #expect(ShapeCode.moqi.patch(schema: other, sharedData: shared)?.contains("  engine/filters/@next: lua_filter@*aux_code\n") == true)
+        #expect(ShapeCode.moqi.patch(schema: other, sharedData: shared, characters: .simplified)?
+            .contains("  engine/filters/@next: lua_filter@*aux_code\n") == true)
         // Without its table, or without the script: nothing (typing stays as it was).
-        #expect(ShapeCode.cangjie.patch(schema: Self.schema, sharedData: shared) == nil)
+        #expect(ShapeCode.cangjie.patch(schema: Self.schema, sharedData: shared, characters: .simplified) == nil)
         let noScript = try self.shared(tables: [.moqi], script: false)
         defer { try? FileManager.default.removeItem(at: noScript.deletingLastPathComponent()) }
-        #expect(ShapeCode.moqi.patch(schema: Self.schema, sharedData: noScript) == nil)
+        #expect(ShapeCode.moqi.patch(schema: Self.schema, sharedData: noScript, characters: .simplified) == nil)
     }
 
     @Test func eachPinyinSchemasPatchHasThemAndZhuyinsNever() throws {
