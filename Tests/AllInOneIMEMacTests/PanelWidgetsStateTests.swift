@@ -106,7 +106,8 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     }
     print("drawn\t\(name)\t\(Int(view.bounds.width))x\(Int(view.bounds.height))\t\(drawn)")
     say("render.\(name)", drawn > 0 && view.bounds.width == FloatingPanel.width && panel.listHeight > 0
-        && view.bounds.height == panel.height && panel.height == min(panel.listHeight, FloatingPanel.maxHeight))
+        && view.bounds.height == panel.height && panel.height == min(panel.listHeight, FloatingPanel.maxPanelHeight(
+            screenVisibleHeight: NSScreen.screens.first?.visibleFrame.height ?? 875)))
 }
 
 @MainActor func standIns() -> PanelStandIns {

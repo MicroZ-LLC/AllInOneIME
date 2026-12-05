@@ -211,6 +211,9 @@ final class FloatingPanel: ObservableObject {
     var agentInterval: TimeInterval = 15
     /// Called with the window once it's made (the self-test makes it invisible and click-through).
     var prepareWindow: (NSPanel) -> Void = { _ in }
+    /// The screens' visible frames (under the menu bar, beside the Dock): where it's placed, and what caps its height
+    /// (a test passes a short screen's).
+    var visibleFrames: @MainActor () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
     /// Looks are skipped while the window can't be seen (screen locked, display asleep). The
     /// self-test's invisible window never can, so it turns this off.
     var checksOcclusion = true
@@ -249,10 +252,12 @@ final class FloatingPanel: ObservableObject {
     @Published private(set) var autocompleteModel: String?
     @Published private(set) var autocompleteAvailable = false
     @Published private(set) var autocompleteDestination: String?
-    /// The widgets' height, measured by the view: the window is as tall as they need, up to `maxHeight`.
+    /// The widgets' height, measured by the view: the window is as tall as they need, up to `heightCap`.
     @Published var listHeight: CGFloat = 0 {
         didSet { if listHeight != oldValue { resize() } }
     }
+    /// The most it may be tall on the screen it dropped down on (`maxPanelHeight`), from when it opened.
+    @Published private(set) var heightCap = FloatingPanel.maxHeight
 
     private(set) var window: DashboardWindow?
     private var observers: [NSObjectProtocol] = []
@@ -374,9 +379,14 @@ final class FloatingPanel: ObservableObject {
         (reminders, tasks, completing, message, sessions, replies) = (.loading, .loading, [], nil, nil, AgentReplyCache())
         (swipedRow, swipeOffset, hoveredRow, tracking, swallowingMomentum) = (nil, 0, nil, nil, false)
         unseen = false
+        let screens = visibleFrames()
+        heightCap = Self.screen(below: anchor, in: screens).map { Self.maxPanelHeight(screenVisibleHeight: $0.height) } ?? Self.maxHeight
         let window = makeWindow()
-        window.setFrame(PanelPlacement.below(anchor, size: CGSize(width: Self.width, height: height),
-                                             visible: NSScreen.screens.map(\.visibleFrame)), display: false)
+        // Laid out before it's shown (the view measures the widgets as it lays them out): it shows at its height at once.
+        window.setFrame(PanelPlacement.below(anchor, size: CGSize(width: Self.width, height: heightCap), visible: screens), display: false)
+        window.contentView?.layoutSubtreeIfNeeded()
+        if listHeight <= 0 { log.error("menu bar panel: the widgets weren't measured before it was shown") }
+        window.setFrame(PanelPlacement.below(anchor, size: CGSize(width: Self.width, height: height), visible: screens), display: false)
         CandidatePanel.unhideAppIfHidden()
         window.orderFrontRegardless()
         observe(window)
@@ -401,36 +411,6 @@ final class FloatingPanel: ObservableObject {
         window = nil
         (readingReminders, readRemindersAgain, askingAgents, askingNotes) = (false, false, false, false)
         (readingReplies, readRepliesAgain) = (false, false)
-    }
-
-    // MARK: - The window
-
-    private func makeWindow() -> DashboardWindow {
-        let window = DashboardWindow()
-        let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
-        host.sizingOptions = []  // sized here, keeping its top edge in place
-        window.contentView = host
-        prepareWindow(window)
-        self.window = window
-        return window
-    }
-
-    /// The window's height now: the widgets', measured, up to `maxHeight`.
-    var height: CGFloat { min(listHeight, Self.maxHeight) }
-
-    /// To the height the lists need, its top edge in place (moved up if it would leave the screen).
-    private func resize() {
-        guard let window else { return }
-        let frame = CGRect(x: window.frame.minX, y: window.frame.maxY - height, width: Self.width, height: height)
-        let placed = PanelPlacement.onScreen(frame, visible: NSScreen.screens.map(\.visibleFrame))
-        guard placed != window.frame else { return }
-        window.setFrame(placed, display: true)
-        window.invalidateShadow()
-    }
-
-    private var isOnScreen: Bool {
-        guard let window, window.isVisible else { return false }
-        return !checksOcclusion || window.occlusionState.contains(.visible)
     }
 
     // MARK: - Listening and looking
@@ -946,58 +926,52 @@ final class FloatingPanel: ObservableObject {
     }
 }
 
-// MARK: - What the header and the rows say
+// MARK: - The window
 
 extension FloatingPanel {
-    /// 「3 个提醒 · 1 个任务进行中 · 1 个等你」 (nothing when there's nothing).
-    var counts: String {
-        var reminderCount = 0, more = false
-        if case let .list(items) = reminders {
-            reminderCount = items.count
-            more = items.count >= Self.reminderReadLimit
-        }
-        var running = 0, waiting = 0
-        if case let .list(rows) = tasks {
-            running = rows.filter { $0.progress == .working }.count
-            waiting = rows.filter { $0.progress == .needsYou }.count
-        }
-        return DashboardText.counts(reminders: reminderCount, moreReminders: more, running: running, waiting: waiting,
-                                    language: UIText.language)
+    /// What it leaves free of its screen's visible height (under the menu bar, above the Dock): its gap under the icon,
+    /// and some room above the Dock.
+    static let screenMargin: CGFloat = 24
+
+    private func makeWindow() -> DashboardWindow {
+        let window = DashboardWindow()
+        let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
+        host.sizingOptions = []  // sized here, keeping its top edge in place
+        window.contentView = host
+        prepareWindow(window)
+        self.window = window
+        return window
     }
 
-    /// When a reminder is due, as @reminder says it (nil without a date).
-    func due(_ reminder: RemindersBridge.Reminder) -> String? {
-        guard reminder.due != nil else { return nil }
-        return UIText.when(ReminderDraft(title: reminder.title, due: reminder.due, hasTime: reminder.hasTime), now: now)
+    /// The window's height now: the widgets', measured, up to `heightCap`.
+    var height: CGFloat { min(listHeight, heightCap) }
+
+    /// The most the panel is tall on a screen whose visible part (under the menu bar, above the Dock) is
+    /// `screenVisibleHeight` tall: `maxHeight`, or that less `screenMargin` on a shorter screen, so the Dock never covers
+    /// its end.
+    static func maxPanelHeight(screenVisibleHeight: CGFloat) -> CGFloat {
+        max(0, min(maxHeight, screenVisibleHeight - screenMargin))
     }
 
-    /// The checkbox's VoiceOver label: 「完成「交房租」」 / "Complete “Pay the rent”".
-    static func completeLabel(_ title: String) -> String {
-        tr("完成「\(title)」", "Complete \u{201C}\(title)\u{201D}")
+    /// The visible frame of the screen the icon at `anchor` is on: the one right under it, else the one beside it.
+    static func screen(below anchor: CGRect, in screens: [CGRect]) -> CGRect? {
+        let under = CGPoint(x: anchor.midX, y: anchor.minY - 1)
+        return screens.first { $0.contains(under) } ?? screens.first { $0.minX <= anchor.midX && anchor.midX < $0.maxX }
     }
 
-    /// A list of the panel's with nothing in it yet.
-    enum EmptyList { case notes, reminders, tasks }
-
-    /// What an empty list says: the command that fills it, named with the command trigger (`trigger`).
-    static func emptyLine(_ list: EmptyList, trigger: String) -> String {
-        switch list {
-        case .notes:
-            return UIText.triggered(tr("用 @note 存的笔记会显示在这里", "Notes saved with @note show up here"), trigger: trigger)
-        case .reminders:
-            return UIText.triggered(tr("用 @reminder 加的提醒会显示在这里", "Reminders added with @reminder show up here"), trigger: trigger)
-        case .tasks:
-            return UIText.triggered(tr("用 @agent 交给 Claude Code 后台的任务会显示在这里",
-                                       "Tasks @agent hands to Claude Code in the background show up here"), trigger: trigger)
-        }
+    /// To the height the lists need, its top edge in place (moved up if it would leave the screen).
+    private func resize() {
+        guard let window else { return }
+        let frame = CGRect(x: window.frame.minX, y: window.frame.maxY - height, width: Self.width, height: height)
+        let placed = PanelPlacement.onScreen(frame, visible: visibleFrames())
+        guard placed != window.frame else { return }
+        window.setFrame(placed, display: true)
+        window.invalidateShadow()
     }
 
-    static func progressName(_ progress: AgentSession.Progress) -> String {
-        switch progress {
-        case .working: return tr("进行中", "running")
-        case .done: return tr("完成了", "done")
-        case .needsYou: return tr("在等你", "waiting for you")
-        }
+    private var isOnScreen: Bool {
+        guard let window, window.isVisible else { return false }
+        return !checksOcclusion || window.occlusionState.contains(.visible)
     }
 }
 

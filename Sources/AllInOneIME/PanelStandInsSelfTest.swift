@@ -131,9 +131,14 @@ final class PanelStandIns {
         notes.add(id: "x-coredata://sample/p1", title: chinese ? "周会要点" : "Weekly meeting notes", at: now - 10 * 60)
         SavedNotesStore.save(notes, to: defaults)
         let title = chinese ? "本周 132 次指令" : "132 commands this week"
+        // Each day's commands so far this week, the week as the system cuts it (the strip under the clock's): by weekday,
+        // Sunday (1) to Saturday (7).
+        let byWeekday = [1: 10, 2: 18, 3: 15, 4: 22, 5: 17, 6: 19, 7: 31]
+        let days = WeekStrip.days(now: now, calendar: .current).filter { $0 <= now }
+            .map { byWeekday[Calendar.current.component(.weekday, from: $0)] ?? 0 }
         week = WeekStatsMenuBar.Row(title: title, percent: "18%", trend: .up, destination: .weekStats,
                                     spoken: title + (chinese ? "，比上周同期多 18%" : ", 18% more than the same days last week"),
-                                    count: "132", unit: chinese ? "次指令" : "commands", days: [24, 31, 22, 18, 37])
+                                    count: "132", unit: chinese ? "次指令" : "commands", days: days)
     }
 }
 

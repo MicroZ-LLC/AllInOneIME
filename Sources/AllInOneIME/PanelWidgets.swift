@@ -3,15 +3,24 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
+/// The widgets' height: the header's and the cards', added up (each measures itself: `measured`).
 private struct WidgetsHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
+}
+
+private extension View {
+    /// Its height, as a part of the widgets' (`WidgetsHeightKey`).
+    func measured() -> some View {
+        background(GeometryReader { proxy in Color.clear.preference(key: WidgetsHeightKey.self, value: proxy.size.height) })
+    }
 }
 
 /// What the menu bar panel shows, as widgets on one wide pane of glass: the header with the counts and a refresh
 /// button, any notice, then the cards in rows (the reminders, the notes, this week; the Claude tasks and autocomplete;
-/// the background commands while there are any) and the column of the Mac's own beside them (`SystemColumn`). Follows
-/// light and dark mode and the interface language (`tr`).
+/// the background commands while there are any) and the column of the Mac's own beside them (`SystemColumn`). Taller
+/// than the panel may be, the cards scroll under the header, which stays where it is. Follows light and dark mode and
+/// the interface language (`tr`).
 struct FloatingPanelView: View {
     /// What VoiceOver says a note's row does, by where it was saved (its id's scheme).
     static func openHint(_ id: String) -> String {
@@ -42,16 +51,25 @@ struct FloatingPanelView: View {
     static let gridWidth = wideColumn + 2 * narrowColumn + 2 * gap
     static let width = gridWidth + gap + SystemColumn.width + 2 * padding
 
+    /// Between the header and the cards, the part on the cards' side: room for their shadows when they scroll under it.
+    private static let shadowRoom: CGFloat = 6
+
     var body: some View {
         let _ = panel.language  // drawn again in the other language
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-        ScrollView(.vertical) {
-            content.background(GeometryReader { proxy in
-                Color.clear.preference(key: WidgetsHeightKey.self, value: proxy.size.height)
-            })
+        VStack(spacing: 0) {
+            top
+                .padding([.horizontal, .top], Self.padding).padding(.bottom, Self.gap - Self.shadowRoom)
+                .fixedSize(horizontal: false, vertical: true)
+                .measured()
+            ScrollView(.vertical) {
+                cards
+                    .padding([.horizontal, .bottom], Self.padding).padding(.top, Self.shadowRoom)
+                    .measured()
+            }
+            .scrollIndicators(.automatic)
         }
-        .scrollIndicators(.automatic)
-        .frame(width: Self.width, height: max(0, min(panel.listHeight, FloatingPanel.maxHeight)))
+        .frame(width: Self.width, height: max(0, panel.height), alignment: .top)
         .background { glass }
         .clipShape(shape)
         .overlay { edge(shape) }
@@ -60,17 +78,20 @@ struct FloatingPanelView: View {
         }
     }
 
-    private var content: some View {
+    /// The header and any notice: they stay put while the cards scroll.
+    private var top: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             header
             notices
-            HStack(alignment: .top, spacing: Self.gap) {
-                grid
-                SystemColumn(metrics: panel.metrics, clock: panel.clock).frame(width: SystemColumn.width).frame(maxHeight: .infinity)
-            }
-            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(Self.padding)
+    }
+
+    private var cards: some View {
+        HStack(alignment: .top, spacing: Self.gap) {
+            grid
+            SystemColumn(metrics: panel.metrics, clock: panel.clock).frame(width: SystemColumn.width).frame(maxHeight: .infinity)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Three columns: the to-do card, the sticky note, this week; the tasks under the first two, autocomplete under

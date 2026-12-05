@@ -176,14 +176,22 @@ struct ClockWidget: View {
     }
 }
 
-/// This week's days under the clock, today in a circle of the accent color.
+/// This week's days under the clock, today in a circle of the accent color: the week the 本周 card counts, from the
+/// system's first weekday (`days`).
 struct WeekStrip: View {
     let now: Date
 
+    /// The seven days of `now`'s week, each at its start, from `calendar`'s first weekday on, as `WeekStats` cuts the
+    /// week (whose calendar has the system's first weekday).
+    static func days(now: Date, calendar: Calendar) -> [Date] {
+        let today = calendar.startOfDay(for: now)
+        let back = (calendar.component(.weekday, from: today) - calendar.firstWeekday + 7) % 7
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0 - back, to: today).map(calendar.startOfDay) }
+    }
+
     var body: some View {
         let calendar = Calendar.current
-        let start = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
-        let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+        let days = Self.days(now: now, calendar: calendar)
         let symbols = DateFormatter.veryShortWeekdays(in: Locale(identifier: UIText.language))
         HStack(spacing: 0) {
             ForEach(days, id: \.self) { day in

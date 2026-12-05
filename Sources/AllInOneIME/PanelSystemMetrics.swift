@@ -3,10 +3,11 @@ import Darwin
 import Foundation
 import IOKit.ps
 
-// The menu bar panel's readings of the Mac itself, for its right column (`SystemColumn`): the CPU, the memory and the
-// battery every few seconds, and the clock on the minute, only while the panel is down (`FloatingPanel` starts and stops
-// them). Nothing here needs a permission, an entitlement or a setting; nothing is written anywhere and nothing leaves the
-// Mac: the last minute's samples are kept in memory, for the sparklines.
+// The menu bar panel's readings of the Mac itself, for its right column (`SystemColumn`): the CPU and the memory every
+// few seconds, the battery every 30 s and when a power source changes (read off the main thread), and the clock on the
+// minute, only while the panel is down (`FloatingPanel` starts and stops them). Nothing here needs a permission, an
+// entitlement or a setting; nothing is written anywhere and nothing leaves the Mac: the last minute's samples are kept
+// in memory, for the sparklines.
 
 /// A started timer: what stops it (`Timer` is one; tests pass their own).
 protocol PanelTimer: AnyObject {
@@ -45,8 +46,16 @@ protocol SystemSampling {
     func cpuTicks() -> (busy: UInt64, total: UInt64)?
     /// The memory used (as Activity Monitor counts it: `MachSystemSampler.memory`) and installed, in bytes.
     func memory() -> (used: UInt64, total: UInt64)?
-    /// The internal battery; nil without one (a Mac mini, an iMac, a UPS only) or when it can't be read.
+    /// The internal battery; nil without one (a Mac mini, an iMac, a UPS only) or when it can't be read. Called off the
+    /// main thread (`SystemMetrics`' serial queue, one read at a time): it must be safe there.
     func battery() -> BatteryReading?
+    /// Calls `changed` on the main thread whenever a power source changes (plugged in, unplugged, charged a step), until
+    /// the token it returns is invalidated; nil: nothing is watched (the default).
+    func watchPowerSources(_ changed: @escaping @MainActor () -> Void) -> (any PanelTimer)?
+}
+
+extension SystemSampling {
+    func watchPowerSources(_ changed: @escaping @MainActor () -> Void) -> (any PanelTimer)? { nil }
 }
 
 /// The Mac's own counters: the kernel's (Mach) for the CPU and the memory, IOKit's power sources for the battery. Each is
@@ -103,19 +112,55 @@ struct MachSystemSampler: SystemSampling {
         }
         return nil
     }
+
+    /// IOKit's power source notification, on the main run loop.
+    func watchPowerSources(_ changed: @escaping @MainActor () -> Void) -> (any PanelTimer)? {
+        PowerSourceWatch(changed)
+    }
 }
 
-/// The CPU, the memory and the battery as the panel shows them, sampled every `interval` seconds between `start` and
-/// `stop` (the panel down and seen): the values now, 0…1, and the last `capacity` of each (a minute at 2 s) for the
-/// sparklines. Only memory: nothing is written. `stop` keeps what was read, so the panel opens with it; stopped for
-/// longer than the sparklines span, it's no longer the last minute's, and they start anew.
+/// IOKit's notification that a power source changed (`IOPSNotificationCreateRunLoopSource`), on the main run loop until
+/// it's invalidated.
+private final class PowerSourceWatch: PanelTimer {
+    private let changed: @MainActor () -> Void
+    private var source: CFRunLoopSource?
+
+    init?(_ changed: @escaping @MainActor () -> Void) {
+        self.changed = changed
+        // Unretained: the source goes (invalidated) before this does, so IOKit never calls back into a freed watch.
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        guard let source = IOPSNotificationCreateRunLoopSource({ context in
+            guard let context else { return }
+            let watch = Unmanaged<PowerSourceWatch>.fromOpaque(context).takeUnretainedValue()
+            MainActor.assumeIsolated { watch.changed() }  // the main run loop's
+        }, context)?.takeRetainedValue() else { return nil }
+        self.source = source
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    }
+
+    deinit { invalidate() }
+
+    func invalidate() {
+        guard let source else { return }
+        CFRunLoopSourceInvalidate(source)
+        self.source = nil
+    }
+}
+
+/// The CPU, the memory and the battery as the panel shows them, between `start` and `stop` (the panel down and seen): the
+/// CPU and the memory sampled every `interval` seconds, the values now, 0…1, and the last `capacity` of each (a minute at
+/// 2 s) for the sparklines; the battery read at the start, every `batteryInterval` seconds and when a power source
+/// changes, off the main thread (IOKit asks powerd), what it read shown on the main thread. Only memory: nothing is
+/// written. `stop` keeps what was read, so the panel opens with it; stopped for longer than the sparklines span, it's no
+/// longer the last minute's, and they start anew.
 @MainActor
 final class SystemMetrics: ObservableObject {
     /// The share of the CPU busy since the sample before; nil until two samples were taken.
     @Published private(set) var cpu: Double?
     /// The share of the memory used (`SystemSampling.memory`).
     @Published private(set) var memory: Double?
-    /// Nil without an internal battery: the panel shows no battery ring then.
+    /// Nil without an internal battery: the panel shows no battery ring then. A read that fails changes nothing: the last
+    /// good one stays (the ring doesn't flash).
     @Published private(set) var battery: BatteryReading?
     /// The last `capacity` values, oldest first.
     @Published private(set) var cpuHistory: [Double] = []
@@ -123,10 +168,19 @@ final class SystemMetrics: ObservableObject {
 
     let interval: TimeInterval
     let capacity: Int
+    /// How often the battery is read: it changes slowly, and a power source change is told at once anyway.
+    static let batteryInterval: TimeInterval = 30
     private let sampler: any SystemSampling
     private let schedule: PanelSchedule
     private let now: @MainActor () -> Date
     private var timer: (any PanelTimer)?
+    /// The samples since `start`: every `batteryTicks`th reads the battery too (30 s at 2 s), on the samples' timer.
+    private var ticks = 0
+    private var batteryTicks: Int { max(1, Int((Self.batteryInterval / interval).rounded())) }
+    /// IOKit's power source notification, between `start` and `stop`.
+    private var powerWatch: (any PanelTimer)?
+    /// Where the battery is read, one read at a time, off the main thread.
+    private let batteryQueue = DispatchQueue(label: "com.allinoneime.panel.battery", qos: .utility)
     /// The CPU's ticks at the last sample: the next sample's CPU is what changed since.
     private var lastTicks: (busy: UInt64, total: UInt64)?
     /// When the last sample was taken.
@@ -144,8 +198,9 @@ final class SystemMetrics: ObservableObject {
         self.now = now
     }
 
-    /// A sample now (the first: the CPU needs a second one, `interval` later), then one every `interval`. Started
-    /// already, it does nothing: there's never more than one timer.
+    /// A sample now (the first: the CPU needs a second one, `interval` later), then one every `interval`; the battery read
+    /// now, then every `batteryInterval` and on a power source change. Started already, it does nothing: there's never
+    /// more than one timer.
     func start() {
         guard timer == nil else { return }
         lastTicks = nil  // the CPU while the panel was up last time isn't now's
@@ -154,13 +209,41 @@ final class SystemMetrics: ObservableObject {
             (cpu, cpuHistory, memoryHistory) = (nil, [], [])
         }
         sample()
-        timer = schedule(interval, interval) { [weak self] in self?.sample() }
+        ticks = 0
+        timer = schedule(interval, interval) { [weak self] in self?.tick() }
+        readBattery()
+        powerWatch = sampler.watchPowerSources { [weak self] in
+            guard let self, self.isRunning else { return }
+            self.readBattery()
+        }
     }
 
-    /// No timer any more; the values and the history stay.
+    /// No timer any more, no power source watched; the values and the history stay.
     func stop() {
         timer?.invalidate()
-        timer = nil
+        powerWatch?.invalidate()
+        (timer, powerWatch) = (nil, nil)
+    }
+
+    private func tick() {
+        sample()
+        ticks += 1
+        if ticks % batteryTicks == 0 { readBattery() }
+    }
+
+    /// The battery read off the main thread, then shown here. A failed read (nil) changes nothing: the last good value
+    /// stays, and a Mac that never read one (no battery) shows none.
+    private func readBattery() {
+        let sampler = BatterySampler(sampler: sampler)
+        batteryQueue.async { [weak self] in
+            guard let reading = sampler.sampler.battery() else { return }
+            let shown = BatteryReading(fraction: Self.clamp(reading.fraction), charging: reading.charging)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if let self, shown != self.battery { self.battery = shown }
+                }
+            }
+        }
     }
 
     /// One sample, now.
@@ -180,8 +263,6 @@ final class SystemMetrics: ObservableObject {
             memory = value
             Self.append(value, to: &memoryHistory, capacity: capacity)
         }
-        let reading = sampler.battery().map { BatteryReading(fraction: Self.clamp($0.fraction), charging: $0.charging) }
-        if reading != battery { battery = reading }
     }
 
     /// Into 0…1 (nothing that isn't a number: 0).
@@ -195,7 +276,16 @@ final class SystemMetrics: ObservableObject {
     }
 }
 
-/// The panel's clock: the time now, read again on each new minute between `start` and `stop`.
+/// The sampler, handed to the battery's queue: only its `battery()` is called there, which `SystemSampling` says is safe
+/// off the main thread.
+private struct BatterySampler: @unchecked Sendable {
+    let sampler: any SystemSampling
+}
+
+/// The panel's clock: the time now, read again on each new minute between `start` and `stop`. Each next read is timed
+/// from the wall clock (the next minute boundary of the time now, not a minute after the last), and the time is read
+/// again at once when the Mac's clock is set or the day changes (`NSSystemClockDidChange`, `NSCalendarDayChanged`):
+/// the clock set back never shows a minute late.
 @MainActor
 final class PanelClock: ObservableObject {
     @Published private(set) var date: Date
@@ -203,6 +293,8 @@ final class PanelClock: ObservableObject {
     private let now: @MainActor () -> Date
     private let schedule: PanelSchedule
     private var timer: (any PanelTimer)?
+    /// The time changes it listens to, between `start` and `stop`.
+    private var observers: [NSObjectProtocol] = []
 
     /// Whether its timer is on (between `start` and `stop`).
     var isRunning: Bool { timer != nil }
@@ -213,16 +305,39 @@ final class PanelClock: ObservableObject {
         date = now()
     }
 
-    /// The time now, then one timer: at the next whole minute, then every 60 s. Started already: only the time now.
+    /// The time now, then one timer at the next whole minute (each read schedules the next), and the time changes
+    /// listened to. Started already: only the time now.
     func start() {
         refresh()
         guard timer == nil else { return }
-        timer = schedule(Self.untilNextMinute(from: date), 60) { [weak self] in self?.refresh() }
+        scheduleNextMinute()
+        let center = NotificationCenter.default
+        for name in [Notification.Name.NSSystemClockDidChange, .NSCalendarDayChanged] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.readAgain() }
+            })
+        }
     }
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+    }
+
+    /// A new minute, the Mac's clock set, or a new day: the time now, and the next minute from it.
+    private func readAgain() {
+        guard isRunning else { return }
+        refresh()
+        scheduleNextMinute()
+    }
+
+    /// The one timer, at the next whole minute after the time read last. Each time it fires it reads the time and is
+    /// made anew from it: a clock set back without a word is on time again by its next minute.
+    private func scheduleNextMinute() {
+        timer?.invalidate()
+        timer = schedule(Self.untilNextMinute(from: date), 60) { [weak self] in self?.readAgain() }
     }
 
     /// Reads the time again.

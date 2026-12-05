@@ -121,9 +121,17 @@ enum WeekStatsImages {
 /// (132 commands, 18% more than the same days last week, 5 days, 8 apps, @sig, @improve, @bm, @translate, @addr …), or its
 /// first week (counting since Thursday), on Friday 13 November 2026. In a folder of its own, never the user's file.
 enum WeekStatsSamples {
+    /// The design's week, Monday to Sunday whatever this Mac's first weekday, in this Mac's time zone: the same images and
+    /// numbers on every Mac.
+    static var calendar: Calendar {
+        var calendar = WeekStats.defaultCalendar()
+        calendar.firstWeekday = 2
+        return calendar
+    }
+
     /// Friday 13 November 2026, at noon, in this Mac's time zone.
     static var friday: Date {
-        WeekStats.defaultCalendar().date(from: DateComponents(year: 2026, month: 11, day: 13, hour: 12)) ?? Date()
+        calendar.date(from: DateComponents(year: 2026, month: 11, day: 13, hour: 12)) ?? Date()
     }
 
     /// The sample commands' icons, as the command list would draw them: @sig and @addr snippets of the user's, @todo and
@@ -141,7 +149,7 @@ enum WeekStatsSamples {
     static func store(in folder: URL, firstWeek: Bool = false) -> WeekStatsStore {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let clock = SampleClock(friday)
-        let store = WeekStatsStore(applicationSupportDirectory: folder, now: { clock.now })
+        let store = WeekStatsStore(applicationSupportDirectory: folder, now: { clock.now }, calendar: calendar)
         let stats = store.stats
         stats.clearHistory()
         let apps = ["com.apple.mail", "com.apple.notes", "com.tinyspeck.slackmacgap", "com.tencent.xinwechat",
@@ -149,7 +157,7 @@ enum WeekStatsSamples {
         var app = 0
         // Each run in the next of the apps (`in`: that one).
         func run(_ id: String, _ source: WeekStats.CommandSource, ai: Bool, times: Int, on day: Int, in fixed: Int? = nil) {
-            clock.now = WeekStats.defaultCalendar().date(byAdding: .day, value: day - 4, to: friday) ?? friday
+            clock.now = calendar.date(byAdding: .day, value: day - 4, to: friday) ?? friday
             for _ in 0..<times {
                 stats.recordCommand(id: id, source: source, bundleID: apps[(fixed ?? app) % apps.count], usedAI: ai)
                 app += 1
@@ -158,7 +166,7 @@ enum WeekStatsSamples {
         // The characters typed on each of `counts`' days, Monday (0) on, of the week `week` weeks from this one.
         func typed(_ counts: [Int], week: Int = 0) {
             for (day, count) in counts.enumerated() where count > 0 {
-                clock.now = WeekStats.defaultCalendar().date(byAdding: .day, value: 7 * week + day - 4, to: friday) ?? friday
+                clock.now = calendar.date(byAdding: .day, value: 7 * week + day - 4, to: friday) ?? friday
                 stats.recordTypedCharacters(count)
             }
         }

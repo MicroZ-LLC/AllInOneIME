@@ -4,7 +4,7 @@ import AppKit
 /// This week's card, drawn: Settings → This Week shows it (`style` `.page`), and the picture `WeekStatsShareImage` copies
 /// or saves is it (`.share`, 640 × 540 points), so the two are the same card. As the owner's design lays it out (Main,
 /// ShareCard, FirstWeek): the days and the version on top; the headline, the week's number and how it compares, the days
-/// and apps, the characters typed, the bars Monday to Sunday on the left; the commands run most, each with its own icon
+/// and apps, the characters typed, the bars for the week's days (from the first weekday on) on the left; the commands run most, each with its own icon
 /// as the command list draws it, on the right; where they came from and how many used AI; the clipboard history pastes at
 /// the bottom. In the system's fonts and colors (the label colors, the accent color) of the appearance it's drawn in.
 ///
@@ -181,7 +181,7 @@ public struct WeekStatsCard: @unchecked Sendable {
         return width
     }
 
-    /// Monday to Sunday: each day's count over its bar (the tallest the full height), its weekday under it; a day without
+    /// The week's days, from its first weekday on: each day's count over its bar (the tallest the full height), its weekday under it; a day without
     /// any (or still to come) a short gray bar and a dash.
     private func drawBars(_ rect: CGRect, _ palette: Palette) {
         let days = text.week.days

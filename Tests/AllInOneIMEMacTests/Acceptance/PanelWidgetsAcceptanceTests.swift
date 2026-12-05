@@ -9,7 +9,9 @@ import Testing
 ///   installed, 0…1. Sampled every 2 s only while the panel is down and seen; the sparklines keep about the last minute
 ///   (`capacity` samples, the oldest dropped), in memory only.
 /// - The clock and date: read again on each new minute, only while the panel is visible; no timer while it's closed.
-/// - The battery from the injected sampler; none (nil) hides the battery ring, leaving CPU and memory.
+/// - The battery from the injected sampler; none (nil) hides the battery ring, leaving CPU and memory. Since the panel
+///   widgets' fixes (PanelWidgetsFixesAcceptanceTests) it's read off the main thread, at the start, every 30 s and on a
+///   power source change, not with every 2 s sample: it's there a moment after the start, not at once.
 /// - No new permission, setting, @ command or shortcut; nothing written, nothing sent.
 /// - The week card's numbers come through `DashboardSources`; the states (loading, not allowed, failed, empty) still
 ///   draw; rows still open on a click and are removed by the right-click menu's / VoiceOver's Remove and a swipe.
@@ -17,7 +19,7 @@ import Testing
 ///
 /// The app's executable can't be imported here. `ReadingsChild` compiles PanelSystemMetrics.swift alone with a program
 /// driving `SystemMetrics` and `PanelClock` on a virtual run loop (an injected `PanelSchedule` whose time is advanced
-/// by hand: no real waiting); `PanelChild` compiles all of Sources/AllInOneIME, main.swift's dispatch replaced, and
+/// by hand: no real waiting but for a moment's delivery of the battery to the main thread); `PanelChild` compiles all of Sources/AllInOneIME, main.swift's dispatch replaced, and
 /// drives the real `FloatingPanel` with the self-test's stand-ins and a counting fake sampler, in an invisible window,
 /// reading what it shows through its accessibility tree. Offline: nothing real is read but the Mac's own counters.
 @Suite(.serialized)
@@ -259,12 +261,41 @@ private enum ReadingsChild {
     func sane(_ value: Double?) -> Bool { value.map { $0.isFinite && $0 >= 0 && $0 <= 1 } ?? true }
     func sane(_ values: [Double]) -> Bool { values.allSatisfy { sane($0) } }
 
-    /// The Mac as a script: each reading by the index of the call (nil: couldn't be read).
-    final class Script: SystemSampling {
+    /// The run loop turned for a moment (no virtual time passes): what was sent to the main thread arrives.
+    @MainActor func settle(_ seconds: TimeInterval = 0.2) {
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+    }
+
+    /// The run loop turned until `done`, a second at most.
+    @MainActor func waitFor(_ seconds: TimeInterval = 1, _ done: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !done(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
+        return done()
+    }
+
+    /// The Mac as a script: each reading by the index of the call (nil: couldn't be read). The battery is read off the
+    /// main thread (any thread); the power source watchers it was asked for are told of a change by hand.
+    final class Script: SystemSampling, @unchecked Sendable {
+        final class Watch: PanelTimer {
+            let changed: @MainActor () -> Void
+            private(set) var invalidated = false
+            init(_ changed: @escaping @MainActor () -> Void) { self.changed = changed }
+            func invalidate() { invalidated = true }
+        }
+
         var tick: (Int) -> (busy: UInt64, total: UInt64)? = { _ in nil }
         var used: (Int) -> (used: UInt64, total: UInt64)? = { _ in nil }
-        var power: (Int) -> BatteryReading? = { _ in nil }
-        private(set) var cpuReads = 0, memoryReads = 0, batteryReads = 0
+        private(set) var cpuReads = 0, memoryReads = 0
+        private(set) var watches: [Watch] = []
+        private let lock = NSLock()
+        private var reading: (Int) -> BatteryReading? = { _ in nil }
+        private var reads = 0
+
+        var power: (Int) -> BatteryReading? {
+            get { lock.withLock { reading } }
+            set { lock.withLock { reading = newValue } }
+        }
+        var batteryReads: Int { lock.withLock { reads } }
 
         func cpuTicks() -> (busy: UInt64, total: UInt64)? {
             defer { cpuReads += 1 }
@@ -277,8 +308,22 @@ private enum ReadingsChild {
         }
 
         func battery() -> BatteryReading? {
-            defer { batteryReads += 1 }
-            return power(batteryReads)
+            let (index, read) = lock.withLock { () -> (Int, (Int) -> BatteryReading?) in
+                defer { reads += 1 }
+                return (reads, reading)
+            }
+            return read(index)
+        }
+
+        func watchPowerSources(_ changed: @escaping @MainActor () -> Void) -> (any PanelTimer)? {
+            let watch = Watch(changed)
+            watches.append(watch)
+            return watch
+        }
+
+        /// A power source changed (plugged in, unplugged): what IOKit tells the watchers still watching.
+        @MainActor func powerChanged() {
+            for watch in watches where !watch.invalidated { watch.changed() }
         }
 
         /// The values in turn, the last one again past the end.
@@ -426,7 +471,10 @@ private enum ReadingsChild {
         loop.advance(30)
         Spec.check(mac.memoryReads == 0, "nothing read before start: \(mac.memoryReads)")
         metrics.start()
-        Spec.check(metrics.isRunning && loop.live == 1 && mac.memoryReads == 1, "start: a sample at once, one timer (\(loop.live))")
+        // The samples' timer, and the battery's 30 s one if it has its own (everything through the schedule): no more.
+        let running = loop.live
+        Spec.check(metrics.isRunning && (1...2).contains(running) && mac.memoryReads == 1,
+                   "start: a sample at once, the samples' timer and at most the battery's (\(running))")
         loop.advance(1.9)
         Spec.check(mac.memoryReads == 1, "not before 2 s: \(mac.memoryReads)")
         loop.advance(0.1)
@@ -435,21 +483,28 @@ private enum ReadingsChild {
         Spec.check(mac.memoryReads == 6, "at 4, 6, 8 and 10 s: \(mac.memoryReads)")
         metrics.start()
         let afterSecondStart = mac.memoryReads
-        Spec.check(loop.live == 1, "started again while running: still one timer (\(loop.live))")
+        Spec.check(loop.live == running && loop.made.count == running,
+                   "started again while running: no timer more (\(loop.live) live, \(loop.made.count) made)")
         loop.advance(10)
         Spec.check(mac.memoryReads - afterSecondStart == 5, "still every 2 s, not more often: \(mac.memoryReads - afterSecondStart) in 10 s")
         metrics.stop()
-        let stopped = mac.memoryReads
+        settle()  // a battery read sent off the main thread before the stop has landed
+        let stopped = mac.memoryReads, batteryStopped = mac.batteryReads
         Spec.check(!metrics.isRunning && loop.live == 0, "stop: no timer left (\(loop.live))")
+        Spec.check((1...2).contains(batteryStopped),
+                   "20 s, \(stopped) samples: the battery read at the start, not with every sample (\(batteryStopped) reads)")
         loop.advance(120)
-        Spec.check(mac.memoryReads == stopped && mac.cpuReads == stopped && mac.batteryReads == stopped,
-                   "stopped, two minutes go by on the schedule: nothing read (\(mac.memoryReads) vs \(stopped))")
+        settle()
+        Spec.check(mac.memoryReads == stopped && mac.cpuReads == stopped && mac.batteryReads == batteryStopped,
+                   "stopped, two minutes go by on the schedule: nothing read (\(mac.memoryReads) vs \(stopped), "
+                   + "the battery \(mac.batteryReads) vs \(batteryStopped))")
         Spec.check(metrics.memory != nil && !metrics.memoryHistory.isEmpty, "stopped, what was read is still there to show")
         let made = loop.made.count
         metrics.stop()
         Spec.check(loop.live == 0 && loop.made.count == made, "stopped twice: no timer (\(loop.made.count) made)")
         metrics.start()
-        Spec.check(metrics.isRunning && loop.live == 1 && mac.memoryReads == stopped + 1, "started after stop: a sample at once, one timer")
+        Spec.check(metrics.isRunning && loop.live == running && mac.memoryReads == stopped + 1,
+                   "started after stop: a sample at once, the same timers (\(loop.live))")
         loop.advance(4)
         Spec.check(mac.memoryReads == stopped + 3, "and every 2 s again: \(mac.memoryReads - stopped)")
         metrics.stop()
@@ -475,24 +530,38 @@ private enum ReadingsChild {
         metrics.stop()
     }
 
+    /// What the sampler reads, as it's read now: off the main thread at the start, on a power source change and every
+    /// 30 s, there a moment later (not at once, not with each sample).
     @MainActor func batteryScenario() {
         let desktop = Script()
         desktop.used = { _ in (1, 2) }
         let mini = SystemMetrics(sampler: desktop, schedule: VirtualLoop().schedule)
-        mini.sample()
-        mini.sample()
-        Spec.check(mini.battery == nil, "no battery: none: \(String(describing: mini.battery))")
+        mini.start()
+        _ = waitFor { desktop.batteryReads >= 1 }
+        desktop.powerChanged()
+        _ = waitFor { desktop.batteryReads >= 2 }
+        settle()
+        Spec.check(desktop.batteryReads >= 2 && mini.battery == nil,
+                   "no battery: none (\(desktop.batteryReads) reads): \(String(describing: mini.battery))")
+        mini.stop()
+
         let laptop = Script()
+        laptop.used = { _ in (1, 2) }
         laptop.power = Script.each([BatteryReading(fraction: 0.07, charging: false), BatteryReading(fraction: 0.07, charging: true),
                                     BatteryReading(fraction: 0.5, charging: true)])
-        let book = SystemMetrics(sampler: laptop, schedule: VirtualLoop().schedule)
-        Spec.check(book.battery == nil, "nothing before a sample")
-        book.sample()
-        Spec.check(book.battery == BatteryReading(fraction: 0.07, charging: false), "7%, on battery: \(String(describing: book.battery))")
-        book.sample()
-        Spec.check(book.battery == BatteryReading(fraction: 0.07, charging: true), "plugged in: \(String(describing: book.battery))")
-        book.sample()
-        Spec.check(book.battery == BatteryReading(fraction: 0.5, charging: true), "charged up: \(String(describing: book.battery))")
+        let loop = VirtualLoop()
+        let book = SystemMetrics(sampler: laptop, schedule: loop.schedule)
+        Spec.check(book.battery == nil, "nothing before the start")
+        book.start()
+        Spec.check(waitFor { book.battery == BatteryReading(fraction: 0.07, charging: false) },
+                   "started: 7%, on battery: \(String(describing: book.battery))")
+        laptop.powerChanged()
+        Spec.check(waitFor { book.battery == BatteryReading(fraction: 0.07, charging: true) },
+                   "plugged in (a power source changed): \(String(describing: book.battery))")
+        loop.advance(30)
+        Spec.check(waitFor { book.battery == BatteryReading(fraction: 0.5, charging: true) },
+                   "charged up, read again 30 s on: \(String(describing: book.battery))")
+        book.stop()
     }
 
     @MainActor func clockScenario() {
@@ -837,9 +906,12 @@ func hasHan(_ text: String) -> Bool { text.unicodeScalars.contains { (0x4E00...0
     dropDown(panel)
     result("open.running", panel.metrics.isRunning && panel.clock.isRunning)
     let memory = panel.metrics.memory ?? -1
-    result("open.firstSample", counting.reads == 1 && panel.metrics.cpu == nil && abs(memory - 0.61) < 1e-6
-           && panel.metrics.battery == BatteryReading(fraction: 0.82, charging: false),
-           "\(counting.reads) reads, cpu \(String(describing: panel.metrics.cpu)), memory \(memory), \(String(describing: panel.metrics.battery))")
+    let (firstReads, firstCPU) = (counting.reads, panel.metrics.cpu)
+    // The battery is read off the main thread: it's there a moment later (well before the next sample, at 2 s).
+    let battery = spin(1) { panel.metrics.battery == BatteryReading(fraction: 0.82, charging: false) }
+    result("open.firstSample", firstReads == 1 && firstCPU == nil && abs(memory - 0.61) < 1e-6 && battery,
+           "\(firstReads) reads, cpu \(String(describing: firstCPU)), memory \(memory), "
+           + "within a second \(String(describing: panel.metrics.battery))")
     result("open.clock", panel.clock.date == stand.now, "\(panel.clock.date) vs \(stand.now)")
 
     guard let window = panel.window else { return result("hidden.stopped", false, "no window") }

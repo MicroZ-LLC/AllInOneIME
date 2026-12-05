@@ -4,9 +4,9 @@ import Testing
 
 /// The menu bar panel's readings of the Mac (`SystemMetrics`) and its clock (`PanelClock`), as its right column shows
 /// them: the CPU as the change in the kernel's ticks between two samples (none on the first), every value into 0…1, the
-/// last `capacity` samples kept for the sparklines, no battery when the sampler finds none; one timer only between
-/// `start` and `stop` (none before, none after, one however often it's started), and the clock read again on each new
-/// minute. Both are in the app's executable, which this target can't import: PanelSystemMetrics.swift is compiled here
+/// last `capacity` samples kept for the sparklines, no battery when the sampler finds none (a failed read keeps the last
+/// good one); one timer only between `start` and `stop` (none before, none after, one however often it's started), and
+/// the clock read again on each new minute. Both are in the app's executable, which this target can't import: PanelSystemMetrics.swift is compiled here
 /// with a small program, with a fake sampler and a fake timer (and the real one on the main run loop, for `stop`).
 @Suite(.serialized)
 struct SystemMetricsTests {
@@ -217,20 +217,37 @@ private enum MetricsChild {
         Check.expect(defaults.capacity == 30 && defaults.interval == 2, "a minute at 2 s by default")
     }
 
+    /// The main run loop turned until `done`, a second at most: the battery is read off the main thread and shown on it.
+    @MainActor func waitFor(_ done: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(1)
+        while !done(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
+        return done()
+    }
+
+    /// The battery is read at the start and with every 15th sample (30 s at 2 s), not with each.
     @MainActor func batteryScenario() {
         let none = FakeSampler()
         let metrics = SystemMetrics(sampler: none, schedule: Timers().schedule)
-        metrics.sample()
+        metrics.start()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         Check.expect(metrics.battery == nil, "no internal battery: nil, so no battery ring")
+        metrics.stop()
         let some = FakeSampler()
         some.batteries = [BatteryReading(fraction: 0.82, charging: true), BatteryReading(fraction: 1.4, charging: false), nil]
-        let laptop = SystemMetrics(sampler: some, schedule: Timers().schedule)
-        laptop.sample()
-        Check.expect(laptop.battery == BatteryReading(fraction: 0.82, charging: true), "\(String(describing: laptop.battery))")
-        laptop.sample()
-        Check.expect(laptop.battery == BatteryReading(fraction: 1, charging: false), "clamped: \(String(describing: laptop.battery))")
-        laptop.sample()
-        Check.expect(laptop.battery == nil, "a battery no longer read is gone: \(String(describing: laptop.battery))")
+        let timers = Timers()
+        let laptop = SystemMetrics(sampler: some, schedule: timers.schedule)
+        laptop.start()
+        Check.expect(waitFor { laptop.battery == BatteryReading(fraction: 0.82, charging: true) }, "\(String(describing: laptop.battery))")
+        for _ in 0..<14 { timers.made.first?.fire() }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        Check.expect(laptop.battery == BatteryReading(fraction: 0.82, charging: true), "not read again with each sample")
+        timers.made.first?.fire()
+        Check.expect(waitFor { laptop.battery == BatteryReading(fraction: 1, charging: false) }, "clamped: \(String(describing: laptop.battery))")
+        for _ in 0..<15 { timers.made.first?.fire() }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        Check.expect(laptop.battery == BatteryReading(fraction: 1, charging: false),
+                     "a read that fails keeps the last good one: \(String(describing: laptop.battery))")
+        laptop.stop()
     }
 
     @MainActor func timersScenario() {

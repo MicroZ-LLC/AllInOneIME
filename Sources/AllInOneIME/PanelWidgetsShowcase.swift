@@ -4,12 +4,14 @@ import AppKit
 import CoreImage
 import SwiftUI
 
-/// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [nobattery]
-/// [swipe=reminder|note]`: the menu bar panel drawn with the self-test's sample data (`PanelStandIns`: this week's
-/// sample, the Mac's readings fixed by `FakeSampler`, the clock stopped at the sample's time, 12-hour in English and
-/// 24-hour in Chinese as the self-test's images are, whatever this Mac uses) and two sample background commands; `long`:
-/// long titles and replies, to see what is cut; `many`: more reminders and tasks than fit (the tasks' search field,
-/// "2 more…"); `empty`: nothing yet; `nobattery`: a Mac without a battery (no battery ring). Drawn offscreen, so it needs
+/// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [nobattery] [short]
+/// [scrolled] [swipe=reminder|note]`: the menu bar panel drawn with the self-test's sample data (`PanelStandIns`: this
+/// week's sample, the Mac's readings fixed by `FakeSampler`, the clock stopped at the sample's time, 12-hour in English
+/// and 24-hour in Chinese as the self-test's images are, whatever this Mac uses) and two sample background commands;
+/// `long`: long titles and replies, to see what is cut; `many`: more reminders and tasks than fit (the tasks' search
+/// field, "2 more…"); `empty`: nothing yet; `nobattery`: a Mac without a battery (no battery ring); `short`: on a screen
+/// whose visible part is 600 pt tall (the panel capped below it: `FloatingPanel.maxPanelHeight`); `scrolled`: its cards
+/// scrolled to their end under the header, which stays. Drawn offscreen, so it needs
 /// no unlocked screen and shows nothing: over the showcase's colorful backdrop (or a plain light or dark one), the glass
 /// being that backdrop blurred (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes
 /// `panel.png`, then `panel-swipe.png` with the first task (with `swipe=`, the first reminder or note) swiped open to its
@@ -18,6 +20,10 @@ import SwiftUI
 enum PanelWidgetsShowcase {
     /// The backdrop around the panel.
     static let margin: CGFloat = 36
+    /// `short`'s screen: its visible part's height.
+    static let shortScreen: CGFloat = 600
+    /// `scrolled`: the panel's cards drawn scrolled to their end.
+    private static var scrolled = false
 
     enum Backdrop: String { case colorful, light, dark }
 
@@ -39,13 +45,17 @@ enum PanelWidgetsShowcase {
         if options.contains("empty") { samples.empty() }
         ScriptTasks.shared.showSamples(options.contains("empty") ? [] : samples.runs(long: options.contains("long")))
         let panel = FloatingPanel(sources: stand.sources)
+        let screen = NSScreen.screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875)
+        if options.contains("short") {
+            panel.visibleFrames = { [CGRect(x: screen.minX, y: screen.maxY - shortScreen, width: screen.width, height: shortScreen)] }
+        }
+        scrolled = options.contains("scrolled")
         panel.prepareWindow = { window in
             window.appearance = appearance
             window.alphaValue = 0  // it only holds the panel's state: the panel is drawn offscreen below
             window.ignoresMouseEvents = true
         }
         panel.checksOcclusion = false  // an invisible window never counts as seen
-        let screen = NSScreen.screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875)
         panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
         // The sparklines' samples at once, then nothing more: both images show the same.
         for _ in 0..<11 { panel.metrics.sample() }
@@ -94,13 +104,15 @@ enum PanelWidgetsShowcase {
                 .offset(x: margin, y: margin)
         }
         let url = output.appendingPathComponent("\(name).png")
-        guard let png = bitmap(scene, size: size, scale: 2, appearance: appearance)?.representation(using: .png, properties: [:]),
+        guard let png = bitmap(scene, size: size, scale: 2, appearance: appearance, scrolled: scrolled)?
+                .representation(using: .png, properties: [:]),
               (try? png.write(to: url)) != nil else { return print("  could not write \(url.path)") }
         print("  \(url.path) (\(Int(size.width * 2))×\(Int(size.height * 2)))")
     }
 
-    /// `view` drawn offscreen in `appearance`, `scale` pixels a point.
-    private static func bitmap<V: View>(_ view: V, size: CGSize, scale: CGFloat, appearance: NSAppearance?) -> NSBitmapImageRep? {
+    /// `view` drawn offscreen in `appearance`, `scale` pixels a point; `scrolled`: what scrolls in it, at its end.
+    private static func bitmap<V: View>(_ view: V, size: CGSize, scale: CGFloat, appearance: NSAppearance?,
+                                        scrolled: Bool = false) -> NSBitmapImageRep? {
         let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
         let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless],
                               backing: .buffered, defer: false)
@@ -110,6 +122,7 @@ enum PanelWidgetsShowcase {
         host.frame = CGRect(origin: .zero, size: size)
         host.layoutSubtreeIfNeeded()
         settle(0.6)
+        if scrolled { scrollToEnd(host) }
         defer { window.close() }
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -117,6 +130,21 @@ enum PanelWidgetsShowcase {
         rep.size = size
         host.cacheDisplay(in: host.bounds, to: rep)
         return rep
+    }
+
+    /// Each scroll view in `view` that has more than it shows, scrolled to its end, and drawn so.
+    private static func scrollToEnd(_ view: NSView) {
+        func scrolls(_ view: NSView) -> [NSScrollView] {
+            if let scroll = view as? NSScrollView { return [scroll] }
+            return view.subviews.flatMap(scrolls)
+        }
+        for scroll in scrolls(view) {
+            guard let document = scroll.documentView, document.frame.height > scroll.contentView.bounds.height else { continue }
+            let clip = scroll.contentView
+            clip.scroll(to: NSPoint(x: clip.bounds.minX, y: document.isFlipped ? document.frame.height - clip.bounds.height : 0))
+            scroll.reflectScrolledClipView(clip)
+        }
+        settle(0.3)
     }
 
     /// The backdrop as the system's glass shows it: blurred, a little more colorful.
