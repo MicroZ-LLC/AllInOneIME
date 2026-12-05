@@ -754,7 +754,7 @@ public final class Composer {
     public internal(set) var result = ConversionResult.empty
     /// Dictation; once it is off, whatever ended it, the next one isn't hands-free until the pair starts it
     /// (`VoiceKeys.handsFree`).
-    public private(set) var voice = Voice.off { didSet { if voice == .off { voiceKeys.handsFree = false } } }
+    public internal(set) var voice = Voice.off { didSet { if voice == .off { voiceKeys.handsFree = false } } }
     /// The input languages on (`Config.inputLanguages`): with one, and no Code, a tap of Shift doesn't switch.
     public var inputLanguages: [Language] = [.chinese, .english]
     /// Code is among the inputs, after the languages (`Config.codingLanguage`, its pack installed: decision 22). Gone, the
@@ -1594,10 +1594,10 @@ public final class Composer {
             // The final transcript hasn't arrived yet (hands-free, it would come after the key): keep what was recognized so
             // far, then the key does what it does (Composer+VoicePair.swift); another key after the action key: not
             // sending after all.
-            prefix = heardSoFar(id: id, text: text)
+            prefix = heardSoFar(id: id, text: text, because: .anotherKey)
         case let .listening(id, _), let .finishing(id, _):
             // Esc cancels; any other key while the voice key is held (an Option chord, or typing) cancels the recording.
-            prefix = cancelVoice(id)
+            prefix = cancelVoice(id, because: event.key == .escape ? .esc : .anotherKey)
             if event.key == .escape { return .consumed(prefix) }
         case .off:
             break
@@ -2072,8 +2072,9 @@ public final class Composer {
     /// The application ends the composition (the menu's commit, a window of ours taking the focus): everything pending is
     /// committed as converted text, including speech recognized so far (but not a note with line breaks:
     /// `finishAsTyped`); without `convertingComposition`, what the engine composes is dropped instead (`leaveField`).
-    /// A command not run yet goes instead, and one that ran stops: nothing typed in (`leavesNothing`).
-    public func commitAll(convertingComposition: Bool = true) -> [Effect] {
+    /// A command not run yet goes instead, and one that ran stops: nothing typed in (`leavesNothing`). `reason`: why, for
+    /// the log of a recording it ends (`VoiceEnd`).
+    public func commitAll(convertingComposition: Bool = true, because reason: VoiceEnd = .focusLost) -> [Effect] {
         // A key parked for the selection read after the "@" key is done first: the read gives up with the field.
         var effects = parkedForSelection != nil ? selectionRead(nil) : []
         if leavesNothing { return effects + dropCommandDraft() }
@@ -2081,7 +2082,7 @@ public final class Composer {
         var spoken = ""
         if let id = voice.id {
             spoken = voice.text
-            effects += cancelVoice(id, refresh: false)
+            effects += cancelVoice(id, refresh: false, because: reason, heard: .putIn)
         }
         var text = draft
         if !isLevelTwo, convertingComposition, let engine, engine.snapshot().isComposing {
@@ -2098,7 +2099,7 @@ public final class Composer {
     public func commitAsTyped() -> [Effect] {
         typePendingAccent()
         var effects: [Effect] = []
-        if let id = voice.id { effects = cancelVoice(id, refresh: false) }
+        if let id = voice.id { effects = cancelVoice(id, refresh: false, because: .secureInput) }
         var text = draft
         if !isLevelTwo, let engine, engine.snapshot().isComposing { text += engine.rawInput }
         return effects + finishAsTyped(text)
@@ -2817,14 +2818,6 @@ public final class Composer {
     func releaseVoice(id: Int, text: String) -> [Effect] {
         voice = .finishing(id: id, text: text)
         return [.stopVoice(id: id), .showPanel]
-    }
-
-    func cancelVoice(_ id: Int, refresh: Bool = true) -> [Effect] {
-        voice = .off
-        actsAfterVoice = false
-        guard refresh else { return [.cancelVoice(id: id)] }
-        setLevelOnePhase()
-        return [.cancelVoice(id: id), .updateMarkedText, wantsPanel ? .showPanel : .hidePanel]
     }
 
     /// `text` as it continues the draft: English words get a separating space.
@@ -3572,7 +3565,7 @@ public final class Composer {
     /// the session closed): start over with nothing pending, without inserting anything or sending a request.
     public func appTookMarkedText() -> [Effect] {
         let wasRequesting = isLevelTwo
-        let recording = voice.id
+        let recording = voiceEnds(.app)
         draft = ""
         pendingAccent = nil
         _ = hangul.flush()
@@ -3775,7 +3768,7 @@ public final class Composer {
             effects.append(leaving && activeCommand?.script?.output == .show ? .detachScript(id: id) : .cancelConversion)
         }
         resetRefine()
-        if let id = voice.id { effects += cancelVoice(id, refresh: false) }
+        if let id = voice.id { effects += cancelVoice(id, refresh: false, because: .other) }
         engine?.clearComposition()
         engineState = engine?.snapshot() ?? .empty
         draft = ""

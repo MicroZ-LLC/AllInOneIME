@@ -71,6 +71,10 @@ extension Composer {
     /// started dictation then). The same for the right Ctrl on Windows (one behaviour).
     public static let voiceArmDelay: TimeInterval = 0.45
 
+    /// How long hands-free dictation goes on hearing no new words before it stops by itself, as the pair's tap stops it
+    /// (`voiceSilent`, on the session's clock: InputSession+Voice.swift): it was left on. A hold never stops on its own.
+    public static let voiceSilenceLimit: TimeInterval = 30
+
     /// The voice key: arms on press, dictation runs while it is held, stops on release. Nil for
     /// modifier changes that are for the Shift logic.
     func handleVoiceKey(key: Key, modifiers: KeyModifiers, timestamp: TimeInterval) -> [Effect]? {
@@ -82,7 +86,7 @@ extension Composer {
             // Released, also when the release itself went unseen (another modifier changed meanwhile).
             let released = voiceKeys.sided ? !modifiers.contains(held) : !modifiers.contains(either)
             // A key or the pointer used since its press: a shortcut's after all (one the app took, unseen here).
-            if released { return heldAlone(for: max(timestamp - voiceKeys.pressedAt, 0)) ? releaseVoice(id: id, text: text) : cancelVoice(id) }
+            if released { return shortcutCause(releasedAt: timestamp).map { cancelVoice(id, because: $0) } ?? releaseVoice(id: id, text: text) }
             return key == voiceKey ? [] : nil
         }
         guard key == voiceKey else {
@@ -132,6 +136,13 @@ extension Composer {
     /// Whether no key went down and the pointer wasn't used in the last `seconds`, anywhere.
     private func heldAlone(for seconds: TimeInterval) -> Bool {
         !keyPressedWithin(seconds) && !pointerUsedWithin(seconds)
+    }
+
+    /// The voice key let go at `timestamp` while its dictation records: what made the hold a shortcut's after all (a key
+    /// or the pointer used since its press, anywhere), nil if nothing did.
+    private func shortcutCause(releasedAt timestamp: TimeInterval) -> VoiceEnd? {
+        let heldFor = max(timestamp - voiceKeys.pressedAt, 0)
+        return keyPressedWithin(heldFor) ? .anotherKey : pointerUsedWithin(heldFor) ? .pointer : nil
     }
 
     /// `voiceArmDelay` after `.armVoice`: starts dictation if the key is still held on its own

@@ -236,6 +236,8 @@ public enum TimerID: Hashable, Sendable {
     case notice(Int)
     /// The voice key has been held long enough to dictate.
     case voiceHold(Int)
+    /// Hands-free dictation (its id) may have heard no new words for `Composer.voiceSilenceLimit`.
+    case voiceSilence(Int)
     /// Autocomplete's pause is over (`Autocomplete.Route.pause`): its suggestion may be asked for.
     case autocomplete(Int)
     /// Suggestions' (`InputSession+Suggestions.swift`): Shift held long enough to turn Translate as You Type on or off, a

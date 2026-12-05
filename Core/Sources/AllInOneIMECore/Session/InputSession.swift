@@ -147,6 +147,8 @@ public final class InputSession {
     /// The latest notice's timer, and the voice key's (older ones do nothing).
     private var noticeToken = 0
     private var voiceArmToken = 0
+    /// When hands-free dictation started or last heard new words: its silence's clock (InputSession+Voice.swift).
+    var voiceHeardAt: TimeInterval = 0
     /// The text the last result put in: a snippet's caret goes back into it (`Composer.Effect.moveCaret`).
     private var lastInserted: String?
     /// The command list as last built from the settings and the extensions.
@@ -322,15 +324,6 @@ public final class InputSession {
             }
         }
         return SessionResponse(handled: handled, outputs: outputs)
-    }
-
-    /// Dictation as the shell recorded it (`SessionEvent.voice`), to the composer.
-    private func voiceHeard(_ update: VoiceUpdate) {
-        switch update {
-        case let .text(text, id): perform(composer.voiceText(text, id: id))
-        case let .finished(text, id): perform(composer.voiceFinished(text, id: id))
-        case let .failed(message, id): perform(composer.voiceFailed(message, id: id))
-        }
     }
 
     /// The composer's answer to something the shell did to it (Translate as You Type turned on, the menu's commit): what
@@ -1393,6 +1386,8 @@ public final class InputSession {
         case let .voiceHold(token):
             guard token == voiceArmToken else { return }
             perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime(), pointerMoved: services.pointerMovedWithin))
+        case let .voiceSilence(id):
+            voiceSilenceElapsed(id)
         case let .autocomplete(token):
             autocompletePaused(token)
         case let .suggestions(timer):
