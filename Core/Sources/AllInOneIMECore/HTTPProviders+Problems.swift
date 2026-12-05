@@ -128,6 +128,6 @@ struct StreamCheck {
         if let problem = HTTPProviders.problem(in: object, provider: provider) { throw problem }
         // An answer's text is read as it is, the key not masked.
         guard json, object["choices"] != nil else { return [] }
-        return try WholeAnswer.events(fromBody: Array(body.utf8), provider: provider)
+        return try WholeAnswer.events(fromBody: Array(body.utf8), provider: provider, hiding: secret)
     }
 }
