@@ -158,7 +158,8 @@ enum PageContextReader {
             }
             if let focused, string(focused, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { return nil }
         }
-        let viewport = element(app, kAXFocusedWindowAttribute).flatMap(frame)
+        let window = element(app, kAXFocusedWindowAttribute)
+        let viewport = window.flatMap(frame)
         // The focused element counts only inside this page (not the address bar), an iframe's too; else the one under
         // the pointer.
         var focusPath: [AXUIElement] = []
@@ -177,8 +178,9 @@ enum PageContextReader {
         let page = snapshot.node(web)  // out of time: what was read by then
         let selection = focusPath.first.flatMap { string($0, kAXSelectedTextAttribute) } ?? string(web, kAXSelectedTextAttribute)
         log.notice("page context: \(snapshot.count) elements read in \(String(format: "%.0f", (budget - deadline.timeIntervalSinceNow) * 1000), privacy: .public) ms")
-        return PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: string(web, kAXTitleAttribute) ?? "",
-                                selection: selection, viewport: viewport)
+        let title = FrontWindowNodes.pageTitle(web: string(web, kAXTitleAttribute),
+                                               window: window.flatMap { string($0, kAXTitleAttribute) })
+        return PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection, viewport: viewport)
     }
 
     /// The page's elements as `PageNode`s: only those inside the viewport, plus the way to the focused field.

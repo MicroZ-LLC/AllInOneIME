@@ -68,7 +68,7 @@ enum FrontContextReader {
             source = files(in: application, deadline: deadline)
         }
         if let context = nonEmpty(source, name) { return context }
-        var window = FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget)
+        let window = FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget)
         return nonEmpty(window.read(application), name)
     }
 
@@ -98,7 +98,7 @@ enum FrontContextReader {
     /// (`ConversationShape`: a search field, a toolbar's, an item in a list, a note's editor), or where none were read:
     /// the window's text is read instead.
     static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
-        var walk = ConversationWalk(deadline: deadline, characters: ReplyContext.Limits.message,
+        var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
         guard let messages = walk.messages(above: focused) else { return nil }
         return .conversation(name: walk.name, messages: messages.components(separatedBy: "\n"))

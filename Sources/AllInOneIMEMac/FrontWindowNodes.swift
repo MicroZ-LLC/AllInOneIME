@@ -74,6 +74,16 @@ public enum FrontWindowNodes {
         !node.isPassword && !node.isField && !skippedRoles.contains(node.role) && node.value == nil
     }
 
+    /// The window's text, as read into `root` (the window's node, `FrontWindowWalk`) and `title`: its lines
+    /// (`FrontContext.windowLines`, only what is inside `viewport`) and its title.
+    public static func window(_ root: PageNode, title: String?, viewport: CGRect?) -> FrontContext.Source {
+        .window(title: title, lines: FrontContext.windowLines(root, viewport: viewport))
+    }
+
+    /// A page's name (`PageContext.title`), from the titles its web area and its window tell (Accessibility's AXTitle):
+    /// the web area's.
+    public static func pageTitle(web: String?, window: String?) -> String { web ?? "" }
+
     /// The volumes mounted (where, and whether on this Mac: `MNT_LOCAL`, what `.volumeIsLocalKey` tells), from the
     /// kernel's mount table as it has it (`MNT_NOWAIT`): no volume is asked, so a network volume that hangs holds nothing
     /// up, as asking a file on it would.
