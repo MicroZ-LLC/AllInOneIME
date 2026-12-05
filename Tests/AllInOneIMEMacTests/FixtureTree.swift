@@ -29,7 +29,8 @@ struct FixtureTree: AccessibilityTree {
     private(set) var focused: Int?
     let reads = Reads()
     /// The reads that get no answer (none in time, as a busy app's): `name` of an element (`kAXParentAttribute`: its
-    /// parent), keyed by `key`; and the one the reader's deadline ends (`runOutOfTime`).
+    /// parent, `kAXChildrenAttribute`: its children), keyed by `key`; and the one the reader's deadline ends
+    /// (`runOutOfTime`).
     private var unanswered: Set<String> = []
     private var timeUpAt: String?
 
@@ -153,14 +154,20 @@ struct FixtureTree: AccessibilityTree {
         return text
     }
 
-    func answer(_ element: Int, _ name: String) -> AccessibilityAnswer {
+    func answer(_ element: Int, _ name: String) -> AccessibilityAnswer<String?> {
         if timeUpAt == Self.key(element, name) { return .timeUp }
         return unanswered.contains(Self.key(element, name)) ? .unanswered : .told(string(element, name))
     }
 
     func strings(_ element: Int, _ names: [String]) -> [String: String] { nodes[element].strings.filter { names.contains($0.key) } }
     func parent(of element: Int) -> Int? { unanswered.contains(Self.key(element, kAXParentAttribute)) ? nil : nodes[element].parent }
-    func children(of element: Int) -> [Int] { nodes[element].children }
+    func children(of element: Int) -> [Int] {
+        unanswered.contains(Self.key(element, kAXChildrenAttribute)) ? [] : nodes[element].children
+    }
+
+    func answer(childrenOf element: Int) -> AccessibilityAnswer<[Int]> {
+        unanswered.contains(Self.key(element, kAXChildrenAttribute)) ? .unanswered : .told(nodes[element].children)
+    }
     func frame(of element: Int) -> CGRect? { nodes[element].frame }
 
     func visibleText(of element: Int) -> String? {

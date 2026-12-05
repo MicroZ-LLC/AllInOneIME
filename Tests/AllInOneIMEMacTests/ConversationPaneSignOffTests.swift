@@ -148,6 +148,34 @@ struct ConversationPaneSignOffTests {
         #expect(read == [10, 11, 12], "\(read)")
     }
 
+    // MARK: Finding 5: children not told
+
+    /// A sidebar's list beside a pane whose messages are a list: where the list's children (element 9) or the pane's
+    /// (element 8) get no answer, the sidebar's conversations are never read in their place; nothing is.
+    @Test(arguments: [nil, 8, 9] as [Int?])
+    func childrenNotToldNeverReadTheSidebar(element: Int?) throws {
+        var tree = FixtureTree("""
+        AXWindow (0,0,800,600) title=T5|nl=0
+          AXWebArea (0,0,800,600) title=T5|nl=0
+            AXGroup (0,0,800,600)
+              AXList (0,0,200,600)
+                AXGroup (0,0,200,50)
+                  AXStaticText (10,10,150,20) val=T12|nl=0
+                AXGroup (0,50,200,50)
+                  AXStaticText (10,30,150,20) val=T14|nl=0
+              AXGroup (200,0,600,600)
+                AXList (200,0,600,500)
+                  AXGroup (200,0,600,50)
+                    AXStaticText (210,10,300,20) val=T20|nl=0
+                  AXGroup (200,50,600,50)
+                    AXStaticText (210,60,300,20) val=T22|nl=0
+                AXTextArea (200,540,600,60) val=T1|nl=1 <== FOCUSED
+        """)
+        if let element { tree.leaveUnanswered(kAXChildrenAttribute, of: element) }
+        let read = elements(try walk(tree))
+        #expect(read == (element == nil ? [12, 14] : []), "\(read)")
+    }
+
     // MARK: Finding 6: nothing more asked once stopped
 
     /// Once a read got no answer, the items older than the one it stopped in are never asked for their DOM id: the last

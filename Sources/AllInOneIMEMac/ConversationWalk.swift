@@ -25,9 +25,9 @@ import Foundation
 /// It fails closed (0.7.7, revisions 8 and 9): where the rules it reads by can't be told, nothing is read: the way up
 /// doesn't come to the field's window or page (a parent not told in time), or the field's role or subrole or a role on
 /// the way up gets no answer while time is left (a busy app's). Any other read it decides by that gets no answer (where a
-/// pane ends, a role inside a message) stops it there, as the reader's deadline does: what was read nearer the field
-/// stays, nothing past it is read, never a guess past a boundary it couldn't tell; in an item before a thread's
-/// composer, that item goes too (it may be the thread before's).
+/// pane ends, a role inside a message, an element's children) stops it there, as the reader's deadline does: what was
+/// read nearer the field stays, nothing past it is read, never a guess past a boundary it couldn't tell; in an item
+/// before a thread's composer, that item goes too (it may be the thread before's).
 ///
 /// Where what was read is the items of a list (`listRoles`: the first one the walk comes to), each item is a message
 /// (`rows`, `ConversationRows`); where some items tell a message's DOM id, only those (Slack's: not its days' dividers
@@ -143,7 +143,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             }
             let before = pieces.count
             fieldsMet = 0
-            let siblings = tree.children(of: parent)
+            guard case let .told(siblings) = heed(tree.answer(childrenOf: parent)) else { continue }
             let at = siblings.firstIndex { tree.same($0, child) }
             // A composer in a list's item (a thread's): the items before its own are its messages, unless that item
             // held text before it (a thread among threads: the other items are other threads), back to the first that
@@ -213,7 +213,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     /// where it is one of the rules' (`rules`: the field's role and subrole, a role on the way up), nothing is read at
     /// all (`unanswered`): no rule would be known to read by. A call that ran into the deadline is the deadline's
     /// (`outOfTime`): what was read stays.
-    private mutating func heed(_ answer: AccessibilityAnswer, rules: Bool = false) -> AccessibilityAnswer {
+    private mutating func heed<Value>(_ answer: AccessibilityAnswer<Value>, rules: Bool = false) -> AccessibilityAnswer<Value> {
         switch answer {
         case .told: break
         case .timeUp: outOfTime = true
@@ -271,9 +271,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                 paneEnded = true
                 return
             }
-            return collectRows(tree.children(of: element), depth: depth, inPage: inPage)
+            guard case let .told(items) = heed(tree.answer(childrenOf: element)) else { return }
+            return collectRows(items, depth: depth, inPage: inPage)
         }
-        let children = tree.children(of: element)
+        guard case let .told(children) = heed(tree.answer(childrenOf: element)) else { return }
         if inPage, place.row != nil, role == kAXButtonRole as String, children.isEmpty,
            let title = tree.string(element, kAXTitleAttribute) {
             return add(title, place, label: true)

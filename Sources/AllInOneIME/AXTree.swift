@@ -12,17 +12,26 @@ struct AXTree: AccessibilityTree {
 
     func string(_ element: AXUIElement, _ name: String) -> String? { ConversationReader.string(element, name, by: deadline) }
 
-    /// A call that fails with less than a call's time left had the deadline's for its timeout: time up, never a busy
-    /// app's no answer.
-    func answer(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer {
+    func answer(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<String?> {
+        ask(element, name).map { value in
+            let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text?.isEmpty == false ? text : nil
+        }
+    }
+
+    func answer(childrenOf element: AXUIElement) -> AccessibilityAnswer<[AXUIElement]> {
+        ask(element, kAXChildrenAttribute).map { ($0 as? [AXUIElement]) ?? [] }
+    }
+
+    /// `name` of `element` as told (nil: it has none), or whether no answer came. A call that fails with less than a
+    /// call's time left had the deadline's for its timeout: time up, never a busy app's no answer.
+    private func ask(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<CFTypeRef?> {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return .timeUp }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(Self.perCall, left))))
         var value: CFTypeRef?
         switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
-        case .success:
-            let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return .told(text?.isEmpty == false ? text : nil)
+        case .success: return .told(value)
         case .noValue, .attributeUnsupported: return .told(nil)
         // None in time (.cannotComplete), the element gone: as `FocusedField.isSecure`'s rule.
         default: return left < Self.perCall ? .timeUp : .unanswered
