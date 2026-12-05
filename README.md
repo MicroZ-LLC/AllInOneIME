@@ -99,7 +99,7 @@ commands below start with it (`~improve`), and so does the app's own text that n
 | `@translate` | Translate into the languages you added (Settings → Common → Translate to, drag to reorder), a line each, three versions with only one; the sentence's own language is skipped. `@translate @improve` together translates and rewrites in one request |
 | `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Type on and ⏎ asks a follow-up: the panel becomes a conversation of up to 5 rounds, then offers to continue in Claude or another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
 | `@reply` | Writes three replies to the message you're answering, in the other party's language and the tone of the app (casual in chat apps, formal in mail, where each reply is a whole email body; or the first of the app's own rewrite styles, set in an earlier version). Give it the message by selecting it, copying it and pressing ⌃V ⏎ in the draft, or taking a screenshot (⌃⇧⌘4, or WeChat's own) and pressing ⌃V ⏎; what you type after it says what to reply: `@reply politely decline`. ⌘R writes three more; see [Replying](#replying-with-reply-new) |
-| `@agent` | Hands the task to a coding agent on your Mac, picked in Settings → Commands → Agent (@agent): Claude Code (the default), Gemini CLI, Kiro CLI, or a command of your own (what you typed is added as its last argument). The page also shows whether each is installed and how it starts. Claude Code runs in the background by default, with a notification when it's done (click it to open the session in Terminal and go on), or see `@tasks`; turn off "Claude Code runs in the background and notifies me" there to open it in Terminal. The other agents open in Terminal with what you typed as their first message. Each uses its own sign-in and settings. In Google Chrome it takes the page along: the address and title, the field you typed in with its form or section (★ marks where you are), the selected text and what's visible in the window — never a password field, never the whole page — so `@agent why doesn't this work` in a sign-in form's username field is about that field, and `@agent why is this blocked` on a pipeline page is about that page; the agent judges which. The page's text goes to the agent as read, marked as coming from the web (not as instructions from you). It needs Accessibility; Chrome builds its page tree for it only while `@agent` is being written there, turned back off after (Settings → More Settings → Privacy → "@agent and @reply take the Chrome page along" turns it all off). The first time it opens Terminal, macOS asks whether AllInOneIME may control Terminal: click OK. (It was `@claude` before 0.6.4.) |
+| `@agent` | Hands the task to a coding agent on your Mac, picked in Settings → Commands → Agent (@agent): Claude Code (the default), Gemini CLI, Kiro CLI, or a command of your own (what you typed is added as its last argument). The page also shows whether each is installed and how it starts. Claude Code runs in the background by default, with a notification when it's done (click it to open the session in Terminal and go on), or see `@tasks`; turn off "Claude Code runs in the background and notifies me" there to open it in Terminal. The other agents open in Terminal with what you typed as their first message. Each uses its own sign-in and settings. In Google Chrome it takes the page along: the address and title, the field you typed in with its form or section (★ marks where you are), the selected text and what's visible in the window — never a password field, never the whole page — so `@agent why doesn't this work` in a sign-in form's username field is about that field, and `@agent why is this blocked` on a pipeline page is about that page; the agent judges which. The page's text goes to the agent as read, marked as coming from the web (not as instructions from you). It needs Accessibility; Chrome builds its page tree for it only while `@agent` is being written there, turned back off after (Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns it all off). The first time it opens Terminal, macOS asks whether AllInOneIME may control Terminal: click OK. (It was `@claude` before 0.6.4.) |
 | `@tasks` | Lists the background Claude tasks (working / done / waiting for you) with their last replies; ⏎ opens one in Terminal, ⌘C copies the reply. The list shows at once as last seen and is brought up to date as Claude Code answers |
 | `@settings` | Opens the settings window right away (picking it is enough) |
 | `@stats` | This week's stats in one row: how many commands you ran this week and how that compares with the same days last week, where they came from on a second line. ⏎ opens Settings → This Week, ⌘C copies the picture (as Copy Image there), Esc cancels; see [This week's stats](#this-weeks-stats-new) |
@@ -178,6 +178,39 @@ saying "No AI in a password field".
 script extensions are also found by the words of their summary, title or keywords (`@email` finds a snippet whose
 summary is "Email signature"), but `run`, `terminal` and `link` commands, snippets and script extensions are never
 offered for an arbitrary sentence.
+**The window in front (0.7.7).** A request that points at what is in front of you takes the text of the window you
+type in, without copying it: `@ 总结这个`, `@ 这个怎么回`, `@question what does this mean`, `@ summarize this page`,
+`@translate 上面的，翻成日语`. A chat app gives its conversation, a browser its page (Chrome, Edge, Arc, Brave, the other
+Chromium browsers and Safari), Finder the selected files (a plain-text file's text too, not on a network volume), any other app the window's
+visible text, read with Accessibility, never the screen. The panel names it before anything is sent ("Slack:
+conversation, 12 messages", "Page: <title>", "Finder: 2 files", "Notes: window text, 8 lines"; "Reading…" while it's
+read, as you type on), and Ask AI goes first once it's read. Only a short request whose words stand for the window
+counts: "this" as the whole request or right after what you ask done to it (`summarize this`, `总结一下这个`, `check
+this`, `explain this to me`), before page, message, email, file or text, or in "what does this mean" or "what is this";
+上面, 这个怎么回, 把这个…, これを要約して, 이거 요약해줘 (`@ I love this` and `@ 我很喜欢这个` are text); "that" (and eso, isso,
+cela, das, それ, 그거) only before such a word or in "what does that mean", never as the last word. Words that also say
+where a thing is (above, 上面, 以上, 上の, 위에, oben, arriba, acima) count only where they stand for what's above: alone or
+at the start (`上面说的对吗`), next to page, message and the like (`the message above`, `上の内容`), or after summarize,
+translate, explain or reply to (`总结上面`); `书在桌子上面`, `above 30 degrees`, `三个月以上`, `100MB以上的文件` and `files
+above 2GB` are text. `@please improve this sentence`, `@improve I know that`, `@ 这个方案我觉得可以`, and
+anything with a colon, a quote, a link, or more than six words (fifteen Chinese characters), twelve (thirty) where the
+request names what it points at ("this page", 上面: `@question what does this page say about revenue` points), is the text
+to work on, as before. A word at the end that you're still typing counts once a punctuation mark follows it or you pause
+for half a second, so the panel names the window before you send. Nothing of the window is sent before that: when the
+action key is what makes the request point, or you press it (⏎, Tab) while "Reading…" shows, it sends nothing (in One @
+it picks no row, unless you moved to one with ↑↓: once the window is read Ask AI is first); once the panel names the
+window it says so, and ⏎ again sends it. With nothing but the pointer (`@translate 这个`) the window's text is what's
+worked on. `@translate` and `@improve` take the window only when the request is the pointer, alone, into a language (in
+any interface language: `@translate this page into Japanese`, `@translate 把这个翻成日语`, `@translate これを英語に翻訳して`,
+`@translate 이거 영어로`, `@translate esto al inglés`) or before a comma and their instruction (`@translate 上面的，翻成日语`,
+`@translate 这个，正式一点`); `@translate 这个怎么卖`, `@translate I love this` or `@translate 这个，我觉得不行` translates what
+you typed, as before. Other commands take the window as what your request is about. Change the
+text so that it no longer points and the window is set aside, not sent; ⌫ with nothing typed after the command (or after
+a lone `@`) takes it off for that draft. A read that takes too long isn't tried again in that draft: ⏎ sends without the
+window (in One @, Ask AI stays first). A saved question asked again with ⌘R never reads it. Nothing readable (WeChat 4 shows Accessibility nothing): a hint to paste a screenshot with ⌃V. Never
+during secure input, in an app with No AI, in a password field, a terminal or a password manager; Settings → More
+Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off. See [Privacy](#privacy).
+
 `@question`, `@improve`, `@translate` and `@reply` send to the AI you chose in Settings → AI only when you press the action key (a screenshot is read on
 this Mac and its text is sent; a question about one sends the image too, made smaller, to an AI that can see images); `@open` searches only on this
 Mac; `@note` and `@reminder` go only to Notes and Reminders on this Mac (`@note` to a folder or to Notion instead, if you chose one); `@agent` uses the agent installed on your Mac (Claude Code's `claude` command by default) and its own account, and it asks
@@ -222,7 +255,8 @@ formal in mail apps, where each reply is a whole email body (or the first of the
 earlier version). The text around the cursor goes along too (not in a password field, nor in a field the Mac can't tell is none, for instance without Accessibility: see [Privacy](#privacy)). ⌫ with nothing typed after `@reply` removes what was pasted. ⏎ or
 a digit inserts a reply; ⌘R writes three more (Esc brings these back), and typing an instruction refines them as for any
 AI result. In Google Chrome, with nothing selected or pasted, it takes the page along as `@agent` does (Settings →
-Privacy → "@agent and @reply take the Chrome page along"). With nothing to reply to and nothing typed, it says what it
+Privacy → "@ reads the window in front and the Chrome page"); `@reply 这个怎么回` anywhere takes the window in front (see
+[One @](#one--say-what-you-want-new)). With nothing to reply to and nothing typed, it says what it
 needs. Hiding sensitive information covers the screenshot's text too; during secure input the clipboard isn't read
 and nothing is sent. A custom command you had named `reply` is now `@myreply`.
 
@@ -778,8 +812,8 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
     Personal Dictionaries, Removed candidates and Text Replacements; Code's coding language, the coding languages
     installed and the coding language library), then the action key.
   - **Suggestions**: their switch, with Insert and "In these apps" under More… (open by itself once either is set).
-  - **Privacy**: hiding sensitive information before sending, the words to hide (while it's on), Apps without AI, what
-    `@agent` and `@reply` take from Chrome, learning English words, Learned…, and sending an anonymous install ID with
+  - **Privacy**: hiding sensitive information before sending, the words to hide (while it's on), Apps without AI, "@ reads
+    the window in front and the Chrome page", learning English words, Learned…, and sending an anonymous install ID with
     the daily update check.
   - **Interface and sync**: Show in Menu Bar, the interface language, Show key hints (the keys explained at the bottom
     of the candidate box; off for a smaller box once you know them) and Sync through iCloud.
@@ -1627,6 +1661,22 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   when it can see images (the Claude API, Gemini, OpenAI's own API, Bedrock's Claude and Nova models, or the CLI
   answering questions). AllInOneIME never keeps or logs it, nor sends it when hiding sensitive information took something
   out; a CLI answering questions keeps it in that CLI's own session history, as it keeps the questions.
+- The window in front (0.7.7; Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page", on
+  by default): a request after `@` that points at what is in front of you (`@ 总结这个`, `@question what does this mean`,
+  `@translate this page into Japanese`) takes the text of the window you type in, read on this Mac with Accessibility
+  (where you allowed it), never the screen: a chat app's conversation above the field, a browser's page (what the window
+  shows of it and the selection; a Chromium browser's page tree is turned on for the read and off after, an Electron
+  app's is woken as for its fields), the files selected in Finder (their names and paths, and the first characters of a
+  plain-text file, which the panel says goes too), or any other window's visible text. It is read only for an AI command
+  (or one @) whose short request stands for the window (see [One @](#one--say-what-you-want-new)), and the panel names it
+  before ⏎ (a word at the end still being typed counts once you pause for half a second; when the action key is what
+  makes the request point, or is pressed while "Reading…" shows, it only reads and shows the window, and ⏎ again sends
+  it). It goes only with that request,
+  to the AI you chose, with sensitive information hidden as for any request; a question asked with it isn't kept in your
+  recent questions. Never read: during secure input, in an app with No AI, in a field the Mac hasn't told is no password
+  field (nor any password field's value), in a terminal or a password manager, the input method's own windows; a file
+  selected in Finder on a network volume isn't opened. AllInOneIME keeps nothing of it and logs only its kind and length;
+  a CLI answering questions keeps it in that CLI's own session history, as it keeps the questions.
 - Hide sensitive information (Settings → More Settings → Privacy; on by default for new installs since 0.7.6, while an install from before keeps its setting, off unless you turned it on): before any request goes out (`@improve`, `@translate`, `@question`, your prompt commands and prompt plugins, with every provider including AllInOneIME Cloud), email addresses, phone numbers, payment card numbers (Luhn-checked), API keys and tokens (`sk-`, `sk-ant-`, `AKIA…`, `ghp_`, `xox…` and long random strings), IP addresses and your own words (a codename, a name) are replaced on the Mac with placeholders such as `[EMAIL_1]`, `[PHONE_1]`, `[ITEM_1]`; the same value gets the same placeholder. The model's results get the real values back before they're shown or inserted, and the panel says "2 items hidden from the AI". A result whose placeholder the model changed beyond recognition is shown as written, marked "⚠ placeholder changed". Jargon list entries holding a hidden value aren't sent. Each kind can be left out in the config (`"phones": false`). Full-width forms (`zhang＠example.com`, `１３８…`) are found too, and a value or phrase may be split by a line break. It recognizes formatted values like emails, numbers and keys; it can't recognize names or addresses (add those as your own words), nor look-alike letters from other alphabets. Applies to requests to your AI service; `@agent` (with the Chrome page it takes along), plugins that fetch from a website (`@stock`) or open one (`@x`) and script extensions send text as typed. In the config: `redaction` (`enabled`, `emails`, `phones`, `cards`, `keys`, `ips`, `customWords`).
 - Autocomplete (off by default) reads the text around the caret after each pause (up to 1,500 characters before it and
   200 after it, never during secure input, in a password field it can tell (without Accessibility a few aren't told:

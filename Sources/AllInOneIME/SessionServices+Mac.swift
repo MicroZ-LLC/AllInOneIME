@@ -117,6 +117,8 @@ extension SessionServices {
         // where it does nothing (a tap meant to switch the input source, or to open Emoji & Symbols, says nothing).
         services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
+        // The window in front for a request that points at it ("@ 总结这个"): Accessibility only, off the main thread.
+        services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.
         // A row that opens an app, a folder or a file shows its own icon (`ItemIcons`): loaded off the main thread with the

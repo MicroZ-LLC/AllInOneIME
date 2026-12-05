@@ -596,7 +596,7 @@ struct SettingsSchema {
             add(toggle("claudeInBackground", tr("Claude Code 在后台运行，做完通知我", "Claude Code runs in the background and notifies me"), nil,
                        config.claudeInBackground), to: &fields) { store.config.claudeInBackground = Self.bool($0) }
         }
-        add(toggle("agentPageContext", UIText.triggered(tr("@agent 和 @reply 带上 Chrome 里的网页", "@agent and @reply take the Chrome page along")), nil,
+        add(toggle("agentPageContext", UIText.triggered(tr("@ 读眼前的窗口和 Chrome 的网页", "@ reads the window in front and the Chrome page")), nil,
                    config.agentPageContext, platforms: [.mac]), to: &fields) { store.config.agentPageContext = Self.bool($0) }
         return fields
     }

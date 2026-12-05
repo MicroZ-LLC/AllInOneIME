@@ -67,6 +67,10 @@ public enum TaskUpdate: Sendable {
     /// `text` nil: none was found, but the image can be sent (`image`).
     case recognized(ScreenText?, image: PromptImage?, request: Int)
     case recognitionFailed(any Error, request: Int)
+    /// The window in front read for request `request` (`readFront`): nil, nothing readable; `timedOut`, not read in time.
+    case front(FrontContext?, timedOut: Bool, request: Int)
+    /// The typing pause `request` waited for is over (`frontPause`).
+    case frontPaused(request: Int)
     /// The commands whose program isn't installed, by check `check` (`InputSession.setCommands`).
     case programs(missing: Set<String>, check: Int)
     /// The name of a folder `@note` saves to, looked up (`MarkdownFolderDestination.name`), for `settings`.
@@ -642,15 +646,6 @@ public final class SessionTasks {
 
     // MARK: - Work that ends on its own
 
-    /// The web page (`PageSource.reader`): a blocking read of up to seconds, on a queue of its own rather than the pool.
-    /// Its id: what `TaskUpdate.page` answers.
-    public func readPage(_ read: @escaping @Sendable () -> PageContext?) -> TaskID {
-        serial += 1
-        let (id, deliver) = (TaskID(slot: nil, serial: serial), deliver)
-        DispatchQueue.global(qos: .userInitiated).async { deliver(.task(id, .page(read()))) }
-        return id
-    }
-
     /// Whether each command's program is installed (`needed`: a command's name and its program), off the session's
     /// thread: the first check asks the user's shell for its PATH, which takes a moment.
     public func checkPrograms(_ needed: [(name: String, program: String)], check: Int, installed: @escaping @Sendable (String) -> Bool) {
@@ -740,22 +735,6 @@ public final class SessionTasks {
                 result = .failed(reason: UIText.describe(error), command: .reminder, text: input, needsTheUser: needsTheUser(error))
             }
             post(.saved(SaveOutcome(result: result, progress: progress, fieldSession: fieldSession)))
-        }
-    }
-
-    /// A screenshot pasted into the draft, read on the device (`ScreenText.recognize`) in `languages`, for request `id`.
-    /// The image goes nowhere and isn't kept; the log has only how many lines were read.
-    public func recognize(_ image: Data, id: Int, languages: [String], with recognizer: any TextRecognizer) {
-        let started = Date()
-        start(nil) { post in
-            do {
-                let (text, small) = try await ScreenText.recognizeWithImage(image, with: recognizer, languages: languages)
-                Self.log.notice("screenshot \(id): \(text?.lineCount ?? 0) lines read in \(String(format: "%.2f", Date().timeIntervalSince(started)))s")
-                post(.recognized(text, image: small, request: id))
-            } catch {
-                Self.log.notice("screenshot \(id): not read (\(String(describing: type(of: error))))")
-                post(.recognitionFailed(error, request: id))
-            }
         }
     }
 }

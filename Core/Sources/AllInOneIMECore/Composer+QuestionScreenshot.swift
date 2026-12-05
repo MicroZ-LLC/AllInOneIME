@@ -152,9 +152,9 @@ extension Composer {
         return insertPasted(text.text)
     }
 
-    /// One @'s rows with a screenshot attached: Ask AI first (it is what a screenshot is pasted for).
+    /// One @'s rows with a screenshot attached (or the window read): Ask AI first (it is what a screenshot is pasted for).
     func screenshotFirst(_ rows: [OneAt.Action]) -> [OneAt.Action] {
-        guard attachment != nil, let ask = rows.firstIndex(where: { if case .write(.question) = $0 { true } else { false } })
+        guard attachmentPutsAskFirst, let ask = rows.firstIndex(where: { if case .write(.question) = $0 { true } else { false } })
         else { return rows }
         var rows = rows
         rows.insert(rows.remove(at: ask), at: 0)

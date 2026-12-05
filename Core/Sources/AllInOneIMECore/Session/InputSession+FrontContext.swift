@@ -1,0 +1,91 @@
+import Foundation
+
+// MARK: - What is in front: the web page `@agent` and `@reply` take, the window a request points at
+
+extension InputSession {
+    /// `@agent …` being written in a web browser: its page is asked for now, ready by ⏎; the draft given up (Esc, deleted,
+    /// refused, another command), it's given back.
+    func wakePageIfAgent() {
+        // `@reply` with nothing selected, copied or pasted takes the page too.
+        let writingAgent = composer.draftCommand == .agent || composer.draftCommand == .reply && composer.replyTakesPage
+        if wokenPage != nil, !writingAgent { return releasePage() }
+        guard agentPageContext, wokenPage == nil, pageLookedFor != fieldSession, writingAgent else { return }
+        pageLookedFor = fieldSession
+        guard let page = pageSource() else { return }
+        wokenPage = page
+        page.wake()
+    }
+
+    /// The web page the field is in (`SessionServices.page`), never where the field's text stays here
+    /// (`FieldInfo.textStaysHere`: a terminal, a password manager).
+    func pageSource() -> PageSource? {
+        fieldTextStaysHere ? nil : services.page(app)
+    }
+
+    /// The page given back, if `@agent` asked for it.
+    func releasePage() {
+        wokenPage?.release()
+        wokenPage = nil
+        pageLookedFor = -1  // written again in this field, asked for again
+    }
+
+    /// What the draft has attached, read (`Composer.Effect.recognizeText`: a screenshot's text, on the device, the image
+    /// going nowhere; `.readFrontContext`: the window in front; `.frontPause`: the typing pause before a word that ends the
+    /// request points at it).
+    func readAttached(_ effect: Composer.Effect) {
+        switch effect {
+        case let .recognizeText(image, id):
+            tasks.recognize(image, id: id, languages: ScreenText.languages(services.loadSettings()), with: services.recognizeText)
+        case let .readFrontContext(id):
+            readFront(id)
+        case let .frontPause(id):
+            tasks.frontPause(id, after: services.frontPause)
+        default:
+            break
+        }
+    }
+
+    /// The answer to `readAttached`, to the composer (`TaskUpdate.recognized`, `.recognitionFailed`, `.front`,
+    /// `.frontPaused`).
+    func attachedRead(_ update: TaskUpdate) -> [Composer.Effect] {
+        switch update {
+        case let .recognized(text, image, request):
+            return composer.recognized(text, image: image, id: request)
+        case let .recognitionFailed(error, request):
+            return composer.recognitionFailed(composer.messages.reply.describe(failure: error), id: request)
+        case let .front(context, timedOut, request):
+            return frontAnswered(context, timedOut: timedOut, id: request)
+        case let .frontPaused(request):
+            return composer.frontPaused(id: request)
+        default:
+            return []
+        }
+    }
+
+    /// Whether the composer may ask for the window in front (`Composer.readsFrontContext`): the switch on
+    /// (`Config.agentPageContext`), and a field that may be read as the selection may (`fieldMayNotBeRead`: secure input
+    /// off, a field known to be no password field; one not asked about yet is asked now, and the window is asked for once it
+    /// is told), whose text doesn't stay here (a terminal, a password manager).
+    func frontMayBeRead() -> Bool {
+        agentPageContext && !fieldTextStaysHere && fieldMayBeReadOrAsks()
+    }
+
+    /// The window in front asked for by the composer (`Composer.Effect.readFrontContext`): the shell's reader
+    /// (`SessionServices.frontContext`), made here and run off this thread (`SessionTasks.readFront`). A shell with none
+    /// for the app, and a field that may not be read now (`frontMayBeRead`), answer nothing readable at once: nothing waits
+    /// for a read that won't come.
+    func readFront(_ id: Int) {
+        guard !fieldMayNotBeRead(), !fieldTextStaysHere, let reader = services.frontContext(app) else {
+            return perform(composer.frontContextRead(nil, id: id))
+        }
+        tasks.readFront(reader, id: id)
+    }
+
+    /// The window's read answered (`TaskUpdate.front`): to the composer, or, not read in time, why not (and whether
+    /// something was waiting to be sent).
+    func frontAnswered(_ context: FrontContext?, timedOut: Bool, id: Int) -> [Composer.Effect] {
+        guard timedOut else { return composer.frontContextRead(context, id: id) }
+        let words = InterfaceWords(language: composer.messages.language)
+        return composer.frontContextFailed(FrontContext.timedOut(words, sending: composer.startsWhenFrontRead), id: id)
+    }
+}

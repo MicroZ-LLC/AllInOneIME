@@ -79,7 +79,7 @@ extension SettingsSpot {
         case .hideSensitive: return tr("发送前隐藏敏感信息", "Hide sensitive information before sending")
         case .wordsToHide: return tr("要隐藏的词", "Words to hide")
         case .appsWithoutAI: return tr("不用 AI 的 App", "Apps without AI")
-        case .pageContext: return UIText.triggered(tr("@agent 和 @reply 带上 Chrome 里的网页", "@agent and @reply take the Chrome page along"))
+        case .pageContext: return UIText.triggered(tr("@ 读眼前的窗口和 Chrome 的网页", "@ reads the window in front and the Chrome page"))
         case .rememberQuestions: return tr("记住最近的问题", "Remember recent questions")
         case .learnEnglishWords: return tr("学习英文词", "Learn English words")
         case .learned: return tr("学到的内容", "Learned")
@@ -207,7 +207,7 @@ extension SettingsSpot {
         case .hideSensitive: return "privacy hide sensitive information redact placeholder email phone card key token ip address 隐私 隐藏 敏感信息 脱敏 占位符 邮箱 电话 卡号 地址"
         case .wordsToHide: return "words codename names hide 词 代号 名字"
         case .appsWithoutAI: return "no ai apps off 不用 AI 关掉"
-        case .pageContext: return "@agent @reply chrome page context accessibility 网页 辅助功能"
+        case .pageContext: return "@agent @reply chrome page context window front this above accessibility 网页 窗口 这个 上面 辅助功能"
         case .rememberQuestions: return "@question ai commands recent questions history forget 最近的问题 提问 记录 历史 忘掉 AI 命令"
         case .learnEnglishWords: return "learn english words 学习 英文词"
         case .installID: return "install id anonymous count installs statistics update check user agent 安装 编号 匿名 统计 安装数 检查更新"
@@ -301,8 +301,8 @@ extension SettingsSpot {
     }
 
     static var pageContextNote: String {
-        UIText.triggered(tr("网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
-                            "The address and what's on screen go along, never a password field; needs Accessibility."))
+        UIText.triggered(tr("在 @ 后说“这个”“上面”“他说的”（如“@ 总结这个”），就读眼前窗口里看得到的文字：聊天的对话、网页、访达里选中的文件，或别的 App 的窗口，发送前先显示出来；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+                            "Say “this”, “above” or “what he said” after @ (as in “@ summarize this”) and the text you can see in the window in front goes along: a chat's conversation, a web page, Finder's selected files or another app's window, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility."))
     }
 
     static var learnEnglishWordsNote: String {

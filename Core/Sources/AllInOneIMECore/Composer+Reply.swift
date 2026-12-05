@@ -22,6 +22,8 @@ extension Composer {
         case screenshot(Screenshot)
         /// A message copied and pasted into `@reply` (its lines kept, at most `ReplyContext.Limits.message`).
         case copiedText(String)
+        /// The window the field is in, read for a request that points at it (Composer+FrontContext.swift).
+        case front(Front)
     }
 
     public enum Screenshot: Equatable, Sendable {
@@ -156,6 +158,7 @@ extension Composer {
         replyState.counter += 1
         replyState.recognitionID = replyState.counter
         replyState.startWhenRead = false
+        replyState.frontAside = nil  // what is pasted wins: never two
         attachment = .screenshot(.recognizing)
         return [.updateMarkedText, .showPanel, .recognizeText(image: image, id: replyState.counter)]
     }
@@ -170,14 +173,23 @@ extension Composer {
         guard !text.isEmpty else { return [.notice(messages.nothingToPaste)] }
         replyState.recognitionID = nil
         replyState.startWhenRead = false
+        replyState.frontAside = nil
         attachment = .copiedText(text)
         return [.updateMarkedText, .showPanel]
     }
 
-    /// ⌫ with nothing typed after the command: the attachment goes (a screenshot still being read is forgotten).
+    /// ⌫ with nothing typed after the command, or, the window in front's chip only, after the magic key (one @; a
+    /// screenshot there goes with the "@", as before 0.7.7): the attachment goes (a screenshot still being read is
+    /// forgotten; the window in front isn't asked for again in this draft).
     func removeAttachment() -> Bool {
-        guard attachment != nil, let command = draftCommand, draft == "\(commandTrigger)\(command.name) " else { return false }
+        guard attachment != nil else { return false }
+        if let command = draftCommand {
+            guard draft == "\(commandTrigger)\(command.name) " else { return false }
+        } else {
+            guard draft == commandTrigger, oneAt != nil, frontOnDraft else { return false }
+        }
         attachment = nil
+        (replyState.frontID, replyState.frontAside, replyState.frontHeld) = (nil, nil, false)
         replyState.recognitionID = nil
         replyState.startWhenRead = false
         replyState.image = nil
@@ -187,6 +199,7 @@ extension Composer {
     /// The screenshot's text for `command` at the action key: the AI's commands' (nil for the others, which had it
     /// pasted, and when there is none).
     func screenshotText(for command: Command) -> String? {
+        if case .front? = attachment { return frontText(for: command) }
         guard case let .screenshot(.ready(text))? = attachment, !Self.pastesScreenshot(command) else { return nil }
         return text.text
     }
@@ -198,6 +211,7 @@ extension Composer {
     /// (`@stock AAPL`), they run first (`Effect.startPlan`), and their outputs go into the intent (`replyContext`). Nil:
     /// the command goes on as usual.
     func startReply(_ command: Command, typed: String) -> Response? {
+        if let waiting = waitForFront() { return waiting }
         if readingScreenshot {
             replyState.startWhenRead = true
             return .consumed([.notice(messages.reply.reading), .showPanel])
@@ -205,16 +219,18 @@ extension Composer {
         guard command == .reply else { return nil }
         var message: String?
         var screen: ScreenText?
+        var front: String?
         switch attachment {
         case let .copiedText(text)?: message = text
         case let .screenshot(.ready(text))?: screen = text
-        case .screenshot(.recognizing)?, nil: break
+        case .front(.ready)?: front = frontText(for: command)
+        case .screenshot(.recognizing)?, .front(.reading)?, nil: break
         }
         // Snippets inside what is typed (`@sig`) are put in at once (`innerPlan`): the intent is the text with them.
         let (plan, snippets, codeLeft) = innerPlan(typed)
         let intent = plan.isEmpty ? plan.input(outputs: []) : typed
         let context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
-                                        field: readFieldText(), provider: provider, chinese: chineseCharacters)
+                                        window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
         if context.isEmpty, !pageContextApplies() { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         let input = Prompt.replyMessage(context)
@@ -230,6 +246,12 @@ extension Composer {
             start = .startPlan(outer: command, plan: plan, id: id)
         }
         return requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
+    }
+
+    /// The response to the action key once `start` is the request's effect (`beginRequest`): the panel shows it, each of
+    /// `commands` (it and those inside its text) counts as used, and code in the text that wasn't run (`codeLeft`) is said.
+    func requestStarted(_ start: Effect, commands: [Command], codeLeft: Bool) -> Response {
+        .consumed([start, .updateMarkedText, .showPanel] + commands.map(used) + (codeLeft ? [.notice(messages.codeNotRun)] : []))
     }
 
     /// `@reply`'s rows: "0" what was typed (none when nothing was), "1"–"3" the replies.
@@ -374,10 +396,37 @@ struct ReplyState {
     /// The follow-up's screenshot as it was sent last: back on the line if that follow-up fails (`popRound`).
     var sentFollowUp: (text: ScreenText, image: PromptImage?)?
     var seesImages: () -> Bool = { false }
+    /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
+    /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
+    var readsFront: () -> Bool = { false }
+    var frontID: Int?
+    var frontDone = false
+    /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
+    var frontAside: Composer.Front?
+    /// The typing pause waited for (`Composer.Effect.frontPause`) and the text it is for; the text typing paused on, or
+    /// the action key was pressed on: a word that ends it points (`Composer.frontPaused`).
+    var frontPause: (id: Int, text: String)?
+    var frontPaused: String?
+    /// Whether the window's chip was on the draft as the panel last showed it: the action key sends it only then
+    /// (`Composer.waitForFront`). Whether the action key asked for it, or came while it was read, nothing sent
+    /// (`Composer.holdForFront`), whether that key does one @'s row as ⏎ does (`frontHeldRuns`; Tab only picks a command)
+    /// should nothing be read, and the draft it was pressed on (it is done only on the same), and whether the next key
+    /// sending it was said in this draft.
+    var frontShown = false
+    var frontHeld = false
+    var frontHeldRuns = true
+    var frontHeldOn: Composer.HeldDraft?
+    var frontHeldSaid = false
+    /// The read timed out in this draft: one @ puts Ask AI first (`Composer.attachmentPutsAskFirst`).
+    var frontTimedOut = false
 
     /// The draft is done: what it had attached goes (the hooks stay).
     mutating func draftEnded() {
         attachment = nil
+        frontID = nil
+        frontDone = false
+        frontAside = nil
+        (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, frontTimedOut) = (nil, nil, false, false, false, false)
         recognitionID = nil
         startWhenRead = false
         context = nil

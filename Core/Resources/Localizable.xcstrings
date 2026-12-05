@@ -2452,6 +2452,53 @@
         }
       }
     },
+    "@ reads the window in front and the Chrome page" : {
+      "comment" : "@ 读眼前的窗口和 Chrome 的网页",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ liest das Fenster im Vordergrund und die Chrome-Seite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lee la ventana en primer plano y la página de Chrome"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lit la fenêtre au premier plan et la page Chrome"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ が手前のウインドウと Chrome のページを読む"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@가 앞에 있는 창과 Chrome 페이지를 읽음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lê a janela em primeiro plano e a página do Chrome"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ 讀取眼前的視窗和 Chrome 的網頁"
+          }
+        }
+      }
+    },
     "@%@ doesn't use the selection; it stays as it is" : {
       "comment" : "@%@ 不用选中的文字，它保持原样",
       "localizations" : {
@@ -2548,6 +2595,7 @@
     },
     "@agent and @reply take the Chrome page along" : {
       "comment" : "@agent 和 @reply 带上 Chrome 里的网页",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3296,6 +3344,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再按 %@ 貼上"
+          }
+        }
+      }
+    },
+    "%@ again to send with it" : {
+      "comment" : "再按 %@ 连同它一起发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drück noch einmal %@, um es mitzusenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ otra vez para enviarlo con la ventana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez de nouveau sur %@ pour l’envoyer avec la fenêtre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度 %@ を押すと、ウインドウの内容と一緒に送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 한 번 더 누르면 창 내용과 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %@ de novo para enviar com a janela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再按 %@ 連同它一起傳送"
           }
         }
       }
@@ -7629,6 +7724,194 @@
         }
       }
     },
+    "%@: %@ files" : {
+      "comment" : "%@：%@ 个文件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ Dateien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : %2$@ fichiers"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@ 個のファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 파일 %2$@개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ arquivos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@ 個檔案"
+          }
+        }
+      }
+    },
+    "%@: 1 file" : {
+      "comment" : "%@：1 个文件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : 1 fichier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：1 個のファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 파일 1개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 arquivo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：1 個檔案"
+          }
+        }
+      }
+    },
+    "%@: conversation, %@ messages" : {
+      "comment" : "%@：对话，%@ 条消息",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Unterhaltung, %2$@ Nachrichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversación, %2$@ mensajes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : conversation, %2$@ messages"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：会話、%2$@ 件のメッセージ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 대화, 메시지 %2$@개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversa, %2$@ mensagens"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：對話，%2$@ 則訊息"
+          }
+        }
+      }
+    },
+    "%@: conversation, 1 message" : {
+      "comment" : "%@：对话，1 条消息",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Unterhaltung, 1 Nachricht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversación, 1 mensaje"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : conversation, 1 message"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：会話、1 件のメッセージ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 대화, 메시지 1개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversa, 1 mensagem"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：對話，1 則訊息"
+          }
+        }
+      }
+    },
     "%@: starts in %@" : {
       "comment" : "%@：用%@开始",
       "localizations" : {
@@ -7672,6 +7955,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@：用%@開始"
+          }
+        }
+      }
+    },
+    "%@: window text, %@ lines" : {
+      "comment" : "%@：窗口文字，%@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Fenstertext, %2$@ Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: texto de la ventana, %2$@ líneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : texte de la fenêtre, %2$@ lignes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：ウインドウのテキスト、%2$@ 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 창 텍스트, %2$@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: texto da janela, %2$@ linhas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：視窗文字，%2$@ 行"
+          }
+        }
+      }
+    },
+    "%@: window text, 1 line" : {
+      "comment" : "%@：窗口文字，1 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Fenstertext, 1 Zeile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: texto de la ventana, 1 línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : texte de la fenêtre, 1 ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：ウインドウのテキスト、1 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 창 텍스트, 1줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: texto da janela, 1 linha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：視窗文字，1 行"
           }
         }
       }
@@ -35695,6 +36072,53 @@
         }
       }
     },
+    "Nothing readable in this window: take a screenshot and press %@ to paste it" : {
+      "comment" : "这个窗口里没有读得到的文字；可以截图后按 %@ 贴进来",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Fenster ist nichts lesbar: Mach ein Bildschirmfoto und drück %@, um es einzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada legible en esta ventana: haz una captura de pantalla y pulsa %@ para pegarla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de lisible dans cette fenêtre : faites une capture d’écran et appuyez sur %@ pour la coller"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このウインドウには読み取れるテキストがありません。スクリーンショットを撮って %@ で貼り付けてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 창에는 읽을 수 있는 텍스트가 없습니다. 스크린샷을 찍고 %@ 키로 붙여 넣으세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada legível nesta janela: faça uma captura de tela e pressione %@ para colá-la"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個視窗裡沒有讀得到的文字；可以截圖後按 %@ 貼進來"
+          }
+        }
+      }
+    },
     "Nothing to undo from the last 10 minutes" : {
       "comment" : "10 分钟内没有可以撤销的设置修改",
       "localizations" : {
@@ -39004,6 +39428,53 @@
         }
       }
     },
+    "Page: %@" : {
+      "comment" : "网页：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページ：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網頁：%@"
+          }
+        }
+      }
+    },
     "Paste it" : {
       "comment" : "粘贴",
       "localizations" : {
@@ -41974,6 +42445,243 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "辨識截圖逾時；請再試一次"
+          }
+        }
+      }
+    },
+    "Reading the window took too long, so nothing was sent; %@ sends without it" : {
+      "comment" : "读取窗口超时，没有发送；按 %@ 不带它发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert, es wurde nichts gesendet; %@ sendet ohne es"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado, así que no se envió nada; %@ lo envía sin ella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps, rien n’a été envoyé ; %@ envoie sans elle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎたため、何も送信していません。%@ を押すとウインドウなしで送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸려 아무것도 보내지 않았습니다. %@ 키를 누르면 창 없이 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais, então nada foi enviado; %@ envia sem ela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時，沒有傳送；按 %@ 不帶它傳送"
+          }
+        }
+      }
+    },
+    "Reading the window took too long, so nothing was sent; try again" : {
+      "comment" : "读取窗口超时，没有发送；再试一次",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert, es wurde nichts gesendet; versuch es noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado, así que no se envió nada; inténtalo de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps, rien n’a été envoyé ; réessayez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎたため、何も送信していません。もう一度お試しください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸려 아무것도 보내지 않았습니다. 다시 시도하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais, então nada foi enviado; tente de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時，沒有傳送；再試一次"
+          }
+        }
+      }
+    },
+    "Reading the window took too long; it's read again when you send" : {
+      "comment" : "读取窗口超时；发送时会再读一次",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert; es wird beim Senden noch einmal gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado; se volverá a leer al enviar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps ; elle sera relue à l’envoi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎました。送信するときにもう一度読み取ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸렸습니다. 보낼 때 다시 읽습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais; ela será lida de novo ao enviar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時；傳送時會再讀一次"
+          }
+        }
+      }
+    },
+    "Reading the window took too long; the request goes without it" : {
+      "comment" : "读取窗口超时；请求不带它发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert; die Anfrage geht ohne es"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado; la solicitud se envía sin ella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps ; la demande part sans elle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎました。リクエストはウインドウなしで送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸렸습니다. 요청은 창 없이 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais; o pedido vai sem ela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時；請求不帶它傳送"
+          }
+        }
+      }
+    },
+    "Reading…" : {
+      "comment" : "读取中…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gelesen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取り中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lendo…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取中…"
           }
         }
       }
@@ -59003,6 +59711,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字也已在剪貼簿中。"
+          }
+        }
+      }
+    },
+    "The text of %@ files goes too" : {
+      "comment" : "%@ 个文件的内容也会发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text von %@ Dateien wird mitgesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se envía el texto de %@ archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte de %@ fichiers est aussi envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個のファイルの内容も送信されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 %@개의 내용도 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto de %@ arquivos também é enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個檔案的內容也會傳送"
+          }
+        }
+      }
+    },
+    "The text of 1 file goes too" : {
+      "comment" : "1 个文件的内容也会发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text von 1 Datei wird mitgesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se envía el texto de 1 archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte de 1 fichier est aussi envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個のファイルの内容も送信されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 1개의 내용도 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto de 1 arquivo também é enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個檔案的內容也會傳送"
           }
         }
       }

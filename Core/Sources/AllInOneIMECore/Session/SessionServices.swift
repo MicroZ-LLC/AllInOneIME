@@ -115,6 +115,13 @@ public struct SessionServices {
     /// The web page the field is in, for `@agent` and `@reply` (`PageSource`; nil: none, or not to be read: the setting,
     /// no permission).
     public var page: (_ app: String?) -> PageSource?
+    /// The window the field in `app` is in, read for a request that points at it (`Composer+FrontContext.swift`): a reader
+    /// made now, on the session's thread, run off it (it may block for seconds), nil from it when nothing is readable.
+    /// Nil: this shell reads no window (the default: Windows and the others answer "nothing readable" through it).
+    public var frontContext: (_ app: String?) -> (@Sendable () -> FrontContext?)? = { _ in nil }
+    /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be
+    /// shorter).
+    public var frontPause: TimeInterval = FrontPointer.pause
     /// Errors only the user can fix (a permission, an account): their notice stays up longer, the text on the clipboard
     /// too. Called off the session's thread.
     public var needsTheUser: @Sendable (Error) -> Bool
