@@ -94,7 +94,9 @@ enum FrontContextReader {
     // MARK: A chat app's conversation
 
     /// The messages above the focused field, as far as what goes (`ReplyContext.Limits.message`), and the conversation's
-    /// name where the window shows one; nil in a toolbar's field (a search field), or where none were read.
+    /// name where the window shows one; nil where the field or what was read above it is no conversation's
+    /// (`ConversationShape`: a search field, a toolbar's, an item in a list, a note's editor), or where none were read:
+    /// the window's text is read instead.
     static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
         var walk = ConversationWalk(deadline: deadline, characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
