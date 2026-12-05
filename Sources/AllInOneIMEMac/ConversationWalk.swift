@@ -11,8 +11,10 @@ import Foundation
 /// an item edited in a list (`ConversationShape.fieldRefusal`). In a web page (a web area on the way up: Slack's, a
 /// browser tab's, Notion's) the static texts before the field, level by level, but no bar's or tabs' (a header), within
 /// the field's pane: never past a pane (a dialog, a landmark, a tab panel: Slack's conversation is a dialog beside its
-/// sidebar) or a resizer, and only the message list once the walk comes to one (0.7.7, revision 7: never the sidebar's
-/// other conversations, the tab rail or a header). Elsewhere, where apps show messages as other elements (Catalyst's
+/// sidebar), another pane beside it (a navigation, a complementary one, a dialog) or a resizer, and only the message
+/// list once the walk comes to one; a list it comes to after other text was read is beside that text, and ends the
+/// pane; a composer in a list's item (a thread's) has the items before it for its messages (0.7.7, revision 7: never
+/// the sidebar's other conversations, the tab rail or a header). Elsewhere, where apps show messages as other elements (Catalyst's
 /// groups of static texts and buttons whose text is in their description, AppKit's table cells), the elements before
 /// the field that carry text, level by level toward the window, stopping at the first level that gave any: the list of
 /// messages is a sibling of the composer, or of a group around it, nearer than the sidebar's list of other
@@ -59,8 +61,11 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var full: Bool {
         count >= characters || visited >= elements - conversationNameElements || timeUp
     }
-    /// Whether the walk reads no further: it is full, or it read the conversation's list.
-    private var done: Bool { full || listRead }
+    /// Whether the walk reads no further: it is full, it read the conversation's list, or the field's pane ended.
+    private var done: Bool { full || listRead || paneEnded }
+    /// Whether more was read than a line between a composer and its list ("Ann is typing…"): a list then is beside what
+    /// was read (a list of channels, of conversations), never its messages.
+    private var readBeforeList: Bool { pieces.count > 1 || pieces.contains { $0.text.count > conversationTypingCharacters } }
 
     /// The text of what comes before `field`, nearest first, as far as `characters`, joined oldest first, one
     /// piece a line (a message a line where they are a list's rows: `rows`): from each element above it on the way up,
@@ -103,7 +108,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private mutating func readLevels(of chain: [(element: Tree.Element, role: String?)], from field: Tree.Element) {
         var reading = true
         var child = field
-        for (parent, _) in chain {
+        for (parent, role) in chain {
             defer { child = parent }
             // The name is a native window's: a page's elements' identifiers are the page's own.
             if !inPage, name == nil { lookForName(in: parent, besides: child) }
@@ -114,11 +119,17 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             let before = pieces.count
             fieldsMet = 0
             let siblings = tree.children(of: parent)
-            if let at = siblings.firstIndex(where: { tree.same($0, child) }) {
-                for sibling in siblings[..<at].reversed() {
-                    collect(sibling, depth: 0, inPage: inPage, in: Place())
-                    if done || paneEnded { break }
-                }
+            let at = siblings.firstIndex { tree.same($0, child) }
+            // A composer in a list's item (a thread's): the items before its own are its messages, unless that item
+            // held text before it (a thread among threads: the other items are other threads).
+            if inPage, let at, role.map(conversationListRoles.contains) == true {
+                if !readBeforeList { collectRows(Array(siblings[..<at]), depth: 0, inPage: true) }
+                paneEnded = true
+                continue
+            }
+            for sibling in siblings[..<(at ?? 0)].reversed() {
+                collect(sibling, depth: 0, inPage: inPage, in: Place())
+                if done { break }
             }
             // Outside a page, the first level with text is this conversation's; further up are other ones, as is what
             // is past a splitter. In a page, the field's pane ends where a pane does: the next level is another's.
@@ -171,13 +182,13 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     /// `element` and what is in it, depth first from its end: in a page its static texts' values (and in a list's row, a
     /// button's title where nothing is in it: a sender's name), never a bar's or tabs'; elsewhere the text of the elements
     /// that carry one (`textRoles`, a button below `depth` 0), counting a form's fields passed by (`fieldsMet`); nothing
-    /// from a splitter on (`paneEnded`: the field's pane ends there; in a page a resizer too). The first list it comes
-    /// to (`listRoles`) is read row by row (`collectRows`).
+    /// from where the field's pane ends on (`paneEnded`: `endsPane`). The first list it comes to (`listRoles`) is read
+    /// row by row (`collectRows`), unless other text was read before it (`readBeforeList`): the pane ends there.
     private mutating func collect(_ element: Tree.Element, depth: Int, inPage: Bool, in place: Place) {
         guard !done, depth < 12 else { return }
         visited += 1
         let role = tree.string(element, kAXRoleAttribute) ?? ""
-        if depth == 0, ConversationShape.endsPane(role) || inPage && role == kAXSliderRole as String {
+        if depth == 0, endsPane(element, role: role, inPage: inPage) {
             paneEnded = true
             return
         }
@@ -192,7 +203,13 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         } else if !collectNative(element, role: role, depth: depth, in: place) {
             return
         }
-        if place.row == nil, conversationListRoles.contains(role) { return collectRows(of: element, depth: depth, inPage: inPage) }
+        if place.row == nil, conversationListRoles.contains(role) {
+            guard !readBeforeList else {
+                paneEnded = true
+                return
+            }
+            return collectRows(tree.children(of: element), depth: depth, inPage: inPage)
+        }
         let children = tree.children(of: element)
         if inPage, place.row != nil, role == kAXButtonRole as String, children.isEmpty,
            let title = tree.string(element, kAXTitleAttribute) {
@@ -222,24 +239,45 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         return true
     }
 
-    /// The rows of `list` (its items; never a table's columns), last first, each one's pieces read told by its row; where
-    /// some items tell a message's DOM id (`ConversationRows.isMessageID`), only those. The conversation, where a row
-    /// gave text: nothing more is read (`listRead`).
-    private mutating func collectRows(of list: Tree.Element, depth: Int, inPage: Bool) {
-        let items = tree.children(of: list)
-        let ids = inPage ? items.map { tree.string($0, "AXDOMIdentifier") } : []
-        let timed = ids.contains(where: ConversationRows.isMessageID)
+    /// The rows of a list, its `items` (never a table's columns), last first, each one's pieces read told by its row;
+    /// where one of its last items (`conversationIDScan` at most) tells a message's DOM id (`ConversationRows.isMessageID`,
+    /// Slack's), only the items that do. The conversation, where a row gave text: nothing more is read (`listRead`).
+    private mutating func collectRows(_ items: [Tree.Element], depth: Int, inPage: Bool) {
+        var ids: [Int: String] = [:], scanned = items.endIndex, timed = false
+        for index in items.indices.reversed().prefix(inPage ? conversationIDScan : 0) where !full {
+            scanned = index
+            ids[index] = domID(items[index])
+            if ConversationRows.isMessageID(ids[index]) {
+                timed = true
+                break
+            }
+        }
         var read = false
-        for (index, item) in items.enumerated().reversed() {
-            if timed, !ConversationRows.isMessageID(ids[index]) { continue }
-            if tree.string(item, kAXRoleAttribute) == kAXColumnRole as String { continue }
+        for index in items.indices.reversed() where !full {
+            if timed, !ConversationRows.isMessageID(index >= scanned ? ids[index] : domID(items[index])) { continue }
+            if tree.string(items[index], kAXRoleAttribute) == kAXColumnRole as String { continue }
             rowsMet += 1
             let before = pieces.count
-            collect(item, depth: depth + 1, inPage: inPage, in: Place(row: rowsMet))
+            collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet))
             read = read || pieces.count > before
-            if full { break }
         }
         listRead = read
+    }
+
+    /// An item's DOM id, an element visited.
+    private mutating func domID(_ item: Tree.Element) -> String? {
+        visited += 1
+        return tree.string(item, "AXDOMIdentifier")
+    }
+
+    /// Whether `element` (of `role`), on the way up beside the field's, ends the field's pane: a splitter; in a page
+    /// another pane (`conversationBesideSubroles`) or a resizer (a slider no wider than `conversationResizerWidth`, or
+    /// one whose frame isn't told: Slack's, an input not shown; not a voice note's player).
+    private func endsPane(_ element: Tree.Element, role: String, inPage: Bool) -> Bool {
+        if ConversationShape.endsPane(role) { return true }
+        guard inPage else { return false }
+        if role == kAXSliderRole as String { return (tree.frame(of: element)?.width ?? 0) <= conversationResizerWidth }
+        return tree.string(element, kAXSubroleAttribute).map(conversationBesideSubroles.contains) == true
     }
 
     private mutating func add(_ text: String, _ place: Place, label: Bool = false) {
@@ -308,5 +346,15 @@ private let conversationPageSkippedRoles: Set<String> = [kAXToolbarRole, kAXTabG
 /// conversation is a dialog beside its sidebar).
 private let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXLandmarkMain", "AXLandmarkComplementary",
                                                      "AXLandmarkNavigation", "AXTabPanel"]
+/// In a page, beside the field's pane (on the way up): a pane of these subroles is another's (a navigation's list of
+/// conversations, a complementary thread, a dialog). Not the main landmark: it may hold the messages of a composer
+/// placed after it.
+private let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
 /// What holds a list's items, each of them a row: a message, where they are a conversation's.
 private let conversationListRoles: Set<String> = [kAXListRole, kAXTableRole, kAXOutlineRole, kAXGridRole]
+/// The most characters of what may be read between a composer and its list (one line: "Ann is typing…").
+let conversationTypingCharacters = 60
+/// How many of a list's last items are asked for their DOM id at the most, to tell whether its items tell a message's.
+let conversationIDScan = 10
+/// The widest a page's slider is that is a pane's resizer, not a player's.
+let conversationResizerWidth: CGFloat = 8
