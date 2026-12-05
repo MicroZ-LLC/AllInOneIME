@@ -4,17 +4,17 @@ import Testing
 /// The menu bar panel drawn as widgets (`FloatingPanelView`) in each of its states: loading, Reminders not allowed or not
 /// asked yet, reading failed, Claude Code not installed, nothing yet, more than fits, a row swiped open; each drawn
 /// offscreen without a crash, at the panel's width and the height it measured. This week's card gets its numbers through
-/// `DashboardSources.weekStats` (read again on Refresh), never from the stats store; the battery ring is there only with
-/// a battery; the Mac's readings and the clock run only while the panel is down. The panel is in the input method's
-/// executable target, so (as Regress076FollowUpTests does) all of Sources/AllInOneIME is compiled into a child with
-/// main.swift's dispatch replaced, with the self-test's stand-ins (`PanelStandIns`) for everything it reads. Offline.
+/// `DashboardSources.weekStats` (read again on Refresh), never from the stats store; the clock runs only while the panel
+/// is down. The panel is in the input method's executable target, so (as Regress076FollowUpTests does) all of
+/// Sources/AllInOneIME is compiled into a child with main.swift's dispatch replaced, with the self-test's stand-ins
+/// (`PanelStandIns`) for everything it reads. Offline.
 @Suite(.serialized)
 struct PanelWidgetsStateTests {
     private func report() throws -> [String: String] { try PanelWidgetsStateChild.report.get() }
 
     @Test func everyStateRendersAtThePanelsSize() throws {
         let report = try report()
-        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped", "nobattery"] {
+        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped"] {
             #expect(report["render.\(state)"] == "true", "\(state) wasn't drawn: \(report["output"] ?? "")")
         }
     }
@@ -43,13 +43,7 @@ struct PanelWidgetsStateTests {
         }
     }
 
-    @Test func theBatteryRingOnlyWithABattery() throws {
-        let report = try report()
-        #expect(report["battery.with"] == "true", "\(report["output"] ?? "")")
-        #expect(report["battery.without"] == "true", "\(report["output"] ?? "")")
-    }
-
-    @Test func theReadingsAndTheClockRunOnlyWhileItsDown() throws {
+    @Test func theClockRunsOnlyWhileItsDown() throws {
         let report = try report()
         #expect(report["timers.whileDown"] == "true", "\(report["output"] ?? "")")
         #expect(report["timers.closed"] == "true", "\(report["output"] ?? "")")
@@ -188,14 +182,13 @@ MainActor.assumeIsolated {
     weekly.week = nil
     sample.refresh()
     say("week.none", sample.weekStats == nil)
-    // The battery ring with a battery; the Mac's readings and the clock while it's down.
-    say("battery.with", sample.metrics.battery != nil && RingsWidget.rings(battery: sample.metrics.battery) == [.cpu, .memory, .battery])
-    say("timers.whileDown", sample.metrics.isRunning && sample.clock.isRunning && sample.metrics.memory != nil)
+    // The clock while it's down.
+    say("timers.whileDown", sample.clock.isRunning)
     sample.closeDropDown()
-    say("timers.closed", !sample.metrics.isRunning && !sample.clock.isRunning && sample.isIdle && sample.metrics.memory != nil)
+    say("timers.closed", !sample.clock.isRunning && sample.isIdle)
     sample.show(below: NSScreen.screens.first.map { CGRect(x: $0.visibleFrame.maxX - 200, y: $0.visibleFrame.maxY, width: 22, height: 24) }
                 ?? CGRect(x: 1240, y: 875, width: 22, height: 24))
-    say("timers.again", sample.metrics.isRunning && sample.clock.isRunning)
+    say("timers.again", sample.clock.isRunning)
     sample.closeDropDown()
 
     let crowded = standIns()
@@ -218,13 +211,6 @@ MainActor.assumeIsolated {
         render(many, "swiped")
     }
     many.closeDropDown()
-
-    let desktop = standIns()
-    desktop.sampler = FakeSampler.design(battery: false)
-    let nobattery = shown(desktop.sources)
-    say("battery.without", nobattery.metrics.battery == nil && RingsWidget.rings(battery: nil) == [.cpu, .memory])
-    render(nobattery, "nobattery")
-    nobattery.closeDropDown()
     fflush(stdout)
 }
 exit(0)

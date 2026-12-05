@@ -3,8 +3,8 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-// The panel's other cards (`FloatingPanelView`): this week's stats, autocomplete's switch, and the column of the Mac's
-// own (`SystemColumn`).
+// The panel's other cards (`FloatingPanelView`): this week's stats, autocomplete's switch, and the clock's column
+// (`ClockColumn`).
 
 /// This week's stats: the count big, its unit, the change from last week, and the days so far as a sparkline; a click
 /// opens Settings → This Week. All of it from its row (`DashboardSources.weekStats`), never the stats store.
@@ -91,73 +91,103 @@ struct AutocompleteWidget: View {
 }
 
 
-// MARK: - The Mac's own
+// MARK: - The clock
 
-/// The right column: the date and a big clock over this week's days, then the CPU, memory and battery rings, as
-/// `SystemMetrics` and `PanelClock` read them while the panel is down. It observes them itself, so only it is drawn
-/// again on each sample.
-struct SystemColumn: View {
+/// The right column: the clock's card alone (`ClockWidget`), as tall as the cards beside it, as `PanelClock` reads the
+/// time while the panel is down. It observes the clock itself, so only it is drawn again on each new minute.
+struct ClockColumn: View {
     static let width: CGFloat = 210
-    @ObservedObject var metrics: SystemMetrics
     @ObservedObject var clock: PanelClock
 
-    static var cpuName: String { tr("处理器", "CPU") }
-    static var memoryName: String { tr("内存", "Memory") }
-
     var body: some View {
-        VStack(spacing: FloatingPanelView.gap) {
-            // The rings card as tall as it's meant to be, whatever the column's height; all the rest goes to the clock's
-            // card (the clock in its middle), so the column ends where the cards beside it do.
-            ClockWidget(date: clock.date)
-            RingsWidget(cpu: metrics.cpu, memory: metrics.memory, battery: metrics.battery)
-                .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-
-    /// "23%"; "–" before there's a value (the CPU's first two seconds).
-    static func percent(_ value: Double?) -> String {
-        value.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
+        ClockWidget(date: clock.date)
     }
 }
 
 /// The date, the time big (with the 12- or 24-hour clock, as the Mac shows times), and this week's days under it, all
 /// in the card's middle: a taller card leaves even room above and below, never a block of blank between the clock and
-/// the days.
+/// the days. Given `roomyHeight` or more (the column beside a panel with more listed), the hours and the minutes are
+/// drawn on two lines, larger: the card, alone in its column, never looks empty.
 struct ClockWidget: View {
     let date: Date
     @Environment(\.colorScheme) private var scheme
 
+    static let roomyHeight: CGFloat = 400
+
+    /// The time as shown (`time`): its digits ("9:41"), its "AM" or "PM" (none with the 24-hour clock), and whether that
+    /// goes first.
+    typealias Time = (digits: String, period: String?, periodFirst: Bool)
+
     var body: some View {
+        // The compact face sizes the card (the cards beside it set the panel's height, never the clock); the face drawn
+        // is the one for the height the card is given.
+        face(roomy: false).hidden().accessibilityHidden(true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                GeometryReader { proxy in
+                    face(roomy: proxy.size.height >= Self.roomyHeight)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
+                }
+            }
+            .widgetCard(scheme)
+            .accessibilityElement(children: .combine)
+    }
+
+    private func face(roomy: Bool) -> some View {
         let locale = Locale(identifier: UIText.language)
         let time = Self.time(date, clock24: UIText.clock24 ?? ReminderDraft.systemUses24HourClock, language: UIText.language)
-        VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             Text(date.formatted(.dateTime.month(.abbreviated).day().weekday(.abbreviated).locale(locale)))
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if time.periodFirst, let period = time.period { periodText(period) }
-                Text(verbatim: time.digits)
-                    .font(.system(size: 64, weight: .bold, design: .rounded).monospacedDigit())
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                if !time.periodFirst, let period = time.period { periodText(period) }
-            }
+                .font(.system(size: roomy ? 17 : 15, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+            if roomy { stacked(time) } else { line(time) }
             WeekStrip(now: date).padding(.top, 14).accessibilityHidden(true)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .widgetCard(scheme)
-        .accessibilityElement(children: .combine)
     }
 
-    private func periodText(_ period: String) -> some View {
-        Text(verbatim: period).font(.system(size: 18, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+    /// "9:41 AM" on one line.
+    private func line(_ time: Time) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if time.periodFirst, let period = time.period { periodText(period, size: 18) }
+            Text(verbatim: time.digits)
+                .font(.system(size: 64, weight: .bold, design: .rounded).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.6)
+            if !time.periodFirst, let period = time.period { periodText(period, size: 18) }
+        }
+    }
+
+    /// The hours over the minutes, close together, "AM" or "PM" after the minutes (before the hours where the language
+    /// puts it first: 「上午」); said as one time.
+    private func stacked(_ time: Time) -> some View {
+        let parts = time.digits.split(separator: ":").map(String.init)
+        let spoken = time.period.map { time.periodFirst ? "\($0) \(time.digits)" : "\(time.digits) \($0)" } ?? time.digits
+        let size: CGFloat = 112
+        let font = Font.system(size: size, weight: .bold, design: .rounded).monospacedDigit()
+        // Lines as close as the digits allow (a line's height is mostly above and below them), and less of that room
+        // above the hours and below the minutes.
+        return VStack(alignment: .leading, spacing: -0.36 * size) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if time.periodFirst, let period = time.period { periodText(period, size: 22) }
+                Text(verbatim: parts.first ?? time.digits).font(font).lineLimit(1).minimumScaleFactor(0.5)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(verbatim: parts.dropFirst().first ?? "").font(font).lineLimit(1).minimumScaleFactor(0.5)
+                if !time.periodFirst, let period = time.period { periodText(period, size: 22) }
+            }
+        }
+        .padding(.vertical, -0.12 * size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spoken))
+    }
+
+    private func periodText(_ period: String, size: CGFloat) -> some View {
+        Text(verbatim: period).font(.system(size: size, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
             .lineLimit(1).fixedSize()
     }
 
     /// The time as the panel's reminders show times (`ReminderDraft.clock`): with the 24-hour clock "09:41", else "9:41"
     /// and its "AM" or "PM" in `language` (「上午」, 「下午」, before it where the language puts it first).
-    static func time(_ date: Date, clock24: Bool, language: String, calendar: Calendar = .current)
-        -> (digits: String, period: String?, periodFirst: Bool) {
+    static func time(_ date: Date, clock24: Bool, language: String, calendar: Calendar = .current) -> Time {
         let hour = calendar.component(.hour, from: date), minute = calendar.component(.minute, from: date)
         if clock24 { return (String(format: "%02d:%02d", hour, minute), nil, false) }
         let formatter = DateFormatter()
@@ -212,80 +242,6 @@ private extension DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = locale
         return formatter.veryShortStandaloneWeekdaySymbols ?? ["S", "M", "T", "W", "T", "F", "S"]
-    }
-}
-
-/// The CPU, the memory and, on a Mac with one, the battery as rings, the percent inside, spread evenly across the card:
-/// two or three, the card as tall either way.
-struct RingsWidget: View {
-    enum Ring: Hashable { case cpu, memory, battery }
-
-    let cpu: Double?
-    let memory: Double?
-    let battery: BatteryReading?
-    @Environment(\.colorScheme) private var scheme
-
-    /// The CPU and the memory always; the battery only with one (none on a Mac mini or an iMac).
-    static func rings(battery: BatteryReading?) -> [Ring] {
-        battery == nil ? [.cpu, .memory] : [.cpu, .memory, .battery]
-    }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Self.rings(battery: battery), id: \.self) { ring in gauge(ring).frame(maxWidth: .infinity) }
-        }
-        .padding(.horizontal, 6).padding(.vertical, 18)
-        .widgetCard(scheme)
-    }
-
-    @ViewBuilder
-    private func gauge(_ ring: Ring) -> some View {
-        switch ring {
-        case .cpu:
-            RingGauge(label: Text(SystemColumn.cpuName), value: cpu, color: .blue)
-        case .memory:
-            RingGauge(label: Text(SystemColumn.memoryName), value: memory, color: .purple)
-        case .battery:
-            let low = (battery?.fraction ?? 1) < 0.2 && battery?.charging == false
-            RingGauge(label: Text(Image(systemName: Self.batterySymbol(battery)))
-                        .accessibilityLabel(battery?.charging == true ? tr("电池，正在充电", "Battery, charging") : tr("电池", "Battery")),
-                      value: battery?.fraction, color: low ? .red : .green)
-        }
-    }
-
-    /// The battery as the menu bar draws it: a bolt while it charges, else about how full.
-    static func batterySymbol(_ battery: BatteryReading?) -> String {
-        guard let battery else { return "battery.0percent" }
-        if battery.charging { return "battery.100percent.bolt" }
-        switch battery.fraction {
-        case ..<0.13: return "battery.0percent"
-        case ..<0.38: return "battery.25percent"
-        case ..<0.63: return "battery.50percent"
-        case ..<0.88: return "battery.75percent"
-        default: return "battery.100percent"
-        }
-    }
-}
-
-struct RingGauge: View {
-    let label: Text
-    let value: Double?
-    let color: Color
-
-    var body: some View {
-        VStack(spacing: 10) {
-            label.font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.7).frame(height: 15)
-            ZStack {
-                Circle().stroke(color.opacity(0.2), lineWidth: 6)
-                Circle().trim(from: 0, to: value ?? 0)
-                    .stroke(color.gradient, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Text(verbatim: SystemColumn.percent(value)).font(.system(size: 13.5, weight: .bold, design: .rounded).monospacedDigit())
-            }
-            .frame(width: 50, height: 50)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

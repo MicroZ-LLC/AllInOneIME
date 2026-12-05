@@ -4,15 +4,14 @@ import AppKit
 import CoreImage
 import SwiftUI
 
-/// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [nobattery] [short]
-/// [scrolled] [swipe=reminder|note]`: the menu bar panel drawn with the self-test's sample data (`PanelStandIns`: this
-/// week's sample, the Mac's readings fixed by `FakeSampler`, the clock stopped at the sample's time, 12-hour in English
-/// and 24-hour in Chinese as the self-test's images are, whatever this Mac uses) and two sample background commands;
-/// `long`: long titles and replies, to see what is cut; `many`: more reminders and tasks than fit (the tasks' search
-/// field, "2 more…"); `empty`: nothing yet; `nobattery`: a Mac without a battery (no battery ring); `short`: on a screen
-/// whose visible part is 600 pt tall (the panel capped below it: `FloatingPanel.maxPanelHeight`); `scrolled`: its cards
-/// scrolled to their end under the header, which stays. Drawn offscreen, so it needs
-/// no unlocked screen and shows nothing: over the showcase's colorful backdrop (or a plain light or dark one), the glass
+/// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [short] [scrolled]
+/// [swipe=reminder|note]`: the menu bar panel drawn with the self-test's sample data (`PanelStandIns`: this week's
+/// sample, the clock stopped at the sample's time, 12-hour in English and 24-hour in Chinese as the self-test's images
+/// are, whatever this Mac uses) and two sample background commands; `long`: long titles and replies, to see what is
+/// cut; `many`: more reminders and tasks than fit (the tasks' search field, "2 more…"); `empty`: nothing yet; `short`:
+/// on a screen whose visible part is 600 pt tall (the panel capped below it: `FloatingPanel.maxPanelHeight`);
+/// `scrolled`: its cards scrolled to their end under the header, which stays. Drawn offscreen, so it needs no unlocked
+/// screen and shows nothing: over the showcase's colorful backdrop (or a plain light or dark one), the glass
 /// being that backdrop blurred (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes
 /// `panel.png`, then `panel-swipe.png` with the first task (with `swipe=`, the first reminder or note) swiped open to its
 /// Remove button, at twice the panel's size in points (a Retina screen's pixels). Nothing real is read or run.
@@ -38,7 +37,6 @@ enum PanelWidgetsShowcase {
             ?? .colorful
         let stand = PanelStandIns()
         stand.sample(chinese: chinese)
-        stand.sampler = FakeSampler.design(battery: !options.contains("nobattery"))
         let samples = PanelWidgetSamples(stand: stand, chinese: chinese)
         if options.contains("long") { samples.lengthen() }
         if options.contains("many") { samples.multiply() }
@@ -57,9 +55,7 @@ enum PanelWidgetsShowcase {
         }
         panel.checksOcclusion = false  // an invisible window never counts as seen
         panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
-        // A second sample (the CPU needs two), then nothing more: both images show the same.
-        panel.metrics.sample()
-        panel.metrics.stop()
+        // The clock stopped at the sample's time: both images show the same.
         panel.clock.stop()
         settle(1.5)
         draw(panel, over: backdrop, chinese: chinese, appearance: appearance, to: output, name: "panel")

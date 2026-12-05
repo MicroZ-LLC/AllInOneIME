@@ -18,7 +18,7 @@ private extension View {
 
 /// What the menu bar panel shows, as widgets on one wide pane of glass: the header with the counts and a refresh
 /// button, any notice, then the cards in rows (the reminders, the notes, this week; the Claude tasks and autocomplete;
-/// the background commands while there are any) and the column of the Mac's own beside them (`SystemColumn`). Taller
+/// the background commands while there are any) and the clock's column beside them (`ClockColumn`). Taller
 /// than the panel may be, the cards scroll under the header, which stays where it is. Follows light and dark mode and
 /// the interface language (`tr`).
 struct FloatingPanelView: View {
@@ -49,7 +49,7 @@ struct FloatingPanelView: View {
     static let wideColumn: CGFloat = 236
     static let narrowColumn: CGFloat = 170
     static let gridWidth = wideColumn + 2 * narrowColumn + 2 * gap
-    static let width = gridWidth + gap + SystemColumn.width + 2 * padding
+    static let width = gridWidth + gap + ClockColumn.width + 2 * padding
 
     /// Between the header and the cards, the part on the cards' side: room for their shadows when they scroll under it.
     private static let shadowRoom: CGFloat = 6
@@ -89,7 +89,7 @@ struct FloatingPanelView: View {
     private var cards: some View {
         HStack(alignment: .top, spacing: Self.gap) {
             grid
-            SystemColumn(metrics: panel.metrics, clock: panel.clock).frame(width: SystemColumn.width).frame(maxHeight: .infinity)
+            ClockColumn(clock: panel.clock).frame(width: ClockColumn.width).frame(maxHeight: .infinity)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
