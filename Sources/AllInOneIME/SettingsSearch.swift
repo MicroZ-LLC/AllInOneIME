@@ -178,7 +178,7 @@ extension SettingsSpot {
             return "shuangpin double pinyin full pinyin typing scheme 双拼 全拼 雙拼 双拼方案 雙拼方案 输入方式 方案 拼音 中文 "
                 + "zhuyin bopomofo daqian taiwan 注音 注音符號 注音符号 大千 標準 标准 ㄅㄆㄇ 台灣 台湾 "
                 + "wubi wubi86 86 五笔 五筆 五笔86 五笔字型 "
-                + "quick quick5 sucheng jianyi cangjie 速成 簡易 简易 速成输入法 速成輸入法 "
+                + "quick quick5 sucheng jianyi cangjie 速成 簡易 简易 简化仓颉 簡化倉頡 速成输入法 速成輸入法 "
                 + PinyinScheme.others.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
                 + " shape codes aux code 辅助码 辅码 形码 " + UIText.shapeCodeLabel + " "
                 + ShapeCode.allCases.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
