@@ -196,26 +196,45 @@ extension FrontPointer {
                                                  "바꿔주세요"]
     /// What an instruction after the pointer and a separator starts with, for `@translate` and `@improve` (revision 6):
     /// besides a language, an "into" or a request verb, a word for how it should read ("上面的，正式一点", "this page, more
-    /// formal"). Anything else is a sentence: "这个，我觉得不行" is translated as typed.
-    static let styleWords: [Phrase] = phrases([
-        "正式", "委婉", "简短", "简洁", "简单", "礼貌", "客气", "口语", "随意", "通俗", "专业", "地道", "自然", "流畅", "更", "用",
-        "改成", "换成", "語氣", "语气", "簡短", "簡潔", "簡單", "禮貌", "客氣", "口語", "隨意", "專業", "道地", "流暢", "換成",
-        "formal", "formally", "more", "less", "shorter", "longer", "short", "polite", "politely", "casual", "concise",
-        "simpler", "simple", "friendlier", "friendly", "professional", "briefly", "brief", "make", "keep",
+    /// formal"). Anything else is a sentence: "这个，我觉得不行" is translated as typed. A word that also starts sentences
+    /// (更, 用, make, keep, more, less, más, plus, mais…) counts only with the style or language after it ("更正式",
+    /// "用英文", "make it shorter", "more formal"): "这个，用不了", "这个，更好的办法是…" are sentences (the fourth review's F2).
+    static let styleWords: [Phrase] = phrases(chineseStyles + [
+        "改成", "换成", "語氣", "语气", "換成",
+        "formal", "formally", "shorter", "longer", "short", "polite", "politely", "casual", "concise", "simpler", "simple",
+        "friendlier", "friendly", "professional", "briefly", "brief",
         "丁寧", "敬語", "短く", "簡潔", "カジュアル", "フォーマル", "やさしく", "わかりやすく",
         "정중", "공손", "짧게", "간단", "존댓말", "반말", "격식", "자연스럽게",
         "formeller", "förmlicher", "förmlich", "kürzer", "höflicher", "höflich", "einfacher", "lockerer", "freundlicher",
-        "más", "menos", "corto", "educado", "sencillo", "plus", "moins", "formel", "court", "poli", "mais", "curto", "simples",
-    ])
+        "corto", "educado", "sencillo", "formel", "court", "poli", "curto", "simples",
+    ] + chineseStyles.flatMap { ["更" + $0, "更加" + $0, "用" + $0, "用更" + $0] } + chineseLanguages.map { "用" + $0 }
+        + styled(["more", "less", "make it more", "make it less"], englishStyles)
+        + styled(["make it", "keep it"], englishStyles + ["shorter", "longer", "short", "simpler", "simple", "friendlier", "brief"])
+        + styled(["más", "menos", "mais"], ["formal", "corto", "curto", "educado", "sencillo", "simples", "casual"])
+        + styled(["plus", "moins"], ["formel", "court", "poli", "simple"]))
+    /// How a Chinese instruction says the text should read: alone, or after 更, 更加, 用 or 用更 ("正式一点", "更正式",
+    /// "用口语").
+    static let chineseStyles = ["正式", "委婉", "简短", "简洁", "简单", "礼貌", "客气", "口语", "随意", "通俗", "专业", "地道",
+                                "自然", "流畅", "簡短", "簡潔", "簡單", "禮貌", "客氣", "口語", "隨意", "專業", "道地", "流暢"]
+    /// ... an English one, after "more", "less", "make it" or "keep it" ("more formal", "keep it polite").
+    static let englishStyles = ["formal", "polite", "casual", "concise", "professional", "friendly"]
+
+    /// Each of `words` after each of `leads`: "more formal", "make it shorter".
+    static func styled(_ leads: [String], _ words: [String]) -> [String] {
+        leads.flatMap { lead in words.map { "\(lead) \($0)" } }
+    }
     /// The languages a text is put into, as a request names them: `Language`'s names and more.
     static let languages: [Phrase] = phrases(Language.allCases.flatMap { [$0.englishName.lowercased(), $0.displayName] } + [
         "english", "chinese", "simplified chinese", "traditional chinese", "japanese", "korean", "french", "german",
         "spanish", "portuguese", "brazilian portuguese", "italian", "russian", "arabic", "hindi", "vietnamese", "thai",
         "indonesian", "dutch", "turkish", "polish",
+    ] + chineseLanguages)
+    /// The languages in Chinese: also after 用 ("用英文").
+    static let chineseLanguages = [
         "英文", "英语", "英語", "中文", "汉语", "漢語", "简体中文", "繁体中文", "繁體中文", "简体", "繁体", "繁體", "日语", "日語",
         "日文", "韩语", "韓語", "韩文", "韓文", "法语", "法語", "法文", "德语", "德語", "德文", "西班牙语", "西班牙語", "西语",
         "葡萄牙语", "葡萄牙語", "葡语", "意大利语", "義大利語", "俄语", "俄語", "阿拉伯语", "越南语", "泰语",
-    ])
+    ]
 
     /// Every language a request may name, in any interface language's form: what an instruction may start with.
     static let allLanguages: [Phrase] = intoForms.flatMap(\.languages) + phrases(japaneseLanguages + koreanLanguages)

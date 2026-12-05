@@ -134,7 +134,8 @@ struct FrontPointerTests {
     @Test(arguments: [("上面的，翻成日语", "翻成日语"), ("this page into Japanese", "into Japanese"), ("这个", ""),
                       ("把这个翻成英文", "翻成英文"), ("Please translate this page", "Please translate this page"),
                       ("上面说的，改正式一点", "改正式一点"), ("this page, more formal", "more formal"), ("他说的", ""),
-                      ("今天天气", "今天天气"), ("这个怎么卖", "这个怎么卖")])
+                      ("今天天气", "今天天气"), ("这个怎么卖", "这个怎么卖"), ("这个，更正式一点", "更正式一点"),
+                      ("this, make it shorter", "make it shorter")])
     func remainder(_ text: String, _ left: String) {
         #expect(FrontPointer.remainder(text) == left, "\(text) → \(FrontPointer.remainder(text))")
     }
@@ -246,6 +247,18 @@ struct FrontPointerTests {
                       ("this page, more formal", true), ("this, into Japanese", true), ("이거, 영어로", true),
                       ("这个，我觉得不行", false), ("这个，你好", false), ("this, I think not", false), ("this, hello", false)])
     func onlyAnInstructionFollowsTheSeparator(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text, converts: true) == points, "\(text)")
+    }
+
+    /// A word that also starts sentences (更, 用, make, keep, more, less, más, mais, plus) is an instruction only with the
+    /// style or the language after it (the fourth review's F2): "这个，用不了" is the sentence to translate.
+    @Test(arguments: [("这个，更正式一点", true), ("这个，更加简洁", true), ("这个，用英文", true), ("这个，用更口语的说法", true),
+                      ("this, make it shorter", true), ("this, keep it short", true), ("this, less formal", true),
+                      ("this, make it more formal", true), ("esto, más formal", true), ("ceci, plus court", true),
+                      ("这个，用不了", false), ("这个，更好的办法是这样", false), ("this, make sure it works", false),
+                      ("this, more to come", false), ("this, keep going", false), ("ceci, mais non", false),
+                      ("esto, más tarde", false)])
+    func aWordThatStartsSentencesInstructsOnlyWithAStyle(_ text: String, _ points: Bool) {
         #expect(FrontPointer.points(at: text, converts: true) == points, "\(text)")
     }
 }
