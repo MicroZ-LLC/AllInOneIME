@@ -128,9 +128,11 @@ enum PageContextReader {
 
     /// The page in front in `pid`'s focused window; nil when there is none (or it isn't built in time) or the focus is in
     /// a password field. Out of time while reading it: what was read by then. `pointer`: the mouse location, top-left
-    /// origin (only the main thread may read it, hence passed in). Blocks for at most about `budget` seconds: run it off
-    /// the main thread.
-    static func read(pid: pid_t, pointer: CGPoint, budget: TimeInterval = PageContextReader.budget) -> PageContext? {
+    /// origin (only the main thread may read it, hence passed in). `namedByWindow`: a page whose web area tells no title
+    /// is named by its window's (the window in front's read, `FrontContextReader`: Safari's tells none); `@agent`'s keeps
+    /// the web area's. Blocks for at most about `budget` seconds: run it off the main thread.
+    static func read(pid: pid_t, pointer: CGPoint, budget: TimeInterval = PageContextReader.budget,
+                     namedByWindow: Bool = false) -> PageContext? {
         let deadline = Date().addingTimeInterval(budget)
         boundCalls()
         let app = AXUIElementCreateApplication(pid)
@@ -178,8 +180,8 @@ enum PageContextReader {
         let page = snapshot.node(web)  // out of time: what was read by then
         let selection = focusPath.first.flatMap { string($0, kAXSelectedTextAttribute) } ?? string(web, kAXSelectedTextAttribute)
         log.notice("page context: \(snapshot.count) elements read in \(String(format: "%.0f", (budget - deadline.timeIntervalSinceNow) * 1000), privacy: .public) ms")
-        let title = FrontWindowNodes.pageTitle(web: string(web, kAXTitleAttribute),
-                                               window: window.flatMap { string($0, kAXTitleAttribute) })
+        let windowTitle = namedByWindow ? window.flatMap { string($0, kAXTitleAttribute) } : nil
+        let title = FrontWindowNodes.pageTitle(web: string(web, kAXTitleAttribute), window: windowTitle)
         return PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection, viewport: viewport)
     }
 

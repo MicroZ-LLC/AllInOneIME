@@ -117,8 +117,8 @@ public enum FrontWindowNodes {
     }
 
     /// A page's name (`PageContext.title`), from the titles its web area and its window tell (Accessibility's AXTitle):
-    /// the web area's, else the window's (Safari's web area tells none); none: the chip names its address (0.7.7,
-    /// revision 7).
+    /// the web area's, else the window's (Safari's web area tells none; the window in front's read only, not
+    /// `@agent`'s); none: the chip names its address (0.7.7, revision 7).
     public static func pageTitle(web: String?, window: String?) -> String {
         [web, window].lazy.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty } ?? ""
     }

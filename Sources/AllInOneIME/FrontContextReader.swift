@@ -64,7 +64,7 @@ enum FrontContextReader {
         } else if ChromiumApps.isBrowser(app) {
             source = page(pid: pid, pointer: pointer)
         } else if app == safari || electron {
-            source = PageContextReader.read(pid: pid, pointer: pointer).map(FrontContext.Source.page)
+            source = PageContextReader.read(pid: pid, pointer: pointer, namedByWindow: true).map(FrontContext.Source.page)
         } else if app == finder {
             source = files(in: application, deadline: deadline)
         }
@@ -105,7 +105,8 @@ enum FrontContextReader {
     static func page(pid: pid_t, pointer: CGPoint) -> FrontContext.Source? {
         PageContextReader.wake(pid: pid)
         defer { PageContextReader.release(pid: pid) }
-        return PageContextReader.read(pid: pid, pointer: pointer, budget: wokenBudget).map(FrontContext.Source.page)
+        return PageContextReader.read(pid: pid, pointer: pointer, budget: wokenBudget, namedByWindow: true)
+            .map(FrontContext.Source.page)
     }
 
     // MARK: Finder's selection
