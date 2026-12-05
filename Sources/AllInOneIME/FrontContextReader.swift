@@ -72,16 +72,17 @@ enum FrontContextReader {
         return nonEmpty(window.read(application), name)
     }
 
-    /// Whether `element` is surely no password field: its subrole read in 0.25 s at most (a busy Electron or Chromium app
-    /// may miss 0.05 s), three ways (`FrontWindowNodes.isPassword(subroleRead:_:)`); one that can't be told is taken for
-    /// one (0.7.7, revision 5).
+    /// Whether `element` is surely no password field: its role and subrole read in 0.25 s at most each (a busy Electron or
+    /// Chromium app may miss 0.05 s), three ways (`FrontWindowNodes.isPassword(role:subrole:)`, as the window's walk takes
+    /// either: revision 6); one that can't be told is taken for one (0.7.7, revision 5).
     static func isNoPassword(_ element: AXUIElement, by deadline: TimeInterval) -> Bool {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return false }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.25, left))))
-        var subrole: CFTypeRef?
-        let read = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
-        return FrontWindowNodes.isPassword(subroleRead: read, subrole) == false
+        var role: CFTypeRef?, subrole: CFTypeRef?
+        let roleRead = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
+        let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
+        return FrontWindowNodes.isPassword(role: (roleRead, role), subrole: (subroleRead, subrole)) == false
     }
 
     private static func nonEmpty(_ source: FrontContext.Source?, _ name: String) -> FrontContext? {

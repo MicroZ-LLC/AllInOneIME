@@ -85,16 +85,23 @@ struct FrontWindowNodesTests {
         #expect(FrontWindowNodes.plainText(subfolder, limit: 100) == nil)
     }
 
-    /// The focused element is no password field only when its subrole was read and says so, or it has none; any other
-    /// answer (none in time, the element gone) can't tell, and nothing is read (0.7.7, revision 5).
-    @Test func aFieldIsNoPasswordOnlyWhenItsSubroleTellsSo() {
-        #expect(FrontWindowNodes.isPassword(subroleRead: .success, kAXSecureTextFieldSubrole as CFString) == true)
-        #expect(FrontWindowNodes.isPassword(subroleRead: .success, kAXSearchFieldSubrole as CFString) == false)
-        #expect(FrontWindowNodes.isPassword(subroleRead: .success, nil) == false)
-        #expect(FrontWindowNodes.isPassword(subroleRead: .noValue, nil) == false)
-        #expect(FrontWindowNodes.isPassword(subroleRead: .attributeUnsupported, nil) == false)
+    /// The focused element is no password field only when its role and its subrole were both read (or have none) and
+    /// neither says so; any other answer (none in time, the element gone) can't tell, and nothing is read (0.7.7,
+    /// revisions 5 and 6: the role too, as the window's walk takes it).
+    @Test func aFieldIsNoPasswordOnlyWhenItsRoleAndSubroleTellSo() {
+        let text: (read: AXError, value: CFTypeRef?) = (.success, kAXTextFieldRole as CFString)
+        let secureRole: (read: AXError, value: CFTypeRef?) = (.success, "AXSecureTextField" as CFString)
+        #expect(FrontWindowNodes.isPassword(role: text, subrole: (.success, kAXSecureTextFieldSubrole as CFString)) == true)
+        #expect(FrontWindowNodes.isPassword(role: secureRole, subrole: (.noValue, nil)) == true)
+        #expect(FrontWindowNodes.isPassword(role: secureRole, subrole: (.cannotComplete, nil)) == true)
+        #expect(FrontWindowNodes.isPassword(role: text, subrole: (.success, kAXSearchFieldSubrole as CFString)) == false)
+        #expect(FrontWindowNodes.isPassword(role: text, subrole: (.success, nil)) == false)
+        #expect(FrontWindowNodes.isPassword(role: text, subrole: (.noValue, nil)) == false)
+        #expect(FrontWindowNodes.isPassword(role: text, subrole: (.attributeUnsupported, nil)) == false)
+        #expect(FrontWindowNodes.isPassword(role: (.attributeUnsupported, nil), subrole: (.noValue, nil)) == false)
         for error in [AXError.cannotComplete, .invalidUIElement, .apiDisabled, .failure, .notImplemented] {
-            #expect(FrontWindowNodes.isPassword(subroleRead: error, nil) == nil, "\(error.rawValue)")
+            #expect(FrontWindowNodes.isPassword(role: text, subrole: (error, nil)) == nil, "\(error.rawValue)")
+            #expect(FrontWindowNodes.isPassword(role: (error, nil), subrole: (.noValue, nil)) == nil, "\(error.rawValue)")
         }
     }
 

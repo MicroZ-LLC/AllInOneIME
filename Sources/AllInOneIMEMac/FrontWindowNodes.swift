@@ -28,15 +28,22 @@ public enum FrontWindowNodes {
             || attributes[kAXSubroleAttribute] as? String == kAXSecureTextFieldSubrole
     }
 
-    /// Whether the focused element is a password field, by how the read of its subrole went (`FocusedField.isSecure(in:)`'s
-    /// rule): read, by what it says; none (`.noValue`, `.attributeUnsupported`), no; any other answer (none in time, the
-    /// element gone), nil: it can't be told, and the reader reads nothing then.
-    public static func isPassword(subroleRead: AXError, _ subrole: CFTypeRef?) -> Bool? {
-        switch subroleRead {
-        case .success: return subrole as? String == kAXSecureTextFieldSubrole
-        case .noValue, .attributeUnsupported: return false
-        default: return nil
+    /// Whether the focused element is a password field, by how the reads of its role and its subrole went, each by
+    /// `FocusedField.isSecure(in:)`'s rule, as `isPassword(_:)` takes either (0.7.7, revision 6): read, by what it says
+    /// (`AXSecureTextField`); none (`.noValue`, `.attributeUnsupported`), no; any other answer (none in time, the element
+    /// gone), it can't be told. Either one a password field's: true; else either one not told: nil, and the reader reads
+    /// nothing then; else false.
+    public static func isPassword(role: (read: AXError, value: CFTypeRef?), subrole: (read: AXError, value: CFTypeRef?)) -> Bool? {
+        func told(_ read: AXError, _ value: CFTypeRef?, _ secure: String) -> Bool? {
+            switch read {
+            case .success: return value as? String == secure
+            case .noValue, .attributeUnsupported: return false
+            default: return nil
+            }
         }
+        let answers = [told(role.read, role.value, "AXSecureTextField"), told(subrole.read, subrole.value, kAXSecureTextFieldSubrole)]
+        if answers.contains(true) { return true }
+        return answers.contains(nil) ? nil : false
     }
 
     /// What of an element is kept, from its attributes (by name; `visibleText` and `frame` as the walk adds them): its
