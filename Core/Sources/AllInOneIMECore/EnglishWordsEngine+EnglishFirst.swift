@@ -44,9 +44,11 @@ extension EnglishWordsEngine {
         return " " + committed
     }
 
-    /// Whether `keycode` (with `mask`) picks what is shown: Space, a digit, a punctuation mark.
+    /// Whether `keycode` (with `mask`) picks what is shown: Space, a digit, a punctuation mark, "[" or "]" (a word or
+    /// librime's English one goes in whole before them: `putsInWhole`).
     static func picksShown(_ keycode: Int32, mask: Int32) -> Bool {
         guard mask & ~RimeKey.shiftMask == 0 else { return false }
         return keycode == RimeKey.space || (0x30...0x39).contains(keycode) || isPunctuation(keycode)
+            || mask == 0 && isBracket(keycode)
     }
 }

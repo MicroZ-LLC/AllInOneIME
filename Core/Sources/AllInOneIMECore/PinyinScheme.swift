@@ -103,6 +103,18 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
     /// punctuation among them too; not a tone's (Space, 6, 3, 4, 7).
     static let zhuyinInitials = Set("1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/-")
 
+    /// Whether `keycode` (with `mask`) is a key the scheme types with, which goes on composing where another scheme's
+    /// puts a mark in: Zhuyin's initials (, . ; / - among them), the ";" of Microsoft, Sogou and Ziguang Shuangpin (a
+    /// final, their "ing"). Never with a modifier: ⇧; (":") is punctuation in every scheme.
+    func typesWith(_ keycode: Int32, mask: Int32) -> Bool {
+        guard mask == 0, let scalar = Unicode.Scalar(UInt32(keycode)) else { return false }
+        switch self {
+        case .zhuyin: return Self.zhuyinInitials.contains(Character(scalar))
+        case .microsoft, .sogou, .ziguang: return scalar == ";"
+        default: return false
+        }
+    }
+
     /// The librime schema it types with: rime-ice's own (`fullSchema`) for full pinyin, else the scheme's.
     public var schema: String { self == .full ? Self.fullSchema : rawValue }
 
