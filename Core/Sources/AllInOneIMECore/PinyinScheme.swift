@@ -28,9 +28,10 @@ import Foundation
 ///
 /// Or Quick (速成, Simplified Cangjie: `quick`), Hong Kong's way, each character the first and last letters of its
 /// Cangjie code (你 of, 的 hi; 日 a): rime-quick's schema and dictionary (in Traditional characters, made from
-/// rime-cangjie's table), which the app carries (`quickData`), its reverse lookup after "`" in pinyin on rime-ice's
-/// dictionary. Its keys are letters and its line the letters typed, a letter a caret step, as Wubi's (`typesCodes`); of
-/// what goes with pinyin, the same as Wubi's go with it, its characters on its own switch (`ChineseCharacters.patch`).
+/// rime-cangjie's table), which the Chinese pack has since its 1.1.0 (`quickData`), its reverse lookup after "`" in
+/// pinyin on rime-ice's dictionary. Its keys are letters and its line the letters typed, a letter a caret step, as
+/// Wubi's (`typesCodes`); of what goes with pinyin, the same as Wubi's go with it, its characters on its own switch
+/// (`ChineseCharacters.patch`).
 public enum PinyinScheme: String, CaseIterable, Sendable {
     case full
     /// 小鹤双拼.
@@ -92,10 +93,12 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
     /// rime-wubi's schema and its dictionary.
     public static let wubiData = ["wubi86.schema.yaml", "wubi86.dict.yaml"]
 
-    /// The files of Quick's schema, which the app carries (`Contents/SharedSupport/rime-quick`, the Makefile's
-    /// QUICK_FILES, each repository's LICENSE and AUTHORS in a folder of its name) and links into the Chinese pack
-    /// (`LanguagePackStore.linkData`): rime-quick's schema, its dictionary and the one it adds, and rime-cangjie's table
-    /// that dictionary imports. Its words are weighed by rime-essay's word list, Zhuyin's (`zhuyinData`), linked always.
+    /// The files of Quick's schema, which the Chinese pack has at its top since its 1.1.0 (the Makefile's QUICK_FILES,
+    /// each repository's LICENSE and AUTHORS in a folder of its name), never the app (the table's header says "License:
+    /// GPL"): rime-quick's schema, its dictionary and the one it adds, and rime-cangjie's table that dictionary imports.
+    /// An earlier pack hasn't them: Quick isn't listed to deploy (`applySchemaList`), pinyin types on, and the Doctor says
+    /// the pack needs an update (`LanguagePack.filesNeeded`). Its words are weighed by rime-essay's word list, Zhuyin's
+    /// (`zhuyinData`, the app's), linked always.
     public static let quickData = ["quick5.schema.yaml", "quick5.dict.yaml", "quick5.supplement.dict.yaml",
                                    "cangjie5.base.dict.yaml"]
 
@@ -206,11 +209,14 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
 
     /// The user folder's `default.custom.yaml` (`userDir`) listing the schemas `scheme` needs (`schemaList`), unless the
     /// user's own is there (`ownsSchemaList`). Full pinyin's list is left as it is where it has no other schema (the
-    /// Chinese pack's copy, which librime's start copies there when it is missing). The caller deploys librime again on
-    /// `.written`.
-    public static func applySchemaList(_ scheme: PinyinScheme, userDir: URL) throws -> ListOutcome {
+    /// Chinese pack's copy, which librime's start copies there when it is missing). With `sharedData`, a scheme whose
+    /// schema isn't there (Quick's, with a pack from before it had it) isn't listed: full pinyin's alone, nothing librime
+    /// would fail to find, until it is. The caller deploys librime again on `.written`.
+    public static func applySchemaList(_ scheme: PinyinScheme, userDir: URL, sharedData: URL? = nil) throws -> ListOutcome {
         let url = userDir.appendingPathComponent("default.custom.yaml")
-        let wanted = scheme.schemaList
+        let missing = sharedData.map { !FileManager.default.fileExists(atPath: $0.appendingPathComponent("\(scheme.schema).schema.yaml").path) }
+        let listed = missing == true ? PinyinScheme.full : scheme
+        let wanted = listed.schemaList
         var current: String?
         if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) {
             // A link, or anything but a file, is the user's.
@@ -220,7 +226,7 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
         if let current {
             guard ownsSchemaList(current) else { return .userFile }
             if listedSchemas(current) == wanted { return .unchanged }
-        } else if scheme == .full {
+        } else if listed == .full {
             return .unchanged
         }
         try FileManager.default.createDirectory(at: userDir, withIntermediateDirectories: true)

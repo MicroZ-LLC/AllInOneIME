@@ -92,7 +92,11 @@ public enum Doctor {
 
         public enum Permission: Equatable, Sendable { case granted, denied, notDetermined, unknown }
 
-        public enum Pack: Equatable, Sendable { case installed, missing, damaged, downloading }
+        /// A language pack: `outdated`, installed and whole, but without a file of its own what the settings pick needs
+        /// (`LanguagePack.filesNeeded`: Quick's, the Cangjie shape codes' table, which an earlier pack hasn't); `damaged`,
+        /// without a file it must have, or one of its own its version has (`LanguagePackStore.lacksOwnFiles`). `of` says
+        /// which an installed one is.
+        public enum Pack: Equatable, Sendable { case installed, missing, damaged, downloading, outdated }
 
         public enum Connection: Equatable, Sendable {
             case notRun
@@ -390,33 +394,6 @@ public enum Doctor {
         if !allowed.isEmpty {
             out.append(Finding(area: .permissions, status: .ok,
                                title: t.tr("可以控制：", "Allowed to control: ") + allowed.joined(separator: t.tr("、", ", "))))
-        }
-        return out
-    }
-
-    static func packs(_ facts: Facts, _ t: Words) -> [Finding] {
-        guard let config = facts.config else { return [] }
-        var out: [Finding] = [], installed: [String] = []
-        for language in config.inputLanguages where LanguagePack.for(language) != nil {
-            let name = language.name(in: t.language)
-            switch facts.packs[language] ?? .missing {
-            case .installed: installed.append(name)
-            case .downloading:
-                out.append(Finding(area: .languagePacks, status: .warning,
-                                   title: t.tr("\(name)语言包正在下载", "The \(name) language pack is downloading")))
-            case .missing:
-                out.append(Finding(area: .languagePacks, status: .problem,
-                                   title: t.tr("\(name)语言包没有装", "The \(name) language pack isn't installed"),
-                                   detail: t.tr("装好以前打不了\(name)", "\(name) can't be typed until it is"), fix: .downloadPack(language)))
-            case .damaged:
-                out.append(Finding(area: .languagePacks, status: .problem,
-                                   title: t.tr("\(name)语言包坏了", "The \(name) language pack is damaged"),
-                                   detail: t.tr("可以重新下载", "it can be downloaded again"), fix: .downloadPack(language)))
-            }
-        }
-        if !installed.isEmpty {
-            out.append(Finding(area: .languagePacks, status: .ok,
-                               title: t.tr("语言包已安装：", "Language packs installed: ") + installed.joined(separator: t.tr("、", ", "))))
         }
         return out
     }

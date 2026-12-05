@@ -2593,7 +2593,8 @@ struct SettingsView: View {
             }
         case let .failed(message):
             LabeledContent {
-                Button(tr("重试", "Retry")) { addInputLanguage(pack.language) }
+                // An update that failed (the pack still installed) is asked for again; else the language is added again.
+                Button(tr("重试", "Retry")) { if packs.isInstalled(pack) { packs.download(pack) } else { addInputLanguage(pack.language) } }
             } label: {
                 titled(tr("\(pack.name.text(chinese: true))语言包没有下载成功", "The \(pack.name.en) language pack didn't download"), message)
             }

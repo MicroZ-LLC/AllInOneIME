@@ -5891,6 +5891,53 @@
         }
       }
     },
+    "%@ needs a newer Chinese language pack; until then pinyin types as before" : {
+      "comment" : "%@要用新版的中文语言包，更新以前照常打拼音",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ braucht ein neueres chinesisches Sprachpaket; bis dahin tippt Pinyin wie bisher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ necesita un paquete de idioma chino más reciente; hasta entonces, el pinyin se escribe como antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a besoin d’un pack de langue chinois plus récent ; d’ici là, le pinyin se tape comme avant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@には新しい中国語の言語パックが必要です。更新するまではピンインでこれまでどおり入力できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에는 더 새로운 중국어 언어 팩이 필요함. 그때까지 병음은 전처럼 입력됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ precisa de um pacote de idioma chinês mais recente; até lá, o pinyin digita como antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@要用新版的中文語言套件，更新以前照常打拼音"
+          }
+        }
+      }
+    },
     "%@ needs a sign-in" : {
       "comment" : "%@ 需要登录",
       "localizations" : {
@@ -5981,6 +6028,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 需要 API 金鑰"
+          }
+        }
+      }
+    },
+    "%@ needs its newer version; until then pinyin types as before" : {
+      "comment" : "%@要用新版的语言包，更新以前照常打拼音",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ braucht seine neuere Version; bis dahin tippt Pinyin wie bisher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ necesita su versión más reciente; hasta entonces, el pinyin se escribe como antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a besoin de sa version plus récente ; d’ici là, le pinyin se tape comme avant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@には新しいバージョンが必要です。更新するまではピンインでこれまでどおり入力できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에는 새 버전이 필요함. 그때까지 병음은 전처럼 입력됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ precisa da versão mais recente; até lá, o pinyin digita como antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@要用新版的語言套件，更新以前照常打拼音"
           }
         }
       }
@@ -17042,6 +17137,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "倉頡"
+          }
+        }
+      }
+    },
+    "Cangjie shape codes" : {
+      "comment" : "仓颉辅助码",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cangjie-Formcodes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Códigos de forma Cangjie"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes de forme Cangjie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡の補助コード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창힐(仓颉) 자형 보조 코드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Códigos de forma Cangjie"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡輔助碼"
+          }
+        }
+      }
+    },
+    "Cangjie shape codes need a newer Chinese language pack; until then pinyin types as before" : {
+      "comment" : "仓颉辅助码要用新版的中文语言包，更新以前照常打拼音",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Cangjie-Formcodes brauchen ein neueres chinesisches Sprachpaket; bis dahin tippt Pinyin wie bisher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los códigos de forma Cangjie necesitan un paquete de idioma chino más reciente; hasta entonces, el pinyin se escribe como antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les codes de forme Cangjie ont besoin d’un pack de langue chinois plus récent ; d’ici là, le pinyin se tape comme avant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡の補助コードには新しい中国語の言語パックが必要です。更新するまではピンインでこれまでどおり入力できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창힐(仓颉) 자형 보조 코드에는 더 새로운 중국어 언어 팩이 필요함. 그때까지 병음은 전처럼 입력됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os códigos de forma Cangjie precisam de um pacote de idioma chinês mais recente; até lá, o pinyin digita como antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡輔助碼要用新版的中文語言套件，更新以前照常打拼音"
           }
         }
       }
@@ -55179,6 +55369,53 @@
         }
       }
     },
+    "The %@ language pack needs an update" : {
+      "comment" : "%@语言包需要更新",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachpaket für %@ braucht ein Update"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paquete de idioma %@ necesita una actualización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pack de langue %@ doit être mis à jour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の言語パックの更新が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 언어 팩을 업데이트해야 함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pacote de idioma %@ precisa de uma atualização"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@語言套件需要更新"
+          }
+        }
+      }
+    },
     "The %@ pack isn't installed: Code can be typed once it is (from the coding language library below)." : {
       "comment" : "%@ 的语言包还没安装：从下面的编程语言库装好以后才能切到代码。",
       "localizations" : {
@@ -57635,6 +57872,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到 kiro-cli 指令（Kiro CLI）"
+          }
+        }
+      }
+    },
+    "The language library has no newer version yet; the installed one stays in use" : {
+      "comment" : "语言包库里还没有更新的版本，装着的这个照常用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sprachbibliothek hat noch keine neuere Version; die installierte bleibt in Gebrauch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La biblioteca de idiomas aún no tiene una versión más reciente; la instalada se sigue usando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bibliothèque de langues n’a pas encore de version plus récente ; celle qui est installée reste utilisée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語ライブラリにはまだ新しいバージョンがありません。インストール済みのものをそのまま使います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "언어 라이브러리에 아직 새 버전이 없음. 설치된 버전을 계속 사용함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A biblioteca de idiomas ainda não tem uma versão mais recente; a instalada continua em uso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語言套件庫裡還沒有更新的版本，裝著的這個照常用"
           }
         }
       }
