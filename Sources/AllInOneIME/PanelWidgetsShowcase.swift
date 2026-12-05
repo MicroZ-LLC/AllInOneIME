@@ -57,8 +57,8 @@ enum PanelWidgetsShowcase {
         }
         panel.checksOcclusion = false  // an invisible window never counts as seen
         panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
-        // The sparklines' samples at once, then nothing more: both images show the same.
-        for _ in 0..<11 { panel.metrics.sample() }
+        // A second sample (the CPU needs two), then nothing more: both images show the same.
+        panel.metrics.sample()
         panel.metrics.stop()
         panel.clock.stop()
         settle(1.5)

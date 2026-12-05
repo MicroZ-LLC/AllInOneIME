@@ -3,10 +3,10 @@ import Foundation
 import Testing
 
 /// The menu bar panel's readings of the Mac (`SystemMetrics`) and its clock (`PanelClock`), as its right column shows
-/// them: the CPU as the change in the kernel's ticks between two samples (none on the first), every value into 0…1, the
-/// last `capacity` samples kept for the sparklines, no battery when the sampler finds none (a failed read keeps the last
-/// good one); one timer only between `start` and `stop` (none before, none after, one however often it's started), and
-/// the clock read again on each new minute. Both are in the app's executable, which this target can't import: PanelSystemMetrics.swift is compiled here
+/// them: the CPU as the change in the kernel's ticks between two samples (none on the first), every value into 0…1, only
+/// the values now (no history), no battery when the sampler finds none (a failed read keeps the last good one); one timer
+/// only between `start` and `stop` (none before, none after, one however often it's started), and the clock read again
+/// on each new minute. Both are in the app's executable, which this target can't import: PanelSystemMetrics.swift is compiled here
 /// with a small program, with a fake sampler and a fake timer (and the real one on the main run loop, for `stop`).
 @Suite(.serialized)
 struct SystemMetricsTests {
@@ -16,10 +16,6 @@ struct SystemMetricsTests {
 
     @Test func valuesAreClampedIntoZeroToOne() throws {
         try MetricsChild.run("clamp")
-    }
-
-    @Test func theHistoryKeepsTheLastCapacitySamples() throws {
-        try MetricsChild.run("history")
     }
 
     @Test func noBatteryIsNilAndABatteryIsKept() throws {
@@ -34,7 +30,7 @@ struct SystemMetricsTests {
         try MetricsChild.run("runloop")
     }
 
-    @Test func startedAgainAfterLongerThanTheSparklinesSpanTheyStartAnew() throws {
+    @Test func startedAgainAfterMoreThanAMinuteTheCPUWaitsForItsNextSample() throws {
         try MetricsChild.run("stale")
     }
 
@@ -165,7 +161,7 @@ private enum MetricsChild {
         sampler.ticks = [(100, 1000), (150, 1100), (150, 1200), (400, 1250), (10, 20), (60, 120)]
         let metrics = SystemMetrics(sampler: sampler, schedule: Timers().schedule)
         metrics.sample()
-        Check.expect(metrics.cpu == nil && metrics.cpuHistory.isEmpty, "no CPU on the first sample: \(String(describing: metrics.cpu))")
+        Check.expect(metrics.cpu == nil, "no CPU on the first sample: \(String(describing: metrics.cpu))")
         metrics.sample()
         Check.expect(near(metrics.cpu, 0.5), "50 of 100 ticks busy: \(String(describing: metrics.cpu))")
         metrics.sample()
@@ -173,15 +169,15 @@ private enum MetricsChild {
         metrics.sample()
         Check.expect(near(metrics.cpu, 1), "more busy than in all is clamped to 1: \(String(describing: metrics.cpu))")
         metrics.sample()
-        Check.expect(near(metrics.cpu, 1) && metrics.cpuHistory.count == 3, "a counter that went back gives no value: \(metrics.cpuHistory)")
+        Check.expect(near(metrics.cpu, 1), "a counter that went back gives no value, the last one stays: \(String(describing: metrics.cpu))")
         metrics.sample()
-        Check.expect(near(metrics.cpu, 0.5) && metrics.cpuHistory.count == 4, "then the change from it again: \(metrics.cpuHistory)")
+        Check.expect(near(metrics.cpu, 0.5), "then the change from it again: \(String(describing: metrics.cpu))")
         // Started, the first sample is the CPU's first again: what was read before the panel went up isn't now's.
-        sampler.ticks = [(160, 220), (170, 240)]
+        sampler.ticks = [(160, 220), (165, 240)]
         metrics.start()
-        Check.expect(near(metrics.cpu, 0.5) && metrics.cpuHistory.count == 4, "start's sample gives no CPU, the last one stays: \(metrics.cpuHistory)")
+        Check.expect(near(metrics.cpu, 0.5), "start's sample gives no CPU, the last one stays: \(String(describing: metrics.cpu))")
         metrics.sample()
-        Check.expect(near(metrics.cpu, 0.5) && metrics.cpuHistory.count == 5, "the one after it does: \(metrics.cpuHistory)")
+        Check.expect(near(metrics.cpu, 0.25), "the one after it does: \(String(describing: metrics.cpu))")
         metrics.stop()
     }
 
@@ -195,26 +191,11 @@ private enum MetricsChild {
         Check.expect(near(metrics.memory, 1), "more used than installed is clamped to 1: \(String(describing: metrics.memory))")
         metrics.sample()
         metrics.sample()
-        Check.expect(near(metrics.memory, 1) && metrics.memoryHistory.count == 2, "nothing installed, or nothing read, changes nothing: \(metrics.memoryHistory)")
+        Check.expect(near(metrics.memory, 1), "nothing installed, or nothing read, changes nothing: \(String(describing: metrics.memory))")
         metrics.sample()
-        Check.expect(near(metrics.memory, 0.25) && metrics.memoryHistory == [0.5, 1, 0.25], "\(metrics.memoryHistory)")
+        Check.expect(near(metrics.memory, 0.25), "the next good read: \(String(describing: metrics.memory))")
         Check.expect(SystemMetrics.clamp(-0.2) == 0 && SystemMetrics.clamp(1.7) == 1 && SystemMetrics.clamp(.nan) == 0
                      && SystemMetrics.clamp(0.3) == 0.3, "clamp")
-    }
-
-    @MainActor func historyScenario() {
-        let sampler = FakeSampler()
-        sampler.memories = (1...7).map { (UInt64($0), 10) }
-        sampler.ticks = (0...7).map { (UInt64($0 * $0), UInt64($0 * 100)) }
-        let metrics = SystemMetrics(sampler: sampler, capacity: 3, schedule: Timers().schedule)
-        Check.expect(metrics.capacity == 3 && metrics.interval == 2, "capacity \(metrics.capacity), interval \(metrics.interval)")
-        for _ in 0..<7 { metrics.sample() }
-        Check.expect(metrics.memoryHistory.count == 3 && near(metrics.memoryHistory.first, 0.5) && near(metrics.memoryHistory.last, 0.7),
-                     "the last 3 of 7, oldest first: \(metrics.memoryHistory)")
-        Check.expect(metrics.cpuHistory.count == 3 && near(metrics.cpuHistory.last, 0.11) && near(metrics.cpu, 0.11),
-                     "the CPU's last 3 of 6, oldest first: \(metrics.cpuHistory)")
-        let defaults = SystemMetrics(sampler: sampler, schedule: Timers().schedule)
-        Check.expect(defaults.capacity == 30 && defaults.interval == 2, "a minute at 2 s by default")
     }
 
     /// The main run loop turned until `done`, a second at most: the battery is read off the main thread and shown on it.
@@ -266,8 +247,8 @@ private enum MetricsChild {
         Check.expect(sampler.calls == 2 && near(metrics.cpu, 0.3), "the timer samples: \(String(describing: metrics.cpu))")
         metrics.stop()
         Check.expect(!metrics.isRunning && timers.made.first?.invalidated == true, "stop invalidates the timer")
-        Check.expect(near(metrics.cpu, 0.3) && metrics.cpuHistory.count == 1 && metrics.memoryHistory.count == 2,
-                     "stop keeps what was read: \(metrics.cpuHistory) \(metrics.memoryHistory)")
+        Check.expect(near(metrics.cpu, 0.3) && near(metrics.memory, 0.25),
+                     "stop keeps what was read: \(String(describing: metrics.cpu)) \(String(describing: metrics.memory))")
         metrics.stop()
         Check.expect(!metrics.isRunning && timers.made.count == 1, "stopped twice: nothing more")
         metrics.start()
@@ -289,27 +270,30 @@ private enum MetricsChild {
         Check.expect(!metrics.isRunning && sampler.calls == whileRunning, "none after stop: \(sampler.calls) vs \(whileRunning)")
     }
 
-    /// The sparklines span `capacity` × `interval` (0.1 s here, a minute in the panel): stopped for longer, what they
-    /// held isn't the last span's any more, so a start begins them anew (the CPU too: it waits for its second sample, as
-    /// on the first start); started again sooner, they go on.
+    /// Stopped for more than a minute (`SystemMetrics.staleAfter`, the clock it's given moved on by hand while the real
+    /// timer samples every 0.05 s), the CPU shown last isn't now's: a start shows none until its next sample, the memory
+    /// staying; started again sooner, it stays.
     @MainActor func staleScenario() {
         let sampler = FakeSampler()
         sampler.ticks = (0...200).map { (UInt64($0 * 10), UInt64($0 * 100)) }
         sampler.memories = [(1, 4)]
-        let metrics = SystemMetrics(sampler: sampler, interval: 0.05, capacity: 2)
+        var now = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        let metrics = SystemMetrics(sampler: sampler, interval: 0.05, now: { now })
+        Check.expect(SystemMetrics.staleAfter == 60, "a minute: \(SystemMetrics.staleAfter)")
         metrics.start()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         metrics.stop()
-        Check.expect(metrics.memoryHistory.count == 2 && metrics.cpuHistory.count == 2 && metrics.cpu != nil,
-                     "a full span read: \(metrics.memoryHistory) \(metrics.cpuHistory)")
+        Check.expect(near(metrics.cpu, 0.1) && near(metrics.memory, 0.25), "read: \(String(describing: metrics.cpu))")
+        now += 59
         metrics.start()
         metrics.stop()
-        Check.expect(metrics.memoryHistory.count == 2 && metrics.cpuHistory.count == 2 && metrics.cpu != nil,
-                     "started again at once: they go on \(metrics.memoryHistory) \(metrics.cpuHistory)")
-        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        Check.expect(near(metrics.cpu, 0.1), "started again 59 s on: the CPU stays: \(String(describing: metrics.cpu))")
+        now += 61
+        sampler.memories = [nil]
         metrics.start()
-        Check.expect(metrics.memoryHistory.count == 1 && metrics.cpuHistory.isEmpty && metrics.cpu == nil && metrics.memory != nil,
-                     "started after longer than the span: anew \(metrics.memoryHistory) \(metrics.cpuHistory) \(String(describing: metrics.cpu))")
+        Check.expect(metrics.cpu == nil && near(metrics.memory, 0.25),
+                     "started 61 s on: no CPU, the memory stays: \(String(describing: metrics.cpu)) \(String(describing: metrics.memory))")
+        Check.expect(waitFor { metrics.cpu != nil } && near(metrics.cpu, 0.1), "the next sample: \(String(describing: metrics.cpu))")
         metrics.stop()
     }
 
@@ -351,7 +335,6 @@ private enum MetricsChild {
             switch scenario {
             case "cpu": cpuScenario()
             case "clamp": clampScenario()
-            case "history": historyScenario()
             case "battery": batteryScenario()
             case "timers": timersScenario()
             case "runloop": runloopScenario()
