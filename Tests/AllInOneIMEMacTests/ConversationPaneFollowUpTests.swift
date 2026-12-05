@@ -154,4 +154,51 @@ struct ConversationPaneFollowUpTests {
         let context = try front(tree)
         #expect(context == nil, "the window: \(context.map { $0.chip(en) } ?? "")")
     }
+
+    // MARK: Finding 4: what can't be told in time
+
+    /// A sidebar's list of conversations (`sidebar`: its subrole) beside the pane (`pane`: its subrole) of a new chat's
+    /// composer, nothing above it yet.
+    static func newChat(sidebar: String, pane: String) -> String {
+        """
+        AXWindow (0,0,800,600) title=T5|nl=0
+          AXWebArea (0,0,800,600) title=T5|nl=0
+            AXGroup (0,0,800,600)
+              AXGroup\(sidebar) (0,0,200,600)
+                AXList (0,0,200,600)
+                  AXGroup (0,0,200,50)
+                    AXStaticText (10,10,150,20) val=T12|nl=0
+                    AXStaticText (10,30,150,20) val=T40|nl=0
+                  AXGroup (0,50,200,50)
+                    AXStaticText (10,60,150,20) val=T12|nl=0
+                    AXStaticText (10,80,150,20) val=T40|nl=0
+              AXGroup\(pane) (200,0,600,600)
+                AXTextArea (200,540,600,60) val=T1|nl=1 <== FOCUSED
+                AXList (200,0,600,500)
+        """
+    }
+
+    /// The way up cut short (a parent not told in time below the page): the field isn't walked by a native window's
+    /// rules, which read the sidebar's conversations; the chat app gives nothing.
+    @Test func aWayUpCutShortReadsNothing() throws {
+        var tree = FixtureTree(Self.newChat(sidebar: "/AXLandmarkNavigation", pane: "/AXApplicationDialog"))
+        tree.leaveUnanswered(kAXParentAttribute, of: 2)
+        let read = try walk(tree)
+        #expect(read == nil, "the sidebar's \(elements(read))")
+        let context = try front(tree)
+        #expect(context == nil, "the window: \(context.map { $0.chip(en) } ?? "")")
+    }
+
+    /// A subrole not told in time, of a pane beside the field's (the navigation: element 3) or of the field's own pane
+    /// (its dialog: element 11): no end of the pane is guessed past it; the chat app gives nothing.
+    @Test(arguments: [3, 11])
+    func aPanesSubroleNotToldReadsNothing(element: Int) throws {
+        var tree = FixtureTree(element == 3 ? Self.newChat(sidebar: "/AXLandmarkNavigation", pane: "")
+                                            : Self.newChat(sidebar: "", pane: "/AXApplicationDialog"))
+        tree.leaveUnanswered(kAXSubroleAttribute, of: element)
+        let read = try walk(tree)
+        #expect(read == nil, "past the pane: \(elements(read))")
+        let context = try front(tree)
+        #expect(context == nil, "the window: \(context.map { $0.chip(en) } ?? "")")
+    }
 }

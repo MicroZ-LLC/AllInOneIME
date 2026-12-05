@@ -27,6 +27,9 @@ struct FixtureTree: AccessibilityTree {
     private(set) var nodes: [Node] = []
     private(set) var focused: Int?
     let reads = Reads()
+    /// The reads that get no answer (none in time, as a busy app's): `name` of an element (`kAXParentAttribute`: its
+    /// parent), keyed by `key`.
+    private var unanswered: Set<String> = []
 
     init(_ dump: String) {
         var stack: [(depth: Int, index: Int)] = []
@@ -126,18 +129,29 @@ struct FixtureTree: AccessibilityTree {
     /// Changes `name` of `element` (a text the shape couldn't tell: the same as another's, a document's lines).
     mutating func set(_ name: String, of element: Int, to value: String) { nodes[element].strings[name] = value }
 
+    /// Leaves the read of `name` of `element` (`kAXParentAttribute`: its parent) unanswered, as a busy app's that took more
+    /// than its time.
+    mutating func leaveUnanswered(_ name: String, of element: Int) { unanswered.insert(Self.key(element, name)) }
+
+    private static func key(_ element: Int, _ name: String) -> String { "\(element) \(name)" }
+
     // MARK: AccessibilityTree
 
     var timeUp: Bool { false }
 
     func string(_ element: Int, _ name: String) -> String? {
         if name == "AXDOMIdentifier" { reads.domIDs += 1 }
-        guard let text = nodes[element].strings[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        guard !unanswered.contains(Self.key(element, name)),
+              let text = nodes[element].strings[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
     }
 
+    func answer(_ element: Int, _ name: String) -> AccessibilityAnswer {
+        unanswered.contains(Self.key(element, name)) ? .unanswered : .told(string(element, name))
+    }
+
     func strings(_ element: Int, _ names: [String]) -> [String: String] { nodes[element].strings.filter { names.contains($0.key) } }
-    func parent(of element: Int) -> Int? { nodes[element].parent }
+    func parent(of element: Int) -> Int? { unanswered.contains(Self.key(element, kAXParentAttribute)) ? nil : nodes[element].parent }
     func children(of element: Int) -> [Int] { nodes[element].children }
     func frame(of element: Int) -> CGRect? { nodes[element].frame }
 

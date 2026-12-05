@@ -34,6 +34,9 @@ public struct ConversationShape: Equatable, Sendable {
         case toolbar = "a toolbar's field"
         case listItem = "an item in a list"
         case notConversation = "no conversation's shape"
+        /// The way up from the field didn't come to its window or page, or a role or subrole that tells where its pane
+        /// ends got no answer in time: nothing is guessed past it.
+        case unanswered = "not told in time"
     }
 
     /// The roles of a field text is typed in: AppKit's text field and text view (a chat's composer, Messages' and

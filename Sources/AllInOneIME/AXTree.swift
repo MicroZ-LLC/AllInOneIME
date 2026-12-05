@@ -12,6 +12,20 @@ struct AXTree: AccessibilityTree {
 
     func string(_ element: AXUIElement, _ name: String) -> String? { ConversationReader.string(element, name, by: deadline) }
 
+    func answer(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer {
+        let left = deadline - ProcessInfo.processInfo.systemUptime
+        guard left > 0 else { return .unanswered }
+        AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.05, left))))
+        var value: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
+        case .success:
+            let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .told(text?.isEmpty == false ? text : nil)
+        case .noValue, .attributeUnsupported: return .told(nil)
+        default: return .unanswered  // none in time (.cannotComplete), the element gone: as `FocusedField.isSecure`'s rule
+        }
+    }
+
     func strings(_ element: AXUIElement, _ names: [String]) -> [String: String] {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return [:] }
