@@ -151,11 +151,10 @@ final class LanguagePackManager: ObservableObject {
     }
 }
 
-/// Starts librime on the Chinese pack: its Lua linked to the app's (Zhuyin's and Wubi's data too), the fuzzy pinyin patch
-/// written (the characters too, with the app's OpenCC data for them; for the Shuangpin scheme, Zhuyin or Wubi typed with as well,
-/// listed to deploy), and a
-/// full check when the pack changed since the last deployment. Deploys again if it was running already
-/// (the pack was installed anew in the same folder).
+/// Starts librime on the Chinese pack: its Lua linked to the app's (Zhuyin's, Wubi's and Quick's data too), the fuzzy pinyin
+/// patch written (the characters too, with the app's OpenCC data for them; for the Shuangpin scheme, Zhuyin, Wubi or Quick
+/// typed with as well, listed to deploy), and a full check when the pack changed since the last deployment. Deploys again
+/// if it was running already (the pack was installed anew in the same folder).
 enum RimeStartup {
     private static let deployedKey = "rimeDeployedPack"
 
@@ -171,7 +170,7 @@ enum RimeStartup {
         } catch {
             log.error("could not link the Rime scripts: \(String(describing: error), privacy: .public)")
         }
-        // Zhuyin's and Wubi's data beside the pack's, before their patches are written (they read the schema).
+        // Zhuyin's, Wubi's and Quick's data beside the pack's, before their patches are written (they read the schema).
         do {
             try store.linkData(.chinesePinyin, from: RimeDirectories.zhuyin, names: PinyinScheme.zhuyinData)
         } catch {
@@ -181,6 +180,11 @@ enum RimeStartup {
             try store.linkData(.chinesePinyin, from: RimeDirectories.wubi, names: PinyinScheme.wubiData)
         } catch {
             log.error("could not link Wubi's data: \(String(describing: error), privacy: .public)")
+        }
+        do {
+            try store.linkData(.chinesePinyin, from: RimeDirectories.quick, names: PinyinScheme.quickData)
+        } catch {
+            log.error("could not link Quick's data: \(String(describing: error), privacy: .public)")
         }
         // The shape codes' tables too (`ShapeCode`), before the patch is written (it has their filter only when they're there).
         do {

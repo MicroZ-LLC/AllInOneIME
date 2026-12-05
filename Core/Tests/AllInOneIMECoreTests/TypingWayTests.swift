@@ -20,8 +20,9 @@ struct TypingWayTests {
     func saved(_ url: URL) throws -> String? { try Config.load(from: url).pinyinScheme }
 
     @Test func eachSchemeTypesOneWay() {
-        #expect(TypingWay.allCases == [.fullPinyin, .shuangpin, .zhuyin, .wubi])
+        #expect(TypingWay.allCases == [.fullPinyin, .shuangpin, .zhuyin, .wubi, .quick])
         #expect(TypingWay(.full) == .fullPinyin && TypingWay(.zhuyin) == .zhuyin && TypingWay(.wubi) == .wubi)
+        #expect(TypingWay(.quick) == .quick)
         #expect(PinyinScheme.shuangpin.allSatisfy { TypingWay($0) == .shuangpin })
         #expect(PinyinScheme.shuangpin.count == 7)
         // Back to a scheme: Shuangpin's is the one given; each other way has its own.
@@ -32,9 +33,9 @@ struct TypingWayTests {
     }
 
     @Test func theWaysNames() {
-        #expect(TypingWay.allCases.map { $0.name(in: "zh-Hans") } == ["全拼", "双拼", "注音", "五笔 86"])
-        #expect(TypingWay.allCases.map { $0.name(in: "zh") } == ["全拼", "双拼", "注音", "五笔 86"])
-        #expect(TypingWay.allCases.map { $0.name(in: "en") } == ["Full pinyin", "Shuangpin", "Zhuyin", "Wubi 86"])
+        #expect(TypingWay.allCases.map { $0.name(in: "zh-Hans") } == ["全拼", "双拼", "注音", "五笔 86", "速成"])
+        #expect(TypingWay.allCases.map { $0.name(in: "zh") } == ["全拼", "双拼", "注音", "五笔 86", "速成"])
+        #expect(TypingWay.allCases.map { $0.name(in: "en") } == ["Full pinyin", "Shuangpin", "Zhuyin", "Wubi 86", "Quick (Sucheng)"])
         // The schemes' own names stay what the flat list (the settings document, the search) has.
         #expect(PinyinScheme.xiaohe.name(in: "zh-Hans") == "双拼 – 小鹤")
     }

@@ -10,7 +10,7 @@ import Foundation
 /// librime's own, a syllable at a time. The line shows the whole pinyin in syllables, the caret's syllable letter by
 /// letter (`pinyinLine`, PinyinLine.swift); the caret isn't drawn while the candidates are browsed (`hidesPinyinCaret`);
 /// a click in the line puts it there (`placeCaret(atIndex:)`). Wubi 86's codes the same way, a letter a step (owner,
-/// 2026-12-02: one behaviour everywhere), its line as the engine writes it.
+/// 2026-12-02: one behaviour everywhere), its line as the engine writes it; Quick's (速成) as Wubi's (`typesCodes`).
 extension Composer {
     enum CandidateKey {
         /// The engine gets this key instead.
@@ -20,7 +20,7 @@ extension Composer {
     }
 
     /// The pinyin being typed has a caret of the engine's that ← → move: the engine's Chinese (librime's full pinyin,
-    /// double pinyin, Zhuyin and Wubi 86, whose caret moves the same way) composed in level one; not one @'s text (its
+    /// double pinyin, Zhuyin, Wubi 86 and Quick, whose caret moves the same way) composed in level one; not one @'s text (its
     /// line of pills), a follow-up's pinyin (level two) or Hindi's spellings (one page, no caret).
     var hasPinyinCaret: Bool {
         guard let engine, engine.language == .chinese else { return false }
@@ -53,14 +53,14 @@ extension Composer {
         return !state.candidates[state.highlighted].text.containsHan
     }
 
-    /// The whole pinyin in syllables where the line shows them (`hasPinyinCaret`, not Wubi's codes): the engine's line with
-    /// its caret at either end and the first candidate highlighted; else (the caret inside, the candidates browsed) that
-    /// line as it was then, while the keys are the same; else, the caret inside (letters typed or deleted there), full
-    /// pinyin's letters in syllables (`PinyinLine.split`). Nil where none is known (double pinyin's or Zhuyin's keys
-    /// changed inside, the candidates browsed) and for an English word's letters as typed (`writesEnglishWord`): the line
-    /// is the engine's own.
+    /// The whole pinyin in syllables where the line shows them (`hasPinyinCaret`, not Wubi's or Quick's codes,
+    /// `PinyinScheme.typesCodes`): the engine's line with its caret at either end and the first candidate highlighted;
+    /// else (the caret inside, the candidates browsed) that line as it was then, while the keys are the same; else, the
+    /// caret inside (letters typed or deleted there), full pinyin's letters in syllables (`PinyinLine.split`). Nil where
+    /// none is known (double pinyin's or Zhuyin's keys changed inside, the candidates browsed) and for an English word's
+    /// letters as typed (`writesEnglishWord`): the line is the engine's own.
     var pinyinWhole: PinyinLine.Whole? {
-        guard hasPinyinCaret, pinyinScheme != .wubi, let engine else { return nil }
+        guard hasPinyinCaret, !pinyinScheme.typesCodes, let engine else { return nil }
         let preedit = engineState.preedit, cursor = engineState.cursor, raw = engine.rawInput
         let all = PinyinCaret.letters(before: preedit.count, in: preedit), atAnEnd = cursor <= 0 || cursor >= preedit.count
         let whole: PinyinLine.Whole
@@ -127,12 +127,13 @@ extension Composer {
     /// (`PinyinEngine.placeCaret`, librime's ← a letter at a time), never into what is picked ("但我知道|w da": librime's ←
     /// there would take the pick back); where the syllables aren't known, librime's ⌥← (#242): it goes round to the end at
     /// the start, so Home takes it back there. Where it is is told by the letters before it: the line may be spelled anew
-    /// as it moves ("z he shi x|"). Wubi's codes have no syllables: a letter back or on, placed. Nil when the caret can't
+    /// as it moves ("z he shi x|"). Wubi's and Quick's codes have no syllables: a letter back or on, placed (Quick's line
+    /// is spelled anew in its parts as it moves, "of hi|", "o fh|i": counted in letters too). Nil when the caret can't
     /// move that way (at the start of what is left, or at the end with a lookup's hint after it).
     private func moveCaret(back: Bool, _ engine: PinyinEngine) -> [Effect]? {
         func letters() -> Int { let state = engine.snapshot(); return PinyinCaret.letters(before: state.cursor, in: state.preedit) }
         let before = letters()
-        if pinyinScheme == .wubi {
+        if pinyinScheme.typesCodes {
             guard engine.placeCaret(atLetter: before + (back ? -1 : 1)) else { return nil }
         } else if !back {
             let was = engine.snapshot()

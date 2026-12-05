@@ -11,12 +11,14 @@ stored in this repository.
 | librime-octagram (plugin, in the release build) | dfcc151 | BSD-3-Clause | https://github.com/lotem/librime-octagram |
 | librime-predict (plugin, in the release build) | 920bd41 | BSD-3-Clause | https://github.com/rime/librime-predict |
 | rime-ice 雾凇拼音 (Lua scripts in the app; schemas and dictionaries in the Chinese language pack) | 2026.06.30 | GPL-3.0 | https://github.com/iDvel/rime-ice |
-| OpenCC conversion data for Traditional characters (`s2twp.json`, `s2hk.json`, `s2tw.json`, and for Zhuyin `t2tw.json`, `t2hk.json`, `t2s.json`, with their `.ocd2` dictionaries, in the app's `Contents/SharedSupport/opencc`), from librime's own build of its dependencies (`rime-deps-de4700e-macOS-universal.tar.bz2`) | 556ed22, as pinned by librime 1.16.1 | Apache-2.0 | https://github.com/BYVoid/OpenCC |
+| OpenCC conversion data for Traditional characters (`s2twp.json`, `s2hk.json`, `s2tw.json`, and for Zhuyin and Quick `t2tw.json`, `t2hk.json`, `t2s.json`, with their `.ocd2` dictionaries, in the app's `Contents/SharedSupport/opencc`), from librime's own build of its dependencies (`rime-deps-de4700e-macOS-universal.tar.bz2`) | 556ed22, as pinned by librime 1.16.1 | Apache-2.0 | https://github.com/BYVoid/OpenCC |
 | rime-bopomofo 注音 (Zhuyin's `bopomofo` schema and `zhuyin.yaml`, in the app's `Contents/SharedSupport/rime-zhuyin`) | 6085c9a | LGPL-3.0 | https://github.com/rime/rime-bopomofo |
 | rime-terra-pinyin 地球拼音 (`terra_pinyin.dict.yaml`, the dictionary Zhuyin types from, in `rime-zhuyin`) | 723e51b | LGPL-3.0 | https://github.com/rime/rime-terra-pinyin |
 | rime-stroke 五筆畫 (`stroke.schema.yaml`, `stroke.dict.yaml`: Zhuyin's reverse lookup by strokes, in `rime-zhuyin`) | 1e8fff9 | LGPL-3.0 | https://github.com/rime/rime-stroke |
-| rime-essay 八股文 (`essay.txt`, the word list that weighs the words of both dictionaries, in `rime-zhuyin`) | 054920d | LGPL-3.0 | https://github.com/rime/rime-essay |
+| rime-essay 八股文 (`essay.txt`, the word list that weighs the words of both dictionaries, and of Quick's, in `rime-zhuyin`) | 054920d | LGPL-3.0 | https://github.com/rime/rime-essay |
 | rime-wubi 五笔 86 (Wubi's `wubi86` schema and its dictionary `wubi86.dict.yaml`, in the app's `Contents/SharedSupport/rime-wubi`) | 152a0d3 | LGPL-3.0 | https://github.com/rime/rime-wubi |
+| rime-quick 速成 (Quick's `quick5` schema, its dictionary `quick5.dict.yaml` and the characters it adds, `quick5.supplement.dict.yaml`, in the app's `Contents/SharedSupport/rime-quick`) | 207d1ef | LGPL-3.0 | https://github.com/rime/rime-quick |
+| rime-cangjie 倉頡 (`cangjie5.base.dict.yaml`, the Cangjie table Quick's dictionary imports, in `rime-quick`; its header says "License: GPL": see below) | fcb3d7d | LGPL-3.0 (the repository's LICENSE) | https://github.com/rime/rime-cangjie |
 | rime-lua-aux-code 辅助码 (its filter `lua/aux_code.lua`, unmodified, with the app's other Lua in `Contents/SharedSupport/rime-lua`; never its updater; and its tables of shape codes in `Contents/SharedSupport/rime-aux-code/aux_code`: `flypy_full.txt` 鹤形, its own, and those below) | f978003 | MIT | https://github.com/HowcanoeWang/rime-lua-aux-code |
 | moqima-tables 墨奇码 (`moqi_aux_code.txt`, as rime-lua-aux-code has it, in `rime-aux-code/aux_code`) | rime-lua-aux-code's f978003; license at 6d8ba8f | MIT | https://github.com/gaboolic/moqima-tables |
 | rime-wubi 五笔 86 (`wubi86-code.txt`, rime-lua-aux-code's table of the Wubi 86 codes from rime-wubi's dictionary, in `rime-aux-code/aux_code`) | rime-lua-aux-code's f978003; license at 152a0d3 | LGPL-3.0 | https://github.com/rime/rime-wubi |
@@ -561,6 +563,22 @@ The files Wubi uses are included unmodified in the app bundle under `Contents/Sh
 changes, it changes in a patch of its own in the Rime user folder, `wubi86.custom.yaml`), with rime-wubi's LICENSE and
 AUTHORS beside them; the license's text is also `LICENSE-Wubi-data-LGPL-3.0.txt` on the disk image. Their source is at
 the commit listed above.
+
+## rime-quick and rime-cangjie (Quick)
+
+The files Quick uses are licensed under the GNU Lesser General Public License v3.0 (not the license of AllInOneIME
+itself), each repository's LICENSE, which incorporates the GNU General Public License v3.0 (its text is rime-ice's
+LICENSE, above). Their copyright holders, as each repository's AUTHORS file lists them: the dictionaries,
+`quick5.dict.yaml` and rime-cangjie's, derived from ibus-table by acevery (Yu Yuwei), based on the original work of
+朱邦復 (Chu Bong-Foo, public domain); the schema, `quick5.schema.yaml`, Gong Chen. `quick5.supplement.dict.yaml` has no
+header of its own: rime-quick's LICENSE covers it. The header of `cangjie5.base.dict.yaml`, the Cangjie table
+`quick5.dict.yaml` imports, says "License: GPL" (a line from rime-cangjie's `cangjie5.dict.yaml` of 2012; its
+characters' codes are from 《五倉世紀》 by 倉頡之友, www.chinesecj.com, its phrase stems by 惜緣, revised by 佛振 in
+2012), while rime-cangjie's LICENSE and AUTHORS say LGPL-3.0; it is included unmodified, with its source at the commit
+listed above, under either reading. The files are included unmodified in the app bundle under
+`Contents/SharedSupport/rime-quick` (what AllInOneIME changes, it changes in a patch of its own in the Rime user folder,
+`quick5.custom.yaml`), each repository's LICENSE and AUTHORS beside them in `rime-quick/<repository>/`; the license's
+text is also `LICENSE-Quick-data-LGPL-3.0.txt` on the disk image. Their source is at the commits listed above.
 
 ## rime-wubi and rime-cangjie (shape codes)
 

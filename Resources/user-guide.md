@@ -47,6 +47,11 @@ Settings → Common → Chinese typing → Wubi 86 types by the characters' shap
 
 在 设置 →「常用」→「中文输入方式」里选「五笔 86」：按字形打，每个字最多四个字母：g 一、gggg 王、wqvb 你好。候选和按键和拼音一样：空格或数字选字，只剩一个候选的码也等你选。打 z 再打拼音可以反查一个字，并显示它的五笔码。字形和删掉的候选照常；没有模糊音、个人词库、辅助码和英文词。单按 Shift 把正在打的转换好上屏（王，不是 gggg）；所有命令照常。
 
+## Quick (Sucheng) / 速成
+Settings → Common → Chinese typing → Quick (速成, Simplified Cangjie) types each character with the first and last letters of its Cangjie code: a 日, of 你, hi 的; ofhi types 你的. Keys, caret and candidates as with Wubi 86: Space or a digit picks, a code with one candidate left still waits for you, and the panel's line shows the letters typed. `` ` `` then pinyin looks a character up. Its dictionary is Traditional: picked when you never chose Characters, it sets them to Traditional (Hong Kong); Taiwan's or Simplified work too. Removed candidates work as before; no fuzzy pinyin, personal dictionaries, shape codes or English words. A tap of Shift inserts what you're typing, converted (你, not of).
+
+在 设置 →「常用」→「中文输入方式」里选「速成」（简易、简化仓颉）：每个字打它仓颉码的头尾两码：a 日、of 你、hi 的；ofhi 打出「你的」。按键、光标和候选和五笔 86 一样：空格或数字选字，只剩一个候选的码也等你选；面板那一行显示打的字母。打 `` ` `` 再打拼音可以反查。速成的码表是繁體字：从没选过字形时，选它会把字形设为繁體（香港）；台湾字形或简体也可以。删掉的候选照常；没有模糊音、个人词库、辅助码和英文词。单按 Shift 把正在打的转换好上屏（你，不是 of）。
+
 ## English words / 英文词
 With Chinese input, a few letters bring up English words among the candidates (bedr → Bedrock). Your English words (Settings → More Settings → Input and keys, in English's section, or in Chinese's without English): type a word and Add, ✕ removes one. Learn English words (Settings → More Settings → Privacy, on by default): letters put in as typed twice (bedrock ⏎), or a word typed twice in English mode, become candidates; never in password fields, terminals or apps without AI, and it needs Accessibility. They are kept as `englishWords` in the config.
 
