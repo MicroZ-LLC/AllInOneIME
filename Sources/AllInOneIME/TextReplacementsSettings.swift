@@ -5,7 +5,8 @@ import SwiftUI
 /// Settings → Input and keys → under Chinese: whether the Mac's Text Replacements (System Settings > Keyboard > Text
 /// Replacements) are among the candidates while Chinese is typed (`Config.textReplacements`, `TextReplacementsEngine`,
 /// #249), on by default; saved as it changes. Off for one whose shortcut is a syllable they type, whose phrase would move
-/// the second candidate.
+/// the second candidate. A row of the search's own (`SettingsSpot.textReplacements`, 0.7.7), shown with Chinese as the
+/// section is.
 struct TextReplacementsSection: View {
     @ObservedObject var model: SettingsModel
 
@@ -15,8 +16,9 @@ struct TextReplacementsSection: View {
                 titled(Self.title, Self.note)
             }
             .onChange(of: model.config.textReplacements) { model.save() }
+            .settingsRow(.textReplacements, shown: model.spot)
         } header: {
-            SectionTitle(tr("文本替换", "Text Replacements"), icon: CandidateView.Icon(symbol: "text.badge.plus", color: .systemIndigo))
+            SectionTitle(SettingsSpot.textReplacements.title, icon: CandidateView.Icon(symbol: "text.badge.plus", color: .systemIndigo))
         }
         .disabled(!model.canSave)
     }
@@ -32,13 +34,9 @@ struct TextReplacementsSection: View {
 /// in memory, read as a composition starts (about a microsecond); never logged or kept anywhere. Main thread only.
 @MainActor
 enum MacTextReplacements {
-    /// NSSpellChecker made, at launch (`LaunchWarmUp`): making it takes about 25 ms, which the first composition's read
-    /// would wait for otherwise.
-    static func prepare() {
-        _ = NSSpellChecker.shared
-    }
-
-    /// Shortcut to phrase.
+    /// Shortcut to phrase. The spell checker is made by the first read (about 25 ms, once), never at launch: the session
+    /// reads only while the switch is on (`Config.textReplacements`), so with it off none is ever made, and turned on
+    /// later the next composition makes it, with no restart.
     static func read() -> [String: String] {
         NSSpellChecker.shared.userReplacementsDictionary
     }

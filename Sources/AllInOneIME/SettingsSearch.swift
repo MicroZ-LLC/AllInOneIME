@@ -14,7 +14,8 @@ extension SettingsSpot {
         case .inputLanguages, .pinyinScheme, .chineseCharacters, .switchKey, .candidateLayout,
              .magicKey, .outputLanguages, .clipboardHistory, .autocomplete:
             return .common
-        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .englishWords, .codingLanguage, .actionKey: return .inputAndKeys
+        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements, .englishWords, .codingLanguage, .actionKey:
+            return .inputAndKeys
         case .suggestions, .suggestionsInsert, .appInserts: return .suggestions
         case .hideSensitive, .wordsToHide, .appsWithoutAI, .pageContext, .learnEnglishWords, .learned, .installID:
             return .privacy
@@ -36,7 +37,7 @@ extension SettingsSpot {
     /// The input whose options section (Input and keys) holds it.
     var chip: Input? {
         switch self {
-        case .fuzzyPinyin, .personalDictionaries, .removedCandidates: return .language(.chinese)
+        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements: return .language(.chinese)
         case .englishWords: return .language(.english)
         case .codingLanguage: return .code
         default: return nil
@@ -53,6 +54,8 @@ extension SettingsSpot {
         case .fuzzyPinyin: return tr("模糊音", "Fuzzy pinyin")
         case .personalDictionaries: return tr("个人词库", "Personal Dictionaries")
         case .removedCandidates: return tr("删掉的候选词", "Removed candidates")
+        // Its section's name: the switch's own words ("Show macOS Text Replacements") say it again.
+        case .textReplacements: return tr("文本替换", "Text Replacements")
         case .englishWords: return tr("你的英文词", "Your English words")
         case .codingLanguage: return tr("代码", "Code")
         case .outputLanguages: return tr("翻译成", "Translate to")
@@ -111,6 +114,7 @@ extension SettingsSpot {
         case .chineseCharacters: return UIText.chineseCharactersHelp
         case .fuzzyPinyin: return tr("分不清的音两种拼法都能打出来，比如 zh 和 z：打 zi 也有「之」", "Sounds you don't tell apart typed either way, e.g. zh and z: zi also offers 之")
         case .personalDictionaries: return tr("UTF-8 Rime .dict.yaml，最多 32 MiB", "UTF-8 Rime .dict.yaml, up to 32 MiB")
+        case .textReplacements: return TextReplacementsSection.note
         case .autocomplete: return tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
         case .suggestions:
             return tr("插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
@@ -179,6 +183,7 @@ extension SettingsSpot {
         case .fuzzyPinyin: return "zh ch sh z c s 拼音 pinyin"
         case .personalDictionaries: return "dictionary import dict yaml vocabulary 词库 导入 个人"
         case .removedCandidates: return "removed candidates delete remove right-click ⌃⌦ control delete restore 删掉 删除 候选词 右键 恢复 不再出现"
+        case .textReplacements: return "text replacements macos show shortcut phrase keyboard system settings 文本替换 显示 缩写 短语 全文 键盘 系统设置"
         // Not "learn": learning them is Privacy's switch (`learnEnglishWords`), which the search would otherwise rank
         // after this chip in a Chinese interface.
         case .englishWords: return "english words dictionary bedrock 英文词 词典"
@@ -281,7 +286,7 @@ extension SettingsSpot {
         // No switch: learned per app; off in the config, its Restore Default row (Advanced).
         case .useSelection: return !config.useSelection
         case .previousAppSettings: return config.appProfiles.values.contains { !$0.previousFields.isEmpty }
-        case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .personalDictionaries, .removedCandidates:
+        case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements:
             return config.inputLanguages.contains(.chinese)
         case .englishWords: return config.inputLanguages.contains { SettingsView.showsEnglishWords(under: $0, config) }
         default: return true

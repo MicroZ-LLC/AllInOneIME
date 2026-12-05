@@ -91,6 +91,13 @@ struct WubiSchemaTests {
             #expect(session.takeCommit() == "王；" && !session.snapshot().isComposing)
             _ = session.processKey(0x22, mask: RimeKey.shiftMask)
             #expect(session.takeCommit() == "「")
+            // Moved onto a Text Replacement's phrase (0.7.7): a punctuation key, "[" and "]" among them, puts it in, then
+            // the mark.
+            for (key, mark) in [(Int32(0x2C), "，"), (0x3B, "；"), (0x5B, "【"), (0x5D, "】")] {
+                let typed = PhraseBeforeMark.type("wqvb", on: session, schema: "wubi86", then: key)
+                #expect(typed.rows.prefix(2) == ["你好", PhraseBeforeMark.phrase] && typed.highlighted == 1, "\(typed)")
+                #expect(typed.committed == PhraseBeforeMark.phrase + mark && !typed.composing, "\(typed)")
+            }
             // A tap of Shift commits what is composed, converted, and switches to Latin.
             func tapShift() -> String? {
                 _ = session.processKey(RimeKey.shiftL, mask: 0)

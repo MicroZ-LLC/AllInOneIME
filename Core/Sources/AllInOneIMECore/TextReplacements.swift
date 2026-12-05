@@ -47,11 +47,13 @@ public struct TextReplacements: Sendable {
 ///
 /// Picked as any candidate is (its number, a click, Return or Tab while it is chosen; Space while it is chosen: the
 /// first, or moved onto), the whole phrase goes in, its lines kept, and the composition is cleared: the engine is given
-/// no pick and commits nothing, so nothing is learned. Nothing puts it in by itself: a punctuation key and Shift are the
-/// engine's, as without it, and so is the composition put in another way (the action key, the field left) unless the
-/// highlight was moved onto it. The rows after it are numbered one on, picked by those numbers (Zhuyin's ⇧ and a digit: its
-/// digits type); where the engine numbers its rows otherwise, they keep their labels and the phrase has none. It can't
-/// be removed (⌃⌦, a right-click): it is the Mac's. Main thread only, as the engine.
+/// no pick and commits nothing, so nothing is learned. With the highlight moved onto it, a punctuation key, "[" and "]"
+/// put it in as they put in the engine's candidate highlighted (Apple's Pinyin's way): the whole phrase, then the key's
+/// mark, the engine's with nothing composed. Nothing puts it in by itself: where it is first, unmoved onto, a punctuation
+/// key and Shift are the engine's, as without it, and so is the composition put in another way (the action key, the
+/// field left) unless the highlight was moved onto it. The rows after it are numbered one on, picked by those numbers
+/// (Zhuyin's ⇧ and a digit: its digits type); where the engine numbers its rows otherwise, they keep their labels and
+/// the phrase has none. It can't be removed (⌃⌦, a right-click): it is the Mac's. Main thread only, as the engine.
 public final class TextReplacementsEngine: PinyinEngine {
     public let base: EnglishWordsEngine
     /// The Mac's list now; empty while it is off.
@@ -128,6 +130,9 @@ public final class TextReplacementsEngine: PinyinEngine {
             chosen = false
             return base.processKey(key, mask: mask)
         }
+        if chosen, Self.putsInBeforeItsMark(keycode, mask: mask, scheme: base.scheme) {
+            return pick(shown.phrase, then: keycode, mask: mask)
+        }
         guard mask == 0 else { return nil }
         switch keycode {
         case RimeKey.returnKey, RimeKey.tab:
@@ -166,18 +171,35 @@ public final class TextReplacementsEngine: PinyinEngine {
         }
     }
 
-    /// The phrase put in: what was typed for it goes, nothing of it to the engine.
-    private func pick(_ phrase: String) -> Bool {
+    /// Whether `keycode` (with `mask`) puts the candidate highlighted in before its mark, as librime does: a punctuation
+    /// key, ⇧ and one (`EnglishWordsEngine.isPunctuation`), "[" or "]"; not a key the scheme types with (Zhuyin's , . ; /
+    /// -, the ; of Shuangpin's Microsoft, Sogou and Ziguang), which go on composing.
+    static func putsInBeforeItsMark(_ keycode: Int32, mask: Int32, scheme: PinyinScheme) -> Bool {
+        guard mask & ~RimeKey.shiftMask == 0,
+              EnglishWordsEngine.isPunctuation(keycode) || mask == 0 && (keycode == 0x5B || keycode == 0x5D),
+              let scalar = Unicode.Scalar(UInt32(keycode)) else { return false }
+        guard mask == 0 else { return true }
+        switch scheme {
+        case .zhuyin: return !PinyinScheme.zhuyinInitials.contains(Character(scalar))
+        case .microsoft, .sogou, .ziguang: return scalar != ";"
+        default: return true
+        }
+    }
+
+    /// The phrase put in: what was typed for it goes, nothing of it to the engine; then `keycode`, a mark's, to the engine
+    /// with nothing composed (what it puts in goes after the phrase).
+    private func pick(_ phrase: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
         base.clearComposition()
-        (picked, chosen) = (phrase, false)
+        // What the engine put in before (nothing, as a rule) stays before the phrase.
+        (picked, chosen) = ((base.takeCommit() ?? "") + phrase, false)
+        if let keycode { _ = base.processKey(keycode, mask: mask) }
         return true
     }
 
     public func takeCommit() -> String? {
-        let committed = base.takeCommit()
-        guard let phrase = picked else { return committed }
+        guard let phrase = picked else { return base.takeCommit() }
         picked = nil
-        return (committed ?? "") + phrase
+        return phrase + (base.takeCommit() ?? "")
     }
 
     public func selectCandidate(onPage index: Int) -> Bool {
