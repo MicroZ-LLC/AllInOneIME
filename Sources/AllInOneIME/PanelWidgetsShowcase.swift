@@ -10,8 +10,8 @@ import SwiftUI
 /// and two sample background commands; `long`: long titles and replies, to see what is cut; `many`: more reminders and
 /// tasks than fit (the tasks' search field, "2 more…"); `empty`: nothing yet; `short`: on a screen whose visible part
 /// is 600 pt tall (the panel capped below it: `FloatingPanel.maxPanelHeight`); `scrolled`: its cards scrolled to their
-/// end under the header, which stays; `site`: the backdrop as wide as the website's picture of it (1520 × 900), the
-/// panel whole in its middle. Drawn offscreen, so it needs no unlocked screen and shows nothing: over the
+/// end under the header, which stays; `site`: the backdrop, without its slide's text, as wide as the website's picture of it (1520 × 900),
+/// the panel whole in its middle. Drawn offscreen, so it needs no unlocked screen and shows nothing: over the
 /// showcase's colorful backdrop (or a plain light or dark one), the glass being that backdrop blurred
 /// (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes `panel.png`, then
 /// `panel-swipe.png` with the first task (with `swipe=`, the first reminder or note) swiped open to its Remove button,
@@ -24,7 +24,7 @@ enum PanelWidgetsShowcase {
     static let shortScreen: CGFloat = 600
     /// `scrolled`: the panel's cards drawn scrolled to their end.
     private static var scrolled = false
-    /// `site`: the backdrop's width over its height, the website's picture's (1520 × 900); nil: the margin all round.
+    /// `site`: the backdrop's width over its height, the website's picture's (1520 × 900), its text left out; nil: the margin all round.
     private static var siteAspect: CGFloat?
 
     enum Backdrop: String { case colorful, light, dark }
