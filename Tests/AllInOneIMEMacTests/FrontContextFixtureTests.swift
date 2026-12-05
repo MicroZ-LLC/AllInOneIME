@@ -76,8 +76,9 @@ struct FrontContextFixtureTests {
     // MARK: TextEdit: the document's lines
 
     /// The on-screen check: TextEdit with two lines of text and an empty one said "5 lines": the window's title, the title
-    /// bar's text, the format bar's font size and the two lines. Now the document's two lines.
-    @Test func textEditCountsTheDocumentsLinesOnly() throws {
+    /// bar's text, the format bar's font size and the two lines. Now the title once (the title bar's copy of it is no
+    /// content line) and the document's two lines, as the core's acceptance tests count a window (review 5).
+    @Test func textEditCountsItsTitleOnceAndTheDocumentsLines() throws {
         var tree = FixtureTree(FrontContextFixtures.textEdit)
         let area = try #require(tree.focused)
         let titleText = try #require(tree.nodes.indices.last { tree.nodes[$0].role == kAXStaticTextRole })
@@ -86,8 +87,8 @@ struct FrontContextFixtureTests {
         tree.set(kAXValueAttribute, of: area, to: "First line\nSecond line\n")
         var walk = FrontWindowWalk(tree: tree, elements: 6000)
         let context = FrontContext(app: "TextEdit", source: walk.read(0, title: tree.string(0, kAXTitleAttribute)))
-        #expect(context.chip(en) == "TextEdit: window text, 2 lines")
-        #expect(context.text(limit: ReplyContext.Limits.message) == "First line\nSecond line")
+        #expect(context.chip(en) == "TextEdit: window text, 3 lines")
+        #expect(context.text(limit: ReplyContext.Limits.message) == "Untitled\nFirst line\nSecond line")
     }
 
     // MARK: Safari: the page's name
@@ -115,8 +116,7 @@ struct FrontWindowContentTests {
     }
 
     func lines(_ source: FrontContext.Source) -> [String] {
-        guard case let .window(title, lines) = source else { return [] }
-        #expect(title == nil)
+        guard case let .window(_, lines) = source else { return [] }
         return lines
     }
 
@@ -130,7 +130,9 @@ struct FrontWindowContentTests {
                                        node(kAXStaticTextRole, "Subject:", y: 110), node(kAXTextFieldRole, "Lunch", y: 110)]),
             node(kAXStaticTextRole, "Saved", y: 300),
         ])
-        #expect(lines(FrontWindowNodes.window(root, title: "Notes", viewport: window)) == ["To:", "Ann", "Subject:", "Lunch", "Saved"])
+        let source = FrontWindowNodes.window(root, title: "Notes", viewport: window)
+        #expect(lines(source) == ["To:", "Ann", "Subject:", "Lunch", "Saved"])
+        #expect(source == .window(title: "Notes", lines: lines(source)), "the title goes once")
     }
 
     /// Review 4: a group of controls with a text in the content is no bar: a to-do's row (check box, text, info button),
