@@ -14,7 +14,9 @@ import Testing
 /// status and detail, never the key (2); a streamed request that ends with no answer text (not an HTTP error) goes again
 /// once with `"stream": false`, and the backend is then asked without streaming for the process, in memory only (3);
 /// Test Connection passes for it and says it didn't stream (4). Point 5 (README lines, a changes/ fragment) is docs,
-/// checked by the review, not here.
+/// checked by the review, not here. Since #252's follow-ups the backend is remembered only for the issue's pattern (an
+/// empty stream, a problem object outside the `data:` lines), not after a `data:` error event, and a whole JSON answer
+/// to a streamed request is read as it is: `OpenAIStreamErrorsAcceptanceTests+FollowUps.swift`.
 ///
 /// The fake backend is `StubURLProtocol` (each host answers its responses in turn): every test has a host of its own
 /// and a `BedrockClient(session:)` of its own, whose memory is its own, so no test sees another's. Each request's body is
