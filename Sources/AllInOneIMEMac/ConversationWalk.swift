@@ -37,6 +37,9 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var fieldsMet = 0, paneEnded = false
     /// Whether the walk read the rows of a list: the conversation's messages, nothing more is read then.
     private var listRead = false
+    /// Whether, reading the items before a thread's composer, the walk came to a field: another thread's composer,
+    /// nothing more is read then.
+    private var fieldMet = false
     /// The messages, a row of the list a message (`ConversationRows.messages`), oldest first; nil where what was read is
     /// no list's rows (lines: nothing tells where a message ends) or nothing was.
     public private(set) var rows: [String]?
@@ -61,8 +64,9 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var full: Bool {
         count >= characters || visited >= elements - conversationNameElements || timeUp
     }
-    /// Whether the walk reads no further: it is full, it read the conversation's list, or the field's pane ended.
-    private var done: Bool { full || listRead || paneEnded }
+    /// Whether the walk reads no further: it is full, it read the conversation's list, the field's pane ended, or the
+    /// thread before the composer's began.
+    private var done: Bool { full || listRead || paneEnded || fieldMet }
     /// Whether more was read than a bar between a composer and its list ("Ann is typing…", "Replying to Ann", an
     /// attachment's name and size), by its characters all told, whatever its pieces: a list then is beside what was read
     /// (a list of channels, of conversations), never its messages (0.7.7, revision 8).
@@ -122,9 +126,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             let siblings = tree.children(of: parent)
             let at = siblings.firstIndex { tree.same($0, child) }
             // A composer in a list's item (a thread's): the items before its own are its messages, unless that item
-            // held text before it (a thread among threads: the other items are other threads).
+            // held text before it (a thread among threads: the other items are other threads), back to the first that
+            // holds a field (threads one after another in one list: that is the thread before's composer).
             if inPage, let at, role.map(conversationListRoles.contains) == true {
-                if !readBeforeList { collectRows(Array(siblings[..<at]), depth: 0, inPage: true) }
+                if !readBeforeList { collectRows(Array(siblings[..<at]), depth: 0, inPage: true, thread: true) }
                 paneEnded = true
                 continue
             }
@@ -174,10 +179,12 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         return chain
     }
 
-    /// Where a piece is read: the row of a list it is in (`rowsMet` numbers them), and whether it is in a link.
+    /// Where a piece is read: the row of a list it is in (`rowsMet` numbers them), whether it is in a link, and whether
+    /// that row is an item before a thread's composer (a field there is another thread's composer: `fieldMet`).
     private struct Place {
         var row: Int?
         var link = false
+        var thread = false
     }
 
     /// `element` and what is in it, depth first from its end: in a page its static texts' values (and in a list's row, a
@@ -191,6 +198,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         let role = tree.string(element, kAXRoleAttribute) ?? ""
         if depth == 0, endsPane(element, role: role, inPage: inPage) {
             paneEnded = true
+            return
+        }
+        if place.thread, conversationThreadFieldRoles.contains(role) {
+            fieldMet = true
             return
         }
         if tree.isSecure(element) { return }
@@ -241,28 +252,44 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     /// The rows of a list, its `items` (never a table's columns), last first, each one's pieces read told by its row;
-    /// where one of its last items (`conversationIDScan` at most) tells a message's DOM id (`ConversationRows.isMessageID`,
-    /// Slack's), only the items that do. The conversation, where a row gave text: nothing more is read (`listRead`).
-    private mutating func collectRows(_ items: [Tree.Element], depth: Int, inPage: Bool) {
-        var ids: [Int: String] = [:], scanned = items.endIndex, timed = false
-        for index in items.indices.reversed().prefix(inPage ? conversationIDScan : 0) where !full {
-            scanned = index
-            ids[index] = domID(items[index])
-            if ConversationRows.isMessageID(ids[index]) {
-                timed = true
-                break
-            }
-        }
+    /// where the items tell a message's DOM id (`messageIDs`), only the items that do. Before a thread's composer
+    /// (`thread`), back to the first item that holds a text field or a text area, not it: the thread before's composer, the
+    /// items before it that thread's (0.7.7, revision 8: unverified on a real app's view of several threads). The
+    /// conversation, where a row gave text: nothing more is read (`listRead`).
+    private mutating func collectRows(_ items: [Tree.Element], depth: Int, inPage: Bool, thread: Bool = false) {
+        let known = messageIDs(items, inPage: inPage)
         var read = false
         for index in items.indices.reversed() where !full {
-            if timed, !ConversationRows.isMessageID(index >= scanned ? ids[index] : domID(items[index])) { continue }
-            if tree.string(items[index], kAXRoleAttribute) == kAXColumnRole as String { continue }
+            var message = true
+            if let known { message = ConversationRows.isMessageID(index >= known.scanned ? known.ids[index] : domID(items[index])) }
+            // Before a thread's composer, an item that is no message is looked into all the same, for the field it may hold.
+            guard message || thread, tree.string(items[index], kAXRoleAttribute) != kAXColumnRole as String else { continue }
             rowsMet += 1
             let before = pieces.count
-            collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet))
+            collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet, thread: thread))
+            if fieldMet || !message { drop(from: before) }
+            if fieldMet { break }
             read = read || pieces.count > before
         }
         listRead = read
+    }
+
+    /// Whether a list's items tell a message's DOM id: where one of its last `items` (`conversationIDScan` at most, in a
+    /// page) does (`ConversationRows.isMessageID`, Slack's), the ids read, from `scanned` on; else nil.
+    private mutating func messageIDs(_ items: [Tree.Element], inPage: Bool) -> (ids: [Int: String], scanned: Int)? {
+        var ids: [Int: String] = [:]
+        for index in items.indices.reversed().prefix(inPage ? conversationIDScan : 0) where !full {
+            ids[index] = domID(items[index])
+            if ConversationRows.isMessageID(ids[index]) { return (ids, index) }
+        }
+        return nil
+    }
+
+    /// Leaves out the pieces read from `start` on, and their characters: an item before a thread's composer that is no
+    /// message, or another thread's.
+    private mutating func drop(from start: Int) {
+        count -= pieces[start...].reduce(0) { $0 + $1.text.count }
+        pieces.removeSubrange(start...)
     }
 
     /// An item's DOM id, an element visited.
@@ -351,6 +378,8 @@ private let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXL
 /// conversations, a complementary thread, a dialog). Not the main landmark: it may hold the messages of a composer
 /// placed after it.
 private let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
+/// Before a thread's composer, what is another thread's composer: its item and the items before it are that thread's.
+private let conversationThreadFieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole]
 /// What holds a list's items, each of them a row: a message, where they are a conversation's.
 private let conversationListRoles: Set<String> = [kAXListRole, kAXTableRole, kAXOutlineRole, kAXGridRole]
 /// The most characters, all told, of what may be read between a composer and its list (a line, a bar: "Ann is typing…",

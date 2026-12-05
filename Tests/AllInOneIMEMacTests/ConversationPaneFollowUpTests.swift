@@ -30,6 +30,47 @@ struct ConversationPaneFollowUpTests {
         return FixtureTree.elements(in: FrontContext(app: "Chat", source: source).text(limit: ReplyContext.Limits.message)).sorted()
     }
 
+    // MARK: Finding 1: threads in one flat list
+
+    /// Two threads in one flat list (as Slack's Threads view may be: each thread's heading, root, replies, then a footer
+    /// holding its composer): the second thread's composer has its own thread's messages, never the first thread's.
+    @Test(arguments: [true, false])
+    func aThreadsComposerStopsAtTheThreadBefore(ids: Bool) throws {
+        func id(_ seconds: Int) -> String { ids ? " id=threads-list_\(seconds).000100" : "" }
+        let tree = FixtureTree("""
+        AXWindow (0,0,800,600) title=T5|nl=0
+          AXWebArea (0,0,800,600) title=T5|nl=0
+            AXGroup/AXLandmarkMain (0,0,800,600)
+              AXList (0,0,800,600)
+                AXGroup (0,0,800,30)
+                  AXStaticText (10,5,200,20) val=T12|nl=0
+                AXGroup\(id(1_700_000_001)) (0,30,800,60)
+                  AXButton (10,35,80,20) title=T8|nl=0
+                  AXStaticText (10,60,300,20) val=T30|nl=0
+                AXGroup\(id(1_700_000_002)) (0,90,800,60)
+                  AXButton (10,95,80,20) title=T8|nl=0
+                  AXStaticText (10,120,300,20) val=T32|nl=0
+                AXGroup (0,150,800,60)
+                  AXGroup (0,150,800,60)
+                    AXTextArea (0,150,800,60) val=T1|nl=1
+                AXGroup (0,210,800,30)
+                  AXStaticText (10,215,200,20) val=T12|nl=0
+                AXGroup\(id(1_700_000_003)) (0,240,800,60)
+                  AXButton (10,245,80,20) title=T8|nl=0
+                  AXStaticText (10,270,300,20) val=T34|nl=0
+                AXGroup\(id(1_700_000_004)) (0,300,800,60)
+                  AXButton (10,305,80,20) title=T8|nl=0
+                  AXStaticText (10,330,300,20) val=T36|nl=0
+                AXGroup (0,540,800,60)
+                  AXGroup (0,540,800,60)
+                    AXTextArea (0,540,800,60) val=T1|nl=1 <== FOCUSED
+        """)
+        let read = elements(try walk(tree))
+        let otherThread = Set(tree.numbers(in: 4)).union(tree.numbers(in: 6)).union(tree.numbers(in: 9)).union(tree.numbers(in: 12))
+        #expect(otherThread.isDisjoint(with: read), "the thread before's \(otherThread.intersection(read).sorted())")
+        #expect(read == (ids ? [19, 20, 22, 23] : [17, 19, 20, 22, 23]))
+    }
+
     // MARK: Finding 2: a short bar between the composer and its list
 
     /// A reply bar of two short pieces ("Replying to", "Ann") between a page's composer and its list: the list's rows
