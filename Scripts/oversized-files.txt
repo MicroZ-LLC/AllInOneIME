@@ -33,7 +33,7 @@
 416 Core/Sources/AllInOneIMECore/Suggestions/SuggestionRows.swift
 439 Core/Sources/AllInOneIMECore/Suggestions/SuggestionsStore.swift
 428 Core/Sources/AllInOneIMECore/TypeOut.swift
-447 Core/Sources/AllInOneIMECore/WeekStats.swift
+445 Core/Sources/AllInOneIMECore/WeekStats.swift
 486 Core/Sources/AllInOneIMECore/WeekStatsText.swift
 476 Core/Sources/AllInOneIMERime/Rime.swift
 650 Core/Sources/AllInOneIMEWire/WireMessages.swift
@@ -46,7 +46,7 @@
 939 Sources/AllInOneIME/ElectronSelfTest.swift
 573 Sources/AllInOneIME/ExtensionSourcesSelfTest.swift
 680 Sources/AllInOneIME/ExtensionSourcesSettings.swift
-777 Sources/AllInOneIME/FloatingPanel.swift
+751 Sources/AllInOneIME/FloatingPanel.swift
 798 Sources/AllInOneIME/InputController.swift
 2933 Sources/AllInOneIME/SelfTest.swift
 2840 Sources/AllInOneIME/SettingsWindow.swift

@@ -318,3 +318,58 @@ struct WidgetLine: View {
         Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 }
+
+// MARK: - What the header and the rows say
+
+extension FloatingPanel {
+    /// 「3 个提醒 · 1 个任务进行中 · 1 个等你」 (nothing when there's nothing).
+    var counts: String {
+        var reminderCount = 0, more = false
+        if case let .list(items) = reminders {
+            reminderCount = items.count
+            more = items.count >= Self.reminderReadLimit
+        }
+        var running = 0, waiting = 0
+        if case let .list(rows) = tasks {
+            running = rows.filter { $0.progress == .working }.count
+            waiting = rows.filter { $0.progress == .needsYou }.count
+        }
+        return DashboardText.counts(reminders: reminderCount, moreReminders: more, running: running, waiting: waiting,
+                                    language: UIText.language)
+    }
+
+    /// When a reminder is due, as @reminder says it (nil without a date).
+    func due(_ reminder: RemindersBridge.Reminder) -> String? {
+        guard reminder.due != nil else { return nil }
+        return UIText.when(ReminderDraft(title: reminder.title, due: reminder.due, hasTime: reminder.hasTime), now: now)
+    }
+
+    /// The checkbox's VoiceOver label: 「完成「交房租」」 / "Complete “Pay the rent”".
+    static func completeLabel(_ title: String) -> String {
+        tr("完成「\(title)」", "Complete \u{201C}\(title)\u{201D}")
+    }
+
+    /// A list of the panel's with nothing in it yet.
+    enum EmptyList { case notes, reminders, tasks }
+
+    /// What an empty list says: the command that fills it, named with the command trigger (`trigger`).
+    static func emptyLine(_ list: EmptyList, trigger: String) -> String {
+        switch list {
+        case .notes:
+            return UIText.triggered(tr("用 @note 存的笔记会显示在这里", "Notes saved with @note show up here"), trigger: trigger)
+        case .reminders:
+            return UIText.triggered(tr("用 @reminder 加的提醒会显示在这里", "Reminders added with @reminder show up here"), trigger: trigger)
+        case .tasks:
+            return UIText.triggered(tr("用 @agent 交给 Claude Code 后台的任务会显示在这里",
+                                       "Tasks @agent hands to Claude Code in the background show up here"), trigger: trigger)
+        }
+    }
+
+    static func progressName(_ progress: AgentSession.Progress) -> String {
+        switch progress {
+        case .working: return tr("进行中", "running")
+        case .done: return tr("完成了", "done")
+        case .needsYou: return tr("在等你", "waiting for you")
+        }
+    }
+}

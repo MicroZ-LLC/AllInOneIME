@@ -116,8 +116,8 @@ enum WeekStatsShared {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
         panel.canCreateDirectories = true
-        let monday = snapshot.days.first.map { WeekStats.key($0.date, calendar: snapshot.calendar) } ?? ""
-        panel.nameFieldStringValue = "AllInOneIME \(WeekStatsText.pageTitle(language: UIText.language)) \(monday).png"
+        let firstDay = snapshot.days.first.map { WeekStats.key($0.date, calendar: snapshot.calendar) } ?? ""
+        panel.nameFieldStringValue = "AllInOneIME \(WeekStatsText.pageTitle(language: UIText.language)) \(firstDay).png"
         let write: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let url = panel.url else { return }
             do {

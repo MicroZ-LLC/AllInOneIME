@@ -933,7 +933,8 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
 <img src="docs/en/week-stats.png" width="520" alt="This week's stats as a picture: 132 commands, 18% more than the same days last week, 12,340 characters typed, bars Monday to Sunday, the commands run most, where they came from and the clipboard history pastes">
 
 How much you use AllInOneIME, week by week, and a picture of it to share. Settings → This Week (the first page in the
-sidebar) shows the calendar week, Monday to Sunday in your time zone:
+sidebar) shows the calendar week, from the first day of the week your Mac is set to (System Settings → General →
+Language & Region), in your time zone:
 
 - How many commands you ran, and how that compares with last week up to the same weekday ("↑18% vs. the same days last
   week"; nothing when last week had none on those days; the first week says it's compared from next week on and which
@@ -975,11 +976,12 @@ Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box
 - Autocomplete: its switch, with the model it asks, where the text goes and how many suggestions were shown and taken (see [Autocomplete](#autocomplete-beta-new)).
 - Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at a time: scroll for more, or search their titles and replies in the search box; with their progress as a ring and the first line of the last reply; click one to open it in Terminal and go on.
 - Background Commands, while there are any: your commands running in the background (`background`) and those done lately; click one to see what it printed.
-- On the right, this Mac's own: the date and the time, big (following the Mac's 12/24-hour setting), over this week's days; CPU, memory and (on a Mac with a battery) the battery as rings; CPU and memory over the last minute as lines. Memory is "Memory Used" as Activity Monitor counts it (app memory, wired and compressed).
+- On the right, this Mac's own: the date and the time, big (following the Mac's 12/24-hour setting), over this week's days (the same week as This Week's, from your Mac's first day of the week); CPU, memory and (on a Mac with a battery) the battery as rings; CPU and memory over the last minute as lines. Memory is "Memory Used" as Activity Monitor counts it (app memory, wired and compressed).
 
 Swipe a row (a note, a reminder or a task) to the left with two fingers to show its Remove button, or all the way to remove it at once; with a mouse, right-click it. Removing only takes it off the panel: the note stays in Notes, the reminder in Reminders (not completed), the task in Claude Code.
 
 The header has the counts (like "2 reminders · 1 task running"; tasks waiting for you are counted apart, like "1 waiting for you") and a refresh button.
+The panel is at most 600 points tall, and never taller than your screen leaves room for under the menu bar and above the Dock; with more than fits, the cards scroll and the header stays where it is.
 It never takes the focus from the app you're typing in: ticking off a reminder or refreshing leaves that app in front; only the Claude tasks' search box, once clicked, takes the keyboard.
 The icon is shown by default; turn it off with "Show in Menu Bar" in Settings → More Settings → Interface and sync.
 
@@ -988,7 +990,7 @@ What it reads, and when:
 - Notes: the list is the panel's own record (kept while it's closed too), and Notes is never launched: only when Notes is running already, and AllInOneIME was allowed to control it before, does the panel check it for edited titles and deleted notes.
 - Reminders: the AllInOneIME list is read when the panel drops down, every 60 seconds and when reminders change. The panel never makes macOS ask for access by itself: if macOS hasn't asked you yet, it shows "Allow Access to Reminders", and only that button asks; if you said no, it shows "Open System Settings".
 - Claude tasks: the panel runs `claude agents` only while it's down: once when it drops down, on Refresh, and when `@agent` hands off a task; and every 15 seconds while a task isn't done yet, no longer once they're all done. The last replies are read from the end of Claude Code's transcripts on this Mac (`~/.claude/projects`), and only when a transcript has changed.
-- The clock, CPU, memory and battery: read from macOS only while the panel is down, every 2 seconds (the clock on the minute), with no permission needed; the last minute is kept in memory for the lines, nothing of it is saved or sent.
+- The clock, CPU, memory and battery: read from macOS only while the panel is down: CPU and memory every 2 seconds, the battery every 30 seconds and when the power source changes (plugged in or out), the clock on the minute and at once when the Mac's time or the day changes; with no permission needed; the last minute is kept in memory for the lines, nothing of it is saved or sent.
 - While it's closed, none of this runs; it only keeps a record of the notes `@note` saves.
 
 ## Input and translation

@@ -116,12 +116,11 @@ public struct WeekStatsText: Equatable, Sendable {
     /// The line above the card: the days, then how far it goes ("截至周五") or, in the first week counted, the day it
     /// started ("从周四开始统计").
     public var dateSubtitle: String {
-        if week.isFirstWeek, let first = week.firstRecordedDay,
-           let index = week.days.firstIndex(where: { $0.date == first }) {
-            return dateRange + " · " + words.countingSince(words.weekday(index))
+        if week.isFirstWeek, let first = week.firstRecordedDay, week.days.contains(where: { $0.date == first }) {
+            return dateRange + " · " + words.countingSince(words.weekday(first, week.calendar))
         }
-        if let today = week.todayIndex { return dateRange + " · " + words.through(words.weekday(today)) }
-        return dateRange
+        guard let today = week.days.first(where: \.isToday) else { return dateRange }
+        return dateRange + " · " + words.through(words.weekday(today.date, week.calendar))
     }
 
     /// "AllInOneIME 0.7.3", across from the days.
@@ -130,9 +129,10 @@ public struct WeekStatsText: Equatable, Sendable {
     /// Over each bar: its count, or "–" for a day without any (and the days after today).
     public var barLabels: [String] { week.days.map { $0.commandCount > 0 && !$0.isFuture ? "\($0.commandCount)" : "–" } }
 
-    /// Under each bar: the weekday ("一" … "日"), today as "今天" on the page; the picture names every day.
+    /// Under each bar: its day's weekday ("一" … "日", from the calendar's first weekday on), today as "今天" on the page;
+    /// the picture names every day.
     public func weekdayLabels(forShare: Bool) -> [String] {
-        (0..<7).map { index in !forShare && week.days[index].isToday ? words.today : words.shortWeekday(index) }
+        week.days.map { !forShare && $0.isToday ? words.today : words.shortWeekday($0.date, week.calendar) }
     }
 
     /// "常用指令", over the commands.
@@ -349,8 +349,8 @@ struct WeekStatsWords: Sendable {
               "contando desde el %@", "contando desde %@"], weekday)
     }
 
-    /// Monday (0) to Sunday (6), as "截至周五" names it.
-    func weekday(_ index: Int) -> String {
+    /// `date`'s weekday in `calendar`, as "截至周五" names it (the names Monday to Sunday).
+    func weekday(_ date: Date, _ calendar: Calendar) -> String {
         let names: [[String]] = [
             ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
             ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
@@ -362,11 +362,11 @@ struct WeekStatsWords: Sendable {
             ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
             ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"],
         ]
-        return names[self.index][min(max(index, 0), 6)]
+        return names[self.index][Self.mondayFirst(date, calendar)]
     }
 
-    /// Monday (0) to Sunday (6), under the bars.
-    func shortWeekday(_ index: Int) -> String {
+    /// `date`'s weekday in `calendar`, under its bar (the names Monday to Sunday).
+    func shortWeekday(_ date: Date, _ calendar: Calendar) -> String {
         let names: [[String]] = [
             ["一", "二", "三", "四", "五", "六", "日"],
             ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -378,8 +378,11 @@ struct WeekStatsWords: Sendable {
             ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"],
             ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"],
         ]
-        return names[self.index][min(max(index, 0), 6)]
+        return names[self.index][Self.mondayFirst(date, calendar)]
     }
+
+    /// Monday 0 … Sunday 6: where `date`'s weekday is in the names above.
+    static func mondayFirst(_ date: Date, _ calendar: Calendar) -> Int { (calendar.component(.weekday, from: date) + 5) % 7 }
 
     var today: String { pick(["今天", "Today", "今天", "今日", "오늘", "Heute", "Auj.", "Hoy", "Hoje"]) }
 
