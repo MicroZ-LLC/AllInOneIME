@@ -52,18 +52,18 @@ struct FrontContextRevision5AcceptanceTests {
 
     /// The same keys, then a pause and ⏎, here and where the switch is off: the shell never asked, no chip, the same
     /// request, nothing of the window in it.
-    static func expectAsBeforeTheFeature(_ request: Request, sourceLocation: SourceLocation = #_sourceLocation) {
+    static func expectAsBeforeTheFeature(_ request: Request, sourceLocation: SourceLocation = #_sourceLocation) async {
         let today = Follows.without(english: request.english)
         request.write(today)
-        today.wait(0.8)
-        let todaySent = today.returnSends(timeout: 3)?.prompt
+        await today.wait(0.8)
+        let todaySent = await today.returnSends()?.prompt
 
         let field = Field(Shell(Suite.window), english: request.english)
         request.write(field)
         #expect(field.host.composer.draft == request.draft, "\(field.host.composer.draft)", sourceLocation: sourceLocation)
-        field.wait(0.8)
+        await field.wait(0.8)
         #expect(field.shell.asks == 0, "asked \(field.shell.asks) times", sourceLocation: sourceLocation)
-        let sent = field.returnSends(timeout: 3)?.prompt
+        let sent = await field.returnSends()?.prompt
         #expect(field.shell.asks == 0 && field.shell.reads == 0, "asked \(field.shell.asks), read \(field.shell.reads)",
                 sourceLocation: sourceLocation)
         #expect(!field.headersShown.contains(Suite.reading) && !field.headersShown.contains(Follows.windowChip),
@@ -91,29 +91,29 @@ struct FrontContextRevision5AcceptanceTests {
     ]
 
     @Test(arguments: sentences)
-    func point19_aSentenceWithAPointerIsTranslatedAsTyped(request: Request) {
-        Self.expectAsBeforeTheFeature(request)
+    func point19_aSentenceWithAPointerIsTranslatedAsTyped(request: Request) async {
+        await Self.expectAsBeforeTheFeature(request)
     }
 
     /// Revision 5: One @'s Translate row points only by the same rule. "@这个怎么卖" may read the window for Ask AI (a
     /// frame); the Translate row, picked with ↓, translates the typed sentence, as before the feature.
-    @Test func revision5_oneAtTranslateRowTranslatesTheSentenceAsTyped() {
-        func translateRow(_ field: Field) -> String? {
+    @Test func revision5_oneAtTranslateRowTranslatesTheSentenceAsTyped() async {
+        func translateRow(_ field: Field) async -> String? {
             field.type("@")
             field.write(pinyin: "zhegezenmemai")
-            field.wait(0.8)
+            await field.wait(0.8)
             guard let panel = field.host.panel, let row = panel.rows.firstIndex(where: { $0.comment == "@translate" }) else {
                 return nil
             }
             let from = panel.highlighted ?? 0
             for _ in 0..<abs(row - from) { field.press(row > from ? FakeHost.down : FakeHost.up) }
-            return field.returnSends()?.prompt
+            return await field.returnSends()?.prompt
         }
         let today = Follows.without()
-        let todaySent = translateRow(today)
+        let todaySent = await translateRow(today)
         #expect(todaySent != nil, "the premise: no Translate row in One @ before the feature: \(Follows.rows(today))")
         let field = Field(Shell(Suite.window))
-        let sent = translateRow(field)
+        let sent = await translateRow(field)
         #expect(sent != nil, "no Translate row: \(Follows.rows(field))")
         #expect(sent == todaySent, "now: \(sent ?? "nil"); without the feature: \(todaySent ?? "nil")")
         #expect(!Follows.sentTheWindow(field), "the window was translated: \(sent ?? "")")
@@ -144,12 +144,12 @@ struct FrontContextRevision5AcceptanceTests {
     ]
 
     @Test(arguments: worked)
-    func point20_thePointerAloneTranslatesTheWindow(worked: Worked) {
+    func point20_thePointerAloneTranslatesTheWindow(worked: Worked) async {
         let field = Field(Shell(worked.context), english: worked.request.english)
         worked.request.write(field)
         #expect(field.host.composer.draft == worked.request.draft, "\(field.host.composer.draft)")
-        #expect(field.settle(3) { field.header.contains(worked.chip) }, "the chip: \(field.header)")
-        let prompt = field.returnSends()?.prompt ?? ""
+        #expect(await field.settle { field.header.contains(worked.chip) }, "the chip: \(field.header)")
+        let prompt = await field.returnSends()?.prompt ?? ""
         #expect(prompt.contains(worked.line), "the window's text isn't what is translated: \(prompt)")
         #expect(!prompt.contains(worked.pointer), "the pointer was sent as text: \(prompt)")
         if !worked.language.isEmpty {
@@ -167,8 +167,8 @@ struct FrontContextRevision5AcceptanceTests {
     ]
 
     @Test(arguments: places)
-    func point21_aLocationWordAsAPlaceNeverAsks(request: Request) {
-        Self.expectAsBeforeTheFeature(request)
+    func point21_aLocationWordAsAPlaceNeverAsks(request: Request) async {
+        await Self.expectAsBeforeTheFeature(request)
     }
 
     static let above: [Request] = [
@@ -177,25 +177,25 @@ struct FrontContextRevision5AcceptanceTests {
     ]
 
     @Test(arguments: above)
-    func point21_aLocationWordForWhatIsAboveAsks(request: Request) {
+    func point21_aLocationWordForWhatIsAboveAsks(request: Request) async {
         let field = Field(Shell(Suite.window), english: request.english)
         request.write(field)
         #expect(field.host.composer.draft == request.draft, "\(field.host.composer.draft)")
-        #expect(field.settle(3) { field.header.contains(Follows.windowChip) }, "the chip: \(field.header)")
+        #expect(await field.settle { field.header.contains(Follows.windowChip) }, "the chip: \(field.header)")
         #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
-        let sent = field.returnSends()?.prompt
+        let sent = await field.returnSends()?.prompt
         #expect(Follows.sentTheWindow(field), "the window didn't go: \(sent ?? "nil")")
     }
 
     /// Revision 5 (from this agent's round 2): "他说的" as the whole request (@translate: the window is what is worked on)
     /// and after a request verb (One @: asked); the 的 that belongs to the pointer isn't stripped.
-    @Test func revision5_heSaidAsTheWholeRequestAndAfterAVerb() {
+    @Test func revision5_heSaidAsTheWholeRequestAndAfterAVerb() async {
         let translate = Field(Shell(Suite.window))
         translate.pick("translate")
         translate.write(pinyin: "tashuode")
         #expect(translate.host.composer.draft == "@translate 他说的", "\(translate.host.composer.draft)")
-        #expect(translate.settle(3) { translate.header.contains(Follows.windowChip) }, "the chip: \(translate.header)")
-        let prompt = translate.returnSends()?.prompt ?? ""
+        #expect(await translate.settle { translate.header.contains(Follows.windowChip) }, "the chip: \(translate.header)")
+        let prompt = await translate.returnSends()?.prompt ?? ""
         #expect(prompt.contains("Bread \(Suite.marker)"), "the window's text isn't what is translated: \(prompt)")
         #expect(!prompt.contains("他说的"), "the pointer was sent as text: \(prompt)")
 
@@ -203,29 +203,30 @@ struct FrontContextRevision5AcceptanceTests {
         oneAt.type("@")
         oneAt.write(pinyin: "zongjietashuode")
         #expect(oneAt.host.composer.draft == "@总结他说的", "\(oneAt.host.composer.draft)")
-        #expect(oneAt.settle(3) { oneAt.header.contains(Follows.windowChip) }, "the chip: \(oneAt.header)")
+        #expect(await oneAt.settle { oneAt.header.contains(Follows.windowChip) }, "the chip: \(oneAt.header)")
         #expect(oneAt.shell.asks == 1, "asked \(oneAt.shell.asks) times")
-        _ = oneAt.returnSends()
+        _ = await oneAt.returnSends()
         #expect(Follows.sentTheWindow(oneAt), "the window didn't go")
     }
 
     // MARK: - 23. ⌘R on a saved question with a pointer: never asked
 
     @Test(arguments: ["what does this page say", "总结这个"])
-    func point23_askingASavedQuestionAgainNeverReadsTheWindow(question: String) {
+    func point23_askingASavedQuestionAgainNeverReadsTheWindow(question: String) async {
         let answer = "It says hello."
         let history = QuestionHistory(entries: [QuestionHistory.Entry(question: question, answer: answer,
                                                                       date: Date(timeIntervalSince1970: 1))])
         let field = Field(Shell(Suite.window), english: true, history: history)
         field.pick("question")
         field.type("1")
-        field.wait(0.8)
+        await field.wait(0.8)
+        await field.settle { field.host.composer.showsSavedAnswer }
         let shown = field.host.panel.map(Suite.text(of:)) ?? ""
         #expect(field.host.composer.showsSavedAnswer && shown.contains(answer), "the premise: the saved answer: \(shown)")
         #expect(field.shell.asks == 0, "asked when the saved question was picked: \(field.shell.asks)")
         field.press(Self.commandR)
-        #expect(field.settle { !field.model.requests.isEmpty }, "⌘R asked nothing")
-        field.wait(0.8)
+        #expect(await field.settle { !field.model.requests.isEmpty }, "⌘R asked nothing")
+        await field.wait(0.8)
         let prompt = field.model.requests.first?.prompt ?? ""
         #expect(prompt.contains(question), "not the saved question: \(prompt)")
         #expect(field.shell.asks == 0 && field.shell.reads == 0, "asked \(field.shell.asks), read \(field.shell.reads)")
@@ -240,21 +241,21 @@ struct FrontContextRevision5AcceptanceTests {
     /// before the chip that names what was read has shown (reading M), nor by the held key at all (Revision 6); the next
     /// key sends the request with the window, once.
     @Test(arguments: [Request("question", "这个是什么意思", pinyin: "zhegeshishenmeyisi"), Request("translate", "这个", pinyin: "zhege")])
-    func revision5_heldActionKeySendsOnlyAfterTheNamedChipWasShown(request: Request) {
+    func revision5_heldActionKeySendsOnlyAfterTheNamedChipWasShown(request: Request) async {
         let field = Field(Shell(Suite.conversation, held: true))
         defer { field.shell.letGo(2) }
         request.write(field)
-        #expect(field.settle { field.shell.reads == 1 }, "not read")
+        #expect(await field.settle { field.shell.reads == 1 }, "not read")
         #expect(field.header.contains(Suite.reading), "\(field.header)")
         field.press(FakeHost.enter)
-        field.wait(0.5)
+        await field.wait(0.5)
         #expect(field.model.requests.isEmpty, "sent while \"Reading…\" showed: \(field.model.requests.map(\.prompt))")
         field.shell.letGo()
-        #expect(field.settle(3) { field.header.contains(Self.conversationChip) }, "after the read, no chip: \(field.header)")
-        field.wait(0.5)
+        #expect(await field.settle { field.header.contains(Self.conversationChip) }, "after the read, no chip: \(field.header)")
+        await field.wait(0.5)
         #expect(field.model.requests.isEmpty, "the held key sent by itself once read: \(field.model.requests.map(\.prompt))")
         field.press(FakeHost.enter)
-        #expect(field.settle { !field.model.requests.isEmpty }, "the next action key sent nothing")
+        #expect(await field.settle { !field.model.requests.isEmpty }, "the next action key sent nothing")
         let prompt = field.model.requests.first?.prompt ?? ""
         #expect(prompt.contains(Suite.marker), "sent without the window: \(prompt)")
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
@@ -263,22 +264,22 @@ struct FrontContextRevision5AcceptanceTests {
     /// The hold path of Revision 3: the action key that first made the text point only brings the window; another action
     /// key while "Reading…" shows sends nothing, neither then nor once the window is read; the key after the chip sends.
     @Test(arguments: ["", "question"])
-    func revision5_actionKeyDuringReadingInTheHoldPathDoesNotSend(command: String) {
+    func revision5_actionKeyDuringReadingInTheHoldPathDoesNotSend(command: String) async {
         let field = Field(Shell(Suite.window, held: true), english: true)
         defer { field.shell.letGo(2) }
         if command.isEmpty { field.type("@") } else { field.pick(command) }
         field.type("summarize this")
         field.press(FakeHost.enter)
-        #expect(field.settle(3) { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
+        #expect(await field.settle { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
         field.press(FakeHost.enter)
-        field.wait(0.5)
+        await field.wait(0.5)
         #expect(field.model.requests.isEmpty, "the key during \"Reading…\" sent: \(field.model.requests.map(\.prompt))")
         field.shell.letGo()
-        #expect(field.settle(3) { field.header.contains(Follows.windowChip) }, "the chip: \(field.header)")
-        field.wait(0.5)
+        #expect(await field.settle { field.header.contains(Follows.windowChip) }, "the chip: \(field.header)")
+        await field.wait(0.5)
         #expect(field.model.requests.isEmpty, "the key during \"Reading…\" sent once read: \(field.model.requests.map(\.prompt))")
         field.press(FakeHost.enter)
-        #expect(field.settle { !field.model.requests.isEmpty }, "the key after the chip sent nothing")
+        #expect(await field.settle { !field.model.requests.isEmpty }, "the key after the chip sent nothing")
         #expect(Follows.sentTheWindow(field), "sent without the window: \(field.model.requests.map(\.prompt))")
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
     }
