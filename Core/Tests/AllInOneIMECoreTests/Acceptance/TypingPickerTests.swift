@@ -22,6 +22,10 @@ import Testing
 // - `setPinyinScheme` and `Config.pinyinScheme`'s values (nil, "double_pinyin_flypy" … "bopomofo", "wubi86") unchanged;
 //   the settings document's `pinyinScheme` field (SettingsSchema, and its fixture) stays consistent with them.
 // Not seen here: the Mac's two rows as drawn, and the settings search (TypingPickerSearchTests, in the Mac tests).
+//
+// Updated for 速成 (Quick, Simplified Cangjie; issue #234, owner approved 2026-12-04), from that spec's text: a fifth way,
+// `TypingWay.quick` (raw value "quick"), after the four, which keep their order; named tr("速成", "Quick (Sucheng)");
+// its scheme `PinyinScheme.quick`, saved as "quick5". It is chosen and kept as Wubi is (QuickTests has the rest).
 
 @Suite("Typing picker split", .serialized)
 struct TypingPickerTests {
@@ -32,7 +36,7 @@ struct TypingPickerTests {
     static let savedValues: [(scheme: PinyinScheme, value: String?)] = [
         (.full, nil), (.xiaohe, "double_pinyin_flypy"), (.ziranma, "double_pinyin"), (.microsoft, "double_pinyin_mspy"),
         (.sogou, "double_pinyin_sogou"), (.zhinengABC, "double_pinyin_abc"), (.pinyinJiajia, "double_pinyin_jiajia"),
-        (.ziguang, "double_pinyin_ziguang"), (.zhuyin, "bopomofo"), (.wubi, "wubi86"),
+        (.ziguang, "double_pinyin_ziguang"), (.zhuyin, "bopomofo"), (.wubi, "wubi86"), (.quick, "quick5"),
     ]
 
     /// A config file of the test's own (Chinese and English typed, an English interface), with `scheme` saved as
@@ -62,10 +66,12 @@ struct TypingPickerTests {
 
     // MARK: TypingWay
 
-    @Test func theFourWaysInTheSpecsOrder() {
-        #expect(TypingWay.allCases == [.fullPinyin, .shuangpin, .zhuyin, .wubi])
-        #expect(TypingWay.allCases.map(\.rawValue) == ["fullPinyin", "shuangpin", "zhuyin", "wubi"])
+    /// The four ways, in the spec's order, then 速成 (Quick) after them.
+    @Test func theWaysInTheSpecsOrder() {
+        #expect(TypingWay.allCases == [.fullPinyin, .shuangpin, .zhuyin, .wubi, .quick])
+        #expect(TypingWay.allCases.map(\.rawValue) == ["fullPinyin", "shuangpin", "zhuyin", "wubi", "quick"])
         #expect(TypingWay(rawValue: "shuangpin") == .shuangpin)
+        #expect(TypingWay(rawValue: "quick") == .quick)
         // A way is not a scheme: no scheme's saved value names one.
         for (_, value) in Self.savedValues {
             if let value { #expect(TypingWay(rawValue: value) == nil, "\(value)") }
@@ -76,7 +82,7 @@ struct TypingPickerTests {
     @Test func eachWayIsNamedInChineseAndEnglish() throws {
         let names: [TypingWay: (zh: String, en: String)] = [
             .fullPinyin: ("全拼", "Full pinyin"), .shuangpin: ("双拼", "Shuangpin"), .zhuyin: ("注音", "Zhuyin"),
-            .wubi: ("五笔 86", "Wubi 86"),
+            .wubi: ("五笔 86", "Wubi 86"), .quick: ("速成", "Quick (Sucheng)"),
         ]
         for way in TypingWay.allCases {
             let name = try #require(names[way], "\(way)")
@@ -108,6 +114,7 @@ struct TypingPickerTests {
         }
         #expect(TypingWay(PinyinScheme.zhuyin) == .zhuyin)
         #expect(TypingWay(PinyinScheme.wubi) == .wubi)
+        #expect(TypingWay(PinyinScheme.quick) == .quick)
         // Every scheme there is: Shuangpin exactly when it is a Shuangpin scheme, and each way has one.
         for scheme in PinyinScheme.allCases {
             #expect((TypingWay(scheme) == .shuangpin) == scheme.isShuangpin, "\(scheme)")
@@ -156,6 +163,8 @@ struct TypingPickerTests {
         let steps: [(way: TypingWay, value: String?)] = [
             (.wubi, "wubi86"), (.zhuyin, "bopomofo"), (.shuangpin, "double_pinyin_flypy"), (.fullPinyin, nil),
             (.zhuyin, "bopomofo"), (.fullPinyin, nil), (.wubi, "wubi86"), (.shuangpin, "double_pinyin_flypy"),
+            (.quick, "quick5"), (.wubi, "wubi86"), (.quick, "quick5"), (.shuangpin, "double_pinyin_flypy"), (.quick, "quick5"),
+            (.fullPinyin, nil),
         ]
         for (way, value) in steps {
             store.setTypingWay(way)
@@ -176,7 +185,7 @@ struct TypingPickerTests {
         store.setPinyinScheme(.ziranma)
         #expect(store.shuangpinScheme == .ziranma)
         #expect(try Config.load(from: url).pinyinScheme == "double_pinyin")
-        for way in [TypingWay.fullPinyin, .zhuyin, .wubi] {
+        for way in [TypingWay.fullPinyin, .zhuyin, .wubi, .quick] {
             store.setTypingWay(way)
             #expect(store.typingWay == way)
             #expect(store.shuangpinScheme == .ziranma, "after \(way)")
@@ -184,8 +193,9 @@ struct TypingPickerTests {
             #expect(store.config.typedPinyin == .ziranma, "back from \(way)")
             #expect(try Config.load(from: url).pinyinScheme == "double_pinyin", "back from \(way)")
         }
-        // Away through all three in a row, and back.
+        // Away through all the others in a row, and back.
         store.setPinyinScheme(.ziguang)
+        store.setTypingWay(.quick)
         store.setTypingWay(.wubi)
         store.setTypingWay(.zhuyin)
         store.setTypingWay(.fullPinyin)
@@ -194,6 +204,7 @@ struct TypingPickerTests {
         #expect(store.config.pinyinScheme == "double_pinyin_ziguang")
         // Setting a way that isn't Shuangpin by its scheme doesn't change the one remembered.
         store.setPinyinScheme(.wubi)
+        store.setPinyinScheme(.quick)
         store.setPinyinScheme(.zhuyin)
         store.setPinyinScheme(.full)
         #expect(store.shuangpinScheme == .ziguang)
@@ -224,7 +235,7 @@ struct TypingPickerTests {
         let store = SettingsStore(configURL: url)
         #expect(store.typingWay == .shuangpin)
         #expect(store.shuangpinScheme == scheme)
-        for way in [TypingWay.zhuyin, .wubi, .fullPinyin] {
+        for way in [TypingWay.zhuyin, .wubi, .quick, .fullPinyin] {
             store.setTypingWay(way)
             store.setTypingWay(.shuangpin)
             #expect(store.config.typedPinyin == scheme, "back from \(way)")
@@ -232,11 +243,12 @@ struct TypingPickerTests {
         }
     }
 
-    /// Full pinyin, Zhuyin and Wubi saved show as themselves (a value this version doesn't know is full pinyin, as
+    /// Full pinyin, Zhuyin, Wubi and Quick saved show as themselves (a value this version doesn't know is full pinyin, as
     /// before), and Shuangpin chosen then starts at Xiaohe: none was used.
     @Test func theOtherWaysSavedShowAsThemselvesAndShuangpinStartsAtXiaohe() throws {
         let saved: [(value: String?, way: TypingWay)] = [
             (nil, .fullPinyin), ("full", .fullPinyin), ("bopomofo", .zhuyin), ("wubi86", .wubi), ("wubi98", .fullPinyin),
+            ("quick5", .quick),
         ]
         for (value, way) in saved {
             let url = try configFile(scheme: value)
@@ -299,6 +311,7 @@ struct TypingPickerTests {
         schemes.setPinyinScheme(.sogou)
         let steps: [(way: TypingWay, scheme: PinyinScheme)] = [
             (.fullPinyin, .full), (.wubi, .wubi), (.shuangpin, .sogou), (.zhuyin, .zhuyin), (.shuangpin, .sogou), (.fullPinyin, .full),
+            (.quick, .quick), (.shuangpin, .sogou), (.quick, .quick), (.fullPinyin, .full),
         ]
         for (way, scheme) in steps {
             ways.setTypingWay(way)
@@ -318,13 +331,13 @@ struct TypingPickerTests {
     // MARK: The settings document
 
     /// The settings document's `pinyinScheme` field (SettingsSchema; Windows' Settings and its fixture) stays as it was:
-    /// its value for each of the four ways is the scheme's saved value, it still offers every scheme, and a Shuangpin
-    /// scheme picked through it is remembered too (it sets it with `setPinyinScheme`).
-    @Test func theDocumentsSchemeFieldKeepsItsValuesForTheFourWays() throws {
+    /// its value for each way (the four, and Quick) is the scheme's saved value, it still offers every scheme, and a
+    /// Shuangpin scheme picked through it is remembered too (it sets it with `setPinyinScheme`).
+    @Test func theDocumentsSchemeFieldKeepsItsValuesForEveryWay() throws {
         let saved: [(value: String?, shown: String, way: TypingWay)] = [
             (nil, "full", .fullPinyin), ("double_pinyin_flypy", "double_pinyin_flypy", .shuangpin),
             ("double_pinyin", "double_pinyin", .shuangpin), ("double_pinyin_ziguang", "double_pinyin_ziguang", .shuangpin),
-            ("bopomofo", "bopomofo", .zhuyin), ("wubi86", "wubi86", .wubi),
+            ("bopomofo", "bopomofo", .zhuyin), ("wubi86", "wubi86", .wubi), ("quick5", "quick5", .quick),
         ]
         let everyScheme = Set(PinyinScheme.allCases.map { AIConfig.JSONValue.string($0.rawValue) })
         for (value, shown, way) in saved {
@@ -350,6 +363,10 @@ struct TypingPickerTests {
         _ = try service.set("pinyinScheme", to: .string("wubi86")).get()
         #expect(store.typingWay == .wubi)
         #expect(service.document().field("pinyinScheme")?.value == .string("wubi86"))
+        _ = try service.set("pinyinScheme", to: .string("quick5")).get()
+        #expect(store.typingWay == .quick)
+        #expect(store.shuangpinScheme == .sogou)
+        #expect(service.document().field("pinyinScheme")?.value == .string("quick5"))
         store.setTypingWay(.shuangpin)
         #expect(try Config.load(from: url).pinyinScheme == "double_pinyin_sogou")
         #expect(service.document().field("pinyinScheme")?.value == .string("double_pinyin_sogou"))

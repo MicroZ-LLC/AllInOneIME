@@ -9,7 +9,7 @@ public extension Config {
         chineseCharacters ?? .preferred(from: Platform.current.userLanguages.preferred)
     }
 
-    /// How Chinese is typed in pinyin (`pinyinScheme`): full pinyin, a Shuangpin scheme, Zhuyin or Wubi.
+    /// How Chinese is typed in pinyin (`pinyinScheme`): full pinyin, a Shuangpin scheme, Zhuyin, Wubi or Quick.
     var typedPinyin: PinyinScheme { PinyinScheme(setting: pinyinScheme) }
 
     /// The output language a sentence typed in `language` is in: Chinese in the characters typed ("zh", "zh-Hant-TW").

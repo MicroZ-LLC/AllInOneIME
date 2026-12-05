@@ -104,9 +104,9 @@ enum TypingPickerSearchChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The searches, with `scheme` saved as `Config.pinyinScheme` ("full" for full pinyin) and Chinese and English as
-    /// the inputs.
-    static func run(scheme: String) throws -> Report {
+    /// The searches (`searches` unless a test gives its own, as QuickSearchTests does), with `scheme` saved as
+    /// `Config.pinyinScheme` ("full" for full pinyin) and Chinese and English as the inputs.
+    static func run(scheme: String, searches: [(interface: String, query: String)] = TypingPickerSearchChild.searches) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
         // The child's home: never the user's config.
