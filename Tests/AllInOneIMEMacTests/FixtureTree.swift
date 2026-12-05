@@ -19,8 +19,14 @@ struct FixtureTree: AccessibilityTree {
         var children: [Int] = []
     }
 
+    /// How many times the walk asked an element's DOM id.
+    final class Reads {
+        var domIDs = 0
+    }
+
     private(set) var nodes: [Node] = []
     private(set) var focused: Int?
+    let reads = Reads()
 
     init(_ dump: String) {
         var stack: [(depth: Int, index: Int)] = []
@@ -125,6 +131,7 @@ struct FixtureTree: AccessibilityTree {
     var timeUp: Bool { false }
 
     func string(_ element: Int, _ name: String) -> String? {
+        if name == "AXDOMIdentifier" { reads.domIDs += 1 }
         guard let text = nodes[element].strings[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
     }

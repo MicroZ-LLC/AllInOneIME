@@ -132,4 +132,25 @@ struct FrontWindowContentTests {
         ])
         #expect(lines(FrontWindowNodes.window(root, title: "Notes", viewport: window)) == ["To:", "Ann", "Subject:", "Lunch", "Saved"])
     }
+
+    /// Review 4: a group of controls with a text in the content is no bar: a to-do's row (check box, text, info button),
+    /// a track's (play, title, like, more), a message's (its text, a link's button, a reaction), a mail's header (the
+    /// sender, reply, forward). Only the window's own groups of controls are bars.
+    @Test func aRowOfControlsAndTextInTheContentIsNoBar() {
+        let rows = [
+            node(kAXGroupRole, y: 100, [node(kAXCheckBoxRole, y: 100), node(kAXStaticTextRole, "Buy milk", y: 100),
+                                        node(kAXButtonRole, y: 100)]),
+            node(kAXGroupRole, y: 140, [node(kAXButtonRole, y: 140), node(kAXStaticTextRole, "Song title", y: 140),
+                                        node(kAXButtonRole, y: 140), node(kAXButtonRole, y: 140)]),
+            node(kAXGroupRole, y: 180, [node(kAXStaticTextRole, "See you at noon", y: 180), node(kAXButtonRole, y: 180),
+                                        node(kAXButtonRole, y: 180)]),
+            node(kAXGroupRole, y: 220, [node(kAXStaticTextRole, "Ann Example", y: 220), node(kAXButtonRole, y: 220),
+                                        node(kAXButtonRole, y: 220)]),
+        ]
+        let root = PageNode(role: kAXWindowRole, frame: window, children: [
+            node(kAXScrollAreaRole, y: 100, [node(kAXListRole, y: 100, rows)]),
+        ])
+        #expect(lines(FrontWindowNodes.window(root, title: nil, viewport: window))
+                == ["Buy milk", "Song title", "See you at noon", "Ann Example"])
+    }
 }
