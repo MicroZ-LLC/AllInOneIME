@@ -67,9 +67,9 @@ enum FrontContextReader {
         } else if app == finder {
             source = files(in: application, deadline: deadline)
         }
-        if let context = nonEmpty(source, name) { return context }
-        let window = FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget)
-        return nonEmpty(window.read(application), name)
+        return FrontContextWays.context(app: app, name: name, read: source) {
+            FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget).read(application)
+        }
     }
 
     /// Whether `element` is surely no password field: its role and subrole read in 0.25 s at most each (a busy Electron or
@@ -83,12 +83,6 @@ enum FrontContextReader {
         let roleRead = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
         let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
         return FrontWindowNodes.isPassword(role: (roleRead, role), subrole: (subroleRead, subrole)) == false
-    }
-
-    private static func nonEmpty(_ source: FrontContext.Source?, _ name: String) -> FrontContext? {
-        guard let source else { return nil }
-        let context = FrontContext(app: name, source: source)
-        return context.isEmpty ? nil : context
     }
 
     // MARK: A chat app's conversation
