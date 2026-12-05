@@ -6,8 +6,15 @@ import Testing
 ///
 /// - The right column shows the Mac's real readings. CPU: the change in the host's CPU ticks between two samples,
 ///   busy over total, into 0…1; one sample alone gives none. Memory: used (app + wired + compressed) over the memory
-///   installed, 0…1. Sampled every 2 s only while the panel is down and seen; the sparklines keep about the last minute
-///   (`capacity` samples, the oldest dropped), in memory only.
+///   installed, 0…1. Sampled every 2 s only while the panel is down and seen.
+/// - Since the owner's decision of 2026-12-04 the column is the clock card and the rings card only: the CPU and memory
+///   sparkline cards (`SparkWidget`) are gone, and with them any history. `SystemMetrics` keeps only the values now (no
+///   `cpuHistory`, `memoryHistory`, `capacity` or buffer of samples); stopped for longer than a fixed minute (60 s,
+///   whatever the interval), `start()` shows no CPU (the earlier open's) until its next sample, the memory staying; a
+///   shorter stop keeps the CPU. The clock card takes all the height the rings card (its natural height, two or three
+///   rings alike) leaves, its date, clock and week strip in its middle: no empty space in the column, which ends where
+///   the cards beside it end, in light and dark, Chinese and English, with and without a battery, on a short screen.
+///   `Sparkline` (and `Sparkline.points`) stays: the This Week card draws one.
 /// - The clock and date: read again on each new minute, only while the panel is visible; no timer while it's closed.
 /// - The battery from the injected sampler; none (nil) hides the battery ring, leaving CPU and memory. Since the panel
 ///   widgets' fixes (PanelWidgetsFixesAcceptanceTests) it's read off the main thread, at the start, every 30 s and on a
@@ -19,9 +26,13 @@ import Testing
 ///
 /// The app's executable can't be imported here. `ReadingsChild` compiles PanelSystemMetrics.swift alone with a program
 /// driving `SystemMetrics` and `PanelClock` on a virtual run loop (an injected `PanelSchedule` whose time is advanced
-/// by hand: no real waiting but for a moment's delivery of the battery to the main thread); `PanelChild` compiles all of Sources/AllInOneIME, main.swift's dispatch replaced, and
+/// by hand, and an injected `now` moving with it: no real waiting but for a moment's delivery of the battery to the
+/// main thread); `PanelChild` compiles all of Sources/AllInOneIME, main.swift's dispatch replaced, and
 /// drives the real `FloatingPanel` with the self-test's stand-ins and a counting fake sampler, in an invisible window,
-/// reading what it shows through its accessibility tree. Offline: nothing real is read but the Mac's own counters.
+/// reading what it shows through its accessibility tree and, for the column's layout, its pixels: drawn offscreen with
+/// the glass see-through (`FloatingPanelView.behind`, nothing behind it), the cards are what's more opaque than the
+/// glass, looked at down lines across the right column and the cards beside it; `SystemColumn` is also drawn alone at
+/// heights from 300 to 900 pt. Offline: nothing real is read but the Mac's own counters.
 @Suite(.serialized)
 struct PanelWidgetsAcceptanceTests {
     // MARK: - The readings and the clock
@@ -38,8 +49,10 @@ struct PanelWidgetsAcceptanceTests {
         try ReadingsChild.run("memory")
     }
 
-    @Test func theHistoryKeepsTheNewestSamplesOldestFirstAboutAMinute() throws {
-        try ReadingsChild.run("history")
+    /// No history: no `cpuHistory`, `memoryHistory`, `capacity` or other buffer of samples is kept, however long it
+    /// samples; only the values now, the newest sample's.
+    @Test func noHistoryIsKeptOnlyTheValuesNow() throws {
+        try ReadingsChild.run("noHistory")
     }
 
     @Test func samplesEveryTwoSecondsOnlyBetweenStartAndStop() throws {
@@ -48,6 +61,24 @@ struct PanelWidgetsAcceptanceTests {
 
     @Test func reopenedTheCPUIsTheChangeSinceReopeningNotOverTheClosedTime() throws {
         try ReadingsChild.run("restart")
+    }
+
+    /// Stopped for longer than a minute, started again: no CPU shown (the earlier open's) until the next sample gives
+    /// the new one; the memory stays. Stopped for less: the CPU stays.
+    @Test func stoppedLongerThanAMinuteTheEarlierCPUIsNotShownTheMemoryStays() throws {
+        try ReadingsChild.run("stale")
+    }
+
+    /// The minute is fixed (60 s), not so many samples: sampled every 0.5 s, 45 s stopped keeps the CPU; every 5 s, 70 s
+    /// stopped doesn't.
+    @Test func theStaleMinuteIsSixtySecondsWhateverTheInterval() throws {
+        try ReadingsChild.run("staleInterval")
+    }
+
+    /// The battery, as before: read at the start, every 30 s and on a power source change, not with each 2 s sample, and
+    /// never while stopped.
+    @Test func theBatteryIsReadAtStartEveryThirtySecondsAndOnAPowerChangeOnly() throws {
+        try ReadingsChild.run("batteryCadence")
     }
 
     @Test func theBatteryIsWhatTheSamplerReads() throws {
@@ -175,6 +206,84 @@ struct PanelWidgetsAcceptanceTests {
             #expect(catalog.contains("\"\(name)\" : {"), "\(name) isn't in the String Catalog")
         }
     }
+
+    // MARK: - The right column: the clock card and the rings card only (2026-12-04)
+
+    /// In the panel as drawn, light and dark, English and Chinese, with and without a battery, a little listed or
+    /// more than fits: down the right column exactly two cards, the clock's then the rings', the gap between them the
+    /// only empty space; the column starts and ends where the cards beside it do; the clock's date, time and week in
+    /// the middle of its card; the CPU and the memory said once each (no sparkline card), by the rings card.
+    @Test func theColumnIsTheClockCardThenTheRingsCardEndingWithTheCardsBeside() throws {
+        let report = try PanelChild.report.get()
+        for name in ["sample", "darkChineseNoBattery", "darkChineseBattery", "empty", "emptyNoBattery", "many"] {
+            try PanelChild.expect(report, "layout.\(name)")
+        }
+    }
+
+    /// On a screen whose visible part is 600 pt tall: the same, with the sample, and with more than fits scrolled to
+    /// the end (the clock's card reaching up to the top of what shows).
+    @Test func onAShortScreenTheColumnStillEndsWithTheCardsBeside() throws {
+        let report = try PanelChild.report.get()
+        for key in ["short.sampleCapped", "layout.short", "layout.shortScrolled"] {
+            try PanelChild.expect(report, key)
+        }
+    }
+
+    /// The column alone at 300 to 900 pt, light and dark, Chinese and English, two rings or three: the clock's card
+    /// takes all the height the rings card leaves, its content in its middle.
+    @Test func theClockCardFillsTheColumnAtAnyHeight() throws {
+        let report = try PanelChild.report.get()
+        for look in ["lightEnglishBattery", "lightEnglishNoBattery", "darkChineseBattery", "darkChineseNoBattery",
+                     "lightChineseNoBattery", "darkEnglishBattery"] {
+            try PanelChild.expect(report, "alone.\(look)")
+        }
+    }
+
+    /// The rings card has its natural height: the same at every height of the column, with two rings or three.
+    @Test func theRingsCardIsAsTallEverywhere() throws {
+        try PanelChild.expect(try PanelChild.report.get(), "rings.naturalHeight")
+    }
+
+    /// `SparkWidget`, the history and the clock card's cap are gone from the app; `Sparkline` stays for This Week's card
+    /// (comments aside).
+    @Test func theSparkCardsAndTheHistoryAreGoneTheWeekCardsSparklineStays() throws {
+        try PanelChild.expect(try PanelChild.report.get(), "sparkline.stays")
+        let folder = PanelChild.repository.appendingPathComponent("Sources/AllInOneIME")
+        var all = ""
+        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+            let code = try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
+                .map { line -> Substring in
+                    guard let comment = line.range(of: "//") else { return line }
+                    return line[..<comment.lowerBound]
+                }
+                .joined(separator: "\n")
+            for token in ["SparkWidget", "cpuHistory", "memoryHistory", "ClockWidget.maxHeight"] {
+                #expect(!code.contains(token), "\(file.lastPathComponent) still has \(token)")
+            }
+            all += code
+        }
+        #expect(all.contains("struct Sparkline"), "Sparkline is gone")
+        #expect(all.contains("Sparkline(values:"), "nothing draws a Sparkline (This Week's card did)")
+    }
+
+    /// The docs no longer promise the CPU and memory lines or a minute kept in memory.
+    @Test func theDocsNoLongerMentionTheLastMinutesLines() throws {
+        let root = PanelChild.repository
+        func read(_ path: String) throws -> String {
+            try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+        }
+        // Wrapped lines joined: English with a space, Chinese with nothing.
+        let english = try ["README.md", "changes/panel-widgets.md"].map { try read($0) }.joined(separator: "\n")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        for phrase in ["over the last minute as lines", "the last minute is kept in memory", "last minute's numbers"] {
+            #expect(!english.contains(phrase), "README.md or changes/panel-widgets.md still says \"\(phrase)\"")
+        }
+        let chinese = try ["README.zh-CN.md", "changes/panel-widgets.md"].map { try read($0) }.joined()
+            .filter { !$0.isWhitespace }
+        for phrase in ["最近一分钟的曲线", "最近一分钟的数字"] {
+            #expect(!chinese.contains(phrase), "README.zh-CN.md or changes/panel-widgets.md still says 「\(phrase)」")
+        }
+    }
 }
 
 // MARK: - SystemMetrics and PanelClock alone
@@ -234,6 +343,7 @@ private enum ReadingsChild {
     }
 
     static let program = #"""
+    import Combine
     import Darwin
     import Foundation
 
@@ -253,13 +363,31 @@ private enum ReadingsChild {
 
     func same(_ date: Date, _ expected: Date) -> Bool { abs(date.timeIntervalSince(expected)) < 1e-6 }
 
-    func near(_ values: [Double], _ expected: [Double]) -> Bool {
-        values.count == expected.count && zip(values, expected).allSatisfy { abs($0 - $1) <= 1e-9 }
-    }
-
     /// A number in 0…1 (or none).
     func sane(_ value: Double?) -> Bool { value.map { $0.isFinite && $0 >= 0 && $0 <= 1 } ?? true }
-    func sane(_ values: [Double]) -> Bool { values.allSatisfy { sane($0) } }
+
+    /// Every value `SystemMetrics.cpu` was set to, in turn (the value it had when watched first).
+    @MainActor final class CPULog {
+        private(set) var values: [Double?] = []
+        private var watching: AnyCancellable?
+        init(_ metrics: SystemMetrics) {
+            watching = metrics.$cpu.sink { [weak self] in self?.values.append($0) }
+        }
+        func shown(_ value: Double) -> Bool { values.contains { $0.map { abs($0 - value) < 1e-9 } ?? false } }
+        func stop() { watching?.cancel() }
+    }
+
+    /// What `metrics` keeps besides its settings, by name and type, as Swift's reflection sees its stored properties:
+    /// any that is a history (named so, or a capacity) or a buffer of numbers (an array, a slice, a deque of them).
+    @MainActor func kept(_ metrics: SystemMetrics) -> [String] {
+        Mirror(reflecting: metrics).children.compactMap { child -> String? in
+            let name = (child.label ?? "").lowercased()
+            let type = String(describing: Swift.type(of: child.value))
+            let buffer = ["Array<Double>", "Array<CGFloat>", "Array<Float>", "Array<Optional<Double>>", "ArraySlice<",
+                          "ContiguousArray<", "Deque<", "RingBuffer", "[Double]"].contains { type.contains($0) }
+            return name.contains("history") || name.contains("capacity") || buffer ? "\(child.label ?? "?"): \(type)" : nil
+        }
+    }
 
     /// The run loop turned for a moment (no virtual time passes): what was sent to the main thread arrives.
     @MainActor func settle(_ seconds: TimeInterval = 0.2) {
@@ -373,16 +501,20 @@ private enum ReadingsChild {
         let mac = Script()
         mac.tick = Script.each([(1000, 4000), (1300, 5000), (1700, 5400), (1750, 6400)])
         let metrics = SystemMetrics(sampler: mac, schedule: VirtualLoop().schedule)
-        Spec.check(metrics.cpu == nil && metrics.cpuHistory.isEmpty, "nothing before a sample")
+        let log = CPULog(metrics)
+        Spec.check(metrics.cpu == nil && metrics.memory == nil, "nothing before a sample")
         metrics.sample()
-        Spec.check(metrics.cpu == nil && metrics.cpuHistory.isEmpty, "one sample alone gives no CPU: \(String(describing: metrics.cpu))")
+        Spec.check(metrics.cpu == nil, "one sample alone gives no CPU: \(String(describing: metrics.cpu))")
         metrics.sample()
         Spec.check(near(metrics.cpu, 0.3), "300 busy of 1000 ticks is 0.3: \(String(describing: metrics.cpu))")
         metrics.sample()
         Spec.check(near(metrics.cpu, 1), "400 busy of 400 is 1: \(String(describing: metrics.cpu))")
         metrics.sample()
         Spec.check(near(metrics.cpu, 0.05), "50 busy of 1000 is 0.05: \(String(describing: metrics.cpu))")
-        Spec.check(near(metrics.cpuHistory, [0.3, 1, 0.05]), "the history, oldest first: \(metrics.cpuHistory)")
+        Spec.check(log.shown(0.3) && log.shown(1) && log.shown(0.05) && log.values.compactMap { $0 }.count >= 3,
+                   "each value published as it came: \(log.values)")
+        Spec.check(metrics.memory == nil, "no memory read: none: \(String(describing: metrics.memory))")
+        log.stop()
     }
 
     @MainActor func flatScenario() {
@@ -395,16 +527,17 @@ private enum ReadingsChild {
         metrics.sample()
         metrics.sample()
         Spec.check(near(metrics.cpu, 0.3), "300 of 1000: \(String(describing: metrics.cpu))")
+        let log = CPULog(metrics)
         for step in 0..<4 {
             metrics.sample()
             Spec.check(sane(metrics.cpu) && metrics.cpu != nil, "odd sample \(step): a number in 0…1 still: \(String(describing: metrics.cpu))")
-            Spec.check(sane(metrics.cpuHistory), "odd sample \(step): no NaN or infinity in the history: \(metrics.cpuHistory)")
         }
         metrics.sample()
         metrics.sample()
         Spec.check(near(metrics.cpu, 0.1), "after it, 100 of 1000 again: \(String(describing: metrics.cpu))")
-        Spec.check(sane(metrics.cpuHistory) && near(metrics.cpuHistory.last, 0.1), "\(metrics.cpuHistory)")
-        Spec.check(near(metrics.memory, 0.5) && metrics.memoryHistory.count == 8, "memory went on: \(metrics.memoryHistory)")
+        Spec.check(log.values.allSatisfy { sane($0) }, "no NaN or infinity ever shown: \(log.values)")
+        Spec.check(near(metrics.memory, 0.5) && mac.memoryReads == 8, "memory went on, read with every sample: \(mac.memoryReads)")
+        log.stop()
     }
 
     @MainActor func memoryScenario() {
@@ -420,45 +553,40 @@ private enum ReadingsChild {
         metrics.sample()
         Spec.check(near(metrics.memory, 0), "none of it: \(String(describing: metrics.memory))")
         metrics.sample()
-        Spec.check(sane(metrics.memory) && sane(metrics.memoryHistory), "nothing installed: no NaN: \(metrics.memoryHistory)")
+        Spec.check(sane(metrics.memory) && near(metrics.memory, 0), "nothing installed: no NaN, the last value stays: \(String(describing: metrics.memory))")
         metrics.sample()
-        Spec.check(sane(metrics.memory) && sane(metrics.memoryHistory), "not read: no NaN: \(metrics.memoryHistory)")
+        Spec.check(sane(metrics.memory) && near(metrics.memory, 0), "not read: no NaN, the last value stays: \(String(describing: metrics.memory))")
         metrics.sample()
         Spec.check(near(metrics.memory, 0.75), "12 of 16 GiB: \(String(describing: metrics.memory))")
-        Spec.check(near(metrics.memoryHistory.last, 0.75) && Array(metrics.memoryHistory.prefix(3)) == [0.375, 1, 0],
-                   "oldest first: \(metrics.memoryHistory)")
-        Spec.check(metrics.cpu == nil && metrics.cpuHistory.isEmpty, "no CPU read: none")
+        Spec.check(metrics.cpu == nil, "no CPU read: none")
     }
 
-    @MainActor func historyScenario() {
-        let mac = Script()
-        // CPU 0.1, 0.2, … from the second sample on; memory 0.1, 0.2, … from the first.
-        mac.tick = { index in (UInt64(5 * index * (index + 1) + 100), UInt64(100 * index + 1000)) }
-        mac.used = { index in (UInt64(100 * (index + 1)), 1000) }
-        let metrics = SystemMetrics(sampler: mac, capacity: 5, schedule: VirtualLoop().schedule)
-        for _ in 0..<3 { metrics.sample() }
-        Spec.check(near(metrics.memoryHistory, [0.1, 0.2, 0.3]) && near(metrics.cpuHistory, [0.1, 0.2]),
-                   "fewer than the capacity: all of them, nothing padded: \(metrics.memoryHistory) \(metrics.cpuHistory)")
-        for _ in 3..<9 { metrics.sample() }
-        Spec.check(near(metrics.memoryHistory, [0.5, 0.6, 0.7, 0.8, 0.9]), "the newest 5 of 9, oldest first: \(metrics.memoryHistory)")
-        Spec.check(near(metrics.cpuHistory, [0.4, 0.5, 0.6, 0.7, 0.8]), "the CPU's newest 5 of 8, oldest first: \(metrics.cpuHistory)")
-        Spec.check(near(metrics.cpu, 0.8) && near(metrics.memory, 0.9), "the values now are the newest")
-
-        // By default: a sample every 2 s, about a minute of them kept.
+    /// No history: what it keeps is no history, capacity or buffer of samples, before sampling and after five minutes of
+    /// it; the values now are the newest sample's.
+    @MainActor func noHistoryScenario() {
         let loop = VirtualLoop()
-        let steady = Script()
-        steady.used = { _ in (1, 4) }
-        steady.tick = { index in (UInt64(index * 10), UInt64(index * 100)) }
-        let defaults = SystemMetrics(sampler: steady, schedule: loop.schedule)
-        Spec.check(defaults.interval == 2, "every 2 s: \(defaults.interval)")
-        Spec.check(abs(Double(defaults.capacity) * defaults.interval - 60) <= 2, "about 60 s kept: \(defaults.capacity) samples")
-        defaults.start()
+        let mac = Script()
+        // CPU 0.1, 0.2, … from the second sample on (0.9 at most, then 0.9 on); memory 0.1, 0.2, … from the first.
+        mac.tick = { index in
+            let busy = index <= 9 ? 5 * index * (index + 1) : 450 + 90 * (index - 9)
+            return (UInt64(100 + busy), UInt64(1000 + 100 * index))
+        }
+        mac.used = { index in (UInt64(100 * (min(index, 9) + 1)), 1000) }
+        let metrics = SystemMetrics(sampler: mac, schedule: loop.schedule)
+        Spec.check(metrics.interval == 2, "every 2 s by default: \(metrics.interval)")
+        Spec.check(kept(metrics).isEmpty, "made: no history, capacity or buffer of samples: \(kept(metrics))")
+        metrics.sample()
+        metrics.sample()
+        metrics.sample()
+        Spec.check(near(metrics.cpu, 0.2) && near(metrics.memory, 0.3), "the newest: CPU 0.2, memory 0.3: "
+                   + "\(String(describing: metrics.cpu)) \(String(describing: metrics.memory))")
+        metrics.start()
         loop.advance(300)
-        let kept = Double(defaults.memoryHistory.count) * defaults.interval
-        Spec.check(defaults.memoryHistory.count == defaults.capacity && abs(kept - 60) <= 2,
-                   "after 5 minutes the last minute's: \(defaults.memoryHistory.count) samples")
-        Spec.check(defaults.cpuHistory.count == defaults.capacity, "the CPU's too: \(defaults.cpuHistory.count)")
-        defaults.stop()
+        Spec.check(mac.memoryReads == 3 + 151, "five minutes, a sample every 2 s: \(mac.memoryReads - 3)")
+        Spec.check(near(metrics.cpu, 0.9) && near(metrics.memory, 1), "the newest after five minutes: "
+                   + "\(String(describing: metrics.cpu)) \(String(describing: metrics.memory))")
+        Spec.check(kept(metrics).isEmpty, "after 154 samples still no history or buffer: \(kept(metrics))")
+        metrics.stop()
     }
 
     @MainActor func cadenceScenario() {
@@ -498,7 +626,8 @@ private enum ReadingsChild {
         Spec.check(mac.memoryReads == stopped && mac.cpuReads == stopped && mac.batteryReads == batteryStopped,
                    "stopped, two minutes go by on the schedule: nothing read (\(mac.memoryReads) vs \(stopped), "
                    + "the battery \(mac.batteryReads) vs \(batteryStopped))")
-        Spec.check(metrics.memory != nil && !metrics.memoryHistory.isEmpty, "stopped, what was read is still there to show")
+        Spec.check(near(metrics.memory, 0.5) && near(metrics.cpu, 0.1),
+                   "stopped, what was read is still there to show: \(String(describing: metrics.cpu)) \(String(describing: metrics.memory))")
         let made = loop.made.count
         metrics.stop()
         Spec.check(loop.live == 0 && loop.made.count == made, "stopped twice: no timer (\(loop.made.count) made)")
@@ -511,23 +640,140 @@ private enum ReadingsChild {
         Spec.check(loop.live == 0, "stopped: no timer left")
     }
 
+    /// Closed ten seconds or ten minutes (the clock it's given moving with the run loop's time), 80% busy meanwhile:
+    /// reopened, never a value over the closed time; the one after reopening is the change since.
     @MainActor func restartScenario() {
+        for closed in [10.0, 600] {
+            let loop = VirtualLoop()
+            let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
+            let mac = Script()
+            // Open: 50% busy. Closed a while, 80% busy meanwhile. Reopened: 20% busy.
+            mac.tick = Script.each([(100, 1000), (150, 1100), (950, 2100), (970, 2200)])
+            mac.used = { _ in (1, 4) }
+            let metrics = SystemMetrics(sampler: mac, interval: 2, schedule: loop.schedule,
+                                        now: { start.addingTimeInterval(loop.elapsed) })
+            let log = CPULog(metrics)
+            metrics.start()
+            loop.advance(2)
+            Spec.check(near(metrics.cpu, 0.5), "open: 0.5: \(String(describing: metrics.cpu))")
+            metrics.stop()
+            loop.advance(closed)
+            metrics.start()
+            Spec.check(!log.shown(0.8), "closed \(closed) s: no value over the time it was closed: \(log.values)")
+            loop.advance(2)
+            Spec.check(near(metrics.cpu, 0.2), "closed \(closed) s, reopened: the change since reopening, 20 of 100: "
+                       + "\(String(describing: metrics.cpu))")
+            Spec.check(!log.shown(0.8) && log.values.last.map { near($0, 0.2) } == true, "closed \(closed) s: \(log.values)")
+            metrics.stop()
+            log.stop()
+        }
+    }
+
+    /// Stopped right after a sample (as the panel closes), then started again: after more than 60 s no CPU until the
+    /// next sample, the memory and the battery as they were; after less, the CPU as it was.
+    @MainActor func staleScenario() {
         let loop = VirtualLoop()
+        let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
         let mac = Script()
-        // Open: 50% busy. Closed for a while, 80% busy meanwhile. Reopened: 20% busy.
-        mac.tick = Script.each([(100, 1000), (150, 1100), (950, 2100), (970, 2200)])
-        let metrics = SystemMetrics(sampler: mac, schedule: loop.schedule)
+        // 25% busy, then 40% from the fourth read on; half the memory used.
+        mac.tick = { index in index < 3 ? (UInt64(25 * index), UInt64(100 * index)) : (UInt64(50 + 40 * (index - 2)), UInt64(100 * index)) }
+        mac.used = { _ in (1, 2) }
+        mac.power = { _ in BatteryReading(fraction: 0.6, charging: false) }
+        let metrics = SystemMetrics(sampler: mac, schedule: loop.schedule, now: { start.addingTimeInterval(loop.elapsed) })
         metrics.start()
-        loop.advance(2)
-        Spec.check(near(metrics.cpu, 0.5) && near(metrics.cpuHistory, [0.5]), "open: 0.5 \(metrics.cpuHistory)")
+        loop.advance(4)  // samples at 0, 2 and 4 s
+        Spec.check(near(metrics.cpu, 0.25) && near(metrics.memory, 0.5), "open: 25%, memory half: \(String(describing: metrics.cpu))")
+        _ = waitFor { metrics.battery != nil }
         metrics.stop()
+
+        loop.advance(59)
+        metrics.start()
+        Spec.check(near(metrics.cpu, 0.25), "stopped 59 s: the CPU stays until the next sample: \(String(describing: metrics.cpu))")
+        loop.advance(2)
+        Spec.check(near(metrics.cpu, 0.4), "and the next sample's then: \(String(describing: metrics.cpu))")
+        metrics.stop()
+
+        loop.advance(61)
+        mac.used = { _ in nil }  // start's sample reads no memory: what was shown stays, if nothing reset it
+        let reads = mac.memoryReads
+        metrics.start()
+        Spec.check(mac.memoryReads == reads + 1, "started: a sample at once (\(mac.memoryReads - reads))")
+        Spec.check(metrics.cpu == nil, "stopped 61 s: the earlier CPU isn't shown: \(String(describing: metrics.cpu))")
+        Spec.check(near(metrics.memory, 0.5), "the memory isn't reset: \(String(describing: metrics.memory))")
+        Spec.check(metrics.battery == BatteryReading(fraction: 0.6, charging: false),
+                   "nor the battery: \(String(describing: metrics.battery))")
+        mac.used = { _ in (1, 4) }
+        loop.advance(2)
+        Spec.check(near(metrics.cpu, 0.4) && near(metrics.memory, 0.25), "the next sample: the CPU again, the memory now: "
+                   + "\(String(describing: metrics.cpu)) \(String(describing: metrics.memory))")
+        metrics.stop()
+
+        // Stopped 600 s: the same.
         loop.advance(600)
         metrics.start()
-        Spec.check(!metrics.cpuHistory.contains { abs($0 - 0.8) < 1e-9 }, "no value over the time it was closed: \(metrics.cpuHistory)")
-        loop.advance(2)
-        Spec.check(near(metrics.cpu, 0.2), "reopened: the change since reopening, 20 of 100: \(String(describing: metrics.cpu))")
-        Spec.check(!metrics.cpuHistory.contains { abs($0 - 0.8) < 1e-9 } && near(metrics.cpuHistory.last, 0.2), "\(metrics.cpuHistory)")
+        Spec.check(metrics.cpu == nil && near(metrics.memory, 0.25), "stopped ten minutes: no CPU, the memory now: "
+                   + "\(String(describing: metrics.cpu)) \(String(describing: metrics.memory))")
         metrics.stop()
+        settle()
+    }
+
+    /// The minute isn't so many samples: every 0.5 s (a minute would be 120 samples, 30 of them 15 s), stopped 45 s, the
+    /// CPU stays; every 5 s (30 samples 150 s), stopped 70 s, it goes.
+    @MainActor func staleIntervalScenario() {
+        for (interval, stopped, kept) in [(0.5, 45.0, true), (5.0, 70.0, false), (0.5, 61.0, false), (5.0, 55.0, true)] {
+            let loop = VirtualLoop()
+            let start = Date(timeIntervalSinceReferenceDate: 820_000_000)
+            let mac = Script()
+            mac.tick = { index in (UInt64(30 * index), UInt64(100 * index)) }
+            mac.used = { _ in (1, 2) }
+            let metrics = SystemMetrics(sampler: mac, interval: interval, schedule: loop.schedule,
+                                        now: { start.addingTimeInterval(loop.elapsed) })
+            Spec.check(metrics.interval == interval, "the interval given: \(metrics.interval)")
+            metrics.start()
+            loop.advance(interval * 3)
+            Spec.check(near(metrics.cpu, 0.3), "every \(interval) s: 30%: \(String(describing: metrics.cpu))")
+            metrics.stop()
+            loop.advance(stopped)
+            metrics.start()
+            Spec.check(kept ? near(metrics.cpu, 0.3) : metrics.cpu == nil,
+                       "every \(interval) s, stopped \(stopped) s: the CPU \(kept ? "stays" : "goes"): \(String(describing: metrics.cpu))")
+            Spec.check(near(metrics.memory, 0.5), "the memory stays: \(String(describing: metrics.memory))")
+            metrics.stop()
+        }
+        settle()
+    }
+
+    /// Five minutes running: the CPU and the memory every 2 s, the battery at the start and every 30 s and on a power
+    /// source change (off the main thread), never with each sample; stopped, nothing at all, a power change included.
+    @MainActor func batteryCadenceScenario() {
+        let loop = VirtualLoop()
+        let mac = Script()
+        mac.used = { _ in (1, 2) }
+        mac.tick = { index in (UInt64(index * 10), UInt64(index * 100)) }
+        mac.power = { _ in BatteryReading(fraction: 0.5, charging: false) }
+        let metrics = SystemMetrics(sampler: mac, schedule: loop.schedule)
+        metrics.start()
+        Spec.check(waitFor { mac.batteryReads == 1 }, "started: the battery read at once (\(mac.batteryReads))")
+        for step in 1...10 {
+            loop.advance(30)
+            _ = waitFor { mac.batteryReads >= 1 + step }
+        }
+        settle()
+        Spec.check(mac.memoryReads == 151 && mac.cpuReads == 151, "300 s: a sample at the start and every 2 s: \(mac.memoryReads)")
+        Spec.check(mac.batteryReads == 11, "300 s: the battery at the start and every 30 s only: \(mac.batteryReads)")
+        mac.powerChanged()
+        Spec.check(waitFor { mac.batteryReads == 12 }, "a power source changed: read again (\(mac.batteryReads))")
+        settle()
+        Spec.check(mac.batteryReads == 12 && mac.memoryReads == 151, "and nothing else: \(mac.batteryReads), \(mac.memoryReads)")
+        metrics.stop()
+        settle()
+        let (samples, batteries) = (mac.memoryReads, mac.batteryReads)
+        mac.powerChanged()
+        loop.advance(300)
+        settle()
+        Spec.check(mac.memoryReads == samples && mac.batteryReads == batteries,
+                   "stopped: nothing read in five minutes, a power change included (\(mac.memoryReads - samples), "
+                   + "\(mac.batteryReads - batteries))")
     }
 
     /// What the sampler reads, as it's read now: off the main thread at the start, on a power source change and every
@@ -669,23 +915,37 @@ private enum ReadingsChild {
         _ = ticksMoved(mac, since: mac.cpuTicks())
         loop.advance(2)
         Spec.check(metrics.cpu != nil && sane(metrics.cpu), "the second sample gives the CPU: \(String(describing: metrics.cpu))")
-        Spec.check(sane(metrics.cpuHistory) && sane(metrics.memoryHistory), "every value in 0…1")
+        Spec.check(sane(metrics.cpu) && sane(metrics.memory), "every value in 0…1")
         metrics.stop()
+    }
+
+    /// The Mac's own counters, each read counted (the memory's on the main thread, as the samples are taken there).
+    final class CountingMac: SystemSampling, @unchecked Sendable {
+        let mac = MachSystemSampler()
+        private(set) var samples = 0
+        func cpuTicks() -> (busy: UInt64, total: UInt64)? { mac.cpuTicks() }
+        func memory() -> (used: UInt64, total: UInt64)? {
+            samples += 1
+            return mac.memory()
+        }
+        func battery() -> BatteryReading? { mac.battery() }
     }
 
     /// The real thing for a moment: the Mac's counters on the main run loop's timer, the clock, then both stopped.
     @MainActor func sessionScenario() {
-        let metrics = SystemMetrics(sampler: MachSystemSampler(), interval: 0.1)
+        let counting = CountingMac()
+        let metrics = SystemMetrics(sampler: counting, interval: 0.1)
         let clock = PanelClock()
         metrics.start()
         clock.start()
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-        Spec.check(metrics.memoryHistory.count >= 3, "sampled on the main run loop: \(metrics.memoryHistory.count)")
+        Spec.check(counting.samples >= 3 && metrics.memory != nil && sane(metrics.cpu),
+                   "sampled on the main run loop: \(counting.samples), CPU \(String(describing: metrics.cpu))")
         metrics.stop()
         clock.stop()
-        let read = metrics.memoryHistory.count
+        let read = counting.samples
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        Spec.check(!metrics.isRunning && !clock.isRunning && metrics.memoryHistory.count == read, "stopped: nothing more read")
+        Spec.check(!metrics.isRunning && !clock.isRunning && counting.samples == read, "stopped: nothing more read")
     }
 
     @main struct ReadingsMain {
@@ -695,9 +955,12 @@ private enum ReadingsChild {
             case "cpu": cpuScenario()
             case "flat": flatScenario()
             case "memory": memoryScenario()
-            case "history": historyScenario()
+            case "noHistory": noHistoryScenario()
             case "cadence": cadenceScenario()
             case "restart": restartScenario()
+            case "stale": staleScenario()
+            case "staleInterval": staleIntervalScenario()
+            case "batteryCadence": batteryCadenceScenario()
             case "battery": batteryScenario()
             case "clock": clockScenario()
             case "clockIdle": clockIdleScenario()
@@ -735,6 +998,8 @@ private enum PanelChild {
     static let harness = #"""
 
 // MARK: - PanelWidgetsAcceptanceTests' child (in place of main.swift's dispatch)
+
+import SwiftUI  // the column drawn alone (`aloneColumn`)
 
 /// "key<TAB>pass|fail<TAB>detail" for the test to read.
 func result(_ key: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
@@ -958,6 +1223,7 @@ func hasHan(_ text: String) -> Bool { text.unicodeScalars.contains { (0x4E00...0
     let panel = dropDown(sources)
     _ = spin(3) { loaded(panel) }
     draw(panel, "sample")
+    layout(panel, "sample")
     result("rings.withBattery", panel.metrics.battery != nil && RingsWidget.rings(battery: panel.metrics.battery) == [.cpu, .memory, .battery],
            "\(String(describing: panel.metrics.battery))")
     let texts = spoken(panel).map(\.text)
@@ -1033,6 +1299,7 @@ func hasHan(_ text: String) -> Bool { text.unicodeScalars.contains { (0x4E00...0
     let panel = dropDown(sources)
     _ = spin(3) { settled(panel) }
     draw(panel, "darkChineseNoBattery")
+    layout(panel, "darkChineseNoBattery")
     result("rings.withoutBattery", panel.metrics.battery == nil && RingsWidget.rings(battery: nil) == [.cpu, .memory],
            "\(String(describing: panel.metrics.battery))")
     let without = Set(spoken(panel).map(\.text))
@@ -1045,6 +1312,7 @@ func hasHan(_ text: String) -> Bool { text.unicodeScalars.contains { (0x4E00...0
     let laptop = dropDown(standIns(chinese: true).sources)
     _ = spin(3) { settled(laptop) }
     draw(laptop, "darkChineseBattery")
+    layout(laptop, "darkChineseBattery")
     let with = Set(spoken(laptop).map(\.text))
     let ring = with.subtracting(without)
     result("shown.noBatteryRing", !ring.isEmpty && !without.contains { $0.contains("Battery") || $0.contains("电池") },
@@ -1107,6 +1375,7 @@ func hasHan(_ text: String) -> Bool { text.unicodeScalars.contains { (0x4E00...0
     result("state.empty", spin(3) { empty.reminders == .list([]) && empty.tasks == .list([]) } && empty.notes.isEmpty
            && empty.weekStats == nil, "\(empty.reminders) \(empty.tasks) \(empty.notes.count) notes")
     draw(empty, "empty")
+    layout(empty, "empty")
     empty.closeDropDown()
 
     let crowded = standIns()
@@ -1127,19 +1396,356 @@ func hasHan(_ text: String) -> Bool { text.unicodeScalars.contains { (0x4E00...0
     } else {
         result("draw.swiped", false, "no reminder to swipe")
     }
+    layout(many, "many")
     many.closeDropDown()
+}
+
+// MARK: - The right column's layout (the owner, 2026-12-04: the clock card and the rings card, no empty space)
+
+/// A pixel, 0…1 each, its color premultiplied by its alpha.
+struct RGBA {
+    var r, g, b, a: Double
+    func differs(from other: RGBA) -> Double { max(abs(r - other.r), abs(g - other.g), abs(b - other.b), abs(a - other.a)) }
+}
+
+/// From `start` to `end`, in points from the picture's top.
+struct Run: CustomStringConvertible {
+    var start: CGFloat
+    var end: CGFloat
+    var length: CGFloat { end - start }
+    var description: String { "\(pt(start))–\(pt(end))" }
+}
+
+func pt(_ value: CGFloat) -> String { String(format: "%.1f", Double(value)) }
+
+/// A view as drawn, two pixels a point, read by the point from its top left.
+struct Picture {
+    let rep: NSBitmapImageRep
+    let scale: CGFloat
+    private let data: UnsafeMutablePointer<UInt8>?
+
+    init(_ rep: NSBitmapImageRep, scale: CGFloat) {
+        (self.rep, self.scale, data) = (rep, scale, rep.bitmapData)
+    }
+
+    func pixel(_ x: Int, _ y: Int) -> RGBA {
+        guard let data, x >= 0, y >= 0, x < rep.pixelsWide, y < rep.pixelsHigh else { return RGBA(r: 0, g: 0, b: 0, a: 0) }
+        let base = y * rep.bytesPerRow + x * rep.bitsPerPixel / 8
+        return RGBA(r: Double(data[base]) / 255, g: Double(data[base + 1]) / 255, b: Double(data[base + 2]) / 255,
+                    a: Double(data[base + 3]) / 255)
+    }
+
+    /// Down the line at `x` from `top` to `bottom`: the stretches where `painted` holds, those under 3 pt left out.
+    func runs(x: CGFloat, top: CGFloat, bottom: CGFloat, painted: (RGBA) -> Bool) -> [Run] {
+        let column = Int((x * scale).rounded(.down))
+        let first = max(0, Int((top * scale).rounded())), last = min(rep.pixelsHigh, Int((bottom * scale).rounded()))
+        var found: [Run] = []
+        var start: Int?
+        for y in first..<max(first, last) {
+            let on = painted(pixel(column, y))
+            if on, start == nil { start = y }
+            if !on, let begun = start {
+                found.append(Run(start: CGFloat(begun) / scale, end: CGFloat(y) / scale))
+                start = nil
+            }
+        }
+        if let begun = start { found.append(Run(start: CGFloat(begun) / scale, end: CGFloat(last) / scale)) }
+        return found.filter { $0.length >= 3 }
+    }
+
+    /// What's drawn on a card from `left` to `right`, `top` to `bottom`: the first and the last row (4 pt in from its
+    /// edges, 13 pt in from its sides) with a pixel unlike the card's own color on that row (10 pt in from its left).
+    func content(left: CGFloat, right: CGFloat, top: CGFloat, bottom: CGFloat) -> Run? {
+        let reference = Int(((left + 10) * scale).rounded(.down))
+        let from = Int(((left + 13) * scale).rounded(.up)), to = Int(((right - 13) * scale).rounded(.down))
+        let first = Int(((top + 4) * scale).rounded(.up)), last = Int(((bottom - 4) * scale).rounded(.down))
+        guard from < to, first < last else { return nil }
+        var rows: [Int] = []
+        for y in first..<last {
+            let card = pixel(reference, y)
+            if (from...to).contains(where: { pixel($0, y).differs(from: card) > 0.12 }) { rows.append(y) }
+        }
+        guard let top = rows.first, let bottom = rows.last else { return nil }
+        return Run(start: CGFloat(top) / scale, end: CGFloat(bottom + 1) / scale)
+    }
+}
+
+@MainActor func picture(_ view: NSView) -> Picture? {
+    let scale: CGFloat = 2
+    let size = view.bounds.size
+    guard size.width > 0, size.height > 0,
+          let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+                                     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+    rep.size = size
+    view.cacheDisplay(in: view.bounds, to: rep)
+    return Picture(rep, scale: scale)
+}
+
+@MainActor func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap { views($0) } }
+
+/// Down the right column: a quarter, half and three quarters of the way across it, `left` its left edge.
+func columnLines(_ left: CGFloat) -> [CGFloat] { [0.25, 0.5, 0.75].map { left + SystemColumn.width * $0 } }
+
+/// The rings card's height each time it was measured (the column alone and in the panel), by where.
+var ringsHeights: [(String, CGFloat)] = []
+
+/// The column's cards down `lines`: exactly two at each (the same two), `gap` apart; what's wrong, else nothing.
+func twoCards(_ lines: [[Run]]) -> [String] {
+    var wrong: [String] = []
+    if let odd = lines.first(where: { $0.count != 2 }) { return ["\(odd.count) cards down the column (\(odd)), not 2"] }
+    guard let first = lines.first else { return ["nothing down the column"] }
+    let same = lines.allSatisfy { runs in !zip(runs, first).contains { abs($0.start - $1.start) > 1 || abs($0.end - $1.end) > 1 } }
+    if !same { wrong.append("not the same cards across the column: \(lines)") }
+    let space = first[1].start - first[0].end
+    if abs(space - FloatingPanelView.gap) > 2.5 { wrong.append("\(pt(space)) pt between the two cards, not \(pt(FloatingPanelView.gap))") }
+    return wrong
+}
+
+/// The clock's date, time and week in the middle of its card: as much room above as below (10 pt either way: the
+/// date's letters start a little under the top of its line). What's wrong, or nil; and the room above and below.
+func centred(_ picture: Picture, left: CGFloat, card: Run) -> (wrong: String?, room: String) {
+    guard let drawn = picture.content(left: left, right: left + SystemColumn.width, top: card.start, bottom: card.end) else {
+        return ("nothing drawn in the clock's card \(card)", "")
+    }
+    let above = drawn.start - card.start, below = card.end - drawn.end
+    let room = "the clock \(pt(above)) pt under its card's top, \(pt(below)) pt over its bottom"
+    return (abs(above - below) <= 10 ? nil : "the clock's date, time and week \(drawn) aren't in the middle of its card \(card)", room)
+}
+
+/// The panel's right column as drawn (its cards scrolled to their end when they scroll): the clock's card, then the
+/// rings', and nothing else; from where the cards beside it start (or the top of what shows, scrolled) to where they
+/// end, with no empty space but the gap between the two; the clock in the middle of its card; the CPU and the memory
+/// said once each, by the rings card, the clock by the card above it. The panel's glass is drawn see-through
+/// (`FloatingPanelView.behind`, nothing behind it), so the cards are what's more opaque than it.
+@MainActor func layout(_ panel: FloatingPanel, _ name: String) {
+    guard panel.window != nil else { return }
+    _ = spin(1.5) { panel.listHeight > 0 && panel.window?.frame.height == panel.height }
+    _ = spin(0.3)
+    guard let window = panel.window, let view = window.contentView else { return result("layout.\(name)", false, "no window") }
+    view.layoutSubtreeIfNeeded()
+    guard let scroll = views(view).compactMap({ $0 as? NSScrollView }).first else {
+        return result("layout.\(name)", false, "no scroll view for the cards")
+    }
+    var scrolled = false
+    if let document = scroll.documentView, document.frame.height > scroll.contentView.bounds.height + 1 {
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: document.isFlipped ? document.frame.height - clip.bounds.height : 0))
+        scroll.reflectScrolledClipView(clip)
+        _ = spin(0.3)
+        scrolled = true
+    }
+    guard let picture = picture(view) else { return result("layout.\(name)", false, "nothing to draw into") }
+    let shown = scroll.convert(scroll.bounds, to: view)
+    let top = view.isFlipped ? shown.minY : view.bounds.height - shown.maxY, bottom = top + shown.height
+    let card: (RGBA) -> Bool = { $0.a >= 0.76 }
+    let padding = FloatingPanelView.padding, left = FloatingPanel.width - padding - SystemColumn.width
+    let gridLines = [padding + FloatingPanelView.wideColumn / 2,
+                     padding + FloatingPanelView.wideColumn + FloatingPanelView.gap + FloatingPanelView.narrowColumn / 2,
+                     padding + FloatingPanelView.gridWidth - FloatingPanelView.narrowColumn / 2]
+    let beside = gridLines.map { picture.runs(x: $0, top: top, bottom: bottom, painted: card) }
+    let column = columnLines(left).map { picture.runs(x: $0, top: top, bottom: bottom, painted: card) }
+    let cardsTop = beside.compactMap(\.first?.start).min() ?? -1, cardsEnd = beside.compactMap(\.last?.end).max() ?? -1
+    var wrong = twoCards(column)
+    var room = ""
+    if wrong.isEmpty, let runs = column.first {
+        if scrolled ? runs[0].start > top + 1.5 : abs(runs[0].start - cardsTop) > 2 {
+            wrong.append("the clock's card starts at \(pt(runs[0].start)), the cards beside at \(pt(cardsTop)) (shown from \(pt(top)))")
+        }
+        if abs(runs[1].end - cardsEnd) > 2 { wrong.append("the column ends at \(pt(runs[1].end)), the cards beside at \(pt(cardsEnd))") }
+        ringsHeights.append(("the panel, \(name)", runs[1].length))
+        if !scrolled {
+            let middle = centred(picture, left: left, card: runs[0])
+            room = middle.room
+            if let off = middle.wrong { wrong.append(off) }
+            wrong += spokenInColumn(panel, view: view, column: left, clock: runs[0], rings: runs[1])
+        }
+    }
+    result("layout.\(name)", wrong.isEmpty, "\(scrolled ? "scrolled to the end" : "all shown"), cards shown \(pt(top))–\(pt(bottom)): "
+           + "the column \(column.first ?? []), the cards beside \(beside); \(room); " + wrong.joined(separator: "; "))
+}
+
+/// What VoiceOver finds in the column: the CPU and the memory once each (no other card names them), in the rings card;
+/// the rest (the clock) in the card above it.
+@MainActor func spokenInColumn(_ panel: FloatingPanel, view: NSView, column left: CGFloat, clock: Run, rings: Run) -> [String] {
+    guard let window = panel.window else { return ["no window"] }
+    var seen = Set<ObjectIdentifier>()
+    let unique = nodes(window).filter { seen.insert(ObjectIdentifier($0)).inserted }
+    func place(_ node: NSObject) -> CGRect? {
+        guard let frame = (ax(node, "accessibilityFrame") as? NSValue)?.rectValue, !frame.isEmpty else { return nil }
+        let inView = view.convert(window.convertFromScreen(frame), from: nil)
+        return view.isFlipped ? inView : CGRect(x: inView.minX, y: view.bounds.height - inView.maxY, width: inView.width, height: inView.height)
+    }
+    let items = unique.compactMap { node -> (text: String, frame: CGRect)? in
+        let text = said(node)
+        guard !text.isEmpty, let frame = place(node) else { return nil }
+        return (text, frame)
+    }
+    let ringNames = [SystemColumn.cpuName, SystemColumn.memoryName, tr("电池", "Battery")]
+    var wrong: [String] = []
+    for name in ringNames.prefix(2) {
+        let named = items.filter { $0.text.hasPrefix(name) }
+        if named.count != 1 { wrong.append("\(name) said \(named.count) times: \(named.map(\.text))") }
+    }
+    // The column's own (not the header's refresh button above it, nor the panel's whole).
+    let inColumn = items.filter {
+        $0.frame.midX > left && $0.frame.midX < left + SystemColumn.width && $0.frame.width < SystemColumn.width + 1
+            && $0.frame.midY > clock.start - 1 && $0.frame.midY < rings.end + 1
+    }
+    let ringItems = inColumn.filter { item in ringNames.contains { item.text.hasPrefix($0) } }
+    let others = inColumn.filter { item in !ringNames.contains { item.text.hasPrefix($0) } }
+    for item in ringItems where !(item.frame.midY > rings.start && item.frame.midY < rings.end) {
+        wrong.append("\"\(item.text)\" at \(pt(item.frame.midY)), not in the rings card \(rings)")
+    }
+    if others.isEmpty { wrong.append("nothing said by the clock's card") }
+    for item in others where !(item.frame.midY > clock.start && item.frame.midY < clock.end) {
+        wrong.append("\"\(item.text)\" at \(pt(item.frame.midY)), not in the clock's card \(clock)")
+    }
+    return wrong
+}
+
+/// The column alone, given `height` (drawn in a picture 24 pt bigger all round, for the cards' shadows), its readings
+/// and clock fixed: the two cards, the clock's taking all the height the rings card leaves, its content in its middle.
+@MainActor func aloneColumn(height: CGFloat, battery: Bool, dark: Bool, chinese: Bool) -> (ok: Bool, rings: CGFloat?, detail: String) {
+    UIText.choice = chinese ? "zh" : "en"
+    defer { UIText.choice = "en" }
+    let metrics = SystemMetrics(sampler: FakeSampler.design(battery: battery))
+    metrics.start()
+    _ = spin(1) { !battery || metrics.battery != nil }
+    metrics.sample()
+    metrics.stop()
+    let now = Date()
+    let clock = PanelClock(now: { now })
+    let margin: CGFloat = 24
+    let size = CGSize(width: SystemColumn.width + 2 * margin, height: height + 2 * margin)
+    let host = NSHostingView(rootView: AnyView(SystemColumn(metrics: metrics, clock: clock)
+        .frame(width: SystemColumn.width, height: height).frame(width: size.width, height: size.height)))
+    host.sizingOptions = []
+    let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -20000, y: -20000), size: size), styleMask: [.borderless],
+                          backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.isOpaque = false
+    window.backgroundColor = .clear
+    window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    host.appearance = window.appearance
+    window.contentView = host
+    host.frame = CGRect(origin: .zero, size: size)
+    host.layoutSubtreeIfNeeded()
+    _ = spin(0.3)
+    defer { window.close() }
+    guard let picture = picture(host) else { return (false, nil, "nothing to draw into") }
+    let column = columnLines(margin).map { picture.runs(x: $0, top: margin - 3, bottom: margin + height + 3, painted: { $0.a >= 0.5 }) }
+    var wrong = twoCards(column)
+    var rings: CGFloat?
+    var room = ""
+    if wrong.isEmpty, let runs = column.first {
+        if abs(runs[0].start - margin) > 1.5 { wrong.append("the clock's card starts \(pt(runs[0].start - margin)) pt down the column") }
+        if abs(runs[1].end - (margin + height)) > 1.5 {
+            wrong.append("the rings card ends \(pt(margin + height - runs[1].end)) pt before the column's end")
+        }
+        let middle = centred(picture, left: margin, card: runs[0])
+        if let off = middle.wrong { wrong.append(off) }
+        room = middle.room
+        rings = runs[1].length
+    }
+    let measured: [Run] = column.first ?? []
+    let shifted = measured.map { Run(start: $0.start - margin, end: $0.end - margin) }
+    return (wrong.isEmpty, rings, "\(Int(height)) pt: \(shifted), \(room)" + (wrong.isEmpty ? "" : "; " + wrong.joined(separator: "; ")))
+}
+
+/// The column alone at heights from a short panel's to a crowded one's, light and dark, Chinese and English, with a
+/// battery (three rings) and without (two).
+@MainActor func alone() {
+    let looks = [("lightEnglishBattery", false, false, true), ("lightEnglishNoBattery", false, false, false),
+                 ("darkChineseBattery", true, true, true), ("darkChineseNoBattery", true, true, false),
+                 ("lightChineseNoBattery", false, true, false), ("darkEnglishBattery", true, false, true)]
+    for (name, dark, chinese, battery) in looks {
+        var ok = true
+        var details: [String] = []
+        for height in [300, 400, 520, 680, 900] as [CGFloat] {
+            let drawn = aloneColumn(height: height, battery: battery, dark: dark, chinese: chinese)
+            ok = ok && drawn.ok
+            details.append(drawn.detail)
+            if let rings = drawn.rings { ringsHeights.append(("alone, \(name), \(Int(height)) pt", rings)) }
+        }
+        result("alone.\(name)", ok, details.joined(separator: " | "))
+    }
+}
+
+/// The rings card as tall everywhere: at every height of the column, with two rings or three, in the panel or alone.
+func ringsNatural() {
+    let heights = ringsHeights.map(\.1)
+    let spread = (heights.max() ?? 0) - (heights.min() ?? 0)
+    result("rings.naturalHeight", heights.count >= 30 && spread <= 1.5,
+           "\(heights.count) measured, \(pt(spread)) pt apart: " + ringsHeights.map { "\($0.0) \(pt($0.1))" }.joined(separator: ", "))
+}
+
+/// On a screen whose visible part is 600 pt tall (the panel capped under it): the sample, and more than fits.
+@MainActor func shortScreen() {
+    let real = NSScreen.screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875)
+    let short = CGRect(x: real.minX, y: real.maxY - 600, width: real.width, height: 600)
+    let stand = standIns()
+    let sample = FloatingPanel(sources: stand.sources)
+    sample.visibleFrames = { [short] }
+    dropDown(sample)
+    _ = spin(3) { settled(sample) }
+    result("short.sampleCapped", sample.height <= FloatingPanel.maxPanelHeight(screenVisibleHeight: 600) + 0.5, "\(sample.height) pt")
+    layout(sample, "short")
+    sample.closeDropDown()
+
+    let crowded = standIns()
+    crowded.reminders += (1...14).map {
+        RemindersBridge.Reminder(id: "extra\($0)", title: "Errand \($0)", due: nil, hasTime: false, overdue: false)
+    }
+    crowded.sessions = (crowded.sessions ?? []) + (1...9).map {
+        AgentSession(id: "extra\($0)", sessionId: "extra\($0)", name: "Batch job \($0)", state: $0 % 2 == 0 ? "done" : "working",
+                     startedAt: crowded.now.timeIntervalSince1970 * 1000 - Double($0) * 1_800_000)
+    }
+    let many = FloatingPanel(sources: crowded.sources)
+    many.visibleFrames = { [short] }
+    dropDown(many)
+    _ = spin(3) { reminderIDs(many).count == 16 && taskIDs(many).count > 4 }
+    layout(many, "shortScrolled")
+    many.closeDropDown()
+}
+
+/// The panel with nothing listed in light, English, without a battery: the column taller than what's beside it.
+@MainActor func emptyNoBattery() {
+    let nothing = standIns()
+    (nothing.reminders, nothing.sessions, nothing.week) = ([], [], nil)
+    nothing.sampler = FakeSampler.design(battery: false)
+    SavedNotesStore.save(SavedNotes(), to: nothing.defaults)
+    let empty = dropDown(nothing.sources)
+    _ = spin(3) { empty.reminders == .list([]) && empty.tasks == .list([]) }
+    layout(empty, "emptyNoBattery")
+    empty.closeDropDown()
+}
+
+/// `Sparkline` stays for the This Week card: its points across, the highest value the highest.
+@MainActor func sparklineStays() {
+    let points = Sparkline.points([1, 3, 2], in: CGSize(width: 100, height: 40))
+    result("sparkline.stays", points.count == 3 && points[0].x < points[1].x && points[1].x < points[2].x
+           && points[1].y < points[0].y && points[1].y < points[2].y, "\(points)")
 }
 
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)
     UIText.choice = "en"
     FloatingPanelView.glass = false  // an offscreen drawing has nothing behind it to blur
+    // The glass see-through (nothing behind it, as `--showcase` draws it over its backdrop): the cards, more opaque
+    // than it, are told apart from it by their alpha alone, in light and dark (`layout`).
+    FloatingPanelView.behind = (NSImage(size: NSSize(width: 1, height: 1)), .zero)
     // As VoiceOver: SwiftUI's accessibility nodes are all there.
     _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
     lifecycle()
     sample()
     noBattery()
     states()
+    emptyNoBattery()
+    shortScreen()
+    alone()
+    ringsNatural()
+    sparklineStays()
     fflush(stdout)
 }
 exit(0)
