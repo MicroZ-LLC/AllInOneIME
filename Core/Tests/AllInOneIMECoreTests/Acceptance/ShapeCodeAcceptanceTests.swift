@@ -185,11 +185,12 @@ struct ShapeCodeAcceptanceTests {
     }
 
     /// Shown for full pinyin and every Shuangpin scheme, hidden for the ways that aren't pinyin (Zhuyin; Wubi 86, whose
-    /// spec, issue #187, hides them too); and, as Typing, only with Chinese typed.
+    /// spec, issue #187, hides them too; 速成 Quick, whose spec, issue #234, has no shape codes); and, as Typing, only
+    /// with Chinese typed.
     @Test func shownForPinyinHiddenForZhuyin() throws {
         let (service, url) = try service(language: "en")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let notPinyin: Set<PinyinScheme> = [.zhuyin, .wubi]
+        let notPinyin: Set<PinyinScheme> = [.zhuyin, .wubi, .quick]
         for scheme in PinyinScheme.allCases {
             _ = try service.set("pinyinScheme", to: .string(scheme.rawValue)).get()
             let field = service.document().field(Names.key)
