@@ -8,8 +8,9 @@ import AllInOneIMETestSupport
 // R5. The screen locking (`com.apple.screenIsLocked`), the displays sleeping, the Mac going to sleep, and the user session
 //     being switched away from each cancel a running recording, held or hands-free, as the focus leaving does: the
 //     microphone is released, nothing heard goes in even when the final text arrives later, and releasing fn afterwards
-//     stops nothing. `InputSession.userAway()` does nothing when nothing records. No time or silence limit ends a
-//     recording.
+//     stops nothing. `InputSession.userAway()` does nothing when nothing records. No time limit ends a recording, nor
+//     silence a held one (a hands-free one ends after 30 s with no new words, the owner, 2026-12-05:
+//     VoiceSilenceAcceptanceTests.swift).
 // The Mac's shell observes those four and tells the session through `InputSession.userAway()` (FakeHost.userAway): that
 // entry point is what is reachable here; the notifications themselves, the recognizer and the microphone are not.
 
@@ -72,20 +73,39 @@ struct VoiceAwayAcceptanceTests {
         }
     }
 
-    /// No time or silence limit: a recording, held or hands-free, that heard nothing at all or something then nothing,
-    /// goes on through an hour, whatever timer comes due.
-    @Test(arguments: VoiceStart.allCases, [false, true])
-    func noTimeOrSilenceEndsARecording(_ start: VoiceStart, _ heardSomething: Bool) throws {
+    /// No time or silence limit for a hold: one that heard nothing at all or something then nothing goes on through an
+    /// hour, whatever timer comes due.
+    @Test(arguments: [false, true])
+    func noTimeOrSilenceEndsAHeldRecording(_ heardSomething: Bool) throws {
         let rig = VoiceRig()
-        let id = try start == .hold ? rig.listen() : rig.listenHandsFree()
+        let id = try rig.listen()
         let heard = heardSomething ? "hello world" : ""
         if heardSomething { rig.host.send(.voice(.text(heard, id: id))) }
         for seconds in [0.45, 1, 2, 5, 10, 30, 60, 300, 600, 3600] as [TimeInterval] {
             rig.wait(seconds)
             rig.host.fireTimers()  // every timer started so far, due or not
         }
-        #expect(rig.host.composer.voice == .listening(id: id, text: heard), "\(start): \(rig.host.composer.voice)")
-        #expect(rig.starts == 1 && !rig.dictationEnded, "\(start): \(rig.host.platformActions)")
-        #expect(rig.host.composer.listensHandsFree == (start == .pair))
+        #expect(rig.host.composer.voice == .listening(id: id, text: heard), "\(rig.host.composer.voice)")
+        #expect(rig.starts == 1 && !rig.dictationEnded, "\(rig.host.platformActions)")
+        #expect(!rig.host.composer.listensHandsFree)
+    }
+
+    /// No time limit for a hands-free one either: one that keeps hearing new words, from its start or only from 20 s in,
+    /// goes on through an hour, every timer firing as it comes due (`VoiceRig.Clock`).
+    @Test(arguments: [false, true])
+    func noTimeEndsAHandsFreeRecordingThatKeepsHearingNewWords(_ heardFromTheStart: Bool) throws {
+        let rig = VoiceRig(), clock = VoiceRig.Clock(rig)
+        let id = try clock.listenHandsFree(heard: heardFromTheStart ? "hello world" : "")
+        var heard = heardFromTheStart ? "hello world" : ""
+        for minute in 1...61 {
+            for third in 1...3 {
+                clock.advance(20)
+                heard = "hello world \(minute) \(third)"
+                rig.host.send(.voice(.text(heard, id: id)))
+            }
+        }
+        #expect(rig.host.composer.voice == .listening(id: id, text: heard), "\(rig.host.composer.voice)")
+        #expect(rig.starts == 1 && !rig.dictationEnded, "\(rig.host.platformActions)")
+        #expect(rig.host.composer.listensHandsFree)
     }
 }
