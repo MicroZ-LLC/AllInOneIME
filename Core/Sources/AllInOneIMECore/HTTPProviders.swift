@@ -219,9 +219,10 @@ public enum HTTPProviders {
 
 /// Reads a server-sent event stream: the `data:` lines, each turned into events by `HTTPProviders`.
 enum SSEStream {
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`). `throwingUnanswered`: an OpenAI-compatible stream of Chat
-    /// Completions chunks with no text in any ends with `UnansweredStream` (asked again without streaming,
-    /// `StreamingSupport`), not with nothing.
+    /// `warmth` told of an answer (`ConnectionWarmth.answered`). `throwingUnanswered`: an OpenAI-compatible stream in
+    /// #248's pattern ends with `UnansweredStream` (asked again without streaming, `StreamingSupport`): one of Chat
+    /// Completions chunks with no text in any, not with nothing; one with an error in an object outside the `data:` lines,
+    /// with that error in it.
     static func events(_ request: URLRequest, provider: Provider, session: URLSession, warmth: ConnectionWarmth? = nil,
                        throwingUnanswered: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         // Never in an error, even where a service echoes it.
@@ -245,11 +246,16 @@ enum SSEStream {
                                                       body: HTTPProviders.hiding(secret, in: body))
                     }
                     warmth?.answered(request.url)
-                    // An OpenAI-compatible service's problem object outside the `data:` lines, after them or in their place.
-                    var check = StreamCheck(provider: provider, secret: secret)
+                    // An OpenAI-compatible service's object outside the `data:` lines, after them or in their place: a
+                    // problem object, or (sent as `application/json`) the whole answer, not streamed.
+                    var check = StreamCheck(provider: provider, secret: secret, json: http.mimeType == "application/json")
                     for try await line in bytes.lines {
                         guard line.hasPrefix("data:") else {
-                            if let problem = check.read(line: line) { throw problem }
+                            do {
+                                for event in try check.read(line: line) { continuation.yield(event) }
+                            } catch let problem as ProviderError where throwingUnanswered {
+                                throw UnansweredStream(problem: problem)
+                            }
                             continue  // event names, comments, keep-alives
                         }
                         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)

@@ -72,8 +72,9 @@ enum WholeAnswer {
         }
     }
 
-    /// The events of a whole Chat Completions body. Throws for an error or a problem object (`HTTPProviders.problem`), a
-    /// refusal, and what isn't such a body.
+    /// The events of a whole Chat Completions body (the answer asked without streaming, or one a service sent so to a
+    /// streamed request: `StreamCheck`). Throws for an error or a problem object (`HTTPProviders.problem`), a refusal,
+    /// and what isn't such a body.
     static func events(fromBody body: [UInt8], provider: Provider) throws -> [BedrockStreamEvent] {
         guard let object = (try? JSONSerialization.jsonObject(with: Data(body))) as? [String: Any] else {
             throw ProviderError.invalidResponse(provider, BedrockClient.capped(String(decoding: body.prefix(1000), as: UTF8.self), 200))

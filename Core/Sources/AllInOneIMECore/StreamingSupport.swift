@@ -1,12 +1,15 @@
 import Foundation
 
-/// The OpenAI-compatible backends that can't stream (#248): a service that answers `"stream": true` with nothing (Chat
-/// Completions chunks with no text in any), or with an error after the stream started (HTTP 200, then a problem object),
-/// and `"stream": false` properly. Such a request goes again once without streaming (`adapting`); when that one has text, the
-/// backend (its base URL's host and path, and the model) is remembered for the process, in memory only (not in
-/// config.json, not among the caches: the app streams to it again after a restart), and its requests go without
-/// streaming from the start. An HTTP error status (401, 429, 5xx) is the service's answer as before, and an answer that
-/// had begun isn't asked again (its text would be doubled). Only the OpenAI-compatible API: the others stream as before.
+/// The OpenAI-compatible backends that can't stream (#248). A streamed request that fails before any answer text, for an
+/// error the service sent in it or for having none, goes again once without streaming (`adapting`). The backend (its base
+/// URL's host and path, and the model) is remembered only for #248's own pattern (`UnansweredStream`): Chat Completions
+/// chunks with no text in any, or an error after the stream started outside the `data:` lines (HTTP 200, then a problem
+/// object). An error event (`data: {"error": …}`) is more likely a passing one: its answer asked again is the answer, and
+/// the next request streams. When the answer asked again has text, the backend is remembered for the process, in memory
+/// only (not in config.json, not among the caches: the app streams to it again after a restart), and its requests go
+/// without streaming from the start. An HTTP error status (401, 429, 5xx) is the service's answer as before, and an
+/// answer that had begun isn't asked again (its text would be doubled). Only the OpenAI-compatible API: the others stream
+/// as before.
 public final class StreamingSupport: Sendable {
     /// The app's own (`BedrockClient()`'s): every converter's in the process, Test Connection's too.
     public static let shared = StreamingSupport()
@@ -50,7 +53,8 @@ public final class StreamingSupport: Sendable {
     /// `send(false)` doesn't. A backend remembered is asked without streaming at once. Else the stream's text passes as
     /// it comes, and what comes before any (the usage, a stop with nothing) waits for it: an answer asked again doesn't
     /// follow a stop. A stream that fails before any text, for what it sent or for having none (`fallsBack`), is asked
-    /// again once without streaming (`again`); one that ends without text and without saying so comes as it was.
+    /// again once without streaming (`again`), the backend remembered only for #248's pattern (`UnansweredStream`, never
+    /// shown: its problem is); one that ends without text and without saying so comes as it was.
     func adapting(_ settings: ProviderSettings,
                   _ send: @escaping @Sendable (_ streamed: Bool) -> AsyncThrowingStream<BedrockStreamEvent, Error>)
         -> AsyncThrowingStream<BedrockStreamEvent, Error> {
@@ -70,22 +74,24 @@ public final class StreamingSupport: Sendable {
                     if !answered { for event in held { continuation.yield(event) } }
                     continuation.finish()
                 } catch {
+                    let unanswered = error as? UnansweredStream
+                    let problem: Error? = unanswered == nil ? error : unanswered?.problem
                     guard !answered, !Task.isCancelled, Self.fallsBack(error) else {
-                        continuation.finish(throwing: error)
+                        continuation.finish(throwing: problem ?? error)
                         return
                     }
-                    await self.again(backend, send(false), after: error is UnansweredStream ? nil : error, to: continuation)
+                    await self.again(send(false), after: problem, remembering: unanswered == nil ? nil : backend, to: continuation)
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
         }
     }
 
-    /// The answer asked again without streaming: its events when it has text, and the backend remembered. With none, the
-    /// streamed attempt's error (`problem`) if it had one, else what it answered (a stop with nothing). Failed: the
-    /// streamed attempt's error, which says what the service had (its problem object's detail), else its own; but its own
-    /// when it refused the temperature (`TemperatureSupport.adapting`, around this, asks again without it).
-    private func again(_ backend: Backend, _ answer: AsyncThrowingStream<BedrockStreamEvent, Error>, after problem: Error?,
+    /// The answer asked again without streaming: its events when it has text, and `backend` (#248's pattern's) remembered.
+    /// With none, the streamed attempt's error (`problem`) if it had one, else what it answered (a stop with nothing).
+    /// Failed: the streamed attempt's error, which says what the service had (its problem object's detail), else its own;
+    /// but its own when it refused the temperature (`TemperatureSupport.adapting`, around this, asks again without it).
+    private func again(_ answer: AsyncThrowingStream<BedrockStreamEvent, Error>, after problem: Error?, remembering backend: Backend?,
                        to continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation) async {
         do {
             var events: [BedrockStreamEvent] = []
@@ -95,7 +101,7 @@ public final class StreamingSupport: Sendable {
                 continuation.finish(throwing: problem)
                 return
             }
-            if answered { remember(backend) }
+            if answered, let backend { remember(backend) }
             for event in events { continuation.yield(event) }
             continuation.finish()
         } catch {
@@ -104,19 +110,22 @@ public final class StreamingSupport: Sendable {
     }
 
     /// Whether a stream that failed before any text is asked again without streaming: for an error the service sent in it
-    /// (an error event, a problem object: `ProviderError.stream`), or for chunks with no text (`UnansweredStream`); not
-    /// for its HTTP status (the service's answer to the request, as before), nor for a temperature refused (asked again
-    /// without it first).
+    /// (an error event, a problem object: `ProviderError.stream`), or for chunks with no text (`UnansweredStream` with no
+    /// problem); not for its HTTP status (the service's answer to the request, as before), nor for a temperature refused
+    /// (asked again without it first).
     static func fallsBack(_ error: Error) -> Bool {
-        if error is UnansweredStream { return true }
+        if let unanswered = error as? UnansweredStream { return unanswered.problem.map(fallsBack) ?? true }
         guard case .stream? = error as? ProviderError else { return false }
         return !TemperatureSupport.refuses(error)
     }
 }
 
-/// An OpenAI-compatible stream of Chat Completions chunks with no text in any (`SSEStream.events`' `throwingUnanswered`):
-/// `StreamingSupport` asks it again without streaming, and never shows it.
-struct UnansweredStream: Error {}
+/// #248's pattern in an OpenAI-compatible stream (`SSEStream.events`' `throwingUnanswered`): Chat Completions chunks with
+/// no text in any, or the error an object outside the `data:` lines said (`problem`). `StreamingSupport` asks it again
+/// without streaming, remembers the backend when that answers, and never shows it: only its problem.
+struct UnansweredStream: Error {
+    var problem: ProviderError?
+}
 
 extension BedrockStreamEvent {
     /// Whether it brings answer text.
