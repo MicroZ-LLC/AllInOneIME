@@ -72,6 +72,8 @@ extension FrontPointer {
     /// 以上", "18岁以上").
     static let amounts: Set<String> = ["个", "個", "天", "月", "年", "时", "時", "岁", "歲", "%", "％", "周", "週", "次", "人",
                                        "元", "块", "塊", "分", "秒", "米", "斤", "度", "倍", "名", "位", "件", "本", "页", "頁"]
+    /// What counts messages, passages and the like after a number: "上面3条" is a number of them, as "上面3条消息" is.
+    static let frontMeasures: Set<String> = ["条", "條", "个", "個", "段", "封", "句", "行", "篇", "则", "則"]
     /// What 的 at the end belongs to, so that it stays: "上面说的", "他写的".
     static let keptBeforeDe: [Phrase] = phrases(["说的", "說的", "发的", "發的", "写的", "寫的"])
     /// For `@translate` and `@improve`: what puts an instruction after the pointer ("上面的，翻成日语", "this page, more

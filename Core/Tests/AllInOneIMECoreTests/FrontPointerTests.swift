@@ -217,6 +217,14 @@ struct FrontPointerTests {
         #expect(FrontPointer.points(at: text) == points, "\(text)")
     }
 
+    /// A number of messages with only its measure word is one of them too (the fourth review's F4); another unit after
+    /// the number is still an amount.
+    @Test(arguments: [("总结上面3条", true), ("翻译上面2封", true), ("总结上面3段，翻成日语", true), ("总结上面3天", false),
+                      ("上面100", false), ("书在上面3米", false)])
+    func aNumberOfMessagesByItsMeasureWord(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text) == points, "\(text)")
+    }
+
     /// The bare 回 is a request verb only first (the third review's #3): "我回上面了" is "I went back upstairs".
     @Test(arguments: [("我回上面了", false), ("回上面的", true), ("回复上面", true), ("回一下上面", true)])
     func theBareHuiOnlyFirst(_ text: String, _ points: Bool) {

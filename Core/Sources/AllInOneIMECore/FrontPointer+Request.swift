@@ -182,7 +182,7 @@ extension FrontPointer {
         /// Whether the location word at `start..<end` is next to an amount, so "more than" or where a thing is (revision
         /// 6): 以上 after a number, a measure word or a time unit, or a unit after a number ("100以上", "三个月以上", "100MB以
         /// 上", "100 MB以上"); any of them before a number ("above 2GB", "上面100"), but for a number of front nouns ("上面3
-        /// 条消息").
+        /// 条消息"), or of what a measure word for them counts ("总结上面3条": the fourth review's F4).
         private func nextToAmount(_ start: Int, _ end: Int) -> Bool {
             if units[start].text == "以", start > 0 {
                 let before = units[start - 1]
@@ -190,6 +190,7 @@ extension FrontPointer {
                 if before.kind == .word, start > 1, units[start - 2].text.contains(where: \.isNumber) { return true }
             }
             guard end < units.count, let first = units[end].text.first, first.isNumber, !isUnspaced(first) else { return false }
+            if end + 1 < units.count, frontMeasures.contains(units[end + 1].text) { return false }
             return !(end + 1...end + 2).contains { index in frontNouns.contains { match($0, at: index, in: units, open: true) } }
         }
 
