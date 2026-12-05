@@ -43,6 +43,9 @@ extension SessionServices {
         services.englishWordsHeld = wordsHeld
         services.learnEnglishWord = { englishWordsWriter.learn($0, at: Config.defaultURL) }
         services.removeCandidate = { englishWordsWriter.remove($0, at: Config.defaultURL) }
+        // The Mac's Text Replacements among the candidates, read as a composition starts, on the main thread (cheap: the
+        // spell checker is made at launch, `LaunchWarmUp`); never logged.
+        services.textReplacements = { MainActor.assumeIsolated { MacTextReplacements.read() } }
         // Until it is in the file every field leaves it out; once it is, the file's list has the say (a restore there
         // reaches every field).
         services.unwrittenRemovals = { englishWordsWriter.unwrittenRemovals(at: Config.defaultURL) }

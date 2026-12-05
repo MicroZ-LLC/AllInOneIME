@@ -37,6 +37,9 @@ public struct SessionServices {
     /// rime-ice's English dictionary, for the English words put among librime's candidates (`EnglishWordsEngine`); nil:
     /// none are (no Chinese pack, a test's engine).
     public var englishDictionary: () -> EnglishDictionary?
+    /// The Mac's Text Replacements (System Settings > Keyboard > Text Replacements), shortcut to phrase (#249): the Mac's
+    /// shell reads NSSpellChecker's `userReplacementsDictionary`. None by default.
+    public var textReplacements: () -> [String: String] = { [:] }
     /// An English word learned from letters put in as typed (`EnglishWords.learnable`): kept in the settings
     /// (`EnglishWords.learn`, `Config.englishWords`) off the session's thread (`EnglishWords.Writer`), as it is told
     /// while a key is handled; the session offers the word at once.

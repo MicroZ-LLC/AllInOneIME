@@ -85,8 +85,9 @@ struct StartAndAutocompleteWiringTests {
         #expect(!panel.contains("AutocompleteSwitch.modelName(LiveConfig.current)"), "the panel names the provider, not the fast fallback")
         #expect(!panel.contains("AutocompleteSwitch.destination(LiveConfig.current)"), "the panel's destination isn't the fast fallback's")
         #expect(panel.contains("AutocompleteSwitch.shown(LiveConfig.current)"), "the panel doesn't go by the fast config")
-        let toggle = try block(panel, "private var autocompleteSwitch: some View")
-        #expect(toggle.contains(".disabled("), "the panel's switch can be turned on where it can't run: \(toggle)")
+        // The panel's switch is its autocomplete card's (the panel drawn as widgets).
+        let toggle = try block(try code("Sources/AllInOneIME/PanelWidgetExtras.swift"), "struct AutocompleteWidget: View")
+        #expect(toggle.contains(".disabled(!panel.autocompleteAvailable)"), "the panel's switch can be turned on where it can't run: \(toggle)")
         let settings = try code("Sources/AllInOneIME/ClaudeSessionSettings.swift")
         #expect(settings.contains("config.fastConfig(aiFacts)"), "Settings goes by another rule than the menu")
     }

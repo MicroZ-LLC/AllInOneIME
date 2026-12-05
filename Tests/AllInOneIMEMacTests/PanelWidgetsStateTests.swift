@@ -1,0 +1,283 @@
+import Foundation
+import Testing
+
+/// The menu bar panel drawn as widgets (`FloatingPanelView`) in each of its states: loading, Reminders not allowed or not
+/// asked yet, reading failed, Claude Code not installed, nothing yet, more than fits, a row swiped open; each drawn
+/// offscreen without a crash, at the panel's width and the height it measured. This week's card gets its numbers through
+/// `DashboardSources.weekStats` (read again on Refresh), never from the stats store; the battery ring is there only with
+/// a battery; the Mac's readings and the clock run only while the panel is down. The panel is in the input method's
+/// executable target, so (as Regress076FollowUpTests does) all of Sources/AllInOneIME is compiled into a child with
+/// main.swift's dispatch replaced, with the self-test's stand-ins (`PanelStandIns`) for everything it reads. Offline.
+@Suite(.serialized)
+struct PanelWidgetsStateTests {
+    private func report() throws -> [String: String] { try PanelWidgetsStateChild.report.get() }
+
+    @Test func everyStateRendersAtThePanelsSize() throws {
+        let report = try report()
+        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped", "nobattery"] {
+            #expect(report["render.\(state)"] == "true", "\(state) wasn't drawn: \(report["output"] ?? "")")
+        }
+    }
+
+    @Test func eachStateIsTheOneDrawn() throws {
+        let report = try report()
+        for key in ["state.loading", "state.notDetermined", "state.denied", "state.failed", "state.notInstalled", "state.empty",
+                    "state.many", "state.swiped", "state.loadingAfterRender"] {
+            #expect(report[key] == "true", "\(key): \(report["output"] ?? "")")
+        }
+    }
+
+    @Test func theWeekCardReadsThroughDashboardSources() throws {
+        let report = try report()
+        #expect(report["week.first"] == "true", "the card's numbers aren't the sources' value: \(report["output"] ?? "")")
+        #expect(report["week.refreshed"] == "true", "Refresh doesn't read the sources again: \(report["output"] ?? "")")
+        #expect(report["week.none"] == "true", "no card before the first command: \(report["output"] ?? "")")
+    }
+
+    /// The cards draw what the panel holds: none of them reads the stats store itself.
+    @Test func noWidgetReadsTheStatsStore() throws {
+        let folder = PanelWidgetsStateChild.repository.appendingPathComponent("Sources/AllInOneIME")
+        for name in ["PanelWidgets.swift", "PanelWidgetLists.swift", "PanelWidgetExtras.swift", "PanelParts.swift"] {
+            let source = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+            #expect(!source.contains("WeekStatsShared") && !source.contains("WeekStatsStore"), "\(name) reads the stats store")
+        }
+    }
+
+    @Test func theBatteryRingOnlyWithABattery() throws {
+        let report = try report()
+        #expect(report["battery.with"] == "true", "\(report["output"] ?? "")")
+        #expect(report["battery.without"] == "true", "\(report["output"] ?? "")")
+    }
+
+    @Test func theReadingsAndTheClockRunOnlyWhileItsDown() throws {
+        let report = try report()
+        #expect(report["timers.whileDown"] == "true", "\(report["output"] ?? "")")
+        #expect(report["timers.closed"] == "true", "\(report["output"] ?? "")")
+        #expect(report["timers.again"] == "true", "\(report["output"] ?? "")")
+    }
+}
+
+enum PanelWidgetsStateChild {
+    static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent()
+    static let report: Result<[String: String], Error> = Result { try run() }
+
+    struct Failure: Error, CustomStringConvertible { var description: String }
+
+    static let harness = #"""
+
+// MARK: - PanelWidgetsStateTests' child (in place of main.swift's dispatch)
+
+final class Hold { var on = true }
+struct Unreadable: LocalizedError { var errorDescription: String? { "The list couldn't be read" } }
+
+func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
+
+@MainActor func pump(_ seconds: TimeInterval, until done: () -> Bool) -> Bool {
+    let deadline = Date().addingTimeInterval(seconds)
+    while !done(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+    return done()
+}
+
+@MainActor func shown(_ sources: DashboardSources) -> FloatingPanel {
+    let screen = NSScreen.screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875)
+    let panel = FloatingPanel(sources: sources)
+    panel.prepareWindow = { window in
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+    }
+    panel.checksOcclusion = false
+    panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
+    return panel
+}
+
+/// The panel's own view (its window's, invisible) drawn offscreen at its width and the height it measured: something
+/// was drawn.
+@MainActor func render(_ panel: FloatingPanel, _ name: String) {
+    _ = pump(1) { panel.listHeight > 0 && panel.window?.frame.height == panel.height }
+    RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+    guard let window = panel.window, let view = window.contentView else { return say("render.\(name)", false) }
+    view.layoutSubtreeIfNeeded()
+    guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return say("render.\(name)", false) }
+    view.cacheDisplay(in: view.bounds, to: rep)
+    var drawn = 0
+    for x in stride(from: 0, to: rep.pixelsWide, by: 9) {
+        for y in stride(from: 0, to: rep.pixelsHigh, by: 9) where (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0 { drawn += 1 }
+    }
+    print("drawn\t\(name)\t\(Int(view.bounds.width))x\(Int(view.bounds.height))\t\(drawn)")
+    say("render.\(name)", drawn > 0 && view.bounds.width == FloatingPanel.width && panel.listHeight > 0
+        && view.bounds.height == panel.height && panel.height == min(panel.listHeight, FloatingPanel.maxPanelHeight(
+            screenVisibleHeight: NSScreen.screens.first?.visibleFrame.height ?? 875)))
+}
+
+@MainActor func standIns() -> PanelStandIns {
+    let stand = PanelStandIns()
+    stand.sample(chinese: false)
+    return stand
+}
+
+@MainActor func week(_ count: String) -> WeekStatsMenuBar.Row {
+    WeekStatsMenuBar.Row(title: "\(count) commands this week", percent: "5%", trend: .down, destination: .weekStats,
+                         spoken: "\(count) commands this week", count: count, unit: "commands", days: [3, 9, 4])
+}
+
+MainActor.assumeIsolated {
+    NSApplication.shared.setActivationPolicy(.accessory)
+    UIText.choice = "en"
+    FloatingPanelView.glass = false  // nothing behind an offscreen rendering to blur
+
+    // Loading: nothing read yet (the reading held), drawn, and still loading after.
+    let hold = Hold()
+    var holding = standIns().sources
+    holding.reminderAccess = { while hold.on { try? await Task.sleep(nanoseconds: 10_000_000) }; return .allowed }
+    holding.listAgents = { while hold.on { try? await Task.sleep(nanoseconds: 10_000_000) }; return [] }
+    let loading = shown(holding)
+    say("state.loading", loading.reminders == .loading && loading.tasks == .loading)
+    render(loading, "loading")
+    say("state.loadingAfterRender", loading.reminders == .loading && loading.tasks == .loading)
+    loading.closeDropDown()
+    hold.on = false
+
+    for (name, access) in [("notDetermined", ReminderAccess.notDetermined), ("denied", .denied)] {
+        let stand = standIns()
+        stand.access = access
+        let panel = shown(stand.sources)
+        say("state.\(name)", pump(3) { panel.reminders == (access == .denied ? .denied : .notDetermined) })
+        render(panel, name)
+        panel.closeDropDown()
+    }
+
+    var failing = standIns().sources
+    failing.reminders = { _ in throw Unreadable() }
+    failing.listAgents = { throw Unreadable() }
+    let failed = shown(failing)
+    say("state.failed", pump(3) {
+        if case .failed = failed.reminders, case .failed = failed.tasks { return true }
+        return false
+    })
+    render(failed, "failed")
+    failed.closeDropDown()
+
+    let noClaude = standIns()
+    noClaude.sessions = nil
+    let notInstalled = shown(noClaude.sources)
+    say("state.notInstalled", pump(3) { notInstalled.tasks == .notInstalled })
+    render(notInstalled, "notInstalled")
+    notInstalled.closeDropDown()
+
+    let nothing = standIns()
+    (nothing.reminders, nothing.sessions, nothing.week) = ([], [], nil)
+    SavedNotesStore.save(SavedNotes(), to: nothing.defaults)
+    let empty = shown(nothing.sources)
+    say("state.empty", pump(3) { empty.reminders == .list([]) && empty.tasks == .list([]) } && empty.notes.isEmpty
+        && empty.weekStats == nil)
+    render(empty, "empty")
+    empty.closeDropDown()
+
+    // This week's card: the sources' value, read again on Refresh; none before the first command.
+    let weekly = standIns()
+    weekly.week = week("77")
+    let sample = shown(weekly.sources)
+    _ = pump(3) { if case .list = sample.tasks { return true }; return false }
+    say("week.first", sample.weekStats == week("77") && sample.weekStats?.days == [3, 9, 4])
+    render(sample, "sample")
+    weekly.week = week("78")
+    say("week.stale", sample.weekStats?.count == "77")
+    sample.refresh()
+    say("week.refreshed", sample.weekStats?.count == "78")
+    weekly.week = nil
+    sample.refresh()
+    say("week.none", sample.weekStats == nil)
+    // The battery ring with a battery; the Mac's readings and the clock while it's down.
+    say("battery.with", sample.metrics.battery != nil && RingsWidget.rings(battery: sample.metrics.battery) == [.cpu, .memory, .battery])
+    say("timers.whileDown", sample.metrics.isRunning && sample.clock.isRunning && sample.metrics.memory != nil)
+    sample.closeDropDown()
+    say("timers.closed", !sample.metrics.isRunning && !sample.clock.isRunning && sample.isIdle && sample.metrics.memory != nil)
+    sample.show(below: NSScreen.screens.first.map { CGRect(x: $0.visibleFrame.maxX - 200, y: $0.visibleFrame.maxY, width: 22, height: 24) }
+                ?? CGRect(x: 1240, y: 875, width: 22, height: 24))
+    say("timers.again", sample.metrics.isRunning && sample.clock.isRunning)
+    sample.closeDropDown()
+
+    let crowded = standIns()
+    crowded.reminders += (1...20).map {
+        RemindersBridge.Reminder(id: "more\($0)", title: "To-do \($0)", due: nil, hasTime: false, overdue: false)
+    }
+    crowded.sessions = (crowded.sessions ?? []) + (1...12).map {
+        AgentSession(id: "more\($0)", sessionId: "more\($0)", name: "Background task \($0)", state: "done",
+                     startedAt: crowded.now.timeIntervalSince1970 * 1000 - Double($0) * 3_600_000)
+    }
+    let many = shown(crowded.sources)
+    say("state.many", pump(3) {
+        if case let .list(items) = many.reminders, items.count == 22, case let .list(rows) = many.tasks, rows.count > 5 { return true }
+        return false
+    })
+    render(many, "many")
+    if case let .list(rows) = many.tasks, let row = rows.first {
+        many.showSwiped(.task(row.id))
+        say("state.swiped", many.swipedRow == .task(row.id))
+        render(many, "swiped")
+    }
+    many.closeDropDown()
+
+    let desktop = standIns()
+    desktop.sampler = FakeSampler.design(battery: false)
+    let nobattery = shown(desktop.sources)
+    say("battery.without", nobattery.metrics.battery == nil && RingsWidget.rings(battery: nil) == [.cpu, .memory])
+    render(nobattery, "nobattery")
+    nobattery.closeDropDown()
+    fflush(stdout)
+}
+exit(0)
+"""#
+
+    static func run() throws -> [String: String] {
+        let fm = FileManager.default
+        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-widgets-child-\(UUID().uuidString)")
+        try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
+        let home = fm.temporaryDirectory.appendingPathComponent("panel-widgets-home-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: scratch); try? fm.removeItem(at: home) }
+        let sources = repository.appendingPathComponent("Sources/AllInOneIME")
+        let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
+        let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
+        guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no dispatch line") }
+        let mainFile = scratch.appendingPathComponent("main.swift")
+        try (String(main[..<cut.upperBound]) + harness).write(to: mainFile, atomically: true, encoding: .utf8)
+        let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
+        let executable = scratch.appendingPathComponent("panel-widgets")
+        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
+                                               executable: executable, timeout: 900)
+        guard swift.status == 0 else { throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n\(swift.output)") }
+
+        // A file, not a pipe: what it prints can fill a pipe's buffer.
+        let log = scratch.appendingPathComponent("child.log")
+        fm.createFile(atPath: log.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: log)
+        defer { try? handle.close() }
+        let process = Process()
+        process.executableURL = executable
+        process.currentDirectoryURL = repository
+        process.environment = ProcessInfo.processInfo.environment.merging(["CFFIXED_USER_HOME": home.path, "HOME": home.path]) { $1 }
+        process.standardOutput = handle
+        process.standardError = handle
+        try process.run()
+        let deadline = Date().addingTimeInterval(120)
+        while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
+        if process.isRunning {
+            process.terminate()
+            process.waitUntilExit()
+            throw Failure(description: "the child timed out:\n\((try? String(contentsOf: log, encoding: .utf8))?.suffix(3000) ?? "")")
+        }
+        try handle.synchronize()
+        let output = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+        guard process.terminationStatus == 0 else { throw Failure(description: "the child failed (\(process.terminationStatus)):\n\(output.suffix(3000))") }
+        var values: [String: String] = [:]
+        for line in output.split(separator: "\n") {
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            if fields.count == 2 { values[fields[0]] = fields[1] }
+        }
+        values["output"] = String(output.suffix(2500))
+        return values
+    }
+}

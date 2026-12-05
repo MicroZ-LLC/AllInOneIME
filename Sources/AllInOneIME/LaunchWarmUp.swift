@@ -5,7 +5,8 @@ import AppKit
 /// launch without it): the English words put among pinyin's candidates, the jargon list's terms with them, made off the
 /// main thread (`EnglishWordsEngine.Words.prepare`; the first text field made them on the main thread, 36 ms), the word
 /// list a word learned in English is checked against opened there too (`prepareLearning`: 2.4 MB, mapped), and the
-/// candidate panel's window and glass, shown once, unseen (`CandidatePanel.prewarm`); a config that chose Gemini CLI's session moved
+/// candidate panel's window and glass, shown once, unseen (`CandidatePanel.prewarm`); the spell checker the Mac's Text
+/// Replacements are read from (`MacTextReplacements.prepare`, 25 ms to make); a config that chose Gemini CLI's session moved
 /// to Antigravity's (`ClaudeSessionMac.migrateGeminiCLIChoice`); with a CLI chosen, the fast fallback autocomplete would ask, looked
 /// up off the main thread (`AutocompleteSwitch.lookUp`). Nothing is sent or shown. Once a launch; main thread only.
 @MainActor
@@ -16,6 +17,7 @@ enum LaunchWarmUp {
         guard !done else { return }
         done = true
         CandidatePanel.shared.prewarm()
+        MacTextReplacements.prepare()
         ClaudeSessionMac.migrateGeminiCLIChoice()
         let config = LiveConfig.current
         AutocompleteSwitch.lookUp(config)  // with a CLI chosen, what autocomplete asks, for the input menu's switch

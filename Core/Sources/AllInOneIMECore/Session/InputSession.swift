@@ -598,7 +598,8 @@ public final class InputSession {
         composer.commandTrigger = config.commandTrigger
         UIText.commandTrigger = config.commandTrigger  // the panel's and the notices' text
         composer.typesResults = config.applying(app: app).typeOut
-        composer.horizontalCandidates = config.candidateLayout == .horizontal
+        // The Mac's Text Replacements among the candidates, read as a composition starts (`TextReplacementsEngine`).
+        (composer.horizontalCandidates, composer.textReplacements) = (config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] })
         if let englishWords {
             englishWords.fuzzyPinyin = config.fuzzyPinyin
             let jargon = services.jargon(config)

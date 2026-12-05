@@ -117,6 +117,9 @@ struct DashboardSources {
     }
     /// Where a click on it goes: Settings → This Week.
     var openWeekStats: @MainActor () -> Void = { SettingsWindow.shared.show(page: .week) }
+    /// The Mac's CPU, memory and battery, for the panel's right column (`SystemMetrics`); the self-test's and
+    /// `--showcase`'s are fixed (`FakeSampler`).
+    var sampler: any SystemSampling = MachSystemSampler()
 
     @MainActor static var live: DashboardSources {
         DashboardSources(
@@ -165,15 +168,17 @@ struct DashboardSources {
 /// looks at the tasks and the tasks @agent starts, and reads the reminders again every 60 s. It
 /// asks Claude Code itself when it's opened or refreshed and when @agent starts a task, and every
 /// 15 s only while it's expanded, a task it lists isn't done and AgentMonitor isn't looking anyway.
-/// Notes is asked (for edited titles and deleted notes) only when it's running already. Off,
-/// nothing else of it runs: no timers, no other observers, no window.
+/// Notes is asked (for edited titles and deleted notes) only when it's running already. While it's down and seen,
+/// its right column reads the Mac's CPU, memory and battery every 2 s and the clock on the minute (`SystemMetrics`,
+/// `PanelClock`). Off, nothing else of it runs: no timers, no other observers, no window.
 @MainActor
 final class FloatingPanel: ObservableObject {
     static let shared = FloatingPanel(sources: .live)
 
-    static let width: CGFloat = 300
-    static let headerHeight: CGFloat = 42
-    static let maxHeight: CGFloat = 420
+    /// The widgets' width (`FloatingPanelView`), and the most it's ever as tall: the cards sit side by side, so more
+    /// shows at once than in a list; past that, they scroll.
+    static let width = FloatingPanelView.width
+    static let maxHeight: CGFloat = 600
     static let notesShown = 5
     static let remindersShown = 8
     /// Read in full for the header's count (EventKit reads the whole list anyway); 8 are shown.
@@ -206,6 +211,9 @@ final class FloatingPanel: ObservableObject {
     var agentInterval: TimeInterval = 15
     /// Called with the window once it's made (the self-test makes it invisible and click-through).
     var prepareWindow: (NSPanel) -> Void = { _ in }
+    /// The screens' visible frames (under the menu bar, beside the Dock): where it's placed, and what caps its height
+    /// (a test passes a short screen's).
+    var visibleFrames: @MainActor () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
     /// Looks are skipped while the window can't be seen (screen locked, display asleep). The
     /// self-test's invisible window never can, so it turns this off.
     var checksOcclusion = true
@@ -244,10 +252,12 @@ final class FloatingPanel: ObservableObject {
     @Published private(set) var autocompleteModel: String?
     @Published private(set) var autocompleteAvailable = false
     @Published private(set) var autocompleteDestination: String?
-    /// The lists' height, measured by the view: the window is as tall as they need, up to `maxHeight`.
+    /// The widgets' height, measured by the view: the window is as tall as they need, up to `heightCap`.
     @Published var listHeight: CGFloat = 0 {
         didSet { if listHeight != oldValue { resize() } }
     }
+    /// The most it may be tall on the screen it dropped down on (`maxPanelHeight`), from when it opened.
+    @Published private(set) var heightCap = FloatingPanel.maxHeight
 
     private(set) var window: DashboardWindow?
     private var observers: [NSObjectProtocol] = []
@@ -275,9 +285,15 @@ final class FloatingPanel: ObservableObject {
     /// A row was swiped and let go: the scroll's momentum after it moves nothing.
     private var swallowingMomentum = false
 
+    /// The right column's readings of the Mac and its clock: running only while the panel is down and seen.
+    let metrics: SystemMetrics
+    let clock: PanelClock
+
     init(sources: DashboardSources) {
         self.sources = sources
         now = sources.now()
+        metrics = SystemMetrics(sampler: sources.sampler)
+        clock = PanelClock(now: sources.now)
     }
 
     // MARK: - On and off
@@ -302,7 +318,7 @@ final class FloatingPanel: ObservableObject {
     /// means closed).
     var isIdle: Bool {
         observers.isEmpty && screenEvents == nil && reminderTimer == nil && agentTimer == nil && changeTimer == nil && messageTimer == nil
-            && window == nil && outsideClicks.isEmpty && scrollMonitor == nil
+            && window == nil && outsideClicks.isEmpty && scrollMonitor == nil && !metrics.isRunning && !clock.isRunning
     }
 
     // MARK: - Dropped down from the menu bar
@@ -363,12 +379,19 @@ final class FloatingPanel: ObservableObject {
         (reminders, tasks, completing, message, sessions, replies) = (.loading, .loading, [], nil, nil, AgentReplyCache())
         (swipedRow, swipeOffset, hoveredRow, tracking, swallowingMomentum) = (nil, 0, nil, nil, false)
         unseen = false
+        let screens = visibleFrames()
+        heightCap = Self.screen(below: anchor, in: screens).map { Self.maxPanelHeight(screenVisibleHeight: $0.height) } ?? Self.maxHeight
         let window = makeWindow()
-        window.setFrame(PanelPlacement.below(anchor, size: CGSize(width: Self.width, height: height),
-                                             visible: NSScreen.screens.map(\.visibleFrame)), display: false)
+        // Laid out before it's shown (the view measures the widgets as it lays them out): it shows at its height at once.
+        window.setFrame(PanelPlacement.below(anchor, size: CGSize(width: Self.width, height: heightCap), visible: screens), display: false)
+        window.contentView?.layoutSubtreeIfNeeded()
+        if listHeight <= 0 { log.error("menu bar panel: the widgets weren't measured before it was shown") }
+        window.setFrame(PanelPlacement.below(anchor, size: CGSize(width: Self.width, height: height), visible: screens), display: false)
         CandidatePanel.unhideAppIfHidden()
         window.orderFrontRegardless()
         observe(window)
+        metrics.start()
+        clock.start()
         reminderTimer = repeating(reminderInterval) { $0.tick() }
         scheduleAgents()
         refreshReminders()
@@ -382,42 +405,12 @@ final class FloatingPanel: ObservableObject {
         screenEvents = nil
         for timer in [reminderTimer, agentTimer, changeTimer, messageTimer] { timer?.invalidate() }
         (reminderTimer, agentTimer, changeTimer, messageTimer) = (nil, nil, nil, nil)
+        metrics.stop()
+        clock.stop()
         window?.orderOut(nil)
         window = nil
         (readingReminders, readRemindersAgain, askingAgents, askingNotes) = (false, false, false, false)
         (readingReplies, readRepliesAgain) = (false, false)
-    }
-
-    // MARK: - The window
-
-    private func makeWindow() -> DashboardWindow {
-        let window = DashboardWindow()
-        let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
-        host.sizingOptions = []  // sized here, keeping its top edge in place
-        window.contentView = host
-        prepareWindow(window)
-        self.window = window
-        return window
-    }
-
-    /// The window's height now: the header, and the lists up to `maxHeight`.
-    var height: CGFloat {
-        min(Self.headerHeight + 1 + listHeight, Self.maxHeight)
-    }
-
-    /// To the height the lists need, its top edge in place (moved up if it would leave the screen).
-    private func resize() {
-        guard let window else { return }
-        let frame = CGRect(x: window.frame.minX, y: window.frame.maxY - height, width: Self.width, height: height)
-        let placed = PanelPlacement.onScreen(frame, visible: NSScreen.screens.map(\.visibleFrame))
-        guard placed != window.frame else { return }
-        window.setFrame(placed, display: true)
-        window.invalidateShadow()
-    }
-
-    private var isOnScreen: Bool {
-        guard let window, window.isVisible else { return false }
-        return !checksOcclusion || window.occlusionState.contains(.visible)
     }
 
     // MARK: - Listening and looking
@@ -452,14 +445,19 @@ final class FloatingPanel: ObservableObject {
             CandidatePanel.unhideAppIfHidden()
             window.orderFrontRegardless()
         }
-        // Seen again after a while unseen (the screen unlocked, the display awake): what changed meanwhile.
+        // Seen again after a while unseen (the screen unlocked, the display awake): what changed meanwhile. Unseen, the
+        // Mac's readings and the clock stop.
         on(NSWindow.didChangeOcclusionStateNotification, window) { panel, _ in
             guard panel.isOnScreen else {
                 panel.unseen = true
+                panel.metrics.stop()
+                panel.clock.stop()
                 return
             }
             guard panel.unseen else { return }
             panel.unseen = false
+            panel.metrics.start()
+            panel.clock.start()
             panel.tick()
             if panel.tasksUnfinished { panel.lookAtTasks(force: false) }
         }
@@ -914,59 +912,6 @@ final class FloatingPanel: ObservableObject {
         return true
     }
 
-    // MARK: - What the header and the rows say
-
-    /// 「3 个提醒 · 1 个任务进行中 · 1 个等你」 (nothing when there's nothing).
-    var counts: String {
-        var reminderCount = 0, more = false
-        if case let .list(items) = reminders {
-            reminderCount = items.count
-            more = items.count >= Self.reminderReadLimit
-        }
-        var running = 0, waiting = 0
-        if case let .list(rows) = tasks {
-            running = rows.filter { $0.progress == .working }.count
-            waiting = rows.filter { $0.progress == .needsYou }.count
-        }
-        return DashboardText.counts(reminders: reminderCount, moreReminders: more, running: running, waiting: waiting,
-                                    language: UIText.language)
-    }
-
-    /// When a reminder is due, as @reminder says it (nil without a date).
-    func due(_ reminder: RemindersBridge.Reminder) -> String? {
-        guard reminder.due != nil else { return nil }
-        return UIText.when(ReminderDraft(title: reminder.title, due: reminder.due, hasTime: reminder.hasTime), now: now)
-    }
-
-    /// The checkbox's VoiceOver label: 「完成「交房租」」 / "Complete “Pay the rent”".
-    static func completeLabel(_ title: String) -> String {
-        tr("完成「\(title)」", "Complete \u{201C}\(title)\u{201D}")
-    }
-
-    /// A list of the panel's with nothing in it yet.
-    enum EmptyList { case notes, reminders, tasks }
-
-    /// What an empty list says: the command that fills it, named with the command trigger (`trigger`).
-    static func emptyLine(_ list: EmptyList, trigger: String) -> String {
-        switch list {
-        case .notes:
-            return UIText.triggered(tr("用 @note 存的笔记会显示在这里", "Notes saved with @note show up here"), trigger: trigger)
-        case .reminders:
-            return UIText.triggered(tr("用 @reminder 加的提醒会显示在这里", "Reminders added with @reminder show up here"), trigger: trigger)
-        case .tasks:
-            return UIText.triggered(tr("用 @agent 交给 Claude Code 后台的任务会显示在这里",
-                                       "Tasks @agent hands to Claude Code in the background show up here"), trigger: trigger)
-        }
-    }
-
-    static func progressName(_ progress: AgentSession.Progress) -> String {
-        switch progress {
-        case .working: return tr("进行中", "running")
-        case .done: return tr("完成了", "done")
-        case .needsYou: return tr("在等你", "waiting for you")
-        }
-    }
-
     /// What went wrong with a click, for 6 s (only while it's on: off, nothing of it runs).
     private func say(_ text: String) {
         guard isShowing else { return }
@@ -981,12 +926,61 @@ final class FloatingPanel: ObservableObject {
     }
 }
 
+// MARK: - The window
+
+extension FloatingPanel {
+    /// What it leaves free of its screen's visible height (under the menu bar, above the Dock): its gap under the icon,
+    /// and some room above the Dock.
+    static let screenMargin: CGFloat = 24
+
+    private func makeWindow() -> DashboardWindow {
+        let window = DashboardWindow()
+        let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
+        host.sizingOptions = []  // sized here, keeping its top edge in place
+        window.contentView = host
+        prepareWindow(window)
+        self.window = window
+        return window
+    }
+
+    /// The window's height now: the widgets', measured, up to `heightCap`.
+    var height: CGFloat { min(listHeight, heightCap) }
+
+    /// The most the panel is tall on a screen whose visible part (under the menu bar, above the Dock) is
+    /// `screenVisibleHeight` tall: `maxHeight`, or that less `screenMargin` on a shorter screen, so the Dock never covers
+    /// its end.
+    static func maxPanelHeight(screenVisibleHeight: CGFloat) -> CGFloat {
+        max(0, min(maxHeight, screenVisibleHeight - screenMargin))
+    }
+
+    /// The visible frame of the screen the icon at `anchor` is on: the one right under it, else the one beside it.
+    static func screen(below anchor: CGRect, in screens: [CGRect]) -> CGRect? {
+        let under = CGPoint(x: anchor.midX, y: anchor.minY - 1)
+        return screens.first { $0.contains(under) } ?? screens.first { $0.minX <= anchor.midX && anchor.midX < $0.maxX }
+    }
+
+    /// To the height the lists need, its top edge in place (moved up if it would leave the screen).
+    private func resize() {
+        guard let window else { return }
+        let frame = CGRect(x: window.frame.minX, y: window.frame.maxY - height, width: Self.width, height: height)
+        let placed = PanelPlacement.onScreen(frame, visible: visibleFrames())
+        guard placed != window.frame else { return }
+        window.setFrame(placed, display: true)
+        window.invalidateShadow()
+    }
+
+    private var isOnScreen: Bool {
+        guard let window, window.isVisible else { return false }
+        return !checksOcclusion || window.occlusionState.contains(.visible)
+    }
+}
+
 /// The panel's window, under the menu bar icon: it never takes focus from the app being typed in (key
 /// only for the tasks' search field, never main, and clicking it doesn't activate the input method),
 /// and shows on every Space and over full-screen apps.
 final class DashboardWindow: NSPanel {
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: FloatingPanel.width, height: FloatingPanel.headerHeight),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: FloatingPanel.width, height: FloatingPanel.maxHeight),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         title = "AllInOneIME"  // for VoiceOver; a borderless window shows none
         isOpaque = false
@@ -1015,528 +1009,4 @@ final class DashboardHostingView: NSHostingView<FloatingPanelView> {
 /// A row of the panel, to swipe away.
 enum PanelRow: Hashable {
     case note(String), reminder(String), task(String), scriptRun(Int)
-}
-
-private struct ListHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-/// What the menu bar panel shows: a header with the counts and three buttons, then the notes, the
-/// reminders and the Claude tasks. Follows light and dark mode and the interface language (`tr`).
-struct FloatingPanelView: View {
-    /// What VoiceOver says a note's row does, by where it was saved (its id's scheme).
-    static func openHint(_ id: String) -> String {
-        if SavedNotes.isInNotes(id) { return tr("在备忘录里打开", "Opens it in Notes") }
-        if id.lowercased().hasPrefix("file:") { return tr("打开这个 Markdown 文件", "Opens the Markdown file") }
-        return tr("在 Notion 里打开", "Opens it in Notion")
-    }
-
-    @ObservedObject var panel: FloatingPanel
-    /// A new version, as one quiet line at the top (`UpdateController`).
-    @ObservedObject var updates: UpdateController = .shared
-    @ObservedObject var extensionSources: ExtensionSourceController = .shared
-    @Environment(\.colorScheme) private var scheme
-
-    /// As the candidate panel's (`CandidateView.Metrics.cornerRadius`): one look.
-    private static let cornerRadius: CGFloat = CandidateView.Metrics.cornerRadius
-    /// Frosted glass (what's behind the window, blurred). Off for the self-test's images: an offscreen
-    /// rendering has nothing behind it, so they show the solid color instead.
-    static var glass = true
-
-    var body: some View {
-        let _ = panel.language  // drawn again in the other language
-        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-        let dark = scheme == .dark
-        VStack(spacing: 0) {
-            header
-            Rectangle().fill(Color.primary.opacity(dark ? 0.12 : 0.08)).frame(height: 0.5).padding(.horizontal, 12)
-            ScrollView(.vertical) {
-                lists.background(GeometryReader { proxy in
-                    Color.clear.preference(key: ListHeightKey.self, value: proxy.size.height)
-                })
-            }
-            .frame(height: max(0, min(panel.listHeight, FloatingPanel.maxHeight - FloatingPanel.headerHeight - 1)))
-        }
-        .frame(width: FloatingPanel.width)
-        .background {
-            ZStack {
-                if Self.glass { GlassView(cornerRadius: Self.cornerRadius) } else { Color(nsColor: CandidateView.background) }
-                // Light falling on the glass from above (Liquid Glass lights itself).
-                if !GlassView.isLiquid {
-                    LinearGradient(colors: [.white.opacity(dark ? 0.07 : 0.28), .white.opacity(0)],
-                                   startPoint: .top, endPoint: .center)
-                }
-            }
-        }
-        .clipShape(shape)
-        .overlay {
-            // A bright upper edge fading downwards, the edge of a glass pane, over a hairline that keeps it
-            // apart from a background of the same color (Liquid Glass draws its own edge).
-            if !GlassView.isLiquid || !Self.glass {
-                ZStack {
-                    shape.strokeBorder(Color.black.opacity(dark ? 0.5 : 0.1), lineWidth: 0.5)
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.28 : 0.75), .white.opacity(dark ? 0.04 : 0.2)],
-                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                        .padding(0.5)
-                }
-            }
-        }
-        .onPreferenceChange(ListHeightKey.self) { height in
-            // Collapsed, the lists are gone: their height is kept for when they're back.
-            MainActor.assumeIsolated { panel.listHeight = height }
-        }
-    }
-
-    // MARK: Header
-
-    private var header: some View {
-        HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("AllInOneIME").font(.system(size: 12, weight: .semibold))
-                let counts = panel.counts
-                if !counts.isEmpty {
-                    Text(counts).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 4)
-            headerButton("arrow.clockwise", tr("刷新", "Refresh")) { panel.refresh() }
-
-        }
-        .padding(.horizontal, 12)
-        .frame(height: FloatingPanel.headerHeight)
-    }
-
-    private func headerButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 22, height: 22)
-                .contentShape(Circle())
-                .hoverHighlight(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-
-    // MARK: Lists
-
-    private var lists: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let row = panel.weekStats { weekStatsRow(row) }
-            if let message = panel.message {
-                Text(message).font(.system(size: 11)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-            }
-            if let update = updates.available { updateNotice(update) }
-            autocompleteSwitch
-            ExtensionSourceNotice(sources: extensionSources) { panel.click { SettingsWindow.shared.show(page: .commands) } }
-            section(tr("笔记", "Notes", key: "panel.notes"), CommandIcons.icon(for: .note)) { notes }
-            section(tr("提醒事项", "Reminders"), CommandIcons.icon(for: .reminder)) { reminders }
-            section(tr("Claude 任务", "Claude Tasks"), CommandIcons.icon(for: .agent)) { tasks }
-            if !panel.scriptRuns.isEmpty {
-                section(tr("后台命令", "Background Commands"), CommandIcons.scripts) { scriptRuns }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)  // short lines (the empty ones) stay on the left
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-    }
-
-    /// Autocomplete's switch, with the model it asks, where the text goes and what was counted of it.
-    private var autocompleteSwitch: some View {
-        Toggle(isOn: Binding(get: { panel.autocomplete }, set: { on in panel.click { panel.setAutocomplete(on) } })) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(tr("续写（Beta）", "Autocomplete (Beta)")).font(.system(size: 13))
-                if let model = panel.autocompleteModel {
-                    Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                // Where the text goes; with no model, why it can't run (orange, as in Settings).
-                if let destination = panel.autocompleteDestination {
-                    Text(destination).font(.system(size: 11)).foregroundStyle(panel.autocompleteModel == nil ? Color.orange : Color.secondary)
-                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                }
-                Text(panel.autocompleteSummary ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"))
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        // Off limits where it can't run (a CLI chosen, no faster AI) or while what it asks isn't looked at yet.
-        .toggleStyle(.switch).controlSize(.mini).disabled(!panel.autocompleteAvailable).padding(.horizontal, 2)
-    }
-
-    @ViewBuilder
-    private var notes: some View {
-        if panel.notes.isEmpty {
-            line(FloatingPanel.emptyLine(.notes, trigger: panel.commandTrigger))
-        }
-        ForEach(panel.notes) { note in
-            let title = note.title.isEmpty ? tr("（无标题）", "(Untitled)") : note.title
-            swipeable(.note(note.id)) {
-                Button { panel.click { panel.open(note) } } label: {
-                    HStack(spacing: 6) {
-                        Text(title).font(.system(size: 13)).lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(RelativeTime.ago(note.saved, now: panel.now, language: UIText.language, style: .short))
-                            .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    .rowHover()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-                .accessibilityHint(Self.openHint(note.id))
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var reminders: some View {
-        switch panel.reminders {
-        case .loading:
-            line(tr("正在读取…", "Loading…"))
-        case .notDetermined:
-            line(tr("要列出提醒事项，需要你允许 AllInOneIME 读取。", "To list your reminders, AllInOneIME needs your permission."))
-            Button(tr("允许读取提醒事项", "Allow Access to Reminders")) { panel.requestReminderAccess() }
-                .buttonStyle(.link).font(.system(size: 12))
-        case .denied:
-            HStack(spacing: 6) {
-                line(tr("没有读取提醒事项的权限", "No access to Reminders"))
-                Spacer(minLength: 4)
-                Button(tr("打开系统设置", "Open System Settings")) { panel.openReminderSettings() }
-                    .buttonStyle(.link).font(.system(size: 12))
-            }
-        case let .failed(text):
-            Text(text).font(.system(size: 11)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-        case let .list(items) where items.isEmpty:
-            line(FloatingPanel.emptyLine(.reminders, trigger: panel.commandTrigger))
-        case let .list(items):
-            ForEach(items.prefix(FloatingPanel.remindersShown), id: \.id) { reminder in reminderRow(reminder) }
-            if items.count > FloatingPanel.remindersShown {
-                let more = items.count - FloatingPanel.remindersShown
-                Button { panel.openReminders() } label: {
-                    Text(items.count >= FloatingPanel.reminderReadLimit ? tr("还有更多…", "More…") : tr("还有 \(more) 个…", "\(more) more…"))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(tr("打开提醒事项", "Opens Reminders"))
-            }
-        }
-    }
-
-    private func reminderRow(_ reminder: RemindersBridge.Reminder) -> some View {
-        let done = panel.completing.contains(reminder.id)
-        let due = panel.due(reminder)
-        return swipeable(.reminder(reminder.id)) { reminderRowContent(reminder, done: done, due: due).rowHover() }
-    }
-
-    private func reminderRowContent(_ reminder: RemindersBridge.Reminder, done: Bool, due: String?) -> some View {
-        HStack(spacing: 6) {
-            Button { panel.click { panel.complete(reminder) } } label: {
-                Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 14))
-                    .foregroundStyle(done ? Color.accentColor : Color.secondary)
-                    .frame(width: 18, height: 18)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(FloatingPanel.completeLabel(reminder.title))
-            .accessibilityAddTraits(.isToggle)
-            .accessibilityValue(done ? tr("已完成", "completed") : "")
-            Button { panel.click { panel.openReminders() } } label: {
-                HStack(spacing: 6) {
-                    Text(reminder.title).font(.system(size: 13)).lineLimit(1)
-                        .foregroundStyle(done ? Color.secondary : Color.primary)
-                    Spacer(minLength: 6)
-                    if let due {
-                        Text(due).font(.system(size: 11)).lineLimit(1)
-                            .foregroundStyle(reminder.overdue ? Color.red : Color.secondary)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(reminder.title + (due.map { tr("，", ", ", key: "panel.clauseSeparator") + $0 } ?? ""))
-            .accessibilityHint(tr("打开提醒事项", "Opens Reminders"))
-        }
-    }
-
-    @ViewBuilder
-    private var tasks: some View {
-        switch panel.tasks {
-        case .loading:
-            line(tr("正在读取…", "Loading…"))
-        case .notInstalled:
-            line(tr("没有安装 Claude Code（找不到 claude 命令）", "Claude Code isn't installed (no claude command)"))
-        case let .failed(text):
-            Text(text).font(.system(size: 11)).foregroundStyle(.red).lineLimit(3)
-        case let .list(rows) where rows.isEmpty:
-            line(FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger))
-        case let .list(rows):
-            // A few at a time: the rest scroll into view, or a search finds them.
-            let shown = AgentTaskList.matching(rows, panel.taskQuery)
-            if rows.count > AgentTaskList.shown {
-                HStack(spacing: 4) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
-                    TextField(tr("搜索任务", "Search tasks"), text: $panel.taskQuery)
-                        .textFieldStyle(.plain).font(.system(size: 12))
-                    if !panel.taskQuery.isEmpty {
-                        Button { panel.taskQuery = "" } label: { Image(systemName: "xmark.circle.fill") }
-                            .buttonStyle(.plain).foregroundStyle(.secondary)
-                            .accessibilityLabel(tr("清除搜索", "Clear the search"))
-                    }
-                }
-                .padding(.horizontal, 7).padding(.vertical, 4)
-                .background(Color.primary.opacity(scheme == .dark ? 0.1 : 0.06), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
-            }
-            if shown.isEmpty {
-                line(tr("没有匹配的任务", "No matching tasks"))
-            } else if shown.count > AgentTaskList.shown {
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 6) { ForEach(shown) { row in taskRow(row) } }
-                }
-                .frame(height: CGFloat(AgentTaskList.shown) * Self.taskRowHeight)
-            } else {
-                ForEach(shown) { row in taskRow(row) }
-            }
-        }
-    }
-
-    /// A task row with its reply line, and the space between rows: five of them fill the scrolled list.
-    private static let taskRowHeight: CGFloat = 38
-
-    private func taskRow(_ row: AgentTaskRow) -> some View {
-        let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
-        return swipeable(.task(row.id)) { taskButton(row, ago: ago) }
-    }
-
-    private func taskButton(_ row: AgentTaskRow, ago: String?) -> some View {
-        Button { panel.click { panel.open(row) } } label: {
-            HStack(alignment: .top, spacing: 8) {
-                IconView(icon: CommandIcons.icon(for: row.progress), size: 16).padding(.top, 1)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(row.title).font(.system(size: 13)).lineLimit(1)
-                        Spacer(minLength: 6)
-                        if let ago { Text(ago).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
-                    }
-                    if let reply = row.reply {
-                        Text(reply).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-            }
-            .rowHover()
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, row.reply].compactMap { $0 }
-            .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
-    }
-
-    /// The script extensions in the background: running, done or failed; a click opens what they printed.
-    @ViewBuilder
-    private var scriptRuns: some View {
-        ForEach(panel.scriptRuns) { run in
-            let progress: AgentSession.Progress = run.outcome == .running ? .working : run.outcome == .done ? .done : .needsYou
-            let ago = RelativeTime.ago(run.finished ?? run.started, now: panel.now, language: UIText.language, style: .short)
-            let line: String? = {
-                if case let .failed(message) = run.outcome { return message }
-                return run.output?.headline
-            }()
-            swipeable(.scriptRun(run.id)) {
-                Button { panel.click { ScriptTasks.shared.openResult(run.id) } } label: {
-                    HStack(alignment: .top, spacing: 8) {
-                        IconView(icon: CommandIcons.icon(for: progress), size: 16).padding(.top, 1)
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 6) {
-                                Text(run.command.title).font(.system(size: 13)).lineLimit(1)
-                                Spacer(minLength: 6)
-                                Text(ago).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            if let line { Text(line).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
-                        }
-                    }
-                    .rowHover()
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel([run.command.title, FloatingPanel.progressName(progress), ago, line].compactMap { $0 }
-                    .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(tr("打开它的输出", "Opens what it printed"))
-            }
-        }
-    }
-
-    // MARK: Parts
-
-    /// A row two fingers swipe to the left, to its 「移除」 button (or, far enough, away at once); the
-    /// right-click menu and VoiceOver remove it too.
-    private func swipeable<Content: View>(_ row: PanelRow, @ViewBuilder _ content: () -> Content) -> some View {
-        let offset = panel.swipedRow == row ? panel.swipeOffset : 0
-        let label = tr("移除", "Remove")
-        let gap = max(0, -offset - 6)
-        return content()
-            .offset(x: offset)
-            .background(alignment: .trailing) {
-                if gap > 0 {
-                    Button { panel.dismiss(row) } label: {
-                        Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                            .lineLimit(1).fixedSize()
-                            .opacity(min(1, gap / 44))
-                            .frame(width: gap)
-                            .frame(maxHeight: .infinity)
-                            .background(Color.red.opacity(scheme == .dark ? 0.75 : 0.85))
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, -5)
-                    .accessibilityHidden(true)
-                }
-            }
-            // Slid away into the card's margin, not over the next card; the hover highlight still shows.
-            .padding(.horizontal, 5).padding(.vertical, 2)
-            .clipShape(Rectangle())
-            .padding(.horizontal, -5).padding(.vertical, -2)
-            .onHover { panel.hover(row, $0) }
-            .contextMenu { Button(label) { panel.dismiss(row) } }
-            .accessibilityAction(named: label) { panel.dismiss(row) }
-    }
-
-    private func section<Content: View>(_ title: String, _ icon: CandidateView.Icon,
-                                        @ViewBuilder content: () -> Content) -> some View {
-        // A card of its own on the glass, a shade lighter, like Control Center's modules.
-        let card = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        let dark = scheme == .dark
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                IconView(icon: icon, size: 16)
-                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            content()
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(card.fill(Color.white.opacity(dark ? 0.06 : 0.42)))
-        .overlay(card.strokeBorder(Color.white.opacity(dark ? 0.08 : 0.6), lineWidth: 0.5))
-        .shadow(color: .black.opacity(dark ? 0.2 : 0.05), radius: 3, y: 1)
-    }
-
-    /// This week's stats, first: "本周 132 次指令 ↑18% ›" on a wash of the accent color; a click opens Settings → This Week.
-    private func weekStatsRow(_ row: WeekStatsMenuBar.Row) -> some View {
-        Button { panel.click { panel.sources.openWeekStats() } } label: {
-            HStack(spacing: 8) {
-                IconView(icon: CommandIcons.icon(for: .stats), size: 22)
-                Text(row.title).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 4)
-                if let percent = row.percent {
-                    HStack(spacing: 2) {
-                        if let trend = row.trend, trend != .same {
-                            Image(systemName: trend == .up ? "arrow.up" : "arrow.down").font(.system(size: 9, weight: .bold))
-                        }
-                        Text(percent).font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    }
-                    .foregroundStyle(Color.accentColor)
-                }
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 8)
-            .frame(height: 40)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor.opacity(scheme == .dark ? 0.2 : 0.09)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(row.spoken)
-        .accessibilityHint(WeekStatsText.pageTitle(language: UIText.language))
-    }
-
-    /// "AllInOneIME 0.7.0 is available": a click opens Settings → About, where Update is.
-    private func updateNotice(_ update: UpdateManifest) -> some View {
-        Button { panel.click { SettingsWindow.shared.show(page: .about) } } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
-                Text(UpdateText.available(update.version)).font(.system(size: 12)).lineLimit(1)
-                Spacer(minLength: 4)
-                Text(tr("更新…", "Update…")).font(.system(size: 12)).foregroundStyle(Color.accentColor)
-            }
-            .rowHover()
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(tr("打开设置里的「关于」", "Opens Settings → About"))
-    }
-
-    private func line(_ text: String) -> some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// The panel's glass, the system's own like the candidate panel's: Liquid Glass on macOS 26 (Clear or
-/// Tinted, as set in Appearance), a frosted material before; both solid with Reduce Transparency.
-private struct GlassView: NSViewRepresentable {
-    var cornerRadius: CGFloat
-
-    static var isLiquid: Bool {
-        if #available(macOS 26.0, *) { return true }
-        return false
-    }
-
-    func makeNSView(context: Context) -> NSView {
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView()
-            glass.cornerRadius = cornerRadius
-            return glass
-        }
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
-        view.state = .active  // the window is never key: keep it frosted, not flat gray
-        return view
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
-}
-
-/// A soft highlight under the pointer.
-private struct HoverHighlight<S: Shape>: ViewModifier {
-    let shape: S
-    @State private var hovering = false
-
-    func body(content: Content) -> some View {
-        content
-            .background(shape.fill(Color.primary.opacity(hovering ? 0.08 : 0)))
-            .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
-    }
-}
-
-private extension View {
-    func hoverHighlight<S: Shape>(_ shape: S) -> some View { modifier(HoverHighlight(shape: shape)) }
-
-    /// A list row: the whole row is clickable and lights up under the pointer, its text where it was.
-    func rowHover() -> some View {
-        padding(.horizontal, 5).padding(.vertical, 2)
-            .contentShape(Rectangle())
-            .hoverHighlight(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .padding(.horizontal, -5).padding(.vertical, -2)
-    }
-}
-
-/// A symbol drawn white on a colored rounded square, like the command list's icons.
-private struct IconView: View {
-    let icon: CandidateView.Icon
-    var size: CGFloat = 18
-
-    var body: some View {
-        Image(systemName: icon.symbol)
-            .font(.system(size: size * 0.55, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous).fill(Color(nsColor: icon.color)))
-            .accessibilityHidden(true)
-    }
 }
