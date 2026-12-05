@@ -1,6 +1,7 @@
 /// What `ConversationWalk` read above a chat's composer, piece by piece, and the messages it makes of them where they are
 /// rows of a list: a message is a row, its sender and its text once (0.7.7, revision 7). Where the pieces are no list's
-/// rows, nothing can tell where one message ends: the reader says lines then (`FrontContext.Source.window`).
+/// rows, nothing can tell where one message ends: the reader says lines then (`FrontContext.Source.conversation`'s
+/// `rows`).
 public enum ConversationRows {
     /// A piece of text as the walk read it: the row of the list it is in (numbered as the walk came to them, last row
     /// first), whether it is in a link (a link may show again a text its message shows: Slack's), and whether it is a

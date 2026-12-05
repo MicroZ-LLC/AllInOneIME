@@ -491,6 +491,19 @@ struct FrontContextTests {
         #expect(two.contentsNote(en) == "The text of 2 files goes too")
     }
 
+    /// A conversation whose messages the shell couldn't tell (no rows) is a conversation all the same: its latest lines go,
+    /// it goes as one, and only the chip says lines.
+    @Test func aConversationWithNoRowsSaysLines() {
+        let en = InterfaceWords(language: "en"), zh = InterfaceWords(language: "zh-Hans")
+        let lines = FrontContext(app: "Slack", source: .conversation(name: "general", messages: ["Ann", "lunch?", "Bob"], rows: false))
+        #expect(lines.chip(en) == "Slack: conversation, 3 lines" && lines.chip(zh) == "Slack：对话，3 行")
+        let one = FrontContext(app: "Slack", source: .conversation(name: nil, messages: ["ok"], rows: false))
+        #expect(one.chip(en) == "Slack: conversation, 1 line" && one.chip(zh) == "Slack：对话，1 行")
+        let long = FrontContext(app: "Slack", source: .conversation(name: nil, messages: (1...400).map { "line \($0)" }, rows: false))
+        #expect(long.text(limit: FrontContext.limit(.apple)).hasSuffix("line 400"))
+        #expect(long.kind == "conversation")
+    }
+
     @Test func whatGoesIsCappedAsCopiedTextIs() {
         let messages = (1...2000).map { "message \($0)" }
         let long = FrontContext(app: "Slack", source: .conversation(name: nil, messages: messages))

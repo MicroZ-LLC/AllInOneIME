@@ -7818,6 +7818,53 @@
         }
       }
     },
+    "%@: conversation, %@ lines" : {
+      "comment" : "%@：对话，%@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Unterhaltung, %2$@ Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversación, %2$@ líneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : conversation, %2$@ lignes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：会話、%2$@ 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 대화, %2$@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversa, %2$@ linhas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：對話，%2$@ 行"
+          }
+        }
+      }
+    },
     "%@: conversation, %@ messages" : {
       "comment" : "%@：对话，%@ 条消息",
       "localizations" : {
@@ -7861,6 +7908,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：對話，%2$@ 則訊息"
+          }
+        }
+      }
+    },
+    "%@: conversation, 1 line" : {
+      "comment" : "%@：对话，1 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Unterhaltung, 1 Zeile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversación, 1 línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : conversation, 1 ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：会話、1 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 대화, 1줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversa, 1 linha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：對話，1 行"
           }
         }
       }

@@ -38,7 +38,7 @@ struct ConversationWalkTests {
                 AXStaticText (210,110,300,20) val=T30|nl=0
               AXTextArea (200,540,600,60) val=T1|nl=1 <== FOCUSED
         """)
-        #expect(FrontContext(app: "Chat", source: source).chip(en) == "Chat: window text, 3 lines")
+        #expect(FrontContext(app: "Chat", source: source).chip(en) == "Chat: conversation, 3 lines")
         #expect(elements(source) == [9, 10, 11])
         #expect(elements(source).isSubset(of: tree.numbers(in: 7)))
     }
@@ -62,7 +62,7 @@ struct ConversationWalkTests {
                 AXStaticText (260,70,300,20) val=T30|nl=0
               AXTextField (251,520,549,40) val=T1|nl=1 <== FOCUSED
         """)
-        #expect(FrontContext(app: "Messages", source: source).chip(en) == "Messages: window text, 3 lines")
+        #expect(FrontContext(app: "Messages", source: source).chip(en) == "Messages: conversation, 3 lines")
         #expect(elements(source).isSubset(of: tree.numbers(in: 9)))
         #expect(elements(source).count == 3)
     }
@@ -91,7 +91,7 @@ struct ConversationWalkTests {
             AXTextArea (0,520,800,60) val=T1|nl=1 <== FOCUSED
         """)
         #expect(FrontContext(app: "Telegram", source: source).chip(en) == "Telegram: conversation, 3 messages")
-        guard case let .conversation(_, messages) = source else { return }
+        guard case let .conversation(_, messages, _) = source else { return }
         #expect(messages.map { FixtureTree.elements(in: $0).sorted() } == [[7, 8], [11, 12], [15, 16]])
     }
 

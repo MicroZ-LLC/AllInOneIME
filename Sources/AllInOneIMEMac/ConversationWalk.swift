@@ -133,12 +133,13 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     /// What a request that points at the window takes of the conversation above `field` (`FrontContextReader`): its
-    /// messages, a row a message, and its name; where what was read is no list's rows, its lines, as a window's text is
-    /// (the chip says lines, not messages: 0.7.7, revision 7). Nil where `messages(above:)` reads none.
+    /// messages, a row a message, and its name; where what was read is no list's rows, its lines, the conversation's all
+    /// the same (its latest text goes; the chip says lines, not messages: 0.7.7, revision 7). Nil where
+    /// `messages(above:)` reads none.
     public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
         guard let text = messages(above: field) else { return nil }
         if let rows { return .conversation(name: name, messages: rows) }
-        return .window(title: nil, lines: text.components(separatedBy: "\n"))
+        return .conversation(name: name, messages: text.components(separatedBy: "\n"), rows: false)
     }
 
     /// The elements above `field` with their roles, nearest first: up to the page (its web area) where it is in one, else

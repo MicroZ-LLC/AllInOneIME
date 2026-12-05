@@ -22,9 +22,11 @@ public struct FrontContext: Equatable, Sendable {
 
     /// What was read, by the kind of app.
     public enum Source: Equatable, Sendable {
-        /// A chat app's conversation (`ConversationReader` on the Mac): the messages above the field, oldest first, a
-        /// message a line, and its name where the window shows one.
-        case conversation(name: String?, messages: [String])
+        /// A chat app's conversation (`ConversationWalk` on the Mac): the messages above the field, oldest first, a
+        /// message a line, and its name where the window shows one. `rows` false: the shell couldn't tell where one
+        /// message ends (no list's rows), each line is a line of its text, and the chip counts lines; it is the
+        /// conversation's all the same, its latest text what goes.
+        case conversation(name: String?, messages: [String], rows: Bool = true)
         /// A browser's page, its visible part (`PageContext`).
         case page(PageContext)
         /// The files selected in a file manager.
@@ -55,7 +57,7 @@ public struct FrontContext: Equatable, Sendable {
     /// lines. A title alone is no text (a window whose app shows Accessibility nothing but its title, as WeChat 4's).
     public var isEmpty: Bool {
         switch source {
-        case let .conversation(_, messages): return Self.lines(messages).isEmpty
+        case let .conversation(_, messages, _): return Self.lines(messages).isEmpty
         case let .page(page): return Self.nonEmpty(page.visible) == nil && Self.nonEmpty(page.selection) == nil
         case let .files(files): return files.isEmpty
         case let .window(_, lines): return Self.lines(lines).isEmpty
@@ -67,7 +69,7 @@ public struct FrontContext: Equatable, Sendable {
     /// from its start.
     public func text(limit: Int) -> String {
         switch source {
-        case let .conversation(_, messages):
+        case let .conversation(_, messages, _):
             return ReplyContext.lastLines(Self.lines(messages).joined(separator: "\n"), limit: limit)
         case let .page(page):
             let parts = [page.title, page.url, page.selection, page.visible].compactMap { Self.nonEmpty($0) }
@@ -81,13 +83,17 @@ public struct FrontContext: Equatable, Sendable {
         }
     }
 
-    /// What the panel calls it, in the interface language `t`'s: "Slack: conversation, 12 messages", "Page: <title>",
-    /// "Finder: 2 files", "Notes: window text, 8 lines" (one: "1 message", "1 file", "1 line"). The counts are of what goes
-    /// (`limit`).
+    /// What the panel calls it, in the interface language `t`'s: "Slack: conversation, 12 messages" (where the shell
+    /// couldn't tell the messages, "Slack: conversation, 12 lines"), "Page: <title>", "Finder: 2 files", "Notes: window
+    /// text, 8 lines" (one: "1 message", "1 file", "1 line"). The counts are of what goes (`limit`).
     public func chip(_ t: InterfaceWords, limit: Int = ReplyContext.Limits.message) -> String {
         switch source {
-        case .conversation:
+        case let .conversation(_, _, rows):
             let count = text(limit: limit).split(separator: "\n").count
+            guard rows else {
+                guard count != 1 else { return t.tr("\(app)：对话，1 行", "\(app): conversation, 1 line") }
+                return t.tr("\(app)：对话，\(count) 行", "\(app): conversation, \(count) lines")
+            }
             guard count != 1 else { return t.tr("\(app)：对话，1 条消息", "\(app): conversation, 1 message") }
             return t.tr("\(app)：对话，\(count) 条消息", "\(app): conversation, \(count) messages")
         case let .page(page):

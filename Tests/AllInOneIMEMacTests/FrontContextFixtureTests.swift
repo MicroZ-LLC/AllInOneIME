@@ -49,7 +49,7 @@ struct FrontContextFixtureTests {
         let (tree, field, _, rows) = try Self.slack()
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
         let source = walk.source(above: field)
-        guard case let .conversation(_, messages) = source else {
+        guard case let .conversation(_, messages, _) = source else {
             Issue.record("not a conversation")
             return
         }
