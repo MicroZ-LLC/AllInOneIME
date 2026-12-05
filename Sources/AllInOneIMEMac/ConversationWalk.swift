@@ -1,0 +1,360 @@
+import AllInOneIMECore
+import ApplicationServices
+import Foundation
+
+/// One walk up from the focused field through Accessibility (`ConversationReader`, `FrontContextReader`), for the text
+/// above it and the conversation's name, within the reader's budgets (`tree`: the app's elements, each call bounded by
+/// the reader's deadline). Off the main thread. It only gathers what tells whether the field is a conversation's and what
+/// was read looks like one (roles, counts, lengths: `ConversationShape`, which decides).
+///
+/// Nothing is read where the focused element is no field text is typed in, nor in a search field, a toolbar's field or
+/// an item edited in a list (`ConversationShape.fieldRefusal`). In a web page (a web area on the way up: Slack's, a
+/// browser tab's, Notion's) the static texts before the field, level by level, but no bar's or tabs' (a header), within
+/// the field's pane: never past a pane (a dialog, a landmark, a tab panel: Slack's conversation is a dialog beside its
+/// sidebar), another pane beside it (a navigation, a complementary one, a dialog) or a resizer, and only the message
+/// list once the walk comes to one; a list it comes to after other text was read is beside that text, and ends the
+/// pane; a composer in a list's item (a thread's) has the items before it for its messages (0.7.7, revision 7: never
+/// the sidebar's other conversations, the tab rail or a header). Elsewhere, where apps show messages as other elements (Catalyst's
+/// groups of static texts and buttons whose text is in their description, AppKit's table cells), the elements before
+/// the field that carry text, level by level toward the window, stopping at the first level that gave any: the list of
+/// messages is a sibling of the composer, or of a group around it, nearer than the sidebar's list of other
+/// conversations, which is never reached; never past a splitter (another pane of the window: a sidebar, a list of
+/// notes), and used only where it looks like a conversation's (`ConversationShape.refusal`: several pieces, no form's
+/// fields among them).
+///
+/// Where what was read is the items of a list (`listRoles`: the first one the walk comes to), each item is a message
+/// (`rows`, `ConversationRows`); where some items tell a message's DOM id, only those (Slack's: not its days' dividers
+/// and dates, its foreword, its spacer). Elsewhere nothing tells where one message ends: what was read is lines.
+public struct ConversationWalk<Tree: AccessibilityTree> {
+    public let tree: Tree
+    /// The most characters of messages read, and elements visited: `ConversationReader`'s, or the window in front's
+    /// (`FrontContextReader`), which reads more.
+    public let characters: Int, elements: Int
+    private var pieces: [ConversationRows.Piece] = []
+    private var count = 0, visited = 0, nameVisited = 0, rowsMet = 0
+    /// What the walk tells of the field and of what it read, and the form's fields met in the level being read.
+    private var shape = ConversationShape(role: nil)
+    private var fieldsMet = 0, paneEnded = false
+    /// Whether the walk read the rows of a list: the conversation's messages, nothing more is read then.
+    private var listRead = false
+    /// The messages, a row of the list a message (`ConversationRows.messages`), oldest first; nil where what was read is
+    /// no list's rows (lines: nothing tells where a message ends) or nothing was.
+    public private(set) var rows: [String]?
+    /// The conversation's name (`conversationNameIdentifiers`), where the walk came by it.
+    public private(set) var name: String?
+    /// Why nothing was taken for the messages (`ConversationShape.refusal`), for the log: the field's, or what was read
+    /// isn't a conversation's. Nil: it was taken, or nothing was there to read.
+    public private(set) var refusal: ConversationShape.Refusal?
+    /// Whether the field is in a web page (its title is the page's: a tab's, an Electron app's), and whether it is in a
+    /// toolbar outside one (an address bar: no conversation's). Neither where it is no text field: nothing above it is asked.
+    public var inPage: Bool { shape.inPage }
+    public var inToolbar: Bool { shape.inToolbar }
+    /// Whether the focused element is no conversation's field (`ConversationShape.fieldRefusal`): nothing is remembered
+    /// for it either.
+    public var noConversation: Bool { shape.fieldRefusal != nil }
+
+    public init(tree: Tree, characters: Int = conversationCharacters, elements: Int = conversationElements) {
+        (self.tree, self.characters, self.elements) = (tree, characters, elements)
+    }
+
+    private var timeUp: Bool { tree.timeUp }
+    private var full: Bool {
+        count >= characters || visited >= elements - conversationNameElements || timeUp
+    }
+    /// Whether the walk reads no further: it is full, it read the conversation's list, or the field's pane ended.
+    private var done: Bool { full || listRead || paneEnded }
+    /// Whether more was read than a line between a composer and its list ("Ann is typing…"): a list then is beside what
+    /// was read (a list of channels, of conversations), never its messages.
+    private var readBeforeList: Bool { pieces.count > 1 || pieces.contains { $0.text.count > conversationTypingCharacters } }
+
+    /// The text of what comes before `field`, nearest first, as far as `characters`, joined oldest first, one
+    /// piece a line (a message a line where they are a list's rows: `rows`): from each element above it on the way up,
+    /// the siblings before the one on the way, last first, each read depth first from its end. A chat's message list
+    /// comes before its composer; its last messages are the nearest. Nil where nothing was read or what was is no
+    /// conversation's, and where the field is none (`ConversationShape.fieldRefusal`: no name either). Nothing of a
+    /// password field.
+    public mutating func messages(above field: Tree.Element) -> String? {
+        shape.role = tree.string(field, kAXRoleAttribute)
+        shape.subrole = tree.string(field, kAXSubroleAttribute)
+        // A content-editable may tell another role: a field all the same by its selected text range.
+        shape.selectsText = !shape.isTextField && tree.selectsText(field)
+        guard shape.isTextField else {
+            refusal = .noTextField
+            return nil
+        }
+        let chain = ancestors(of: field)
+        shape.above = chain.map(\.role)
+        if let refused = shape.fieldRefusal {
+            refusal = refused
+            return nil
+        }
+        readLevels(of: chain, from: field)
+        // The list's rows are the conversation: what was read nearer the field (a "typing" line) is none of it.
+        if listRead { pieces.removeAll { $0.row == nil } }
+        guard !pieces.isEmpty else { return nil }
+        (shape.pieces, shape.fields) = (pieces.map(\.text.count), fieldsMet)
+        if let refused = shape.refusal {
+            refusal = refused
+            return nil
+        }
+        rows = listRead ? ConversationRows.messages(pieces) : nil
+        let lines = rows ?? pieces.reversed().map(\.text)
+        return String(lines.joined(separator: "\n").suffix(characters))
+    }
+
+    /// Reads the levels of `chain` (the field's ancestors, nearest first), the siblings before the one on the way at
+    /// each, until the conversation is read: outside a page the first level with text; in one, its list, or the field's
+    /// pane. The conversation's name on the way, outside a page.
+    private mutating func readLevels(of chain: [(element: Tree.Element, role: String?)], from field: Tree.Element) {
+        var reading = true
+        var child = field
+        for (parent, role) in chain {
+            defer { child = parent }
+            // The name is a native window's: a page's elements' identifiers are the page's own.
+            if !inPage, name == nil { lookForName(in: parent, besides: child) }
+            guard reading, !done else {
+                if inPage || name != nil || nameVisited >= conversationNameElements || timeUp { break }
+                continue
+            }
+            let before = pieces.count
+            fieldsMet = 0
+            let siblings = tree.children(of: parent)
+            let at = siblings.firstIndex { tree.same($0, child) }
+            // A composer in a list's item (a thread's): the items before its own are its messages, unless that item
+            // held text before it (a thread among threads: the other items are other threads).
+            if inPage, let at, role.map(conversationListRoles.contains) == true {
+                if !readBeforeList { collectRows(Array(siblings[..<at]), depth: 0, inPage: true) }
+                paneEnded = true
+                continue
+            }
+            for sibling in siblings[..<(at ?? 0)].reversed() {
+                collect(sibling, depth: 0, inPage: inPage, in: Place())
+                if done { break }
+            }
+            // Outside a page, the first level with text is this conversation's; further up are other ones, as is what
+            // is past a splitter. In a page, the field's pane ends where a pane does: the next level is another's.
+            if inPage {
+                if listRead || paneEnded || tree.string(parent, kAXSubroleAttribute).map(conversationPaneSubroles.contains) == true {
+                    reading = false
+                }
+            } else if pieces.count > before || paneEnded {
+                reading = false
+            }
+        }
+    }
+
+    /// What a request that points at the window takes of the conversation above `field` (`FrontContextReader`): its
+    /// messages, a row a message, and its name; where what was read is no list's rows, its lines, the conversation's all
+    /// the same (its latest text goes; the chip says lines, not messages: 0.7.7, revision 7). Nil where
+    /// `messages(above:)` reads none.
+    public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
+        guard let text = messages(above: field) else { return nil }
+        if let rows { return .conversation(name: name, messages: rows) }
+        return .conversation(name: name, messages: text.components(separatedBy: "\n"), rows: false)
+    }
+
+    /// The elements above `field` with their roles, nearest first: up to the page (its web area) where it is in one, else
+    /// up to the window (not it).
+    /// How far up at the most: a page's field is deep below its web area (a thread's composer in a list's item), and one
+    /// whose page wasn't reached would go by a native window's rules.
+    private static var levels: Int { 48 }
+
+    private func ancestors(of field: Tree.Element) -> [(element: Tree.Element, role: String?)] {
+        var chain: [(element: Tree.Element, role: String?)] = []
+        var current = field
+        for _ in 0..<Self.levels {
+            guard let parent = tree.parent(of: current) else { break }
+            let role = tree.string(parent, kAXRoleAttribute)
+            if role == kAXWindowRole as String { break }
+            chain.append((parent, role))
+            if role == "AXWebArea" { break }
+            current = parent
+        }
+        return chain
+    }
+
+    /// Where a piece is read: the row of a list it is in (`rowsMet` numbers them), and whether it is in a link.
+    private struct Place {
+        var row: Int?
+        var link = false
+    }
+
+    /// `element` and what is in it, depth first from its end: in a page its static texts' values (and in a list's row, a
+    /// button's title where nothing is in it: a sender's name), never a bar's or tabs'; elsewhere the text of the elements
+    /// that carry one (`textRoles`, a button below `depth` 0), counting a form's fields passed by (`fieldsMet`); nothing
+    /// from where the field's pane ends on (`paneEnded`: `endsPane`). The first list it comes to (`listRoles`) is read
+    /// row by row (`collectRows`), unless other text was read before it (`readBeforeList`): the pane ends there.
+    private mutating func collect(_ element: Tree.Element, depth: Int, inPage: Bool, in place: Place) {
+        guard !done, depth < 12 else { return }
+        visited += 1
+        let role = tree.string(element, kAXRoleAttribute) ?? ""
+        if depth == 0, endsPane(element, role: role, inPage: inPage) {
+            paneEnded = true
+            return
+        }
+        if tree.isSecure(element) { return }
+        var place = place
+        place.link = place.link || role == "AXLink"
+        if inPage {
+            if conversationPageSkippedRoles.contains(role) { return }
+            if role == kAXStaticTextRole as String, let text = tree.string(element, kAXValueAttribute) {
+                return add(text, place)
+            }
+        } else if !collectNative(element, role: role, depth: depth, in: place) {
+            return
+        }
+        if place.row == nil, conversationListRoles.contains(role) {
+            guard !readBeforeList else {
+                paneEnded = true
+                return
+            }
+            return collectRows(tree.children(of: element), depth: depth, inPage: inPage)
+        }
+        let children = tree.children(of: element)
+        if inPage, place.row != nil, role == kAXButtonRole as String, children.isEmpty,
+           let title = tree.string(element, kAXTitleAttribute) {
+            return add(title, place, label: true)
+        }
+        for child in children.reversed() {
+            collect(child, depth: depth + 1, inPage: inPage, in: place)
+            if done { return }
+        }
+    }
+
+    /// Outside a page, what `element` (of `role`) gives: nothing of another field or a bar (a form's field counted), the
+    /// text of one that carries it. Whether the walk goes into it.
+    private mutating func collectNative(_ element: Tree.Element, role: String, depth: Int, in place: Place) -> Bool {
+        if conversationSkippedRoles.contains(role) {
+            // A search field among the messages (a chat's own search) is no form's.
+            if ConversationShape.formFieldRoles.contains(role),
+               tree.string(element, kAXSubroleAttribute) != ConversationShape.searchSubrole {
+                fieldsMet += 1
+            }
+            return false
+        }
+        if conversationTextRoles.contains(role) || role == kAXButtonRole as String && depth > 0, let text = text(of: element) {
+            add(text, place)
+            return false
+        }
+        return true
+    }
+
+    /// The rows of a list, its `items` (never a table's columns), last first, each one's pieces read told by its row;
+    /// where one of its last items (`conversationIDScan` at most) tells a message's DOM id (`ConversationRows.isMessageID`,
+    /// Slack's), only the items that do. The conversation, where a row gave text: nothing more is read (`listRead`).
+    private mutating func collectRows(_ items: [Tree.Element], depth: Int, inPage: Bool) {
+        var ids: [Int: String] = [:], scanned = items.endIndex, timed = false
+        for index in items.indices.reversed().prefix(inPage ? conversationIDScan : 0) where !full {
+            scanned = index
+            ids[index] = domID(items[index])
+            if ConversationRows.isMessageID(ids[index]) {
+                timed = true
+                break
+            }
+        }
+        var read = false
+        for index in items.indices.reversed() where !full {
+            if timed, !ConversationRows.isMessageID(index >= scanned ? ids[index] : domID(items[index])) { continue }
+            if tree.string(items[index], kAXRoleAttribute) == kAXColumnRole as String { continue }
+            rowsMet += 1
+            let before = pieces.count
+            collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet))
+            read = read || pieces.count > before
+        }
+        listRead = read
+    }
+
+    /// An item's DOM id, an element visited.
+    private mutating func domID(_ item: Tree.Element) -> String? {
+        visited += 1
+        return tree.string(item, "AXDOMIdentifier")
+    }
+
+    /// Whether `element` (of `role`), on the way up beside the field's, ends the field's pane: a splitter; in a page
+    /// another pane (`conversationBesideSubroles`) or a resizer (a slider no wider than `conversationResizerWidth`, or
+    /// one whose frame isn't told: Slack's, an input not shown; not a voice note's player).
+    private func endsPane(_ element: Tree.Element, role: String, inPage: Bool) -> Bool {
+        if ConversationShape.endsPane(role) { return true }
+        guard inPage else { return false }
+        if role == kAXSliderRole as String { return (tree.frame(of: element)?.width ?? 0) <= conversationResizerWidth }
+        return tree.string(element, kAXSubroleAttribute).map(conversationBesideSubroles.contains) == true
+    }
+
+    private mutating func add(_ text: String, _ place: Place, label: Bool = false) {
+        pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label))
+        count += text.count
+    }
+
+    /// An element's text: its value, else its description, else its title (strings only).
+    private func text(of element: Tree.Element) -> String? {
+        tree.string(element, kAXValueAttribute) ?? tree.string(element, kAXDescriptionAttribute)
+            ?? tree.string(element, kAXTitleAttribute)
+    }
+
+    /// The conversation's name among `parent`'s children but `child` (the way up), and their children where there are
+    /// few (a bar of buttons, not a list): an element whose identifier is one of `conversationNameIdentifiers`, by its
+    /// value, else its description.
+    private mutating func lookForName(in parent: Tree.Element, besides child: Tree.Element) {
+        for element in tree.children(of: parent) where !tree.same(element, child) {
+            if let found = nameIfNamed(element) ?? nameAmongFew(in: element) {
+                name = found
+                return
+            }
+            if nameVisited >= conversationNameElements || timeUp { return }
+        }
+    }
+
+    private mutating func nameAmongFew(in element: Tree.Element) -> String? {
+        let children = tree.children(of: element)
+        nameVisited += 1
+        guard children.count <= 8 else { return nil }
+        for child in children {
+            if let found = nameIfNamed(child) { return found }
+            if nameVisited >= conversationNameElements || timeUp { return nil }
+        }
+        return nil
+    }
+
+    private mutating func nameIfNamed(_ element: Tree.Element) -> String? {
+        nameVisited += 1
+        guard let identifier = tree.string(element, kAXIdentifierAttribute),
+              conversationNameIdentifiers.contains(identifier) else { return nil }
+        return tree.string(element, kAXValueAttribute) ?? tree.string(element, kAXDescriptionAttribute)
+    }
+}
+
+/// The most characters of messages a walk reads, and elements it visits (`conversationNameElements` of them for the
+/// conversation's name at most), unless told otherwise (`ConversationReader`'s).
+public let conversationCharacters = AutoLanguage.scanned
+public let conversationElements = 300
+let conversationNameElements = 60
+
+/// The only thing known of particular apps here (a per-app exception, rule 1: the owner approved it on 2026-11-30):
+/// the identifiers of the element that shows the conversation's name where the window's title is the app's own.
+/// Messages' title over the transcript, WhatsApp's chat header.
+let conversationNameIdentifiers: Set<String> = ["ConversationTitle", "NavigationBar_HeaderViewButton"]
+
+/// Outside a page, these carry a message's text (AXValue, else AXDescription, else AXTitle); a button too, but not one
+/// that is the field's own sibling (attach, emoji, send): only in a container below it (a message with a link).
+private let conversationTextRoles: Set<String> = [kAXStaticTextRole, kAXCellRole, "AXLink", "AXHeading"]
+/// Outside a page, never read into: other fields (what the user typed there), and the app's bars and menus.
+private let conversationSkippedRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole,
+                                                     kAXMenuBarRole, kAXMenuRole, kAXScrollBarRole]
+/// In a page, never read into: its bars and menus, and its tabs (a header's: Slack's conversation's tabs, its tab rail).
+private let conversationPageSkippedRoles: Set<String> = [kAXToolbarRole, kAXTabGroupRole, kAXMenuBarRole, kAXMenuRole]
+/// In a page, a pane's subroles (a dialog, a landmark, a tab panel): what is beside the field's pane is another's (Slack's
+/// conversation is a dialog beside its sidebar).
+private let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXLandmarkMain", "AXLandmarkComplementary",
+                                                     "AXLandmarkNavigation", "AXTabPanel"]
+/// In a page, beside the field's pane (on the way up): a pane of these subroles is another's (a navigation's list of
+/// conversations, a complementary thread, a dialog). Not the main landmark: it may hold the messages of a composer
+/// placed after it.
+private let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
+/// What holds a list's items, each of them a row: a message, where they are a conversation's.
+private let conversationListRoles: Set<String> = [kAXListRole, kAXTableRole, kAXOutlineRole, kAXGridRole]
+/// The most characters of what may be read between a composer and its list (one line: "Ann is typing…").
+let conversationTypingCharacters = 60
+/// How many of a list's last items are asked for their DOM id at the most, to tell whether its items tell a message's.
+let conversationIDScan = 10
+/// The widest a page's slider is that is a pane's resizer, not a player's.
+let conversationResizerWidth: CGFloat = 8

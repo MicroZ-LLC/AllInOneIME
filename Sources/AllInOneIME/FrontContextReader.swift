@@ -9,7 +9,8 @@ import ApplicationServices
 /// (`PageContextReader`: every Chromium browser the input method knows, `ChromiumApps.isBrowser`, its tree woken for the
 /// read and let go after, as `@agent`'s; Safari's, always built), an Electron app's page (its tree woken once, as its
 /// fields' reads wake it: `FocusedField`), Finder's selected files, and any other app's focused window, its visible text
-/// (`FrontWindowReader`); a way that reads nothing falls back to the window's text. Nothing during secure input (asked
+/// (`FrontWindowReader`); a way that reads nothing falls back to the window's text, but a chat app's, whose window holds
+/// other conversations: nothing readable then (`FrontContextWays`). Nothing during secure input (asked
 /// again after an Electron app's wake), nothing where the focused element can't be told to be no password field
 /// (`isNoPassword`), nothing of the input method's own windows, no file on a volume that isn't this Mac's; within the
 /// budgets below, off the main thread. Nil: nothing readable (an app that shows Accessibility nothing, as WeChat 4). Nothing
@@ -63,13 +64,13 @@ enum FrontContextReader {
         } else if ChromiumApps.isBrowser(app) {
             source = page(pid: pid, pointer: pointer)
         } else if app == safari || electron {
-            source = PageContextReader.read(pid: pid, pointer: pointer).map(FrontContext.Source.page)
+            source = PageContextReader.read(pid: pid, pointer: pointer, namedByWindow: true).map(FrontContext.Source.page)
         } else if app == finder {
             source = files(in: application, deadline: deadline)
         }
-        if let context = nonEmpty(source, name) { return context }
-        var window = FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget)
-        return nonEmpty(window.read(application), name)
+        return FrontContextWays.context(app: app, name: name, read: source) {
+            FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget).read(application)
+        }
     }
 
     /// Whether `element` is surely no password field: its role and subrole read in 0.25 s at most each (a busy Electron or
@@ -85,23 +86,16 @@ enum FrontContextReader {
         return FrontWindowNodes.isPassword(role: (roleRead, role), subrole: (subroleRead, subrole)) == false
     }
 
-    private static func nonEmpty(_ source: FrontContext.Source?, _ name: String) -> FrontContext? {
-        guard let source else { return nil }
-        let context = FrontContext(app: name, source: source)
-        return context.isEmpty ? nil : context
-    }
-
     // MARK: A chat app's conversation
 
     /// The messages above the focused field, as far as what goes (`ReplyContext.Limits.message`), and the conversation's
     /// name where the window shows one; nil where the field or what was read above it is no conversation's
-    /// (`ConversationShape`: a search field, a toolbar's, an item in a list, a note's editor), or where none were read:
-    /// the window's text is read instead.
+    /// (`ConversationShape`: a search field, a toolbar's, an item in a list, too little to be a conversation's), or where
+    /// none were read: nothing readable then, never the window's text (`FrontContextWays`).
     static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
-        var walk = ConversationWalk(deadline: deadline, characters: ReplyContext.Limits.message,
+        var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
-        guard let messages = walk.messages(above: focused) else { return nil }
-        return .conversation(name: walk.name, messages: messages.components(separatedBy: "\n"))
+        return walk.source(above: focused)
     }
 
     // MARK: A browser's page
@@ -111,7 +105,8 @@ enum FrontContextReader {
     static func page(pid: pid_t, pointer: CGPoint) -> FrontContext.Source? {
         PageContextReader.wake(pid: pid)
         defer { PageContextReader.release(pid: pid) }
-        return PageContextReader.read(pid: pid, pointer: pointer, budget: wokenBudget).map(FrontContext.Source.page)
+        return PageContextReader.read(pid: pid, pointer: pointer, budget: wokenBudget, namedByWindow: true)
+            .map(FrontContext.Source.page)
     }
 
     // MARK: Finder's selection

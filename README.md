@@ -180,9 +180,11 @@ summary is "Email signature"), but `run`, `terminal` and `link` commands, snippe
 offered for an arbitrary sentence.
 **The window in front (0.7.7).** A request that points at what is in front of you takes the text of the window you
 type in, without copying it: `@ 总结这个`, `@ 这个怎么回`, `@question what does this mean`, `@ summarize this page`,
-`@translate 上面的，翻成日语`. A chat app gives its conversation, a browser its page (Chrome, Edge, Arc, Brave, the other
-Chromium browsers and Safari), Finder the selected files (a plain-text file's text too, not on a network volume), any other app the window's
-visible text, read with Accessibility, never the screen. The panel names it before anything is sent ("Slack:
+`@translate 上面的，翻成日语`. A chat app gives its conversation (the messages of the pane you type in, a message a row;
+where the app doesn't tell where a message ends, its latest lines; where that pane can't be read, nothing), a browser
+its page (Chrome, Edge, Arc, Brave, the other Chromium browsers and Safari), Finder the selected files (a plain-text
+file's text too, not on a network volume), any other app the window's title and visible content (not a format bar's
+controls), read with Accessibility, never the screen. The panel names it before anything is sent ("Slack:
 conversation, 12 messages", "Page: <title>", "Finder: 2 files", "Notes: window text, 8 lines"; "Reading…" while it's
 read, as you type on), and Ask AI goes first once it's read. Only a short request whose words stand for the window
 counts: "this" as the whole request or right after what you ask done to it (`summarize this`, `总结一下这个`, `check
@@ -1668,10 +1670,13 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 - The window in front (0.7.7; Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page", on
   by default): a request after `@` that points at what is in front of you (`@ 总结这个`, `@question what does this mean`,
   `@translate this page into Japanese`) takes the text of the window you type in, read on this Mac with Accessibility
-  (where you allowed it), never the screen: a chat app's conversation above the field, a browser's page (what the window
+  (where you allowed it), never the screen: a chat app's conversation above the field (only the messages of the pane the
+  field is in, never a sidebar's other conversations, a tab rail or a header; where that can't be read, nothing of the
+  chat app's window), a browser's page (what the window
   shows of it and the selection; a Chromium browser's page tree is turned on for the read and off after, an Electron
   app's is woken as for its fields), the files selected in Finder (their names and paths, and the first characters of a
-  plain-text file, which the panel says goes too), or any other window's visible text. It is read only for an AI command
+  plain-text file, which the panel says goes too), or any other window's title and visible content (not a toolbar's or
+  a format bar's controls). It is read only for an AI command
   (or one @) whose short request stands for the window (see [One @](#one--say-what-you-want-new)), and the panel names it
   before ⏎ (a word at the end still being typed counts once you pause for half a second; when the action key is what
   makes the request point, or is pressed while "Reading…" shows, it only reads and shows the window, and ⏎ again sends

@@ -74,6 +74,55 @@ public enum FrontWindowNodes {
         !node.isPassword && !node.isField && !skippedRoles.contains(node.role) && node.value == nil
     }
 
+    /// The window's text, as read into `root` (the window's node, `FrontWindowWalk`): its `title`, once, and its
+    /// content's lines (`FrontContext.windowLines`, only what is inside `viewport`), what the chip counts. Not the title
+    /// bar's copy of the title (the window's own static text that is `title`, or sits in its title bar), nor a bar among
+    /// the window's own elements (`isBar`: a format bar, its font size); a group of controls inside the content (a
+    /// to-do's row, a message's reactions) is content: 0.7.7, revision 7.
+    public static func window(_ root: PageNode, title: String?, viewport: CGRect?) -> FrontContext.Source {
+        var content = root
+        content.children = root.children.filter { !isTitleBarText($0, title: title, window: viewport) && !isBar($0) }
+        return .window(title: title, lines: FrontContext.windowLines(content, viewport: viewport))
+    }
+
+    /// The height of a window's title bar, from its top.
+    static let titleBarHeight: CGFloat = 28
+
+    /// Whether `node`, one of a window's own elements, is its title bar's text: a static text that says the window's
+    /// `title`, or sits in its title bar.
+    static func isTitleBarText(_ node: PageNode, title: String?, window: CGRect?) -> Bool {
+        guard node.role == kAXStaticTextRole else { return false }
+        if let title, node.value == title.trimmingCharacters(in: .whitespacesAndNewlines) { return true }
+        guard let window, let frame = node.frame else { return false }
+        return frame.minY >= window.minY && frame.maxY <= window.minY + titleBarHeight
+    }
+
+    /// What a bar holds (a toolbar's, a format bar's): buttons, check boxes, pop-ups, a combo box (a font size)...
+    static let controlRoles: Set<String> = [
+        kAXButtonRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXPopUpButtonRole, kAXMenuButtonRole, kAXComboBoxRole,
+        kAXSliderRole, kAXIncrementorRole, kAXDisclosureTriangleRole, kAXColorWellRole,
+    ]
+
+    /// Whether `node`, one of a window's own elements, is a bar outside a toolbar (TextEdit's format bar: a group): a
+    /// group more than half of whose elements are controls (`controlRoles`, or groups of them: a segmented control).
+    /// What is in it is the app's, and a field there (a font size, a search) no content.
+    static func isBar(_ node: PageNode) -> Bool {
+        guard [kAXGroupRole, kAXRadioGroupRole].contains(node.role), node.children.count >= 2 else { return false }
+        return node.children.filter(isControl).count * 2 > node.children.count
+    }
+
+    private static func isControl(_ node: PageNode) -> Bool {
+        controlRoles.contains(node.role)
+            || [kAXGroupRole, kAXRadioGroupRole].contains(node.role) && !node.children.isEmpty && node.children.allSatisfy(isControl)
+    }
+
+    /// A page's name (`PageContext.title`), from the titles its web area and its window tell (Accessibility's AXTitle):
+    /// the web area's, else the window's (Safari's web area tells none; the window in front's read only, not
+    /// `@agent`'s); none: the chip names its address (0.7.7, revision 7).
+    public static func pageTitle(web: String?, window: String?) -> String {
+        [web, window].lazy.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty } ?? ""
+    }
+
     /// The volumes mounted (where, and whether on this Mac: `MNT_LOCAL`, what `.volumeIsLocalKey` tells), from the
     /// kernel's mount table as it has it (`MNT_NOWAIT`): no volume is asked, so a network volume that hangs holds nothing
     /// up, as asking a file on it would.

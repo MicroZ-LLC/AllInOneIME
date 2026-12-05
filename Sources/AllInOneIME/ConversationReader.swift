@@ -13,17 +13,8 @@ import InputMethodKit
 /// before it is made (`string`, `element`, `children`, `selectsText` here), none made once it is spent. Off the main
 /// thread: it waits on the app. Nothing of it is kept or logged here (the rule that refused it at most).
 enum ConversationReader {
-    /// The most read all told, and how many elements (`nameElements` of them for the conversation's name at most) and
-    /// characters of messages.
+    /// The most read all told (the walk's own limits: `conversationElements`, `conversationCharacters`).
     static let budget: TimeInterval = 0.3
-    static let elementLimit = 300
-    static let nameElements = 60
-    static let messageCharacters = AutoLanguage.scanned
-
-    /// The only thing known of particular apps here (a per-app exception, rule 1: the owner approved it on 2026-11-30):
-    /// the identifiers of the element that shows the conversation's name where the window's title is the app's own.
-    /// Messages' title over the transcript, WhatsApp's chat header.
-    static let nameIdentifiers: Set<String> = ["ConversationTitle", "NavigationBar_HeaderViewButton"]
 
     /// `parts` of the conversation `app` (its bundle id: the app being typed in) is in, but the text before the caret
     /// (the input controller reads that through the field itself). Any thread but the main one.
@@ -40,7 +31,7 @@ enum ConversationReader {
         // title tells the conversation (a page's, or with the name) and whether the field is a toolbar's, by the walk.
         if parts.contains(.messages), let focused = element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.1) {
             guard !isSecure(focused, by: deadline) else { return read }
-            var walk = ConversationWalk(deadline: deadline)
+            var walk = ConversationWalk(tree: AXTree(deadline: deadline))
             read.messages = walk.messages(above: focused)
             read.name = walk.name
             // A search field, an item of a list, no field: as a toolbar's field to the session, nothing kept for it.
