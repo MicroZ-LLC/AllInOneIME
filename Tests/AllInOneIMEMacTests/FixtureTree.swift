@@ -19,14 +19,20 @@ struct FixtureTree: AccessibilityTree {
         var children: [Int] = []
     }
 
-    /// How many times the walk asked an element's DOM id.
+    /// How many times the walk asked an element's DOM id, and each element's string by name (keyed by `key`).
     final class Reads {
         var domIDs = 0
+        var asked: [String: Int] = [:]
     }
 
     private(set) var nodes: [Node] = []
     private(set) var focused: Int?
     let reads = Reads()
+    /// The reads that get no answer (none in time, as a busy app's): `name` of an element (`kAXParentAttribute`: its
+    /// parent, `kAXChildrenAttribute`: its children), keyed by `key`; and the one the reader's deadline ends
+    /// (`runOutOfTime`).
+    private var unanswered: Set<String> = []
+    private var timeUpAt: String?
 
     init(_ dump: String) {
         var stack: [(depth: Int, index: Int)] = []
@@ -126,26 +132,48 @@ struct FixtureTree: AccessibilityTree {
     /// Changes `name` of `element` (a text the shape couldn't tell: the same as another's, a document's lines).
     mutating func set(_ name: String, of element: Int, to value: String) { nodes[element].strings[name] = value }
 
+    /// Leaves the read of `name` of `element` (`kAXParentAttribute`: its parent) unanswered, as a busy app's that took more
+    /// than its time.
+    mutating func leaveUnanswered(_ name: String, of element: Int) { unanswered.insert(Self.key(element, name)) }
+
+    /// Makes the read of `name` of `element` the one the reader's deadline ends: it gets no answer, its own timeout the
+    /// deadline's (`.timeUp`), while the clock (`timeUp`) doesn't tell it yet (Accessibility's timer a little early).
+    mutating func runOutOfTime(at name: String, of element: Int) { timeUpAt = Self.key(element, name) }
+
+    private static func key(_ element: Int, _ name: String) -> String { "\(element) \(name)" }
+
     // MARK: AccessibilityTree
 
     var timeUp: Bool { false }
 
     func string(_ element: Int, _ name: String) -> String? {
         if name == "AXDOMIdentifier" { reads.domIDs += 1 }
-        guard let text = nodes[element].strings[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        reads.asked[Self.key(element, name), default: 0] += 1
+        guard !unanswered.contains(Self.key(element, name)), timeUpAt != Self.key(element, name),
+              let text = nodes[element].strings[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
     }
 
+    func answer(_ element: Int, _ name: String) -> AccessibilityAnswer<String?> {
+        if timeUpAt == Self.key(element, name) { return .timeUp }
+        return unanswered.contains(Self.key(element, name)) ? .unanswered : .told(string(element, name))
+    }
+
     func strings(_ element: Int, _ names: [String]) -> [String: String] { nodes[element].strings.filter { names.contains($0.key) } }
-    func parent(of element: Int) -> Int? { nodes[element].parent }
-    func children(of element: Int) -> [Int] { nodes[element].children }
+    func parent(of element: Int) -> Int? { unanswered.contains(Self.key(element, kAXParentAttribute)) ? nil : nodes[element].parent }
+    func children(of element: Int) -> [Int] {
+        unanswered.contains(Self.key(element, kAXChildrenAttribute)) ? [] : nodes[element].children
+    }
+
+    func answer(childrenOf element: Int) -> AccessibilityAnswer<[Int]> {
+        unanswered.contains(Self.key(element, kAXChildrenAttribute)) ? .unanswered : .told(nodes[element].children)
+    }
     func frame(of element: Int) -> CGRect? { nodes[element].frame }
 
     func visibleText(of element: Int) -> String? {
         PageNode.fieldRoles.contains(nodes[element].role) ? nodes[element].strings[kAXValueAttribute] : nil
     }
 
-    func isSecure(_ element: Int) -> Bool { nodes[element].strings[kAXSubroleAttribute] == kAXSecureTextFieldSubrole }
     func selectsText(_ element: Int) -> Bool { PageNode.fieldRoles.contains(nodes[element].role) }
     func same(_ element: Int, _ other: Int) -> Bool { element == other }
 }
