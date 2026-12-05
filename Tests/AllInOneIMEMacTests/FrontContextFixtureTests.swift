@@ -72,4 +72,49 @@ struct FrontContextFixtureTests {
         let messages = try #require(read)
         #expect(FixtureTree.elements(in: messages).isSubset(of: tree.numbers(in: list)), "\(messages)")
     }
+
+    // MARK: TextEdit: the document's lines
+
+    /// The on-screen check: TextEdit with two lines of text and an empty one said "5 lines": the window's title, the title
+    /// bar's text, the format bar's font size and the two lines. Now the document's two lines.
+    @Test func textEditCountsTheDocumentsLinesOnly() throws {
+        var tree = FixtureTree(FrontContextFixtures.textEdit)
+        let area = try #require(tree.focused)
+        let titleText = try #require(tree.nodes.indices.last { tree.nodes[$0].role == kAXStaticTextRole })
+        tree.set(kAXTitleAttribute, of: 0, to: "Untitled")
+        tree.set(kAXValueAttribute, of: titleText, to: "Untitled")
+        tree.set(kAXValueAttribute, of: area, to: "First line\nSecond line\n")
+        var walk = FrontWindowWalk(tree: tree, elements: 6000)
+        let context = FrontContext(app: "TextEdit", source: walk.read(0, title: tree.string(0, kAXTitleAttribute)))
+        #expect(context.chip(en) == "TextEdit: window text, 2 lines")
+        #expect(context.text(limit: ReplyContext.Limits.message) == "First line\nSecond line")
+    }
+}
+
+/// What of a window is its content (`FrontWindowNodes.window`).
+struct FrontWindowContentTests {
+    let window = CGRect(x: 0, y: 0, width: 800, height: 600)
+
+    func node(_ role: String, _ value: String? = nil, y: CGFloat, _ children: [PageNode] = []) -> PageNode {
+        PageNode(role: role, value: value, frame: CGRect(x: 10, y: y, width: 300, height: 20), children: children)
+    }
+
+    func lines(_ source: FrontContext.Source) -> [String] {
+        guard case let .window(title, lines) = source else { return [] }
+        #expect(title == nil)
+        return lines
+    }
+
+    /// A find bar (a field among buttons) is a bar: no content. A form (labels and fields) is content.
+    @Test func aBarsFieldIsNoContentButAFormsIs() {
+        let root = PageNode(role: kAXWindowRole, frame: window, children: [
+            node(kAXStaticTextRole, "Notes", y: 4),
+            node(kAXGroupRole, y: 40, [node(kAXTextFieldRole, "searched", y: 40), node(kAXButtonRole, y: 40),
+                                       node(kAXButtonRole, y: 40), node(kAXButtonRole, y: 40)]),
+            node(kAXGroupRole, y: 80, [node(kAXStaticTextRole, "To:", y: 80), node(kAXTextFieldRole, "Ann", y: 80),
+                                       node(kAXStaticTextRole, "Subject:", y: 110), node(kAXTextFieldRole, "Lunch", y: 110)]),
+            node(kAXStaticTextRole, "Saved", y: 300),
+        ])
+        #expect(lines(FrontWindowNodes.window(root, title: "Notes", viewport: window)) == ["To:", "Ann", "Subject:", "Lunch", "Saved"])
+    }
 }
