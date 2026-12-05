@@ -20,7 +20,10 @@ import Testing
 //      Settings' index itself, and listed by that place only.
 //   3. "The per-page and per-group counts on a fresh-install config are as in the tables" (with the contract's
 //      clarification: `keyHints`, added by PR #99 after the issue, is in Interface and sync, so that group shows 4 and
-//      the total is 47); Advanced's `useSelection` and `previousAppSettings` "when `isShown` says so".
+//      the total is 47); Advanced's `useSelection` and `previousAppSettings` "when `isShown` says so". Since 0.7.7 (spec
+//      "Text Replacements, round 2", item 4: "Give the Text Replacements switch its own row in Settings search"), Input and
+//      keys has a seventh row, `textReplacements` (the switch under Chinese, after the candidates removed), so that group
+//      shows 7, More Settings 24 and the total is 48; the pins below changed with it (by the acceptance author).
 //   4. "The search opens every spot where it now lives": each row's own title, in either interface language, finds it,
 //      on its new page or group ("Picking a result opens the page or group the row is in now").
 //   5. The pages' titles, as the issue and the contract name them, in Chinese and English.
@@ -62,7 +65,9 @@ struct Settings120MacTests {
     /// The issue's table of More Settings' groups; Interface and sync with `keyHints` (the contract's clarification);
     /// Advanced with `useSelection` and `previousAppSettings` ("when `isShown` says so").
     static let groupRows: [String: [String]] = [
-        "inputAndKeys": ["fuzzyPinyin", "personalDictionaries", "removedCandidates", "englishWords", "codingLanguage", "actionKey"],
+        // 0.7.7: `textReplacements`, the Text Replacements switch under Chinese, a row of its own (spec item 4).
+        "inputAndKeys": ["fuzzyPinyin", "personalDictionaries", "removedCandidates", "textReplacements", "englishWords",
+                         "codingLanguage", "actionKey"],
         "suggestions": ["suggestions", "suggestionsInsert", "appInserts"],
         "privacy": ["hideSensitive", "wordsToHide", "appsWithoutAI", "pageContext", "learnEnglishWords", "learned", "installID"],
         "interface": ["menuBarIcon", "interfaceLanguage", "iCloudSync", "keyHints"],
@@ -139,23 +144,24 @@ struct Settings120MacTests {
     }
 
     /// "The per-page and per-group counts on a fresh-install config are as in the tables" (signed in to AllInOneIME
-    /// Cloud, Chinese and English as inputs): Common 9, AI 6, Commands 6, More Settings 23 (Input and keys 6,
-    /// Suggestions 3, Privacy 7, Interface and sync 4 with `keyHints`, Advanced 3), About 3: 47 in all. Common's rows
+    /// Cloud, Chinese and English as inputs): Common 9, AI 6, Commands 6, More Settings 24 (Input and keys 7 with 0.7.7's
+    /// `textReplacements`, Suggestions 3, Privacy 7, Interface and sync 4 with `keyHints`, Advanced 3), About 3: 48 in
+    /// all. Common's rows
     /// are its nine; each group shows the rows of its line of the table.
     @Test func aFreshInstallShowsTheTablesCounts() throws {
         let report = try Settings120Child.run([Ask(.fresh, "en", "facts"), Ask(.fresh, "en", "counts")])
-        let expected = ["common": 9, "ai": 6, "commands": 6, "more": 23, "about": 3,
-                        "inputAndKeys": 6, "suggestions": 3, "privacy": 7, "interface": 4, "advanced": 3]
+        let expected = ["common": 9, "ai": 6, "commands": 6, "more": 24, "about": 3,
+                        "inputAndKeys": 7, "suggestions": 3, "privacy": 7, "interface": 4, "advanced": 3]
         for (page, count) in expected {
             #expect(report.count(.fresh, page) == count, "\(page) shows \(report.countText(.fresh, page)), not \(count): \(report)")
         }
         // This Week has no rows; the sidebar's pages add up to the total (More Settings counting its groups').
         let total = Self.sidebar.compactMap { report.count(.fresh, $0) }.reduce(0, +)
-        #expect(total == 47, "the sidebar's pages show \(total) rows, not 47: \(report)")
+        #expect(total == 48, "the sidebar's pages show \(total) rows, not 48: \(report)")
         #expect(report.count(.fresh, "more") == Self.groups.compactMap { report.count(.fresh, $0) }.reduce(0, +),
                 "More Settings' count isn't its groups': \(report)")
         let shown = report.shown(.fresh)
-        #expect(shown.count == 47, "a fresh install shows \(shown.count) rows, not 47: \(shown.sorted())")
+        #expect(shown.count == 48, "a fresh install shows \(shown.count) rows, not 48: \(shown.sorted())")
         // The rows each place shows, by the place each row says it is in.
         func shownOn(_ page: String) -> Set<String> { shown.filter { report.value("SPOT", $0) == page } }
         #expect(shownOn("common") == Set(Self.common), "Common shows \(shownOn("common").sorted())")
@@ -179,7 +185,7 @@ struct Settings120MacTests {
         #expect(report.shown(.previous).contains("previousAppSettings"), "an app's previous settings: no row: \(report)")
         for variant in [Settings120Child.Variant.selectionOff, .previous] {
             #expect(report.count(variant, "advanced") == 4, "\(variant.rawValue): Advanced shows \(report.countText(variant, "advanced")): \(report)")
-            #expect(report.count(variant, "more") == 24, "\(variant.rawValue): More Settings shows \(report.countText(variant, "more")): \(report)")
+            #expect(report.count(variant, "more") == 25, "\(variant.rawValue): More Settings shows \(report.countText(variant, "more")): \(report)")
         }
     }
 
