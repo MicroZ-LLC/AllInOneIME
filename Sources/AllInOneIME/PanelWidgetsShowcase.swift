@@ -5,16 +5,17 @@ import CoreImage
 import SwiftUI
 
 /// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [short] [scrolled]
-/// [swipe=reminder|note]`: the menu bar panel drawn with the self-test's sample data (`PanelStandIns`: this week's
-/// sample, the clock stopped at the sample's time, 12-hour in English and 24-hour in Chinese as the self-test's images
-/// are, whatever this Mac uses) and two sample background commands; `long`: long titles and replies, to see what is
-/// cut; `many`: more reminders and tasks than fit (the tasks' search field, "2 more…"); `empty`: nothing yet; `short`:
-/// on a screen whose visible part is 600 pt tall (the panel capped below it: `FloatingPanel.maxPanelHeight`);
-/// `scrolled`: its cards scrolled to their end under the header, which stays. Drawn offscreen, so it needs no unlocked
-/// screen and shows nothing: over the showcase's colorful backdrop (or a plain light or dark one), the glass
-/// being that backdrop blurred (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes
-/// `panel.png`, then `panel-swipe.png` with the first task (with `swipe=`, the first reminder or note) swiped open to its
-/// Remove button, at twice the panel's size in points (a Retina screen's pixels). Nothing real is read or run.
+/// [swipe=reminder|note] [site]`: the menu bar panel drawn with the self-test's sample data (`PanelStandIns`: this week's
+/// sample, its times 12-hour in English and 24-hour in Chinese as the self-test's images are, whatever this Mac uses)
+/// and two sample background commands; `long`: long titles and replies, to see what is cut; `many`: more reminders and
+/// tasks than fit (the tasks' search field, "2 more…"); `empty`: nothing yet; `short`: on a screen whose visible part
+/// is 600 pt tall (the panel capped below it: `FloatingPanel.maxPanelHeight`); `scrolled`: its cards scrolled to their
+/// end under the header, which stays; `site`: the backdrop as wide as the website's picture of it (1520 × 900), the
+/// panel whole in its middle. Drawn offscreen, so it needs no unlocked screen and shows nothing: over the
+/// showcase's colorful backdrop (or a plain light or dark one), the glass being that backdrop blurred
+/// (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes `panel.png`, then
+/// `panel-swipe.png` with the first task (with `swipe=`, the first reminder or note) swiped open to its Remove button,
+/// at twice the panel's size in points (a Retina screen's pixels). Nothing real is read or run.
 @MainActor
 enum PanelWidgetsShowcase {
     /// The backdrop around the panel.
@@ -23,6 +24,8 @@ enum PanelWidgetsShowcase {
     static let shortScreen: CGFloat = 600
     /// `scrolled`: the panel's cards drawn scrolled to their end.
     private static var scrolled = false
+    /// `site`: the backdrop's width over its height, the website's picture's (1520 × 900); nil: the margin all round.
+    private static var siteAspect: CGFloat?
 
     enum Backdrop: String { case colorful, light, dark }
 
@@ -48,6 +51,7 @@ enum PanelWidgetsShowcase {
             panel.visibleFrames = { [CGRect(x: screen.minX, y: screen.maxY - shortScreen, width: screen.width, height: shortScreen)] }
         }
         scrolled = options.contains("scrolled")
+        siteAspect = options.contains("site") ? 1520 / 900 : nil
         panel.prepareWindow = { window in
             window.appearance = appearance
             window.alphaValue = 0  // it only holds the panel's state: the panel is drawn offscreen below
@@ -55,8 +59,6 @@ enum PanelWidgetsShowcase {
         }
         panel.checksOcclusion = false  // an invisible window never counts as seen
         panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
-        // The clock stopped at the sample's time: both images show the same.
-        panel.clock.stop()
         settle(1.5)
         draw(panel, over: backdrop, chinese: chinese, appearance: appearance, to: output, name: "panel")
         if let row = rowToSwipe(in: panel, options: options) {
@@ -85,19 +87,21 @@ enum PanelWidgetsShowcase {
     private static func draw(_ panel: FloatingPanel, over backdrop: Backdrop, chinese: Bool, appearance: NSAppearance?,
                              to output: URL, name: String) {
         let panelSize = CGSize(width: FloatingPanel.width, height: ceil(panel.height))
-        let size = CGSize(width: panelSize.width + 2 * margin, height: panelSize.height + 2 * margin)
+        var size = CGSize(width: panelSize.width + 2 * margin, height: panelSize.height + 2 * margin)
+        if let aspect = siteAspect { size.width = max(size.width, (size.height * aspect).rounded()) }
+        let origin = CGPoint(x: ((size.width - panelSize.width) / 2).rounded(), y: margin)
         guard let back = bitmap(BackdropView(kind: backdrop, chinese: chinese), size: size, scale: 2, appearance: appearance),
               let blurred = blur(back, size: size) else { return print("  could not draw the backdrop") }
         let backImage = NSImage(size: size)
         backImage.addRepresentation(back)
-        FloatingPanelView.behind = (blurred, CGPoint(x: margin, y: margin))
+        FloatingPanelView.behind = (blurred, origin)
         defer { FloatingPanelView.behind = nil }
         let scene = ZStack(alignment: .topLeading) {
             Image(nsImage: backImage)
             FloatingPanelView(panel: panel)
                 .frame(width: panelSize.width, height: panelSize.height)
                 .shadow(color: .black.opacity(0.3), radius: 18, y: 8)  // the window's
-                .offset(x: margin, y: margin)
+                .offset(x: origin.x, y: origin.y)
         }
         let url = output.appendingPathComponent("\(name).png")
         guard let png = bitmap(scene, size: size, scale: 2, appearance: appearance, scrolled: scrolled)?

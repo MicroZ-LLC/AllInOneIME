@@ -1019,7 +1019,7 @@ input or in a field AllInOneIME knows is a password field. See [Privacy](#privac
 
 ## Menu bar panel
 
-<img src="docs/en/panel-swipe.png" width="520" alt="The menu bar panel: widgets on frosted glass, reminders as a to-do card, notes on a sticky note, this week's commands, Claude tasks, background commands and autocomplete; on the right the date and a big clock over this week's days; a task swiped left shows its Remove button">
+<img src="docs/en/panel-swipe.png" width="520" alt="The menu bar panel: widgets on frosted glass, reminders as a to-do card, notes on a sticky note, this week's commands, Claude tasks, background commands and autocomplete; a task swiped left shows its Remove button">
 
 Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box; the boxed one is the input source) and the panel drops down under it, its widgets side by side on one pane of glass; a click elsewhere closes it:
 
@@ -1029,7 +1029,6 @@ Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box
 - Autocomplete: its switch, with the model it asks, where the text goes and how many suggestions were shown and taken (see [Autocomplete](#autocomplete-beta-new)).
 - Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at a time: scroll for more, or search their titles and replies in the search box; with their progress as a ring and the first line of the last reply; click one to open it in Terminal and go on.
 - Background Commands, while there are any: your commands running in the background (`background`) and those done lately; click one to see what it printed.
-- On the right, the clock: the date and the time, big (following the Mac's 12/24-hour setting), over this week's days (the same week as This Week's, from your Mac's first day of the week).
 
 Swipe a row (a note, a reminder or a task) to the left with two fingers to show its Remove button, or all the way to remove it at once; with a mouse, right-click it. Removing only takes it off the panel: the note stays in Notes, the reminder in Reminders (not completed), the task in Claude Code.
 
@@ -1043,7 +1042,6 @@ What it reads, and when:
 - Notes: the list is the panel's own record (kept while it's closed too), and Notes is never launched: only when Notes is running already, and AllInOneIME was allowed to control it before, does the panel check it for edited titles and deleted notes.
 - Reminders: the AllInOneIME list is read when the panel drops down, every 60 seconds and when reminders change. The panel never makes macOS ask for access by itself: if macOS hasn't asked you yet, it shows "Allow Access to Reminders", and only that button asks; if you said no, it shows "Open System Settings".
 - Claude tasks: the panel runs `claude agents` only while it's down: once when it drops down, on Refresh, and when `@agent` hands off a task; and every 15 seconds while a task isn't done yet, no longer once they're all done. The last replies are read from the end of Claude Code's transcripts on this Mac (`~/.claude/projects`), and only when a transcript has changed.
-- The clock: read from macOS only while the panel is down, on the minute and at once when the Mac's time or the day changes; with no permission needed; nothing of it is saved or sent.
 - While it's closed, none of this runs; it only keeps a record of the notes `@note` saves.
 
 ## Input and translation

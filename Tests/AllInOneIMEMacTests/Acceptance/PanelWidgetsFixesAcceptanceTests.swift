@@ -6,12 +6,12 @@ import Testing
 
 /// Acceptance tests for the fixes to the menu bar panel's widgets (after 0.7.7's), from the spec, not from the code:
 ///
-/// 1. One week everywhere: the week strip under the clock and the 本周 (this week) card both start on the system's
-///    first weekday (`Calendar.current.firstWeekday`): Sunday, Monday or Saturday as the Mac is set. Only how the week
-///    is cut changes: the days already stored are counted in the new week and none of them is dropped.
-/// 2. The clock is scheduled from the wall clock: each next update at the next minute boundary of the time now, and
-///    read again at once when the Mac's clock is set (`NSSystemClockDidChange`) or the day changes
-///    (`NSCalendarDayChanged`); never more than one timer, and nothing listens while it's stopped.
+/// 1. The 本周 (this week) card starts on the system's first weekday (`Calendar.current.firstWeekday`): Sunday, Monday
+///    or Saturday as the Mac is set. Only how the week is cut changes: the days already stored are counted in the new
+///    week and none of them is dropped. (The week strip under the clock, which started on the same day, went with the
+///    clock card: the owner, 2026-12-05, PanelNoClockAcceptanceTests.)
+/// 2. (The clock scheduled from the wall clock, read again when the Mac's time is set or the day changes) went with the
+///    clock card (the owner, 2026-12-05: PanelNoClockAcceptanceTests).
 /// 3. and 4. (the battery read off the main thread, every 30 s and on a power source change; a failed read changing
 ///    nothing) went with the rings card (the owner, 2026-12-05: PanelNoRingsAcceptanceTests).
 /// 5. The panel is at most 600 pt tall, and never taller than its screen's visible height less a margin (the Dock):
@@ -20,19 +20,12 @@ import Testing
 /// 7. The panel has its height (its fitting size, capped as in 5) before it is first shown: never shown 0 pt tall.
 ///
 /// The seams these tests use that the code didn't have yet (the implementer adds exactly these):
-/// - `PanelClock` times everything through its injected `PanelSchedule` and listens to `NotificationCenter.default`
-///   between `start` and `stop`.
 /// - `FloatingPanel.maxPanelHeight(screenVisibleHeight: CGFloat) -> CGFloat` (static).
 /// - `FloatingPanel.visibleFrames: () -> [CGRect]` (default `{ NSScreen.screens.map(\.visibleFrame) }`): the screens'
 ///   visible frames the panel is placed in and capped by, as `prepareWindow` a test's hook.
-/// - `WeekStrip.days(now: Date, calendar: Calendar) -> [Date]` (static): the strip's seven days, which its view shows
-///   for `Calendar.current`.
 ///
-/// The app's executable can't be imported here. `FixClockChild` compiles the clock's file (the one with `PanelClock`
-/// and the `PanelSchedule` it's given, wherever it is in Sources/AllInOneIME) alone with a program driving `PanelClock`
-/// on a virtual run loop (time advanced by hand, the wall clock set by hand: no real waiting but for a moment's delivery
-/// to the main thread); `FixPanelChild` compiles all of Sources/AllInOneIME, main.swift's dispatch replaced, and drives
-/// the real `FloatingPanel` in an invisible window with the self-test's stand-ins. Offline.
+/// The app's executable can't be imported here. `FixPanelChild` compiles all of Sources/AllInOneIME, main.swift's
+/// dispatch replaced, and drives the real `FloatingPanel` in an invisible window with the self-test's stand-ins. Offline.
 @Suite(.serialized)
 struct PanelWidgetsFixesAcceptanceTests {
     // MARK: - 1. The week starts on the system's first weekday
@@ -118,40 +111,13 @@ struct PanelWidgetsFixesAcceptanceTests {
     }
 
     /// The Mac set to start weeks on Sunday, Monday or Saturday (the child's locale, `-AppleLocale en_US@fw=…`): the
-    /// week stats' default calendar, a store made with it, and the strip under the clock all start on that day, and
-    /// the strip's days are the week stats' days.
+    /// week stats' default calendar and a store made with it start on that day.
     @Test(arguments: zip([1, 2, 7], ["sun", "mon", "sat"]))
-    func theSystemsFirstWeekdayRulesTheStripAndTheWeekCard(firstWeekday: Int, name: String) throws {
+    func theSystemsFirstWeekdayRulesTheWeekCard(firstWeekday: Int, name: String) throws {
         let report = try FixPanelChild.run(["calendar", "\(firstWeekday)", "-AppleLocale", "en_US@fw=\(name)"])
-        for key in ["calendar.system", "calendar.weekStats", "calendar.store", "calendar.strip"] {
+        for key in ["calendar.system", "calendar.weekStats", "calendar.store"] {
             try FixPanelChild.expect(report, key)
         }
-    }
-
-    /// The strip's seven days are the week stats' for the same calendar, today among them, whatever the first weekday.
-    @Test func theWeekStripsDaysAreTheWeekStatsDays() throws {
-        let report = try FixPanelChild.report.get()
-        for key in ["strip.firstWeekday1", "strip.firstWeekday2", "strip.firstWeekday7"] {
-            try FixPanelChild.expect(report, key)
-        }
-    }
-
-    // MARK: - 2. The clock follows the wall clock
-
-    @Test func theClockSetBackIsReadAgainAtOnceAndTheNextMinuteComesOnTime() throws {
-        try FixClockChild.run("clockBack")
-    }
-
-    @Test func theClockSetBackUnnoticedIsOnTimeByTheNextMinute() throws {
-        try FixClockChild.run("clockBackUnnoticed")
-    }
-
-    @Test func aNewDayIsReadAgainAtOnce() throws {
-        try FixClockChild.run("clockDayChanged")
-    }
-
-    @Test func aStoppedClockHearsNoTimeChange() throws {
-        try FixClockChild.run("clockClosed")
     }
 
     // MARK: - 5. Never taller than the screen leaves
@@ -303,284 +269,6 @@ private enum Week {
     }
 }
 
-// MARK: - PanelClock alone
-
-private enum FixClockChild {
-    static let repository = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    static let compiled: Result<URL, Error> = Result { try compile() }
-
-    struct Failure: Error, CustomStringConvertible {
-        let description: String
-    }
-
-    static func run(_ scenario: String) throws {
-        let result = try output(scenario)
-        #expect(result.status == 0 && result.output.contains("FIXES PASS \(scenario)"), "\(result.output)")
-    }
-
-    /// The file(s) in Sources/AllInOneIME that declare the clock and what it's given (`PanelClock`, `PanelSchedule`,
-    /// `PanelTimer`, `PanelTimers`; comments aside), wherever they are.
-    static func clockSources() throws -> [String] {
-        let folder = repository.appendingPathComponent("Sources/AllInOneIME")
-        let declarations = ["class PanelClock", "typealias PanelSchedule", "protocol PanelTimer", "enum PanelTimers"]
-        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" }.sorted { $0.path < $1.path }
-        let found = try files.filter { file in
-            try String(contentsOf: file, encoding: .utf8).split(separator: "\n").contains { line in
-                let code = line.trimmingCharacters(in: .whitespaces)
-                return !code.hasPrefix("//") && declarations.contains { code.contains($0) }
-            }
-        }
-        guard !found.isEmpty else { throw Failure(description: "no file in Sources/AllInOneIME declares PanelClock") }
-        return found.map(\.path)
-    }
-
-    static func compile() throws -> URL {
-        let fm = FileManager.default
-        let scratch = TestScratch.temporary("panel-fixes-clock-\(UUID().uuidString)")
-        try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let main = scratch.appendingPathComponent("Main.swift")
-        try program.write(to: main, atomically: true, encoding: .utf8)
-        let sources = try clockSources()
-        let executable = scratch.appendingPathComponent("clock")
-        let swiftc = try SourceCompiler.compile(repository: repository, sources: sources + [main.path], executable: executable,
-                                                parseAsLibrary: true, timeout: 300)
-        guard swiftc.status == 0 else {
-            throw Failure(description: "compiling the clock's file alone (\(sources.map { URL(fileURLWithPath: $0).lastPathComponent })) "
-                          + "with the program:\n\(swiftc.output)")
-        }
-        return executable
-    }
-
-    static func output(_ scenario: String) throws -> (status: Int32, output: String) {
-        let executable = try compiled.get()
-        // A file, not a pipe (a pipe's buffer can fill).
-        let log = TestScratch.temporary("panel-fixes-clock-\(UUID().uuidString).log")
-        FileManager.default.createFile(atPath: log.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: log)
-        defer { try? handle.close(); try? FileManager.default.removeItem(at: log) }
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = [scenario]
-        process.currentDirectoryURL = repository
-        process.standardOutput = handle
-        process.standardError = handle
-        try process.run()
-        let deadline = Date().addingTimeInterval(60)
-        while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
-        if process.isRunning {
-            process.terminate()
-            process.waitUntilExit()
-            throw Failure(description: "the clock child timed out on \(scenario)")
-        }
-        try handle.synchronize()
-        return (process.terminationStatus, (try? String(contentsOf: log, encoding: .utf8)) ?? "")
-    }
-
-    static let program = #"""
-    import Combine
-    import Darwin
-    import Foundation
-
-    @MainActor enum Spec {
-        static var failures = 0
-        static func check(_ ok: Bool, _ what: @autoclosure () -> String) {
-            if !ok {
-                failures += 1
-                print("FAIL: \(what())")
-            }
-        }
-    }
-
-    func same(_ date: Date, _ expected: Date) -> Bool { abs(date.timeIntervalSince(expected)) < 1e-6 }
-
-    /// The run loop turned for a moment (no virtual time passes): what was sent to the main thread arrives.
-    @MainActor func settle(_ seconds: TimeInterval = 0.2) {
-        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
-    }
-
-    /// The run loop turned until `done`, a second at most.
-    @MainActor func waitFor(_ seconds: TimeInterval = 1, _ done: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(seconds)
-        while !done(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
-        return done()
-    }
-
-    /// A run loop whose time only moves when told: every timer not invalidated fires when its time comes, as a
-    /// `Timer` on the main run loop would.
-    @MainActor final class VirtualLoop {
-        final class Entry: PanelTimer {
-            var due: TimeInterval
-            let every: TimeInterval
-            let fire: @MainActor () -> Void
-            private(set) var invalidated = false
-            init(due: TimeInterval, every: TimeInterval, fire: @escaping @MainActor () -> Void) {
-                (self.due, self.every, self.fire) = (due, every, fire)
-            }
-            func invalidate() { invalidated = true }
-        }
-
-        private(set) var elapsed: TimeInterval = 0
-        private(set) var made: [Entry] = []
-        var live: Int { made.filter { !$0.invalidated }.count }
-
-        var schedule: PanelSchedule {
-            { first, every, fire in
-                let entry = Entry(due: self.elapsed + first, every: every, fire: fire)
-                self.made.append(entry)
-                return entry
-            }
-        }
-
-        func advance(_ seconds: TimeInterval) {
-            let end = elapsed + seconds
-            while let next = made.filter({ !$0.invalidated && $0.due <= end + 1e-9 }).min(by: { $0.due < $1.due }) {
-                elapsed = next.due
-                next.due += max(next.every, 0.001)
-                next.fire()
-            }
-            elapsed = end
-        }
-    }
-
-    /// The Mac's wall clock: the virtual run loop's time from `start`, plus however far the clock was set since.
-    @MainActor final class Wall {
-        let start: Date
-        let loop: VirtualLoop
-        var offset: TimeInterval = 0
-        init(_ start: Date, _ loop: VirtualLoop) { (self.start, self.loop) = (start, loop) }
-        var now: Date { start.addingTimeInterval(loop.elapsed + offset) }
-    }
-
-    let kathmandu: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Kathmandu") ?? .current  // UTC+5:45
-        return calendar
-    }()
-
-    func at(_ hour: Int, _ minute: Int, _ second: Int, _ fraction: Double = 0, day: Int = 3) -> Date {
-        let whole = kathmandu.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute, second: second))
-        return (whole ?? Date(timeIntervalSinceReferenceDate: 0)).addingTimeInterval(fraction)
-    }
-
-    func minute(_ date: Date) -> Int { kathmandu.component(.minute, from: date) }
-
-    @MainActor func post(_ name: Notification.Name) {
-        NotificationCenter.default.post(name: name, object: nil)
-        settle(0.05)
-    }
-
-    // MARK: The clock
-
-    @MainActor func clockBackScenario() {
-        let loop = VirtualLoop()
-        let wall = Wall(at(9, 41, 50), loop)
-        let clock = PanelClock(now: { wall.now }, schedule: loop.schedule)
-        clock.start()
-        loop.advance(5)  // 09:41:55
-        wall.offset = -30.5  // the Mac's clock set back: 09:41:24.5
-        post(.NSSystemClockDidChange)
-        Spec.check(same(clock.date, at(9, 41, 24, 0.5)), "set back: read again at once: \(clock.date)")
-        Spec.check(loop.live == 1, "set back: still one timer (\(loop.live))")
-        loop.advance(35.4)  // 09:41:59.9
-        Spec.check(minute(clock.date) == 41, "09:41:59.9: still 09:41: \(clock.date)")
-        loop.advance(0.6)  // 09:42:00.5
-        Spec.check(minute(clock.date) == 42 && clock.date >= at(9, 42, 0), "09:42:00.5: 09:42, not up to a minute late: \(clock.date)")
-        loop.advance(60)  // 09:43:00.5
-        Spec.check(minute(clock.date) == 43, "09:43:00.5: 09:43: \(clock.date)")
-        Spec.check(loop.live == 1, "one timer (\(loop.live))")
-
-        wall.offset += 3600 + 15  // set forward: 10:43:15.5
-        post(.NSSystemClockDidChange)
-        Spec.check(same(clock.date, wall.now), "set forward: read again at once: \(clock.date) vs \(wall.now)")
-        loop.advance(44.4)  // 10:43:59.9
-        Spec.check(minute(clock.date) == 43, "10:43:59.9: still 10:43: \(clock.date)")
-        loop.advance(0.6)  // 10:44:00.5
-        Spec.check(minute(clock.date) == 44 && clock.date >= at(10, 44, 0), "10:44:00.5: 10:44 on time: \(clock.date)")
-        Spec.check(loop.live == 1, "one timer (\(loop.live))")
-        clock.stop()
-        Spec.check(!clock.isRunning && loop.live == 0, "stop: no timer left (\(loop.live))")
-    }
-
-    /// The clock set back while nothing was told (the notification missed): the next update finds the time and
-    /// schedules the one after from it.
-    @MainActor func clockBackUnnoticedScenario() {
-        let loop = VirtualLoop()
-        let wall = Wall(at(9, 41, 50), loop)
-        let clock = PanelClock(now: { wall.now }, schedule: loop.schedule)
-        clock.start()
-        loop.advance(5)
-        wall.offset = -30.5  // 09:41:24.5, nobody told
-        loop.advance(36)  // 09:42:00.5
-        Spec.check(minute(clock.date) == 42 && clock.date >= at(9, 42, 0),
-                   "09:42:00.5 on the Mac's clock: 09:42 shown, not a minute late: \(clock.date)")
-        loop.advance(60)  // 09:43:00.5
-        Spec.check(minute(clock.date) == 43, "09:43:00.5: 09:43: \(clock.date)")
-        Spec.check(loop.live == 1, "one timer (\(loop.live))")
-        clock.stop()
-        Spec.check(loop.live == 0, "stop: no timer left")
-    }
-
-    @MainActor func clockDayChangedScenario() {
-        let loop = VirtualLoop()
-        let wall = Wall(at(23, 59, 30), loop)
-        let clock = PanelClock(now: { wall.now }, schedule: loop.schedule)
-        clock.start()
-        loop.advance(2)  // 23:59:32
-        wall.offset = 40  // asleep a moment: 00:00:12 on 4 December
-        post(.NSCalendarDayChanged)
-        Spec.check(same(clock.date, wall.now), "a new day: read again at once: \(clock.date) vs \(wall.now)")
-        Spec.check(loop.live == 1, "one timer (\(loop.live))")
-        loop.advance(48.5)  // 00:01:00.5
-        Spec.check(minute(clock.date) == 1 && kathmandu.component(.day, from: clock.date) == 4,
-                   "00:01:00.5: 00:01 of the 4th, on time: \(clock.date)")
-        clock.stop()
-        Spec.check(loop.live == 0, "stop: no timer left")
-    }
-
-    @MainActor func clockClosedScenario() {
-        let loop = VirtualLoop()
-        let wall = Wall(at(9, 41, 50), loop)
-        let clock = PanelClock(now: { wall.now }, schedule: loop.schedule)
-        wall.offset = -100
-        post(.NSSystemClockDidChange)
-        post(.NSCalendarDayChanged)
-        Spec.check(!clock.isRunning && loop.made.isEmpty && same(clock.date, at(9, 41, 50)),
-                   "never started: a time change starts nothing and reads nothing (\(loop.made.count) timers, \(clock.date))")
-        clock.start()
-        loop.advance(3)
-        clock.stop()
-        let made = loop.made.count, shown = clock.date
-        wall.offset = -200
-        post(.NSSystemClockDidChange)
-        post(.NSCalendarDayChanged)
-        Spec.check(!clock.isRunning && loop.live == 0 && loop.made.count == made && same(clock.date, shown),
-                   "stopped: a time change starts nothing and reads nothing (\(loop.made.count - made) more timers, \(clock.date))")
-        clock.start()
-        Spec.check(clock.isRunning && loop.live == 1 && same(clock.date, wall.now), "started again: the time now, one timer")
-        clock.stop()
-    }
-
-    @main struct FixClockMain {
-        @MainActor static func main() {
-            let scenario = CommandLine.arguments.dropFirst().first ?? ""
-            switch scenario {
-            case "clockBack": clockBackScenario()
-            case "clockBackUnnoticed": clockBackUnnoticedScenario()
-            case "clockDayChanged": clockDayChangedScenario()
-            case "clockClosed": clockClosedScenario()
-            default:
-                print("FAIL: no scenario \(scenario)")
-                exit(2)
-            }
-            print(Spec.failures == 0 ? "FIXES PASS \(scenario)" : "FIXES FAIL \(scenario) (\(Spec.failures))")
-            exit(Spec.failures == 0 ? 0 : 1)
-        }
-    }
-    """#
-}
-
 // MARK: - The whole panel
 
 private enum FixPanelChild {
@@ -719,29 +407,7 @@ func said(_ node: NSObject) -> String {
 
 @MainActor func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap { views($0) } }
 
-func dayKey(_ date: Date, _ calendar: Calendar) -> String { WeekStats.key(date, calendar: calendar) }
-
-// MARK: 1. The week strip
-
-@MainActor func strip() {
-    for firstWeekday in [1, 2, 7] {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        calendar.firstWeekday = firstWeekday
-        var wrong: [String] = []
-        let sunday = calendar.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 15)) ?? Date()
-        for offset in 0..<7 {
-            let today = calendar.date(byAdding: .day, value: offset, to: sunday) ?? sunday
-            let days = WeekStrip.days(now: today, calendar: calendar).map { dayKey($0, calendar) }
-            let week = WeekStats(now: { today }, calendar: calendar).snapshot(for: .current).days.map { dayKey($0.date, calendar) }
-            let first = WeekStrip.days(now: today, calendar: calendar).first.map { calendar.component(.weekday, from: $0) }
-            if days != week || days.count != 7 || first != firstWeekday || !days.contains(dayKey(today, calendar)) {
-                wrong.append("today \(dayKey(today, calendar)): strip \(days), week \(week)")
-            }
-        }
-        result("strip.firstWeekday\(firstWeekday)", wrong.isEmpty, wrong.joined(separator: "; "))
-    }
-}
+// MARK: 1. The week
 
 /// The Mac set (this child's locale) to start weeks on `expected`.
 @MainActor func systemCalendar(_ expected: Int) {
@@ -759,8 +425,6 @@ func dayKey(_ date: Date, _ calendar: Calendar) -> String { WeekStats.key(date, 
     let store = WeekStatsStore(applicationSupportDirectory: folder, now: { today })
     let stored = store.stats.snapshot(for: .current).days.first.map { system.component(.weekday, from: $0.date) }
     result("calendar.store", stored == expected, "a store's week starts on \(String(describing: stored))")
-    let days = WeekStrip.days(now: today, calendar: system).map { dayKey($0, system) }
-    result("calendar.strip", days == week.map { dayKey($0, system) }, "strip \(days), week \(week.map { dayKey($0, system) })")
 }
 
 // MARK: 5. The height rule
@@ -886,7 +550,6 @@ MainActor.assumeIsolated {
         systemCalendar(arguments.dropFirst().first.flatMap { Int($0) } ?? 0)
     default:
         heightRule()
-        strip()
         fitBeforeShown()
         shortScreen()
     }
