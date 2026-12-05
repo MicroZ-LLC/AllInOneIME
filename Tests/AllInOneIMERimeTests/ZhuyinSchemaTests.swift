@@ -112,6 +112,13 @@ struct ZhuyinSchemaTests {
             _ = type("su3")
             _ = session.processKey(0x21, mask: RimeKey.shiftMask)
             #expect(session.snapshot().isComposing && session.takeCommit() == nil)
+            // Moved onto a Text Replacement's phrase (0.7.7): ⇧, (，) puts it in, then the mark; "," is ㄝ, a key of
+            // Zhuyin's, which goes on composing, the phrase not put in.
+            let marked = PhraseBeforeMark.type("ji", on: session, schema: "bopomofo", then: 0x3C, mask: RimeKey.shiftMask)
+            #expect(marked.rows.dropFirst().first == PhraseBeforeMark.phrase && marked.highlighted == 1, "\(marked)")
+            #expect(marked.committed == PhraseBeforeMark.phrase + "，" && !marked.composing, "\(marked)")
+            let zhuyinKey = PhraseBeforeMark.type("ji", on: session, schema: "bopomofo", then: 0x2C)
+            #expect(zhuyinKey.committed == nil && zhuyinKey.composing, "\(zhuyinKey)")
             // Return commits what is composed, converted.
             let first = try #require(type("su3cl3").candidates.first?.text)
             #expect(session.processKey(RimeKey.returnKey, mask: 0))

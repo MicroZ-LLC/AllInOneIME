@@ -248,6 +248,57 @@ struct TextReplacementsTests {
         #expect(engine.takeCommit() == "窝")
     }
 
+    // MARK: A mark with the highlight moved onto it (0.7.7)
+
+    /// The keys that put the phrase in before their mark once the highlight is on it, as librime puts in its candidate
+    /// highlighted: punctuation (⇧ and one too), "[" and "]", in every way of typing Chinese; never a key the scheme types
+    /// with (Zhuyin's , . ; / -, the ; of three Shuangpin schemes), a letter, a digit, ' - = ` or a shortcut.
+    @Test(arguments: PinyinScheme.allCases)
+    func theKeysThatPutItInBeforeTheirMark(_ scheme: PinyinScheme) {
+        func puts(_ key: String, _ mask: Int32 = 0) -> Bool {
+            TextReplacementsEngine.putsInBeforeItsMark(Int32(UInt8(ascii: key.unicodeScalars.first ?? "a")), mask: mask, scheme: scheme)
+        }
+        let semicolonTypes: Set<PinyinScheme> = [.zhuyin, .microsoft, .sogou, .ziguang]
+        for key in ["[", "]", "\\"] { #expect(puts(key), "\(scheme): \(key)") }
+        for key in ["?", "!", ":", "<", ">", "\""] { #expect(puts(key, RimeKey.shiftMask), "\(scheme): ⇧\(key)") }
+        for key in [",", ".", "/"] { #expect(puts(key) == (scheme != .zhuyin), "\(scheme): \(key)") }
+        #expect(puts(";") == !semicolonTypes.contains(scheme), "\(scheme): ;")
+        for key in ["a", "1", "'", "-", "=", "`"] { #expect(!puts(key), "\(scheme): \(key)") }
+        #expect(!puts(",", RimeKey.controlMask) && !puts(",", RimeKey.releaseMask), "\(scheme): a shortcut, a release")
+    }
+
+    /// Zhuyin: moved onto the phrase, ㄝ (",") is a key of Zhuyin's, never a mark after it; "[" is: the phrase goes in,
+    /// then the engine's mark, nothing of its first row.
+    @Test func inZhuyinItsOwnKeysAreNoMarks() {
+        let engine = Self.zhuyin("Example phrase")
+        Self.type("wo", into: engine)
+        _ = engine.processKey(RimeKey.down, mask: 0)
+        #expect(engine.snapshot().highlighted == 1)
+        _ = engine.processKey(Int32(UInt8(ascii: ",")), mask: 0)
+        #expect(engine.takeCommit()?.contains("Example") != true)
+        Self.type("wo", into: engine)
+        _ = engine.processKey(RimeKey.down, mask: 0)
+        _ = engine.processKey(0x5B, mask: 0)
+        #expect(engine.takeCommit() == "Example phrase")
+        #expect(engine.rawInput.isEmpty)
+    }
+
+    /// Where it is first, unmoved onto, a punctuation key stays the engine's (#249); moved onto where it is second, the
+    /// phrase goes in, then the engine's mark.
+    @Test func aMarkPutsItInOnlyOnceMovedOnto() {
+        let engine = TextReplacementsEngine(base: EnglishWordsEngine(base: FakeEngine(), dictionary: EnglishDictionary([]))) {
+            ["wo": "Example phrase"]
+        }
+        Self.type("wo", into: engine)
+        _ = engine.processKey(Int32(UInt8(ascii: ",")), mask: 0)
+        #expect(engine.takeCommit() == "我，")
+        Self.type("wo", into: engine)
+        _ = engine.processKey(RimeKey.down, mask: 0)
+        _ = engine.processKey(Int32(UInt8(ascii: ",")), mask: 0)
+        #expect(engine.takeCommit() == "Example phrase，")
+        #expect(engine.rawInput.isEmpty && engine.snapshot().candidates.isEmpty)
+    }
+
     @Test func committingTheCompositionIsTheEnginesUnlessMovedOntoIt() {
         let engine = TextReplacementsEngine(base: EnglishWordsEngine(base: FakeEngine(), dictionary: EnglishDictionary([]))) {
             ["wo": "Example phrase"]

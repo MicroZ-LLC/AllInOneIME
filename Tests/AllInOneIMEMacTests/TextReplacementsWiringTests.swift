@@ -4,7 +4,8 @@ import Testing
 /// The Mac's side of Text Replacements among the candidates (#249), read from the input method's sources (the executable
 /// target can't be linked into a test; what the candidates do with the list is tested in the core:
 /// TextReplacementsAcceptanceTests, TextReplacementsTests): where the session gets the list, that the spell checker is
-/// made at launch, and the switch in Settings.
+/// made by the first read and never at launch (0.7.7; TextReplacementsSpellCheckerMacTests sees it in a running
+/// process), and the switch in Settings.
 struct TextReplacementsWiringTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -37,16 +38,24 @@ struct TextReplacementsWiringTests {
         #expect(!settings.contains("log.") && !settings.contains("print("), "the list is logged")
     }
 
-    /// The spell checker is made once at launch (about 25 ms), not by the first composition's read.
-    @Test func theSpellCheckerIsMadeAtLaunch() throws {
+    /// The spell checker is made by the first read, which the session asks for only while the switch is on: never at
+    /// launch, and nothing else in the input method makes it.
+    @Test func theSpellCheckerIsMadeByTheFirstReadNeverAtLaunch() throws {
         let warmUp = try block(try code("Sources/AllInOneIME/LaunchWarmUp.swift"), "static func run()")
-        #expect(warmUp.contains("MacTextReplacements.prepare()"), "\(warmUp)")
-        let prepare = try block(try code("Sources/AllInOneIME/TextReplacementsSettings.swift"), "static func prepare()")
-        #expect(prepare.contains("NSSpellChecker.shared"), "\(prepare)")
+        #expect(!warmUp.contains("MacTextReplacements") && !warmUp.contains("NSSpellChecker"), "\(warmUp)")
+        let settings = try code("Sources/AllInOneIME/TextReplacementsSettings.swift")
+        #expect(!settings.contains("static func prepare()"), "\(settings)")
+        let sources = Self.root.appendingPathComponent("Sources/AllInOneIME")
+        for file in try FileManager.default.contentsOfDirectory(atPath: sources.path) where file.hasSuffix(".swift") {
+            let text = try code("Sources/AllInOneIME/" + file)
+            let uses = text.components(separatedBy: "NSSpellChecker.shared").count - 1
+            #expect(uses == (file == "TextReplacementsSettings.swift" ? 1 : 0), "\(file) uses the spell checker \(uses) times")
+        }
     }
 
     /// Settings → More Settings → Input and keys → Chinese: its switch, saved as it changes, after the candidates removed;
-    /// no row of its own in the search (`SettingsSpot`: the rows are #120's).
+    /// a row of its own in the search (`SettingsSpot.textReplacements`, 0.7.7: TextReplacementsSearchMacTests), the
+    /// switch the place it points at; no item in the input menu.
     @Test func theSwitchIsUnderChinese() throws {
         let window = try code("Sources/AllInOneIME/SettingsWindow.swift")
         let options = try block(window, "@ViewBuilder func inputOptions(")
@@ -56,6 +65,9 @@ struct TextReplacementsWiringTests {
         #expect(section.contains("Toggle(isOn: $model.config.textReplacements)"), "\(section)")
         #expect(section.contains(".onChange(of: model.config.textReplacements) { model.save() }"), "\(section)")
         #expect(section.contains(#"tr("显示 macOS 文本替换", "Show macOS Text Replacements")"#), "\(section)")
-        #expect(!(try code("Sources/AllInOneIME/InputMenu.swift")).contains("textReplacements"))
+        #expect(section.contains(".settingsRow(.textReplacements, shown: model.spot)"), "\(section)")
+        // InputMenu.swift names it once: its case of `SettingsSpot`, no item of the menu.
+        let menu = try code("Sources/AllInOneIME/InputMenu.swift")
+        #expect(menu.components(separatedBy: "textReplacements").count == 2, "\(menu)")
     }
 }
