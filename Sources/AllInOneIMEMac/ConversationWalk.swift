@@ -84,9 +84,9 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     /// thread before the composer's began, or a read got no answer (`heed`).
     private var done: Bool { full || listRead || paneEnded || fieldMet || unanswered || cutShort }
     /// Whether more was read than a bar between a composer and its list ("Ann is typing…", "Replying to Ann", an
-    /// attachment's name and size), by its characters all told, whatever its pieces: a list then is beside what was read
-    /// (a list of channels, of conversations), never its messages (0.7.7, revision 8).
-    private var readBeforeList: Bool { count > conversationTypingCharacters }
+    /// attachment's name and size), by its characters all told or by its pieces: a list then is beside what was read (a
+    /// list of channels, of conversations), never its messages (0.7.7, revisions 8 and 9).
+    private var readBeforeList: Bool { count > conversationTypingCharacters || pieces.count > conversationTypingPieces }
 
     /// The text of what comes before `field`, nearest first, as far as `characters`, joined oldest first, one
     /// piece a line (a message a line where they are a list's rows: `rows`): from each element above it on the way up,
@@ -454,6 +454,9 @@ private let conversationListRoles: Set<String> = [kAXListRole, kAXTableRole, kAX
 /// The most characters, all told, of what may be read between a composer and its list (a line, a bar: "Ann is typing…",
 /// "Replying to Ann").
 let conversationTypingCharacters = 60
+/// The most pieces of it: a bar's two ("Replying to", "Ann"; a file's name and size). Three short ones are a pane's own
+/// lines (an empty new chat's name and greeting), as `ConversationShape.several` counts a conversation's.
+let conversationTypingPieces = 2
 /// How many of a list's last items are asked for their DOM id at the most, to tell whether its items tell a message's.
 let conversationIDScan = 10
 /// The widest a page's slider is that is a pane's resizer, not a player's.

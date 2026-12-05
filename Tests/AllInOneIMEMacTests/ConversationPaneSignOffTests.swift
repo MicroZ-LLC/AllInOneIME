@@ -124,6 +124,30 @@ struct ConversationPaneSignOffTests {
         #expect(read == [5, 8, 9], "\(read)")
     }
 
+    // MARK: Finding 4: three short pieces before a list
+
+    /// Three short pieces, 45 characters all told (an empty new chat's name and lines in a page with no landmark), then a
+    /// list: more pieces than a bar has, so the list is beside them (a chat list), never their conversation.
+    @Test func threeShortPiecesBeforeAListEndThePane() throws {
+        let tree = FixtureTree("""
+        AXWindow (0,0,800,600) title=T5|nl=0
+          AXWebArea (0,0,800,600) title=T5|nl=0
+            AXGroup (0,0,800,600)
+              AXList (0,0,200,600)
+                AXGroup (0,0,200,50)
+                  AXStaticText (10,10,100,20) val=T12|nl=0
+                AXGroup (0,50,200,50)
+                  AXStaticText (10,60,100,20) val=T14|nl=0
+              AXGroup (200,40,600,500)
+                AXStaticText (210,50,300,20) val=T15|nl=0
+                AXStaticText (210,80,300,20) val=T15|nl=0
+                AXStaticText (210,110,300,20) val=T15|nl=0
+              AXTextArea (200,540,600,60) val=T1|nl=1 <== FOCUSED
+        """)
+        let read = elements(try walk(tree))
+        #expect(read == [10, 11, 12], "\(read)")
+    }
+
     // MARK: Finding 6: nothing more asked once stopped
 
     /// Once a read got no answer, the items older than the one it stopped in are never asked for their DOM id: the last
