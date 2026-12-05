@@ -63,7 +63,7 @@ struct FrontContextTests {
         let id = try #require(asks(effects).first)
         #expect(asks(effects).count == 1)
         #expect(c.attachment == .front(.reading) && header(c) == ["Reading…"])
-        #expect(asks(type(" what about this?", c)).isEmpty)  // once a draft
+        #expect(asks(type(" explain this?", c)).isEmpty)  // once a draft
         _ = c.frontContextRead(slack, id: id)
         #expect(c.attachment == .front(.ready(slack)))
         #expect(header(c) == ["Slack: conversation, 2 messages"])

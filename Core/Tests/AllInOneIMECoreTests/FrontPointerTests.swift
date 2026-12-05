@@ -51,7 +51,7 @@ struct FrontPointerTests {
     /// both sides; R1 still wins.
     @Test(arguments: [
         // A bare demonstrative
-        ("can you quickly summarize all this", true), ("can you quickly summarize all of this", false),
+        ("could you quickly just summarize this", true), ("could you very quickly just summarize this", false),
         ("what does this mean in short", true), ("what does this mean in plain words", false),
         ("你能不能现在帮我把这个翻成英文", true), ("你能不能现在就帮我把这个翻成英文", false),
         ("I think this is a good idea", false), ("please improve this sentence", false),
@@ -100,7 +100,7 @@ struct FrontPointerTests {
     /// letter or a space follows it, or at the action key (`final`).
     @Test func aWordStillBeingTypedPointsOnlyOnceItEnds() {
         for text in ["summarize this", "summarize this ", "esto", "translate the above", "summarize this page",
-                     "please improve this", "summarize this please", "이거"] {
+                     "please check this", "summarize this please", "이거"] {
             #expect(!FrontPointer.points(at: text, final: false), "\(text)")
             #expect(FrontPointer.points(at: text, final: true), "\(text)")
         }
@@ -185,5 +185,67 @@ struct FrontPointerTests {
     @Test func koreanOneSyllableNounsMatchWhole() {
         for text in ["이 글 요약해줘", "이 글을 요약해줘", "이 글의 내용"] { #expect(FrontPointer.points(at: text), "\(text)") }
         for text in ["이 글로벌 기업", "이 글자", "이 글씨 예쁘다"] { #expect(!FrontPointer.points(at: text), "\(text)") }
+    }
+
+    // MARK: - Revision 6
+
+    /// A bare demonstrative as the last word (the third review's tightest rule): the whole request, a request verb right
+    /// before it (一下, "me" between; "to me" after), or a closed frame ("what is this").
+    @Test(arguments: ["this", "这个", "これ", "이거", "summarize this", "总结一下这个", "translate this", "explain this to me",
+                      "explain me this", "check this", "review these", "proofread this", "检查一下这个", "改这个", "读这个",
+                      "看看这个", "看一下这个", "what is this", "what's this?", "what are these", "這是什麼", "回这个",
+                      "翻訳して、これ", "번역해줘 이거", "Traduce esto", "Übersetze dies", "Résume ça", "Resuma isto"])
+    func aBareDemonstrativeAtTheEndPointsAfterARequestVerb(_ text: String) {
+        #expect(FrontPointer.points(at: text), "\(text)")
+    }
+
+    /// ... and a sentence that ends with one doesn't.
+    @Test(arguments: ["I love this", "我很喜欢这个", "I need this", "do you like this", "我需要这个", "你觉得这个", "我回这个",
+                      "Me gusta esto", "J'aime ça", "Ich brauche dies", "Eu quero isto", "what do you think about this",
+                      "send this to me"])
+    func aSentenceEndingWithADemonstrativeDoesNotPoint(_ text: String) {
+        #expect(!FrontPointer.points(at: text), "\(text)")
+    }
+
+    /// 以上 / "above" next to an amount with a unit is "more than"; a location word before a number, where a thing is
+    /// (the third review's #2); a number of front nouns still points.
+    @Test(arguments: [("怎么找出100MB以上的文件", false), ("100 MB以上的文件", false), ("list files above 2GB", false),
+                      ("files above 2 GB", false), ("上面100", false), ("十五分钟以上", false), ("总结上面3条消息", true),
+                      ("总结以上", true), ("总结一下以上", true), ("the message above", true)])
+    func amountsBesideALocationWord(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text) == points, "\(text)")
+    }
+
+    /// The bare 回 is a request verb only first (the third review's #3): "我回上面了" is "I went back upstairs".
+    @Test(arguments: [("我回上面了", false), ("回上面的", true), ("回复上面", true), ("回一下上面", true)])
+    func theBareHuiOnlyFirst(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text) == points, "\(text)")
+    }
+
+    /// "into <language>" for `@translate` and `@improve` in every interface language (the third review's #4): the window
+    /// is translated, the rest is the instruction.
+    @Test(arguments: [("これを英語に翻訳して", "英語に翻訳して"), ("これ英語にして", "英語にして"), ("これを英訳して", "英訳して"),
+                      ("이거 영어로", "영어로"), ("이거 영어로 번역해줘", "영어로 번역해줘"), ("dies ins Englische", "ins Englische"),
+                      ("dies auf Englisch", "auf Englisch"), ("esto al inglés", "al inglés"),
+                      ("isto para o inglês", "para o inglês"), ("ceci en anglais", "en anglais")])
+    func intoALanguageInEveryInterfaceLanguage(_ text: String, _ left: String) {
+        #expect(FrontPointer.points(at: text, converts: true), "\(text)")
+        #expect(FrontPointer.remainder(text) == left, "\(text) → \(FrontPointer.remainder(text))")
+        #expect(!FrontPointer.points(at: text, final: false, converts: true) || !text.contains(" "), "\(text)")
+    }
+
+    /// ... and what is no language there is a sentence.
+    @Test(arguments: ["dies ins Haus", "esto al revés", "ceci en retard", "이거 영어로 말해봐", "これを英語で書いて"])
+    func intoSomethingElseIsASentence(_ text: String) {
+        #expect(!FrontPointer.points(at: text, converts: true), "\(text)")
+    }
+
+    /// After the separator, only an instruction counts (the third review's #5): an into-verb or a language, a request
+    /// verb, how it should read; anything else is the sentence to translate.
+    @Test(arguments: [("这个，正式一点", true), ("上面的，翻成日语", true), ("这个，日语", true), ("这个，改得委婉些", true),
+                      ("this page, more formal", true), ("this, into Japanese", true), ("이거, 영어로", true),
+                      ("这个，我觉得不行", false), ("这个，你好", false), ("this, I think not", false), ("this, hello", false)])
+    func onlyAnInstructionFollowsTheSeparator(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text, converts: true) == points, "\(text)")
     }
 }

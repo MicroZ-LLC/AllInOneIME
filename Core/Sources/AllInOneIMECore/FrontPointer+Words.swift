@@ -47,12 +47,21 @@ extension FrontPointer {
         .sorted { ($0.units.count, $0.units.joined().count) > ($1.units.count, $1.units.joined().count) }
 
     /// What a request asks to be done with what is above, before the location word that points at it ("总结上面",
-    /// "translate above", "explica arriba"), 一下 between or not. German's "fasse … zusammen" is its "summarize".
+    /// "translate above", "explica arriba"), or with what a demonstrative that ends the request stands for ("总结这个",
+    /// "summarize this"), 一下 between or not. German's "fasse … zusammen" is its "summarize".
     static let requestVerbs: [Phrase] = phrases([
-        "总结", "概括", "翻译", "回复", "回", "解释", "看看", "分析", "總結", "翻譯", "回覆", "解釋",
+        "总结", "概括", "翻译", "回复", "解释", "看看", "分析", "總結", "翻譯", "回覆", "解釋",
         "summarize", "summarise", "translate", "explain", "reply to", "answer", "要約", "翻訳", "説明", "返信",
         "요약", "번역", "설명", "답장", "resume", "traduce", "explica", "résume", "traduis", "explique", "übersetze",
         "erkläre", "fasse", "fass", "resuma", "traduza",
+    ])
+    /// A request verb only as the request's first word: "回上面的" (reply to what is above), not "我回上面了" (I went back
+    /// upstairs) (0.7.7, revision 6).
+    static let firstVerbs: [Phrase] = phrases(["回"])
+    /// What else may stand right before a demonstrative that ends the request ("check this", "改这个"; revision 6): with the
+    /// request verbs, all that makes it point there, but in a frame.
+    static let workVerbs: [Phrase] = phrases([
+        "check", "review", "fix", "rewrite", "proofread", "read", "检查", "檢查", "看看", "改", "读", "讀",
     ])
     /// After a location word at the start of a request: what makes it stand for what is above ("上面的", "上面说的", "上面
     /// 写的", "上面这段", "上面内容"), as a front noun or a comma does.
@@ -121,8 +130,9 @@ extension FrontPointer {
 
     /// Words dropped wherever they are: they ask nicely, and point at nothing.
     static let fillers: [Phrase] = phrases(["please", "pls", "for me", "bitte", "por favor", "s'il te plaît", "s'il vous plaît"])
-    /// Dropped at the end, again and again: Chinese particles, and German separable particles ("fasse das zusammen").
-    static let trailing: [Phrase] = phrases(["的", "吧", "呢", "吗", "嗎", "啊", "呀", "了", "一下"] + separable)
+    /// Dropped at the end, again and again: Chinese particles, "to me" ("explain this to me"), and German separable
+    /// particles ("fasse das zusammen").
+    static let trailing: [Phrase] = phrases(["的", "吧", "呢", "吗", "嗎", "啊", "呀", "了", "一下", "to me"] + separable)
     /// The German separable particles: the verb's own end, which closes a frame around what is before it ("fasse das
     /// zusammen", "lies das durch").
     static let separable = ["zusammen", "durch"]
@@ -158,6 +168,45 @@ extension FrontPointer {
 
     /// After "this" in `@translate` and `@improve`: where it goes ("translate this into Japanese", "这个翻成日语").
     static let into: [Phrase] = phrases(["into", "to", "翻译成", "翻譯成", "翻成", "译成", "譯成", "成"])
+    /// "into <language>" in every interface language (0.7.7, revision 6): `into` and `languages` (English, Chinese); "ins
+    /// Englische", "auf Englisch"; "al inglés"; "para o inglês"; "en anglais". Japanese and Korean name the language
+    /// first: `japaneseInto`, `koreanLanguages`.
+    static let intoForms: [(into: [Phrase], languages: [Phrase])] = [
+        (into, languages),
+        (phrases(["ins"]), phrases(["englische", "deutsche", "französische", "spanische", "portugiesische", "italienische",
+                                    "japanische", "chinesische", "koreanische", "russische"])),
+        (phrases(["auf"]), phrases(["englisch", "deutsch", "französisch", "spanisch", "portugiesisch", "italienisch",
+                                    "japanisch", "chinesisch", "koreanisch", "russisch"])),
+        (phrases(["al"]), phrases(["inglés", "ingles", "español", "espanol", "francés", "frances", "alemán", "aleman",
+                                   "japonés", "japones", "chino", "coreano", "portugués", "portugues", "italiano", "ruso"])),
+        (phrases(["para o", "para"]), phrases(["inglês", "ingles", "português", "portugues", "espanhol", "francês", "frances",
+                                               "alemão", "alemao", "japonês", "japones", "chinês", "chines", "coreano",
+                                               "italiano", "russo"])),
+        (phrases(["en"]), phrases(["anglais", "français", "francais", "espagnol", "allemand", "japonais", "chinois", "coréen",
+                                   "coreen", "portugais", "italien", "russe"])),
+    ]
+    /// Japanese: after これ (を): a language, に, 翻訳 or 訳 or none, then an ending or none ("英語に翻訳して", "英語にして");
+    /// or 英訳 and its like ("英訳して").
+    static let japaneseIntoVerbs = ["翻訳", "訳", ""]
+    static let japaneseLanguageVerbs = ["英訳", "和訳", "中訳"]
+    /// Korean: a language with 로 or 으로 ("영어로"), then 번역… or a polite ending, or nothing ("이거 영어로 번역해줘").
+    static let koreanLanguages = ["영어", "한국어", "중국어", "일본어", "프랑스어", "독일어", "스페인어", "포르투갈어", "이탈리아어",
+                                  "러시아어", "한글", "영문"]
+    static let koreanIntoEndings: Set<String> = ["해", "해줘", "해요", "해주세요", "줘", "주세요", "바꿔", "바꿔줘",
+                                                 "바꿔주세요"]
+    /// What an instruction after the pointer and a separator starts with, for `@translate` and `@improve` (revision 6):
+    /// besides a language, an "into" or a request verb, a word for how it should read ("上面的，正式一点", "this page, more
+    /// formal"). Anything else is a sentence: "这个，我觉得不行" is translated as typed.
+    static let styleWords: [Phrase] = phrases([
+        "正式", "委婉", "简短", "简洁", "简单", "礼貌", "客气", "口语", "随意", "通俗", "专业", "地道", "自然", "流畅", "更", "用",
+        "改成", "换成", "語氣", "语气", "簡短", "簡潔", "簡單", "禮貌", "客氣", "口語", "隨意", "專業", "道地", "流暢", "換成",
+        "formal", "formally", "more", "less", "shorter", "longer", "short", "polite", "politely", "casual", "concise",
+        "simpler", "simple", "friendlier", "friendly", "professional", "briefly", "brief", "make", "keep",
+        "丁寧", "敬語", "短く", "簡潔", "カジュアル", "フォーマル", "やさしく", "わかりやすく",
+        "정중", "공손", "짧게", "간단", "존댓말", "반말", "격식", "자연스럽게",
+        "formeller", "förmlicher", "förmlich", "kürzer", "höflicher", "höflich", "einfacher", "lockerer", "freundlicher",
+        "más", "menos", "corto", "educado", "sencillo", "plus", "moins", "formel", "court", "poli", "mais", "curto", "simples",
+    ])
     /// The languages a text is put into, as a request names them: `Language`'s names and more.
     static let languages: [Phrase] = phrases(Language.allCases.flatMap { [$0.englishName.lowercased(), $0.displayName] } + [
         "english", "chinese", "simplified chinese", "traditional chinese", "japanese", "korean", "french", "german",
@@ -167,6 +216,9 @@ extension FrontPointer {
         "日文", "韩语", "韓語", "韩文", "韓文", "法语", "法語", "法文", "德语", "德語", "德文", "西班牙语", "西班牙語", "西语",
         "葡萄牙语", "葡萄牙語", "葡语", "意大利语", "義大利語", "俄语", "俄語", "阿拉伯语", "越南语", "泰语",
     ])
+
+    /// Every language a request may name, in any interface language's form: what an instruction may start with.
+    static let allLanguages: [Phrase] = intoForms.flatMap(\.languages) + phrases(japaneseLanguages + koreanLanguages)
 
     /// `words` as phrases, the longest first (by units, then characters), each once.
     static func phrases(_ words: [String]) -> [Phrase] {

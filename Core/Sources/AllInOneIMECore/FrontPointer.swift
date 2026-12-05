@@ -15,15 +15,18 @@ import Foundation
 ///   conversation ("the above", "上述", "上記", "ci-dessus", "what she said", "他说的") anywhere; a word that also says
 ///   where a thing is ("above", "上面", "以上", "上の", "위의", "oben", "arriba", "acima") only where it stands for what is
 ///   above (`Request.locates`: "上面说的对吗", "总结上面", "the message above", "上の内容"; not "书在桌子上面", "above 30
-///   degrees", "三个月以上"); a demonstrative ("this", "这个", "これ", "이거", "dies", "esto", "ça", "isto") only as the last
-///   word, before a front noun ("this page", "这条消息", "この内容"), or in a closed frame ("what does this mean", "这个怎么
-///   回", "把这个…", "これを要約して", "이거 요약해줘", "ça veut dire", "qué significa eso", "fasse das zusammen"). "That"
-///   and its like ("eso", "isso", "cela", "das", "それ", "그거") only before a front noun or in a closed frame: "I know that"
+///   degrees", "三个月以上", "100MB以上", "above 2GB"); a demonstrative ("this", "这个", "これ", "이거", "dies", "esto",
+///   "ça", "isto") before a front noun ("this page", "这条消息", "この内容"), in a closed frame ("what does this mean",
+///   "what is this", "这个怎么回", "把这个…", "これを要約して", "이거 요약해줘", "ça veut dire", "qué significa eso", "fasse
+///   das zusammen"), or as the last word where it is the whole request or a request verb is right before it ("this",
+///   "summarize this", "总结一下这个"; not "I love this", "我很喜欢这个": `Request.endsAsRequest`, revision 6). "That" and
+///   its like ("eso", "isso", "cela", "das", "それ", "그거") only before a front noun or in a closed frame: "I know that"
 ///   is a sentence. The adjectives ("この", "ce", "este", "이") only before a front noun.
 /// - For `@translate` and `@improve`, which work on a text, the request is the text unless it is only the pointer, as
-///   `Request.converted` has it (0.7.7, revision 5): 把, one pointer, 的, and then nothing, "into <language>" ("这个翻成日
-///   语"), or a comma and an instruction ("上面的，翻成日语"). A frame ("这个怎么卖", "what does this mean") is a sentence to
-///   translate there.
+///   `Request.converted` has it (0.7.7, revisions 5 and 6): 把, one pointer, 的, and then nothing, "into <language>" in
+///   any interface language ("这个翻成日语", "これを英語に翻訳して", "이거 영어로", "esto al inglés"), or a comma and an
+///   instruction ("上面的，翻成日语", "这个，正式一点"; not "这个，我觉得不行"). A frame ("这个怎么卖", "what does this mean")
+///   is a sentence to translate there.
 ///
 /// First the text is normalised: lowercased; "please" and its kin dropped; at the end, punctuation, Chinese particles
 /// (的, 吧, 一下…; not the 的 of "他说的" or "上面说的") and German separable particles ("fasse das zusammen"). Where a language writes spaces the words count

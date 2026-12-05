@@ -119,23 +119,28 @@ extension FrontPointer {
                     return start..<end + noun.units.count
                 }
                 guard word.pronoun, !beyondBare else { continue }
-                if !word.far && end == units.count || inFrame(word, start, end) { return start..<end }
+                if !word.far && end == units.count && endsAsRequest(start) || inFrame(word, start, end) { return start..<end }
             }
             return nil
         }
 
         /// For `@translate` and `@improve` (0.7.7, revision 5): the request is only the pointer, else it is the text to
         /// work on. In order: 把 or 将, or none; one pointer (a demonstrative alone, as "this" or "这个" point as the last
-        /// word, or before a front noun; a place); 的, 说的 or 发的, or none; then nothing, "into <language>" ("这个翻成日
-        /// 语", "this page into Japanese") and nothing after, or a separator and the instruction ("上面的，翻成日语", "this
-        /// page, more formal"). Never a frame ("这个怎么卖", "what does this mean") nor "这是什么". The pointer, and where
-        /// what goes with it ends (the instruction after it: `FrontPointer.remainder`); nil: it doesn't point.
+        /// word, or before a front noun; a place); 的, 说的 or 发的, or none; then nothing, "into <language>" in any
+        /// interface language ("这个翻成日语", "this page into Japanese", "これを英語に翻訳して", "이거 영어로", "dies ins
+        /// Englische", "esto al inglés"; revision 6) and nothing after, or a separator and an instruction ("上面的，翻成日
+        /// 语", "this page, more formal"; not "这个，我觉得不行": `instructs`). Never a frame ("这个怎么卖", "what does this
+        /// mean") nor "这是什么". The pointer, and where what goes with it ends (the instruction after it:
+        /// `FrontPointer.remainder`); nil: it doesn't point.
         func converted() -> (pointer: Range<Int>, end: Int)? {
             let start = units.first.map { chineseObjectMarks.contains($0.text) } == true ? 1 : 0
             guard let pointer = convertedPointer(at: start) else { return nil }
             var end = pointer.upperBound
             if let joiner = joiners.first(where: { match($0, at: end, in: units) }) { end += joiner.units.count }
-            guard end == units.count || goesInto(at: end) || separators.contains(units[end].text) else { return nil }
+            // Japanese marks what is translated with を: "これを英語に翻訳して".
+            if end < units.count, units[end].text == "を", goesInto(at: end + 1) { end += 1 }
+            guard end == units.count || goesInto(at: end) || separators.contains(units[end].text) && instructs(at: end + 1)
+            else { return nil }
             return (pointer, end)
         }
 
@@ -158,12 +163,10 @@ extension FrontPointer {
         /// noun or a comma ("上面说的对吗", "上面，翻成日语"); (3) before a front noun, 的, の or 의 between or not ("上面的消
         /// 息", "上の内容", "위의 내용", "above message"); (4) after one ("the message above", "texto acima", "mensaje de
         /// arriba", "Nachricht oben"); (5) after 把 or 将, or a request verb ("总结上面", "总结一下上面", "translate above").
-        /// Never 以上 after a number, a measure word or a time unit ("100以上", "三个月以上"). Elsewhere it says where a thing
-        /// is ("书在桌子上面", "机の上の本", "the temperature is above 30").
+        /// Never next to an amount (`nextToAmount`). Elsewhere it says where a thing is ("书在桌子上面", "机の上の本", "the
+        /// temperature is above 30").
         func locates(_ start: Int, _ end: Int) -> Bool {
-            if units[start].text == "以", start > 0, units[start - 1].text.last?.isNumber == true || amounts.contains(units[start - 1].text) {
-                return false
-            }
+            if nextToAmount(start, end) { return false }
             let noun = { (index: Int) in frontNouns.contains { match($0, at: index, in: self.units, open: true) } }
             if start == 0, end == units.count || noun(end) || locationFollowers.contains(where: { match($0, at: end, in: units) }) {
                 return true
@@ -171,9 +174,54 @@ extension FrontPointer {
             if noun(end) || nounLinks.contains(where: { match($0, at: end, in: units) && noun(end + $0.units.count) }) { return true }
             let nounBefore = { (index: Int) in frontNouns.contains { match($0, at: index - $0.units.count, in: self.units) } }
             if nounBefore(start) || start > 1 && units[start - 1].text == "de" && nounBefore(start - 1) { return true }
-            let verbEnd = start >= 2 && units[start - 2].text == "一" && units[start - 1].text == "下" ? start - 2 : start
+            let verbEnd = verbEnd(before: start, me: false)
             if verbEnd > 0, chineseObjectMarks.contains(units[verbEnd - 1].text) { return true }
-            return requestVerbs.contains { match($0, at: verbEnd - $0.units.count, in: units) }
+            return verb(requestVerbs, endsAt: verbEnd)
+        }
+
+        /// Whether the location word at `start..<end` is next to an amount, so "more than" or where a thing is (revision
+        /// 6): 以上 after a number, a measure word or a time unit, or a unit after a number ("100以上", "三个月以上", "100MB以
+        /// 上", "100 MB以上"); any of them before a number ("above 2GB", "上面100"), but for a number of front nouns ("上面3
+        /// 条消息").
+        private func nextToAmount(_ start: Int, _ end: Int) -> Bool {
+            if units[start].text == "以", start > 0 {
+                let before = units[start - 1]
+                if before.text.contains(where: \.isNumber) || amounts.contains(before.text) { return true }
+                if before.kind == .word, start > 1, units[start - 2].text.contains(where: \.isNumber) { return true }
+            }
+            guard end < units.count, let first = units[end].text.first, first.isNumber, !isUnspaced(first) else { return false }
+            return !(end + 1...end + 2).contains { index in frontNouns.contains { match($0, at: index, in: units, open: true) } }
+        }
+
+        /// Whether a demonstrative that ends the request, at `start`, points there (0.7.7, revision 6): it is the whole
+        /// request ("this", "这个", "これ", "이거"), or a request verb stands right before it, 一下 or "me" between or not
+        /// ("summarize this", "总结一下这个", "看一下这个", "check this", "explain me this"; "explain this to me", its "to me"
+        /// dropped at the end), as a Japanese one with its ending does ("翻訳して、これ"). Else it is a sentence ("I love
+        /// this", "我很喜欢这个", "I need this"); a closed frame points anyway (`inFrame`).
+        private func endsAsRequest(_ start: Int) -> Bool {
+            guard start > 0 else { return true }
+            let end = verbEnd(before: start, me: true)
+            if end == start - 2, end > 0, units[end - 1].text == "看" { return true }
+            return verb(requestVerbs + workVerbs, endsAt: end) || japaneseVerb(before: start)
+        }
+
+        /// Where a verb before `index` ends: before 一下 (or, `me`, "me") right before `index`, if one is there.
+        private func verbEnd(before index: Int, me: Bool) -> Int {
+            if index >= 2, units[index - 2].text == "一", units[index - 1].text == "下" { return index - 2 }
+            return me && index > 0 && units[index - 1].text == "me" ? index - 1 : index
+        }
+
+        /// Whether one of `verbs` ends at `end`, or a verb that is one only first (`firstVerbs`: "回上面") is all before it.
+        private func verb(_ verbs: [Phrase], endsAt end: Int) -> Bool {
+            verbs.contains { match($0, at: end - $0.units.count, in: units) }
+                || firstVerbs.contains { end == $0.units.count && match($0, at: 0, in: units) }
+        }
+
+        /// Japanese: a request verb with its ending, then a comma or none, right before `start` ("翻訳して、これ").
+        private func japaneseVerb(before start: Int) -> Bool {
+            var before = units[..<start].map(\.text).joined()
+            if let last = before.last, "、,，".contains(last) { before.removeLast() }
+            return japaneseVerbs.contains { verb in japaneseEndings.contains { before.hasSuffix(verb + $0) } }
         }
 
         private func free(_ start: Int, _ phrase: Phrase) -> Bool {
@@ -187,8 +235,7 @@ extension FrontPointer {
             let meaning = meaningAsked.contains { match($0, at: start - $0.units.count, in: units) }
             switch word.tongue {
             case .english:
-                return start >= 2 && units[start - 2].text == "what" && ["does", "do"].contains(units[start - 1].text)
-                    && end < units.count && !units[end].open && ["mean", "say"].contains(units[end].text)
+                return englishFrame(start, end)
             case .french:
                 return meaning || match(FrontPointer.veutDire, at: end, in: units)
             case .chinese:
@@ -206,6 +253,16 @@ extension FrontPointer {
             }
         }
 
+        /// "what does this mean", "what does that say"; at the end, "what is this", "what's this", "what are these"
+        /// (revision 6).
+        private func englishFrame(_ start: Int, _ end: Int) -> Bool {
+            let before = { (offset: Int) in start >= offset ? self.units[start - offset].text : "" }
+            if before(2) == "what", ["does", "do"].contains(before(1)) {
+                return end < units.count && !units[end].open && ["mean", "say"].contains(units[end].text)
+            }
+            return end == units.count && (before(2) == "what" && ["is", "are"].contains(before(1)) || before(1) == "what's")
+        }
+
         /// After これ or それ: a particle or none, then only a request ("を要約して", "は何", "にどう返信する", "を英語に翻訳して").
         private func japaneseRequest(after end: Int) -> Bool {
             var rest = units[end...].map(\.text).joined()
@@ -217,13 +274,49 @@ extension FrontPointer {
             return japaneseEndings.contains(rest)
         }
 
-        /// "into <language>" (or 翻成 <language>) and nothing after it.
+        /// "into <language>" (翻成 <language>, "ins Englische", 英語に翻訳して, 영어로…: `intoForms`) and nothing after it.
         private func goesInto(at index: Int) -> Bool {
-            into.contains { verb in
-                let next = index + verb.units.count
-                return match(verb, at: index, in: units)
-                    && languages.contains { match($0, at: next, in: units) && next + $0.units.count == units.count }
+            let named = intoForms.contains { form in
+                form.into.contains { verb in
+                    let next = index + verb.units.count
+                    return match(verb, at: index, in: units)
+                        && form.languages.contains { match($0, at: next, in: units) && next + $0.units.count == units.count }
+                }
             }
+            return named || japaneseInto(at: index) || koreanInto(at: index)
+        }
+
+        /// Japanese, from `index` to the end: a language, に, 翻訳 or 訳 or none, then an ending or none ("英語に翻訳して",
+        /// "英語にして"); or 英訳 and its like, an ending or none.
+        private func japaneseInto(at index: Int) -> Bool {
+            let rest = units[index...].map(\.text).joined()
+            let starts = japaneseLanguageVerbs + japaneseLanguages.flatMap { language in japaneseIntoVerbs.map { language + "に" + $0 } }
+            return starts.contains { start in
+                rest.hasPrefix(start) && (rest.count == start.count || japaneseEndings.contains(String(rest.dropFirst(start.count))))
+            }
+        }
+
+        /// Korean, from `index` to the end: a language with 로 or 으로 ("영어로"), then 번역… or a polite ending, or nothing.
+        private func koreanInto(at index: Int) -> Bool {
+            guard index < units.count, units[index].kind == .word, !units[index].open else { return false }
+            let word = units[index].text
+            guard koreanLanguages.contains(where: { word == $0 + "로" || word == $0 + "으로" }) else { return false }
+            return units[(index + 1)...].allSatisfy {
+                $0.kind == .word && !$0.open && ($0.text.hasPrefix("번역") || koreanIntoEndings.contains($0.text))
+            }
+        }
+
+        /// What follows the separator after the pointer is an instruction for the window's text (revision 6): it starts
+        /// with "into <language>", a language, a request verb, or how it should read (`styleWords`: "正式一点", "more
+        /// formal"). Else it is a sentence, the text to work on ("这个，我觉得不行").
+        private func instructs(at index: Int) -> Bool {
+            guard index < units.count else { return false }
+            let into = intoForms.contains { form in
+                form.into.contains { verb in
+                    match(verb, at: index, in: units) && form.languages.contains { match($0, at: index + verb.units.count, in: units) }
+                }
+            }
+            return into || (allLanguages + requestVerbs + workVerbs + styleWords).contains { match($0, at: index, in: units) }
         }
 
         /// `range` with what joins it to the rest: 把 before it, 的 or 说的 after it ("把这个", "上面的", "上面说的").
