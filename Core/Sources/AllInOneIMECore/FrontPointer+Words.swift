@@ -51,9 +51,9 @@ extension FrontPointer {
     /// "summarize this"), 一下 between or not. German's "fasse … zusammen" is its "summarize".
     static let requestVerbs: [Phrase] = phrases([
         "总结", "概括", "翻译", "回复", "解释", "看看", "分析", "總結", "翻譯", "回覆", "解釋",
-        "summarize", "summarise", "translate", "explain", "reply to", "answer", "要約", "翻訳", "説明", "返信",
-        "요약", "번역", "설명", "답장", "resume", "traduce", "explica", "résume", "traduis", "explique", "übersetze",
-        "erkläre", "fasse", "fass", "resuma", "traduza",
+        "summarize", "summarise", "translate", "explain", "reply to", "answer", "answer to", "respond to",
+        "要約", "翻訳", "説明", "返信", "요약", "번역", "설명", "답장", "resume", "traduce", "explica", "résume", "traduis",
+        "explique", "übersetze", "erkläre", "fasse", "fass", "resuma", "traduza",
     ])
     /// A request verb only as the request's first word: "回上面的" (reply to what is above), not "我回上面了" (I went back
     /// upstairs) (0.7.7, revision 6).

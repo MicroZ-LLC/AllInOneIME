@@ -192,7 +192,7 @@ struct FrontPointerTests {
     /// A bare demonstrative as the last word (the third review's tightest rule): the whole request, a request verb right
     /// before it (一下, "me" between; "to me" after), or a closed frame ("what is this").
     @Test(arguments: ["this", "这个", "これ", "이거", "summarize this", "总结一下这个", "translate this", "explain this to me",
-                      "explain me this", "check this", "review these", "proofread this", "检查一下这个", "改这个", "读这个",
+                      "explain me this", "what should I answer to this", "respond to this", "check this", "review these", "proofread this", "检查一下这个", "改这个", "读这个",
                       "看看这个", "看一下这个", "what is this", "what's this?", "what are these", "這是什麼", "回这个",
                       "翻訳して、これ", "번역해줘 이거", "Traduce esto", "Übersetze dies", "Résume ça", "Resuma isto"])
     func aBareDemonstrativeAtTheEndPointsAfterARequestVerb(_ text: String) {
