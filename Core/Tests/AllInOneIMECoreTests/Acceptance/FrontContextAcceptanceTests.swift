@@ -4,11 +4,12 @@ import Testing
 import AllInOneIMETestSupport
 
 // Acceptance tests for "front context for @" (0.7.7, owner 2026-12-03), written from the spec's acceptance points 1-12
-// and its Revisions 2-5 (2026-12-04) by a separate agent, without reading the implementation's own tests (AGENTS.md rule
+// and its Revisions 2-6 (2026-12-04) by a separate agent, without reading the implementation's own tests (AGENTS.md rule
 // 11). Front context = the text of what is in front of the user (the window the field is in), read on request. Point 9
-// and Revisions 4 and 5's rule (the pointing rule alone) are in FrontPointerAcceptanceTests.swift; points 13-18 (the
-// window following the text as it is typed) in FrontContextFollowsTextAcceptanceTests.swift, and points 19-23 and
-// Revision 5's held action key in FrontContextRevision5AcceptanceTests.swift, with this suite's stand-ins.
+// and Revisions 4-6's rule (the pointing rule alone) are in FrontPointerAcceptanceTests.swift; points 13-18 (the
+// window following the text as it is typed) in FrontContextFollowsTextAcceptanceTests.swift, points 19-23 and
+// Revision 5's held action key in FrontContextRevision5AcceptanceTests.swift, and points 24-27 in
+// FrontContextRevision6AcceptanceTests.swift, with this suite's stand-ins.
 //
 // Through a field's session (`FakeHost`), typed as the user types it: Chinese as pinyin (the stand-in engine knows the
 // phrases), English with the input on English. The shell is a stand-in (`Shell`): `SessionServices.frontContext` is
@@ -67,6 +68,9 @@ struct FrontContextAcceptanceTests {
         "zongjieshangmian": ["总结上面"],
         "tashuode": ["他说的"],
         "zongjietashuode": ["总结他说的"],
+        "zongjieyixiazhege": ["总结一下这个"],
+        "zhegewojuedebuxing": ["这个，我觉得不行"],
+        "zhegezhengshiyidian": ["这个，正式一点"],
     ]
 
     /// What the shell reads, by the kind of app the spec names, and the chip the panel names it with.
@@ -644,22 +648,61 @@ struct FrontContextAcceptanceTests {
         #expect(field.shell.asks == 0, "asked \(field.shell.asks) times")
     }
 
-    // MARK: - 6. The action key during the read waits, then sends with the context
+    // MARK: - 6. The action key during the read sends nothing; the named chip shows, the next key sends
 
-    @Test func point06_actionKeyWaitsForTheReadThenSendsWithIt() {
-        let field = Field(Shell(Suite.conversation, held: true))
+    /// The keys of a request whose pointer counts at once (Chinese): a command picked and "这个", or One @'s "@总结这个".
+    static func pointAtOnce(_ command: String) -> (Field) -> Void {
+        { field in
+            if command.isEmpty { field.type("@") } else { field.pick(command) }
+            field.write(pinyin: command.isEmpty ? "zongjiezhege" : (command == "question" ? "zhegeshishenmeyisi" : "zhege"))
+        }
+    }
+
+    /// Revised (Revision 6, replacing "the request waits, then is sent"): the action key pressed while "Reading…" shows
+    /// never sends. When the read ends the chip that names what was read shows with the notice ("⏎ again to send with
+    /// it"), and nothing is sent; the next key sends the request with the window, once. Commands that work on the text,
+    /// and One @ (point 24 has One @'s rows; point 27 @question).
+    @Test(arguments: ["translate", "improve", ""])
+    func point06_actionKeyWhileReadingSendsNothingThenTheNamedChipAndTheNextKeySends(command: String) {
+        let field = Field(Shell(Suite.window, held: true))
         defer { field.shell.letGo(2) }
-        field.pick("question")
-        field.write(pinyin: "zhegeshishenmeyisi")
-        #expect(field.settle { field.shell.reads == 1 }, "not read")
+        Suite.pointAtOnce(command)(field)
+        let draft = field.host.composer.draft
+        #expect(field.settle { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
         field.press(FakeHost.enter)
         field.wait(0.5)
-        #expect(field.model.requests.isEmpty, "sent before the read ended: \(field.model.requests.map(\.prompt))")
+        #expect(field.model.requests.isEmpty, "sent while \"Reading…\" showed: \(field.model.requests.map(\.prompt))")
         field.shell.letGo()
-        #expect(field.settle { !field.model.requests.isEmpty }, "never sent once read")
+        #expect(field.settle(3) { field.header.contains("Notes: window text, 4 lines") }, "the named chip: \(field.header)")
+        field.wait(0.5)
+        #expect(field.model.requests.isEmpty, "sent when the read ended, before another key: \(field.model.requests.map(\.prompt))")
+        #expect(field.host.composer.draft == draft, "the draft: \(field.host.composer.draft)")
+        let again = field.noticesSaid.filter { $0.localizedCaseInsensitiveContains("again") }
+        #expect(again.count == 1, "the notice: \(field.noticesSaid)")
+        field.press(FakeHost.enter)
+        #expect(field.settle { !field.model.requests.isEmpty }, "the next action key sent nothing")
         let prompt = field.model.requests.first?.prompt ?? ""
-        #expect(prompt.contains(Suite.marker), "sent without the window's text: \(prompt)")
-        #expect(prompt.contains("这个是什么意思"), "\(prompt)")
+        #expect(prompt.contains("Bread \(Suite.marker)"), "sent without the window's text: \(prompt)")
+        #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
+        #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
+    }
+
+    /// Revision 6: nothing readable, the request goes at once without the window, as now: the key pressed while
+    /// "Reading…" showed sends when the read ends, no further key, the request the same keys give without the feature.
+    @Test(arguments: ["question", ""])
+    func point06_nothingReadableTheKeyWhileReadingSendsWithoutTheWindow(command: String) {
+        let without = Suite.promptWithoutFeature(Suite.pointAtOnce(command))
+        let field = Field(Shell(nil, held: true))
+        defer { field.shell.letGo(2) }
+        Suite.pointAtOnce(command)(field)
+        #expect(field.settle { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
+        field.press(FakeHost.enter)
+        field.wait(0.5)
+        #expect(field.model.requests.isEmpty, "sent while \"Reading…\" showed: \(field.model.requests.map(\.prompt))")
+        field.shell.letGo()
+        #expect(field.settle(3) { !field.model.requests.isEmpty }, "nothing readable: the key held sent nothing once read")
+        let sent = field.model.requests.first?.prompt
+        #expect(sent == without, "now: \(sent ?? "nil"); without the feature: \(without ?? "nil")")
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
     }
 

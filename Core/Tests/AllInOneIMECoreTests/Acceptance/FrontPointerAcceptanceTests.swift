@@ -2,7 +2,7 @@ import Testing
 @testable import AllInOneIMECore
 
 // Acceptance tests for "front context for @" (0.7.7): the pointing rule alone (`FrontPointer.points(at:)`, the pure Core
-// function the spec names), point 9 as Revisions 2 and 5 revised it and Revision 4's limits, written from the spec by a
+// function the spec names), point 9 as Revisions 2, 5 and 6 revised it and Revision 4's limits, written from the spec by a
 // separate agent (AGENTS.md rule 11). The reviews' lists and their sections D(a) and D(b) aren't in the spec; its examples
 // are (marked "spec"), and the rest are this agent's, a case per language on each side of each part of the rule:
 //  R1 content: a colon, a line break, a quote mark, a URL or an email address: false.
@@ -19,6 +19,9 @@ import Testing
 // as a place in a sentence ("书在桌子上面", "above 30 degrees") nor 以上 after a number, measure word or time unit; a
 // document-only place (上述, 上文, the above, ci-dessus, 他说的 and its kin) anywhere. A Korean front noun of one syllable
 // only whole or before a particle.
+// Revision 6: a bare demonstrative as the last word points only as the whole request, right after a request verb (一下,
+// "me", "for me" between) or in a closed frame (point 25); for `converts`, after the separator only an instruction
+// counts (point 26). Points 25 and 26 through a field are in FrontContextRevision6AcceptanceTests.swift.
 // Read narrowly: "at the action key" is `final: true` (the default); while typing, `final: false`. Word counts are words
 // apart by spaces; Chinese counts are characters, the cases written without punctuation so that the count is plain.
 
@@ -114,12 +117,15 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    /// R2 for a bare demonstrative: 6 words / 15 Chinese characters point, one more doesn't.
+    /// R2 for a bare demonstrative: 6 words / 15 Chinese characters point, one more doesn't. Revised (Revision 6): a bare
+    /// demonstrative as the last word points only as the whole request, right after a request verb or in a closed frame,
+    /// so the limits are checked with requests that point ("summarize this", "总结一下这个"); "what do you think about
+    /// this" no longer points, whatever its length. The words are ones normalising can't drop (as it may "please").
     @Test func point09_bareDemonstrativeLengthLimit() throws {
-        let six = "what do you think about this"
-        let seven = "what do you really think about this"
-        let fifteen = "你觉得我们明天应该怎么回复这个"
-        let sixteen = "那你觉得我们明天应该怎么回复这个"
+        let six = "quickly and very carefully summarize this"
+        let seven = "quickly but also very carefully summarize this"
+        let fifteen = "你现在立刻帮我好好总结一下这个"
+        let sixteen = "请你现在立刻帮我好好总结一下这个"
         // The cases' own premise.
         try #require(six.split(separator: " ").count == 6 && seven.split(separator: " ").count == 7)
         try #require(fifteen.count == 15 && sixteen.count == 16)
@@ -128,8 +134,9 @@ struct FrontPointerAcceptanceTests {
         #expect(FrontPointer.points(at: fifteen), "15 characters")
         #expect(!FrontPointer.points(at: sixteen), "16 characters")
         Self.expectNotPoints([
-            ("en", ["can you tell me what you think about this"]),
-            ("zh-Hans", ["我想知道你觉得我明天早上应该怎么回复这个"]),
+            ("spec", ["what do you think about this"]),
+            ("en", ["quickly but also very carefully and thoroughly summarize this"]),
+            ("zh-Hans", ["我想请你现在立刻帮我好好总结一下这个"]),
         ])
     }
 
@@ -304,5 +311,43 @@ struct FrontPointerAcceptanceTests {
     @Test func revision5_koreanOneSyllableFrontNounsMatchWholeOrBeforeAParticle() {
         Self.expectPoints([("ko", ["이 글 요약해줘", "이 글을 요약해줘"])])
         Self.expectNotPoints([("ko", ["이 글씨체 정말 예쁘다", "이 글로벌 기업에 지원했어"])])
+    }
+
+    // MARK: - 25. A bare demonstrative as the last word: alone, after a request verb, or in a closed frame
+
+    /// Revision 6, the rule alone: "this" / "这个" as the last word points when it is the whole request, when a request
+    /// verb stands right before it (一下, "me" between; the verbs Revision 6 adds: check, review, fix, rewrite, proofread,
+    /// read, 检查, 看看, 改, 读), or in a closed frame ("what is this", "what's this", 这是什么); after any other word it is
+    /// a sentence about something ("I love this").
+    @Test func point25_aBareDemonstrativePointsAloneAfterARequestVerbOrInAFrame() {
+        Self.expectPoints([
+            ("spec", ["总结一下这个", "explain this to me", "what is this", "what's this", "这是什么", "this", "这个"]),
+            ("en", ["check this", "review this", "fix this", "rewrite this", "proofread this", "read this", "read me this"]),
+            ("zh-Hans", ["检查这个", "看看这个", "改一下这个", "读一下这个", "翻译一下这个"]),
+        ])
+        Self.expectNotPoints([
+            ("spec", ["I love this", "我很喜欢这个", "I need this", "what do you think about this"]),
+            ("en", ["I want this", "we all agree on this"]),
+            ("zh-Hans", ["我想要这个", "我们都同意这个"]),
+            ("es", ["Me encanta esto"]),
+            ("pt-BR", ["Eu adoro isto"]),
+        ])
+    }
+
+    // MARK: - 26. @translate and @improve: after the separator only an instruction counts
+
+    /// Revision 6 (review 3, finding 5), the rule alone for `converts`: after "这个，" an instruction (a style word, an
+    /// into-verb or a language) makes the window the text worked on; an opinion is a sentence to translate.
+    @Test func point26_afterTheSeparatorOnlyAnInstructionCounts() {
+        Self.expectPoints([
+            ("spec", ["这个，正式一点"]),
+            ("zh-Hans", ["这个，翻成日语"]),
+            ("en", ["this, more formal"]),
+        ], converts: true)
+        Self.expectNotPoints([
+            ("spec", ["这个，我觉得不行"]),
+            ("zh-Hans", ["这个，他明天来"]),
+            ("en", ["this, I disagree"]),
+        ], converts: true)
     }
 }

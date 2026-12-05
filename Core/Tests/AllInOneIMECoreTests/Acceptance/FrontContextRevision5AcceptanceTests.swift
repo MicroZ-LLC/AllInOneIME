@@ -15,8 +15,8 @@ import AllInOneIMETestSupport
 //  L. "A saved question": one round kept in the recent questions (`SessionServices.loadQuestionHistory`), picked by its
 //     number in @question's list (its answer shown); ⌘R asks it again.
 //  M. "Sends only after the named chip was shown": when a request first reaches the model, a panel has already shown the
-//     chip that names what was read ("Slack: conversation, 3 messages"), not only "Reading…". Whether the held key then
-//     sends by itself or the next key does, the spec leaves open; both are taken.
+//     chip that names what was read ("Slack: conversation, 3 messages"), not only "Reading…". Revision 6 settles what
+//     Revision 5 left open: the held key never sends by itself; the next key does.
 
 @Suite(.serialized)
 struct FrontContextRevision5AcceptanceTests {
@@ -237,7 +237,8 @@ struct FrontContextRevision5AcceptanceTests {
     // MARK: - Revision 5: the held action key sends only after the named chip was shown
 
     /// Point 6's way: the window is being read when the action key comes, the key is held. Nothing reaches the model
-    /// before the chip that names what was read has shown (reading M); then the request goes with the window, once.
+    /// before the chip that names what was read has shown (reading M), nor by the held key at all (Revision 6); the next
+    /// key sends the request with the window, once.
     @Test(arguments: [Request("question", "这个是什么意思", pinyin: "zhegeshishenmeyisi"), Request("translate", "这个", pinyin: "zhege")])
     func revision5_heldActionKeySendsOnlyAfterTheNamedChipWasShown(request: Request) {
         let field = Field(Shell(Suite.conversation, held: true))
@@ -249,19 +250,11 @@ struct FrontContextRevision5AcceptanceTests {
         field.wait(0.5)
         #expect(field.model.requests.isEmpty, "sent while \"Reading…\" showed: \(field.model.requests.map(\.prompt))")
         field.shell.letGo()
-        var chipShownWhenSent: Bool?
-        let sentByItself = field.settle(3) {
-            guard !field.model.requests.isEmpty else { return false }
-            chipShownWhenSent = field.headersShown.contains(Self.conversationChip)
-            return true
-        }
-        if !sentByItself {
-            #expect(field.header.contains(Self.conversationChip), "after the read: neither sent nor the chip: \(field.header)")
-            field.press(FakeHost.enter)
-            #expect(field.settle { !field.model.requests.isEmpty }, "the next action key sent nothing")
-        }
-        #expect(chipShownWhenSent != false,
-                "sent with the window before its chip was shown; headers shown: \(field.headersShown)")
+        #expect(field.settle(3) { field.header.contains(Self.conversationChip) }, "after the read, no chip: \(field.header)")
+        field.wait(0.5)
+        #expect(field.model.requests.isEmpty, "the held key sent by itself once read: \(field.model.requests.map(\.prompt))")
+        field.press(FakeHost.enter)
+        #expect(field.settle { !field.model.requests.isEmpty }, "the next action key sent nothing")
         let prompt = field.model.requests.first?.prompt ?? ""
         #expect(prompt.contains(Suite.marker), "sent without the window: \(prompt)")
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
