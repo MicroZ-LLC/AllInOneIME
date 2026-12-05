@@ -322,7 +322,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private mutating func collectRows(_ items: [Tree.Element], depth: Int, inPage: Bool, thread: Bool = false) {
         let known = messageIDs(items, inPage: inPage)
         var read = false
-        for index in items.indices.reversed() where !full {
+        // Nothing more is asked of the items once the walk is done (a read got no answer, another thread began).
+        for index in items.indices.reversed() where !done {
             var message = true
             if let known { message = ConversationRows.isMessageID(index >= known.scanned ? known.ids[index] : domID(items[index])) }
             // Before a thread's composer, an item that is no message is looked into all the same, for the field it may hold.
@@ -331,7 +332,6 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             let before = pieces.count
             collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet, thread: thread))
             if fieldMet || !message || thread && cutShort { drop(from: before) }
-            if fieldMet { break }
             read = read || pieces.count > before
         }
         listRead = read

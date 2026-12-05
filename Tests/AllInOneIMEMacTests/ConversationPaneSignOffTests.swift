@@ -94,4 +94,15 @@ struct ConversationPaneSignOffTests {
         #expect(elements(source) == Self.texts(ofRows: [10, 11]), "\(elements(source))")
         #expect(!cutShort)
     }
+
+    // MARK: Finding 6: nothing more asked once stopped
+
+    /// Once a read got no answer, the items older than the one it stopped in are never asked for their DOM id: the last
+    /// item's (the scan), and the next two's.
+    @Test func aStoppedReadAsksNoMoreItems() throws {
+        var tree = FixtureTree(Self.channel())
+        tree.leaveUnanswered(kAXRoleAttribute, of: Self.row(9) + 2)
+        _ = try walk(tree)
+        #expect(tree.reads.domIDs == 3, "\(tree.reads.domIDs) DOM ids asked")
+    }
 }
