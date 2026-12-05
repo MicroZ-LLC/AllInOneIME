@@ -25,6 +25,12 @@ import Foundation
 /// characters (a switch its patch adds, as rime-ice's) and the candidates removed go with it, as with Zhuyin; fuzzy
 /// pinyin, the personal dictionaries and the shape codes don't, and it learns into its own user dictionary
 /// (`ownPatch`).
+///
+/// Or Quick (速成, Simplified Cangjie: `quick`), Hong Kong's way, each character the first and last letters of its
+/// Cangjie code (你 of, 的 hi; 日 a): rime-quick's schema and dictionary (in Traditional characters, made from
+/// rime-cangjie's table), which the app carries (`quickData`), its reverse lookup after "`" in pinyin on rime-ice's
+/// dictionary. Its keys are letters and its line the letters typed, a letter a caret step, as Wubi's (`typesCodes`); of
+/// what goes with pinyin, the same as Wubi's go with it, its characters on its own switch (`ChineseCharacters.patch`).
 public enum PinyinScheme: String, CaseIterable, Sendable {
     case full
     /// 小鹤双拼.
@@ -45,6 +51,8 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
     case zhuyin = "bopomofo"
     /// 五笔 86: rime-wubi's schema.
     case wubi = "wubi86"
+    /// 速成: rime-quick's schema.
+    case quick = "quick5"
 
     /// The scheme `Config.pinyinScheme` names: full pinyin for none, "full", and one this version doesn't know (a later
     /// one's).
@@ -61,8 +69,13 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
     public var isShuangpin: Bool { isPinyin && self != .full }
 
     /// Whether its letters are pinyin (full pinyin's or a Shuangpin scheme's): what fuzzy pinyin, the personal
-    /// dictionaries, the shape codes and the English words among the candidates read. Not Zhuyin's keys, nor Wubi's.
-    public var isPinyin: Bool { self != .zhuyin && self != .wubi }
+    /// dictionaries, the shape codes and the English words among the candidates read. Not Zhuyin's keys, nor Wubi's or
+    /// Quick's.
+    public var isPinyin: Bool { self != .zhuyin && !typesCodes }
+
+    /// Whether it types a character's code in letters, not syllables (Wubi's, Quick's): its caret moves a letter at a time
+    /// and its line is the engine's own, the letters typed (`Composer.pinyinWhole`).
+    public var typesCodes: Bool { self == .wubi || self == .quick }
 
     /// Every way of typing but full pinyin: a schema deployed beside rime-ice's when picked, with a patch of its own.
     public static var others: [PinyinScheme] { allCases.filter { $0 != .full } }
@@ -79,6 +92,13 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
     /// rime-wubi's schema and its dictionary.
     public static let wubiData = ["wubi86.schema.yaml", "wubi86.dict.yaml"]
 
+    /// The files of Quick's schema, which the app carries (`Contents/SharedSupport/rime-quick`, the Makefile's
+    /// QUICK_FILES, each repository's LICENSE and AUTHORS in a folder of its name) and links into the Chinese pack
+    /// (`LanguagePackStore.linkData`): rime-quick's schema, its dictionary and the one it adds, and rime-cangjie's table
+    /// that dictionary imports. Its words are weighed by rime-essay's word list, Zhuyin's (`zhuyinData`), linked always.
+    public static let quickData = ["quick5.schema.yaml", "quick5.dict.yaml", "quick5.supplement.dict.yaml",
+                                   "cangjie5.base.dict.yaml"]
+
     /// The keys a Zhuyin syllable starts with (rime-bopomofo's `speller/initials`): ㄅ to ㄦ, the digits and
     /// punctuation among them too; not a tone's (Space, 6, 3, 4, 7).
     static let zhuyinInitials = Set("1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/-")
@@ -90,8 +110,9 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
     public static let fullSchema = "rime_ice"
 
     /// Its name as Settings lists it (Settings → Input → Chinese → Typing): 全拼, 双拼 – 小鹤, Shuangpin – Xiaohe. Zhuyin's
-    /// Chinese is in Traditional characters, as Taiwan names it; Wubi's as its makers name it (五笔 86). `language` is an
-    /// interface language's code, or "zh", the settings' name of Simplified Chinese (`InterfaceLanguage.setting`).
+    /// Chinese is in Traditional characters, as Taiwan names it; Wubi's as its makers name it (五笔 86); Quick's 速成, the
+    /// same in either script. `language` is an interface language's code, or "zh", the settings' name of Simplified
+    /// Chinese (`InterfaceLanguage.setting`).
     public func name(in language: String) -> String {
         let t = InterfaceWords(language: language == "zh" ? "zh-Hans" : language)
         switch self {
@@ -105,6 +126,7 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
         case .ziguang: return t.tr("双拼 – 紫光", "Shuangpin – Ziguang")
         case .zhuyin: return t.tr("注音 – 標準/大千", "Zhuyin (Bopomofo) – Standard")
         case .wubi: return t.tr("五笔 86", "Wubi 86")
+        case .quick: return t.tr("速成", "Quick (Sucheng)")
         }
     }
 
@@ -118,7 +140,7 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
     // MARK: The schemas deployed
 
     /// The schemas librime deploys for it, full pinyin's first (a new session starts in it): with Shuangpin, Zhuyin or
-    /// Wubi, the scheme's too; only those, so that only what is used is compiled.
+    /// Wubi or Quick, the scheme's too; only those, so that only what is used is compiled.
     public var schemaList: [String] { self == .full ? [Self.fullSchema] : [Self.fullSchema, rawValue] }
 
     /// The first line of `default.custom.yaml` (the schema list, in the Rime user folder) when this app wrote it: one
@@ -198,10 +220,10 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
 
     /// rime-ice's spelling rules for the scheme (`speller/algebra` in its schema, in order; `ShuangpinSchemaTests` checks
     /// them against the schemas): full pinyin's syllables made into the scheme's two keys. None for full pinyin
-    /// (`Pinyin.algebra` is rime-ice's), nor for Zhuyin or Wubi, whose keys are never read as pinyin.
+    /// (`Pinyin.algebra` is rime-ice's), nor for Zhuyin, Wubi or Quick, whose keys are never read as pinyin.
     var algebra: [String] {
         switch self {
-        case .full, .zhuyin, .wubi: return []
+        case .full, .zhuyin, .wubi, .quick: return []
         case .xiaohe: return Self.erase + Self.vowelsDoubled + [
             "xform/iu$/Ⓠ/", "xform/(.)ei$/$1Ⓦ/", "xform/uan$/Ⓡ/", "xform/[uv]e$/Ⓣ/", "xform/un$/Ⓨ/", "xform/^sh/Ⓤ/",
             "xform/^ch/Ⓘ/", "xform/^zh/Ⓥ/", "xform/uo$/Ⓞ/", "xform/ie$/Ⓟ/", "xform/(.)i?ong$/$1Ⓢ/", "xform/ing$|uai$/Ⓚ/",

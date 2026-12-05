@@ -509,7 +509,8 @@ extension QuickCaretRime {
                     "\(name): nothing put in (\(host.document)), the code as typed")
             #expect(host.panel?.rows.map(\.text) == host.composer.engineState.candidates.map(\.text),
                     "\(name): the panel shows the engine's candidates")
-            #expect(!(host.panel?.input?.text ?? "").containsHan, "\(name): the letters, no radicals (\(input()))")
+            let line = host.panel?.input?.text ?? ""
+            #expect(!line.containsHan, "\(name): the letters, no radicals (\(input()))")
         }
     }
 }

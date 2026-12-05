@@ -169,7 +169,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var chineseCharacters: ChineseCharacters?
     /// How Chinese is typed in pinyin (`PinyinScheme`, Settings → Input → Chinese → Typing): nil (or "full") for full
     /// pinyin, else the scheme's id, librime's schema (Shuangpin's "double_pinyin_flypy", Zhuyin's "bopomofo", Wubi's
-    /// "wubi86").
+    /// "wubi86", Quick's "quick5").
     /// `typedPinyin` reads it.
     public var pinyinScheme: String?
     /// Shape codes after "`" while typing pinyin (`ShapeCode`, Settings → Input → Chinese → Typing): the table's id

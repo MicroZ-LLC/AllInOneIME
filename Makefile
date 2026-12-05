@@ -109,6 +109,26 @@ WUBI_FILES := wubi86.schema.yaml wubi86.dict.yaml
 RIME_WUBI_SCHEMA_SHA256 := cdb5aac1a9aa071552d5fdffdfe5a6618b429b19358b8b1e003130e835d5a166
 RIME_WUBI_DICT_SHA256   := f833d86b72341fe82e069a425b6625f29ef85f1bc0f34f6fb7975fe514888b5a
 
+# Quick (速成, Settings → Common → Chinese typing), LGPL-3.0: rime-quick's `quick5` schema, its dictionary and the
+# characters that dictionary adds (quick5.supplement), and rime-cangjie's Cangjie table it imports
+# (cangjie5.base.dict.yaml, at the commit the shape codes' table is from: RIME_CANGJIE_COMMIT), unmodified, each file
+# checked against its sha256. The table's header says "License: GPL" while rime-cangjie's LICENSE is the LGPL-3.0
+# (THIRD_PARTY_NOTICES.md says so). The app carries them (Contents/SharedSupport/rime-quick, linked into the Chinese
+# pack: `LanguagePackStore.linkData`), not the pack; librime compiles them where Quick is picked (a couple of seconds),
+# their words weighed by rime-essay's essay.txt (Zhuyin's data). Each repository's LICENSE and AUTHORS go with them
+# (rime-quick/<repository>/, as Zhuyin's). What the schema takes from other repositories (luna_pinyin's dictionary for
+# its reverse lookup after "`") its patch takes from rime-ice's data instead (`PinyinScheme.ownPatch`): nothing more.
+RIME_QUICK_COMMIT := 207d1efcc0dc9574510b61be861544edcf993736
+QUICK_FILES := quick5.schema.yaml quick5.dict.yaml quick5.supplement.dict.yaml cangjie5.base.dict.yaml
+RIME_QUICK_SCHEMA_SHA256     := f890706cde4776e2fdc800cf1d7ba40f24a33d33ae814fd03564dc5f773b82ed
+RIME_QUICK_DICT_SHA256       := 47dee37657c75afce60b3c65e650dbcbd4df39e4a7aecba7153ab56649632cd0
+RIME_QUICK_SUPPLEMENT_SHA256 := c7e38622084f4be1c64a240f64e41ec5571da22563e60ea14028945e3f76a4b7
+RIME_QUICK_LICENSE_SHA256    := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
+RIME_QUICK_AUTHORS_SHA256    := b6b8569734aa9f2363bfad23d4f848ca88aee2aca8e592188202eca52676f5c0
+RIME_CANGJIE_BASE_SHA256     := 0b7a801720bbf04cea06c55577c159e2e67b9bbb763bf00026a8520497772799
+RIME_CANGJIE_LICENSE_SHA256  := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
+RIME_CANGJIE_AUTHORS_SHA256  := fdc15be409ae8776d516385da6f9e021b49f98fa58d3c610c11227f0d8ba35bb
+
 # Where they go, ThirdParty: $ALLINONEIME_THIRDPARTY if it is set (an absolute path, a folder several checkouts share,
 # say), else ThirdParty here. The one setting: Package.swift (librime's folder), the Rime tests (rime-ice's data) and
 # Scripts/make-dmg.sh read the same variable, in the environment or on make's command line (make passes it on). DEPS is
@@ -125,6 +145,8 @@ ZHUYIN_DATA  := $(DEPS)/rime-zhuyin
 ZHUYIN_BUILT := $(RIME_DATA)/bopomofo.schema.yaml
 WUBI_DATA  := $(DEPS)/rime-wubi
 WUBI_BUILT := $(RIME_DATA)/wubi86.dict.yaml
+QUICK_DATA  := $(DEPS)/rime-quick
+QUICK_BUILT := $(RIME_DATA)/quick5.schema.yaml
 # The shape codes' (its sources' licenses last).
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-cangjie/AUTHORS
@@ -147,7 +169,7 @@ PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/do
 
 all: app
 
-deps: $(RIME_LIB) $(RIME_BUILT) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(AUX_CODE_BUILT)
+deps: $(RIME_LIB) $(RIME_BUILT) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(QUICK_BUILT) $(AUX_CODE_BUILT)
 
 $(RIME_LIB):
 	mkdir -p $(DEPS)
@@ -216,6 +238,20 @@ $(WUBI_BUILT): $(RIME_BUILT)
 	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),AUTHORS,$(RIME_WUBI_AUTHORS_SHA256),$(WUBI_DATA))
 	cp $(addprefix $(WUBI_DATA)/,$(WUBI_FILES)) $(RIME_DATA)/
 
+# Quick's data in QUICK_DATA, as the app carries it (each repository's LICENSE and AUTHORS in a folder of its name), and
+# beside rime-ice's, where the Rime tests and the self-test read it (`make pack` leaves it out).
+$(QUICK_BUILT): $(RIME_BUILT)
+	rm -rf $(QUICK_DATA) && mkdir -p $(QUICK_DATA)
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.schema.yaml,$(RIME_QUICK_SCHEMA_SHA256),$(QUICK_DATA))
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.dict.yaml,$(RIME_QUICK_DICT_SHA256),$(QUICK_DATA))
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.supplement.dict.yaml,$(RIME_QUICK_SUPPLEMENT_SHA256),$(QUICK_DATA))
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),LICENSE,$(RIME_QUICK_LICENSE_SHA256),$(QUICK_DATA)/rime-quick)
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),AUTHORS,$(RIME_QUICK_AUTHORS_SHA256),$(QUICK_DATA)/rime-quick)
+	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),cangjie5.base.dict.yaml,$(RIME_CANGJIE_BASE_SHA256),$(QUICK_DATA))
+	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),LICENSE,$(RIME_CANGJIE_LICENSE_SHA256),$(QUICK_DATA)/rime-cangjie)
+	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),AUTHORS,$(RIME_CANGJIE_AUTHORS_SHA256),$(QUICK_DATA)/rime-cangjie)
+	cp $(addprefix $(QUICK_DATA)/,$(QUICK_FILES)) $(RIME_DATA)/
+
 # The shape codes' filter and tables in AUX_CODE_DATA (lua/aux_code.lua, aux_code/*.txt), as the app carries them; the
 # Rime tests link them as the app does. Its sources' licenses last (AUX_CODE_BUILT).
 $(AUX_CODE_BUILT):
@@ -229,8 +265,8 @@ $(AUX_CODE_BUILT):
 	$(call aux-code-license,gaboolic/moqima-tables,$(MOQIMA_TABLES_COMMIT),LICENSE,38df95976ee2af13c6782bbddbb6048d5a4ac0496505591a1e3abfcac3a430cc)
 	$(call aux-code-license,rime/rime-wubi,$(RIME_WUBI_COMMIT),LICENSE,$(RIME_WUBI_LICENSE_SHA256))
 	$(call aux-code-license,rime/rime-wubi,$(RIME_WUBI_COMMIT),AUTHORS,$(RIME_WUBI_AUTHORS_SHA256))
-	$(call aux-code-license,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),LICENSE,da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768)
-	$(call aux-code-license,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),AUTHORS,fdc15be409ae8776d516385da6f9e021b49f98fa58d3c610c11227f0d8ba35bb)
+	$(call aux-code-license,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),LICENSE,$(RIME_CANGJIE_LICENSE_SHA256))
+	$(call aux-code-license,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),AUTHORS,$(RIME_CANGJIE_AUTHORS_SHA256))
 
 # Only the OpenCC files the app uses (ChineseCharacters.openCCFiles in the core), out of the asset's share/opencc.
 $(OPENCC_BUILT):
@@ -327,6 +363,8 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	ditto $(ZHUYIN_DATA) "$(APP)/Contents/SharedSupport/rime-zhuyin"
 	# Wubi's (LGPL-3.0, rime-wubi's LICENSE and AUTHORS beside), the same way.
 	ditto $(WUBI_DATA) "$(APP)/Contents/SharedSupport/rime-wubi"
+	# Quick's (LGPL-3.0, each repository's LICENSE and AUTHORS in a folder of its name), the same way.
+	ditto $(QUICK_DATA) "$(APP)/Contents/SharedSupport/rime-quick"
 	# Hardened runtime: library validation then only loads code signed by the same team, and
 	# DYLD_* injection is ignored. Ad-hoc signing (no identity) can't use it. The entitlements
 	# allow, under the hardened runtime, microphone access (voice input), Apple events (Terminal for
@@ -627,7 +665,7 @@ check-ios:
 # build/packs/zh-pinyin-<version>.tar.xz, its .sha256, and its packs.json entry (.json) for
 # Scripts/build-packs-index.swift. The minimum app version is this one.
 pack: $(RIME_BUILT)
-	EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh $(RIME_DATA) $(PACK_ID) $(PACK_VERSION) $(VERSION) "rime-ice $(RIME_ICE_TAG)" "$(PACK_URL)" $(PACK)
+	EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES) $(QUICK_FILES)" Scripts/make-language-pack.sh $(RIME_DATA) $(PACK_ID) $(PACK_VERSION) $(VERSION) "rime-ice $(RIME_ICE_TAG)" "$(PACK_URL)" $(PACK)
 
 # Every pack: Chinese, Korean, Hindi.
 packs: pack $(KO_PACK) $(HI_PACK)

@@ -27,6 +27,12 @@ enum RimeDirectories {
     static var wubi: URL? {
         Bundle.main.sharedSupportURL?.appendingPathComponent("rime-wubi")
     }
+    /// The app's Quick data (rime-quick's schema and dictionaries, rime-cangjie's table they import:
+    /// `PinyinScheme.quickData`), linked into the pack (`LanguagePackStore.linkData`); compiled only where Quick is picked
+    /// (the schema list).
+    static var quick: URL? {
+        Bundle.main.sharedSupportURL?.appendingPathComponent("rime-quick")
+    }
     /// The app's tables of shape codes (`ShapeCode`, the folder `aux_code` in it), linked into the pack
     /// (`LanguagePackStore.linkData`); their filter is with the scripts (`code`).
     static var auxCode: URL? {

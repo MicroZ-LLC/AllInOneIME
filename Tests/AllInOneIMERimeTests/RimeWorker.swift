@@ -10,7 +10,7 @@ import Darwin
 /// scenarios, by name: `LunarDatabaseTests.scenarios`, `PersonalDictionaryBuildTests.scenarios`, `RedeployTests.scenarios`,
 /// `TraditionalChineseRimeTests.scenarios`, `RemovedCandidatesFilterRimeTests.scenarios`,
 /// `RemovedDerivedCandidatesRimeTests.scenarios`, `ShuangpinSchemaTests.scenarios`, `ZhuyinSchemaTests.scenarios`,
-/// `WubiSchemaTests.scenarios`, `CandidateKeysSchemeTests.scenarios`, `DeploymentLogTests.scenarios`,
+/// `WubiSchemaTests.scenarios`, `QuickSchemaTests.scenarios`, `CandidateKeysSchemeTests.scenarios`, `DeploymentLogTests.scenarios`,
 /// `ShapeCodeRimeTests.scenarios`, `ConcurrentStartRimeTests.scenarios`.
 enum RimeWorker {
     static let scenarioKey = "ALLINONEIME_RIME_WORKER"
@@ -28,6 +28,7 @@ enum RimeWorker {
         .merging(ShuangpinSchemaTests.scenarios) { first, _ in first }
         .merging(ZhuyinSchemaTests.scenarios) { first, _ in first }
         .merging(WubiSchemaTests.scenarios) { first, _ in first }
+        .merging(QuickSchemaTests.scenarios) { first, _ in first }
         .merging(CandidateKeysSchemeTests.scenarios) { first, _ in first }
         .merging(DeploymentLogTests.scenarios) { first, _ in first }
         .merging(ShapeCodeRimeTests.scenarios) { first, _ in first }

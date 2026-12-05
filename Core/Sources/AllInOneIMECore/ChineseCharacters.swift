@@ -118,8 +118,8 @@ public enum ChineseCharacters: String, Codable, CaseIterable, Sendable {
 
     /// The OpenCC files the configs need, each config with its dictionaries: what the app carries
     /// (Contents/SharedSupport/opencc) and copies into the Rime user folder. s2tw.json (Taiwan's characters without its
-    /// words) comes along for whoever sets it in their own patch. The t2* ones are Zhuyin's (`fromTraditional`), whose
-    /// dictionary is in Traditional characters.
+    /// words) comes along for whoever sets it in their own patch. The t2* ones are Zhuyin's and Quick's
+    /// (`fromTraditional`), whose dictionaries are in Traditional characters.
     public static let openCCFiles = [
         "s2twp.json", "s2hk.json", "s2tw.json",
         "STPhrases.ocd2", "STCharacters.ocd2", "TWPhrases.ocd2", "TWVariants.ocd2", "HKVariants.ocd2",
@@ -167,7 +167,8 @@ public enum ChineseCharacters: String, Codable, CaseIterable, Sendable {
 
     /// The option of rime-bopomofo's switch of characters (Zhuyin's schema, `PinyinScheme.zhuyin`, whose dictionary is in
     /// Traditional characters: one switch of four options, `zh_hant` none) these characters are, each the name of the
-    /// schema's filter that converts into them, and its OpenCC config (`t2s.json`, `t2tw.json`, `t2hk.json`).
+    /// schema's filter that converts into them, and its OpenCC config (`t2s.json`, `t2tw.json`, `t2hk.json`), the one
+    /// Quick's filter converts with too (`simplificationName`).
     var fromTraditional: (option: String, openCC: String) {
         switch self {
         case .simplified: return ("zh_hans", "t2s.json")
@@ -182,20 +183,37 @@ public enum ChineseCharacters: String, Codable, CaseIterable, Sendable {
     /// (" 「」, ' 『』) in both widths. Nil for Simplified, and for a schema without the switch. On Zhuyin's schema
     /// (rime-bopomofo's, its characters' switch of options instead, `optionSwitch`), its option for them at the start of
     /// every session (`fromTraditional`: Simplified too, which it converts into) and its config, with the same quotation
-    /// marks for Traditional ones.
+    /// marks for Traditional ones. On Quick's (rime-quick's `quick5`, its dictionary in Traditional characters too, its
+    /// switch of two states, `simplificationName`), that switch on at the start of every session, its filter converting
+    /// into these characters with the same config as Zhuyin's (Simplified too), and the same quotation marks for
+    /// Traditional ones.
     public func patch(schema: String) -> String? {
         var lines = ["  # \(name(in: "en")) characters: Settings → Input → Chinese → Characters."]
         if let index = Self.switchIndex(Self.switchName, inSchema: schema) {
             guard let config = openCCConfig else { return nil }
             lines += ["  switches/@\(index)/reset: 1", "  traditionalize/opencc_config: \(config)"]
         } else {
-            let (option, config) = fromTraditional
-            guard let (index, options) = Self.optionSwitch(with: option, inSchema: schema),
-                  let reset = options.firstIndex(of: option) else { return nil }
-            lines += ["  switches/@\(index)/reset: \(reset)", "  \(option)/opencc_config: \(config)"]
+            guard let converted = fromTraditionalLines(schema: schema) else { return nil }
+            lines += converted
             if !isTraditional { return lines.joined(separator: "\n") + "\n" }
         }
         return (lines + Self.quotationMarks).joined(separator: "\n") + "\n"
+    }
+
+    /// rime-quick's switch of characters (`quick5`'s `switches`, its filter `simplifier`'s option): off, the dictionary's
+    /// Traditional characters as they are; on, converted with the filter's OpenCC config.
+    static let simplificationName = "simplification"
+
+    /// The lines of a patch that make a schema whose dictionary is in Traditional characters type these: Zhuyin's switch
+    /// of options set to theirs (`optionSwitch`), or Quick's switch of two states on (`simplificationName`), each with
+    /// its filter's config (`fromTraditional`). Nil for a schema with neither.
+    private func fromTraditionalLines(schema: String) -> [String]? {
+        let (option, config) = fromTraditional
+        if let (index, options) = Self.optionSwitch(with: option, inSchema: schema), let reset = options.firstIndex(of: option) {
+            return ["  switches/@\(index)/reset: \(reset)", "  \(option)/opencc_config: \(config)"]
+        }
+        guard let index = Self.switchIndex(Self.simplificationName, inSchema: schema) else { return nil }
+        return ["  switches/@\(index)/reset: 1", "  simplifier/opencc_config: \(config)"]
     }
 
     /// The lines of the patch of a schema with no switch of characters, whose dictionary is in Simplified ones (Wubi's,
