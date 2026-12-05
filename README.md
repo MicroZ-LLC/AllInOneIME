@@ -185,25 +185,29 @@ Chromium browsers and Safari), Finder the selected files (a plain-text file's te
 visible text, read with Accessibility, never the screen. The panel names it before anything is sent ("Slack:
 conversation, 12 messages", "Page: <title>", "Finder: 2 files", "Notes: window text, 8 lines"; "Reading…" while it's
 read, as you type on), and Ask AI goes first once it's read. Only a short request whose words stand for the window
-counts: "this" as its last word, before page, message, email, file or text, or in "what does this mean"; 上面, 这个怎么回,
-把这个…, これを要約して, 이거 요약해줘; "that" (and eso, isso, cela, das, それ, 그거) only before such a word or in "what does
-that mean", never as the last word. Words that also say where a thing is (above, 上面, 以上, 上の, 위에, oben, arriba,
-acima) count only where they stand for what's above: alone or at the start (`上面说的对吗`), next to page, message and
-the like (`the message above`, `上の内容`), or after summarize, translate, explain or reply to (`总结上面`); `书在桌子上面`,
-`above 30 degrees` and `三个月以上` are text. `@please improve this sentence`, `@improve I know that`, `@ 这个方案我觉得可以`, and
+counts: "this" as the whole request or right after what you ask done to it (`summarize this`, `总结一下这个`, `check
+this`, `explain this to me`), before page, message, email, file or text, or in "what does this mean" or "what is this";
+上面, 这个怎么回, 把这个…, これを要約して, 이거 요약해줘 (`@ I love this` and `@ 我很喜欢这个` are text); "that" (and eso, isso,
+cela, das, それ, 그거) only before such a word or in "what does that mean", never as the last word. Words that also say
+where a thing is (above, 上面, 以上, 上の, 위에, oben, arriba, acima) count only where they stand for what's above: alone or
+at the start (`上面说的对吗`), next to page, message and the like (`the message above`, `上の内容`), or after summarize,
+translate, explain or reply to (`总结上面`); `书在桌子上面`, `above 30 degrees`, `三个月以上`, `100MB以上的文件` and `files
+above 2GB` are text. `@please improve this sentence`, `@improve I know that`, `@ 这个方案我觉得可以`, and
 anything with a colon, a quote, a link, or more than six words (fifteen Chinese characters), twelve (thirty) where the
 request names what it points at ("this page", 上面: `@question what does this page say about revenue` points), is the text
 to work on, as before. A word at the end that you're still typing counts once a punctuation mark follows it or you pause
 for half a second, so the panel names the window before you send. Nothing of the window is sent before that: when the
-action key is what makes the request point, it reads the window and shows it, sends nothing (in One @ it picks no row:
-once the window is read Ask AI is first), and says so; ⏎ again, once the panel names the window, sends it. With nothing
-but the pointer (`@translate 这个`) the window's text is what's worked on. `@translate` and `@improve` take the window
-only when the request is the pointer, alone, into a language or before a comma and their instruction (`@translate this
-page into Japanese`, `@translate 把这个翻成日语`, `@translate 上面的，翻成日语`); `@translate 这个怎么卖` or `@translate I love
-this` translates what you typed, as before. Other commands take the window as what your request is about. Change the
+action key is what makes the request point, or you press it (⏎, Tab) while "Reading…" shows, it sends nothing (in One @
+it picks no row, unless you moved to one with ↑↓: once the window is read Ask AI is first); once the panel names the
+window it says so, and ⏎ again sends it. With nothing but the pointer (`@translate 这个`) the window's text is what's
+worked on. `@translate` and `@improve` take the window only when the request is the pointer, alone, into a language (in
+any interface language: `@translate this page into Japanese`, `@translate 把这个翻成日语`, `@translate これを英語に翻訳して`,
+`@translate 이거 영어로`, `@translate esto al inglés`) or before a comma and their instruction (`@translate 上面的，翻成日语`,
+`@translate 这个，正式一点`); `@translate 这个怎么卖`, `@translate I love this` or `@translate 这个，我觉得不行` translates what
+you typed, as before. Other commands take the window as what your request is about. Change the
 text so that it no longer points and the window is set aside, not sent; ⌫ with nothing typed after the command (or after
 a lone `@`) takes it off for that draft. A read that takes too long isn't tried again in that draft: ⏎ sends without the
-window. A saved question asked again with ⌘R never reads it. Nothing readable (WeChat 4 shows Accessibility nothing): a hint to paste a screenshot with ⌃V. Never
+window (in One @, Ask AI stays first). A saved question asked again with ⌘R never reads it. Nothing readable (WeChat 4 shows Accessibility nothing): a hint to paste a screenshot with ⌃V. Never
 during secure input, in an app with No AI, in a password field, a terminal or a password manager; Settings → More
 Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off. See [Privacy](#privacy).
 
@@ -1645,7 +1649,8 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   plain-text file, which the panel says goes too), or any other window's visible text. It is read only for an AI command
   (or one @) whose short request stands for the window (see [One @](#one--say-what-you-want-new)), and the panel names it
   before ⏎ (a word at the end still being typed counts once you pause for half a second; when the action key is what
-  makes the request point, it only reads and shows the window, and ⏎ again sends it). It goes only with that request,
+  makes the request point, or is pressed while "Reading…" shows, it only reads and shows the window, and ⏎ again sends
+  it). It goes only with that request,
   to the AI you chose, with sensitive information hidden as for any request; a question asked with it isn't kept in your
   recent questions. Never read: during secure input, in an app with No AI, in a field the Mac hasn't told is no password
   field (nor any password field's value), in a terminal or a password manager, the input method's own windows; a file
