@@ -165,7 +165,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check redaction-words dmg update-zip update-manifest update-test test test-core test-mac check-ios lint lint-baseline swiftlint ratchet portable changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check redaction-words dmg update-zip update-manifest update-test test test-core test-mac check-ios lint lint-baseline swiftlint ratchet portable changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -788,13 +788,19 @@ screenshots: selftest
 # (Settings → General's interface language menu, open) and docs/note-save-to-menu.png (@note's Save to menu, open; the
 # release notes show them cropped), and docs/en/ in English. Run it with CFFIXED_USER_HOME set to a sample home, so the
 # Plugins page lists none of your plugins. Shows windows for a few seconds; needs the screen unlocked.
-panel-images: app
+# It also writes the website's pictures (site-images below).
+panel-images: app site-images
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs/en
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs zh
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs/en screen
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs zh screen
 	mv docs/en/panel.png docs/en/panel-glass.png && mv docs/en/candidates.png docs/en/candidates-glass.png
 	mv docs/panel.png docs/panel-glass.png && mv docs/candidates.png docs/candidates-glass.png
+
+# The website's panel pictures, site/public/images/panel-swipe.jpg and panel-swipe-zh.jpg: drawn offscreen (no screen
+# needed), the backdrop without text, scaled to 1520 × 900 (Scripts/make-site-images.sh). Run on the Mac mini.
+site-images: app
+	Scripts/make-site-images.sh "$(APP)/Contents/MacOS/$(APP_NAME)"
 
 # Types into a real NSTextView in a separate app through the *installed* input method and the
 # system text input path (switches the input source for the test and restores it afterwards).
