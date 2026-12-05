@@ -1671,8 +1671,8 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   by default): a request after `@` that points at what is in front of you (`@ 总结这个`, `@question what does this mean`,
   `@translate this page into Japanese`) takes the text of the window you type in, read on this Mac with Accessibility
   (where you allowed it), never the screen: a chat app's conversation above the field (only the messages of the pane the
-  field is in, never a sidebar's other conversations, a tab rail or a header; where that can't be read, nothing of the
-  chat app's window), a browser's page (what the window
+  field is in, never a sidebar's other conversations, a tab rail, or a header's toolbar or tabs; where that can't be read,
+  nothing of the chat app's window), a browser's page (what the window
   shows of it and the selection; a Chromium browser's page tree is turned on for the read and off after, an Electron
   app's is woken as for its fields), the files selected in Finder (their names and paths, and the first characters of a
   plain-text file, which the panel says goes too), or any other window's title and visible content (not a toolbar's or
