@@ -12,19 +12,25 @@ struct AXTree: AccessibilityTree {
 
     func string(_ element: AXUIElement, _ name: String) -> String? { ConversationReader.string(element, name, by: deadline) }
 
+    /// A call that fails with less than a call's time left had the deadline's for its timeout: time up, never a busy
+    /// app's no answer.
     func answer(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer {
         let left = deadline - ProcessInfo.processInfo.systemUptime
-        guard left > 0 else { return .unanswered }
-        AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.05, left))))
+        guard left > 0 else { return .timeUp }
+        AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(Self.perCall, left))))
         var value: CFTypeRef?
         switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
         case .success:
             let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
             return .told(text?.isEmpty == false ? text : nil)
         case .noValue, .attributeUnsupported: return .told(nil)
-        default: return .unanswered  // none in time (.cannotComplete), the element gone: as `FocusedField.isSecure`'s rule
+        // None in time (.cannotComplete), the element gone: as `FocusedField.isSecure`'s rule.
+        default: return left < Self.perCall ? .timeUp : .unanswered
         }
     }
+
+    /// The longest a call waits (`ConversationReader`'s rule).
+    private static let perCall: TimeInterval = 0.05
 
     func strings(_ element: AXUIElement, _ names: [String]) -> [String: String] {
         let left = deadline - ProcessInfo.processInfo.systemUptime

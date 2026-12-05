@@ -4,8 +4,11 @@ import CoreGraphics
 public enum AccessibilityAnswer: Equatable, Sendable {
     /// The element's string, trimmed; nil where it has none.
     case told(String?)
-    /// No answer: none in time, the element gone, or the reader's time up. Never taken for none.
+    /// No answer while time was left: none in time (a busy app's), the element gone. Never taken for none.
     case unanswered
+    /// No answer once the reader's time was up, or from a call whose timeout was what was left of it: the deadline's,
+    /// whatever its clock says just after (Accessibility's timer may fire a little early).
+    case timeUp
 }
 
 /// What the walks over the window in front read of an app's Accessibility tree (`ConversationWalk`, `FrontWindowWalk`):

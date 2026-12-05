@@ -28,8 +28,9 @@ struct FixtureTree: AccessibilityTree {
     private(set) var focused: Int?
     let reads = Reads()
     /// The reads that get no answer (none in time, as a busy app's): `name` of an element (`kAXParentAttribute`: its
-    /// parent), keyed by `key`.
+    /// parent), keyed by `key`; and the one the reader's deadline ends (`runOutOfTime`).
     private var unanswered: Set<String> = []
+    private var timeUpAt: String?
 
     init(_ dump: String) {
         var stack: [(depth: Int, index: Int)] = []
@@ -133,6 +134,10 @@ struct FixtureTree: AccessibilityTree {
     /// than its time.
     mutating func leaveUnanswered(_ name: String, of element: Int) { unanswered.insert(Self.key(element, name)) }
 
+    /// Makes the read of `name` of `element` the one the reader's deadline ends: it gets no answer, its own timeout the
+    /// deadline's (`.timeUp`), while the clock (`timeUp`) doesn't tell it yet (Accessibility's timer a little early).
+    mutating func runOutOfTime(at name: String, of element: Int) { timeUpAt = Self.key(element, name) }
+
     private static func key(_ element: Int, _ name: String) -> String { "\(element) \(name)" }
 
     // MARK: AccessibilityTree
@@ -141,13 +146,14 @@ struct FixtureTree: AccessibilityTree {
 
     func string(_ element: Int, _ name: String) -> String? {
         if name == "AXDOMIdentifier" { reads.domIDs += 1 }
-        guard !unanswered.contains(Self.key(element, name)),
+        guard !unanswered.contains(Self.key(element, name)), timeUpAt != Self.key(element, name),
               let text = nodes[element].strings[name]?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
     }
 
     func answer(_ element: Int, _ name: String) -> AccessibilityAnswer {
-        unanswered.contains(Self.key(element, name)) ? .unanswered : .told(string(element, name))
+        if timeUpAt == Self.key(element, name) { return .timeUp }
+        return unanswered.contains(Self.key(element, name)) ? .unanswered : .told(string(element, name))
     }
 
     func strings(_ element: Int, _ names: [String]) -> [String: String] { nodes[element].strings.filter { names.contains($0.key) } }

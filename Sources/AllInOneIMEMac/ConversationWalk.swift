@@ -48,6 +48,9 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     /// Whether a role or subrole the walk decides by got no answer while time was left: nothing is read then
     /// (`decisive`).
     private var unanswered = false
+    /// Whether a call ran into the reader's deadline (`AccessibilityAnswer.timeUp`), its clock not past it yet: nothing
+    /// more is asked, as once it is.
+    private var outOfTime = false
     /// The messages, a row of the list a message (`ConversationRows.messages`), oldest first; nil where what was read is
     /// no list's rows (lines: nothing tells where a message ends) or nothing was.
     public private(set) var rows: [String]?
@@ -68,7 +71,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
     }
 
-    private var timeUp: Bool { tree.timeUp }
+    private var timeUp: Bool { outOfTime || tree.timeUp }
     private var full: Bool {
         count >= characters || visited >= elements - conversationNameElements || timeUp
     }
@@ -183,7 +186,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         var chain: [(element: Tree.Element, role: String?)] = []
         var current = field
         for _ in 0..<Self.levels {
-            guard let parent = tree.parent(of: current) else { return (chain, false) }
+            guard !timeUp, let parent = tree.parent(of: current) else { return (chain, false) }
             let role = decisive(parent, kAXRoleAttribute)
             if role == kAXWindowRole as String { return (chain, true) }
             chain.append((parent, role))
@@ -195,10 +198,14 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
 
     /// `name` (a role, a subrole) of `element`, where the walk decides by it: one that gets no answer while time is left
     /// ends the walk with nothing read (`unanswered`), as none would let it past a pane's end it couldn't tell. Once the
-    /// reader's time is up nothing more is read anyway.
+    /// reader's time is up nothing more is read anyway, and a call that ran into its deadline is the deadline's
+    /// (`outOfTime`): what was read stays.
     private mutating func decisive(_ element: Tree.Element, _ name: String) -> String? {
         switch tree.answer(element, name) {
         case let .told(value): return value
+        case .timeUp:
+            outOfTime = true
+            return nil
         case .unanswered:
             if !timeUp { unanswered = true }
             return nil
