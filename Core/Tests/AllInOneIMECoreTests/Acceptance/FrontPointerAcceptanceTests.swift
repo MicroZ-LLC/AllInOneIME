@@ -2,9 +2,9 @@ import Testing
 @testable import AllInOneIMECore
 
 // Acceptance tests for "front context for @" (0.7.7): the pointing rule alone (`FrontPointer.points(at:)`, the pure Core
-// function the spec names), point 9 as Revision 2 revised it and Revision 4's limits, written from the spec by a separate
-// agent (AGENTS.md rule 11). The review's "Points" and "Doesn't point" lists aren't in the spec; its examples are
-// (marked "spec"), and the rest are this agent's, a case per language on each side of each part of the rule:
+// function the spec names), point 9 as Revisions 2 and 5 revised it and Revision 4's limits, written from the spec by a
+// separate agent (AGENTS.md rule 11). The reviews' lists and their sections D(a) and D(b) aren't in the spec; its examples
+// are (marked "spec"), and the rest are this agent's, a case per language on each side of each part of the rule:
 //  R1 content: a colon, a line break, a quote mark, a URL or an email address: false.
 //  R2 length: more than 6 words or 15 Chinese/Japanese characters for a bare demonstrative (the last word, a closed
 //     frame); more than 12 words or 30 characters for a demonstrative before a front noun or a place pointer (Revision 4).
@@ -12,6 +12,13 @@ import Testing
 //     or, for @translate/@improve (`converts`), before "into <language>". "That" and its like (eso, isso, cela, das) only
 //     before a front noun or in a closed frame, never as the last word (Revision 3).
 //  A pointer that ends the text in a script with spaces counts only after a non-letter, or at the action key (`final`).
+// Revision 5: for @translate/@improve (`converts`) only the whole request [把/将] + one pointer (+ 的/说的/发的), then
+// nothing, "into/to/翻成/译成/成 <language>", or a separator and an instruction; no frame, no "这是什么". A location word
+// (above, 上面, 以上, 上の, 위에, oben, arriba, au-dessus, acima, das hier) only where it stands for what is above (read
+// narrowly: the spec's "总结上面", "the message above", and the like: after a request verb, beside a front noun), never
+// as a place in a sentence ("书在桌子上面", "above 30 degrees") nor 以上 after a number, measure word or time unit; a
+// document-only place (上述, 上文, the above, ci-dessus, 他说的 and its kin) anywhere. A Korean front noun of one syllable
+// only whole or before a particle.
 // Read narrowly: "at the action key" is `final: true` (the default); while typing, `final: false`. Word counts are words
 // apart by spaces; Chinese counts are characters, the cases written without punctuation so that the count is plain.
 
@@ -207,5 +214,95 @@ struct FrontPointerAcceptanceTests {
         #expect(FrontPointer.points(at: "what do you think i should say about this page"))
         #expect(!FrontPointer.points(at: "我想知道你觉得我明天早上应该怎么回复这个"))
         #expect(FrontPointer.points(at: "我想知道你觉得我明天早上应该怎么回复这封邮件"))
+    }
+
+    // MARK: - Revision 5: @translate and @improve point only by the converts rule
+
+    /// Point 19's and 20's requests, the rule alone: for `converts` only the pointer alone (把, 的), "into <language>"
+    /// or a separator and an instruction point; a frame, a sentence with a pointer in it, or "这是什么" don't.
+    @Test func revision5_translateAndImprovePointOnlyByTheConvertsRule() {
+        Self.expectPoints([
+            ("spec", ["这个", "this page into Japanese", "上面的，翻成日语", "把这个翻成日语"]),
+            ("zh-Hans", ["上面的", "将这个翻成英文", "把这个译成日语", "这个，正式一点", "把上面的翻成英文", "他说的",
+                         "把他说的翻成日语"]),
+            ("zh-Hant", ["這個", "把這個翻成日語"]),
+            ("en", ["this", "this page", "this into Japanese", "this to Japanese", "this, more formal"]),
+        ], converts: true)
+        Self.expectNotPoints([
+            ("spec", ["这个怎么卖", "我很喜欢这个", "I love this", "This page is under construction", "what does this mean",
+                      "这是什么"]),
+            ("zh-Hans", ["这个是什么意思", "我觉得这个不错", "这个怎么回"]),
+            ("en", ["summarize this", "turn this into a poem", "how much is this"]),
+        ], converts: true)
+    }
+
+    /// The same frames still point for the other commands (@question, One @'s Ask AI): only @translate and @improve read
+    /// them as a sentence to work on.
+    @Test func revision5_framesStillPointForOtherCommands() {
+        Self.expectPoints([("spec", ["这个怎么卖", "what does this mean", "这是什么"])])
+    }
+
+    // MARK: - Revision 5: location words only where they stand for what is above
+
+    /// "总结上面", "summarize the message above" (the spec's) and their like point, for every command.
+    @Test func revision5_locationWordsPointWhereTheyStandForWhatIsAbove() {
+        Self.expectPoints([
+            ("spec", ["总结上面", "summarize the message above"]),
+            ("zh-Hans", ["总结以上内容", "回复上边的消息"]),
+            ("ja", ["上の内容を要約して"]),
+        ])
+    }
+
+    /// A location word that says where a thing is, and 以上 after a number, a measure word or a time unit, never point,
+    /// whatever the command.
+    @Test func revision5_locationWordsAsAPlaceInASentenceDoNotPoint() {
+        let cases: Cases = [
+            ("spec", ["书在桌子上面", "the temperature is above 30 degrees", "需要三个月以上"]),
+            ("zh-Hans", ["钥匙在抽屉上面", "温度在30度以上", "我要三个以上", "等了两个小时以上"]),
+            ("en", ["the cat sleeps above the door"]),
+            ("ja", ["机の上のペンを取って"]),
+            ("ko", ["책상 위에 펜이 있어"]),
+            ("de", ["Die Katze schläft oben auf dem Schrank", "Das hier ist mein Haus"]),
+            ("es", ["El gato duerme arriba del armario"]),
+            ("fr", ["Le chat dort au-dessus de la porte"]),
+            ("pt-BR", ["O gato dorme acima da porta"]),
+        ]
+        Self.expectNotPoints(cases)
+        Self.expectNotPoints(cases, converts: true)
+    }
+
+    /// A place that names only what is above in a document or a conversation points anywhere in the request.
+    @Test func revision5_documentOnlyPlacesPointAnywhere() {
+        Self.expectPoints([
+            ("zh-Hans", ["上述方案不可行", "上文提到的方案不行"]),
+            ("en", ["the above makes no sense"]),
+            ("ja", ["上記の件は了解です"]),
+            ("fr", ["Tout le texte ci-dessus est faux"]),
+        ])
+    }
+
+    // MARK: - Revision 5: 他说的 and its kin
+
+    /// "他说的" and its kin (她/他们/对方 + 说的/发的/写的, Traditional forms) point wherever they stand: the whole request,
+    /// after a request verb, at the start, inside; the 的 that belongs to the pointer isn't stripped as a particle.
+    @Test func revision5_heSaidAndItsKinPointWhereverTheyStand() {
+        let cases: Cases = [
+            ("spec", ["他说的", "总结他说的"]),
+            ("zh-Hans", ["她发的", "他们写的", "对方说的", "翻译她发的", "总结一下他们说的吧", "他说的我不太同意",
+                         "我觉得对方写的有道理", "她发的是什么意思"]),
+            ("zh-Hant", ["他說的", "總結對方發的", "她寫的對嗎", "他們說的是什麼意思"]),
+        ]
+        Self.expectPoints(cases)
+        Self.expectPoints(cases, final: false)
+        Self.expectPoints([("zh-Hans", ["他说的", "对方发的", "把她说的翻成英文"]), ("zh-Hant", ["對方說的"])], converts: true)
+    }
+
+    // MARK: - Revision 5: a Korean front noun of one syllable
+
+    /// "글" (a post, a text) points whole or before a particle; as the start of another word (글씨체, 글로벌) it is no
+    /// front noun, and the adjective 이 before it points at nothing.
+    @Test func revision5_koreanOneSyllableFrontNounsMatchWholeOrBeforeAParticle() {
+        Self.expectPoints([("ko", ["이 글 요약해줘", "이 글을 요약해줘"])])
+        Self.expectNotPoints([("ko", ["이 글씨체 정말 예쁘다", "이 글로벌 기업에 지원했어"])])
     }
 }

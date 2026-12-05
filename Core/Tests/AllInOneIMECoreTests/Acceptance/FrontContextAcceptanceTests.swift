@@ -4,10 +4,11 @@ import Testing
 import AllInOneIMETestSupport
 
 // Acceptance tests for "front context for @" (0.7.7, owner 2026-12-03), written from the spec's acceptance points 1-12
-// and its Revisions 2-4 (2026-12-04) by a separate agent, without reading the implementation's own tests (AGENTS.md rule
+// and its Revisions 2-5 (2026-12-04) by a separate agent, without reading the implementation's own tests (AGENTS.md rule
 // 11). Front context = the text of what is in front of the user (the window the field is in), read on request. Point 9
-// and Revision 4's limits (the pointing rule alone) are in FrontPointerAcceptanceTests.swift; points 13-18 (the window
-// following the text as it is typed) in FrontContextFollowsTextAcceptanceTests.swift, with this suite's stand-ins.
+// and Revisions 4 and 5's rule (the pointing rule alone) are in FrontPointerAcceptanceTests.swift; points 13-18 (the
+// window following the text as it is typed) in FrontContextFollowsTextAcceptanceTests.swift, and points 19-23 and
+// Revision 5's held action key in FrontContextRevision5AcceptanceTests.swift, with this suite's stand-ins.
 //
 // Through a field's session (`FakeHost`), typed as the user types it: Chinese as pinyin (the stand-in engine knows the
 // phrases), English with the input on English. The shell is a stand-in (`Shell`): `SessionServices.frontContext` is
@@ -58,6 +59,14 @@ struct FrontContextAcceptanceTests {
         "jintiantianqizenmeyang": ["今天天气怎么样"],
         "mingtianxiawusandiantixingwokanzhege": ["明天下午3点提醒我看这个"],
         "jizhuzhege": ["记住这个"],
+        "zhegezenmemai": ["这个怎么卖"],
+        "wohenxihuanzhege": ["我很喜欢这个"],
+        "bazhegefanchengriyu": ["把这个翻成日语"],
+        "shuzaizhuozishangmian": ["书在桌子上面"],
+        "xuyaosangeyueyishang": ["需要三个月以上"],
+        "zongjieshangmian": ["总结上面"],
+        "tashuode": ["他说的"],
+        "zongjietashuode": ["总结他说的"],
     ]
 
     /// What the shell reads, by the kind of app the spec names, and the chip the panel names it with.
@@ -198,7 +207,8 @@ struct FrontContextAcceptanceTests {
         let secureInput: Locked<Bool>
 
         init(_ shell: Shell, config: Config = Suite.config(), app: String = Suite.editor, english: Bool = false,
-             selected: String? = nil, recognizer: (any TextRecognizer)? = nil, field: (FakeHost) -> Void = { _ in }) {
+             selected: String? = nil, recognizer: (any TextRecognizer)? = nil, history: QuestionHistory = QuestionHistory(),
+             field: (FakeHost) -> Void = { _ in }) {
             let engine = FakeEngine()
             engine.dictionary.merge(Suite.pinyin) { $1 }
             let (model, notes, outside, secureInput) = (Model(), Notes(), Locked<[String]>(initialState: []), Locked(initialState: false))
@@ -208,6 +218,7 @@ struct FrontContextAcceptanceTests {
             services.levelOne = { .engine(engine) }
             services.programInstalled = { _ in true }
             services.frontContext = { app in shell.reader(for: app) }
+            services.loadQuestionHistory = { history }
             services.secureInputActive = { secureInput.withLock { $0 } }
             if let recognizer { services.recognizeText = recognizer }
             services.noteDestination = { _ in notes }
@@ -583,6 +594,56 @@ struct FrontContextAcceptanceTests {
         #expect(sent?.prompt.contains(Suite.marker) == false, "the window went after it was taken off: \(sent?.prompt ?? "")")
     }
 
+    /// Revised (Revision 5): in One @, ⌫ on a lone "@" takes off only the window's chip; the @ stays (One @ open), and
+    /// the pointer typed again in the same draft doesn't bring it back.
+    @Test func point05_oneAtBackspaceOnALoneAtTakesOffOnlyTheWindowChip() {
+        let chip = "Notes: window text, 4 lines"
+        let field = Field(Shell(Suite.window))
+        field.type("@")
+        field.write(pinyin: "zhege")
+        #expect(field.settle { field.header.contains(chip) }, "\(field.header)")
+        field.press(backspaceKey)
+        field.press(backspaceKey)
+        #expect(field.host.composer.draft == "@", "\(field.host.composer.draft)")
+        field.press(backspaceKey)
+        #expect(field.host.composer.draft == "@", "⌫ on the lone @ took more than the chip: \(field.host.composer.draft)")
+        #expect(field.host.panel != nil, "One @ closed")
+        #expect(!field.header.contains(chip), "the chip wasn't taken off: \(field.header)")
+        field.write(pinyin: "zhege")
+        #expect(field.host.composer.draft == "@这个", "\(field.host.composer.draft)")
+        field.wait(0.6)
+        #expect(field.shell.asks == 1, "asked again: \(field.shell.asks)")
+        #expect(!field.header.contains(chip) && !field.header.contains(Suite.reading), "back: \(field.header)")
+        let sent = field.returnSends()
+        #expect(sent != nil, "the request wasn't sent")
+        #expect(sent?.prompt.contains(Suite.marker) == false, "the window went after it was taken off: \(sent?.prompt ?? "")")
+    }
+
+    /// Revision 5: in One @, a screenshot pasted ("@x", ⌃V) and ⌫ to the lone "@" and past it behave as before the
+    /// feature (the switch off).
+    @Test func point05_oneAtBackspaceWithAPastedScreenshotAsBefore() {
+        let image = ClipboardContent.image(Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+        let today = Field(Shell(nil), config: Suite.config(switchOn: false), english: true, recognizer: Recognizer())
+        let field = Field(Shell(Suite.window), english: true, recognizer: Recognizer())
+        var states: [[String]] = [[], []]
+        for (index, one) in [today, field].enumerated() {
+            one.host.clipboard = image
+            one.type("@x")
+            one.press(FakeHost.controlV)
+            one.settle { one.headersShown.contains { $0.contains("Screenshot") } && !one.host.composer.readingScreenshot }
+            one.wait(0.3)
+            states[index].append("\(one.host.composer.draft) | \(one.header) | \(one.host.panel != nil)")
+            for _ in 0..<3 {
+                one.press(backspaceKey)
+                one.wait(0.3)
+                states[index].append("\(one.host.composer.draft) | \(one.header) | \(one.host.panel != nil)")
+            }
+        }
+        #expect(today.headersShown.contains { $0.contains("Screenshot") }, "the premise: no screenshot attached in One @")
+        #expect(states[1] == states[0], "now: \(states[1]); before the feature: \(states[0])")
+        #expect(field.shell.asks == 0, "asked \(field.shell.asks) times")
+    }
+
     // MARK: - 6. The action key during the read waits, then sends with the context
 
     @Test func point06_actionKeyWaitsForTheReadThenSendsWithIt() {
@@ -791,9 +852,9 @@ struct FrontContextAcceptanceTests {
     }
 }
 
-// MARK: - 6. The read that doesn't end: fails as a screenshot's does
+// MARK: - 6 and 22. The read that doesn't end: fails as a screenshot's does, and isn't waited for again
 
-/// A suite of its own: it waits out the screenshot's timeout (`ScreenText.timeout`, 20 s), alongside the others.
+/// A suite of its own: its tests wait out the screenshot's timeout (`ScreenText.timeout`, 20 s), alongside the others.
 @Suite
 struct FrontContextTimeoutAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
@@ -824,5 +885,40 @@ struct FrontContextTimeoutAcceptanceTests {
         #expect(field.model.requests.isEmpty, "sent after the timeout: \(field.model.requests.map(\.prompt))")
         #expect(field.host.composer.draft == draft, "the draft: \(field.host.composer.draft)")
         #expect(!field.header.contains { $0.hasPrefix("Notes:") }, "\(field.header)")
+    }
+
+    // MARK: - 22. After a timeout the next action key sends without the window
+
+    /// Revision 5: the read that timed out (point 6's way: the action key waited for it) isn't waited for again; the next
+    /// action key sends at once the request as it goes without the feature, nothing of the window in it.
+    @Test func point22_afterATimeoutTheNextActionKeySendsWithoutTheWindow() {
+        let keys: (Suite.Field) -> Void = { field in
+            field.pick("translate")
+            field.write(pinyin: "zhege")
+        }
+        let without = Suite.promptWithoutFeature(keys)
+        let field = Suite.Field(Suite.Shell(Suite.window, held: true))
+        defer { field.shell.letGo(3) }
+        keys(field)
+        let started = Date()
+        #expect(field.settle { field.shell.reads == 1 }, "not read")
+        field.press(FakeHost.enter)
+        let saidBefore = field.noticesSaid.count
+        let failed = field.settle(ScreenText.timeout + 10) {
+            !field.header.contains(Suite.reading) && field.noticesSaid.count > saidBefore
+        }
+        #expect(failed, "never timed out: \(field.header), \(field.noticesSaid)")
+        #expect(Date().timeIntervalSince(started) >= ScreenText.timeout - 1, "timed out early")
+        field.wait(0.3)
+        #expect(field.model.requests.isEmpty, "sent after the timeout: \(field.model.requests.map(\.prompt))")
+        // The next action key: sent at once (not after another wait), without the window.
+        let pressed = Date()
+        let sent = field.returnSends(timeout: 5)?.prompt
+        let took = Date().timeIntervalSince(pressed)
+        #expect(sent != nil, "the next action key sent nothing within 5 s")
+        #expect(took < 5, "sent after \(took) s")
+        #expect(sent?.contains(Suite.marker) == false, "the window went: \(sent ?? "")")
+        #expect(sent == without, "now: \(sent ?? "nil"); without the feature: \(without ?? "nil")")
+        #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
     }
 }

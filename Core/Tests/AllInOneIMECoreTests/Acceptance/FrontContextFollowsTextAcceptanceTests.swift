@@ -3,7 +3,7 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for "front context for @" (0.7.7): the spec's points 13-18 (Revisions 2 and 3, 2026-12-04), written
+// Acceptance tests for "front context for @" (0.7.7): the spec's points 13-18 (Revisions 2, 3 and 5, 2026-12-04), written
 // from the spec by a separate agent (AGENTS.md rule 11), through a field's session with FrontContextAcceptanceTests'
 // stand-ins (the shell's reader counted, the on-device model keeping every request). Its readings A-F hold; besides:
 //  G. "Behaves exactly as before the feature": the same keys in a field where the page-context switch is off give the
@@ -170,7 +170,9 @@ struct FrontContextFollowsTextAcceptanceTests {
 
     /// Revision 3: the key that first makes the text point only brings the window (read, the chip shown, nothing sent,
     /// the draft as it was, a notice once); the next one sends the request a pause on the same text, then one action
-    /// key, sends (point 17's way): the same request whichever way the chip came.
+    /// key, sends (point 17's way): the same request whichever way the chip came. Revised (Revision 5): in One @ that key
+    /// picks no row (One @'s rows still there); once the window is read Ask AI is first, and the next key asks the AI the
+    /// request, the window as context.
     @Test(arguments: ["", "question", "translate"])
     func point16_actionKeyAtOnceShowsTheChipAndTheNextSends(command: String) {
         let keys: (Field) -> Void = { field in
@@ -194,6 +196,10 @@ struct FrontContextFollowsTextAcceptanceTests {
         #expect(field.host.composer.draft == draft, "the draft: \(field.host.composer.draft)")
         let again = { field.noticesSaid.filter { $0.localizedCaseInsensitiveContains("again") } }
         #expect(again().count == 1, "the notice: \(field.noticesSaid)")
+        if command.isEmpty {
+            #expect(field.host.panel?.rows.isEmpty == false, "One @'s rows are gone: a row was picked")
+            #expect(Self.rows(field).first?.contains("Ask AI") == true, "first once read: \(Self.rows(field))")
+        }
         field.press(FakeHost.enter)
         #expect(field.settle { !field.model.requests.isEmpty }, "the second action key sent nothing")
         #expect(Self.sentTheWindow(field), "sent without the window: \(field.model.requests.map(\.prompt))")
@@ -202,6 +208,9 @@ struct FrontContextFollowsTextAcceptanceTests {
         #expect(again().count == 1, "the notice again: \(field.noticesSaid)")
         let sent = field.model.requests.first?.prompt
         #expect(sent == pausedSent, "⏎ at once, then ⏎: \(sent ?? "nil"); a pause, then ⏎: \(pausedSent ?? "nil")")
+        if command.isEmpty {
+            #expect(sent?.contains("summarize this") == true, "the AI wasn't asked the request: \(sent ?? "nil")")
+        }
     }
 
     // MARK: - 17. A 0.5 s pause on "@ summarize this": asked, and the chip shows, without any key
