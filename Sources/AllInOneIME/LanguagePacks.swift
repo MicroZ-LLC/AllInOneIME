@@ -210,8 +210,9 @@ final class LanguagePackManager: ObservableObject {
 /// pack's since its 1.1.0), Zhuyin's and Wubi's data too, and the shape codes' tables beside the pack's own (Quick's data
 /// is the pack's), the fuzzy pinyin patch written (the characters too, with the app's OpenCC data for them; for the
 /// Shuangpin scheme, Zhuyin, Wubi or Quick typed with as well, listed to deploy), and a full check when the pack changed
-/// since the last deployment. With a pack from before 1.1.0, each of rime-ice's Lua modules its schemas name gets the
-/// app's stand-in, which does nothing (`LuaStandIn`, placed by `linkCode`).
+/// since the last deployment. With a pack from before 1.1.0, each of rime-ice's Lua modules its schemas, or the user's own
+/// schemas and patches in the Rime user folder, name gets the app's stand-in, which does nothing (`LuaStandIn`, placed by
+/// `linkCode`).
 /// Deploys again if it was running already (the pack was installed anew in the same folder: a download, or the
 /// automatic update).
 enum RimeStartup {
@@ -225,9 +226,9 @@ enum RimeStartup {
         }
         let store = LanguagePackStore()
         // The app's own Lua into the pack's lua/, file by file, and its stand-ins for the modules the pack has no script
-        // for (a pack from before 1.1.0); the whole-folder link of 0.7.6's builds goes.
+        // for (a pack from before 1.1.0), those the user's own patches name too; the whole-folder link of 0.7.6's builds goes.
         do {
-            try store.linkCode(.chinesePinyin, from: RimeDirectories.code)
+            try store.linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)
         } catch {
             log.error("could not link the Rime scripts: \(String(describing: error), privacy: .public)")
         }

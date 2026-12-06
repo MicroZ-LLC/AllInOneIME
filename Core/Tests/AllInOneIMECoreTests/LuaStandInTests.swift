@@ -124,6 +124,62 @@ struct LuaStandInTests {
         #expect(pack.files() == ["search", "search/init.lua"], "the pack's own folder stays")
     }
 
+    /// A module only the Rime user folder's own files name gets a stand-in too (the review's B4): a schema of the user's
+    /// own there (`rime_ice.schema.yaml`, which librime takes over the pack's) and a patch (`*.custom.yaml`: rime-ice's
+    /// optional modules, added as its scripts say, mid-line). Each goes in the pack's `lua/`, nothing in the user folder
+    /// (the user's own script of a module's name there stays as it is); no other file there is read (not its `build/`,
+    /// nor a `.yaml` that is neither); one the user's files no longer name goes.
+    @Test func modulesTheUsersOwnFilesNameGetStandIns() throws {
+        let pack = try Pack(schema: "engine:\n  translators:\n    - lua_translator@*date_translator\n")
+        defer { try? FileManager.default.removeItem(at: pack.root) }
+        let user = pack.root.appendingPathComponent("Rime", isDirectory: true)
+        let schema = "engine:\n  processors:\n    - lua_processor@*cold_word_drop.processor\n  filters:\n"
+            + "    - lua_filter@*is_in_user_dict  # 用户词标记\n    - uniquifier\n"
+        try Pack.write(schema, to: user.appendingPathComponent("rime_ice.schema.yaml"))
+        let patch = "patch:\n  engine/filters/@next: lua_filter@*cn_en_spacer\n  \"engine/translators/+\": [lua_translator@*force_gc]\n"
+        try Pack.write(patch, to: user.appendingPathComponent("rime_ice.custom.yaml"))
+        try Pack.write("patch:\n  engine/filters/@next: lua_filter@*not_read\n", to: user.appendingPathComponent("squirrel.yaml"))
+        try Pack.write("engine:\n  filters:\n    - lua_filter@*not_read_either\n", to: user.appendingPathComponent("build/rime_ice.schema.yaml"))
+        try Pack.write("-- the user's own\n", to: user.appendingPathComponent("lua/cn_en_spacer.lua"))
+        let usersFiles = try FileManager.default.subpathsOfDirectory(atPath: user.path).sorted()
+
+        try pack.store.linkCode(.chinesePinyin, from: pack.app, userDir: user)
+        let modules = ["date_translator": LuaStandIn.translator, "cold_word_drop/processor": .processor,
+                       "is_in_user_dict": .filter, "cn_en_spacer": .filter, "force_gc": .translator]
+        for (path, kind) in modules { #expect(pack.text("\(path).lua") == kind.text, "\(path).lua") }
+        #expect(LanguagePackStore.standIns(in: pack.lua) == modules.keys.map { "\($0).lua" }.sorted())
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: user.path).sorted() == usersFiles, "nothing written in the user folder")
+        #expect(try String(contentsOf: user.appendingPathComponent("lua/cn_en_spacer.lua"), encoding: .utf8) == "-- the user's own\n")
+
+        try Pack.write("patch:\n  menu/page_size: 6\n", to: user.appendingPathComponent("rime_ice.custom.yaml"))
+        try pack.store.linkCode(.chinesePinyin, from: pack.app, userDir: user)
+        #expect(LanguagePackStore.standIns(in: pack.lua) == ["cold_word_drop/processor.lua", "date_translator.lua", "is_in_user_dict.lua"])
+    }
+
+    /// What the automatic update swaps in while the stand-ins are placed is never replaced nor removed (the review's nit
+    /// 1): a stand-in written where the module's own script is by then leaves it as it is, and a stand-in's (or an empty
+    /// folder's) removal that finds the pack's own script (or folder) there puts it back, nothing left aside. A stand-in
+    /// of another kind is still replaced, and one removed.
+    @Test func whatTookAStandInsPlaceMeanwhileStays() throws {
+        let own = ["lua/date_translator.lua": "-- rime-ice's date_translator\n", "lua/cold_word_drop/filter.lua": "-- rime-ice's\n"]
+        let pack = try Pack(schema: "schema: {}\n", files: own)
+        defer { try? FileManager.default.removeItem(at: pack.root) }
+        let script = pack.lua.appendingPathComponent("date_translator.lua")
+        try LanguagePackStore.placeStandIn(.translator, at: script)
+        #expect(pack.text("date_translator.lua") == "-- rime-ice's date_translator\n")
+        #expect(try !LanguagePackStore.removeIfStill(script, LuaStandIn.isStandIn))
+        #expect(try !LanguagePackStore.removeIfStill(pack.lua.appendingPathComponent("cold_word_drop"), LanguagePackStore.isEmptyFolder))
+        #expect(pack.files() == ["cold_word_drop", "cold_word_drop/filter.lua", "date_translator.lua"], "nothing left aside")
+        for (path, text) in own { #expect(pack.text(String(path.dropFirst(4))) == text, "\(path) stays the pack's") }
+
+        let standIn = pack.lua.appendingPathComponent("uuid.lua")
+        try LanguagePackStore.placeStandIn(.filter, at: standIn)
+        try LanguagePackStore.placeStandIn(.translator, at: standIn)
+        #expect(pack.text("uuid.lua") == LuaStandIn.translator.text)
+        #expect(try LanguagePackStore.removeIfStill(standIn, LuaStandIn.isStandIn))
+        #expect(pack.files() == ["cold_word_drop", "cold_word_drop/filter.lua", "date_translator.lua"])
+    }
+
     /// No `lua/` and no module named: nothing is made (no app Lua either).
     @Test func nothingNamedNothingMade() throws {
         let pack = try Pack(schema: "schema: {}\n")

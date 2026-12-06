@@ -3,7 +3,8 @@ import Foundation
 // rime-ice's Lua scripts (GPL-3.0) are the Chinese pack's since its 1.1.0, in its `lua/`, with rime-ice's lunar
 // database and LICENSE beside them: since 0.7.7 the app carries nothing GPL (the owner, 2026-12-05). The app keeps only
 // its own Lua, which isn't (`LanguagePackStore.appLua`), and links it into the pack's `lua/` file by file. A pack from
-// before (1.0.0) has no `lua/`: each module its schemas name gets a stand-in of the app's that does nothing (`LuaStandIn`).
+// before (1.0.0) has no `lua/`: each module its schemas (or the user's own Rime files) name gets a stand-in of the app's
+// that does nothing (`LuaStandIn`).
 
 extension LanguagePack {
     /// Whether the pack may carry a `lua/` of scripts (`LanguagePackStore.validateLua`): the Chinese pack alone, whose
@@ -70,21 +71,23 @@ extension LanguagePackStore {
 
     /// Links the app's own Lua (`appLua`, in `code`: `Contents/SharedSupport/rime-lua`) into the pack's `lua/` file by
     /// file, beside the pack's own scripts (rime-ice's, since its 1.1.0), never in place of one: a file of the pack's own
-    /// with the name stays (as `linkData` does for the shape codes' tables). Then each module the pack's schemas name that
-    /// has no script there gets the app's stand-in (`LuaStandIn`, `placeStandIns`): with a pack from before 1.1.0, each of
+    /// with the name stays (as `linkData` does for the shape codes' tables). Then each module the pack's schemas, or the
+    /// Rime user folder's (`userDir`) own schemas and patches, name that has no script there gets the app's stand-in
+    /// (`LuaStandIn`, `placeStandIns`), there and never in the user folder: with a pack from before 1.1.0, each of
     /// rime-ice's. A pack without a `lua/` (1.0.0, or one taken over from an old app's bundle) gets a real folder for them.
-    /// A link to a file the app doesn't have (`code` nil, or without it) goes, and a folder left empty with it. The `lua`
-    /// link 0.7.6's and 0.7.7's first builds made to their whole `rime-lua` (rime-ice's scripts in it) is removed, never
-    /// what it points to. Called before every engine start (`RimeStartup.start`), so a moved or updated app, and a pack
-    /// updated in place, are followed.
-    public func linkCode(_ pack: LanguagePack, from code: URL?) throws {
+    /// A link to a file the app doesn't have (`code` nil, or without it) goes, and a folder left empty with it (never one
+    /// the automatic update swapped in meanwhile: `removeIfStill`). The `lua` link 0.7.6's and 0.7.7's first builds made
+    /// to their whole `rime-lua` (rime-ice's scripts in it) is removed, never what it points to. Called before every
+    /// engine start (`RimeStartup.start`), so a moved or updated app, a pack updated in place and the user's own patches
+    /// are followed.
+    public func linkCode(_ pack: LanguagePack, from code: URL?, userDir: URL? = nil) throws {
         let fm = FileManager.default
         let lua = folder(pack).appendingPathComponent(Self.luaFolder, isDirectory: true)
         if (try? fm.destinationOfSymbolicLink(atPath: lua.path)) != nil { try fm.removeItem(at: lua) }
         let wanted = Self.appLua.compactMap { name in
             code.map { $0.appendingPathComponent(name) }.flatMap { fm.fileExists(atPath: $0.path) ? (name, $0) : nil }
         }
-        let modules = LuaStandIn.modules(inSchemasOf: folder(pack))
+        let modules = LuaStandIn.modules(inSchemasOf: folder(pack), user: userDir)
         var folder: ObjCBool = false
         if !fm.fileExists(atPath: lua.path, isDirectory: &folder) {
             guard !wanted.isEmpty || !modules.isEmpty else { return }
@@ -109,6 +112,6 @@ extension LanguagePackStore {
             try fm.createSymbolicLink(at: link, withDestinationURL: source)
         }
         try placeStandIns(modules, in: lua)
-        if try fm.contentsOfDirectory(atPath: lua.path).isEmpty { try fm.removeItem(at: lua) }
+        if Self.isEmptyFolder(lua) { _ = try Self.removeIfStill(lua, Self.isEmptyFolder) }
     }
 }

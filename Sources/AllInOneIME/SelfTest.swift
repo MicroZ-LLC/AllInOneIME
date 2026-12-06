@@ -2657,7 +2657,7 @@ enum SelfTest {
         // A downloaded pack: the app's own Lua linked into its lua/ (rime-ice's scripts are the pack's), as at launch.
         if FileManager.default.fileExists(atPath: shared.appendingPathComponent("install.json").path) {
             check((try? LanguagePackStore(directory: shared.deletingLastPathComponent())
-                .linkCode(.chinesePinyin, from: RimeDirectories.code)) != nil, "the app's Rime scripts linked into the pack")
+                .linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)) != nil, "the app's Rime scripts linked into the pack")
         }
         let userDir = snapshotDirectory.appendingPathComponent("rime-user")
         let logDir = snapshotDirectory.appendingPathComponent("rime-log")
