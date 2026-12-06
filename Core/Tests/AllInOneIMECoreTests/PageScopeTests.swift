@@ -233,15 +233,20 @@ struct PageScopeTests {
         #expect(!sent.contains("OTHER-CHAT"))
     }
 
-    // MARK: - The whole page, as before
+    // MARK: - A frame; the whole page, as before
 
-    /// The caret in a document editor (its text drawn, not told; the caret's box in a frame of its own): the whole page.
-    @Test func aDocumentEditorIsTheWholePage() {
+    /// The caret in a document editor whose box is in a frame of its own (its text drawn, not told): the frame, as any
+    /// box in a frame with no pane and no thread in it (the second review, C3: a comment widget sends the widget, not
+    /// the page around it). Before, the whole page went: the editor's menus and ruler beside the box's line; now the
+    /// frame's visible text, here the box's line alone, after the title and the address, as "this pane". A document
+    /// editor in the page itself, no pane and no list around it: the whole page, as before.
+    @Test func aDocumentEditorInAFrameIsItsFrame() {
         let rows = Rows()
         let chrome = group([text("DOC-TITLE Untitled document", rows), text("File Edit View Insert Format Tools", rows),
                             button("Bold", rows), text(filler("DOC-RULER", 120), rows)], subrole: "AXLandmarkBanner")
         let inFrame = page([chrome, group([group([])]), PageNode(role: "AXWebArea", children: [group([box("Document content", rows)])])])
-        #expect(frontText(inFrame) == wholePage(inFrame) && frontText(inFrame).contains("DOC-TITLE"))
+        #expect(frontText(inFrame) == "Re: Quarterly plan - Mail\nhttps://mail.example.com/#inbox/1\n★ [field: Document content]   ← you are here")
+        #expect(!frontText(inFrame).contains("DOC-TITLE") && context(inFrame).threadPane)
         let rows2 = Rows()
         let inPage = page([group([text("DOC-TITLE Untitled document", rows2), text("File Edit View", rows2)]),
                            group([group([box("Document content", rows2)])])])
@@ -547,5 +552,252 @@ struct PageScopeTests {
         #expect(chip(shortMail(), en) == "Page: Re: Quarterly plan - Mail · this pane")
         #expect(chip(shortMail(), zh) == "网页：Re: Quarterly plan - Mail · 这一栏")
         #expect(chip(mail(focused: false), en) == "Page: Re: Quarterly plan - Mail")
+    }
+}
+
+/// A link whose words are on the screen (a row of a list of other chats or folders).
+private func link(_ words: String, _ rows: Rows) -> PageNode {
+    let frame = rows.next()
+    return PageNode(role: "AXLink", frame: frame, children: [PageNode(role: "AXStaticText", value: words, frame: frame)])
+}
+
+/// A list (`<ul>`, `role=list`): AXList, as Chrome tells it.
+private func list(_ items: [PageNode], id: String? = nil) -> PageNode {
+    group(items, subrole: "AXContentList", id: id, role: "AXList")
+}
+
+/// The second review of the page scope (0.7.7): an empty scope never falls back to the window (P1), a list of other
+/// chats or folders beside a short thread is a pane (P2), a box outside the main landmark takes main's posts (C1), a
+/// landmark inside a message is the message's (C4), a box in a frame takes its frame (C3).
+struct PageScopeSecondReviewTests {
+    // MARK: - P1: an empty scope is nothing, and says it was scoped
+
+    /// The caret in a new chat's box scrolled out of view: the read says it was scoped (a message box's), and holds
+    /// nothing, so nothing goes, never the window in its place; a page read with no message box isn't scoped.
+    @Test func aScopedReadThatShowsNothingSaysItWasScoped() {
+        let rows = Rows()
+        let navigation = group((1...12).map { text(filler(String(format: "OTHER-CHAT-%02d", $0), 60), rows) },
+                               subrole: "AXLandmarkNavigation")
+        let empty = page([navigation, group([group([PageNode(role: "AXTextArea", label: "Ask", focused: true, frame: offScreen)])])])
+        let read = context(empty)
+        #expect(read.scoped && read.thread == nil && read.visible == nil)
+        #expect(FrontContext(app: "Safari", source: .page(read)).isEmpty)
+        // A message box that shows its thread: scoped too.
+        #expect(context(mail()).scoped && context(mail()).thread != nil)
+        // No message box (the focus out of the page, a one-line field, a search box): not scoped, the visible page.
+        #expect(!context(mail(focused: false)).scoped)
+        let line = page([group([text(filler("POST", 300), rows), box("Comment", rows, role: "AXTextField")])])
+        #expect(!context(line).scoped && context(line).visible != nil)
+    }
+
+    // MARK: - P2: a list beside a short thread is a pane
+
+    /// (1) A new chat beside an AXList of other chats (no landmark): its pane (its heading and the composer), never the
+    /// chats' titles.
+    @Test func aNewChatBesideAListOfChatsTakesItsPane() {
+        let rows = Rows()
+        let chats = list((1...12).map { group([text(filler(String(format: "OTHER-CHAT-%02d", $0), 60), rows)]) })
+        let pane = group([heading("CHAT-NAME New chat", rows), group([box("Message", rows)])], id: "pane")
+        let chat = page([group([chats, pane])])
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "pane")
+        let sent = frontText(chat)
+        #expect(sent.contains("CHAT-NAME New chat") && sent.contains("★ [field: Message]") && !sent.contains("OTHER-CHAT"))
+        #expect(context(chat).threadPane)
+        // Nothing in its pane but the box, the chats a list of links: still its pane, never the links.
+        let rows2 = Rows()
+        let links = list((1...12).map { group([link(filler(String(format: "OTHER-CHAT-%02d", $0), 60), rows2)]) })
+        let bare = page([group([links, group([group([box("Ask anything", rows2)])], id: "pane")])])
+        #expect(PageContext.threadScope(in: bare, viewport: window)?.domID == "pane")
+        #expect(!frontText(bare).contains("OTHER-CHAT"))
+        // Its box scrolled out of view: nothing at all (P1), never the links.
+        let away = page([group([links, group([group([PageNode(role: "AXTextArea", label: "Ask", focused: true, frame: offScreen)])])])])
+        #expect(context(away).scoped && FrontContext(app: "Google Chrome", source: .page(context(away))).isEmpty)
+    }
+
+    /// (2) A short mail (120 characters) beside plain groups of short link rows (a folder list, no landmark, no list
+    /// role): the mail's pane, never the rows.
+    @Test func aShortMailBesideRowsOfLinksTakesItsPane() {
+        let rows = Rows()
+        let folders = group((1...8).map { group([link(String(format: "FOLDER-ROW-%02d Inbox", $0), rows)]) })
+        let message = group([text("MSG-01 from Ann", rows), text(filler("MSG-BODY-01", 105), rows)])
+        let form = group([text("REPLY-FORM To: Ann", rows), box("Message Body", rows)], subrole: "AXLandmarkRegion")
+        let mailPage = page([group([folders, group([message, form], id: "mail-pane")])])
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "mail-pane")
+        let sent = frontText(mailPage)
+        #expect(sent.contains("MSG-BODY-01") && sent.contains("REPLY-FORM") && sent.contains("★ [field: Message Body]"))
+        #expect(!sent.contains("FOLDER-ROW"))
+    }
+
+    /// (3) A chat whose messages are a list of short ones (each under 100 characters, 300 in all) right before the
+    /// composer: the messages and the composer, the thread.
+    @Test func aChatOfShortMessagesInAListKeepsThem() {
+        let rows = Rows()
+        let messages = list((1...6).map { group([text(filler(String(format: "CHAT-MSG-%02d", $0), 50), rows)]) })
+        let chat = page([group([messages, group([box("Message", rows)])], id: "pane")])
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "pane")
+        let sent = frontText(chat)
+        for part in (1...6).map({ String(format: "CHAT-MSG-%02d", $0) }) + ["★ [field: Message]"] { #expect(sent.contains(part), "\(part)") }
+        #expect(!context(chat).threadPane)
+        // Its composer deep in wrappers, with a toolbar's buttons and a hint after the box: the same.
+        let rows2 = Rows()
+        let deep = page([group([list((1...6).map { group([text(filler(String(format: "CHAT-MSG-%02d", $0), 50), rows2)]) }),
+                                group([group([button("Bold", rows2), group([group([box("Message", rows2)])])]),
+                                       text("Enter to send", rows2), button("Send", rows2)])], id: "pane")])
+        #expect(PageContext.threadScope(in: deep, viewport: window)?.domID == "pane")
+        #expect(frontText(deep).contains("CHAT-MSG-01") && frontText(deep).contains("CHAT-MSG-06"))
+        // Messages with an author's button and a time's link in each: still the chat's messages.
+        let rows3 = Rows()
+        let authored = list((1...6).map {
+            group([button("Ann Example", rows3), link("10:4\($0)", rows3), text(filler(String(format: "CHAT-MSG-%02d", $0), 40), rows3)])
+        })
+        let slackLike = page([group([authored, group([box("Message", rows3)])], id: "pane")])
+        #expect(PageContext.threadScope(in: slackLike, viewport: window)?.domID == "pane")
+        #expect(frontText(slackLike).contains("CHAT-MSG-01") && frontText(slackLike).contains("CHAT-MSG-06"))
+    }
+
+    /// (4) The chat of short messages beside a list of other chats: the messages, never the other chats, even a few
+    /// short ones that add no more than a quarter to the thread.
+    @Test func aChatOfShortMessagesBesideAListOfChatsKeepsOnlyTheMessages() {
+        for (count, length) in [(12, 60), (5, 15)] {
+            let rows = Rows()
+            let chats = list((1...count).map { group([text(filler(String(format: "OTHER-%02d", $0), length), rows)]) })
+            let messages = list((1...6).map { group([text(filler(String(format: "CHAT-MSG-%02d", $0), 50), rows)]) })
+            let chat = page([group([chats, group([messages, group([box("Message", rows)])], id: "pane")])])
+            #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "pane", "\(count)")
+            let sent = frontText(chat)
+            #expect(sent.contains("CHAT-MSG-01") && sent.contains("CHAT-MSG-06") && !sent.contains("OTHER-"), "\(count)")
+        }
+    }
+
+    /// (5) The measured mail shape still gives its thread; the short mail its pane.
+    @Test func theMeasuredMailStillGivesItsThread() {
+        #expect(PageContext.threadScope(in: mail(), viewport: window)?.domID == "thread-outer")
+        #expect(PageContext.threadScope(in: shortMail(), viewport: window)?.domID == "mail-pane")
+        #expect(frontText(mail()).contains("THREAD-BODY-08") && !frontText(mail()).contains("INBOX-ROW"))
+    }
+
+    /// A forum's reply form with short help text (under 200) below its posts' list: the posts are the thread.
+    @Test func aForumWithShortHelpKeepsItsPosts() {
+        let rows = Rows()
+        let posts = list((1...4).map { group([text(filler(String(format: "POST-%02d", $0), 150), rows)]) })
+        let form = group([text(filler("HELP-TEXT", 100), rows), box("Reply", rows), button("Post reply", rows)],
+                         subrole: "AXLandmarkForm")
+        let forum = page([group([text("NAV-LABEL Home", rows)], subrole: "AXLandmarkNavigation"),
+                          group([heading("FORUM-TOPIC Widgets", rows), posts, form], subrole: "AXLandmarkMain", id: "main")])
+        #expect(PageContext.threadScope(in: forum, viewport: window)?.domID == "main")
+        let sent = frontText(forum)
+        #expect(sent.contains("POST-01") && sent.contains("POST-04") && sent.contains("HELP-TEXT") && !sent.contains("NAV-LABEL"))
+    }
+
+    /// An earlier mail that is mostly a table of short rows (a receipt) above a bare reply form: the thread's own
+    /// message, kept with the rest of the thread; and a list of comments after the box is the thread's.
+    @Test func aReceiptInAThreadAndCommentsAfterTheBoxAreTheThreads() {
+        let rows = Rows()
+        let receipt = group([text("MSG-01 from Shop", rows), table((1...6).map { "RECEIPT-ROW-0\($0) item 4.00" }, rows)])
+        let reply = group([text("MSG-02 from Ann", rows), text(filler("MSG-BODY-02", 60), rows)])
+        let form = group([text("REPLY-FORM To: Shop", rows), box("Message Body", rows)], subrole: "AXLandmarkRegion")
+        let mail = group([heading("MAIL-SUBJECT Your order", rows), group([receipt, reply, form], id: "thread")], id: "mail")
+        let inbox = group([table((1...20).map { filler(String(format: "INBOX-ROW-%02d", $0), 100) }, Rows())], subrole: "AXTabPanel")
+        let mailPage = page([group([inbox, mail], subrole: "AXLandmarkMain")])
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "mail")
+        let sent = frontText(mailPage)
+        #expect(sent.contains("RECEIPT-ROW-01") && sent.contains("RECEIPT-ROW-06") && sent.contains("MSG-BODY-02"))
+        #expect(!sent.contains("INBOX-ROW"))
+        let rows2 = Rows()
+        let comments = list((1...6).map { group([text(filler(String(format: "COMMENT-%02d", $0), 60), rows2)]) })
+        let post = page([group([text("SIDEBAR-RELATED", rows2)], subrole: "AXLandmarkComplementary"),
+                         group([text(filler("POST-TEXT", 300), rows2), group([box("Reply", rows2)]), comments], id: "thread")])
+        #expect(PageContext.threadScope(in: post, viewport: window)?.domID == "thread")
+        #expect(frontText(post).contains("POST-TEXT") && frontText(post).contains("COMMENT-06") && !frontText(post).contains("SIDEBAR"))
+    }
+
+    // MARK: - C1: a box outside the main landmark
+
+    /// A composer in a drawer beside the main landmark (a portal), the posts in main: main's posts and the composer, its
+    /// thread; never the banner, the navigation or main's own sidebar ("Related").
+    @Test func aDrawerBesideMainTakesMainsPosts() {
+        let rows = Rows()
+        let main = group([group((1...6).map { text(filler(String(format: "POST-%02d", $0), 250), rows) }),
+                          group([text("RELATED Other topics", rows)], subrole: "AXLandmarkComplementary")],
+                         subrole: "AXLandmarkMain")
+        let drawer = group([group([box("Reply", rows)])], id: "drawer")
+        let forum = page([group([text("SITE-BANNER Example", rows)], subrole: "AXLandmarkBanner"),
+                          group([text("NAV-LABEL Home", rows)], subrole: "AXLandmarkNavigation"), main, drawer])
+        #expect(PageContext.threadScope(in: forum, viewport: window)?.domID == "drawer")
+        let read = context(forum)
+        #expect(read.scoped && !read.threadPane)
+        let sent = frontText(forum)
+        for part in ["POST-01", "POST-06", "★ [field: Reply]"] { #expect(sent.contains(part), "\(part)") }
+        for part in ["SITE-BANNER", "NAV-LABEL", "RELATED"] { #expect(!sent.contains(part), "\(part)") }
+        #expect(sent.hasSuffix("★ [field: Reply]   ← you are here"))
+        // A drawer holding a thread of its own (200 characters or more): the drawer, not main.
+        let rows2 = Rows()
+        let chatDrawer = group([group((1...3).map { text(filler(String(format: "DRAWER-MSG-%02d", $0), 100), rows2) }),
+                                group([box("Reply", rows2)])], id: "drawer")
+        let withChat = page([group([text("NAV-LABEL Home", rows2)], subrole: "AXLandmarkNavigation"),
+                             group([text(filler("POST-01", 1500), rows2)], subrole: "AXLandmarkMain"), chatDrawer])
+        #expect(PageContext.threadScope(in: withChat, viewport: window)?.domID == "drawer")
+        #expect(frontText(withChat).contains("DRAWER-MSG-03") && !frontText(withChat).contains("POST-01"))
+    }
+
+    // MARK: - C4: a landmark inside a message
+
+    /// An earlier HTML mail holding a header, a navigation and a footer of its own: the message's text, kept whole, and
+    /// it ends nothing (the subject above the thread still goes); a pane beside the thread that only wraps a landmark
+    /// is still cut.
+    @Test func aLandmarkInsideAMessageIsTheMessages() {
+        let rows = Rows()
+        let newsletter = group([group([text("NEWSLETTER-HEADER Acme news", rows)], subrole: "AXLandmarkBanner"),
+                                text(filler("MSG-BODY-01", 150), rows),
+                                group([link("NEWSLETTER-NAV Shop", rows)], subrole: "AXLandmarkNavigation"),
+                                group([text("NEWSLETTER-FOOTER Unsubscribe", rows)], subrole: "AXLandmarkContentInfo")])
+        let first = group([text("MSG-01 from Acme", rows), newsletter])
+        let second = group([text("MSG-02 from Bo", rows), text(filler("MSG-BODY-02", 60), rows)])
+        let form = group([text("REPLY-FORM To: Acme", rows), box("Message Body", rows)], subrole: "AXLandmarkRegion")
+        let mail = group([heading("MAIL-SUBJECT Spring sale", rows), group([first, second, form], id: "thread")], id: "mail")
+        let inbox = group([table((1...20).map { filler(String(format: "INBOX-ROW-%02d", $0), 100) }, Rows())], subrole: "AXTabPanel")
+        let mailPage = page([group([inbox, mail], subrole: "AXLandmarkMain")])
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "mail")
+        let sent = frontText(mailPage)
+        for part in ["MAIL-SUBJECT", "NEWSLETTER-HEADER", "MSG-BODY-01", "NEWSLETTER-NAV", "NEWSLETTER-FOOTER", "MSG-BODY-02", "★"] {
+            #expect(sent.contains(part), "\(part)")
+        }
+        #expect(!sent.contains("INBOX-ROW"))
+        // A pane by the test (a landmark that is a wrapper's only content beside the messages): cut out.
+        let rows2 = Rows()
+        let details = group([group([group([text("DETAILS-PANE Members", rows2), text(filler("DETAILS-FILES", 200), rows2)],
+                                          subrole: "AXLandmarkComplementary")])])
+        let messages = group((1...4).map { text(filler(String(format: "CHAT-MSG-%02d", $0), 150), rows2) })
+        let conversation = group([messages, group([box("Message", rows2)]), details], id: "conversation")
+        let chat = page([group([text("SITE-BANNER", rows2)], subrole: "AXLandmarkBanner"), conversation])
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "conversation")
+        #expect(frontText(chat).contains("CHAT-MSG-04") && !frontText(chat).contains("DETAILS"))
+        // A site's name beside its navigation (a short label): still a pane, cut out.
+        let rows3 = Rows()
+        let header = group([text("SITE-NAME Example", rows3),
+                            group((1...4).map { link("NAV-LINK \($0)", rows3) }, subrole: "AXLandmarkNavigation")])
+        let thread = group([header, group((1...4).map { text(filler(String(format: "CHAT-MSG-%02d", $0), 150), rows3) }),
+                            group([box("Message", rows3)])], id: "conversation")
+        #expect(PageContext.threadScope(in: page([thread]), viewport: window)?.domID == "conversation")
+        #expect(frontText(page([thread])).contains("CHAT-MSG-04") && !frontText(page([thread])).contains("NAV-LINK"))
+    }
+
+    // MARK: - C3: a box in a frame
+
+    /// A comment widget in a frame of its own, below an article in the page: the widget (its comments and the box),
+    /// never the article around it.
+    @Test func aCommentWidgetInAFrameIsItsFrame() {
+        let rows = Rows()
+        let widget = PageNode(role: "AXWebArea", domID: "widget", children: [
+            heading("WIDGET-COMMENTS 2 comments", rows),
+            group([text(filler("WIDGET-COMMENT-1", 60), rows), text(filler("WIDGET-COMMENT-2", 60), rows)]),
+            group([box("Add a comment", rows)]),
+        ])
+        let article = page([group([text(filler("ARTICLE-TEXT", 1500), rows)]), widget])
+        #expect(PageContext.threadScope(in: article, viewport: window)?.domID == "widget")
+        let sent = frontText(article)
+        #expect(sent.contains("WIDGET-COMMENTS") && sent.contains("WIDGET-COMMENT-2") && sent.contains("★ [field: Add a comment]"))
+        #expect(!sent.contains("ARTICLE-TEXT"))
+        #expect(context(article).threadPane)
     }
 }

@@ -77,10 +77,13 @@ public struct PageContext: Sendable, Equatable {
     public var threadBox: Range<Int>?
     /// `thread` is the box's own pane (too little before the box to be a thread: a new chat, a short mail).
     public var threadPane: Bool
+    /// The caret is in a message box (`scope`): only its thread or pane goes, in place of the visible page, even where
+    /// it shows nothing; never the visible page or the window's text then (`FrontContextWays`).
+    public var scoped: Bool
 
     public init(url: String, title: String, field: String? = nil, surrounding: String? = nil, underPointer: String? = nil,
                 selection: String? = nil, visible: String? = nil, thread: String? = nil, threadBox: Range<Int>? = nil,
-                threadPane: Bool = false) {
+                threadPane: Bool = false, scoped: Bool = false) {
         self.url = url
         self.title = title
         self.field = field
@@ -91,6 +94,7 @@ public struct PageContext: Sendable, Equatable {
         self.thread = thread
         self.threadBox = threadBox
         self.threadPane = threadPane
+        self.scoped = scoped
     }
 
     public var isEmpty: Bool {
@@ -114,7 +118,9 @@ public struct PageContext: Sendable, Equatable {
             context.selection = clip(selection, Limits.selection)
         }
         if let taken {
-            // The box's thread or pane in place of the visible page, never with it (nothing at all where it shows nothing).
+            // The box's thread or pane in place of the visible page, never with it (nothing at all where it shows nothing,
+            // never the window's text either: `scoped`).
+            context.scoped = true
             if let thread = threadText(taken, viewport: viewport) {
                 (context.thread, context.threadBox, context.threadPane) = (thread.text, thread.box, !taken.thread)
             }
@@ -221,10 +227,12 @@ public struct PageContext: Sendable, Equatable {
     }
 
     /// `render`'s lines, not clipped. With `field` (the indices from `node` down to the focused field: a message box's
-    /// thread or pane) the panes beside the field's branch are left out (a landmark of `paneSubroles` not holding the
-    /// field, a table pane beside its branch: `isTable`), and `box` says where the field is among the lines: its own
-    /// line, or, out of view, the empty range where it would be.
-    static func reading(_ node: PageNode, viewport: CGRect?, limit: Int, field: [Int]? = nil) -> (lines: [String], box: Range<Int>?) {
+    /// thread or pane) the panes beside the field's branch are left out (`isPane`: a landmark pane, a table pane; a
+    /// landmark inside a message is the message's), and `box` says where the field is among the lines: its own line, or,
+    /// out of view, the empty range where it would be. With `landmarks`, every landmark of `paneSubroles` off the way is
+    /// left out too, wherever it is (the page's main landmark read as a thread: its own sidebars).
+    static func reading(_ node: PageNode, viewport: CGRect?, limit: Int, field: [Int]? = nil,
+                        landmarks: Bool = false) -> (lines: [String], box: Range<Int>?) {
         var lines: [String] = [], current = "", lastY: CGFloat = -.infinity, total = 0, box: Range<Int>?
         func flush() {
             let text = current.trimmingCharacters(in: .whitespaces)
@@ -234,7 +242,7 @@ public struct PageContext: Sendable, Equatable {
         // `way`: the rest of the way to the field when `node` is on it; nil: off it.
         func walk(_ node: PageNode, _ way: ArraySlice<Int>?) {
             guard total < limit else { return }
-            if field != nil, way == nil, paneSubroles.contains(node.subrole ?? "") { return }
+            if landmarks, way == nil, paneSubroles.contains(node.subrole ?? "") { return }
             if let viewport, let frame = node.frame, frame.height <= 1 || !frame.intersects(viewport) {
                 if way != nil { flush(); box = lines.count..<lines.count }  // the field, out of view: where it would be
                 return
@@ -258,7 +266,7 @@ public struct PageContext: Sendable, Equatable {
             if node.role == "AXHeading" { flush() }
             for (index, child) in node.children.enumerated() {
                 let below = way.flatMap { $0.first == index ? $0.dropFirst() : nil }
-                if way != nil, below == nil, isTable(child, viewport) { continue }  // a table pane beside the branch
+                if way != nil, below == nil, isPane(child, viewport) { continue }  // a pane beside the branch
                 walk(child, below)
             }
             if node.role == "AXHeading" { flush() }

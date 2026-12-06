@@ -7,10 +7,13 @@ section: Added
 - Ask about what is in front of you without copy and paste: a short request after @ that points at it ("@ 总结这个",
   "@ 这个怎么回", "@ what does this page say", `@translate 上面的，翻成日语`) reads the text of the window you are typing in,
   through Accessibility, never the screen: a chat app's conversation, the visible part of the page in Chrome, Edge, Arc,
-  Brave, the other Chromium browsers and Safari (with the caret in a message or reply box, only the thread that box
-  belongs to, its latest part, or, with too little above the box to be a thread (a new chat, a short email, a compose
-  form), the box's own pane: an open email's messages, never the inbox, the navigation or another pane beside it; `@reply`
-  and `@agent` in Chrome take the same, never the whole page with it), the files selected in Finder
+  Brave, the other Chromium browsers and Safari (with the caret in a message or reply box, a multi-line one, only the
+  thread that box belongs to, its latest part, or, with too little above the box to be a thread (a new chat, a short
+  email, a compose form), the box's own pane: an open email's messages, never the inbox, the navigation, a list of other
+  chats or folders or another pane beside it; a reply box outside the page's main content takes that content's posts, a
+  box in a frame at most its frame; where that shows nothing, nothing is read, never the rest of the window; a one-line
+  box, or a page where no pane can be told (no landmarks, lists or tables) with under 200 characters before the box,
+  takes the visible page; `@reply` and `@agent` in Chrome take the same, never the whole page with it), the files selected in Finder
   (a plain-text file's first characters too, which the panel says; none on a network volume), any other app's visible window text. The panel shows what was read before anything is sent
   ("Slack: conversation, 12 messages", "Page: …", "Page: … · this thread" or "· this pane" where only that goes,
   "Finder: 2 files", "Notes: window text, 8 lines"), "Reading…"
@@ -46,8 +49,10 @@ section: Added
 
 - 不用复制粘贴就能问眼前的内容：@ 后面短短一句、指着眼前的东西（“@ 总结这个”、“@ 这个怎么回”、“@ what does this page say”、
   `@translate 上面的，翻成日语`）时，通过辅助功能读取正在打字的窗口里的文字，从不截屏：聊天 App 的对话、Chrome、Edge、Arc、Brave 等
-  Chromium 浏览器和 Safari 网页里看得到的部分（光标在回复框、消息框里时只带这个框所在的那个对话，最新的部分；框上面的内容太少、算不上对话时
-  （新开的聊天、很短的邮件、写信的表单）只带这个框所在的那一栏：打开的邮件只带这封邮件的往来，从不带旁边的收件箱、导航或其他栏；Chrome 里的
+  Chromium 浏览器和 Safari 网页里看得到的部分（光标在回复框、消息框（多行的框）里时只带这个框所在的那个对话，最新的部分；框上面的内容太少、算不上对话时
+  （新开的聊天、很短的邮件、写信的表单）只带这个框所在的那一栏：打开的邮件只带这封邮件的往来，从不带旁边的收件箱、导航、别的聊天或文件夹的列表或其他栏；
+  回复框在网页主要内容之外时连同主要内容里的帖子一起带，框在内嵌框架里时最多带这个框架；这些地方什么都看不到时什么都不带，不会改带整个窗口；
+  单行的框，以及分不出栏（没有地标、列表或表格）、框前面又不到 200 个字的网页，带看得到的网页；Chrome 里的
   `@reply` 和 `@agent` 带的也一样，不会再连整个网页一起带）、访达里选中的文件（纯文本文件也读开头一段，候选框会写明；网络卷上的不读）、其他 App 窗口里看得到的文字。
   发送之前面板先显示读到了什么（“Slack：对话，12 条消息”、“网页：…”，只带那段对话或那一栏时“网页：… · 这段对话”“网页：… · 这一栏”，“访达：2 个文件”、“备忘录：窗口文字，8 行”），读取时显示“读取中…”，
   读好以后一个 @ 把问 AI 排第一。只有确实指着窗口的词才算：“这个”单独一个或紧跟在要做的事后面（“总结一下这个”“看看这个”）、后面跟着
