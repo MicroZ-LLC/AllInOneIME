@@ -182,7 +182,9 @@ offered for an arbitrary sentence.
 type in, without copying it: `@ 总结这个`, `@ 这个怎么回`, `@question what does this mean`, `@ summarize this page`,
 `@translate 上面的，翻成日语`. A chat app gives its conversation (the messages of the pane you type in, a message a row;
 where the app doesn't tell where a message ends, its latest lines; where that pane can't be read, nothing), a browser
-its page (Chrome, Edge, Arc, Brave, the other Chromium browsers and Safari), Finder the selected files (a plain-text
+its page (Chrome, Edge, Arc, Brave, the other Chromium browsers and Safari: what the window shows of it; with the caret
+in a message or reply box, only the thread that box belongs to, its latest part, not the rest of the page: an open
+email's messages, not the inbox beside it), Finder the selected files (a plain-text
 file's text too, not on a network volume), any other app the window's title and visible content (not a format bar's
 controls), read with Accessibility, never the screen. The panel names it before anything is sent ("Slack:
 conversation, 12 messages", "Page: <title>", "Finder: 2 files", "Notes: window text, 8 lines"; "Reading…" while it's
@@ -1671,7 +1673,8 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   (where you allowed it), never the screen: a chat app's conversation above the field (only the messages of the pane the
   field is in, never a sidebar's other conversations, a tab rail, or a header's toolbar or tabs; where that can't be read,
   nothing of the chat app's window), a browser's page (what the window
-  shows of it and the selection; a Chromium browser's page tree is turned on for the read and off after, an Electron
+  shows of it and the selection; with the caret in a message or reply box, only what it shows of the thread that box
+  belongs to, never the rest of the page, such as an inbox's other emails beside an open one; a Chromium browser's page tree is turned on for the read and off after, an Electron
   app's is woken as for its fields), the files selected in Finder (their names and paths, and the first characters of a
   plain-text file, which the panel says goes too), or any other window's title and visible content (not a toolbar's or
   a format bar's controls). It is read only for an AI command

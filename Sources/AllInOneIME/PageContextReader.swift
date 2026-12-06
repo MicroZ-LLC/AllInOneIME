@@ -178,11 +178,16 @@ enum PageContextReader {
         }
         var snapshot = Snapshot(focusPath: focusPath, focused: focusPath.first, pointer: hit, viewport: viewport, deadline: deadline)
         let page = snapshot.node(web)  // out of time: what was read by then
+        let milliseconds = String(format: "%.0f", (budget - deadline.timeIntervalSinceNow) * 1000)
         let selection = focusPath.first.flatMap { string($0, kAXSelectedTextAttribute) } ?? string(web, kAXSelectedTextAttribute)
-        log.notice("page context: \(snapshot.count) elements read in \(String(format: "%.0f", (budget - deadline.timeIntervalSinceNow) * 1000), privacy: .public) ms")
         let windowTitle = namedByWindow ? window.flatMap { string($0, kAXTitleAttribute) } : nil
         let title = FrontWindowNodes.pageTitle(web: string(web, kAXTitleAttribute), window: windowTitle)
-        return PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection, viewport: viewport)
+        let context = PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection, viewport: viewport)
+        // Counts only, never text: whether a read came too soon after the tree was woken (few elements, the focus not
+        // in it yet) or ran out of time, and whether a message box's thread was taken.
+        let ended = snapshot.cutShort ?? "all read", focus = focusPath.isEmpty ? "not in the page" : "in the page"
+        log.notice("page context: \(snapshot.count) elements read in \(milliseconds, privacy: .public) ms (\(ended, privacy: .public)), focus \(focus, privacy: .public), thread \(context.thread?.count ?? 0) chars")
+        return context
     }
 
     /// The page's elements as `PageNode`s: only those inside the viewport, plus the way to the focused field.
@@ -193,6 +198,8 @@ enum PageContextReader {
         let viewport: CGRect?
         let deadline: Date
         var count = 0
+        /// Why it stopped before reading every visible element: the element limit, or out of time.
+        var cutShort: String?
         static let limit = PageContextReader.elementLimit
         static let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
                             kAXValueAttribute, "AXPlaceholderValue", "AXDOMIdentifier", "AXInvalid", "AXRequired",
@@ -239,7 +246,10 @@ enum PageContextReader {
             node.label = text(2) ?? text(3)
             if ["AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton"].contains(node.role) { return node }
             for child in PageContextReader.children(element) {
-                guard count < Self.limit, Date() < deadline else { break }
+                guard count < Self.limit, Date() < deadline else {
+                    cutShort = count < Self.limit ? "out of time" : "element limit"
+                    break
+                }
                 let onFocusPath = focusPath.contains { CFEqual($0, child) }
                 // Off screen: Chrome pins those to the window's edge with a height of 1 or less.
                 if !onFocusPath, let viewport, let frame = PageContextReader.frame(child), frame.height <= 1 || !frame.intersects(viewport) {

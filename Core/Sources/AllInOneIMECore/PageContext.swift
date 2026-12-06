@@ -68,9 +68,12 @@ public struct PageContext: Sendable, Equatable {
     public var underPointer: String?
     public var selection: String?
     public var visible: String?
+    /// With the caret in a message box: the thread it belongs to (`threadText`), what the window in front sends instead
+    /// of `visible`; `@agent` doesn't take it.
+    public var thread: String?
 
     public init(url: String, title: String, field: String? = nil, surrounding: String? = nil, underPointer: String? = nil,
-                selection: String? = nil, visible: String? = nil) {
+                selection: String? = nil, visible: String? = nil, thread: String? = nil) {
         self.url = url
         self.title = title
         self.field = field
@@ -78,12 +81,16 @@ public struct PageContext: Sendable, Equatable {
         self.underPointer = underPointer
         self.selection = selection
         self.visible = visible
+        self.thread = thread
     }
 
-    public var isEmpty: Bool { field == nil && surrounding == nil && underPointer == nil && selection == nil && visible == nil }
+    public var isEmpty: Bool {
+        field == nil && surrounding == nil && underPointer == nil && selection == nil && visible == nil && thread == nil
+    }
 
     /// The layers of `page` (its web area): the focused field and its form or section, else the section under the
-    /// pointer; `selection` as read; the text inside `viewport` (the window), nil: all of it.
+    /// pointer; `selection` as read; the text inside `viewport` (the window), nil: all of it; the focused message box's
+    /// thread.
     public static func make(page: PageNode, url: String, title: String, selection: String?, viewport: CGRect?) -> PageContext {
         var context = PageContext(url: url, title: title)
         if let path = path(to: { $0.focused && $0.isField }, in: page), let field = path.last, !field.isPassword {
@@ -97,6 +104,7 @@ public struct PageContext: Sendable, Equatable {
         }
         let visible = render(page, viewport: viewport, limit: Limits.visible)
         context.visible = visible.isEmpty ? nil : visible
+        context.thread = threadText(in: page, viewport: viewport)
         return context
     }
 

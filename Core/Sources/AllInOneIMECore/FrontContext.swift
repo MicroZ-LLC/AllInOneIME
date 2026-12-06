@@ -58,21 +58,28 @@ public struct FrontContext: Equatable, Sendable {
     public var isEmpty: Bool {
         switch source {
         case let .conversation(_, messages, _): return Self.lines(messages).isEmpty
-        case let .page(page): return Self.nonEmpty(page.visible) == nil && Self.nonEmpty(page.selection) == nil
+        case let .page(page):
+            return Self.nonEmpty(page.visible) == nil && Self.nonEmpty(page.selection) == nil && Self.nonEmpty(page.thread) == nil
         case let .files(files): return files.isEmpty
         case let .window(_, lines): return Self.lines(lines).isEmpty
         }
     }
 
     /// Its text, at most `limit` characters: a conversation's latest messages (its last lines whole); a page's title, address
-    /// and visible text; the files' names and paths, then a plain-text file's contents; a window's title and lines; each
-    /// from its start.
+    /// and visible text, or, with the caret in a message box, its thread's, what's nearest the box kept (`PageContext.thread`);
+    /// the files' names and paths, then a plain-text file's contents; a window's title and lines; each from its start.
     public func text(limit: Int) -> String {
         switch source {
         case let .conversation(_, messages, _):
             return ReplyContext.lastLines(Self.lines(messages).joined(separator: "\n"), limit: limit)
         case let .page(page):
-            let parts = [page.title, page.url, page.selection, page.visible].compactMap { Self.nonEmpty($0) }
+            let head = [page.title, page.url, page.selection].compactMap { Self.nonEmpty($0) }.joined(separator: "\n")
+            if let thread = Self.nonEmpty(page.thread) {
+                let room = limit - head.count - (head.isEmpty ? 0 : 1)
+                guard room > 0 else { return PageContext.clip(head, limit) }
+                return (head.isEmpty ? "" : head + "\n") + PageContext.nearBox(thread, limit: room)
+            }
+            let parts = [head, page.visible].compactMap { Self.nonEmpty($0) }
             return PageContext.clip(parts.joined(separator: "\n"), limit)
         case let .files(files):
             var parts = files.map { file in file.path.map { "\(file.name) (\($0))" } ?? file.name }
