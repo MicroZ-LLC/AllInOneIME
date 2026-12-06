@@ -17,6 +17,8 @@ extension FrontPointer {
         /// It ended with a German separable particle, dropped: the verb closes a frame around its last word ("fasse das
         /// zusammen").
         private(set) var closedBySeparable = false
+        /// It ended with 一下 or 下 (particles after it or not), dropped: a verb right before it asks (`closesSoftened`).
+        private(set) var endedSoftened = false
         /// Longer than R2 allows a bare demonstrative ("this", "这个"): only one before a front noun, or a place, points.
         private(set) var beyondBare = false
 
@@ -47,6 +49,8 @@ extension FrontPointer {
                     : trailing.first { match($0, at: kept.count - $0.units.count, in: kept) }?.units.count
                 guard let count else { break }
                 if count == 1, separable.contains(last.text) { closedBySeparable = true }
+                // The last thing dropped decides: "这个总结了一下" is no request.
+                endedSoftened = softeners.contains { $0.units.count == count && match($0, at: kept.count - count, in: kept) }
                 dropped += kept.suffix(count).flatMap(\.range)
                 kept.removeLast(count)
             }
@@ -162,13 +166,15 @@ extension FrontPointer {
         /// what is above (0.7.7, revision 5): (1) the whole request, or (2) its start, before 的, 说的, 写的, 这, 内容, a front
         /// noun or a comma ("上面说的对吗", "上面，翻成日语"); (3) before a front noun, 的, の or 의 between or not ("上面的消
         /// 息", "上の内容", "위의 내용", "above message"); (4) after one ("the message above", "texto acima", "mensaje de
-        /// arriba", "Nachricht oben"); (5) after 把 or 将, or a request verb ("总结上面", "总结一下上面", "translate above").
+        /// arriba", "Nachricht oben"); (5) after 把 or 将, or a request verb, 一下 or 下 between or not ("总结上面", "总结一下
+        /// 上面", "解释下上面", "translate above"); (6) before one and 一下 or 下 that end the request ("上面翻译下").
         /// Never next to an amount (`nextToAmount`). Elsewhere it says where a thing is ("书在桌子上面", "机の上の本", "the
         /// temperature is above 30").
         func locates(_ start: Int, _ end: Int) -> Bool {
             if nextToAmount(start, end) { return false }
             let noun = { (index: Int) in frontNouns.contains { match($0, at: index, in: self.units, open: true) } }
-            if start == 0, end == units.count || noun(end) || locationFollowers.contains(where: { match($0, at: end, in: units) }) {
+            if start == 0, end == units.count || noun(end) || locationFollowers.contains(where: { match($0, at: end, in: units) })
+                || closesSoftened(start, end) {
                 return true
             }
             if noun(end) || nounLinks.contains(where: { match($0, at: end, in: units) && noun(end + $0.units.count) }) { return true }
@@ -195,21 +201,30 @@ extension FrontPointer {
         }
 
         /// Whether a demonstrative that ends the request, at `start`, points there (0.7.7, revision 6): it is the whole
-        /// request ("this", "这个", "これ", "이거"), or a request verb stands right before it, 一下 or "me" between or not
-        /// ("summarize this", "总结一下这个", "看一下这个", "check this", "explain me this"; "explain this to me", its "to me"
-        /// dropped at the end), as a Japanese one with its ending does ("翻訳して、これ"). Else it is a sentence ("I love
-        /// this", "我很喜欢这个", "I need this"); a closed frame points anyway (`inFrame`).
+        /// request ("this", "这个", "これ", "이거"), or a request verb stands right before it, 一下, 下 or "me" between or
+        /// not ("summarize this", "总结一下这个", "总结下这个", "看一下这个", "看下这个", "check this", "explain me this";
+        /// "explain this to me", its "to me" dropped at the end), as a Japanese one with its ending does ("翻訳して、これ").
+        /// Else it is a sentence ("I love this", "我很喜欢这个", "I need this"); a closed frame points anyway (`inFrame`).
         private func endsAsRequest(_ start: Int) -> Bool {
             guard start > 0 else { return true }
             let end = verbEnd(before: start, me: true)
-            if end == start - 2, end > 0, units[end - 1].text == "看" { return true }
+            if end > 0, units[end - 1].text == "看", softeners.contains(where: { match($0, at: end, in: units) }) { return true }
             return verb(requestVerbs + workVerbs, endsAt: end) || japaneseVerb(before: start)
         }
 
-        /// Where a verb before `index` ends: before 一下 (or, `me`, "me") right before `index`, if one is there.
+        /// Where a verb before `index` ends: before 一下 or 下 (or, `me`, "me") right before `index`, if one is there.
         private func verbEnd(before index: Int, me: Bool) -> Int {
-            if index >= 2, units[index - 2].text == "一", units[index - 1].text == "下" { return index - 2 }
+            if let softener = softeners.first(where: { match($0, at: index - $0.units.count, in: units) }) {
+                return index - softener.units.count
+            }
             return me && index > 0 && units[index - 1].text == "me" ? index - 1 : index
+        }
+
+        /// Whether the Chinese pointer at `start..<end` starts the request, and a verb that 一下 or 下 at the end made ask is
+        /// all that follows it ("这个总结一下", "这个看下", "上面翻译下"; "这个总结" is "this summary", "这个总结了一下" a
+        /// sentence).
+        private func closesSoftened(_ start: Int, _ end: Int) -> Bool {
+            start == 0 && endedSoftened && softenedVerbs.contains { match($0, at: end, in: units) && end + $0.units.count == units.count }
         }
 
         /// Whether one of `verbs` ends at `end`, or a verb that is one only first (`firstVerbs`: "回上面") is all before it.
@@ -231,7 +246,7 @@ extension FrontPointer {
 
         /// Whether the demonstrative at `start..<end` stands in a closed frame of its language: asked about ("what does this
         /// mean", "这个怎么回", "これは何", "이게 뭐야", "ça veut dire quoi", "qué significa eso") or worked on ("把这个…",
-        /// "fasse das zusammen").
+        /// "这个总结一下", "fasse das zusammen"); a Korean one, 좀 ("a bit") between or not ("이거 좀 요약해줘").
         private func inFrame(_ word: Demonstrative, _ start: Int, _ end: Int) -> Bool {
             let meaning = meaningAsked.contains { match($0, at: start - $0.units.count, in: units) }
             switch word.tongue {
@@ -240,13 +255,14 @@ extension FrontPointer {
             case .french:
                 return meaning || match(FrontPointer.veutDire, at: end, in: units)
             case .chinese:
-                if start > 0, chineseObjectMarks.contains(units[start - 1].text) { return true }
+                if start > 0 && chineseObjectMarks.contains(units[start - 1].text) || closesSoftened(start, end) { return true }
                 let next = end < units.count && units[end].text == "是" ? end + 1 : end
                 return chineseFrames.contains { match($0, at: next, in: units) }
             case .japanese:
                 return japaneseRequest(after: end)
             case .korean:
-                return end < units.count && units[end].kind == .word && koreanRequests.contains { units[end].text.hasPrefix($0) }
+                let next = end < units.count && units[end].text == "좀" ? end + 1 : end
+                return next < units.count && units[next].kind == .word && koreanRequests.contains { units[next].text.hasPrefix($0) }
             case .german:
                 return meaning || closedBySeparable && end == units.count
             case .spanish, .portuguese:
@@ -264,10 +280,12 @@ extension FrontPointer {
             return end == units.count && (before(2) == "what" && ["is", "are"].contains(before(1)) || before(1) == "what's")
         }
 
-        /// After これ or それ: a particle or none, then only a request ("を要約して", "は何", "にどう返信する", "を英語に翻訳して").
+        /// After これ or それ: a particle or none, ちょっと ("a bit") or none, then only a request ("を要約して", "は何", "にどう返信
+        /// する", "を英語に翻訳して", "をちょっと要約して").
         private func japaneseRequest(after end: Int) -> Bool {
             var rest = units[end...].map(\.text).joined()
             if let particle = japaneseParticles.first(where: { rest.hasPrefix($0) }) { rest.removeFirst(particle.count) }
+            if rest.hasPrefix("ちょっと") { rest.removeFirst("ちょっと".count) }
             if let language = japaneseLanguages.first(where: { rest.hasPrefix($0 + "に") }) { rest.removeFirst(language.count + 1) }
             if japaneseEndings.contains(rest) { return true }
             if rest.hasPrefix("どう") { rest.removeFirst(2) }

@@ -48,7 +48,7 @@ extension FrontPointer {
 
     /// What a request asks to be done with what is above, before the location word that points at it ("总结上面",
     /// "translate above", "explica arriba"), or with what a demonstrative that ends the request stands for ("总结这个",
-    /// "summarize this"), 一下 between or not. German's "fasse … zusammen" is its "summarize".
+    /// "summarize this"), 一下 or 下 between or not (`softeners`). German's "fasse … zusammen" is its "summarize".
     static let requestVerbs: [Phrase] = phrases([
         "总结", "概括", "翻译", "回复", "解释", "看看", "分析", "總結", "翻譯", "回覆", "解釋",
         "summarize", "summarise", "translate", "explain", "reply to", "answer", "answer to", "respond to",
@@ -63,6 +63,12 @@ extension FrontPointer {
     static let workVerbs: [Phrase] = phrases([
         "check", "review", "fix", "rewrite", "proofread", "read", "检查", "檢查", "看看", "改", "读", "讀",
     ])
+    /// "A bit", after a Chinese verb: 一下, or the bare 下 of speech ("总结下这个", "看下这个"). With it a verb asks: "看下
+    /// 这个" ("看这个" is "look at this"), "这个总结下" ("这个总结" is "this summary": `Request.closesSoftened`).
+    static let softeners: [Phrase] = phrases(["一下", "下"])
+    /// What asks, with 一下 or 下 after it and nothing else, about a Chinese demonstrative or place that starts the request
+    /// ("这个总结一下", "这个看下", "上面翻译下", "这个回一下").
+    static let softenedVerbs: [Phrase] = requestVerbs + workVerbs + firstVerbs + phrases(["看"])
     /// After a location word at the start of a request: what makes it stand for what is above ("上面的", "上面说的", "上面
     /// 写的", "上面这段", "上面内容"), as a front noun or a comma does.
     static let locationFollowers: [Phrase] = phrases(["的", "说的", "說的", "写的", "寫的", "这", "這", "内容", "內容", ",", "，", "、"])
@@ -132,9 +138,10 @@ extension FrontPointer {
 
     /// Words dropped wherever they are: they ask nicely, and point at nothing.
     static let fillers: [Phrase] = phrases(["please", "pls", "for me", "bitte", "por favor", "s'il te plaît", "s'il vous plaît"])
-    /// Dropped at the end, again and again: Chinese particles, "to me" ("explain this to me"), and German separable
-    /// particles ("fasse das zusammen").
-    static let trailing: [Phrase] = phrases(["的", "吧", "呢", "吗", "嗎", "啊", "呀", "了", "一下", "to me"] + separable)
+    /// Dropped at the end, again and again: Chinese particles (一下 and 下 too: "把这个总结下"), "to me" ("explain this to
+    /// me"), and German separable particles ("fasse das zusammen").
+    static let trailing: [Phrase] = phrases(["的", "吧", "呗", "唄", "呢", "吗", "嗎", "啊", "呀", "了", "一下", "下", "to me"]
+        + separable)
     /// The German separable particles: the verb's own end, which closes a frame around what is before it ("fasse das
     /// zusammen", "lies das durch").
     static let separable = ["zusammen", "durch"]

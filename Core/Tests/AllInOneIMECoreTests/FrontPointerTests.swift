@@ -269,4 +269,42 @@ struct FrontPointerTests {
     func aWordThatStartsSentencesInstructsOnlyWithAStyle(_ text: String, _ points: Bool) {
         #expect(FrontPointer.points(at: text, converts: true) == points, "\(text)")
     }
+
+    // MARK: - The bare 下
+
+    /// The bare 下 of speech works as 一下 does (the owner's "@ 总结下这个" went without the window): between a request verb
+    /// and the pointer, or after the verb that ends the request; with 一下 or 下 after it a verb after a demonstrative or a
+    /// place that starts the request asks too ("这个总结下"; "这个总结" is "this summary"). At the action key and while
+    /// typed: nothing in them is a spaced word still being written.
+    @Test(arguments: ["总结下这个", "看下这个", "帮我看下这个", "翻译下这个", "解释下上面", "翻译下上面", "把这个总结下", "这个总结下",
+                      "这个总结一下", "總結下這個", "這個總結下", "总结一下这个邮件", "总结下这封邮件", "帮我总结下这个", "帮忙看下这个",
+                      "麻烦总结下这个", "请总结下这个", "总结下这个吧", "总结下这个呗", "总结一下这个呗", "给我总结下这个", "改下这个",
+                      "检查下这个", "回下这个", "总结下以上", "这个看下", "这个回一下", "上面翻译下", "上面总结一下"])
+    func theBareXiaPointsAsYixiaDoes(_ text: String) {
+        #expect(FrontPointer.points(at: text), "\(text)")
+        #expect(FrontPointer.points(at: text, final: false), "\(text)")
+    }
+
+    /// ... and where 下 is a word of its own ("under", "place an order", "put down"), or a verb is a noun, as before.
+    @Test(arguments: ["这个放在桌子下", "我想下这个单", "我想下这个", "下这个", "下面", "下面的", "总结下面", "放下这个", "写下这个",
+                      "这个往下", "这个总结", "这个翻译不对", "这个总结了一下", "我回下这个", "我回一下这个"])
+    func theBareXiaDoesNotPointWhereItIsAWord(_ text: String) {
+        #expect(!FrontPointer.points(at: text), "\(text)")
+    }
+
+    /// Pinned as they are, so that a later decision shows: a verb alone, 下 or 一下 after it, points at nothing yet (the
+    /// owner hasn't decided); "下这个文件" (download this file) points through "这个文件", as "下载这个文件" does, not
+    /// through 下.
+    @Test(arguments: [("总结下", false), ("总结一下", false), ("下这个文件", true), ("下载这个文件", true)])
+    func pinnedUntilDecided(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text) == points, "\(text)")
+    }
+
+    /// Japanese ちょっと and Korean 좀 ("a bit") between the demonstrative and the request, as 一下 in Chinese.
+    @Test(arguments: [("これちょっと要約して", true), ("これをちょっと要約して", true), ("이거 좀 요약해줘", true),
+                      ("이것 좀 번역해줘", true), ("이거 좀 설명해 주세요", true), ("これちょっと高い", false), ("이거 좀 이상해", false),
+                      ("이거 좀", false)])
+    func aBitInJapaneseAndKorean(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text) == points, "\(text)")
+    }
 }
