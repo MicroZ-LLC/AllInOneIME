@@ -28,7 +28,7 @@ public extension Config {
 // already long (as `decodeTyping`).
 extension Config {
     /// `voiceInputOn` and `voiceLimitMinutes` in `c`. The limit within 1…60 (a value outside clamped); 10 without it (a
-    /// file from before the setting) or with a value that isn't a whole number, not an error.
+    /// file from before the setting) or with a value that isn't a whole number an Int holds, not an error.
     static func decodeVoice(_ c: KeyedDecodingContainer<CodingKeys>, default d: Config) throws -> (Bool, Int) {
         let on = try c.decodeIfPresent(Bool.self, forKey: .voiceInput) ?? d.voiceInput
         let minutes = (try? c.decodeIfPresent(Int.self, forKey: .voiceLimitMinutes)).flatMap { $0 }
