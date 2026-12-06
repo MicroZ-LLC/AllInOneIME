@@ -306,5 +306,67 @@ struct FrontPointerTests {
                       ("이거 좀", false)])
     func aBitInJapaneseAndKorean(_ text: String, _ points: Bool) {
         #expect(FrontPointer.points(at: text) == points, "\(text)")
+        #expect(FrontPointer.points(at: text, final: false) == points, "\(text)")
+    }
+
+    // MARK: - Who does it, a helper, the verb in either order (the review of the bare 下)
+
+    /// What the speaker (or someone else) will do is the user's own chat text, not a request: a subject right before the
+    /// verb, 来, 先… or a helper between or not; the pointer first, 我 is no helper. "让我看下这个" is "let me look at
+    /// this": a statement too.
+    @Test(arguments: ["我看下这个", "我改下这个", "我总结下这个", "我检查下这个", "我看一下这个", "我来看下这个", "我先看下这个",
+                      "让他看下这个", "他看下这个", "我们看下这个", "让我看下这个", "咱们看下这个", "她看下这个", "他们看下这个",
+                      "让她看下这个", "我們看下這個", "讓他看下這個", "讓我看下這個", "我來看下這個", "她總結下這個", "咱們看下這個",
+                      "我总结这个", "我检查一下这个", "我帮你看下这个", "我能看下这个吗", "他帮我看下这个", "我总结下上面",
+                      "这个我看下", "这个我来改下", "这个我们看下", "这个他看下", "这个让我看下", "这个我总结下", "這個我看下"])
+    func whatOneWillDoDoesNotPoint(_ text: String) {
+        #expect(!FrontPointer.points(at: text), "\(text)")
+        #expect(!FrontPointer.points(at: text, final: false), "\(text)")
+    }
+
+    /// ... and a request to the AI still points: the 我 of 帮我 or 给我 is whom it is for, 你 is the AI.
+    @Test(arguments: ["帮我看下这个", "给我总结下这个", "麻烦看下这个", "请看下这个", "你看下这个", "你帮我看下这个", "能看下这个吗",
+                      "可以总结下这个吗", "幫我看下這個", "麻烦你帮我看下这个", "你来看下这个", "帮我们看下这个", "总结下上面",
+                      "跟我解释下这个"])
+    func aRequestToTheAIStillPoints(_ text: String) {
+        #expect(FrontPointer.points(at: text), "\(text)")
+        #expect(FrontPointer.points(at: text, final: false), "\(text)")
+    }
+
+    /// The pointer first: one helper may stand between it and the verb (帮我, 给我, 帮忙, 麻烦, 你, 能, 可以, 请, 帮我们).
+    @Test(arguments: ["这个帮我总结下", "这个你看一下", "这个能翻译下吗", "这个帮忙看下", "这个麻烦总结下", "这个可以解释下吗", "这个请看下",
+                      "这个给我总结下", "这个帮我们看下", "這個幫我總結下", "這個麻煩看下", "這個請看下", "這個幫我們看下", "上面帮我总结下"])
+    func aHelperBetweenThePointerAndTheVerb(_ text: String) {
+        #expect(FrontPointer.points(at: text), "\(text)")
+        #expect(FrontPointer.points(at: text, final: false), "\(text)")
+    }
+
+    /// A verb is found the same way before the pointer and after it: one that works one way works the other.
+    @Test(arguments: [("这个修改下", "修改下这个"), ("这个处理下", "处理下这个"), ("这个润色下", "润色下这个"),
+                      ("这个检查一下", "检查一下这个"), ("這個處理下", "處理下這個"), ("這個潤色下", "潤色下這個")])
+    func aVerbWorksInEitherOrder(_ pointerFirst: String, _ verbFirst: String) {
+        for text in [pointerFirst, verbFirst] {
+            #expect(FrontPointer.points(at: text), "\(text)")
+            #expect(FrontPointer.points(at: text, final: false), "\(text)")
+        }
+    }
+
+    /// Korean: after the pronoun (좀 between or not) a request verb points only with an ending that asks, polite words
+    /// after it or none; "this is a bit hard to explain" is a sentence.
+    @Test(arguments: [("이거 좀 설명하기 어렵네", false), ("이거 좀 뭐랄까", false), ("이거 설명하기 어렵네", false),
+                      ("이거 좀 요약해줘", true), ("이것 좀 번역해줘", true), ("이거 좀 설명해 주세요", true),
+                      ("이거 좀 요약 부탁해", true), ("이거 요약 좀 해줘", true), ("이거 요약해줘", true), ("이게 뭐야", true)])
+    func aKoreanRequestEndsAsOne(_ text: String, _ points: Bool) {
+        #expect(FrontPointer.points(at: text) == points, "\(text)")
+        #expect(FrontPointer.points(at: text, final: false) == points, "\(text)")
+    }
+
+    /// Pinned: 下 and a demonstrative that point at nothing together (a word, a time, a statement), at the action key and
+    /// while typed.
+    @Test(arguments: ["下这个决心", "记下这个", "留下这个", "接下这个", "看下这个月的", "这个下周", "这个看下来还行", "这个改下就好了",
+                      "这个总结下来有三点", "就这个呗", "买这个呗", "这个放下", "这个写下", "这个总结了一下"])
+    func notARequestWithXia(_ text: String) {
+        #expect(!FrontPointer.points(at: text), "\(text)")
+        #expect(!FrontPointer.points(at: text, final: false), "\(text)")
     }
 }

@@ -59,16 +59,41 @@ extension FrontPointer {
     /// upstairs) (0.7.7, revision 6).
     static let firstVerbs: [Phrase] = phrases(["回"])
     /// What else may stand right before a demonstrative that ends the request ("check this", "改这个"; revision 6): with the
-    /// request verbs, all that makes it point there, but in a frame.
+    /// request verbs, all that makes it point there, but in a frame. Chinese verbs of two characters are listed whole
+    /// ("修改", "查看"): after the pointer only a listed verb asks ("这个修改下"), where before it one that ends in a listed
+    /// verb asked through it ("修改下这个", through 改; the review of the bare 下).
     static let workVerbs: [Phrase] = phrases([
         "check", "review", "fix", "rewrite", "proofread", "read", "检查", "檢查", "看看", "改", "读", "讀",
+        "修改", "更改", "处理", "處理", "润色", "潤色", "查看", "阅读", "閱讀", "解读", "解讀",
     ])
+    /// The request and work verbs, the longest first: what a verb next to a demonstrative is, before it ("总结下这个") or
+    /// after it ("这个总结下"), found the same way (`Request.verbStart`).
+    static let askingVerbs: [Phrase] = longestFirst(requestVerbs + workVerbs)
     /// "A bit", after a Chinese verb: 一下, or the bare 下 of speech ("总结下这个", "看下这个"). With it a verb asks: "看下
     /// 这个" ("看这个" is "look at this"), "这个总结下" ("这个总结" is "this summary": `Request.closesSoftened`).
     static let softeners: [Phrase] = phrases(["一下", "下"])
+    /// 看, which asks only with 一下 or 下 after it ("看下这个", "这个看下"; "看这个" is "look at this").
+    static let look = Phrase("看")
     /// What asks, with 一下 or 下 after it and nothing else, about a Chinese demonstrative or place that starts the request
-    /// ("这个总结一下", "这个看下", "上面翻译下", "这个回一下").
-    static let softenedVerbs: [Phrase] = requestVerbs + workVerbs + firstVerbs + phrases(["看"])
+    /// ("这个总结一下", "这个看下", "上面翻译下", "这个回一下"), a helper between or not ("这个帮我总结下").
+    static let softenedVerbs: [Phrase] = longestFirst(askingVerbs + firstVerbs + [look])
+    /// What asks, between a Chinese pointer that starts the request and its verb ("这个帮我总结下", "这个你看一下", "这个能翻
+    /// 译下吗"; one at most), or before a verb ("帮我看下这个", "能看下这个吗"): never 我 alone ("这个我看下" is what the
+    /// speaker will do: `subjects`).
+    static let helpers: [Phrase] = phrases([
+        "帮我", "给我", "帮忙", "麻烦", "你", "能", "可以", "请", "帮我们", "幫我", "給我", "幫忙", "麻煩", "請", "幫我們",
+    ])
+    /// Who says, right before the verb, that they will do it, the user's own chat text rather than a request ("我看下这
+    /// 个", "让他看下这个", "我们看下这个", "让我看下这个"; "帮你看下这个", "I'll look at it for you"): `Request.saysWhoDoesIt`.
+    /// Not 你: that is the AI asked.
+    static let subjects: [Phrase] = phrases([
+        "我", "我们", "咱们", "他", "她", "他们", "她们", "我們", "咱們", "他們", "她們", "帮你", "给你", "幫你", "給你",
+    ])
+    /// Before 我, 他…: whom it is done for ("帮我看下这个", "给他总结下这个", "跟我解释下这个"), not who does it.
+    static let forWhom: Set<String> = ["帮", "幫", "给", "給", "替", "为", "為", "跟", "向"]
+    /// What may stand between a subject and its verb: an adverb ("我来看下这个", "我先看下这个", "我们一起看下这个") or a
+    /// helper ("我能看下这个吗", "他帮我看下这个").
+    static let beforeTheVerb: [Phrase] = longestFirst(phrases(["来", "來", "先", "再", "也", "去", "在", "正在", "一起"]) + helpers)
     /// After a location word at the start of a request: what makes it stand for what is above ("上面的", "上面说的", "上面
     /// 写的", "上面这段", "上面内容"), as a front noun or a comma does.
     static let locationFollowers: [Phrase] = phrases(["的", "说的", "說的", "写的", "寫的", "这", "這", "内容", "內容", ",", "，", "、"])
@@ -161,8 +186,17 @@ extension FrontPointer {
     ])
     /// Before a Chinese demonstrative: it is what is worked on ("把这个翻成英文").
     static let chineseObjectMarks: Set<String> = ["把", "将", "將"]
-    /// What a Korean pronoun is followed by when it is asked about (a word starting so: "이거 요약해줘", "이게 뭐야").
-    static let koreanRequests = ["요약", "번역", "정리", "설명", "답장", "뭐", "무슨", "어떻게"]
+    /// What a Korean pronoun is followed by when it is asked about: a request verb ("이거 요약해줘"), or, with no 좀 between,
+    /// a question word (a word starting so: "이게 뭐야", "이거 무슨 뜻이야").
+    static let koreanVerbs = ["요약", "번역", "정리", "설명", "답장"]
+    static let koreanQuestions = ["뭐", "무슨", "어떻게"]
+    /// What asks after a Korean request verb, in its word ("요약해줘") or as words after it ("설명해 주세요", "요약 부탁해", "요약
+    /// 좀 해줘"); anything else makes it a sentence ("설명하기 어렵네": "it's hard to explain").
+    static let koreanAsks: Set<String> = [
+        "해", "해줘", "해줘요", "해요", "해봐", "해봐요", "해라", "해주라", "해줄래", "해줄래요", "해주세요", "해주십시오",
+        "해주시겠어요", "해주실래요", "하세요", "줘", "줘요", "주라", "줄래", "줄래요", "주세요", "주십시오", "주시겠어요", "주실래요",
+        "봐", "봐요", "부탁해", "부탁해요", "부탁합니다", "부탁드려요", "부탁드립니다", "좀",
+    ]
     /// After これ or それ (and one of `japaneseParticles`, or none): a request and nothing else ("これを要約して", "これは何",
     /// "これにどう返信する", "これを英語に翻訳して").
     static let japaneseParticles = ["を", "って", "は", "に"]
@@ -251,7 +285,11 @@ extension FrontPointer {
     /// `words` as phrases, the longest first (by units, then characters), each once.
     static func phrases(_ words: [String]) -> [Phrase] {
         var seen: Set<String> = []
-        return words.filter { seen.insert($0).inserted }.map(Phrase.init)
-            .sorted { ($0.units.count, $0.units.joined().count) > ($1.units.count, $1.units.joined().count) }
+        return longestFirst(words.filter { seen.insert($0).inserted }.map(Phrase.init))
+    }
+
+    /// `list` the longest first (by units, then characters): a match tries "修改" before 改.
+    static func longestFirst(_ list: [Phrase]) -> [Phrase] {
+        list.sorted { ($0.units.count, $0.units.joined().count) > ($1.units.count, $1.units.joined().count) }
     }
 }

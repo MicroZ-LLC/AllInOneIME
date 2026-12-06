@@ -20,9 +20,10 @@ import Foundation
 ///   "what is this", "这个怎么回", "把这个…", "これを要約して", "이거 요약해줘", "ça veut dire", "qué significa eso", "fasse
 ///   das zusammen"), or as the last word where it is the whole request or a request verb is right before it ("this",
 ///   "summarize this", "总结一下这个", "总结下这个"; not "I love this", "我很喜欢这个": `Request.endsAsRequest`, revision 6), or
-///   first with a verb and 一下 or 下 after it ("这个总结下"). "That" and its like ("eso", "isso", "cela", "das", "それ",
-///   "그거") only before a front noun or in a closed frame: "I know that" is a sentence. The adjectives ("この", "ce",
-///   "este", "이") only before a front noun.
+///   first with a verb and 一下 or 下 after it, one helper between or not ("这个总结下", "这个帮我总结下"); never where
+///   someone says they will do it ("我看下这个", "让他看下这个", "这个我看下": `Request.saysWhoDoesIt`). "That" and its
+///   like ("eso", "isso", "cela", "das", "それ", "그거") only before a front noun or in a closed frame: "I know that" is a
+///   sentence. The adjectives ("この", "ce", "este", "이") only before a front noun.
 /// - For `@translate` and `@improve`, which work on a text, the request is the text unless it is only the pointer, as
 ///   `Request.converted` has it (0.7.7, revisions 5 and 6): 把, one pointer, 的, and then nothing, "into <language>" in
 ///   any interface language ("这个翻成日语", "これを英語に翻訳して", "이거 영어로", "esto al inglés"), or a comma and an
