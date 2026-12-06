@@ -203,16 +203,19 @@ public struct LanguagePackStore: Sendable {
 
     /// Installs `pack` from a data folder an earlier app bundled (`Contents/SharedSupport/rime`): copied
     /// without its code (Lua) and checked like a download, then put in place in one step. An existing
-    /// install is left alone. For upgrades: a user who typed pinyin keeps it without a download.
+    /// install is left alone. For upgrades: a user who typed pinyin keeps it without a download. `withLua`: a pack's data
+    /// as `make pack` makes it (`--adopt-pack`, `make install-pack`), its `lua/` kept and checked as a download's is.
     @discardableResult
-    public func adopt(_ pack: LanguagePack, from source: URL, version: String) throws -> LanguagePackRecord {
+    public func adopt(_ pack: LanguagePack, from source: URL, version: String, withLua: Bool = false) throws -> LanguagePackRecord {
         if let record = installed(pack) { return record }
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         let temporary = directory.appendingPathComponent(".\(pack.id).tmp-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: temporary) }
         try fm.copyItem(at: source, to: temporary)
-        for item in Self.codeFolders { try? fm.removeItem(at: temporary.appendingPathComponent(item)) }
+        for item in Self.codeFolders where !(withLua && item == Self.luaFolder && pack.mayHaveLua) {
+            try? fm.removeItem(at: temporary.appendingPathComponent(item))
+        }
         // What the app bundled had no pack.json: written for it, like a download's.
         let manifest = LanguagePackManifest(id: pack.id, version: version, upstream: nil)
         try JSONEncoder().encode(manifest).write(to: temporary.appendingPathComponent("pack.json"))
