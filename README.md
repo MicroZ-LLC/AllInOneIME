@@ -184,12 +184,13 @@ type in, without copying it: `@ 总结这个`, `@ 这个怎么回`, `@question w
 where the app doesn't tell where a message ends, its latest lines; where that pane can't be read, nothing), a browser
 its page (Chrome, Edge, Arc, Brave, the other Chromium browsers and Safari: what the window shows of it; with the caret
 in a message or reply box (a multi-line one: a one-line box is like any field), only that box's thread, its latest part,
-or, with too little above the box to be a thread (a new chat, a short email, a compose form), the box's own pane, never
-the panes or the lists of other chats or folders beside it: an open email's messages, not the inbox beside it; a reply
-box outside the page's main content (a drawer) takes that content's posts with it, a box in a frame at most that frame;
-where the thread or pane shows nothing, nothing is read, never the rest of the window in its place; on a page where no
-pane can be told (no landmarks, lists or tables) and under 200 characters come before the box, the visible page goes, as
-for any field; `@reply` and `@agent` take the same), Finder the selected files (a plain-text
+or, with too little above the box to be a thread (a new chat, a short email, a compose form), the box's own pane; what
+the page marks as another pane beside it is left out: its landmarks (navigation, banner, sidebar, footer), its tables
+(the inbox beside an open email) and its lists of links (other chats or folders); a reply box after the page's main
+content (a drawer) takes that content's posts with it, a box in a dialog the whole dialog, a box in a frame at most that
+frame; where the thread or pane shows nothing, nothing is read, never the rest of the window in its place; where the
+page gives no structure to tell by (no landmarks, tables or lists of links) and under 200 characters come before the
+box, the visible page goes, as for any field; `@reply` and `@agent` take the same), Finder the selected files (a plain-text
 file's text too, not on a network volume), any other app the window's title and visible content (not a format bar's
 controls), read with Accessibility, never the screen. The panel names it before anything is sent ("Slack:
 conversation, 12 messages", "Page: <title>", "Page: <title> · this thread" (or "· this pane") where only that goes,
@@ -1679,10 +1680,11 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   field is in, never a sidebar's other conversations, a tab rail, or a header's toolbar or tabs; where that can't be read,
   nothing of the chat app's window), a browser's page (what the window
   shows of it and the selection; with the caret in a message or reply box, only what it shows of the thread that box
-  belongs to, or, with too little above the box to be a thread, of the box's own pane, never the panes or lists beside
-  it, such as an inbox's other emails beside an open one, a list of other chats or a site's navigation, and nothing
-  where that shows nothing (never the rest of the window in its place); a page where no pane can be told (no landmarks,
-  lists or tables, under 200 characters before the box) gives what it shows, as a one-line box does; the same for
+  belongs to, or, with too little above the box to be a thread, of the box's own pane, leaving out what the page marks
+  as another pane beside it (a landmark such as a site's navigation or a sidebar, a table such as an inbox's other
+  emails, a list of links such as other chats), and nothing where that shows nothing (never the rest of the window in
+  its place); a page that gives no structure to tell by (no landmarks, tables or lists of links, under 200 characters
+  before the box) gives what it shows, as a one-line box does; the same for
   `@reply` and `@agent`; a
   Chromium browser's page tree is turned on for the read and off after, an Electron
   app's is woken as for its fields), the files selected in Finder (their names and paths, and the first characters of a

@@ -227,22 +227,25 @@ public struct PageContext: Sendable, Equatable {
     }
 
     /// `render`'s lines, not clipped. With `field` (the indices from `node` down to the focused field: a message box's
-    /// thread or pane) the panes beside the field's branch are left out (`isPane`: a landmark pane, a table pane; a
-    /// landmark inside a message is the message's), and `box` says where the field is among the lines: its own line, or,
-    /// out of view, the empty range where it would be. With `landmarks`, every landmark of `paneSubroles` off the way is
-    /// left out too, wherever it is (the page's main landmark read as a thread: its own sidebars).
+    /// thread or pane) the panes beside the field's branch are left out (`isPane`: a landmark pane, a table pane, a
+    /// navigation list; a landmark inside a message is the message's; of a wrapper that is a pane only by the landmarks
+    /// in it, its own heading or label stays: a dialog's title beside the dialog's sidebar), and `box` says where the
+    /// field is among the lines: its own line, or, out of view, the empty range where it would be. With `panes` false,
+    /// every landmark of `paneSubroles` and every table off the way is left out too, wherever it is (the page's main
+    /// landmark read as a thread: its own sidebars, an inbox's table in a wrapper with its count).
     static func reading(_ node: PageNode, viewport: CGRect?, limit: Int, field: [Int]? = nil,
-                        landmarks: Bool = false) -> (lines: [String], box: Range<Int>?) {
+                        panes: Bool = true) -> (lines: [String], box: Range<Int>?) {
         var lines: [String] = [], current = "", lastY: CGFloat = -.infinity, total = 0, box: Range<Int>?
         func flush() {
             let text = current.trimmingCharacters(in: .whitespaces)
             if !text.isEmpty { lines.append(text); total += text.count + 1 }
             current = ""
         }
-        // `way`: the rest of the way to the field when `node` is on it; nil: off it.
-        func walk(_ node: PageNode, _ way: ArraySlice<Int>?) {
+        // `way`: the rest of the way to the field when `node` is on it; nil: off it. `cutting`: every landmark and table
+        // off the way left out.
+        func walk(_ node: PageNode, _ way: ArraySlice<Int>?, _ cutting: Bool) {
             guard total < limit else { return }
-            if landmarks, way == nil, paneSubroles.contains(node.subrole ?? "") { return }
+            if cutting, way == nil, paneSubroles.contains(node.subrole ?? "") || tableRoles.contains(node.role) { return }
             if let viewport, let frame = node.frame, frame.height <= 1 || !frame.intersects(viewport) {
                 if way != nil { flush(); box = lines.count..<lines.count }  // the field, out of view: where it would be
                 return
@@ -266,12 +269,17 @@ public struct PageContext: Sendable, Equatable {
             if node.role == "AXHeading" { flush() }
             for (index, child) in node.children.enumerated() {
                 let below = way.flatMap { $0.first == index ? $0.dropFirst() : nil }
-                if way != nil, below == nil, isPane(child, viewport) { continue }  // a pane beside the branch
-                walk(child, below)
+                if way != nil, below == nil, isPane(child, viewport) {  // a pane beside the branch
+                    if !paneSubroles.contains(child.subrole ?? ""), !isTable(child, viewport), !isNavigationList(child, viewport) {
+                        walk(child, nil, true)  // a wrapper of landmarks: its headings and labels
+                    }
+                    continue
+                }
+                walk(child, below, cutting)
             }
             if node.role == "AXHeading" { flush() }
         }
-        walk(node, field.map { ArraySlice($0) })
+        walk(node, field.map { ArraySlice($0) }, !panes)
         flush()
         return (lines, box)
     }
