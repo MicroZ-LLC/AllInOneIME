@@ -26,7 +26,7 @@
 1380 Core/Sources/AllInOneIMECore/Session/InputSession.swift
 541 Core/Sources/AllInOneIMECore/Session/PanelPresenter.swift
 518 Core/Sources/AllInOneIMECore/Session/SessionTasks.swift
-715 Core/Sources/AllInOneIMECore/Settings/SettingsSchema.swift
+712 Core/Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 699 Core/Sources/AllInOneIMECore/Settings/SettingsService.swift
 432 Core/Sources/AllInOneIMECore/Settings/SettingsStore.swift
 589 Core/Sources/AllInOneIMECore/Suggestions/ExtensionCompletions.swift

@@ -3,8 +3,9 @@ import AppKit
 import SwiftUI
 
 /// Common → Typing's voice input (`Features.voiceInput`): its switch, held on fn or tapped with ⌃ (`ModifierRoles.mac`),
-/// with what macOS itself does on fn said under it where it acts (`FnKeyAction.voiceAdvice`, while it's on); the speech
-/// models; the microphone.
+/// with what macOS itself does on fn said under it where it acts (`FnKeyAction.voiceAdvice`, while it's on); while it's
+/// on, how long hands-free talking goes on in all (`Config.voiceLimitMinutes`, as the settings document has it:
+/// SettingsSchema+Voice.swift); the speech models; the microphone.
 struct VoiceInputRows: View {
     @ObservedObject var model: SettingsModel
     /// What macOS itself does on fn: read as the switch shows, and again each time a window of ours becomes key (the
@@ -20,6 +21,7 @@ struct VoiceInputRows: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             fnKeyAction = VoiceInput.fnKeyAction
         }
+        if model.config.voiceInput { limitRow }
         if VoiceInput.isSupported {
             ForEach([Language.chinese, .english], id: \.self) { language in
                 LabeledContent(tr("\(language.displayName)语音模型", "\(UIText.name(language)) speech model")) {
@@ -39,6 +41,18 @@ struct VoiceInputRows: View {
         }
     }
 
+    /// How long hands-free talking goes on in all: the minutes offered, and one set by hand in the file among them.
+    private var limitRow: some View {
+        Picker(selection: Binding(get: { Config.clampedVoiceLimit(model.config.voiceLimitMinutes) }, set: { model.setVoiceLimit($0) })) {
+            ForEach(model.config.voiceLimitChoices, id: \.self) { minutes in
+                Text(UIText.voiceLimitChoice(minutes)).tag(minutes)
+            }
+        } label: {
+            titled(UIText.voiceLimitLabel, UIText.voiceLimitHelp)
+        }
+        .pickerStyle(.menu)
+    }
+
     @ViewBuilder
     private func modelStatus(_ language: Language) -> some View {
         if let progress = model.modelProgress[language] {
@@ -53,5 +67,13 @@ struct VoiceInputRows: View {
             case nil: ProgressView().controlSize(.small)
             }
         }
+    }
+}
+
+extension SettingsModel {
+    /// How long hands-free talking goes on in all, picked (1…60 minutes), saved: the next recording has it.
+    func setVoiceLimit(_ minutes: Int) {
+        config.voiceLimitMinutes = Config.clampedVoiceLimit(minutes)
+        save()
     }
 }

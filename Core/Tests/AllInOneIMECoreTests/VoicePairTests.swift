@@ -29,9 +29,11 @@ struct VoicePairTests {
         }
         var now: TimeInterval { world.now }
 
-        init(voice: Bool = true, supported: Bool = true, actionKey: ActionKey = .enter) {
+        /// `file`: a config file's text the settings are read from (a key a test sets, `voiceLimitMinutes`), the rig's
+        /// own on top; none: the defaults.
+        init(voice: Bool = true, supported: Bool = true, actionKey: ActionKey = .enter, file: String? = nil) {
             var services = SessionServices(loadSettings: {
-                var config = Config.default
+                var config = file.flatMap { try? JSONDecoder().decode(Config.self, from: Data($0.utf8)) } ?? Config.default
                 config.uiLanguage = "en"
                 config.inputLanguages = [.chinese, .english]
                 config.defaultInput = .chinese

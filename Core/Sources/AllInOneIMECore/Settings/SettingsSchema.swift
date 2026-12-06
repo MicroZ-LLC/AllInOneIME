@@ -338,10 +338,9 @@ struct SettingsSchema {
             chineseTyping(&fields, characters: chinese)
             englishWords(&fields)
         }
-        if Features.voiceInput {  // switched off: no field, the setting kept as it is
-            add(toggle("voiceInput", UIText.voiceInputLabel, UIText.voiceInputHelp, config.voiceInput, platforms: [.mac]),
-                to: &fields) { store.config.voiceInput = Self.bool($0) }
-        }
+        // Voice input's switch and its limit (SettingsSchema+Voice.swift). Switched off: no field, the settings kept as
+        // they are.
+        if Features.voiceInput { voice(&fields) }
         return fields
     }
 

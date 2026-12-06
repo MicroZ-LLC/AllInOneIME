@@ -11,12 +11,13 @@ import Foundation
 /// and starts a new one (the hold too: `voiceHeld`). Not while clipboard history's panel shows (`VoiceKeys.heldOff`).
 ///
 /// While it records: Esc cancels; the action key that runs a command draft stops and runs it once recognized, as during
-/// a hold; fn held alone does nothing; left on with no new words heard for `voiceSilenceLimit`, it stops by itself as the
-/// tap again stops it (`voiceSilent`); a click or the focus leaving drops it, as a hold's (`leftWhileListening`). Any
-/// other key stops it and puts in first what was recognized so far, then does what it does (`handleOtherKeyDown`): the
-/// final transcript would only arrive after the key, which must be answered now, so the words the recognizer hadn't
-/// told yet are not in them. The session's own keys (clipboard history's ⌃V, suggestions' rows) come after that end
-/// (`voiceEnded(before:)`): ⌃V opens clipboard history then, as with nothing recording.
+/// a hold; fn held alone does nothing; left on with no new words heard for `voiceSilenceLimit`, or for its limit in all
+/// (`Config.voiceLimitMinutes`) with words heard all along (others talking, a TV), it stops by itself as the tap again
+/// stops it (`voiceSilent`, `voiceLimitReached`); a click or the focus leaving drops it, as a hold's
+/// (`leftWhileListening`). Any other key stops it and puts in first what was recognized so far, then does what it does
+/// (`handleOtherKeyDown`): the final transcript would only arrive after the key, which must be answered now, so the
+/// words the recognizer hadn't told yet are not in them. The session's own keys (clipboard history's ⌃V, suggestions'
+/// rows) come after that end (`voiceEnded(before:)`): ⌃V opens clipboard history then, as with nothing recording.
 extension Composer {
     /// The pair as the modifiers change, before the hold's own logic (`handleVoiceKey`): the effects of its tap, nil for a
     /// change that isn't one (the hold's logic then sees it as before).
@@ -124,10 +125,18 @@ extension Composer {
     /// stops by itself as the pair's tap again stops it, what was heard going in once recognized (`releaseVoice`), nothing
     /// run or sent; having heard nothing at all, it is dropped as Esc drops it, with nothing to say. A hold's, or one
     /// ended meanwhile: nothing.
-    public func voiceSilent(id: Int) -> [Effect] {
+    public func voiceSilent(id: Int) -> [Effect] { leftOn(id, because: .silence) }
+
+    /// Hands-free dictation `id` went on for its limit in all (`Config.voiceLimitMinutes`, the session's clock), new words
+    /// heard or not: others talking or a TV keep it hearing, and the microphone would stay open without end. It stops as
+    /// at `voiceSilent`. A hold's, or one ended meanwhile: nothing.
+    public func voiceLimitReached(id: Int) -> [Effect] { leftOn(id, because: .limit) }
+
+    /// Hands-free dictation `id` left on, ending by itself for `reason` (`voiceSilent`, `voiceLimitReached`).
+    private func leftOn(_ id: Int, because reason: VoiceEnd) -> [Effect] {
         guard case let .listening(listening, text) = voice, listening == id, voiceKeys.handsFree else { return [] }
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return forField(cancelVoice(id, because: .silence)) }
-        voiceEnds(.silence, heard: .toCome)
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return forField(cancelVoice(id, because: reason)) }
+        voiceEnds(reason, heard: .toCome)
         return forField(releaseVoice(id: id, text: text))
     }
 

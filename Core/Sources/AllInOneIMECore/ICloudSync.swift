@@ -43,7 +43,7 @@ public enum ICloudSync {
     public static let settingsKeys: [String] = [
         "provider", "awsProfile", "region", "modelId", "anthropic", "gemini", "openai",
         "maxTokens", "temperature", "timeoutSeconds",
-        "outputLanguages", "inputLanguages", "codingLanguage", "rewriteStyles", "improveTranslates", "voiceInputOn", "actionKey", "commandTrigger", "uiLanguage",
+        "outputLanguages", "inputLanguages", "codingLanguage", "rewriteStyles", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
         "claudeInBackground", "rememberQuestions", "questionRounds", "questionContinueIn", "menuBarIcon",
         "typeOut", "typeOutRate", "typeOutVaries", "typeOutMistakes", "fuzzyPinyin", "chineseCharacters", "pinyinScheme", "shapeCode", "keyboardLayouts", "candidateLayout", "keyHints",
         "switchKey", "checkForUpdates", "notifiesUpdates", "useSelection", "redaction", "learnsEnglishWords", "textReplacements", "suggestionsInsert",
@@ -927,7 +927,7 @@ public enum ICloudSync {
         guard let value else {
             // Only what the config may leave out can be deleted.
             return key.hasPrefix(appPrefix)
-                || ["questionRounds", "questionContinueIn", "codingLanguage", "suggestionsInsert", "chineseCharacters", "pinyinScheme", "shapeCode"].contains(key)
+                || ["questionRounds", "voiceLimitMinutes", "questionContinueIn", "codingLanguage", "suggestionsInsert", "chineseCharacters", "pinyinScheme", "shapeCode"].contains(key)
                 ? nil : .cannotDelete
         }
         func number(_ range: ClosedRange<Double>) -> Problem? {
@@ -986,9 +986,11 @@ public enum ICloudSync {
         case "temperature": return value == .null ? nil : number(0...1)
         case "timeoutSeconds": return number(5...60)
         case "typeOutRate": return number(TypeOut.slowestRate...TypeOut.fastestRate)
-        case "questionRounds":
-            guard case let .number(n) = value, n == n.rounded() else { return .wrongType }
-            return QuestionChat.rounds(Int(n)) == Int(n) ? nil : .outOfRange
+        case "questionRounds", "voiceLimitMinutes":
+            // Whole numbers within what Settings allows: 2…10 rounds (`QuestionChat.rounds`), 1…60 minutes (a number past
+            // Int's is none of them).
+            guard case let .number(n) = value, n == n.rounded() else { return .wrongType }; let whole = Config.whole(n)
+            return (key == "questionRounds" ? QuestionChat.rounds(whole) == whole : Config.voiceLimitMinutesRange.contains(whole)) ? nil : .outOfRange
         case "outputLanguages":
             guard let codes = strings() else { return .wrongType }
             let pattern = #"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"#
