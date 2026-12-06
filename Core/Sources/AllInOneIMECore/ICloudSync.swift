@@ -989,8 +989,7 @@ public enum ICloudSync {
         case "questionRounds", "voiceLimitMinutes":
             // Whole numbers within what Settings allows: 2…10 rounds (`QuestionChat.rounds`), 1…60 minutes (a number past
             // Int's is none of them).
-            guard case let .number(n) = value, n == n.rounded() else { return .wrongType }
-            guard let whole = Int(exactly: n) else { return .outOfRange }
+            guard case let .number(n) = value, n == n.rounded() else { return .wrongType }; let whole = Config.whole(n)
             return (key == "questionRounds" ? QuestionChat.rounds(whole) == whole : Config.voiceLimitMinutesRange.contains(whole)) ? nil : .outOfRange
         case "outputLanguages":
             guard let codes = strings() else { return .wrongType }

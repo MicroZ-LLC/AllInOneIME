@@ -43,3 +43,9 @@ extension Config {
         if minutes != Self.defaultVoiceLimitMinutes { try c.encode(minutes, forKey: .voiceLimitMinutes) }
     }
 }
+
+extension Config {
+    /// A whole number as an Int; one past what an Int holds (from another device's file) as the least Int, which no
+    /// setting's range holds: refused there, never a crash.
+    static func whole(_ number: Double) -> Int { Int(exactly: number) ?? .min }
+}
