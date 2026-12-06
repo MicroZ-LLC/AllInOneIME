@@ -189,9 +189,11 @@ public struct LanguagePackStore: Sendable {
         return total
     }
 
-    /// Deletes an installed pack. The engine may still have it open: it keeps working until it's started anew.
+    /// Deletes an installed pack, and what its automatic update kept (`LanguagePackAutoUpdate`). The engine may still
+    /// have it open: it keeps working until it's started anew.
     public func remove(_ pack: LanguagePack) throws {
         let folder = folder(pack)
+        keepAutoUpdate(pack, nil)
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
         // Renamed away first, so the folder is gone in one step even if deleting the files takes a moment.
         let trash = directory.appendingPathComponent(".\(pack.id).removing-\(UUID().uuidString)")

@@ -50,7 +50,8 @@ public struct LanguagePackIndex: Decodable, Equatable, Sendable {
 /// signature is checked with the key built into the app before it is read, and an archive is unpacked only once its
 /// sha256 matches the index. Unpacked with the system's tar (which refuses ".." and absolute paths),
 /// then checked to be data only (`LanguagePackStore.validate`) and swapped into place in one step.
-/// Network only when the user asks (or once, on upgrade, for a user who had Chinese).
+/// Network only when the user asks (or once, on upgrade, for a user who had Chinese), and for the Chinese pack's
+/// automatic update (`LanguagePackAutoUpdate`, while the app's update check is on).
 public struct LanguagePackLibrary: Sendable {
     public static let indexName = "packs.json"
     public static let defaultBaseURL = URL(string: "https://languages.allinoneime.com/")!

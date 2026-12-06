@@ -10223,6 +10223,53 @@
         }
       }
     },
+    "A newer %@ language pack couldn't be installed automatically; the installed one stays in use" : {
+      "comment" : "新版的%@语言包没能自动装上，装着的这个照常用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein neueres Sprachpaket für %@ ließ sich nicht automatisch installieren; das installierte bleibt in Gebrauch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo instalar automáticamente un paquete de idioma %@ más reciente; el instalado sigue en uso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pack de langue %@ plus récent n’a pas pu s’installer automatiquement ; celui qui est installé reste utilisé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい%@の言語パックを自動でインストールできませんでした。インストール済みのものをそのまま使います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 새로운 %@ 언어 팩을 자동으로 설치하지 못함. 설치된 언어 팩을 계속 사용함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível instalar automaticamente um pacote de idioma %@ mais recente; o instalado continua em uso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新版的%@語言套件沒能自動裝上，裝著的這個照常用"
+          }
+        }
+      }
+    },
     "a number" : {
       "comment" : "数字",
       "localizations" : {
