@@ -1386,8 +1386,8 @@ public final class InputSession {
         case let .voiceHold(token):
             guard token == voiceArmToken else { return }
             perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime(), pointerMoved: services.pointerMovedWithin))
-        case let .voiceSilence(id):
-            voiceSilenceElapsed(id)
+        case let .voiceSilence(id): voiceSilenceElapsed(id)
+        case let .voiceLimit(id): voiceLimitReached(id)
         case let .autocomplete(token):
             autocompletePaused(token)
         case let .suggestions(timer):

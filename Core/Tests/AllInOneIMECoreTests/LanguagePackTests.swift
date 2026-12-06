@@ -185,7 +185,8 @@ struct LanguagePackTests {
         let lib = TestPackLibrary()
         defer { lib.cleanUp() }
         let base = ["default.yaml": "1", "rime_ice.schema.yaml": "1", "build/rime_ice.table.bin": "1"]
-        for (files, link) in [(base.merging(["lua/date.lua": "os.execute('x')"]) { $1 }, nil),
+        // A Lua script but in the Chinese pack's lua/ (`LuaInChinesePackAcceptanceTests`): code.
+        for (files, link) in [(base.merging(["cn_dicts/date.lua": "os.execute('x')"]) { $1 }, nil),
                               (base.merging(["opencc/x.dylib": "MZ"]) { $1 }, nil),
                               (base, "build/escape"),
                               (base.filter { $0.key != "build/rime_ice.table.bin" }, nil)] as [([String: String], String?)] {
@@ -228,17 +229,25 @@ struct LanguagePackTests {
         #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("lua").path))
         #expect(FileManager.default.fileExists(atPath: old.appendingPathComponent("lua/date.lua").path))  // the source is left as it was
 
-        // The app's Lua is linked in, and followed when the app moves. (On Windows a link's target reads back with "\".)
-        func target() throws -> String {
-            let link = try FileManager.default.destinationOfSymbolicLink(atPath: folder.appendingPathComponent("lua").path)
+        // The app's own Lua is linked in file by file, into a real folder, and followed when the app moves. (On Windows a
+        // link's target reads back with "\".)
+        func target(_ name: String) throws -> String {
+            let link = try FileManager.default.destinationOfSymbolicLink(atPath: folder.appendingPathComponent("lua/\(name)").path)
             return CorePaths.isSeparator("\\") ? link.replacingOccurrences(of: "\\", with: "/") : link
         }
-        let code = lib.root.appendingPathComponent("App.app/Contents/SharedSupport/rime-lua", isDirectory: true)
+        func app(_ name: String) throws -> URL {
+            let code = lib.root.appendingPathComponent("\(name).app/Contents/SharedSupport/rime-lua", isDirectory: true)
+            try FileManager.default.createDirectory(at: code, withIntermediateDirectories: true)
+            for file in LanguagePackStore.appLua { try Data("-- \(file)".utf8).write(to: code.appendingPathComponent(file)) }
+            return code
+        }
+        let code = try app("App")
         try lib.store.linkCode(.chinesePinyin, from: code)
-        #expect(try target() == code.path)
-        let moved = lib.root.appendingPathComponent("Moved.app/Contents/SharedSupport/rime-lua", isDirectory: true)
+        #expect(try LanguagePackStore.appLua.map(target) == LanguagePackStore.appLua.map { code.appendingPathComponent($0).path })
+        #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: folder.appendingPathComponent("lua").path)) == nil)
+        let moved = try app("Moved")
         try lib.store.linkCode(.chinesePinyin, from: moved)
-        #expect(try target() == moved.path)
+        #expect(try LanguagePackStore.appLua.map(target) == LanguagePackStore.appLua.map { moved.appendingPathComponent($0).path })
         try lib.store.linkCode(.chinesePinyin, from: nil)
         #expect((try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("lua").path)) == nil)
     }

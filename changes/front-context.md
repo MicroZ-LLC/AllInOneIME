@@ -15,9 +15,9 @@ section: Added
   ("Slack: conversation, 12 messages", "Page: …", "Page: … · this thread" or "· this pane" where only that goes,
   "Finder: 2 files", "Notes: window text, 8 lines"), "Reading…"
   meanwhile, and one @ puts Ask AI first once it has been read. Only words that stand for the window count: "this" as
-  the whole request or right after what you ask done to it ("summarize this", "总结一下这个", "check this", "explain this
-  to me"; "@ I love this", "@ 我很喜欢这个" are text), before page, message, email, file or text, or in "what does this
-  mean" or "what is this"; 上面, 这个怎么回, 把这个…; "that"
+  the whole request or next to what you ask done to it ("summarize this", "总结一下这个", "总结下这个", "这个总结下",
+  "check this", "explain this to me"; "@ I love this", "@ 我很喜欢这个" are text), before page, message, email, file
+  or text, or in "what does this mean" or "what is this"; 上面, 这个怎么回, 把这个…; "that"
   (and eso, isso, cela, das, それ, 그거) only before such a word or in "what does that mean", never as the last word;
   上面, above, 以上, 上の, 위에, oben, arriba and acima only where they stand for what is above ("上面说的对吗", "总结上面",
   "the message above"), not in "书在桌子上面", "above 30 degrees", "三个月以上", "100MB以上" or "files above 2GB".
@@ -50,7 +50,7 @@ section: Added
   （新开的聊天、很短的邮件、写信的表单）只带这个框所在的那一栏：打开的邮件只带这封邮件的往来，从不带旁边的收件箱、导航或其他栏；Chrome 里的
   `@reply` 和 `@agent` 带的也一样，不会再连整个网页一起带）、访达里选中的文件（纯文本文件也读开头一段，候选框会写明；网络卷上的不读）、其他 App 窗口里看得到的文字。
   发送之前面板先显示读到了什么（“Slack：对话，12 条消息”、“网页：…”，只带那段对话或那一栏时“网页：… · 这段对话”“网页：… · 这一栏”，“访达：2 个文件”、“备忘录：窗口文字，8 行”），读取时显示“读取中…”，
-  读好以后一个 @ 把问 AI 排第一。只有确实指着窗口的词才算：“这个”单独一个或紧跟在要做的事后面（“总结一下这个”“看看这个”）、后面跟着
+  读好以后一个 @ 把问 AI 排第一。只有确实指着窗口的词才算：“这个”单独一个或紧挨着要做的事（“总结一下这个”“总结下这个”“这个总结下”“看看这个”）、后面跟着
   消息、网页、文章、文件这类词、或在“这个怎么回”“把这个…”里，“上面”，英文的 this 单独一个或紧跟在动词后面（summarize this、check this、
   explain this to me）、或在 this page、what does this mean、what is this 里（“@ 我很喜欢这个”“@ I love this”是文字本身）；“@please improve this sentence”、“@ 这个方案我觉得可以”，
   以及带冒号、引号、链接或超过六个词的（点明了指的是什么的，如“这封邮件”“上面”，放宽到十二个词），都是要处理的文字本身，和以前一样；

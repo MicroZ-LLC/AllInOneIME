@@ -159,13 +159,14 @@ QUICK_BUILT := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
 
-# The Chinese language pack (Core/Sources/AllInOneIMECore/LanguagePack.swift): rime-ice's data, prebuilt, without
-# its Lua (the app carries that), and, since 1.1.0, Quick's data and the Cangjie shape codes' table (QUICK_DATA: what
-# has a GPL header, or only goes with it). The app ships English only; users download the pack in Settings → Input.
+# The Chinese language pack (Core/Sources/AllInOneIMECore/LanguagePack.swift): rime-ice's data, prebuilt, and, since
+# 1.1.0, rime-ice's Lua scripts and lunar database (its lua/, rime-ice's LICENSE beside them: GPL-3.0, never the app's
+# since 0.7.7), Quick's data and the Cangjie shape codes' table (QUICK_DATA: what has a GPL header, or only goes with it).
+# The app ships English only; users download the pack in Settings → Input.
 # Its archive is a release asset of the language library repository (MicroZ-LLC/AllInOneIME-languages), listed in
-# its signed packs.json. PACK_MIN_APP: the first app version that reads this pack's layout (its own aux_code folder,
-# the app's tables linked in file by file); an earlier one links aux_code whole, would keep the pack's folder and lose
-# the Moqi, Xiaohe and Wubi tables, so the library offers it 1.0.0 still.
+# its signed packs.json. PACK_MIN_APP: the first app version that reads this pack's layout (its own aux_code folder and
+# lua/, the app's tables and Lua linked in file by file); an earlier one refuses a pack with lua/, and links aux_code
+# whole (it would keep the pack's folder and lose the Moqi, Xiaohe and Wubi tables), so the library offers it 1.0.0 still.
 PACK_ID      := zh-pinyin
 PACK_VERSION := 1.1.0
 PACK_MIN_APP := 0.7.7
@@ -348,6 +349,9 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	# reads for a question about AllInOneIME (UserGuide in the core).
 	cp Resources/icon.tiff Resources/panel-icon.tiff Resources/AppIcon.icns Resources/user-guide.md LICENSE THIRD_PARTY_NOTICES.md \
 		"$(APP)/Contents/Resources/"
+	# The GPL-3.0's text, which the LGPL-3.0 of Zhuyin's and Wubi's data asks to go with it (a license document: nothing
+	# in the app is GPL; Scripts/check-bundle-licenses.sh allows this one copy).
+	mkdir -p "$(APP)/Contents/Resources/licenses" && cp Resources/licenses/GPL-3.0.txt "$(APP)/Contents/Resources/licenses/"
 	# The logos of Settings → AI's choices (made from the SVGs beside them: Scripts/make-ai-logos.swift).
 	mkdir -p "$(APP)/Contents/Resources/AILogos" && cp Resources/AILogos/*.pdf "$(APP)/Contents/Resources/AILogos/"
 	for lang in en zh-Hans; do \
@@ -358,14 +362,14 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	printf 'APPL????' > "$(APP)/Contents/PkgInfo"
 	cp $(RIME_LIB) "$(APP)/Contents/Frameworks/"
 	cp -R $(RIME_DIST)/lib/rime-plugins "$(APP)/Contents/Frameworks/"
-	# Only rime-ice's Lua scripts (code, so never downloaded): the dictionaries are the Chinese pack. Beside them our own
-	# filter of the candidates removed (lua_filter@*allinoneime_removed, which rime_ice.custom.yaml adds).
-	cp -R $(RIME_DATA)/lua "$(APP)/Contents/SharedSupport/rime-lua"
-	cp $(RIME_DATA)/LICENSE "$(APP)/Contents/SharedSupport/rime-lua/LICENSE"
+	# The app's own Lua alone (`LanguagePackStore.appLua`), linked into the Chinese pack's lua/ file by file: our filter of
+	# the candidates removed (lua_filter@*allinoneime_removed, which rime_ice.custom.yaml adds) and the shape codes'
+	# filter (MIT), unmodified. Nothing of rime-ice's (its Lua scripts and lunar.db, GPL-3.0, are the pack's since its
+	# 1.1.0). The shape codes' tables in rime-aux-code (linked into the Chinese pack, `LanguagePackStore.linkData`), with
+	# each source's license; the notices are in THIRD_PARTY_NOTICES.md. The tables by name: never the Cangjie one, the
+	# pack's, which a ThirdParty from before may still have.
+	mkdir -p "$(APP)/Contents/SharedSupport/rime-lua"
 	cp Resources/rime/lua/allinoneime_removed.lua "$(APP)/Contents/SharedSupport/rime-lua/"
-	# The shape codes' filter (MIT) with them, unmodified; its tables in rime-aux-code (linked into the Chinese pack,
-	# `LanguagePackStore.linkData`), with each source's license; the notices are in THIRD_PARTY_NOTICES.md. The tables
-	# by name: never the Cangjie one, the pack's, which a ThirdParty from before may still have.
 	cp $(AUX_CODE_DATA)/lua/aux_code.lua "$(APP)/Contents/SharedSupport/rime-lua/"
 	mkdir -p "$(APP)/Contents/SharedSupport/rime-aux-code/aux_code"
 	cp $(addprefix $(AUX_CODE_DATA)/aux_code/,$(AUX_CODE_TABLES)) "$(APP)/Contents/SharedSupport/rime-aux-code/aux_code/"
@@ -424,6 +428,9 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 			fi; \
 		fi; \
 	fi
+	# The whole app, last: nothing GPL in it (THIRD_PARTY_NOTICES.md's list; the owner, 2026-12-05). A GPL file stops
+	# the build here, and `make install` and `make dmg` with it.
+	Scripts/check-bundle-licenses.sh "$(APP)"
 	@echo "Built $(APP)"
 
 # Both icons come from the 1024 px artwork Resources/AppIcon.png: the app icon (input method and
@@ -679,19 +686,21 @@ check-ios:
 	cd $(CORE) && xcodebuild -scheme AllInOneIMECore -destination generic/platform=iOS -derivedDataPath .build/ios -quiet build
 
 # The Chinese pack's data as the pack has it, in this checkout's build folder: rime-ice's (RIME_DATA, cloned: on APFS
-# it takes no room) with the pack's own (QUICK_DATA) over it. Made anew each time, never in RIME_DATA itself: a
-# ThirdParty several checkouts share (ALLINONEIME_THIRDPARTY) is read by other branches too, whose `make pack` takes
-# RIME_DATA as it is (a 1.0.x pack must not get Quick's data).
+# it takes no room: its lua/, the scripts and lunar.db, with rime-ice's LICENSE put beside them) with the pack's own
+# (QUICK_DATA) over it. Made anew each time, never in RIME_DATA itself: a ThirdParty several checkouts share
+# (ALLINONEIME_THIRDPARTY) is read by other branches too, whose `make pack` takes RIME_DATA as it is (a 1.0.x pack must
+# not get Quick's data).
 PACK_DATA := $(BUILD_DIR)/packs/$(PACK_ID)-data
 define pack-data
 	rm -rf $(PACK_DATA) && mkdir -p $(dir $(PACK_DATA))
 	cp -cR $(RIME_DATA) $(PACK_DATA)
+	cp $(RIME_DATA)/LICENSE $(PACK_DATA)/lua/LICENSE
 	ditto $(QUICK_DATA) $(PACK_DATA)
 endef
 
 # build/packs/zh-pinyin-<version>.tar.xz, its .sha256, and its packs.json entry (.json) for
-# Scripts/build-packs-index.swift: rime-ice's data with the pack's own beside it (PACK_DATA), not the app's Zhuyin and
-# Wubi data. The minimum app version is PACK_MIN_APP.
+# Scripts/build-packs-index.swift: rime-ice's data and Lua (lua/) with the pack's own beside it (PACK_DATA), not the
+# app's Zhuyin and Wubi data. The minimum app version is PACK_MIN_APP.
 pack: $(RIME_BUILT) $(QUICK_BUILT)
 	$(pack-data)
 	EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh $(PACK_DATA) $(PACK_ID) $(PACK_VERSION) $(PACK_MIN_APP) "rime-ice $(RIME_ICE_TAG)" "$(PACK_URL)" $(PACK)

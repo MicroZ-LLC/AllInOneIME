@@ -407,8 +407,8 @@ public struct PersonalDictionaryStore: Sendable {
     }
 
     /// `text`, the patch (nil: none), with AllInOneIME's filter of the candidates removed (`RemovedCandidates.luaFilter`)
-    /// last, when the shared data's Lua has it (`lua/` beside the schema: on the Mac the app's scripts, linked into the
-    /// pack); without a patch, one of the filter alone. Where it hasn't (Windows ships rime-ice's alone), the patch is as
+    /// last, when the shared data's Lua has it (`lua/` beside the schema: on the Mac the app's own scripts, linked into
+    /// the pack's `lua/`); without a patch, one of the filter alone. Where it hasn't (Windows ships rime-ice's alone), the patch is as
     /// it was, and `EnglishWordsEngine` leaves them out of what librime shows: a Lua filter librime can't load leaves no
     /// candidate at all.
     private func withRemovedFilter(_ text: String?) -> String? {
