@@ -82,7 +82,7 @@ public enum ShapeCode: String, CaseIterable, Sendable {
             FileManager.default.fileExists(atPath: sharedData.appendingPathComponent($0).path)
         }) else { return nil }
         let heading = "  # Shape codes (\(name(in: "en"))): Settings → Input → Chinese → Typing. In the place of rime-ice's filter on \"`\"."
-        return ([heading] + filterPatch(Self.filters(ofSchema: schema), characters: characters) + [
+        return ([heading] + filterPatch(Self.filters(ofSchema: schema), characters: characters, sharedData: sharedData) + [
             "  \(Self.folder)/dictionary: \(table)",
             "  \(Self.folder)/learn_trigger: \"\(Self.trigger)\"",
         ]).joined(separator: "\n") + "\n"
@@ -93,7 +93,9 @@ public enum ShapeCode: String, CaseIterable, Sendable {
         patch(schema: schema, sharedData: sharedData, characters: .simplified)
     }
 
-    private func filterPatch(_ filters: [String], characters: ChineseCharacters) -> [String] {
+    /// The lines that put the filter in its place among the schema's `filters`, each place the schema's own (a filter whose
+    /// script the pack hasn't is in its place too, out of the way: `SchemaLua.kept`).
+    private func filterPatch(_ filters: [String], characters: ChineseCharacters, sharedData: URL) -> [String] {
         let radical = filters.firstIndex(of: Self.radicalFilter)
         let filter = "lua_filter@*\(Self.luaFilter)"
         // Wubi 86 and Xiaohe index simplified glyphs. Convert them for display after filtering.
@@ -104,7 +106,7 @@ public enum ShapeCode: String, CaseIterable, Sendable {
             return ["  engine/filters/@\(radical.map(String.init) ?? "next"): \(filter)"]
         }
         guard let radical else { return ["  \"engine/filters/@before \(conversion)\": \(filter)"] }
-        let reordered = [filter] + filters[conversion..<radical]
+        let reordered = [filter] + filters[conversion..<radical].map { SchemaLua.kept($0, in: sharedData) }
         return reordered.enumerated().map { "  engine/filters/@\(conversion + $0.offset): \($0.element)" }
     }
 

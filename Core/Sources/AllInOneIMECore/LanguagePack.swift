@@ -2,8 +2,9 @@ import Foundation
 
 /// An input language's data beyond English, which needs none: dictionaries and schemas for an engine the
 /// app carries (librime for pinyin). The app ships English only; the user downloads a pack in Settings →
-/// Input (`LanguagePackLibrary`). Data only: a pack never carries code (no Lua, no libraries), and the Lua
-/// scripts its schemas use come from the app bundle (`LanguagePackStore.linkCode`).
+/// Input (`LanguagePackLibrary`). Data, but for the Chinese pack's `lua/` (since its 1.1.0): rime-ice's Lua scripts,
+/// which its schemas use (GPL-3.0: the app carries none since 0.7.7), and nothing else that runs
+/// (`LanguagePackStore.validate`); the app's own Lua is linked in beside them (`LanguagePackStore.linkCode`).
 public struct LanguagePack: Sendable, Equatable, Hashable, Identifiable {
     /// Folder and index name: "zh-pinyin".
     public let id: String
@@ -226,19 +227,22 @@ public struct LanguagePackStore: Sendable {
         try PluginLibrary.moveIntoPlace(temporary, destination)
     }
 
-    /// Folders of code an engine's data may come with (rime-ice's Lua): never taken from a pack.
-    static let codeFolders = ["lua"]
+    /// Folders of code an engine's data may come with (rime-ice's Lua): never taken from what an old app bundled
+    /// (`adopt`), and from a pack only where `validate` lets it (`luaFolder`).
+    static let codeFolders = [luaFolder]
     /// Extensions of files that are code (scripts, libraries, executables; Windows' too, as a pack is the same everywhere):
-    /// a pack with one is refused.
+    /// a pack with one is refused (a Lua script but in the Chinese pack's `lua/`: `validateLua`).
     static let codeExtensions: Set<String> = ["lua", "dylib", "so", "bundle", "app", "framework", "sh", "py", "js", "rb", "pl", "command", "plugin",
                                               "exe", "dll", "com", "bat", "cmd", "ps1", "psm1", "vbs", "wsf", "hta", "msi", "scr", "lnk"]
 
-    /// A pack folder that is data only: plain files and folders (no links, no special files), nothing
-    /// with code's extension, no code folder, every required file present, and a pack.json naming this pack.
+    /// A pack folder that is data only: plain files and folders (no links, no special files), nothing with code's
+    /// extension, no code folder but the Chinese pack's `lua/` of Lua scripts (`validateLua`), every required file present,
+    /// and a pack.json naming this pack.
     static func validate(_ folder: URL, pack: LanguagePack) throws {
         let fm = FileManager.default
-        for item in codeFolders where fm.fileExists(atPath: folder.appendingPathComponent(item).path) {
-            throw LanguagePackError.invalidContent("it has code (\(item)/)")
+        let lua = folder.appendingPathComponent(luaFolder, isDirectory: true)
+        if (try? fm.attributesOfItem(atPath: lua.path)) != nil, !pack.mayHaveLua {
+            throw LanguagePackError.invalidContent("it has code (\(luaFolder)/)")
         }
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .isExecutableKey]
         guard let walker = fm.enumerator(at: folder, includingPropertiesForKeys: keys) else {
@@ -251,7 +255,14 @@ public struct LanguagePackStore: Sendable {
             let values = try url.resourceValues(forKeys: Set(keys))
             let name = url.lastPathComponent
             if values.isSymbolicLink == true { throw LanguagePackError.invalidContent("it has a link (\(name))") }
-            if values.isDirectory == true { continue }
+            if values.isDirectory == true {
+                // The Chinese pack's lua/ (the only one there may be, above): checked by its own rules.
+                if name == luaFolder, isTop(url, of: folder) {
+                    walker.skipDescendants()
+                    try validateLua(url)
+                }
+                continue
+            }
             guard values.isRegularFile == true else { throw LanguagePackError.invalidContent("it has a special file (\(name))") }
             if codeExtensions.contains(url.pathExtension.lowercased()) {
                 throw LanguagePackError.invalidContent("it has code (\(name))")
@@ -283,22 +294,6 @@ public struct LanguagePackStore: Sendable {
         }
     }
     #endif
-
-    /// Points the pack's `lua/` at the app's own copy of the scripts its schemas use (`code`), replacing
-    /// whatever link was there; removes it when the app has none. Called before every engine start, so a
-    /// moved or updated app is followed. The pack itself never holds code (`validate`).
-    public func linkCode(_ pack: LanguagePack, from code: URL?) throws {
-        let link = folder(pack).appendingPathComponent("lua")
-        let fm = FileManager.default
-        // On Windows a link's target reads back with "\" ("C:\…\rime-lua"), a URL's path with "/": spelled alike first.
-        if let current = try? fm.destinationOfSymbolicLink(atPath: link.path),
-           (CorePaths.isSeparator("\\") ? current.replacingOccurrences(of: "\\", with: "/") : current) == code?.path { return }
-        if (try? fm.attributesOfItem(atPath: link.path)) != nil {
-            // Only ever our link: a real folder here would be code that didn't come from the app.
-            try fm.removeItem(at: link)
-        }
-        if let code { try fm.createSymbolicLink(at: link, withDestinationURL: code) }
-    }
 
     /// Links in the pack's folder to the data files `names` the app carries in `folder` beside the pack's (Zhuyin's,
     /// `PinyinScheme.zhuyinData`, in `Contents/SharedSupport/rime-zhuyin`; Wubi's, `PinyinScheme.wubiData`, in
