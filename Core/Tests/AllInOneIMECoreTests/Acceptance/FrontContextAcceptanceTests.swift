@@ -76,6 +76,10 @@ struct FrontContextAcceptanceTests {
         "fangxiazhege": ["放下这个"],
         "zhegefanyixia": ["这个翻译下"],
         "fanyixiazhege": ["翻译下这个"],
+        // Who does it (FrontPointerWhoDoesItAcceptanceTests.swift).
+        "wokanxiazhege": ["我看下这个"],
+        "zhegewokanxia": ["这个我看下"],
+        "zhegebangwozongjiexia": ["这个帮我总结下"],
     ]
 
     /// What the shell reads, by the kind of app the spec names, and the chip the panel names it with.
