@@ -88,6 +88,22 @@ struct FrontContextOneAtTests {
         #expect(command == .question && input.contains("Alice: lunch at 12?"), "\(input)")
     }
 
+    /// The owner's "@ 总结下这个": the bare 下 as 一下, it points at once, and the AI is asked with the window, not with the
+    /// five characters alone.
+    @Test func theBareXiaByPinyinTakesTheWindow() throws {
+        let engine = FakeEngine()
+        engine.dictionary["zongjiexiazhege"] = ["总结下这个"]
+        let c = composer(engine, mode: .chinese)
+        _ = c.handleKeyDown(at)
+        type("zongjiexiazhege", c)
+        let id = try #require(asks(c.handleKeyDown(spaceKey).effects).first)
+        #expect(c.draft == "@总结下这个" && c.readingFrontContext)
+        _ = c.frontContextRead(slack, id: id)
+        #expect(c.oneAtRows.first == OneAt.Action.write(.question))
+        let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
+        #expect(command == .question && input.contains("Alice: lunch at 12?"), "\(input)")
+    }
+
     /// Nothing readable after a key held so: the row the key was pressed on is done then, Tab as Tab does it.
     @Test func nothingReadableDoesTheRowAsTheKeyWould() throws {
         let c = composer()
