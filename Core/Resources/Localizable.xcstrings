@@ -5844,6 +5844,53 @@
         }
       }
     },
+    "%@ minutes" : {
+      "comment" : "%@ 分钟",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Minuten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ minutos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ minutes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@분"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ minutos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 分鐘"
+          }
+        }
+      }
+    },
     "%@ more not added: at most %@ at a time, each one line of at most %@ characters" : {
       "comment" : "另外 %@ 个没加：一次最多 %@ 个，每个一行、不超过 %@ 个字",
       "localizations" : {
@@ -9134,6 +9181,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已對 AI 隱藏 1 項"
+          }
+        }
+      }
+    },
+    "1 minute" : {
+      "comment" : "1 分钟",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Minute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 minuto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 minute"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1분"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 minuto"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 分鐘"
           }
         }
       }
@@ -24390,6 +24484,53 @@
         }
       }
     },
+    "Even if others keep talking or a TV is on. What was heard goes in." : {
+      "comment" : "旁边一直有人说话或开着电视也会到时结束；听到的内容照常上屏。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch wenn andere weiterreden oder ein Fernseher läuft. Das Gehörte wird eingefügt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aunque otros sigan hablando o haya una tele encendida. Lo que se oyó se inserta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même si d’autres continuent de parler ou qu’une télé est allumée. Ce qui a été entendu est inséré."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "周りで誰かが話し続けていても、テレビがついていても止まります。聞き取った内容は入力されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 사람이 계속 말하거나 TV가 켜져 있어도 멈춥니다. 들린 내용은 입력됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesmo que outras pessoas continuem falando ou uma TV esteja ligada. O que foi ouvido é inserido."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旁邊一直有人說話或開著電視也會到時結束；聽到的內容照常插入。"
+          }
+        }
+      }
+    },
     "Every %@" : {
       "comment" : "每 %@",
       "localizations" : {
@@ -26484,6 +26625,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在背景交給 %@"
+          }
+        }
+      }
+    },
+    "Hands-free talking stops after" : {
+      "comment" : "不按键说话最长",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freihändiges Sprechen endet nach"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hablar sin mantener tecla termina tras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parler sans touche s’arrête après"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを押さずに話せる時間"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키를 누르지 않고 말하기 최대 시간"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falar sem segurar tecla para após"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不按鍵說話最長"
           }
         }
       }

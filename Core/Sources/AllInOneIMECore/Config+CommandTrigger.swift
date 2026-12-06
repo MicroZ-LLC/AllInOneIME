@@ -2,6 +2,9 @@ import Foundation
 
 /// What the command trigger (`Config.commandTrigger`) can be.
 extension Config {
+    /// Whether `value` can be the command trigger (`commandTriggerProblem`).
+    public static func validCommandTrigger(_ value: String) -> Bool { commandTriggerProblem(value) == nil }
+
     /// Why `value` can't be the command trigger; nil when it can. It opens the command list at the start (nothing before the
     /// caret on its line: `Composer.magicKeyAtStart`), goes in as the key it is anywhere else, and as itself when no
     /// command follows: one ASCII symbol, and not one typing needs there (`typingSymbols`).

@@ -4,9 +4,9 @@ import Foundation
 /// (zh)", "voice 3 finished (12 chars)"); every other end is the composer's, which knows why, and says it in the same
 /// subsystem and category, one line: dropped, nothing of it in ("voice 3 cancelled (esc, 12 chars)"); what was heard so
 /// far put in at once, the final transcript not waited for ("voice 3 finished (another key, 12 chars)"); stopped, the
-/// final transcript to come ("voice 3 stopped (silence, 12 chars)", then the shell's line). A fixed reason and how many
-/// characters were heard, never any of them (AGENTS.md rule 4). The user's own stop (the voice key let go, the pair
-/// again, the action key) is the shell's line alone.
+/// final transcript to come ("voice 3 stopped (silence, 12 chars)", "voice 3 stopped (limit, 12 chars)", then the shell's
+/// line). A fixed reason and how many characters were heard, never any of them (AGENTS.md rule 4). The user's own stop
+/// (the voice key let go, the pair again, the action key) is the shell's line alone.
 extension Composer {
     /// Why a recording ended, as the log says it.
     public enum VoiceEnd: String, Sendable {
@@ -23,6 +23,8 @@ extension Composer {
         case away
         /// Hands-free dictation heard nothing new for `voiceSilenceLimit`.
         case silence
+        /// Hands-free dictation went on for its limit in all (`Config.voiceLimitMinutes`), new words heard or not.
+        case limit
         /// Another recording started while this one was being recognized (`endFinishing`).
         case nextRecording = "next recording"
         /// The app dropped what was being typed (`appTookMarkedText`).

@@ -177,6 +177,17 @@ extension UIText {
                 + "record: turn those shortcuts off in the other app.")].joined(separator: "\n")
     }
 
+    /// How long hands-free dictation goes on in all (the Mac's Settings → Typing, under voice input's switch while it is
+    /// on, `Config.voiceLimitMinutes`): its row's name, what it says under it, and a choice's name.
+    public static var voiceLimitLabel: String { tr("不按键说话最长", "Hands-free talking stops after") }
+    public static var voiceLimitHelp: String {
+        tr("旁边一直有人说话或开着电视也会到时结束；听到的内容照常上屏。",
+           "Even if others keep talking or a TV is on. What was heard goes in.")
+    }
+    public static func voiceLimitChoice(_ minutes: Int) -> String {
+        minutes == 1 ? tr("1 分钟", "1 minute") : tr("\(minutes) 分钟", "\(minutes) minutes")
+    }
+
     /// The characters Chinese is typed in (Settings → Input → Chinese, `Config.chineseCharacters`): its name, and what it
     /// says under it.
     public static var chineseCharactersLabel: String { tr("字形", "Characters") }
