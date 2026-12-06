@@ -22,6 +22,11 @@ Settings → Common → Input languages: your inputs as chips (English, Chinese,
 
 设置 →「常用」→「输入语言」：你的输入（英文、中文、法语、韩语、印地语，代码在最后）。「添加…」添加（中文、韩语、印地语会下载语言包），拖动排序，⊗ 移除。新输入框从第一个开始。单按 Shift（默认）或按大写锁定键换到下一个（中文 → 英文 → 代码），在下面一行选；选了大写锁定键，打大写用 Shift。在一个 App 里连续两个输入框都先换输入再打字，它就记住从那个输入开始；在输入法菜单的「这个 App」或「更多设置」→「隐私」→「学到的内容…」里忘掉。「候选排列」：横排（默认，← → 选，↑↓ 或 - = 翻页）或竖排（↑↓ 选，← → 或 - = 翻页）。
 
+## Language packs / 语言包
+Chinese, Korean and Hindi are language packs, downloaded when you add the language (Settings → Common) and checked against a signed index. The Chinese pack updates itself: at start and with each update check (Check for updates automatically, in About), a newer pack for this version installs in the background, never one you removed. After three failures in a row Settings → Common says it needs an update, with Download. Pack 1.1.0 brings rime-ice's scripts: dates (rq, sj, xq), lunar (nl, N20250129), calculator (cC1+2), R123, U62fc, uuid; with an earlier pack pinyin types without them.
+
+中文、韩语、印地语是语言包，加语言时下载（设置 →「常用」），按签名的索引核对。中文语言包会自己更新：启动时和每次检查更新时（「关于」里的「自动检查更新」），有给这个版本用的新版就在后台装上，你移除的不会装。连续三次没装上，「常用」会提示需要更新，可点「下载」。1.1.0 版带来雾凇拼音的脚本：日期（rq、sj、xq）、农历（nl、N20250129）、计算器（cC1+2）、R123、U62fc、uuid；更早的版本照常打拼音，只是没有这些。
+
 ## Chinese: characters, fuzzy pinyin, dictionaries / 中文：字形（简体、繁体）、模糊音、词库
 On Settings → Common: Characters: Simplified, Traditional (Taiwan) or Traditional (Hong Kong); until you pick, it follows the Mac's preferred languages. Fuzzy pinyin: turn it on and tick the sounds you don't tell apart (z/zh, n/l, in/ing…). Personal Dictionaries → Import or Update…: a UTF-8 Rime .dict.yaml (up to 32 MiB); Chinese pauses about a minute while it builds. Removed candidates: right-click a candidate while typing pinyin (or ⌃⌦ on the highlighted one) to remove it for good; ✕ in this list brings it back. Your own Rime files are in the Rime user folder (Settings → Advanced).
 
