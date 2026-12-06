@@ -2,11 +2,18 @@
 # The licence audit of a built app: nothing GPL in it (the owner, 2026-12-05; since 0.7.7). `make app` runs it on the app
 # it built, at its end, so that `make install` and `make dmg` stop on a GPL file. Every file in the app's Contents/
 # (MacOS, Frameworks and its plugins, Resources, SharedSupport) is checked; a file fails, and is printed, when
-#   (a) it is text and its header (first 40 lines) or first 20 KB names the GNU General Public License (or GPL, GPL-2.0,
-#       GPL-3.0…) and not the LGPL: the first such name in it is the GPL's, not the GNU Lesser (or Library) General
-#       Public License's ("LGPL");
+#   (a) it is text (UTF-8, or UTF-16 with a byte-order mark or ASCII's NULs) and its header (first 40 lines) or first
+#       20 KB names the GPL anywhere: the GNU General Public License (or the Affero one), GPL, AGPL, GPL-2.0, GPLv3…, a
+#       lowercase versioned name or link (gpl-3.0, gplv3, gnu.org/licenses/gpl…); each name counts, not only the first,
+#       so a file naming the LGPL and then the GPL fails. The LGPL's own names don't count (the GNU Lesser or Library
+#       General Public License, LGPL, lgpl-3.0), nor the GPL named inside the LGPL's own text (a licence document whose
+#       first words are its title, GNU LESSER/LIBRARY GENERAL PUBLIC LICENSE: the LGPL-3.0 is written as additions to
+#       the GPL-3.0). A bare lowercase "gpl" isn't a name of it (a shape code's table has it as a code: 珲=gpl);
 #   (b) it, or a folder it is in, is one THIRD_PARTY_NOTICES.md's machine-readable section (```bundle-licenses) lists
-#       under a GPL licence: rime-ice's Lua scripts and lunar database (the Chinese language pack's), wherever they land;
+#       under a GPL licence, by name: rime-ice's schemas, dictionaries, Lua scripts, lunar database, OpenCC files and
+#       what librime builds from them (build/), wherever they land; or its content is a file of rime-ice's pinned
+#       release (Scripts/rime-ice-files.sha256, which Scripts/rime-ice-sha256.sh writes from the zip: a copy under
+#       another name);
 #   (c) it is a licence file (LICENSE, COPYING…, or in a licenses folder) whose text is the GPL's.
 # A Mach-O binary (the executable, librime, its plugins) needs a line of its own in that section, its exact path, under a
 # licence that isn't the GPL: one without fails. The LGPL may stay (Zhuyin's and Wubi's data). Exempt: the GPL-3.0's own
@@ -25,6 +32,8 @@ notices="$contents/Resources/THIRD_PARTY_NOTICES.md"
 gpl_text=Resources/licenses/GPL-3.0.txt
 # https://www.gnu.org/licenses/gpl-3.0.txt, as rime-ice's LICENSE has it too.
 gpl_text_sha256=3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
+# rime-ice's files by their content: "SHA256  PATH-IN-THE-ZIP" lines, beside this script.
+rime_ice_list="$(cd "$(dirname "$0")" && pwd)/rime-ice-files.sha256"
 
 failed=0 files=0 binaries=0
 fail() {
@@ -43,17 +52,29 @@ if [ -z "$section" ]; then
     echo "check-bundle-licenses: THIRD_PARTY_NOTICES.md has no \`\`\`bundle-licenses section" >&2
     exit 1
 fi
+if ! grep -Eq '^[0-9a-f]{64}  ' "$rime_ice_list" 2>/dev/null; then
+    echo "check-bundle-licenses: no list of rime-ice's files at $rime_ice_list (Scripts/rime-ice-sha256.sh writes it)" >&2
+    exit 2
+fi
+# The app's files whose content is one of rime-ice's: "PATH<TAB>RIME-ICE'S PATH" lines, one pass over them all.
+copies=$(find "$contents" -type f -print0 | xargs -0 shasum -a 256 | awk -v list="$rime_ice_list" '
+    BEGIN { while ((getline line < list) > 0) if (line ~ /^[0-9a-f]{64}  /) ice[substr(line, 1, 64)] = substr(line, 67) }
+    (substr($0, 1, 64) in ice) { print substr($0, 67) "\t" ice[substr($0, 1, 64)] }')
 
 is_gpl_licence() {  # an SPDX identifier: the GPL's (or the AGPL's), not the LGPL's
     case $1 in GPL* | AGPL*) return 0 ;; *) return 1 ;; esac
 }
 
 # Whether the section's PATTERN covers REL (a path in Contents/): "a/b" itself, "a/" a folder, "*/name" a file or
-# folder of that name anywhere.
+# folder of that name anywhere ("*/build/name" one of that name in a folder of that name), "*/build/prefix*" a file whose
+# name starts so (in such a folder).
 covers() {
     local pattern=$1 rel=$2
     case $pattern in
     \*/*/) local name=${pattern#\*/}; case "/$rel" in */"$name"*) return 0 ;; esac ;;
+    \*/*\*)
+        local prefix=${pattern#\*/} slashed="/$rel"; prefix=${prefix%\*}
+        case $slashed in */"$prefix"*) case ${slashed##*/"$prefix"} in */*) ;; *) return 0 ;; esac ;; esac ;;
     \*/*) local name=${pattern#\*/}; case "/$rel/" in */"$name"/*) return 0 ;; esac ;;
     */) case $rel in "$pattern"*) return 0 ;; esac ;;
     *) [ "$rel" = "$pattern" ] && return 0 ;;
@@ -82,35 +103,67 @@ binary_line() {
     return 1
 }
 
-# The first name of a licence of the GNU family in the text on standard input: "GPL" (the GPL's, or the AGPL's), "LGPL"
-# (the GNU Lesser or Library General Public License's, LGPL…), or nothing. The first line that has one decides.
-first_gnu_licence() {
+# Which licences of the GNU family the text on standard input (one line) names: "GPL" when it names the GPL's (or the
+# AGPL's) anywhere, each name counted, even after the LGPL's; else "LGPL" when it names the LGPL's (the GNU Lesser or
+# Library General Public License, LGPL…); else nothing. A licence document of the LGPL (its title first) is the LGPL's:
+# its text names the GPL it adds to.
+gnu_licence() {
     LC_ALL=C awk '
-        # Where the first "General Public License" of the GPL itself is in `text` (lowercase), not one a "Lesser" or
-        # "Library" goes before; 0 for none.
-        function gpl_name(text,    offset, at, before) {
-            offset = 0
+        # Whether `text` (lowercase) names the GPL itself: a "general public license" no "lesser" or "library" goes before.
+        function names_gpl(text,    at, before) {
             while ((at = match(text, "general[[:space:]]+public[[:space:]]+licen[cs]e")) > 0) {
                 before = substr(text, 1, at - 1)
-                if (before !~ /(lesser|library)[[:space:]]+$/) return offset + at
-                offset += at + RLENGTH - 1
+                if (before !~ /(lesser|library)[[:space:]]+$/) return 1
                 text = substr(text, at + RLENGTH)
             }
             return 0
         }
-        function first(a, b) { return !a ? b : (!b ? a : (a < b ? a : b)) }
         {
             lower = tolower($0)
-            lesser = first(match(lower, "(lesser|library)[[:space:]]+general[[:space:]]+public[[:space:]]+licen[cs]e"),
-                           match($0, "(^|[^A-Za-z])LGPL"))
-            gpl = first(gpl_name(lower), match($0, "(^|[^A-Za-z])A?GPL([^A-Za-z]|v[0-9]|$)"))
-            if (gpl && (!lesser || gpl < lesser)) { print "GPL"; exit }
-            if (lesser) { print "LGPL"; exit }
+            if (lower ~ /^[[:space:]]*gnu[[:space:]]+(lesser|library)[[:space:]]+general[[:space:]]+public[[:space:]]+licen[cs]e/) {
+                print "LGPL"; exit
+            }
+            # GPL, AGPL as a word (GPLv3 too); in lowercase only with a version or as a link: a bare "gpl" is a code.
+            if (names_gpl(lower) || match($0, "(^|[^A-Za-z])A?GPL([^A-Za-z]|v[0-9]|$)") \
+                || match(lower, "(^|[^a-z])a?gpl[-_]?v?[0-9]") || match(lower, "licenses/a?gpl([^a-z]|$)")) {
+                print "GPL"; exit
+            }
+            if (match(lower, "(lesser|library)[[:space:]]+general[[:space:]]+public[[:space:]]+licen[cs]e") \
+                || match(lower, "(^|[^a-z])lgpl")) {
+                print "LGPL"; exit
+            }
         }'
 }
 
 is_text() {  # no NUL in its first 20 KB (grep -I takes such a file for binary)
     head -c 20480 "$1" | LC_ALL=C grep -Iq . 2>/dev/null
+}
+
+# The encoding of a UTF-16 text file: its byte-order mark's, or without one, where the NULs of its ASCII characters are
+# (every other byte, the same half, in its first 4 KB); nothing for any other file.
+utf16() {
+    case $(head -c 2 "$1" | od -An -tx1 | tr -d ' \n') in
+    fffe | feff) echo UTF-16; return ;;  # iconv reads the mark, and drops it
+    esac
+    head -c 4096 "$1" | od -An -v -tu1 | LC_ALL=C awk '
+        { for (i = 1; i <= NF; i++) { if ($i == 0) zero[n % 2]++; n++ } }
+        END {
+            if (n < 8) exit
+            half = int(n / 2)
+            if (zero[1] >= half * 0.9 && zero[0] <= half * 0.05) print "UTF-16LE"
+            else if (zero[0] >= half * 0.9 && zero[1] <= half * 0.05) print "UTF-16BE"
+        }'
+}
+
+# The text whose header is read: the first 40 lines and the first 20 KB, as UTF-8.
+header() {  # FILE [ENCODING]
+    if [ -n "${2:-}" ]; then
+        local text
+        text=$(head -c 40960 "$1" | iconv -c -f "$2" -t UTF-8 2>/dev/null) || true
+        { head -n 40 <<<"$text"; head -c 20480 <<<"$text"; }
+    else
+        { head -n 40 "$1"; head -c 20480 "$1"; }
+    fi
 }
 
 is_mach_o() {
@@ -140,6 +193,10 @@ while IFS= read -r -d '' file; do
         continue  # the GPL-3.0's text the LGPL-3.0 asks for (above)
     fi
     case $rel in Resources/THIRD_PARTY_NOTICES.md | _CodeSignature/*) continue ;; esac
+    if [ -n "$copies" ] && ice=$(awk -F '\t' -v path="$file" '$1 == path { print $2; found = 1; exit } END { exit !found }' <<<"$copies"); then
+        fail "a copy of rime-ice's $ice (Scripts/rime-ice-files.sha256)" "$rel"
+        continue
+    fi
     if is_mach_o "$file"; then
         binaries=$((binaries + 1))
         if ! licence=$(binary_line "$rel"); then
@@ -149,9 +206,10 @@ while IFS= read -r -d '' file; do
         fi
         continue
     fi
-    is_text "$file" || continue
+    encoding=$(utf16 "$file")
+    [ -n "$encoding" ] || is_text "$file" || continue
     # One line: a name wrapped across two ("GNU Lesser" / "General Public License") is read whole.
-    if [ "$({ head -n 40 "$file"; head -c 20480 "$file"; } | LC_ALL=C tr '\r\n' '  ' | first_gnu_licence)" = GPL ]; then
+    if [ "$(header "$file" "$encoding" | LC_ALL=C tr '\r\n' '  ' | gnu_licence)" = GPL ]; then
         if is_licence_file "$rel"; then
             fail "a GPL licence file" "$rel"
         else

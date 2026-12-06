@@ -117,6 +117,9 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
     /// The archive holds something a pack may not: code, links, a file outside it, or misses a required file.
     case invalidContent(String)
     case cancelled
+    /// The pack an automatic update was for is no longer installed (the user removed it meanwhile): nothing was put in
+    /// its place (`LanguagePackAutoUpdate`, which counts it as no failure).
+    case removed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -136,6 +139,7 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
         case let .unpack(detail): return "Couldn't unpack the language pack: \(detail)"
         case let .invalidContent(detail): return "The language pack isn't valid: \(detail)"
         case .cancelled: return "Cancelled"
+        case let .removed(id): return "\(id) was removed meanwhile; nothing was installed"
         }
     }
 
@@ -224,12 +228,23 @@ public struct LanguagePackStore: Sendable {
         return record
     }
 
-    /// Checks an unpacked pack in `temporary`, writes its record and swaps it into place.
-    func finish(_ pack: LanguagePack, temporary: URL, record: LanguagePackRecord) throws {
+    /// Checks an unpacked pack in `temporary`, writes its record and swaps it into place. `replacingOnly` (the automatic
+    /// update): only in the place of the pack there, swapped with it in one step; with none there any more (the user
+    /// removed it meanwhile) nothing is put in its place, and it throws `LanguagePackError.removed`.
+    func finish(_ pack: LanguagePack, temporary: URL, record: LanguagePackRecord, replacingOnly: Bool = false) throws {
         try Self.validate(temporary, pack: pack)
         try JSONEncoder().encode(record).write(to: temporary.appendingPathComponent("install.json"))
         let destination = folder(pack)
-        try PluginLibrary.moveIntoPlace(temporary, destination)
+        guard replacingOnly else { return try PluginLibrary.moveIntoPlace(temporary, destination) }
+        Platform.current.files.recoverInterruptedSwaps(in: directory)
+        do {
+            // A swap needs both folders: when the user's Remove got there first it fails, and nothing takes its place.
+            try Platform.current.files.swap(temporary, into: destination, exists: true)
+        } catch {
+            if (try? FileManager.default.attributesOfItem(atPath: destination.path)) == nil { throw LanguagePackError.removed(pack.id) }
+            throw error
+        }
+        try? FileManager.default.removeItem(at: temporary)  // now holds the old version
     }
 
     /// Folders of code an engine's data may come with (rime-ice's Lua): never taken from what an old app bundled

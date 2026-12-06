@@ -23,6 +23,9 @@ final class LanguagePackManager: ObservableObject {
     private var downloads: [String: Task<Void, Never>] = [:]
     /// The Chinese pack's automatic update under way (`updateSilently`): one at a time, never beside a download.
     private var silentUpdate: Task<Void, Never>?
+    /// Whether one has started since launch (the app's update check at launch starts one too: `launch` then asks for
+    /// the signed index no second time).
+    private var startedSilently = false
 
     private init() {}
 
@@ -83,8 +86,12 @@ final class LanguagePackManager: ObservableObject {
     func launch() {
         if isInstalled(.chinesePinyin) {
             RimeStartup.start()
-            // A newer pack, looked for once the input method has started (as the update check is: `UpdateController`).
-            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.updateSilently() }
+            // A newer pack, looked for once the input method has started (as the update check is: `UpdateController`),
+            // unless the update check at launch has looked already.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+                guard let self, !self.startedSilently else { return }
+                self.updateSilently()
+            }
             return
         }
         guard LanguagePackMigration.wantsChinese(rimeUserFolder: RimeDirectories.user) else { return }
@@ -155,6 +162,7 @@ final class LanguagePackManager: ObservableObject {
         let pack = LanguagePack.chinesePinyin
         guard silentUpdate == nil, downloads[pack.id] == nil, RimeDirectories.override == nil,
               UpdateController.shared.checksInBackground, let config = LiveConfig.currentIfValid else { return }
+        startedSilently = true
         let library = library
         silentUpdate = Task.detached(priority: .utility) {
             guard UpdateLocations.runningIsInstalled else {
@@ -168,7 +176,8 @@ final class LanguagePackManager: ObservableObject {
 
     private func updatedSilently(_ outcome: LanguagePackAutoUpdate.Outcome?) {
         silentUpdate = nil
-        guard case let .installed(record) = outcome else { return }
+        // Stopped meanwhile by the user's download (which shows and starts its own) or Remove (the pack stays removed).
+        guard !Task.isCancelled, case let .installed(record) = outcome else { return }
         let pack = LanguagePack.chinesePinyin
         // A download the user started meanwhile has its own state; else the new version, as `state` would read it.
         if downloads[pack.id] == nil { states[pack.id] = .installed(record) }
@@ -178,6 +187,9 @@ final class LanguagePackManager: ObservableObject {
     /// Deletes an installed pack. librime keeps what it has loaded until the input method restarts, but
     /// nothing uses it any more: its language is no longer usable.
     func remove(_ pack: LanguagePack) {
+        // The automatic update under way stops (the core's only ever swaps one in for the installed pack, too): a pack the
+        // user removed never comes back.
+        if pack == .chinesePinyin { silentUpdate?.cancel() }
         do {
             try store.remove(pack)
             states[pack.id] = nil
@@ -196,9 +208,10 @@ final class LanguagePackManager: ObservableObject {
 
 /// Starts librime on the Chinese pack: the app's own Lua linked into the pack's `lua/` beside rime-ice's scripts (the
 /// pack's since its 1.1.0), Zhuyin's and Wubi's data too, and the shape codes' tables beside the pack's own (Quick's data
-/// is the pack's), the fuzzy pinyin patch written (the characters too, with the app's OpenCC data for them; rime-ice's
-/// Lua entries a pack from before 1.1.0 has no script for left out, `SchemaLua`; for the Shuangpin scheme, Zhuyin, Wubi
-/// or Quick typed with as well, listed to deploy), and a full check when the pack changed since the last deployment.
+/// is the pack's), the fuzzy pinyin patch written (the characters too, with the app's OpenCC data for them; for the
+/// Shuangpin scheme, Zhuyin, Wubi or Quick typed with as well, listed to deploy), and a full check when the pack changed
+/// since the last deployment. With a pack from before 1.1.0, each of rime-ice's Lua modules its schemas name gets the
+/// app's stand-in, which does nothing (`LuaStandIn`, placed by `linkCode`).
 /// Deploys again if it was running already (the pack was installed anew in the same folder: a download, or the
 /// automatic update).
 enum RimeStartup {
@@ -211,7 +224,8 @@ enum RimeStartup {
             return
         }
         let store = LanguagePackStore()
-        // The app's own Lua into the pack's lua/, file by file; the whole-folder link of 0.7.6's builds goes.
+        // The app's own Lua into the pack's lua/, file by file, and its stand-ins for the modules the pack has no script
+        // for (a pack from before 1.1.0); the whole-folder link of 0.7.6's builds goes.
         do {
             try store.linkCode(.chinesePinyin, from: RimeDirectories.code)
         } catch {

@@ -7,7 +7,9 @@ import Foundation
 /// (`LanguagePackLibrary.install`: the same signature and sha256 checks, swapped into place in one step), then the
 /// shell starts librime on it again. Silent: no setting of its own, nothing on screen while it runs. Not with the app's
 /// network use for updates off (`Config.checkForUpdates`, the one switch there is: there is no offline mode), never for
-/// a pack that isn't installed (never added, or removed by the user).
+/// a pack that isn't installed (never added, or removed by the user). The newer version is only ever swapped in for the
+/// one installed (`LanguagePackLibrary.install`'s `replacing`): a pack the user removes while it downloads stays removed,
+/// and that is no failure.
 ///
 /// A failure leaves the installed pack as it was (the install never touches it before the new one is checked), logs one
 /// line, and is kept (`Record`, in the packs folder: `LanguagePackStore.autoUpdateFile`): the next trigger tries again,
@@ -26,7 +28,7 @@ public enum LanguagePackAutoUpdate {
     public enum Outcome: Equatable, Sendable {
         /// The app's network use for updates is off: nothing asked.
         case off
-        /// The pack isn't installed: nothing asked.
+        /// The pack isn't installed: nothing asked; or it was removed while its update ran: nothing installed.
         case notInstalled
         /// A failure less than `retryInterval` ago: nothing asked.
         case waiting
@@ -63,6 +65,7 @@ public enum LanguagePackAutoUpdate {
             entry = library.newest(pack, in: try await library.fetchIndex())
         } catch {
             guard !Task.isCancelled else { return .failed }
+            guard store.installed(pack) != nil else { return .notInstalled }  // removed meanwhile: no failure
             // No version known: counted for none (the Doctor's count is of one version's), but tried again only later.
             store.keepAutoUpdate(pack, Record(target: kept?.target, failures: kept?.failures ?? 0, failed: now))
             log.error("language pack \(pack.id): automatic update: the index couldn't be read: \(describe(error))")
@@ -73,13 +76,18 @@ public enum LanguagePackAutoUpdate {
             return .upToDate
         }
         do {
-            let record = try await library.install(entry, pack: pack)
+            let record = try await library.install(entry, pack: pack, replacing: installed)
             store.keepAutoUpdate(pack, nil)
             log.notice("language pack \(pack.id) \(record.version) installed by the automatic update (was \(installed.version))")
             return .installed(record)
         } catch {
-            // Stopped (the app quitting): no attempt to count.
+            // Stopped (the app quitting, the user's download or Remove): no attempt to count.
             if Task.isCancelled || (error as? LanguagePackError) == .cancelled { return .failed }
+            // Removed meanwhile (the user's Remove): nothing installed, and no failure.
+            if (error as? LanguagePackError) == .removed(pack.id) || store.installed(pack) == nil {
+                log.notice("language pack \(pack.id): automatic update to \(entry.version) stopped: the pack was removed")
+                return .notInstalled
+            }
             let failures = kept?.target == entry.version ? (kept?.failures ?? 0) + 1 : 1
             store.keepAutoUpdate(pack, Record(target: entry.version, failures: failures, failed: now))
             log.error("language pack \(pack.id): automatic update to \(entry.version) failed (\(failures) in a row), "

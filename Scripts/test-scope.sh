@@ -55,6 +55,7 @@ while IFS= read -r path || [ -n "$path" ]; do
         | .github/workflows/quality.yml \
         | Scripts/test-update.sh | Scripts/build-update-manifest.swift | Scripts/installed-input-method.sh \
         | Scripts/strip-rpaths.sh | Scripts/check-weak-links.sh | Scripts/sign-identity.sh | Scripts/profile-entitlements.sh \
+        | Scripts/check-bundle-licenses.sh | Scripts/rime-ice-files.sha256 \
         | Makefile | Package.swift | Package.resolved | Core/Package.swift | Core/Package.resolved \
         | Resources/*) update=true mac=true ;;
     esac

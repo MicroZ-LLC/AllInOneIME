@@ -385,7 +385,7 @@ public struct PersonalDictionaryStore: Sendable {
 
     /// The patch of a schema (`schemaText`, rime-ice's or a Shuangpin scheme's) for these settings: fuzzy pinyin's rules
     /// before the schema's own, the personal dictionaries, the characters, the shape codes, the filter of the candidates
-    /// removed, and its Lua entries the pack has no script for left out (`SchemaLua`); nil when it has none of them.
+    /// removed; nil when it has none of them.
     private func patchText(for state: State, fuzzyPinyin: [String], characters: ChineseCharacters, shapeCode: ShapeCode? = nil,
                            schemaText: String) -> String? {
         let fuzzy = FuzzyPinyin.patch(fuzzyPinyin, schema: schemaText)
@@ -396,14 +396,14 @@ public struct PersonalDictionaryStore: Sendable {
         if state.dictionaries.isEmpty {
             let text = fuzzy == nil && ending == nil ? nil
                 : (fuzzy ?? FuzzyPinyin.marker + "\npatch:\n") + (ending ?? "")
-            return withRemovedFilter(SchemaLua.withMissingLeftOut(text, schema: schemaText, sharedData: schema.deletingLastPathComponent()))
+            return withRemovedFilter(text)
         }
         let header = FuzzyPinyin.marker + "\n" + Self.patchDictionaries + "\n"
         var text = fuzzy.map { header + $0.dropFirst(FuzzyPinyin.marker.count + 1) } ?? header + "patch:\n"
         // The dictionary changes; the database of learned words deliberately keeps its old identity.
         text += "  translator/dictionary: \(Self.dictionaryName)\n  translator/user_dict: rime_ice\n"
         text += ending ?? ""
-        return withRemovedFilter(SchemaLua.withMissingLeftOut(text, schema: schemaText, sharedData: schema.deletingLastPathComponent()))
+        return withRemovedFilter(text)
     }
 
     /// `text`, the patch (nil: none), with AllInOneIME's filter of the candidates removed (`RemovedCandidates.luaFilter`)

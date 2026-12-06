@@ -80,6 +80,30 @@ struct LanguagePackAutoUpdateTests {
         #expect(!FileManager.default.fileExists(atPath: lib.store.autoUpdateFile(.chinesePinyin).path))
     }
 
+    /// The update only ever swaps the newer version in for the installed pack: with the pack removed before it goes in
+    /// place, nothing is put there (`LanguagePackError.removed`), nothing is left aside; a user's download still installs
+    /// where there is none. (The user's Remove while the archive downloads: AutoUpdateRemovedPackAcceptanceTests.)
+    @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
+    func anUpdateOnlyReplacesTheInstalledPack() async throws {
+        let lib = TestPackLibrary()
+        defer { lib.cleanUp() }
+        try await Self.installOld(lib)
+        try Self.offer(lib, "1.1.0")
+        let library = lib.library(appVersion: "0.7.7")
+        let old = try #require(lib.store.installed(.chinesePinyin))
+        let entry = try #require(library.newest(.chinesePinyin, in: try await library.fetchIndex()))
+        try lib.store.remove(.chinesePinyin)
+        await #expect(throws: LanguagePackError.removed(LanguagePack.chinesePinyin.id)) {
+            try await library.install(entry, pack: .chinesePinyin, replacing: old)
+        }
+        #expect(lib.store.installed(.chinesePinyin) == nil)
+        #expect(!FileManager.default.fileExists(atPath: lib.store.folder(.chinesePinyin).path))
+        let left = try FileManager.default.contentsOfDirectory(atPath: lib.store.directory.path).filter { $0.contains(".tmp-") }
+        #expect(left.isEmpty, "nothing left aside: \(left)")
+        #expect(await Self.run(lib, at: Self.start) == .notInstalled)
+        #expect(try await library.install(entry, pack: .chinesePinyin).version == "1.1.0", "a download the user asks for installs it")
+    }
+
     /// The index unreadable: no version tried, none counted, but waited for all the same.
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func anUnreadableIndexCountsForNoVersion() async throws {
