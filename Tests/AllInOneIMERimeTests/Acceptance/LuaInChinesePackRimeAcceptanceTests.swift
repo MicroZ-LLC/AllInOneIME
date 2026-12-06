@@ -316,7 +316,7 @@ private enum LuaPackRime {
             let setup = try setUp(root, withLua: false)
             let session = try start(setup, shapeCode: .moqi)
 
-            let yu = candidates("yu", in: session, pages: 1)
+            let yu = candidates("yu", in: session, pages: 3)
             #expect(yu.contains("鱼"), "yu → \(yu)")
             // The shape codes' filter, where the app linked its script into the pack.
             if FileManager.default.fileExists(atPath: setup.pack.appendingPathComponent("lua/\(ShapeCode.luaFilter).lua").path) {

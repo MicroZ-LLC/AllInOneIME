@@ -34,7 +34,7 @@ enum AutoUpdateSeam {
     /// (the pack installed, or the failure recorded and logged). The failures it keeps must be per packs folder
     /// (`library.store.directory`), as each test here has its own.
     static func trigger(_ library: LanguagePackLibrary, config: Config, now: Date) async {
-        // Before the change: no automatic update.
+        await LanguagePackAutoUpdate.run(library: library, config: config, now: now)
     }
 
     /// What the Doctor (and Settings' "needs an update" row with its Download button) is told of the Chinese pack.
