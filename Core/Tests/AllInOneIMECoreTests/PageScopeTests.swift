@@ -42,6 +42,47 @@ private func button(_ label: String, _ rows: Rows) -> PageNode { PageNode(role: 
 
 private func page(_ children: [PageNode]) -> PageNode { PageNode(role: "AXWebArea", frame: window, children: children) }
 
+/// A heading whose words are on the screen.
+private func heading(_ words: String, _ rows: Rows) -> PageNode {
+    let frame = rows.next()
+    return PageNode(role: "AXHeading", frame: frame, children: [PageNode(role: "AXStaticText", value: words, frame: frame)])
+}
+
+/// A table of one-cell rows, each on a row of its own.
+private func table(_ cells: [String], _ rows: Rows) -> PageNode {
+    group(cells.map { group([group([text($0, rows)], role: "AXCell")], role: "AXRow") }, role: "AXTable")
+}
+
+/// The context the window in front takes, and what goes with `@agent` and `@reply` (their page layers).
+private func context(_ page: PageNode) -> PageContext {
+    PageContext.make(page: page, url: "https://mail.example.com/#inbox/1", title: "Re: Quarterly plan - Mail", selection: nil,
+                     viewport: window)
+}
+
+/// The measured short mail: the banner (with the search landmark), the navigation, and the main landmark holding the
+/// toolbar, the tab panel, the inbox's table (about 3000 characters) and the open mail: its subject, its buttons, one
+/// short message and the reply form (a region landmark, 41 characters of text) with the reply box: under 200 characters
+/// before the box in all.
+private func shortMail() -> PageNode {
+    let rows = Rows(), left = Rows()
+    let banner = group([text("MAIL-BANNER Mail", rows),
+                        group([box("Search mail", rows, role: "AXTextField", focused: false), text("SEARCH-OPTIONS", rows)],
+                              subrole: "AXLandmarkSearch")],
+                       subrole: "AXLandmarkBanner")
+    let navigation = group(["Inbox 12", "Starred", "Sent", "Drafts"].map { text("NAV-LABEL \($0)", left) },
+                           subrole: "AXLandmarkNavigation")
+    let tabs = group([text("MAIL-TABS Primary Promotions Social", left)], subrole: "AXTabPanel")
+    let inbox = table((1...30).map { filler(String(format: "INBOX-ROW-%02d", $0), 100) }, left)
+    let form = group([text("REPLY-FORM To: Ann Example, B", rows), text("reply to all", rows), box("Message Body", rows),
+                      button("Send", rows)], subrole: "AXLandmarkRegion")
+    let message = group([text("MSG-01 from Ann", rows), text(filler("MSG-BODY-01", 110), rows)])
+    let mailPane = group([heading("MAIL-SUBJECT Offsite", rows),
+                          group([button("Archive", rows), button("Delete", rows), group([message, form], id: "thread")])],
+                         id: "mail-pane")
+    let main = group([text("MAIL-TOOLBAR 1-50 of 900", rows), tabs, inbox, mailPane], subrole: "AXLandmarkMain")
+    return page([group([banner, group([navigation, main])])])
+}
+
 /// A mail web app in a browser, as measured (hops from the focused reply box): a banner with a search landmark and a
 /// navigation beside the main landmark; in it a tab panel holding the inbox's table, and the open thread: a group
 /// (hop 22) with the subject's heading (scrolled away) and a content list (hop 20) whose item holds the thread's group
@@ -87,14 +128,18 @@ private func wholePage(_ page: PageNode, title: String = "Re: Quarterly plan - M
 struct PageScopeTests {
     // MARK: - The bug, and the thread
 
-    /// Today's page layer is the whole visible page from its top: the banner, the navigation and the inbox's rows fill the
-    /// 2000 characters before the open thread; `@agent` keeps it so.
+    /// The page's visible text is the whole visible page from its top: the banner, the navigation and the inbox's rows
+    /// fill the 2000 characters before the open thread. With the caret in the reply box it isn't read at all: the thread
+    /// is in its place, in `@agent`'s and `@reply`'s layers as in the window in front's text.
     @Test func thePagesVisibleTextIsTheInboxBeforeTheThread() {
+        let visible = PageContext.make(page: mail(focused: false), url: "u", title: "t", selection: nil, viewport: window).visible
+        #expect(visible?.contains("INBOX-ROW-01") == true && visible?.contains("NAV-LABEL") == true)
+        #expect(visible?.contains("THREAD-BODY-08") == false)
         let context = PageContext.make(page: mail(), url: "u", title: "t", selection: nil, viewport: window)
-        #expect(context.visible?.contains("INBOX-ROW-01") == true && context.visible?.contains("NAV-LABEL") == true)
-        #expect(context.visible?.contains("THREAD-BODY-08") == false)
-        // `@agent`'s layers are as they were: the thread is the window in front's only.
-        #expect(context.thread?.contains("THREAD-BODY-08") == true && !context.layers().joined().contains("THREAD-BODY-08"))
+        #expect(context.visible == nil)
+        let layers = context.layers().joined()
+        #expect(context.thread?.contains("THREAD-BODY-08") == true && layers.contains("THREAD-BODY-08"))
+        #expect(!layers.contains("INBOX-ROW") && !layers.contains("NAV-LABEL"))
     }
 
     /// The caret in the reply box of an open email: only the thread goes (its visible messages, the reply form, the box),
@@ -131,12 +176,15 @@ struct PageScopeTests {
                                    group([inbox], subrole: "AXLandmarkMain"), compose]))
         #expect(sent.contains("COMPOSE New Message") && sent.contains("[field: To]") && sent.contains("[button: Send]"))
         #expect(!sent.contains("INBOX-ROW") && !sent.contains("NAV-LABEL"))
-        // A dialog with a pane of its own beside the box (its own tabs) is still the dialog, never the page behind it.
-        let tabbed = group([group([text("DIALOG-TAB Options", rows)], subrole: "AXTabPanel"), group([box("Note", rows)])],
+        // A dialog with a pane of its own beside the box (its own tabs) is still the dialog, never the page behind it; the
+        // pane not holding the box is left out of it, as any pane is.
+        let tabbed = group([group([text("DIALOG-TAB Options", rows)], subrole: "AXTabPanel"),
+                            group([text("DIALOG-NOTE Your note", rows), box("Note", rows)])],
                            subrole: "AXApplicationDialog", id: "dialog")
         let behind = page([group([text(filler("PAGE-BEHIND", 400), rows)], subrole: "AXLandmarkMain"), tabbed])
         #expect(PageContext.threadScope(in: behind, viewport: window)?.domID == "dialog")
-        #expect(frontText(behind).contains("DIALOG-TAB") && !frontText(behind).contains("PAGE-BEHIND"))
+        #expect(frontText(behind).contains("DIALOG-NOTE") && !frontText(behind).contains("PAGE-BEHIND"))
+        #expect(!frontText(behind).contains("DIALOG-TAB"))
     }
 
     // MARK: - A forum, a sidebar, a chat
@@ -275,13 +323,17 @@ struct PageScopeTests {
     /// after it, as room is left; the box's line always.
     @Test func aBoxAboveTheCommentsKeepsWhatIsNearest() {
         let lines = ["HEADER", "POST", "★ [field: Reply]   ← you are here"] + (1...50).map { "COMMENT \($0) " + filler("c", 80) }
-        let kept = PageContext.nearBox(lines.joined(separator: "\n"), limit: 1000)
+        let near = PageContext.nearBox(lines, box: 2..<3, limit: 1000), kept = near.lines.joined(separator: "\n")
         #expect(kept.count <= 1000 && kept.hasPrefix("HEADER\nPOST\n★ [field: Reply]") && kept.contains("COMMENT 1 "))
-        #expect(!kept.contains("COMMENT 50 "))
+        #expect(!kept.contains("COMMENT 50 ") && near.box == 2..<3)
         // Short enough: all of it, as it was.
-        #expect(PageContext.nearBox("a\nb", limit: 10) == "a\nb")
-        // No box's line: the last lines.
-        #expect(PageContext.nearBox((1...100).map { "line \($0)" }.joined(separator: "\n"), limit: 30).hasSuffix("line 100"))
+        #expect(PageContext.nearBox(["a", "b"], box: 1..<2, limit: 10).lines == ["a", "b"])
+        // The box at the end (or out of view below the lines): the last lines.
+        let hundred = (1...100).map { "line \($0)" }
+        let last = PageContext.nearBox(hundred, box: 100..<100, limit: 30)
+        #expect(last.lines.last == "line 100" && last.lines.joined(separator: "\n").count <= 30 && last.box == last.lines.count..<last.lines.count)
+        // Out of view above the lines: the first ones.
+        #expect(PageContext.nearBox(hundred, box: 0..<0, limit: 30).lines.first == "line 1")
     }
 
     /// A short inbox list beside the thread (a table that adds little text) still stays out: other emails' senders and
@@ -296,14 +348,204 @@ struct PageScopeTests {
     }
 
     /// A box beside the page's panes with no thread before it (a compose window that is no dialog, a region at the
-    /// page's end): no thread, the whole visible page as before, never a level holding the navigation or the inbox.
-    @Test func aBoxBesideThePanesIsTheWholePage() {
+    /// page's end): its own pane, never the navigation or the inbox beside it, never the whole page.
+    @Test func aBoxBesideThePanesIsItsOwnPane() {
         let rows = Rows()
         let navigation = group((1...4).map { text("NAV-LABEL \($0)", rows) }, subrole: "AXLandmarkNavigation")
         let main = group([group([text(filler("INBOX-ROW-01", 600), rows)], role: "AXTable")], subrole: "AXLandmarkMain")
         let compose = group([text("COMPOSE New Message", rows), box("Message Body", rows)], subrole: "AXLandmarkRegion")
-        let mailPage = page([group([navigation, main, group([compose])])])
-        #expect(PageContext.threadScope(in: mailPage, viewport: window) == nil)
-        #expect(frontText(mailPage) == wholePage(mailPage))
+        let mailPage = page([group([navigation, main, group([compose], id: "compose")])])
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "compose")
+        let sent = frontText(mailPage)
+        #expect(sent.contains("COMPOSE New Message") && sent.contains("★ [field: Message Body]"))
+        #expect(!sent.contains("NAV-LABEL") && !sent.contains("INBOX-ROW"))
+    }
+
+    // MARK: - Prune, never fall back to the whole page
+
+    /// The measured short mail (under 200 characters before the box): the mail's pane (its subject, its message, the
+    /// reply form), never the inbox's table, the tab panel, the toolbar, the navigation, the banner or the search box.
+    @Test func aShortMailTakesItsPaneOnly() {
+        #expect(PageContext.threadScope(in: shortMail(), viewport: window)?.domID == "mail-pane")
+        let sent = frontText(shortMail())
+        for part in ["MAIL-SUBJECT", "MSG-01 from Ann", "MSG-BODY-01", "REPLY-FORM", "★ [field: Message Body]"] {
+            #expect(sent.contains(part), "\(part)")
+        }
+        for part in ["INBOX-ROW", "MAIL-TABS", "MAIL-TOOLBAR", "NAV-LABEL", "MAIL-BANNER", "Search mail", "SEARCH-OPTIONS"] {
+            #expect(!sent.contains(part), "\(part)")
+        }
+    }
+
+    /// A conversation in a region landmark (its messages and the box) beside the navigation: the messages go, not the
+    /// navigation; the same with the region in the main landmark under a heading.
+    @Test func aConversationInARegionTakesItsMessages() {
+        let rows = Rows()
+        let messages = group((1...10).map { text(filler(String(format: "CHAT-MSG-%02d", $0), 200), rows) }, role: "AXList")
+        let region = group([messages, group([box("Message", rows)])], subrole: "AXLandmarkRegion", id: "conversation")
+        let beside = page([group([text("SITE-BANNER", rows)], subrole: "AXLandmarkBanner"),
+                           group((1...4).map { text("NAV-LABEL \($0)", rows) }, subrole: "AXLandmarkNavigation"), region])
+        #expect(PageContext.threadScope(in: beside, viewport: window)?.domID == "conversation")
+        let sent = frontText(beside)
+        #expect(sent.contains("CHAT-MSG-10") && sent.contains("★ [field: Message]"))
+        #expect(!sent.contains("NAV-LABEL") && !sent.contains("SITE-BANNER"))
+        let rows2 = Rows()
+        let inMain = page([group([text("SITE-BANNER", rows2)], subrole: "AXLandmarkBanner"),
+                           group((1...4).map { text("NAV-LABEL \($0)", rows2) }, subrole: "AXLandmarkNavigation"),
+                           group([heading("CHAT-NAME project", rows2),
+                                  group([group((1...8).map { text(filler(String(format: "CHAT-MSG-%02d", $0), 200), rows2) },
+                                               role: "AXList"),
+                                         group([box("Message", rows2)])], subrole: "AXLandmarkRegion")],
+                                 subrole: "AXLandmarkMain", id: "main")])
+        #expect(PageContext.threadScope(in: inMain, viewport: window)?.domID == "main")
+        let sent2 = frontText(inMain)
+        #expect(sent2.contains("CHAT-NAME") && sent2.contains("CHAT-MSG-08") && !sent2.contains("NAV-LABEL"))
+    }
+
+    /// A new chat (no messages yet) beside the navigation listing the other chats: its pane (its heading and the
+    /// composer), never the navigation.
+    @Test func aNewChatTakesItsPane() {
+        let rows = Rows()
+        let navigation = group((1...12).map { text(filler(String(format: "OTHER-CHAT-%02d", $0), 60), rows) },
+                               subrole: "AXLandmarkNavigation")
+        let pane = group([heading("CHAT-NAME New chat", rows), group([box("Ask anything", rows)])], id: "chat-pane")
+        let chat = page([navigation, pane])
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "chat-pane")
+        let sent = frontText(chat)
+        #expect(sent.contains("CHAT-NAME New chat") && sent.contains("★ [field: Ask anything]") && !sent.contains("OTHER-CHAT"))
+        // Its pane showing nothing (the box scrolled away): nothing of the page, never the navigation in its place.
+        let empty = page([navigation, group([group([PageNode(role: "AXTextArea", label: "Ask", focused: true, frame: offScreen)])])])
+        let read = context(empty)
+        #expect(read.thread == nil && read.visible == nil && !read.layers().joined().contains("OTHER-CHAT"))
+        #expect(FrontContext(app: "Google Chrome", source: .page(read)).isEmpty)
+    }
+
+    /// A list's table and a short thread in one group, no landmark anywhere: the table is never the thread's.
+    @Test func aTableBeforeAShortThreadStaysOut() {
+        let rows = Rows()
+        let inbox = table((1...15).map { filler(String(format: "INBOX-ROW-%02d", $0), 100) }, rows)
+        let thread = group([text(filler("MSG-01", 150), rows), group([box("Reply", rows)])], id: "thread")
+        let mailPage = page([group([inbox, thread])])
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "thread")
+        let sent = frontText(mailPage)
+        #expect(sent.contains("MSG-01") && sent.contains("★ [field: Reply]") && !sent.contains("INBOX-ROW"))
+    }
+
+    /// A pane at the messages' own level (siblings: the messages, the composer, a "Details" sidebar): the messages and
+    /// the composer go, the details pane doesn't, nor anything above.
+    @Test func aPaneBesideTheMessagesIsCutOut() {
+        let rows = Rows()
+        let messages = group((1...6).map { text(filler(String(format: "CHAT-MSG-%02d", $0), 160), rows) }, role: "AXList")
+        let details = group([text("DETAILS-PANE Members: Ann, Bo, Cy", rows), text(filler("DETAILS-FILES", 300), rows)],
+                            subrole: "AXLandmarkComplementary")
+        let conversation = group([messages, group([box("Message", rows)]), details], id: "conversation")
+        let chat = page([group([text("SITE-BANNER", rows)], subrole: "AXLandmarkBanner"), conversation])
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "conversation")
+        let sent = frontText(chat)
+        #expect(sent.contains("CHAT-MSG-01") && sent.contains("CHAT-MSG-06") && sent.contains("★ [field: Message]"))
+        #expect(!sent.contains("DETAILS") && !sent.contains("SITE-BANNER"))
+    }
+
+    /// An earlier message laid out in a table (an HTML mail), and one that is only a sender's line and a table: the
+    /// thread's own, kept; the inbox's table beside it isn't.
+    @Test func aLayoutTableInAnEarlierMessageIsKept() {
+        let rows = Rows()
+        let first = group([text("MSG-01 from Ann", rows),
+                           group([text(filler("MSG-BODY-01", 80), rows), table(["LAYOUT-CELL-A venue 4,200", "LAYOUT-CELL-B hill"], rows),
+                                  text("AFTER-TABLE by Friday", rows)])])
+        let second = group([text("MSG-02 from Bo", rows), table([filler("TABLE-ONLY-BODY", 150), "SIGNOFF-02 Best"], rows)])
+        let form = group([text("REPLY-FORM To: Ann", rows), box("Message Body", rows)], subrole: "AXLandmarkRegion")
+        let thread = group([first, second, form], id: "thread")
+        let inbox = group([table((1...20).map { filler(String(format: "INBOX-ROW-%02d", $0), 100) }, Rows())], subrole: "AXTabPanel")
+        let mailPage = page([group([inbox, group([heading("MAIL-SUBJECT Venues", rows), thread], id: "mail")],
+                                   subrole: "AXLandmarkMain")])
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "mail")
+        let sent = frontText(mailPage)
+        for part in ["MAIL-SUBJECT", "LAYOUT-CELL-A", "LAYOUT-CELL-B", "AFTER-TABLE", "TABLE-ONLY-BODY", "SIGNOFF-02", "★"] {
+            #expect(sent.contains(part), "\(part)")
+        }
+        #expect(!sent.contains("INBOX-ROW"))
+    }
+
+    /// A short thread (about 210 characters) keeps its subject's heading, which adds more than a quarter to it.
+    @Test func aShortThreadKeepsItsSubject() {
+        let rows = Rows()
+        let thread = group([group([text(filler("MSG-01", 210), rows)]),
+                            group([text("REPLY-FORM To: Ann Example, Bo", rows), box("Message Body", rows)],
+                                  subrole: "AXLandmarkRegion")], id: "thread")
+        let mail = group([heading(filler("MAIL-SUBJECT", 70), rows), thread], id: "mail")
+        let mailPage = page([group([group([table((1...20).map { filler("INBOX-ROW-\($0)", 100) }, Rows())], subrole: "AXTabPanel"), mail],
+                                   subrole: "AXLandmarkMain")])
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "mail")
+        #expect(frontText(mailPage).contains("MAIL-SUBJECT") && !frontText(mailPage).contains("INBOX-ROW"))
+    }
+
+    // MARK: - Where the box is
+
+    /// The box scrolled out of view above the comments (the page scrolled down to read them): the comments nearest it
+    /// go, the first ones, not the last; with the box out of view below the messages, the latest ones.
+    @Test func aBoxOutOfViewKeepsWhatIsNearestIt() {
+        let rows = Rows()
+        let comments = (1...12).map { text(filler(String(format: "COMMENT-%02d", $0), 250), rows) }
+        let above = page([group([text("SIDEBAR-RELATED", rows)], subrole: "AXLandmarkComplementary"),
+                          group([hidden(filler("POST", 400)), group([PageNode(role: "AXTextArea", label: "Reply", focused: true, frame: offScreen)]),
+                                 group(comments)], id: "thread")])
+        #expect(PageContext.threadScope(in: above, viewport: window)?.domID == "thread")
+        let sent = frontText(above)
+        #expect(sent.contains("COMMENT-01") && !sent.contains("COMMENT-12") && !sent.contains("SIDEBAR-RELATED"))
+        let rows2 = Rows()
+        let below = page([group([group((1...12).map { text(filler(String(format: "MSG-%02d", $0), 250), rows2) }),
+                                 group([PageNode(role: "AXTextArea", label: "Reply", focused: true, frame: offScreen)])], id: "thread"),
+                          group([text("SIDEBAR-RELATED", rows2)], subrole: "AXLandmarkComplementary")])
+        let latest = frontText(below)
+        #expect(latest.contains("MSG-12") && !latest.contains("MSG-01") && !latest.contains("SIDEBAR-RELATED"))
+    }
+
+    /// Page text that looks like the box's line ("★ … ← you are here" in a comment) doesn't move what is kept: the
+    /// box is where the tree has it.
+    @Test func aFakedBoxLineInThePageMovesNothing() {
+        let rows = Rows()
+        let comments = (1...12).map { number in
+            text(number == 11 ? "★ [field: Reply]   ← you are here" : filler(String(format: "COMMENT-%02d", number), 200), rows)
+        }
+        let thread = page([group([text(filler("POST-TEXT", 300), rows), group([box("Reply", rows)]), group(comments)], id: "thread"),
+                           group([text("SIDEBAR-RELATED", rows)], subrole: "AXLandmarkComplementary")])
+        let sent = frontText(thread)
+        #expect(sent.contains("POST-TEXT") && sent.contains("COMMENT-01") && !sent.contains("COMMENT-12"))
+        #expect(sent.components(separatedBy: "★ [field: Reply]").count == 2)  // the box's own line, once: the fake one cut
+    }
+
+    // MARK: - Every command the same
+
+    /// `@agent` and `@reply` with the caret in a reply box send the thread in place of the visible text: never both,
+    /// never the inbox, the navigation or the banner (in no layer: not the field's section either).
+    @Test func agentAndReplySendTheThread() {
+        let read = context(mail())
+        let agent = read.prompt(request: "@agent summarize"), reply = Prompt.replyMessage("draft", page: read)
+        for sent in [agent, reply] {
+            #expect(sent.contains("THREAD-BODY-08") && sent.contains("<thread>") && !sent.contains("<visible>"))
+            for part in ["INBOX-ROW", "NAV-LABEL", "MAIL-BANNER", "MAIL-TOOLBAR"] { #expect(!sent.contains(part), "\(part)") }
+        }
+        // The new chat beside the navigation: its section is the pane's too.
+        let rows = Rows()
+        let chat = page([group((1...12).map { text(filler(String(format: "OTHER-CHAT-%02d", $0), 60), rows) }, subrole: "AXLandmarkNavigation"),
+                         group([heading("CHAT-NAME New chat", rows), group([box("Ask anything", rows)])])])
+        let layers = context(chat).layers().joined(separator: "\n")
+        #expect(layers.contains("CHAT-NAME") && !layers.contains("OTHER-CHAT"))
+        // No message box: the visible text, as before.
+        let none = context(mail(focused: false)).layers().joined(separator: "\n")
+        #expect(none.contains("<visible>") && none.contains("INBOX-ROW-01") && !none.contains("<thread>"))
+    }
+
+    /// The chip says when only the thread, or the box's pane, goes; nothing more where the page goes as before.
+    @Test func theChipSaysOnlyTheThreadGoes() {
+        let en = InterfaceWords(chinese: false), zh = InterfaceWords(chinese: true)
+        func chip(_ page: PageNode, _ t: InterfaceWords) -> String {
+            FrontContext(app: "Google Chrome", source: .page(context(page))).chip(t)
+        }
+        #expect(chip(mail(), en) == "Page: Re: Quarterly plan - Mail · this thread")
+        #expect(chip(mail(), zh) == "网页：Re: Quarterly plan - Mail · 这段对话")
+        #expect(chip(shortMail(), en) == "Page: Re: Quarterly plan - Mail · this pane")
+        #expect(chip(shortMail(), zh) == "网页：Re: Quarterly plan - Mail · 这一栏")
+        #expect(chip(mail(focused: false), en) == "Page: Re: Quarterly plan - Mail")
     }
 }
