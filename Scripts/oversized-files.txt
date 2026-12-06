@@ -51,6 +51,6 @@
 2933 Sources/AllInOneIME/SelfTest.swift
 2838 Sources/AllInOneIME/SettingsWindow.swift
 450 Sources/AllInOneIME/SuggestionsSelfTest.swift
-727 Sources/AllInOneIME/Updates.swift
+714 Sources/AllInOneIME/Updates.swift
 443 Sources/AllInOneIME/main.swift
 420 Sources/AllInOneIMEMac/IdentityFinish.swift
