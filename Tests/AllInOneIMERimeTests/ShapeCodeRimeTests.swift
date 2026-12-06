@@ -64,15 +64,14 @@ struct ShapeCodeRimeTests {
 
     // MARK: Set up as the app
 
-    /// The Chinese pack in `root` as the app has it: rime-ice's data, its `lua/` the app's scripts (rime-ice's, the filter
-    /// of the candidates removed, aux_code.lua), the app's tables linked in (`LanguagePackStore.linkData`) beside the
-    /// pack's own Cangjie table in its own `aux_code` (1.1.0). `earlier`: pack 1.0.0, without it, its `aux_code` the link
-    /// to the whole folder 0.7.6 made.
+    /// The Chinese pack in `root` as the app has it: rime-ice's data and its `lua/` (rime-ice's scripts), the app's own
+    /// scripts linked in (the filter of the candidates removed, aux_code.lua), the app's tables linked in
+    /// (`LanguagePackStore.linkData`) beside the pack's own Cangjie table in its own `aux_code` (1.1.0). `earlier`: pack
+    /// 1.0.0, without it, its `aux_code` the link to the whole folder 0.7.6 made.
     static func pack(_ root: URL, earlier: Bool = false) throws -> URL {
         let fm = FileManager.default
         let pack = try RemovedCandidatesFilterRimeTests.pack(root, code: "rime-lua",
                                                              script: String(contentsOf: RemovedCandidatesFilterRimeTests.script, encoding: .utf8))
-        try fm.copyItem(at: auxCode.appendingPathComponent("lua/aux_code.lua"), to: root.appendingPathComponent("rime-lua/aux_code.lua"))
         // The fixture links rime-ice's data in; the pack's own aux_code is a folder, as an archive unpacks it.
         let folder = pack.appendingPathComponent(ShapeCode.folder)
         try? fm.removeItem(at: folder)
