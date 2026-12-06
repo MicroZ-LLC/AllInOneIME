@@ -49,7 +49,9 @@ extension Composer {
     @discardableResult
     func voiceEnds(_ reason: VoiceEnd, heard: VoiceHeard = .dropped) -> Int? {
         guard let id = voice.id else { return nil }
-        Self.voiceLog.notice("voice \(id) \(heard.rawValue) (\(reason.rawValue), \(voice.text.count) chars)")
+        // Spaces alone are nothing heard: 0, as the end itself takes them (a cancel).
+        let count = voice.text.trimmingCharacters(in: .whitespacesAndNewlines).count
+        Self.voiceLog.notice("voice \(id) \(heard.rawValue) (\(reason.rawValue), \(count) chars)")
         return id
     }
 
