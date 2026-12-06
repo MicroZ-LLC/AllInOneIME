@@ -49,8 +49,10 @@ public struct LanguagePackIndex: Decodable, Equatable, Sendable {
 /// `allinoneime-languages-signing`), apart from the plugins'. Same trust as the plugin library: the index's
 /// signature is checked with the key built into the app before it is read, and an archive is unpacked only once its
 /// sha256 matches the index. Unpacked with the system's tar (which refuses ".." and absolute paths),
-/// then checked to be data only (`LanguagePackStore.validate`) and swapped into place in one step.
-/// Network only when the user asks (or once, on upgrade, for a user who had Chinese).
+/// then checked (`LanguagePackStore.validate`: data only, but the Chinese pack's `lua/` of Lua scripts, which librime-lua
+/// runs with the user's rights: the signing key vouches for them too) and swapped into place in one step.
+/// Network only when the user asks (or once, on upgrade, for a user who had Chinese), and for the Chinese pack's
+/// automatic update (`LanguagePackAutoUpdate`, while the app's update check is on).
 public struct LanguagePackLibrary: Sendable {
     public static let indexName = "packs.json"
     public static let defaultBaseURL = URL(string: "https://languages.allinoneime.com/")!
@@ -136,9 +138,11 @@ public struct LanguagePackLibrary: Sendable {
 
     /// Downloads `entry`'s archive (checking its size and sha256 as it comes), unpacks it into a
     /// temporary folder, checks it is `pack`'s data and nothing else, then swaps it into place. Any
-    /// failure leaves the installed pack as it was.
+    /// failure leaves the installed pack as it was; cancelled (`LanguagePackError.cancelled`), nothing is put in place.
+    /// `replacing` (the automatic update, `LanguagePackAutoUpdate`): only ever swapped in for the pack installed, never put
+    /// where there is none any more (removed meanwhile: `LanguagePackError.removed`).
     @discardableResult
-    public func install(_ entry: LanguagePackIndex.Entry, pack: LanguagePack,
+    public func install(_ entry: LanguagePackIndex.Entry, pack: LanguagePack, replacing installed: LanguagePackRecord? = nil,
                         progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
         guard entry.id == pack.id else { throw LanguagePackError.invalidEntry(entry.id) }
         let url = try signedIndex.fileURL(of: entry)
@@ -151,18 +155,28 @@ public struct LanguagePackLibrary: Sendable {
         let hash = try await Download.run(url, to: archive, expectedSize: entry.size, configuration: configuration,
                                           allowsLocalHTTP: allowsLocalHTTP, progress: progress)
         guard hash == entry.sha256.lowercased() else { throw LanguagePackError.hashMismatch }
+        try Self.stopIfCancelled()
 
         let unpacked = work.appendingPathComponent("data", isDirectory: true)
         try fm.createDirectory(at: unpacked, withIntermediateDirectories: false)
         try Self.unpack(archive, into: unpacked)
         try? fm.removeItem(at: archive)
+        try Self.stopIfCancelled()
         let size = LanguagePackStore.sizeOfFolder(unpacked)
         guard size <= Self.maxInstalledBytes else { throw LanguagePackError.invalidContent("too large unpacked") }
         let manifest = try? JSONDecoder().decode(LanguagePackManifest.self, from: Data(contentsOf: unpacked.appendingPathComponent("pack.json")))
         guard manifest?.version == entry.version else { throw LanguagePackError.invalidContent("pack.json doesn't match the index") }
         let record = LanguagePackRecord(id: pack.id, version: entry.version, source: .library, sha256: entry.sha256.lowercased())
-        try store.finish(pack, temporary: unpacked, record: record)
+        // Still wanted, right before it goes in place: not stopped, and for an update, the pack still there.
+        try Self.stopIfCancelled()
+        if installed != nil, store.installed(pack) == nil { throw LanguagePackError.removed(pack.id) }
+        try store.finish(pack, temporary: unpacked, record: record, replacingOnly: installed != nil)
         return record
+    }
+
+    /// Throws `LanguagePackError.cancelled` when the task installing is cancelled (the download alone stops by itself).
+    private static func stopIfCancelled() throws {
+        if Task.isCancelled { throw LanguagePackError.cancelled }
     }
 
     static func isLocal(_ url: URL) -> Bool { ["127.0.0.1", "localhost", "::1"].contains(url.host ?? "") }

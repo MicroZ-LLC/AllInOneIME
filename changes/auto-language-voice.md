@@ -5,7 +5,7 @@ section: Added
 ## en
 
 - Voice input is back (trial), with two ways to talk: hold `fn` on its own for about half a second, speak, and let go;
-  or press `fn` and `⌃` together and let go to talk without holding a key, then do that again to stop (it also stops by itself after 30 seconds without a new word recognized: what was heard goes in, nothing is sent; nothing heard at all ends like `Esc`; holding `fn` never stops on its own). What was heard
+  or press `fn` and `⌃` together and let go to talk without holding a key, then do that again to stop (it also stops by itself after 30 seconds without a new word recognized, and after 10 minutes in all even if others keep talking or a TV is on: what was heard goes in, nothing is sent; nothing heard at all ends like `Esc`; holding `fn` never stops on its own; set the 10 minutes under the switch in Settings → Typing, "Hands-free talking stops after": 1, 5, 10, 30 or 60 minutes, or 1 to 60 as `voiceLimitMinutes` in the config file). What was heard
   goes into the field or the draft. Speech is recognized on this Mac and never uploaded. It is off until you turn it on
   in Settings → Typing ("Hold fn to talk, release to stop", `voiceInputOn` in the config file; a config from an earlier
   version doesn't turn it on); the first use asks for the microphone. `Esc` cancels; with a command typed, ⏎ (or your
@@ -26,7 +26,7 @@ section: Added
 ## zh-CN
 
 - 语音输入回来了（试用），有两种说法：单独按住 `fn` 大约半秒再说话，松开结束；或者一起按下 `fn` 和 `⌃` 再松开，不用一直按着就能说，
-  再这样按一次结束（30 秒没有识别出新的话也会自己结束：听到的内容上屏，不会发送；什么都没听到就像按了 `Esc`；按住 `fn` 说话不会自己结束）。听到的内容进入输入框或草稿。语音在这台 Mac 上识别，不上传。默认关闭，在设置 →「打字」里打开（「按住 fn 说话，
+  再这样按一次结束（30 秒没有识别出新的话也会自己结束，旁边一直有人说话或开着电视时满 10 分钟也会结束：听到的内容上屏，不会发送；什么都没听到就像按了 `Esc`；按住 `fn` 说话不会自己结束；这 10 分钟在设置 →「打字」开关下面的「不按键说话最长」里改：1、5、10、30 或 60 分钟，配置文件里的 `voiceLimitMinutes` 可以是 1 到 60）。听到的内容进入输入框或草稿。语音在这台 Mac 上识别，不上传。默认关闭，在设置 →「打字」里打开（「按住 fn 说话，
   松开结束」，配置文件里的 `voiceInputOn`；以前版本的配置不会打开它）；第一次使用时会请求麦克风权限。`Esc` 取消；写了命令时按 ⏎
   （或你设的执行键）会停止录音，识别完就执行。`fn` 加别的键或点鼠标不会触发它：开始前按了键、点了鼠标或移动了指针，或按住时按了键、
   点了鼠标，就什么都不录、不上屏；`fn` `⌃` 再加第三个键（`fn` `⌃` `←`，或者另一个 `⌃`）归系统或 App。不按键说话时，点鼠标或离开输入框会丢掉这段录音，

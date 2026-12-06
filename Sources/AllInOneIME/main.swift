@@ -417,7 +417,8 @@ func installPack(_ arguments: [String]) -> Int32 {
 }
 
 /// `--adopt-pack DATA [VERSION]`: the Chinese pack from a Rime data folder, without downloading (the
-/// developer's ThirdParty/rime-data, or what an older app bundled: `make install` does that).
+/// developer's ThirdParty/rime-data, or what an older app bundled: `make install` does that). Its `lua/` (rime-ice's
+/// scripts, as `make pack` puts them in the pack: `make install-pack`) is kept, and checked as a download's is.
 func adoptPack(_ arguments: [String]) -> Int32 {
     guard let path = arguments.first else {
         printError("usage: --adopt-pack DATA [VERSION]")
@@ -425,7 +426,7 @@ func adoptPack(_ arguments: [String]) -> Int32 {
     }
     do {
         let record = try LanguagePackStore().adopt(.chinesePinyin, from: URL(fileURLWithPath: path),
-                                                   version: arguments.count > 1 ? arguments[1] : "0.0.0")
+                                                   version: arguments.count > 1 ? arguments[1] : "0.0.0", withLua: true)
         print("pack:        \(LanguagePack.chinesePinyin.id) \(record.version) (\(record.source.rawValue))")
         return 0
     } catch {
