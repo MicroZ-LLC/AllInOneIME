@@ -60,6 +60,9 @@ final class ScriptTasks {
     /// The runs the menu bar panel lists: those in the background, newest first.
     var background: [Run] { runs.filter(\.detached).reversed() }
 
+    /// `--showcase`'s sample runs, oldest first, in place of any: nothing is started or stopped.
+    func showSamples(_ samples: [Run]) { runs = samples }
+
     /// Starts `command` with `arguments` and `environment`; `handler` gets what it prints while it belongs to a
     /// text field. Nil when it isn't started: already running in the background, or too many are.
     func start(_ command: ScriptCommand, arguments: [String], environment: [String: String], detached: Bool,

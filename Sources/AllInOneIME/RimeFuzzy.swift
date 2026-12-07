@@ -29,7 +29,7 @@ enum RimeFuzzy {
             writtenScheme = scheme
             writtenShapeCode = shapeCode
         }
-        schemaListWritten = writeSchemaList(scheme)
+        schemaListWritten = writeSchemaList(scheme, sharedData: shared)
         do {
             let outcome = try FuzzyPinyin.apply(ids, characters: characters, scheme: scheme, shapeCode: shapeCode,
                                                 schema: shared.appendingPathComponent("rime_ice.schema.yaml"), userDir: RimeDirectories.user)
@@ -44,11 +44,11 @@ enum RimeFuzzy {
     /// The last `write` wrote the schema list anew (another scheme picked): librime deploys it.
     private(set) static var schemaListWritten = false
 
-    /// The schemas deployed (`PinyinScheme.applySchemaList`): full pinyin's, and the Shuangpin scheme's, Zhuyin's or Wubi's.
-    /// Whether it was written anew.
-    private static func writeSchemaList(_ scheme: PinyinScheme) -> Bool {
+    /// The schemas deployed (`PinyinScheme.applySchemaList`): full pinyin's, and the Shuangpin scheme's, Zhuyin's, Wubi's
+    /// or Quick's when the shared data has it (Quick's not with a pack from before it). Whether it was written anew.
+    private static func writeSchemaList(_ scheme: PinyinScheme, sharedData: URL) -> Bool {
         do {
-            switch try PinyinScheme.applySchemaList(scheme, userDir: RimeDirectories.user) {
+            switch try PinyinScheme.applySchemaList(scheme, userDir: RimeDirectories.user, sharedData: sharedData) {
             case .written: return true
             case .unchanged: return false
             case .userFile:

@@ -49,13 +49,7 @@ enum DoctorSession {
         // This process's own: the input method's, which reads the selection (the settings window runs in it), so this
         // build's signature. System Settings may still show the switch on for the build before an update.
         facts.accessibility = AXIsProcessTrusted() ? .granted : .denied
-        if Features.voiceInput {  // the microphone is for voice input, off for now: left unknown, no check
-            switch VoiceInput.microphoneAccess {
-            case .granted: facts.microphone = .granted
-            case .denied: facts.microphone = .denied
-            case .notDetermined: facts.microphone = .notDetermined
-            }
-        }
+        if Features.voiceInput { voice(&facts) }  // with voice input switched off in the build: both left unknown, no check
         facts.secureInput = SecureInput.isOn ? SecureInput.ownerDescription() : nil
         facts.iCloudSync = ICloudSyncController.shared.facts
         facts.unchecked.subtract([.inputMethod, .secureInput, .iCloudSync])
@@ -131,20 +125,35 @@ enum DoctorSession {
         return facts
     }
 
+    /// Voice input's: the microphone's permission, and what macOS itself does on fn, its key (System Settings → Keyboard).
+    private static func voice(_ facts: inout Doctor.Facts) {
+        switch VoiceInput.microphoneAccess {
+        case .granted: facts.microphone = .granted
+        case .denied: facts.microphone = .denied
+        case .notDetermined: facts.microphone = .notDetermined
+        }
+        facts.fnKey = VoiceInput.fnKeyAction
+    }
+
     /// What is read here, where it lives, for `config`: the language packs of its input languages, the extensions left
     /// out, the updater's state.
     private static func here(_ facts: inout Doctor.Facts, config: Config) {
         let packs = LanguagePackManager.shared
         for language in config.inputLanguages {
             guard let pack = LanguagePack.for(language) else { continue }
+            var state: Doctor.Facts.Pack
             switch packs.state(pack) {
             case .installed:
                 let folder = packs.store.folder(pack)
                 let whole = pack.requiredFiles.allSatisfy { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
-                facts.packs[language] = packs.isInstalled(pack) && (whole || RimeDirectories.override != nil) ? .installed : .damaged
-            case .downloading: facts.packs[language] = .downloading
-            case .notInstalled, .failed: facts.packs[language] = packs.isInstalled(pack) ? .installed : .missing
+                state = packs.isInstalled(pack) && (whole || RimeDirectories.override != nil) ? .installed : .damaged
+            case .downloading: state = .downloading
+            case .notInstalled, .failed: state = packs.isInstalled(pack) ? .installed : .missing
             }
+            // Installed, but without a file of its own its version has (damaged: the same version again repairs it), or
+            // from before a file the settings' choice needs was its own (outdated: Quick's, the Cangjie table).
+            if state == .installed, RimeDirectories.override == nil { state = .of(pack, in: packs.store, for: config) }
+            facts.packs[language] = state
         }
         facts.skippedExtensions = LiveExtensions.current(config).skipped.prefix(10).map {
             $0.file.lastPathComponent + ": " + UIText.describe($0.problem, file: $0.file)

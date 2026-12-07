@@ -16,12 +16,9 @@ extension UIText {
             return tr("@ 命令写完按 ⏎ 执行，拼音没选完也能直接按。没有 @ 时 ⏎ 就是普通回车。",
                       "Return runs a command typed with @, also on pinyin not yet picked. Without @, Return is a normal Return.")
         case .optionTap:
-            // Holding the right ⌥ dictates only while voice input is on (`Features.voiceInput`).
-            return Features.voiceInput
-                ? tr("按一下 ⌥ 马上松开，左右都行；按住右 ⌥ 仍然是说话。@ 命令按 ⏎ 也执行。",
-                     "Press either ⌥ and let go right away; holding right ⌥ still dictates. @ commands also run on Return.")
-                : tr("按一下 ⌥ 马上松开，左右都行。@ 命令按 ⏎ 也执行。",
-                     "Press either ⌥ and let go right away. @ commands also run on Return.")
+            // Dictation is held on fn (`ModifierRoles.mac`), not on an Option key: nothing to tell apart here.
+            return tr("按一下 ⌥ 马上松开，左右都行。@ 命令按 ⏎ 也执行。",
+                      "Press either ⌥ and let go right away. @ commands also run on Return.")
         case .optionSpace:
             return tr("拼音没选完也可以直接按 ⌥空格。⌥空格被 Alfred、Raycast 等占用时，改用「单按 ⌥」。@ 命令按 ⏎ 也执行。",
                       "⌥Space also works before the pinyin is picked. If Alfred, Raycast or another app uses ⌥Space, "
@@ -162,6 +159,35 @@ extension UIText {
            "The keys explained at the bottom of the candidate box (\(terms.enter) inserts, Esc cancels…). Turn them off once you know them for a smaller box.")
     }
 
+    /// Voice input's switch (the Mac's Settings → Typing, `Config.voiceInput`): its name, held on fn (`ModifierRoles.mac`),
+    /// and what it says under it, a line each: fn tapped with ⌃ talks hands-free (`ModifierRoles.voiceToggle`); where
+    /// speech is recognized, and that fn must reach the Mac (many keyboards of other makers handle their fn themselves,
+    /// and macOS never hears it: holding it then does nothing); another app listening for fn held, or fn with ⌃, too
+    /// (WeChat's voice input does both, out of the box) records as well. What macOS itself does on fn is said after it where it acts
+    /// (`FnKeyAction.voiceAdvice`).
+    public static var voiceInputLabel: String { tr("按住 fn 说话，松开结束", "Hold fn to talk, release to stop") }
+    public static var voiceInputHelp: String {
+        [tr("或者一起按下 fn 和 ⌃ 再松开：不用一直按着就能说，再这样按一次结束。",
+            "Or press fn and ⌃ together and let go to talk without holding a key; do it again to stop."),
+         tr("在这台 Mac 上识别，不上传。键盘要有 fn 键，而且 macOS 收得到它（不少其他品牌的键盘，fn 只在键盘里起作用，Mac 收不到）。",
+            "Recognized on this Mac, never uploaded. Needs a keyboard with an fn key that macOS sees (on many other makers' "
+                + "keyboards fn works only inside the keyboard, and the Mac never gets it)."),
+         tr("别的 App 也可能在听长按 fn 或 fn ⌃（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这些快捷键。",
+            "Other apps may also listen for fn held, or fn with ⌃ (WeChat's voice input does by default), and then both "
+                + "record: turn those shortcuts off in the other app.")].joined(separator: "\n")
+    }
+
+    /// How long hands-free dictation goes on in all (the Mac's Settings → Typing, under voice input's switch while it is
+    /// on, `Config.voiceLimitMinutes`): its row's name, what it says under it, and a choice's name.
+    public static var voiceLimitLabel: String { tr("不按键说话最长", "Hands-free talking stops after") }
+    public static var voiceLimitHelp: String {
+        tr("旁边一直有人说话或开着电视也会到时结束；听到的内容照常上屏。",
+           "Even if others keep talking or a TV is on. What was heard goes in.")
+    }
+    public static func voiceLimitChoice(_ minutes: Int) -> String {
+        minutes == 1 ? tr("1 分钟", "1 minute") : tr("\(minutes) 分钟", "\(minutes) minutes")
+    }
+
     /// The characters Chinese is typed in (Settings → Input → Chinese, `Config.chineseCharacters`): its name, and what it
     /// says under it.
     public static var chineseCharactersLabel: String { tr("字形", "Characters") }
@@ -200,8 +226,8 @@ extension UIText {
     /// under it.
     public static var pinyinSchemeLabel: String { tr("输入方式", "Typing") }
     public static var pinyinSchemeHelp: String {
-        tr("全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg）。",
-           "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg).")
+        tr("全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg），速成打仓颉码的头尾两码（你：of）。",
+           "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg), Quick (Sucheng) types the first and last keys of the Cangjie code (你: of).")
     }
 
     /// Shape codes after "`" while typing pinyin (Settings → Input → Chinese → Typing, `Config.shapeCode`): its name, what

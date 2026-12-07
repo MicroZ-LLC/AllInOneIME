@@ -3,7 +3,7 @@ import AVFoundation
 import Foundation
 import Speech
 
-/// Voice input: hold the right Option key, speak, release. Speech is recognized on the Mac by
+/// Voice input: hold fn, speak, release (or tap fn ⌃, speak, tap it again). Speech is recognized on the Mac by
 /// Apple's SpeechAnalyzer (macOS 26+); audio never leaves the machine. The language follows the
 /// input mode: Chinese → zh_CN (zh_TW, zh_HK in Taiwan's and Hong Kong's characters), English → en_US.
 enum VoiceInput {
@@ -42,6 +42,12 @@ enum VoiceInput {
     static func requestMicrophoneAccess() async -> Bool {
         guard Features.voiceInput else { return false }
         return await AVCaptureDevice.requestAccess(for: .audio)
+    }
+
+    /// What macOS itself does on a press of fn, the voice key (System Settings → Keyboard): its preference, read only (a
+    /// read of the preferences daemon's copy, as any app's own defaults are read).
+    static var fnKeyAction: FnKeyAction {
+        FnKeyAction(usageType: CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? Int)
     }
 
     static let microphoneSettingsURL =
@@ -145,7 +151,8 @@ extension VoiceError: InterfaceDescribedError {
 
 /// One recording: audio from the microphone (or a file) is converted to the analyzer's format and
 /// recognized while it is being recorded; `stop()` finalizes, `cancel()` discards. Audio captured
-/// while the model is still loading is queued, so the first words aren't lost.
+/// while the model is still loading is queued, so the first words aren't lost. How loud each buffer
+/// is goes to the panel's bars as it passes (`VoiceLevel`), on the audio's thread.
 /// Callbacks arrive on the main thread.
 @available(macOS 26.0, *)
 final class DictationSession: @unchecked Sendable {
@@ -175,6 +182,8 @@ final class DictationSession: @unchecked Sendable {
     private var finalized = ""
     private var volatile = ""
     private var feeder: Task<Void, Never>?
+    /// How loud it is (`VoiceLevel`), smoothed: up quickly, down slowly.
+    private var loudness = 0.0
 
     init(id: Int, language: Language,
          onText: @escaping @MainActor (String) -> Void,
@@ -186,6 +195,7 @@ final class DictationSession: @unchecked Sendable {
     }
 
     func start(source: Source) {
+        VoiceLevel.heard(nil)
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         self.continuation = continuation
         do {
@@ -340,6 +350,7 @@ final class DictationSession: @unchecked Sendable {
             return (tapInstalled, self.feeder)
         }
         feeder?.cancel()
+        VoiceLevel.heard(nil)
         guard tap else { return }
         let engine = self.engine
         let teardown = {
@@ -353,11 +364,28 @@ final class DictationSession: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard !inputEnded else { return }
+        if let level = Self.level(of: buffer) {
+            loudness += (level - loudness) * (level > loudness ? 0.6 : 0.25)
+            VoiceLevel.heard(loudness)
+        }
         if let targetFormat {
             if let converted = convert(buffer, to: targetFormat) { continuation?.yield(AnalyzerInput(buffer: converted)) }
         } else if let copy = buffer.copy() as? AVAudioPCMBuffer {
             pending.append(copy)  // the tap reuses its buffers
         }
+    }
+
+    /// How loud `buffer` is, 0…1: its first channel's RMS, from −50 dBFS (a quiet room) to −10 dBFS (speaking up close).
+    /// Nil: not samples it can read (the input node's are floats).
+    static func level(of buffer: AVAudioPCMBuffer) -> Double? {
+        guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return nil }
+        let count = Int(buffer.frameLength)
+        var sum: Float = 0
+        for index in 0..<count { sum += samples[index] * samples[index] }
+        // A sample that is no number (a broken device) would stay in the smoothed loudness for the whole recording.
+        guard sum.isFinite else { return nil }
+        let decibels = 10 * log10(max(Double(sum) / Double(count), 1e-10))
+        return min(max((decibels + 50) / 40, 0), 1)
     }
 
     private func setTargetFormat(_ format: AVAudioFormat) {

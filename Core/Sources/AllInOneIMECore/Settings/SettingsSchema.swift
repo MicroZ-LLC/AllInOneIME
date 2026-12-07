@@ -226,7 +226,7 @@ struct SettingsSchema {
             store.config.actionKey = key
         }
         add(text("commandTrigger", tr("魔法键", "Magic key"),
-                 tr("输入一个符号，例如 @ 或 ~。打在句首打开命令列表。", "Type one symbol, such as @ or ~, to open commands at the start of a sentence."),
+                 tr("输入一个符号，例如 @ 或 ~。打在行首打开命令列表。", "Type one symbol, such as @ or ~, to open commands at the start of a line."),
                  value: config.commandTrigger, placeholder: "@"), to: &fields) { value in
             guard let trigger = value.string else {
                 throw SettingsProblem(.badValue, field: "commandTrigger", message: SettingsService.badValue)
@@ -338,11 +338,9 @@ struct SettingsSchema {
             chineseTyping(&fields, characters: chinese)
             englishWords(&fields)
         }
-        if Features.voiceInput {  // off for now: no field, the setting kept as it is
-            add(toggle("voiceInput", tr("按住右 ⌥ 说话，松开结束", "Hold right ⌥ to talk, release to stop"),
-                       tr("在这台 Mac 上识别，不上传", "Recognized on this Mac, never uploaded"), config.voiceInput, platforms: [.mac]),
-                to: &fields) { store.config.voiceInput = Self.bool($0) }
-        }
+        // Voice input's switch and its limit (SettingsSchema+Voice.swift). Switched off: no field, the settings kept as
+        // they are.
+        if Features.voiceInput { voice(&fields) }
         return fields
     }
 
@@ -597,7 +595,7 @@ struct SettingsSchema {
             add(toggle("claudeInBackground", tr("Claude Code 在后台运行，做完通知我", "Claude Code runs in the background and notifies me"), nil,
                        config.claudeInBackground), to: &fields) { store.config.claudeInBackground = Self.bool($0) }
         }
-        add(toggle("agentPageContext", UIText.triggered(tr("@agent 和 @reply 带上 Chrome 里的网页", "@agent and @reply take the Chrome page along")), nil,
+        add(toggle("agentPageContext", UIText.triggered(UIText.pageContextSwitch), nil,
                    config.agentPageContext, platforms: [.mac]), to: &fields) { store.config.agentPageContext = Self.bool($0) }
         return fields
     }

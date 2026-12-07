@@ -439,20 +439,11 @@ final class DraftKeeper {
     }
 
     /// What ends a kept draft without its field, watched from the first one kept: another input source selected (any),
-    /// the session switched away from, the screen locked, the displays or the Mac asleep.
+    /// the session switched away from, the screen locked, the displays or the Mac asleep (`MacAway`).
     private func watch() {
         guard observers.isEmpty else { return }
-        let drop: @Sendable (StaticString) -> @Sendable (Notification) -> Void = { why in
-            { _ in MainActor.assumeIsolated { DraftKeeper.shared.drop(why) } }
-        }
-        let workspace = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification,
-                     NSWorkspace.willSleepNotification] {
-            observers.append(workspace.addObserver(forName: name, object: nil, queue: .main, using: drop("the screen or the Mac sleeps")))
-        }
         let distributed = readers.distributed
-        observers.append(distributed.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main,
-                                                 using: drop("the screen locked")))
+        observers = MacAway.observe(distributed: distributed) { DraftKeeper.shared.drop($0) }
         // The system tells this on an app switch too, with our source still selected (#200): only another one ends it.
         observers.append(distributed.addObserver(forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
                                                  object: nil, queue: .main) { _ in

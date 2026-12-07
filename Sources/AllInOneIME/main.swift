@@ -417,7 +417,8 @@ func installPack(_ arguments: [String]) -> Int32 {
 }
 
 /// `--adopt-pack DATA [VERSION]`: the Chinese pack from a Rime data folder, without downloading (the
-/// developer's ThirdParty/rime-data, or what an older app bundled: `make install` does that).
+/// developer's ThirdParty/rime-data, or what an older app bundled: `make install` does that). Its `lua/` (rime-ice's
+/// scripts, as `make pack` puts them in the pack: `make install-pack`) is kept, and checked as a download's is.
 func adoptPack(_ arguments: [String]) -> Int32 {
     guard let path = arguments.first else {
         printError("usage: --adopt-pack DATA [VERSION]")
@@ -425,7 +426,7 @@ func adoptPack(_ arguments: [String]) -> Int32 {
     }
     do {
         let record = try LanguagePackStore().adopt(.chinesePinyin, from: URL(fileURLWithPath: path),
-                                                   version: arguments.count > 1 ? arguments[1] : "0.0.0")
+                                                   version: arguments.count > 1 ? arguments[1] : "0.0.0", withLua: true)
         print("pack:        \(LanguagePack.chinesePinyin.id) \(record.version) (\(record.source.rawValue))")
         return 0
     } catch {
@@ -492,24 +493,12 @@ case "--selftest":
     })
 case "--showcase":
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-showcase")
-    MainActor.assumeIsolated { PanelShowcase.run(output: directory, dark: arguments.contains("dark"), chinese: arguments.contains("zh")) }
+    MainActor.assumeIsolated { PanelShowcase.run(output: directory, dark: arguments.contains("dark"), chinese: arguments.contains("zh"), options: arguments) }
 case "--settings-image":
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-settings")
     _ = ShellEnvironment.current  // the agents installed as the window shows them once the login shell has answered
-    MainActor.assumeIsolated {
-        // `extensions=<folder>[,<found folder>…]`: the Custom Commands page shows those folders' extensions instead of
-        // the user's (the first as added, the others as found by Spotlight).
-        let extensions = arguments.first { $0.hasPrefix("extensions=") }.map { String($0.dropFirst("extensions=".count)) }
-        // `update=available|current|downloading|failed`: the About page's Updates card in that state.
-        let update = arguments.first { $0.hasPrefix("update=") }.map { String($0.dropFirst("update=".count)) }
-        // `agent=gemini|kiro|custom:<command>`: the agent `@agent` hands the text to.
-        let agent = arguments.first { $0.hasPrefix("agent=") }.map { String($0.dropFirst("agent=".count)) }
-        // `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
-        // `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed.
-        let doctor = arguments.first { $0.hasPrefix("doctor=") }.map { String($0.dropFirst("doctor=".count)) }
-        SettingsPageImages.run(output: directory, chinese: arguments.contains("zh"), dark: arguments.contains("dark"),
-                               extensions: extensions, update: update, agent: agent, doctor: doctor)
-    }
+    // `zh`, `dark`, and options of the form `name=value` (`SettingsPageImages.run(output:options:)`).
+    MainActor.assumeIsolated { SettingsPageImages.run(output: directory, options: Array(arguments.dropFirst())) }
 case "--week-stats-images":
     // This week's stats as the design shows them, with its sample week (`WeekStatsImages`).
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-week-stats")

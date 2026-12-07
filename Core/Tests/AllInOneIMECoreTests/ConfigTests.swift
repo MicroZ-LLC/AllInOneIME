@@ -122,10 +122,16 @@ struct ConfigTests {
     @Test func inputOutputAndVoiceSettings() throws {
         let missing = try decode("{}")
         #expect(missing.outputLanguage == .english && missing.defaultInput == .chinese)
-        #expect(missing.voiceInput)
-        let set = try decode(#"{"outputLanguage": "zh", "defaultInput": "en", "voiceInput": false}"#)
+        #expect(!missing.voiceInput, "voice input is a trial, off until turned on")
+        let set = try decode(#"{"outputLanguage": "zh", "defaultInput": "en", "voiceInputOn": true}"#)
         #expect(set.outputLanguage == .chinese && set.defaultInput == .english)
-        #expect(!set.voiceInput)
+        #expect(set.voiceInput)
+        // Every file before 0.7.7 held "voiceInput": true, the old default, while voice input was switched off: it
+        // doesn't turn it on, and isn't written back.
+        let old = try decode(#"{"voiceInput": true}"#)
+        #expect(!old.voiceInput)
+        let written = String(decoding: try JSONEncoder().encode(set), as: UTF8.self)
+        #expect(written.contains(#""voiceInputOn":true"#) && !written.contains(#""voiceInput":"#))
         #expect(Language.of("我check一下") == .chinese && Language.of("check it") == .english)
     }
 
@@ -261,7 +267,7 @@ struct ConfigTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("config.json")
         let removed = "english" + "AI"
-        try Data(#"{"awsProfile": "work", "\#(removed)": false, "voiceInput": false, "actionKey": "space"}"#.utf8).write(to: url)
+        try Data(#"{"awsProfile": "work", "\#(removed)": false, "voiceInputOn": false, "actionKey": "space"}"#.utf8).write(to: url)
         var c = try Config.load(from: url)
         #expect(c.awsProfile == "work" && !c.voiceInput && c.actionKey == .space)
         c.outputLanguage = .chinese

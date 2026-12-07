@@ -391,7 +391,7 @@ public struct PersonalDictionaryStore: Sendable {
         let fuzzy = FuzzyPinyin.patch(fuzzyPinyin, schema: schemaText)
         // Traditional characters, then the shape codes (`ShapeCode.patch`): lines of their own at the end of the patch,
         // whatever else it holds.
-        let shape = shapeCode?.patch(schema: schemaText, sharedData: schema.deletingLastPathComponent())
+        let shape = shapeCode?.patch(schema: schemaText, sharedData: schema.deletingLastPathComponent(), characters: characters)
         let ending = characters.patch(schema: schemaText).map { $0 + (shape ?? "") } ?? shape
         if state.dictionaries.isEmpty {
             let text = fuzzy == nil && ending == nil ? nil
@@ -407,8 +407,8 @@ public struct PersonalDictionaryStore: Sendable {
     }
 
     /// `text`, the patch (nil: none), with AllInOneIME's filter of the candidates removed (`RemovedCandidates.luaFilter`)
-    /// last, when the shared data's Lua has it (`lua/` beside the schema: on the Mac the app's scripts, linked into the
-    /// pack); without a patch, one of the filter alone. Where it hasn't (Windows ships rime-ice's alone), the patch is as
+    /// last, when the shared data's Lua has it (`lua/` beside the schema: on the Mac the app's own scripts, linked into
+    /// the pack's `lua/`); without a patch, one of the filter alone. Where it hasn't (Windows ships rime-ice's alone), the patch is as
     /// it was, and `EnglishWordsEngine` leaves them out of what librime shows: a Lua filter librime can't load leaves no
     /// candidate at all.
     private func withRemovedFilter(_ text: String?) -> String? {

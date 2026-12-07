@@ -9,7 +9,7 @@ public extension Config {
         chineseCharacters ?? .preferred(from: Platform.current.userLanguages.preferred)
     }
 
-    /// How Chinese is typed in pinyin (`pinyinScheme`): full pinyin, a Shuangpin scheme, Zhuyin or Wubi.
+    /// How Chinese is typed in pinyin (`pinyinScheme`): full pinyin, a Shuangpin scheme, Zhuyin, Wubi or Quick.
     var typedPinyin: PinyinScheme { PinyinScheme(setting: pinyinScheme) }
 
     /// The output language a sentence typed in `language` is in: Chinese in the characters typed ("zh", "zh-Hant-TW").
@@ -41,4 +41,15 @@ extension Config {
         try c.encodeIfPresent(typedPinyin.setting, forKey: .pinyinScheme)
         try c.encodeIfPresent(typedShapeCode?.rawValue, forKey: .shapeCode)
     }
+}
+
+public extension Config {
+    /// The names of every key a config file may hold, those it only reads (`typeOutSpeed`) too.
+    static var allKeys: [String] { CodingKeys.allCases.map(\.rawValue) }
+
+    /// Keys earlier versions wrote that this one no longer reads: saving keeps a file's unknown keys, so an upgraded
+    /// user's file still holds them. Known, so the doctor doesn't report them and the Assistant refuses them as the
+    /// config's own, not as unreadable; ignored otherwise. `voiceInput`: before 0.7.7 always written as true while voice
+    /// input was switched off; it is `voiceInputOn` now, off until the user turns it on (`voiceInput`).
+    static let retiredKeys = ["voiceInput"]
 }

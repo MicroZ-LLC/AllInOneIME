@@ -41,7 +41,7 @@ extension Composer {
         let files = fileQuery != nil && oneAtFiles.query == fileQuery ? oneAtFiles.rows : []
         let key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
                            app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
-                           language: messages.language, screenshot: attachment != nil)
+                           language: messages.language, screenshot: attachmentPutsAskFirst)
         if let cached = oneAtCache, cached.key == key { return cached.rows }
         // The commands the letters start (nothing typed: all of them, as the command list keeps them).
         let named = letters.map { matches(for: $0) } ?? (text.isEmpty && selection == nil ? matches(for: "") : [])
@@ -82,7 +82,7 @@ extension Composer {
         var files: [String]
         var main: Language
         var language: String
-        /// A screenshot is attached: Ask AI first (`screenshotFirst`).
+        /// A screenshot is attached, or the window read: Ask AI first (`screenshotFirst`).
         var screenshot = false
     }
 
@@ -170,10 +170,10 @@ extension Composer {
             // No row at all (a text in an app with No AI, nothing offered for the key alone): the text goes in as typed,
             // never a dead end.
             if oneAtRows.isEmpty, selection == nil { return .consumed(finishOneAsTyped()) }
-            return .consumed(doHighlightedOneAt(run: true))
+            return .consumed(holdOneAtForFront(run: true) ?? doHighlightedOneAt(run: true))
         case .tab where plain:
             guard !oneAtRows.isEmpty else { return lone ? commitPalette(then: event) : .consumed() }
-            return .consumed(doHighlightedOneAt(run: false))
+            return .consumed(holdOneAtForFront(run: false) ?? doHighlightedOneAt(run: false))
         case .arrow(.up), .arrow(.down):
             guard plain else { return nil }
             moveOneAtHighlight(by: event.key == .arrow(.up) ? -1 : 1)
@@ -235,11 +235,21 @@ extension Composer {
         finish(committing: "") + [.copyWeekStatsImage, used(.stats)]
     }
 
-    /// The action key on one @ (nil: not written): the highlighted row, as ⏎ does it, right after the magic key too.
+    /// The action key on one @ (nil: not written): the highlighted row, as ⏎ does it, right after the magic key too (none
+    /// where the key brings the window in front: `holdOneAtForFront`).
     func oneAtActionKey() -> [Effect]? {
         guard oneAt != nil else { return nil }
         if oneAtRows.isEmpty, selection == nil { return finishOneAsTyped() }
-        return doHighlightedOneAt(run: true)
+        return holdOneAtForFront(run: true) ?? doHighlightedOneAt(run: true)
+    }
+
+    /// The command dictation started with the list up picks (`startVoice`), its words then the command's text: the
+    /// highlighted row's, ↑↓ moved or not, as ⏎ would take it; where that row is no command (a file, an action on the
+    /// selection), the first the commands match, as before.
+    var oneAtVoiceCommand: Command {
+        let rows = oneAtRows
+        if rows.indices.contains(oneAtHighlighted), case let .command(command) = rows[oneAtHighlighted] { return command }
+        return paletteMatches[paletteHighlighted]
     }
 
     /// A row clicked (`index` among those shown): done as ⏎ does it. Clicked while the selection is read after the key

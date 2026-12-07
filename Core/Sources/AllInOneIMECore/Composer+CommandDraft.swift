@@ -45,13 +45,15 @@ extension Composer {
     /// (`commitAsTyped`), but never a command (`leavesNothing`): one not run yet goes, one that ran stops. (A request
     /// refused in a known password field still types its draft in, and ⏎ signs in: `commitAsTyped`.)
     public func passwordFieldTakesOver() -> [Effect] {
-        leavesNothing ? dropCommandDraft() : commitAsTyped()
+        leavesNothing ? dropCommandDraft(because: .secureInput) : commitAsTyped()
     }
 
     /// The command goes, as Esc takes it: nothing in the field (a selection is left as it is), a run going on cancelled (a
     /// script showing its output is detached: `finish`).
-    func dropCommandDraft() -> [Effect] {
-        finish(committing: "", leaving: true)
+    func dropCommandDraft(because reason: VoiceEnd? = nil) -> [Effect] {
+        // A recording going with it says why in the log (`finish` would say "other").
+        let ended = reason.flatMap { reason in voice.id.map { cancelVoice($0, refresh: false, because: reason) } } ?? []
+        return ended + finish(committing: "", leaving: true)
     }
 
     /// Pinyin being typed in a command's text goes into it, converted as Space picks it, before ⌘← ⌘→ move the cursor

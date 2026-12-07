@@ -13,6 +13,9 @@ import AllInOneIMETestSupport
 /// 3. Focus went to another field instead (`FOCUS other`): the old draft is dropped, and the new field starts clean
 ///    (returning to the first field later does not resurrect it).
 /// 4. Focus lost by a click (`CLICK inside`, `CLICK outside`): unchanged from today.
+///
+/// The `@` list's cases type `@` on a line of its own (`TEXT "你好\n|"`): the magic key opens the list only at the start
+/// of a line (owner, 2026-12-03, `MagicKeyAtStartAcceptanceTests`); right after 你好 it is text.
 struct BlurDraftAcceptanceTests {
     private static func run(_ source: String, on profile: HostProfile) throws -> (run: HostRun, failures: [HostFailure]) {
         let scenario = try HostCaseParser.parse(source, fallbackName: "blur-draft")
@@ -31,33 +34,33 @@ struct BlurDraftAcceptanceTests {
     func atListKeptOnBlurAndRestoredOnReturn(_ profile: HostProfile) throws {
         let (run, failures) = try Self.run("""
             LANG english
-            TEXT "你好|"
+            TEXT "你好\\n|"
             TYPE "@q"
-            EXPECT doc "你好|"
+            EXPECT doc "你好\\n|"
             EXPECT marked none
             EXPECT preedit "q"
             EXPECT panel shown
             FOCUS away
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel hidden
             EXPECT preedit none
             EXPECT nolost
             FOCUS back
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel shown
             EXPECT preedit "q"
             KEY enter
             TYPE "hi"
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel shown
             EXPECT preedit "question › hi"
             EXPECT nolost
             """, on: profile)
         #expect(failures.isEmpty, "[\(profile.rawValue)] \(failures)")
-        #expect(run.host.document == "你好", "[\(profile.rawValue)] field text: \(run.host.document)")
+        #expect(run.host.document == "你好\n", "[\(profile.rawValue)] field text: \(run.host.document)")
     }
 
     /// `@q` + `FOCUS otherapp` (e.g. ⌘Tab away) + `FOCUS back`, then typing more filter letters and picking with Tab.
@@ -65,18 +68,18 @@ struct BlurDraftAcceptanceTests {
     func atListKeptAcrossOtherAppAndTypingContinues(_ profile: HostProfile) throws {
         let (run, failures) = try Self.run("""
             LANG english
-            TEXT "你好|"
+            TEXT "你好\\n|"
             TYPE "@q"
             EXPECT preedit "q"
             EXPECT panel shown
             FOCUS otherapp
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel hidden
             EXPECT preedit none
             EXPECT nolost
             FOCUS back
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel shown
             EXPECT preedit "q"
@@ -87,16 +90,16 @@ struct BlurDraftAcceptanceTests {
             TYPE "ok"
             EXPECT preedit "question › ok"
             EXPECT panel shown
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             KEY escape
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel hidden
             EXPECT preedit none
             EXPECT nolost
             """, on: profile)
         #expect(failures.isEmpty, "[\(profile.rawValue)] \(failures)")
-        #expect(run.host.document == "你好", "[\(profile.rawValue)] field text: \(run.host.document)")
+        #expect(run.host.document == "你好\n", "[\(profile.rawValue)] field text: \(run.host.document)")
     }
 
     /// Unpicked pinyin (`nihao`) + non-click blur (`FOCUS away`) + return to the same field (`FOCUS back`):
@@ -207,12 +210,12 @@ struct BlurDraftAcceptanceTests {
     func atListDroppedWhenFocusMovesToOtherField(_ profile: HostProfile) throws {
         let (run, failures) = try Self.run("""
             LANG english
-            TEXT "你好|"
+            TEXT "你好\\n|"
             TYPE "@q"
             EXPECT preedit "q"
             EXPECT panel shown
             FOCUS away
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel hidden
             EXPECT preedit none
@@ -230,14 +233,14 @@ struct BlurDraftAcceptanceTests {
             EXPECT nolost
             FOCUS away
             FOCUS back
-            EXPECT doc "你好"
+            EXPECT doc "你好\\n"
             EXPECT marked none
             EXPECT panel hidden
             EXPECT preedit none
             EXPECT nolost
             """, on: profile)
         #expect(failures.isEmpty, "[\(profile.rawValue)] \(failures)")
-        #expect(run.host.document == "你好", "[\(profile.rawValue)] field text: \(run.host.document)")
+        #expect(run.host.document == "你好\n", "[\(profile.rawValue)] field text: \(run.host.document)")
     }
 
     /// `nihao` (pinyin) + non-click blur + `FOCUS other`: nothing of `nihao` entered the first field; the new field
@@ -347,20 +350,20 @@ struct BlurDraftAcceptanceTests {
     func clickInsideFieldWithAtListUnchanged(_ profile: HostProfile) throws {
         let (run, failures) = try Self.run("""
             LANG english
-            TEXT "你好|"
+            TEXT "你好\\n|"
             TYPE "@q"
             EXPECT marked none
             EXPECT preedit "q"
             EXPECT panel shown
             CLICK inside 0
-            EXPECT doc "|你好@q"
+            EXPECT doc "|你好\\n@q"
             EXPECT marked none
             EXPECT preedit none
             EXPECT panel hidden
             EXPECT nolost
             """, on: profile)
         #expect(failures.isEmpty, "[\(profile.rawValue)] \(failures)")
-        #expect(run.host.document == "你好@q", "[\(profile.rawValue)] field text: \(run.host.document)")
+        #expect(run.host.document == "你好\n@q", "[\(profile.rawValue)] field text: \(run.host.document)")
     }
 
     /// Clicking outside the field while the `@` list is open (`"@q"`): unchanged from today (`pointerDown` commits `"@q"`
@@ -369,26 +372,26 @@ struct BlurDraftAcceptanceTests {
     func clickOutsideFieldWithAtListUnchanged(_ profile: HostProfile) throws {
         let (run, failures) = try Self.run("""
             LANG english
-            TEXT "你好|"
+            TEXT "你好\\n|"
             TYPE "@q"
             EXPECT marked none
             EXPECT preedit "q"
             EXPECT panel shown
             CLICK outside
-            EXPECT doc "你好@q"
+            EXPECT doc "你好\\n@q"
             EXPECT marked none
             EXPECT preedit none
             EXPECT panel hidden
             EXPECT nolost
             FOCUS away
             FOCUS back
-            EXPECT doc "你好@q"
+            EXPECT doc "你好\\n@q"
             EXPECT marked none
             EXPECT preedit none
             EXPECT panel hidden
             EXPECT nolost
             """, on: profile)
         #expect(failures.isEmpty, "[\(profile.rawValue)] \(failures)")
-        #expect(run.host.document == "你好@q", "[\(profile.rawValue)] field text: \(run.host.document)")
+        #expect(run.host.document == "你好\n@q", "[\(profile.rawValue)] field text: \(run.host.document)")
     }
 }

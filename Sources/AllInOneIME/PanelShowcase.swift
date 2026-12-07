@@ -1,20 +1,25 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// `AllInOneIME --showcase OUT-DIR [dark] [zh]`: the menu bar panel as it looks on screen, for the release
-/// notes and the wiki. The real panel with the self-test's sample data (English; `zh`: Chinese) drops down over a
-/// colorful window, so its frosted glass has something to blur, and is captured with `screencapture`:
-/// `panel.png` as it opens, `panel-swipe.png` with a task swiped open to its Remove button, and the candidate
-/// panel under a line being typed: `candidates.png` in a column, `candidates-horizontal.png` in a row; then two
-/// settings menus open (`captureLanguageMenu`): `language-menu.png` and `note-save-to-menu.png`. An
-/// offscreen render can't show the glass (nothing is behind it). Needs the screen unlocked; the windows
-/// are up for about four seconds. Nothing real is read: Notes, Reminders and Claude Code are stand-ins.
+/// `AllInOneIME --showcase OUT-DIR [dark] [zh] …`: the menu bar panel drawn offscreen with sample data
+/// (`PanelWidgetsShowcase`), for the README, the release notes and the wiki. With `screen`, what only the screen can show
+/// instead, captured with `screencapture` over a colorful window (its frosted glass has something to blur): the candidate
+/// panel under a line being typed, `candidates.png` in a column and `candidates-horizontal.png` in a row; then two
+/// settings menus open (`captureLanguageMenu`): `language-menu.png` and `note-save-to-menu.png`. That needs the screen
+/// unlocked; the windows are up for a few seconds.
 @MainActor
 enum PanelShowcase {
     static let backdrop = CGRect(x: 120, y: 160, width: 760, height: 450)
 
-    static func run(output: URL, dark: Bool, chinese: Bool) -> Never {
+    /// `options`, the command's words (`PanelWidgetsShowcase` reads the panel's).
+    static func run(output: URL, dark: Bool, chinese: Bool, options: [String]) -> Never {
+        if options.contains("screen") { runOnScreen(output: output, dark: dark, chinese: chinese) }
+        PanelWidgetsShowcase.run(output: output, dark: dark, chinese: chinese, options: options)
+    }
+
+    static func runOnScreen(output: URL, dark: Bool, chinese: Bool) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -26,17 +31,6 @@ enum PanelShowcase {
         back.level = .normal
         back.orderFrontRegardless()
 
-        // This week's row on top: the design's sample week, never the user's counts.
-        let week = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-week-\(UUID().uuidString)")
-        WeekStatsShared.use(WeekStatsSamples.store(in: week), icons: WeekStatsSamples.icon)
-        let stand = PanelStandIns()
-        stand.sample(chinese: chinese)
-        let panel = FloatingPanel(sources: stand.sources)
-        panel.prepareWindow = { $0.appearance = appearance }
-        // Under an icon near the backdrop's top right, as from the menu bar.
-        let anchor = CGRect(x: backdrop.maxX - 120, y: backdrop.maxY - 40, width: 22, height: 24)
-        panel.show(below: anchor)
-
         func capture(_ name: String) {
             let height = NSScreen.screens[0].frame.height  // screencapture counts from the top
             let task = Process()
@@ -47,52 +41,36 @@ enum PanelShowcase {
             task.waitUntilExit()
             print("  \(output.appendingPathComponent(name).path)")
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        let footer = chinese ? "空格 选词 · 开头打 @ 用命令" : "Space picks · @ for commands"
+        // As under a line being typed at the backdrop's left.
+        let line = NSRect(x: backdrop.minX + 60, y: backdrop.maxY - 150, width: 2, height: 20)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             MainActor.assumeIsolated {
-                capture("panel.png")
-                // The candidate panel, as under a line being typed at the backdrop's left.
-                panel.closeDropDown()
                 let rows = (chinese ? ["哦", "噢", "喔", "欧", "偶"] : ["oh", "ok", "of", "on", "out"]).enumerated().map {
                     PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
                 }
-                let line = NSRect(x: backdrop.minX + 60, y: backdrop.maxY - 150, width: 2, height: 20)
                 CandidatePanel.shared.appearance = appearance
-                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 0,
-                                                      footer: chinese ? "空格 选词 · 开头打 @ 用命令" : "Space picks · @ for commands"),
-                                           anchor: line)
+                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 0, footer: footer), anchor: line)
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
             MainActor.assumeIsolated {
                 capture("candidates.png")
                 // The same in a row (`candidateLayout`), the second highlighted as → would.
                 let rows = (chinese ? ["我们", "我门", "握们", "沃们", "卧"] : ["we", "well", "were", "went", "west"]).enumerated().map {
                     PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
                 }
-                let line = NSRect(x: backdrop.minX + 60, y: backdrop.maxY - 150, width: 2, height: 20)
-                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 1,
-                                                      footer: chinese ? "空格 选词 · 开头打 @ 用命令" : "Space picks · @ for commands",
+                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 1, footer: footer,
                                                       detail: chinese ? "第 1 页" : "page 1", horizontal: true),
                                            anchor: line)
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
             MainActor.assumeIsolated {
                 capture("candidates-horizontal.png")
                 CandidatePanel.shared.hide()
-                panel.show(below: anchor)
-            }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.2) {
-            MainActor.assumeIsolated {
-                if case let .list(rows) = panel.tasks, let row = rows.first { panel.showSwiped(.task(row.id)) }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                    MainActor.assumeIsolated {
-                        capture("panel-swipe.png")
-                        panel.closeDropDown()
-                        captureLanguageMenu(output: output, appearance: appearance)
-                    }
-                }
+                back.orderOut(nil)
+                captureLanguageMenu(output: output, appearance: appearance)
             }
         }
         app.run()
@@ -191,11 +169,8 @@ enum PanelShowcase {
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 VStack(alignment: .leading, spacing: 14) {
                     Text(chinese ? "第四季度计划" : "Q4 Planning").font(.system(size: 44, weight: .heavy))
-                    ForEach(chinese ? ["上线新手引导", "改版价格页", "招两位工程师", "用户访谈", "进入欧洲市场"]
-                                    : ["Ship the onboarding flow", "Review the pricing page", "Hire two engineers",
-                                       "Customer interviews", "Launch in Europe"], id: \.self) {
-                        Text("• " + $0).font(.system(size: 24, weight: .semibold))
-                    }
+                    // One bullet: the candidate window under it hides the rest, and a half-hidden line looks cut off.
+                    Text("• " + (chinese ? "上线新手引导" : "Ship the onboarding flow")).font(.system(size: 24, weight: .semibold))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -208,11 +183,37 @@ enum PanelShowcase {
 
 /// `AllInOneIME --settings-image OUT-DIR [zh] [dark]`: every page of the settings window drawn offscreen,
 /// `settings-<page>.png`, from the config file as it is (nothing is saved), with sample apps and hidden words; and the custom
-/// command editor (`renderCommandEditor`).
+/// command editor (`renderCommandEditor`). The long lists (`CollapsedRows`; `lists`, the command line's words):
+/// `mcp=many` Settings → AI with Claude Code chosen and twelve sample MCP servers, three checked (`MCPServerLister.crowded`);
+/// `commands=many` Your Commands with nine sample commands of five kinds (`CommandEditor.examples`), not the user's;
+/// `plugins=many` Plugins with eight made-up plugins, two with preferences (`PluginSamples`), in memory: the user's plugins
+/// folder is neither read nor written; `expand=1` these lists shown whole (Show less ▴), else collapsed as a page starts
+/// (Show all N ▸): 3 rows, then the toggle.
 @MainActor
 enum SettingsPageImages {
+    /// The command's `options` (what follows `--settings-image`): `zh` and `dark`, and
+    /// - `extensions=<folder>[,<found folder>…]`: the Custom Commands page shows those folders' extensions instead of the
+    ///   user's (the first as added, the others as found by Spotlight);
+    /// - `update=available|current|downloading|failed`: the About page's Updates card in that state;
+    /// - `agent=gemini|kiro|custom:<command>`: the agent `@agent` hands the text to;
+    /// - `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
+    ///   `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed;
+    /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`);
+    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be);
+    /// - `magickey=…`: Common's magic key card open (`open`), with the keyboard focus on ! as when picking a key with ← →
+    ///   (`picking`), a key turning into the magic key (`effect:0.5`), another key in use (`key:#`), any of them
+    ///   comma-separated (`MagicKeyCard.showForImages`); else closed, as a page starts.
+    static func run(output: URL, options: [String]) -> Never {
+        func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
+        let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
+        if let step = value("start").flatMap(Int.init) { StartImages.run(output: output, step: step, chinese: chinese, dark: dark) }
+        run(output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),
+            agent: value("agent"), doctor: value("doctor"), lists: options,
+            width: value("width").flatMap(Double.init).map { CGFloat($0) } ?? 880)
+    }
+
     static func run(output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,
-                    agent: String? = nil, doctor: String? = nil) -> Never {
+                    agent: String? = nil, doctor: String? = nil, lists: [String] = [], width: CGFloat = 880) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -255,13 +256,7 @@ enum SettingsPageImages {
                 model.config.setCompletionSource(source, of: command, enabled: true)
             }
         }
-        // `@agent` handing the text to another agent (`agent=gemini`, `agent=custom:muse --`).
-        if let agent {
-            let (kind, command) = agent.firstIndex(of: ":").map { (String(agent[..<$0]), String(agent[agent.index(after: $0)...])) }
-                ?? (agent, "")
-            model.config.agent = AgentKind(rawValue: kind) ?? .claude
-            model.config.agentCommand = CustomCommand.arguments(fromCommandLine: command) ?? []
-        }
+        if let agent { useAgent(agent, in: model) }
         // Sync through iCloud shown on, synced a while ago (nothing is read or synced).
         model.config.iCloudSync = ICloudSyncSettings(enabled: true)
         // …with its "API keys and passwords" row as a build with the provisioning profile shows it, turned on.
@@ -299,8 +294,9 @@ enum SettingsPageImages {
                     troubleshoot: Bool = false) {
             SettingsImage.render(model, page: page, assistant: assistant, query: query, troubleshoot: troubleshoot,
                                  to: output.appendingPathComponent("settings-\(name).png"),
-                                 appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
+                                 appearance: dark ? .darkAqua : .aqua, width: width) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
+        useLongLists(lists, in: model)
         for page in SettingsPage.allCases { render(page, page.rawValue) }
         // Settings no longer shown, set otherwise than their default: their rows with Restore Default.
         let saved = model.config
@@ -382,6 +378,36 @@ enum SettingsPageImages {
         exit(0)
     }
 
+    /// `@agent` handing the text to another agent (`agent=gemini`, `agent=custom:muse --`).
+    private static func useAgent(_ agent: String, in model: SettingsModel) {
+        let (kind, command) = agent.firstIndex(of: ":").map { (String(agent[..<$0]), String(agent[agent.index(after: $0)...])) }
+            ?? (agent, "")
+        model.config.agent = AgentKind(rawValue: kind) ?? .claude
+        model.config.agentCommand = CustomCommand.arguments(fromCommandLine: command) ?? []
+    }
+
+    /// The long lists' samples, never the user's (`mcp=many`, `commands=many`, `plugins=many`, `expand=1`: `run`'s doc).
+    private static func useLongLists(_ lists: [String], in model: SettingsModel) {
+        if lists.contains("mcp=many") {
+            model.config.ai = .cli(.claude)
+            model.config.sessionMCP = ["claude": MCPServerLister.crowdedChecked]
+            MCPServerLister.preview = .crowded
+        }
+        if lists.contains("commands=many") {
+            model.config.customCommands = CommandEditor.examples.filter { $0.type != .suggestions }
+            (model.config.refusedCustomCommands, model.config.unconfirmedCommands) = ([], [])
+        }
+        if lists.contains("plugins=many") {
+            PluginSamples.shown = PluginSamples.plugins
+            model.config.pluginPreferences = [:]  // the samples' rows show no value of the user's
+            model.refreshPlugins()
+        }
+        if lists.contains("expand=1") { model.expandedLists = Set(CollapsedRows.Kind.allCases) }
+        if let magicKey = lists.first(where: { $0.hasPrefix("magickey=") }) {
+            MagicKeyCard.showForImages(String(magicKey.dropFirst("magickey=".count)), in: model)
+        }
+    }
+
     /// Settings → Commands → a command's Edit: a program with its icon and color chosen and a Test run done
     /// (`settings-command-editor.png`), an AI instruction with an emoji and a failed run (`settings-command-editor-ai.png`),
     /// and the Icon's picker (`settings-command-icon-picker.png`). Sample commands and outcomes: nothing is run or saved.
@@ -403,7 +429,7 @@ enum SettingsPageImages {
     }
 
     /// `view` drawn offscreen in `appearance` into a PNG of `size`, on the window's background (a sheet's).
-    private static func render<V: View>(_ view: V, size: NSSize, to url: URL, appearance: NSAppearance.Name) {
+    static func render<V: View>(_ view: V, size: NSSize, to url: URL, appearance: NSAppearance.Name) {
         let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
                               styleMask: [.titled], backing: .buffered, defer: false)

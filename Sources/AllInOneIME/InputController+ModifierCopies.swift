@@ -5,6 +5,8 @@ import InputMethodKit
 import os
 
 extension AllInOneIMEInputController {
+    static func modifiers(_ flags: NSEvent.ModifierFlags) -> KeyModifiers { MacKeyEvents.modifiers(flags) }
+
     /// The latest time of each modifier change handed over, whatever the text field (a copy may reach another one).
     @MainActor static var modifierEchoes = ModifierEchoes()
     /// Caps Lock's changes handed over again with a time of their own (`CapsLockCopies`), whatever the text field.
@@ -25,7 +27,7 @@ extension AllInOneIMEInputController {
         guard !Self.isModifierCopy(event) else { return Self.modifiersTaken.took(at: event.timestamp) }
         let target: IMKTextInput? = client ?? clientOverride ?? self.client()
         // The key was held up to the event; the pointer is asked later, so look back that much further. fn held with Shift
-        // is no long press of it (only the session's long press minds fn).
+        // is no long press of it (the session's long press and its voice key mind fn).
         let change = MacKeyEvents.modifierChange(event, now: ProcessInfo.processInfo.systemUptime)
         let context = fieldReading.context(in: target) { session.fieldWants(forModifiers: change, given: $0) }
         // The session times a long press of Shift itself: Translate as You Type on or off (not in Code).

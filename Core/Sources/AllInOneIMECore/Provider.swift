@@ -225,18 +225,25 @@ public struct ChatClient: Sendable {
                                                             maxTokens: maxTokens, timeout: config.timeoutSeconds)
                 let warmth = bedrock.warmth
                 warmth.sending(to: request.url)
-                // The Claude API and OpenAI-compatible services: without the temperature for a model that refuses one
-                // (`TemperatureSupport`). Gemini and the hosted service send theirs as they are.
-                guard provider == .anthropic || provider == .openai, settings.temperature != nil else {
-                    return SSEStream.events(request, provider: provider, session: session, warmth: warmth)
+                let (session, streaming) = (session, bedrock.streaming)
+                // An OpenAI-compatible service that answers a stream with nothing is asked without streaming
+                // (`StreamingSupport`); the other providers stream as they are.
+                let send: @Sendable (URLRequest) -> AsyncThrowingStream<BedrockStreamEvent, Error> = { request in
+                    guard provider == .openai else { return SSEStream.events(request, provider: provider, session: session, warmth: warmth) }
+                    return streaming.adapting(settings) { streamed in
+                        streamed ? SSEStream.events(request, provider: provider, session: session, warmth: warmth, throwingUnanswered: true)
+                            : WholeAnswer.events(request, provider: provider, session: session, warmth: warmth)
+                    }
                 }
+                // The Claude API and OpenAI-compatible services: without the temperature for a model that refuses one
+                // (`TemperatureSupport`), around the above. Gemini and the hosted service send theirs as they are.
+                guard provider == .anthropic || provider == .openai, settings.temperature != nil else { return send(request) }
                 var without = settings
                 without.temperature = nil
                 let retry = try HTTPProviders.makeRequest(body, provider: provider, settings: without, key: key,
                                                           maxTokens: maxTokens, timeout: config.timeoutSeconds)
-                let session = session
                 return bedrock.temperatureSupport.adapting(provider, model: settings.model ?? "") { withoutTemperature in
-                    SSEStream.events(withoutTemperature ? retry : request, provider: provider, session: session, warmth: warmth)
+                    send(withoutTemperature ? retry : request)
                 }
             case .apple:
                 return AppleModel.stream(body, backend: apple, maxTokens: body.inferenceConfig.maxTokens ?? config.maxTokens,

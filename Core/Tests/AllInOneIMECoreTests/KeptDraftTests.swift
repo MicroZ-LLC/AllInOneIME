@@ -196,7 +196,8 @@ struct KeptDraftTests {
     }
 
     /// A modifier let go that does nothing (⌘ after ⌘-Tab, Control after a switch of spaces) leaves the draft held, for
-    /// the shell to say which field it is.
+    /// the shell to say which field it is. Either ⌘: the right one, the voice key, does nothing let go when it wasn't
+    /// held to dictate here.
     @Test(arguments: [Key.ModifierKind.command, .control]) func aModifierLetGoThatDoesNothingLeavesTheDraftHeld(_ kind: Key.ModifierKind) async {
         await inEnglish {
             let host = host(World())
@@ -205,6 +206,7 @@ struct KeptDraftTests {
             host.session.holdKeptDraft()
             host.focus()
             host.modifiers(ModifierChange(key: .modifier(kind, .left), modifiers: [], timestamp: 1))
+            host.modifiers(ModifierChange(key: .modifier(kind, .right), modifiers: [], timestamp: 1.1))
             #expect(host.session.keepsDraft && host.panel == nil && host.document.isEmpty)
             host.releaseKeptDraft()
             #expect(host.preedit == "nihao", "\(host.preedit)")

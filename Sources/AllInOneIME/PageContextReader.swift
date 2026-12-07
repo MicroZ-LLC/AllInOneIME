@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import ApplicationServices
 
@@ -8,6 +9,9 @@ import ApplicationServices
 enum PageContextReader {
     /// The browsers whose pages are read.
     static let browsers: Set = ["com.google.Chrome"]
+    /// The longest a page is read for, and the most elements read of it (the window in front's too: `FrontContextReader`).
+    static let budget: TimeInterval = 3
+    static let elementLimit = 6000
 
     /// Whether a page may be read for `app` now: the setting, a browser, Accessibility already allowed.
     static func applies(app: String?, enabled: Bool) -> Bool {
@@ -67,14 +71,15 @@ enum PageContextReader {
     }
 
     /// Turned on by an earlier run that ended before turning it off (a crash, a reinstall): off again, for the
-    /// processes that are still Chrome. At launch.
+    /// processes that are still a Chromium browser (Chrome for `@agent`, any of them for the window in front:
+    /// `FrontContextReader`). At launch.
     static func releaseLeftOver() {
         let pids = (UserDefaults.standard.array(forKey: ownedKey) as? [Int]) ?? []
         guard !pids.isEmpty else { return }
         UserDefaults.standard.removeObject(forKey: ownedKey)
         queue.async {
             boundCalls()
-            for pid in pids.map(pid_t.init) where NSRunningApplication(processIdentifier: pid).map({ browsers.contains($0.bundleIdentifier ?? "") }) == true {
+            for pid in pids.map(pid_t.init) where NSRunningApplication(processIdentifier: pid).map({ ChromiumApps.isBrowser($0.bundleIdentifier ?? "") }) == true {
                 _ = turnOff(pid)
                 log.notice("page context: Chrome's accessibility tree turned off again (left on by an earlier run)")
             }
@@ -123,9 +128,11 @@ enum PageContextReader {
 
     /// The page in front in `pid`'s focused window; nil when there is none (or it isn't built in time) or the focus is in
     /// a password field. Out of time while reading it: what was read by then. `pointer`: the mouse location, top-left
-    /// origin (only the main thread may read it, hence passed in). Blocks for at most about `budget` seconds: run it off
-    /// the main thread.
-    static func read(pid: pid_t, pointer: CGPoint, budget: TimeInterval = 3) -> PageContext? {
+    /// origin (only the main thread may read it, hence passed in). `namedByWindow`: a page whose web area tells no title
+    /// is named by its window's (the window in front's read, `FrontContextReader`: Safari's tells none); `@agent`'s keeps
+    /// the web area's. Blocks for at most about `budget` seconds: run it off the main thread.
+    static func read(pid: pid_t, pointer: CGPoint, budget: TimeInterval = PageContextReader.budget,
+                     namedByWindow: Bool = false) -> PageContext? {
         let deadline = Date().addingTimeInterval(budget)
         boundCalls()
         let app = AXUIElementCreateApplication(pid)
@@ -153,7 +160,8 @@ enum PageContextReader {
             }
             if let focused, string(focused, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { return nil }
         }
-        let viewport = element(app, kAXFocusedWindowAttribute).flatMap(frame)
+        let window = element(app, kAXFocusedWindowAttribute)
+        let viewport = window.flatMap(frame)
         // The focused element counts only inside this page (not the address bar), an iframe's too; else the one under
         // the pointer.
         var focusPath: [AXUIElement] = []
@@ -170,10 +178,16 @@ enum PageContextReader {
         }
         var snapshot = Snapshot(focusPath: focusPath, focused: focusPath.first, pointer: hit, viewport: viewport, deadline: deadline)
         let page = snapshot.node(web)  // out of time: what was read by then
+        let milliseconds = String(format: "%.0f", (budget - deadline.timeIntervalSinceNow) * 1000)
         let selection = focusPath.first.flatMap { string($0, kAXSelectedTextAttribute) } ?? string(web, kAXSelectedTextAttribute)
-        log.notice("page context: \(snapshot.count) elements read in \(String(format: "%.0f", (budget - deadline.timeIntervalSinceNow) * 1000), privacy: .public) ms")
-        return PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: string(web, kAXTitleAttribute) ?? "",
-                                selection: selection, viewport: viewport)
+        let windowTitle = namedByWindow ? window.flatMap { string($0, kAXTitleAttribute) } : nil
+        let title = FrontWindowNodes.pageTitle(web: string(web, kAXTitleAttribute), window: windowTitle)
+        let context = PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection, viewport: viewport)
+        // Counts only, never text: whether a read came too soon after the tree was woken (few elements, the focus not
+        // in it yet) or ran out of time, and whether a message box's thread was taken.
+        let ended = snapshot.cutShort ?? "all read", focus = focusPath.isEmpty ? "not in the page" : "in the page"
+        log.notice("page context: \(snapshot.count) elements read in \(milliseconds, privacy: .public) ms (\(ended, privacy: .public)), focus \(focus, privacy: .public), thread \(context.thread?.count ?? 0) chars")
+        return context
     }
 
     /// The page's elements as `PageNode`s: only those inside the viewport, plus the way to the focused field.
@@ -184,7 +198,9 @@ enum PageContextReader {
         let viewport: CGRect?
         let deadline: Date
         var count = 0
-        static let limit = 6000
+        /// Why it stopped before reading every visible element: the element limit, or out of time.
+        var cutShort: String?
+        static let limit = PageContextReader.elementLimit
         static let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
                             kAXValueAttribute, "AXPlaceholderValue", "AXDOMIdentifier", "AXInvalid", "AXRequired",
                             kAXPositionAttribute, kAXSizeAttribute] as [CFString]
@@ -230,7 +246,10 @@ enum PageContextReader {
             node.label = text(2) ?? text(3)
             if ["AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton"].contains(node.role) { return node }
             for child in PageContextReader.children(element) {
-                guard count < Self.limit, Date() < deadline else { break }
+                guard count < Self.limit, Date() < deadline else {
+                    cutShort = count < Self.limit ? "out of time" : "element limit"
+                    break
+                }
                 let onFocusPath = focusPath.contains { CFEqual($0, child) }
                 // Off screen: Chrome pins those to the window's edge with a height of 1 or less.
                 if !onFocusPath, let viewport, let frame = PageContextReader.frame(child), frame.height <= 1 || !frame.intersects(viewport) {

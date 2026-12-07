@@ -67,10 +67,23 @@ public struct PageContext: Sendable, Equatable {
     /// The section under the mouse pointer, when the focus isn't in the page (the address bar).
     public var underPointer: String?
     public var selection: String?
+    /// The visible text; nil with the caret in a message box (`thread` in its place).
     public var visible: String?
+    /// With the caret in a message box: the thread it belongs to, or the box's own pane (`threadPane`), what every
+    /// command that takes the page sends in place of `visible` (`threadText`): the window in front, `@reply`, `@agent`.
+    public var thread: String?
+    /// Where the box is in `thread`'s lines: its own line, or, scrolled out of view, the empty range where it would be
+    /// (nil: at the end).
+    public var threadBox: Range<Int>?
+    /// `thread` is the box's own pane (too little before the box to be a thread: a new chat, a short mail).
+    public var threadPane: Bool
+    /// The caret is in a message box (`scope`): only its thread or pane goes, in place of the visible page, even where
+    /// it shows nothing; never the visible page or the window's text then (`FrontContextWays`).
+    public var scoped: Bool
 
     public init(url: String, title: String, field: String? = nil, surrounding: String? = nil, underPointer: String? = nil,
-                selection: String? = nil, visible: String? = nil) {
+                selection: String? = nil, visible: String? = nil, thread: String? = nil, threadBox: Range<Int>? = nil,
+                threadPane: Bool = false, scoped: Bool = false) {
         self.url = url
         self.title = title
         self.field = field
@@ -78,25 +91,43 @@ public struct PageContext: Sendable, Equatable {
         self.underPointer = underPointer
         self.selection = selection
         self.visible = visible
+        self.thread = thread
+        self.threadBox = threadBox
+        self.threadPane = threadPane
+        self.scoped = scoped
     }
 
-    public var isEmpty: Bool { field == nil && surrounding == nil && underPointer == nil && selection == nil && visible == nil }
+    public var isEmpty: Bool {
+        field == nil && surrounding == nil && underPointer == nil && selection == nil && visible == nil && thread == nil
+    }
 
-    /// The layers of `page` (its web area): the focused field and its form or section, else the section under the
-    /// pointer; `selection` as read; the text inside `viewport` (the window), nil: all of it.
+    /// The layers of `page` (its web area): the focused field and its form or section (within the message box's thread
+    /// or pane, when it has one), else the section under the pointer; `selection` as read; the text inside `viewport`
+    /// (the window), nil: all of it, or, with the caret in a message box, its thread or pane (`scope`) in its place.
     public static func make(page: PageNode, url: String, title: String, selection: String?, viewport: CGRect?) -> PageContext {
         var context = PageContext(url: url, title: title)
+        let taken = scope(in: page, viewport: viewport)
         if let path = path(to: { $0.focused && $0.isField }, in: page), let field = path.last, !field.isPassword {
             context.field = describe(field)
-            context.surrounding = section(around: path.dropLast(), field: field)
+            let ancestors = path.dropLast().dropFirst(taken?.level ?? 0)
+            context.surrounding = section(around: ancestors, field: field, way: taken.map { ArraySlice($0.way) })
         } else if let path = path(to: \.pointer, in: page) {
             context.underPointer = section(around: path[...]) ?? nilIfEmpty(render(page, limit: Limits.surrounding))
         }
         if let selection = selection?.trimmingCharacters(in: .whitespacesAndNewlines), !selection.isEmpty {
             context.selection = clip(selection, Limits.selection)
         }
-        let visible = render(page, viewport: viewport, limit: Limits.visible)
-        context.visible = visible.isEmpty ? nil : visible
+        if let taken {
+            // The box's thread or pane in place of the visible page, never with it (nothing at all where it shows nothing,
+            // never the window's text either: `scoped`).
+            context.scoped = true
+            if let thread = threadText(taken, viewport: viewport) {
+                (context.thread, context.threadBox, context.threadPane) = (thread.text, thread.box, !taken.thread)
+            }
+        } else {
+            let visible = render(page, viewport: viewport, limit: Limits.visible)
+            context.visible = visible.isEmpty ? nil : visible
+        }
         return context
     }
 
@@ -114,8 +145,8 @@ public struct PageContext: Sendable, Equatable {
     }
 
     /// The page's layers as tags, empty ones left out: its address and title, the field and its form or section (or the
-    /// section under the pointer), the selection, the visible text. `@agent` sends them (`prompt`), `@reply` too
-    /// (`Prompt.replyMessage(_:page:)`).
+    /// section under the pointer), the selection, the visible text, or, with the caret in a message box, its thread or
+    /// pane in its place: never both. `@agent` sends them (`prompt`), `@reply` too (`Prompt.replyMessage(_:page:)`).
     public func layers() -> [String] {
         // The page's own text can't open or close a tag here ("</note>" in a title): escaped as XML.
         func escaped(_ text: String) -> String {
@@ -126,8 +157,9 @@ public struct PageContext: Sendable, Equatable {
             escaped(text).replacingOccurrences(of: "\"", with: "&quot;").replacingOccurrences(of: "\n", with: " ")
         }
         var layers = ["<page url=\"\(attribute(url))\" title=\"\(attribute(title))\"/>"]
+        let page = thread.map { ("thread", $0) } ?? ("visible", visible)
         for (tag, text) in [("you_are_here", field), ("surrounding", surrounding), ("under_pointer", underPointer),
-                            ("selection", selection), ("visible", visible)] {
+                            ("selection", selection), page] {
             if let text { layers.append("<\(tag)>\n\(escaped(text))\n</\(tag)>") }
         }
         return layers
@@ -137,11 +169,14 @@ public struct PageContext: Sendable, Equatable {
 
     /// The nearest of `ancestors` (outermost first) that is a form or a section: two fields or more, or 200 characters
     /// of text. Nearest, so a lone field in a page of text gets its section, not a form far up holding the search box.
-    /// The focused `field`'s own line doesn't count toward the 200 (a long text in it isn't its section's).
-    static func section(around ancestors: ArraySlice<PageNode>, field: PageNode? = nil) -> String? {
+    /// The focused `field`'s own line doesn't count toward the 200 (a long text in it isn't its section's). With `way`
+    /// (the indices from the first of `ancestors` down to the field: they are a message box's thread or pane), the
+    /// panes beside the field's branch are left out, as from the thread.
+    static func section(around ancestors: ArraySlice<PageNode>, field: PageNode? = nil, way: ArraySlice<Int>? = nil) -> String? {
         let own = field.map { line($0, marked: true).count } ?? 0
-        for ancestor in ancestors.reversed() {
-            let text = render(ancestor, limit: Limits.surrounding)
+        for (hop, ancestor) in ancestors.enumerated().reversed() {
+            let read = reading(ancestor, viewport: nil, limit: Limits.surrounding, field: way.map { Array($0.dropFirst(hop)) })
+            let text = clip(read.lines.joined(separator: "\n"), Limits.surrounding)
             if fieldCount(ancestor) >= 2 || text.count - own >= 200 { return nilIfEmpty(text) }
         }
         return nil
@@ -188,15 +223,40 @@ public struct PageContext: Sendable, Equatable {
     /// its own (the focused field marked ★). Only what's inside `viewport` when given: an element Chrome reports with
     /// a height of 1 or less is off screen (it pins those to the window's edge).
     static func render(_ node: PageNode, viewport: CGRect? = nil, limit: Int) -> String {
-        var lines: [String] = [], current = "", lastY: CGFloat = -.infinity, total = 0
+        clip(reading(node, viewport: viewport, limit: limit).lines.joined(separator: "\n"), limit)
+    }
+
+    /// `render`'s lines, not clipped. With `field` (the indices from `node` down to the focused field: a message box's
+    /// thread or pane) the panes beside the field's branch are left out (`isPane`: a landmark pane, a table pane, a
+    /// navigation list; a landmark inside a message is the message's; of a wrapper that is a pane only by the landmarks
+    /// in it, its own heading or label stays: a dialog's title beside the dialog's sidebar), and `box` says where the
+    /// field is among the lines: its own line, or, out of view, the empty range where it would be; the list right before
+    /// the composer (`composerThread`) is no pane. With `panes` false, every landmark of `paneSubroles` and every table
+    /// off the way is left out too, wherever it is (the page's main landmark read as a thread: its own sidebars, an
+    /// inbox's table in a wrapper with its count). With `buttons` false (a message box's scope), no button's line and
+    /// nothing of a bar of controls off the way (`controlBarRoles`: a toolbar's static text, its controls).
+    static func reading(_ node: PageNode, viewport: CGRect?, limit: Int, field: [Int]? = nil,
+                        panes: Bool = true, buttons: Bool = true) -> (lines: [String], box: Range<Int>?) {
+        var lines: [String] = [], current = "", lastY: CGFloat = -.infinity, total = 0, box: Range<Int>?
         func flush() {
             let text = current.trimmingCharacters(in: .whitespaces)
             if !text.isEmpty { lines.append(text); total += text.count + 1 }
             current = ""
         }
-        func walk(_ node: PageNode) {
+        // `way`: the rest of the way to the field when `node` is on it; nil: off it. `cutting`: every landmark and table
+        // off the way left out.
+        func walk(_ node: PageNode, _ way: ArraySlice<Int>?, _ cutting: Bool) {
             guard total < limit else { return }
-            if let viewport, let frame = node.frame, frame.height <= 1 || !frame.intersects(viewport) { return }
+            // Cutting: a bar of controls is no wrapper's label either (`labelsOnly` never counts it).
+            if cutting, way == nil, paneSubroles.contains(node.subrole ?? "") || tableRoles.contains(node.role)
+                || controlBarRoles.contains(node.role) { return }
+            // A message box's scope: no button's line, nothing of a bar of controls.
+            let button = node.isControl && !node.isField && node.role != "AXCheckBox"
+            if !buttons, way == nil, button || controlBarRoles.contains(node.role) { return }
+            if let viewport, let frame = node.frame, frame.height <= 1 || !frame.intersects(viewport) {
+                if way != nil { flush(); box = lines.count..<lines.count }  // the field, out of view: where it would be
+                return
+            }
             let text = node.role == "AXStaticText" ? node.value?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
             if let frame = node.frame, node.isControl || text?.isEmpty == false, abs(frame.minY - lastY) > 4 {
                 flush()
@@ -205,6 +265,7 @@ public struct PageContext: Sendable, Equatable {
             if node.isControl {
                 flush()
                 current = line(node, marked: node.focused && node.isField)
+                if way?.isEmpty == true { box = lines.count..<lines.count + 1 }
                 flush()
                 return  // its children are its own text
             }
@@ -213,12 +274,22 @@ public struct PageContext: Sendable, Equatable {
                 return
             }
             if node.role == "AXHeading" { flush() }
-            node.children.forEach(walk)
+            let list = way.flatMap { composerThread(in: node, way: $0, viewport) }
+            for (index, child) in node.children.enumerated() {
+                let below = way.flatMap { $0.first == index ? $0.dropFirst() : nil }
+                if way != nil, below == nil, index != list, isPane(child, viewport) {  // a pane beside the branch
+                    if !paneSubroles.contains(child.subrole ?? ""), !isTable(child), !isNavigationList(child, viewport) {
+                        walk(child, nil, true)  // a wrapper of landmarks: its headings and labels
+                    }
+                    continue
+                }
+                walk(child, below, cutting)
+            }
             if node.role == "AXHeading" { flush() }
         }
-        walk(node)
+        walk(node, field.map { ArraySlice($0) }, !panes)
         flush()
-        return clip(lines.joined(separator: "\n"), limit)
+        return (lines, box)
     }
 
     /// At most `limit` characters, "…" included.

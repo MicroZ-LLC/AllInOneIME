@@ -39,9 +39,11 @@ extension Composer {
     public var tookModifierChange: Bool { optionTap.tookChange }
 
     /// A change of the modifiers may have gone untold (secure input took the keys, the field was left with the key
-    /// down): no press is remembered, so the next one starts anew.
+    /// down): no press is remembered, so the next one starts anew: the Option keys' tap, the voice key's hold and its
+    /// pair's tap (`VoiceKeys`), whose first press could otherwise be timed from long before.
     public func modifierChangesMissed() {
         optionTap = OptionTap()
+        (voiceKeys.armed, voiceKeys.pair) = (false, nil)
     }
 
     /// A key (`event`) that secure input took, never told as a key (`handleKeyDown`): no tap or hold goes on across it,
@@ -50,7 +52,8 @@ extension Composer {
     /// starts anew), and a key parked for the selection read after the "@" key is done first, as if nothing were
     /// selected.
     public func secureInputTookKey(_ event: KeyEvent) -> [Effect] {
-        (shiftPressedAt, voiceArmed) = (nil, false)
+        shiftPressedAt = nil
+        voiceKeys.keyPressed()
         optionTapEnded(by: event)
         return selectionRead(nil)
     }
@@ -99,11 +102,11 @@ extension Composer {
         return held <= Self.optionTapWindow ? max(held, 0) : nil
     }
 
-    /// Whether a tap of `key` now would type "`" (`shapeCodeTap`): the right Option (the one held to dictate,
-    /// `ModifierRoles.voiceHold`) while pinyin is typed with shape codes on (`shapeCode`; never in Zhuyin or Wubi, which
+    /// Whether a tap of `key` now would type "`" (`shapeCodeTap`): the right Option (`ModifierRoles.shapeCodeTap`)
+    /// while pinyin is typed with shape codes on (`shapeCode`; never in Zhuyin or Wubi, which
     /// have none: `PinyinScheme.isPinyin`), with another action key than `optionTap`.
     private func mayTypeShapeCode(_ key: Key) -> Bool {
-        actionKey != .optionTap && key == modifierRoles.voiceHold.key && shapeCode != nil && pinyinScheme.isPinyin
+        actionKey != .optionTap && key == modifierRoles.shapeCodeTap.key && shapeCode != nil && pinyinScheme.isPinyin
             && inputLanguage == .chinese && engineState.isComposing && voice == .off
     }
 

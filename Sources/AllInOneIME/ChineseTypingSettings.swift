@@ -2,10 +2,10 @@ import AllInOneIMECore
 import SwiftUI
 
 /// Common → Typing, while Chinese is typed: how it is typed (`TypingWay`), with Shuangpin the scheme below it
-/// (`PinyinScheme.shuangpin`), the characters, and for pinyin the shape codes (`ShapeCode`; not with Zhuyin or Wubi), as
-/// Settings' document has them (one `pinyinScheme` there, both rows here). The Shuangpin scheme and the shape codes have
-/// no row of the search's own: the search finds them by Chinese typing's (`SettingsSpot.pinyinScheme`), the first row,
-/// shown whatever is typed (a scheme's name lands there even while the scheme's row is hidden).
+/// (`PinyinScheme.shuangpin`), the characters, and for pinyin the shape codes (`ShapeCode`; not with Zhuyin, Wubi or
+/// Quick), as Settings' document has them (one `pinyinScheme` there, both rows here). The Shuangpin scheme and the shape
+/// codes have no row of the search's own: the search finds them by Chinese typing's (`SettingsSpot.pinyinScheme`), the
+/// first row, shown whatever is typed (a scheme's name lands there even while the scheme's row is hidden).
 struct ChineseTypingRows: View {
     @ObservedObject var model: SettingsModel
 
@@ -16,7 +16,7 @@ struct ChineseTypingRows: View {
         if model.config.typedPinyin.isPinyin { shapeCodeRow }
     }
 
-    /// Common → how Chinese is typed: full pinyin, Shuangpin, Zhuyin or Wubi (`TypingWay`).
+    /// Common → how Chinese is typed: full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick (`TypingWay`).
     private var typingWayRow: some View {
         Picker(selection: Binding(get: { TypingWay(model.config.typedPinyin) }, set: { model.setTypingWay($0) })) {
             ForEach(TypingWay.allCases, id: \.self) { way in
@@ -41,7 +41,7 @@ struct ChineseTypingRows: View {
         .pickerStyle(.menu)
     }
 
-    /// Common → the shape codes after "`" (`ShapeCode`): Off, or one of the tables the app carries.
+    /// Common → the shape codes after "`" (`ShapeCode`): Off, or one of the tables (the app's; Cangjie's the Chinese pack's).
     private var shapeCodeRow: some View {
         Picker(selection: Binding(get: { model.config.typedShapeCode }, set: { model.setShapeCode($0) })) {
             Text(UIText.shapeCodeOff).tag(ShapeCode?.none)

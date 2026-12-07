@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// "@" typed right after a word is text (an email address, `ssh user@host`), in every app, terminals too; elsewhere it opens
-/// the command list, and a key that leaves the list leaves the "@…" as typed, also in a terminal, which doesn't act on a
-/// key after text inserted during it (`Composer.appTakesKeysAfterInsert`).
+/// "@" opens the command list only at the start (owner, 2026-12-03): anywhere else, right after a word (an email address,
+/// `ssh user@host`), a space or Chinese, it is text, in every app, terminals too; a key that leaves the list leaves the
+/// "@…" as typed, also in a terminal, which doesn't act on a key after text inserted during it
+/// (`Composer.appTakesKeysAfterInsert`).
 struct AtSignTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
@@ -30,7 +31,8 @@ struct AtSignTests {
     }
 
     /// A text field typed into as the input controller does: what the composer inserts and the keys it lets through
-    /// reach it, what is inserted after a key too, and `LastTyped` keeps the last character typed for the next "@".
+    /// reach it, what is inserted after a key too, and `LastTyped` keeps the last character typed or put in for the next
+    /// "@", as the session does where the field tells nothing (`InputSession.characterBeforeTrigger`).
     final class Field {
         let composer: Composer
         var text = ""
@@ -38,7 +40,7 @@ struct AtSignTests {
 
         init(_ composer: Composer) {
             self.composer = composer
-            composer.characterBeforeCaret = { [unowned self] in self.typed.character }
+            composer.characterBeforeCaret = { [unowned self] in self.typed.character ?? self.typed.insertedCharacter }
         }
 
         @discardableResult
@@ -80,12 +82,22 @@ struct AtSignTests {
         }
     }
 
-    @Test func elsewhereAnAtOpensTheList() {
+    @Test func atTheStartAnAtOpensTheList() {
         for english in [true, false] {
-            for before: Character? in [nil, " ", "\n", "好", "(", ":", "，"] {
+            for before: Character? in [nil, "\n"] {
                 let (c, _) = composer(english: english, before: before)
                 let r = c.handleKeyDown(at)
                 #expect(r.handled && c.draft == "@" && !c.paletteMatches.isEmpty, "\(before.map(String.init) ?? "nothing")@")
+            }
+        }
+    }
+
+    @Test func elsewhereAnAtIsText() {
+        for english in [true, false] {
+            for before: Character in [" ", "好", "(", ":", "，"] {
+                let (c, _) = composer(english: english, before: before)
+                let r = c.handleKeyDown(at)
+                #expect(r == .passThrough && c.draft.isEmpty && !c.isComposing, "\(before)@")
             }
         }
     }
@@ -97,18 +109,18 @@ struct AtSignTests {
             field.type(text)
             #expect(field.text == text && !field.composer.isComposing && field.composer.markedText.isEmpty)
         }
-        // After a space the list opens, as before.
+        // After a space too (only the start opens the list).
         let field = Field(composer(terminal: true).0)
         field.type("echo @")
-        #expect(field.text == "echo " && field.composer.draft == "@" && !field.composer.paletteMatches.isEmpty)
-        // So does "@" right after text the input method inserted (a result, a command as typed with ⇧⏎): no word typed.
+        #expect(field.text == "echo @" && field.composer.draft.isEmpty)
+        // And right after text the input method inserted (a result, a command as typed with ⇧⏎); the start: the list.
         let after = Field(composer().0)
         after.type("@im")
         after.press(tab)
         after.type("hi")
         after.press(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift))
         after.type("@")
-        #expect(after.text == "@improve hi" && after.composer.draft == "@")
+        #expect(after.text == "@improve hi@" && after.composer.draft.isEmpty)
     }
 
     @Test func onlyWhatIsTypedCounts() {

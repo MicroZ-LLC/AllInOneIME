@@ -160,6 +160,11 @@ struct DoctorAcceptanceTests {
         #expect(ax.count == 1 && ax[0].fix == .openPrivacy(.accessibility))
         facts = Doc.healthy
         facts.microphone = .denied
+        // D1 (the owner, 2026-12-01): voice input is off until the user turns it on, so the facts turn it on for the
+        // microphone to be used.
+        var voice = facts.config!
+        voice.voiceInput = true
+        facts.config = voice
         #expect(Doc.findings(facts, .permissions).contains { $0.status == .problem && $0.fix == .openPrivacy(.microphone) })
         var noVoice = facts.config!
         noVoice.voiceInput = false

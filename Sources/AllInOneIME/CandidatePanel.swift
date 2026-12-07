@@ -136,6 +136,7 @@ final class CandidatePanel: NSPanel {
         // Up already: no narrower than it shows (`CandidateView.minimumWidth`); coming up, as wide as its rows need.
         view.minimumWidth = appearing ? 0 : frame.width
         view.model = model
+        view.voiceBarsShown(true)
         let (nextFrame, side) = placement(at: anchor)
         // The pinyin candidates' line on the side nearest the caret, laid out for that side before anything is drawn: the
         // rows are never seen where the other side would have them.
@@ -208,12 +209,6 @@ final class CandidatePanel: NSPanel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
-    /// Our other windows on screen where the panel is: none while it shows rows (spec 0: one thing at the caret at a
-    /// time; a notice is the panel's own, on its footer then), which the self-test checks.
-    var overlapping: [NSWindow] {
-        NSApp.windows.filter { $0 !== self && $0.isVisible && $0.frame.intersects(frame) }
-    }
-
     /// Whether `show(model, anchor:)` would change nothing: up already, with this model, where `anchor` puts it.
     func shows(_ model: PanelModel, anchor: NSRect) -> Bool {
         guard isShowing, view.model == model else { return false }
@@ -226,6 +221,7 @@ final class CandidatePanel: NSPanel {
         placed = nil
         view.minimumWidth = 0
         view.panelHidden()
+        view.voiceBarsShown(false)  // still at once
         contentView?.layer?.removeAnimation(forKey: "appear")
         // No stale candidates or invisible hit target. Reuse the ordered window during a burst of typing:
         // ordering it out on every commit can stall the IME on a WindowServer fence in the client app.
@@ -826,11 +822,6 @@ final class CandidateView: NSView {
     static let itemIconsLoaded = Notification.Name("AllInOneIMEItemIconsLoaded")
     private var itemIconsLoaded: NSObjectProtocol?
 
-    /// The icons of `paths` came in for rows drawn with the symbol: every panel showing one draws it again.
-    static func itemIconsCameIn(_ paths: Set<String>) {
-        NotificationCenter.default.post(name: itemIconsLoaded, object: nil, userInfo: ["paths": paths])
-    }
-
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         relayout()
@@ -1006,7 +997,7 @@ final class CandidateView: NSView {
         }
         fitRows(height: ceil(y + p), rowsTop: rowsTop, rowsBottom: rowsBottom, width: width)
         contentSize = NSSize(width: ceil(width), height: min(ceil(y + p), ceil(y + p) - overflow))
-        updateShimmer()
+        updateMotion()
         needsDisplay = true
         // Other rows under a pointer that stayed put: the one there now (the pointer asked once, for both).
         let location = window.flatMap { $0.isVisible ? convert($0.mouseLocationOutsideOfEventStream, from: nil) : nil }
@@ -1249,9 +1240,7 @@ final class CandidateView: NSView {
                 NSAttributedString(string: chip.target, attributes: attributes))
     }
 
-    private func inputString() -> NSAttributedString? {
-        model.inputLine.map { NSAttributedString(string: $0, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.labelColor]) }
-    }
+    private func inputString() -> NSAttributedString? { model.inputLine.map(Self.inputLine) }
 
     /// The title of where a conversation can go on, as small as the header's lines.
     private func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
@@ -1264,30 +1253,7 @@ final class CandidateView: NSView {
         }
     }
 
-    private func statusString() -> NSAttributedString? {
-        switch model.status {
-        case .none:
-            return nil
-        case let .loading(text):
-            // Rows held for what is coming say it already (and the footer who writes them).
-            guard model.pending == 0 || model.transcript else { return nil }
-            return NSAttributedString(string: text, attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.secondaryLabelColor,
-            ])
-        case let .hint(text):
-            return NSAttributedString(string: text, attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.labelColor,
-            ])
-        case .list:
-            return NSAttributedString(string: model.statusText ?? "", attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.labelColor,
-            ])
-        case let .error(message):
-            return NSAttributedString(string: "⚠︎ \(message)", attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.systemRed,
-            ])
-        }
-    }
+    // The status line as drawn (`statusString`): CommandIcons.swift, with voice input's mark.
 
     /// The footer as drawn (`PanelModel.footerHints`): a note, a few keys on keycaps with their words, the detail on the
     /// right; or, when it names no key, its words as they are. Read from the model as it is laid out.
@@ -1660,34 +1626,6 @@ final class CandidateView: NSView {
                    respectFlipped: true, hints: nil)
     }
 
-    private struct SymbolKey: Hashable {
-        var name: String
-        var pointSize: CGFloat
-        var color: NSColor
-        var dark: Bool
-        var inked: Bool
-    }
-    private static var symbols: [SymbolKey: NSImage] = [:]
-
-    /// An SF Symbol in `color` (`inked`: a little darker on light, lighter on dark, as on an icon's tinted square), made
-    /// once for each appearance: drawn with each key, it isn't looked up and colored again. Nil: no such symbol.
-    private static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, inked: Bool = false) -> NSImage? {
-        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, inked: inked)
-        if let image = symbols[key] { return image }
-        var ink = color
-        if inked, let rgb = color.usingColorSpace(.sRGB) {
-            ink = (dark ? rgb.blended(withFraction: 0.15, of: .white) : rgb.blended(withFraction: 0.22, of: .black)) ?? rgb
-        }
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [ink]))
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
-            return nil
-        }
-        if symbols.count > 200 { symbols.removeAll(keepingCapacity: true) }
-        symbols[key] = image
-        return image
-    }
-
     // MARK: - Motion
 
     /// Whether motion is off (Accessibility → Display → Reduce motion).
@@ -1732,6 +1670,12 @@ final class CandidateView: NSView {
         self.sliding = nil
         link.invalidate()
         slideLink = nil
+    }
+
+    /// What moves on the panel, where the layout put it: the light over rows on their way, voice input's bars.
+    private func updateMotion() {
+        updateShimmer()
+        placeVoiceBars(status: statusFrame)
     }
 
     /// The light passing over the bars of rows on their way: on while there are some, the panel on screen, and motion on.
@@ -1821,7 +1765,8 @@ final class CandidateView: NSView {
     override func mouseExited(with event: NSEvent) { (hovered, hoveredChip, hoveredHandoff) = (nil, nil, nil) }
 
     /// A click picks the row as its digit would (`Composer.choose`), a part of the chip, or where a conversation goes on as
-    /// its ⌥digit would (`pointer`); the text field keeps the focus, the panel being non-activating and never key.
+    /// its ⌥digit would, or places the caret where the line of input was clicked (`pointer`); the text field keeps the
+    /// focus, the panel being non-activating and never key, and the app never gets the click.
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         if let part = chipPart(at: point) {
@@ -1831,6 +1776,9 @@ final class CandidateView: NSView {
         } else if let index = row(at: point, clicked: true) {
             // A Control-click is a right-click.
             if event.modifierFlags.contains(.control) { pointer.rightClicked(index) } else { pointer.clicked(index) }
+        } else if let input = model.input, let frame = inputFrame, abs(point.y - frame.midY) <= frame.height / 2 + Metrics.rowInsetY {
+            // The line of input (its band, the room above and below it too): the boundary nearest the click, as drawn.
+            pointer.caretClicked(Self.boundary(in: input, at: NSPoint(x: point.x - frame.minX, y: point.y - frame.minY)))
         }
     }
 
@@ -1844,6 +1792,16 @@ final class CandidateView: NSView {
 extension CandidateView {
     /// The panel hid: what it showed isn't said any more.
     func panelHidden() { accessibility.cancel() }
+
+    /// The line of input as drawn (`inputString`) and measured for a click on it (`mouseDown`): its caret ("▏") in the
+    /// accent color, as the Mac draws a text's insertion point, light or dark, and as narrow as its stroke, 3 points with a
+    /// little room after it (the glyph's box is a block's: the letters after a caret inside the pinyin would stand apart).
+    static func inputLine(_ text: String) -> NSAttributedString {
+        let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.labelColor])
+        let caret = (text as NSString).range(of: "▏")
+        if caret.location != NSNotFound { line.addAttributes([.foregroundColor: NSColor.controlAccentColor, .kern: 3 - width("▏", Fonts.candidate)], range: caret) }
+        return line
+    }
 
     // A list for VoiceOver, a child for each row it shows (those scrolled out of view aside), its status and its footer.
     override func isAccessibilityElement() -> Bool { true }

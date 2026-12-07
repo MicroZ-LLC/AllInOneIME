@@ -23,7 +23,7 @@ public final class LearnedStore: @unchecked Sendable {
     public let autocomplete: AutocompleteStore
     public let temperature: TemperatureSupport
 
-    private let contents: Locked<Contents>
+    let contents: Locked<Contents>
     private let learns = Locked(initialState: true)
     /// What was changed waits to be written (`keepSoon`).
     private let writeWaiting = Locked(initialState: false)
@@ -222,7 +222,8 @@ public final class LearnedStore: @unchecked Sendable {
         keepSoon()
     }
 
-    /// Forget All: every item, and every streak (autocomplete's learning in every app too).
+    /// Forget All: every item, and every streak (autocomplete's learning in every app too), and the languages
+    /// conversations were typed in (`conversationLanguage`), which have no row of their own.
     public func forgetAll() {
         contents.withLock { $0 = Contents() }
         autocomplete.learn { $0.restart() }
@@ -240,7 +241,7 @@ public final class LearnedStore: @unchecked Sendable {
     }
 
     /// What was changed, written `writes`' next turn: one write for all that changes meanwhile.
-    private func keepSoon() {
+    func keepSoon() {
         guard file != nil else { return }
         let first = writeWaiting.withLock { waiting -> Bool in
             defer { waiting = true }
@@ -284,11 +285,13 @@ public final class LearnedStore: @unchecked Sendable {
         var typosOff: [String: TyposOff] = [:]
         var picks: [SuggestionPick] = []
         var selectionOff: [String: SelectionOff] = [:]
+        /// The language each conversation was last typed in, by its key (`AutoLanguage.conversationKey`: a hash).
+        var conversations: [String: ConversationLanguage] = [:]
 
         init() {}
 
         private enum CodingKeys: String, CodingKey {
-            case startingInputs, streaks, typosOff, picks, selectionOff
+            case startingInputs, streaks, typosOff, picks, selectionOff, conversations
         }
 
         /// Each part on its own, each entry on its own: one this version can't read (an input it doesn't know) is left
@@ -303,6 +306,7 @@ public final class LearnedStore: @unchecked Sendable {
             streaks = entries(.streaks)
             typosOff = entries(.typosOff)
             selectionOff = entries(.selectionOff)
+            conversations = entries(.conversations)
             picks = ((try? c.decodeIfPresent([Lenient<SuggestionPick>].self, forKey: .picks)).flatMap { $0 } ?? []).compactMap(\.value)
         }
     }

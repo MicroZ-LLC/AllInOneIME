@@ -13,7 +13,8 @@ import Foundation
 ///   - the pastes from clipboard history;
 ///   - how many characters the user typed through the input method (`recordTypedCharacters`): one number a day.
 /// Never what was typed, a command's text, what was pasted, or a time finer than the day. The last `weeksKept` calendar
-/// weeks (Monday to Sunday, in the calendar's time zone) are kept; older days are dropped as new ones are counted. The
+/// weeks (from the calendar's first weekday, in its time zone) are kept; older days are dropped as new ones are counted.
+/// The days are kept as days ("2026-11-29"), whatever the week's first day: how a week is cut never changes them. The
 /// shell keeps it in a file of its own on the device (`serializedData`, `restore`), never synced or sent; a record
 /// takes a lock and tells `changed`, nothing more, so no key waits for a file.
 public final class WeekStats: @unchecked Sendable {
@@ -42,11 +43,13 @@ public final class WeekStats: @unchecked Sendable {
     /// The calendar weeks kept, this one included.
     public static let weeksKept = 8
 
-    /// Monday to Sunday in the user's time zone, as it is when asked (a trip changes the days that follow).
+    /// The system's week (its first weekday: Sunday, Monday or Saturday, as the device is set; the same week as the
+    /// system's calendar shows) in the user's time zone, as it is when asked (a trip changes the days that follow).
+    /// Gregorian whatever the system's calendar: the days are kept by their Gregorian dates.
     public static func defaultCalendar() -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
-        calendar.firstWeekday = 2
+        calendar.firstWeekday = Calendar.current.firstWeekday
         return calendar
     }
 
@@ -55,13 +58,12 @@ public final class WeekStats: @unchecked Sendable {
     private let state: Locked<State>
     private let listener = Locked<Listener?>(initialState: nil)
 
-    /// `now` and `calendar` say which day it is (a test's, the system's by default); `salt` is what the bundle ids are
-    /// hashed with (nil: a random one), which the shell keeps apart from the counts.
+    /// `now` and `calendar` say which day it is and where a week starts (its `firstWeekday`; a test's, the system's by
+    /// default); `salt` is what the bundle ids are hashed with (nil: a random one), which the shell keeps apart from the
+    /// counts.
     public init(now: @escaping () -> Date = { Platform.current.clock.now }, calendar: Calendar = WeekStats.defaultCalendar(),
                 salt: Data? = nil) {
         self.now = now
-        var calendar = calendar
-        calendar.firstWeekday = 2
         self.calendar = calendar
         state = Locked(initialState: State(salt: salt ?? Self.randomSalt()))
     }
@@ -293,18 +295,18 @@ public final class WeekStats: @unchecked Sendable {
 
     // MARK: - A week
 
-    /// The week `week` as the page shows it: its days Monday to Sunday, what ran, where from, the apps, the pastes, and
-    /// how it compares with the week before (this week: so far, against the same days of last week).
+    /// The week `week` as the page shows it: its days from the calendar's first weekday on, what ran, where from, the apps,
+    /// the pastes, and how it compares with the week before (this week: so far, against the same days of last week).
     public func snapshot(for week: Week) -> Snapshot {
         let today = day(of: now())
         let kept = state.withLock { state -> Record in
             prune(&state.record, today: today)
             return state.record
         }
-        let thisMonday = monday(of: today.date)
-        let monday = week == .current ? thisMonday : add(days: -7, to: thisMonday)
-        let before = add(days: -7, to: monday)
-        let dates = (0..<7).map { add(days: $0, to: monday) }
+        let thisWeek = start(of: today.date)
+        let first = week == .current ? thisWeek : add(days: -7, to: thisWeek)
+        let before = add(days: -7, to: first)
+        let dates = (0..<7).map { add(days: $0, to: first) }
         let todayIndex = week == .current ? dates.firstIndex { calendar.isDate($0, inSameDayAs: today.date) } : nil
         let days = dates.map { kept.days[Self.key($0, calendar: calendar)] ?? Day() }
 
@@ -347,7 +349,7 @@ public final class WeekStats: @unchecked Sendable {
         }
         let comparison = earlier > 0 ? Snapshot.Comparison(count: counted, lastWeekCount: earlier) : nil
 
-        let first = kept.since.flatMap { Self.date($0, calendar: calendar) }
+        let since = kept.since.flatMap { Self.date($0, calendar: calendar) }
         return Snapshot(
             week: week,
             days: zip(dates, days).enumerated().map { index, pair in
@@ -356,8 +358,8 @@ public final class WeekStats: @unchecked Sendable {
             },
             commandCount: sources.total, aiCommandCount: ai, sourceCounts: sources, distinctAppCount: apps.count,
             topCommands: top, otherCommands: Snapshot.OtherCommands(count: rest.count, total: rest.reduce(0, +)),
-            comparison: comparison, firstRecordedDay: first, clipboardPasteCount: pastes, charactersTyped: characters,
-            isFirstWeek: first.map { $0 >= monday } ?? true, calendar: calendar)
+            comparison: comparison, firstRecordedDay: since, clipboardPasteCount: pastes, charactersTyped: characters,
+            isFirstWeek: since.map { $0 >= first } ?? true, calendar: calendar)
     }
 
     // MARK: - Days
@@ -372,9 +374,10 @@ public final class WeekStats: @unchecked Sendable {
         return Today(date: start, key: Self.key(start, calendar: calendar))
     }
 
-    private func monday(of date: Date) -> Date {
+    /// The first day of `date`'s week: the latest day on or before it that is the calendar's first weekday.
+    private func start(of date: Date) -> Date {
         let weekday = calendar.component(.weekday, from: date)  // 1 Sunday … 7 Saturday
-        return add(days: -((weekday + 5) % 7), to: date)
+        return add(days: -((weekday - calendar.firstWeekday + 7) % 7), to: date)
     }
 
     /// `days` days after the start of `date`'s day, at the start of that day (a day of 23 or 25 hours is still one day).
@@ -397,7 +400,7 @@ public final class WeekStats: @unchecked Sendable {
     }
 
     private func prune(_ record: inout Record, today: Today) {
-        let first = Self.key(add(days: -7 * (Self.weeksKept - 1), to: monday(of: today.date)), calendar: calendar)
+        let first = Self.key(add(days: -7 * (Self.weeksKept - 1), to: start(of: today.date)), calendar: calendar)
         // The keys sort as their days do.
         if record.days.keys.contains(where: { $0 < first }) { record.days = record.days.filter { $0.key >= first } }
         // Nor the first day counted once it's older than they are: counting started before all the days kept (no week
@@ -610,7 +613,7 @@ extension WeekStats {
         }
 
         public var week: Week
-        /// Monday to Sunday.
+        /// The week's seven days, from the calendar's first weekday on.
         public var days: [Day]
         public var commandCount: Int
         /// Of them, those that sent a request to an AI provider.

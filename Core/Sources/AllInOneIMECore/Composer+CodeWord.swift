@@ -63,12 +63,12 @@ extension Composer {
     }
 
     /// The word held goes in as typed, then `event` acts as it would have with nothing held, as a key that leaves one @'s
-    /// list does (`commitPalette`). The command trigger right after the word is text, as after a word typed
-    /// straight in ("user@host": `continuesWord`).
+    /// list does (`commitPalette`). The command trigger right after the word is text, as anywhere but at the start
+    /// ("user@host": `opensList(after:)`).
     private func endCodeWord(then event: KeyEvent) -> Response {
         let word = draft
         let typed = endCodeWord()
-        if event.printableText == commandTrigger, let last = word.last, Self.continuesWord(last) {
+        if event.printableText == commandTrigger, !Self.opensList(after: word.last) {
             return Response(effects: typed, handled: false)
         }
         let next = handleOtherKeyDown(event)

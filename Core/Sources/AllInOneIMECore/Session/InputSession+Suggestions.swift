@@ -736,25 +736,6 @@ extension InputSession {
 
     // MARK: - Putting a row in
 
-    /// Whether a row may take the token's place here (0.6.7.1 §1): the field reported where its selection is with the last
-    /// key, and it isn't a terminal's (one never tells where its text is).
-    var suggestionsReplace: Bool { suggesting.ranges && !terminal }
-
-    /// Where the token is in the field (UTF-16), by the selection it reported with the last key, before the key had it:
-    /// Tab's, Return's (the token as it is: its characters right before the caret, up to the selection's end), or for a
-    /// click, the key before's, where the token started then (`SuggestionsField.tokenStart`). A word Code holds as marked
-    /// text is among them, as the field counts it (its caret at the end of it). Nil: it reports none, where the token is
-    /// isn't known (a key put in more than the token gained), or Tab's or Return's selection isn't right after where the
-    /// token started by the keys before (the caret moved by something the input method doesn't see).
-    func suggestionsTokenRange() -> Range<Int>? {
-        guard suggestionsReplace, let selected = suggesting.selected else { return nil }
-        let length = suggesting.token.utf16.count
-        guard suggesting.token == suggesting.selectedToken else { return suggesting.tokenStart.map { $0..<($0 + length) } }
-        let start = selected.lowerBound - length
-        guard start >= 0, suggesting.tokenStart.map({ $0 == start }) ?? true else { return nil }
-        return start..<selected.upperBound
-    }
-
     /// `row` put in: what wasn't typed of it (spec 1.4), with Code's word held in place of the marked text (decision 33);
     /// where the field reports ranges, a snippet's first tab stop without its text and the caret there (or at its `$0`),
     /// else every stop's text and the caret at the end; picked before, it comes first next time. The token ends with it.
@@ -790,14 +771,16 @@ extension InputSession {
             perform(composer.endCodeWord(inserting: text))
         } else if !rest.isEmpty {
             emit(.commit(intoField(rest)))
-            lastTyped.forget()
+            lastTyped.forget(after: intoField(rest), at: ProcessInfo.processInfo.systemUptime)  // its last character the field's
             followEnglishInserted(rest)
         }
         if row.caretBack > 0, suggesting.ranges, !rest.isEmpty {
+            // Back into what went in: nothing of the field's last character is known.
             emit(.moveCaret(back: min(row.caretBack, rest.utf16.count), after: text))
+            lastTyped.forget()
         }
         if let pick = row.pick { services.suggestions.recordPick(pick) }
-        log.notice("suggestions: a row put in (\(rest.count) characters)")
+        log.notice(text.isEmpty ? "suggestions: a row put nothing in: \(suggestionsNothingPutIn(row))" : "suggestions: a row put in (\(rest.count) characters)")
         suggesting.showedRows = true
         suggestionsBoundary()
         suggestionsUpdate()

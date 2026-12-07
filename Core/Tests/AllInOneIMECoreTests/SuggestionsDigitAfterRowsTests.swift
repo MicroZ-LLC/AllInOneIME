@@ -111,3 +111,31 @@ extension SuggestionsDigitAfterRowsTests {
         }
     }
 }
+
+extension SuggestionsDigitAfterRowsTests {
+    /// The owner's "CR-" (2026-12-02, Slack): rows showing, the next key comes at the key tap first (`KeyFeed.atTap`), is
+    /// left to the app, which types it and hands it over again as an event of its own (other flags bits, its own time).
+    /// The session has it once: "#17", its token too, #17's row shows and Tab puts it in, not a token "#177" the field
+    /// doesn't hold. In English and in Code, in Notes and in Chrome.
+    @Test(arguments: [false, true].flatMap { code in ["com.apple.Notes", SuggestionsApps.chrome].map { (code, $0) } })
+    func aKeyAtTheTapHandedOverAgainIsTypedOnce(_ code: Bool, _ app: String) async throws {
+        try await inEnglish {
+            let world = SuggestionsWorld()
+            try world.github(items: Self.list(with17: true))
+            world.runtime.query("1", items: [SuggestionsItems.issue(1, "Issue 1")])
+            world.runtime.query("17", items: [SuggestionsItems.issue(17, "Issue 17")])
+            world.addCode("python", packs: [try SuggestionsCodingPacksTests.shipped("python")])
+            let field = code ? world.codeField(app: app) : world.field(app: app)
+            field.host.readsWhatIsWanted = true
+            let keys = KeyFeed(field)
+            let label = "\(code ? "Code" : "English") in \(app)"
+            keys.type("#1")
+            #expect(field.settle { field.issuesShown.count == 5 && field.issuesShown.allSatisfy { $0.hasPrefix("#1") } },
+                    "\(label): \(field.issuesShown)")
+            #expect(keys.atTap(SuggestionKeys.key("7")) == false, "\(label): the tap's answer, the app's")
+            #expect(field.document == "#17" && keys.reached == 3, "\(label): \(field.document.debugDescription), \(keys.reached) keys")
+            #expect(field.settle { field.issuesShown == ["#17"] }, "\(label): \(field.issuesShown), queries \(world.runtime.queries)")
+            #expect(!world.runtime.queries.contains("177"), "\(label): queries \(world.runtime.queries)")
+        }
+    }
+}

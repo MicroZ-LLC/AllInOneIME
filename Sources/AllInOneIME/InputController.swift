@@ -543,9 +543,6 @@ final class AllInOneIMEInputController: IMKInputController {
 
     // MARK: - Keys
 
-    /// The key downs answered lately, whatever the text field (a copy may reach another one).
-    @MainActor private static var keyEchoes = KeyEchoes()
-
     @MainActor
     func handleKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
         // A V posted here (a paste into a terminal, a kept image's paste key, ⌃V again), handed over by the app: the app's.
@@ -554,20 +551,9 @@ final class AllInOneIMEInputController: IMKInputController {
         if !atTap, !KeyGuard.shared.isAttached(self) { attachKeyGuard() }
         commitRow()  // a row the key before put in, if this key came first
         // The same key down handed over a second time (the owner's "#17" had the session's token one "1" longer than
-        // the field): answered as the first was, before anything sees it (the session, typing out, Translate as You
-        // Type's long press).
-        let key = MacKeyEvents.echoKey(event)
-        let now = ProcessInfo.processInfo.systemUptime
-        if let handled = Self.keyEchoes.copy(of: key, now: now) {
-            // `log stream --level debug --predicate 'subsystem == "com.allinoneime.inputmethod.AllInOneIME" AND eventMessage
-            // BEGINSWITH "a keyDown came twice"'`: how long after the event's time the copy came, never the key.
-            let late = (now - event.timestamp) * 1000
-            log.debug("a keyDown came twice; the copy was dropped (\(late, format: .fixed(precision: 1), privacy: .public) ms after its time)")
-            return handled
-        }
-        let handled = handleNewKeyDown(event, client: client)
-        Self.keyEchoes.answered(key, now: now, handled: handled)
-        return handled
+        // the field), or the key tap's key back from the app (the owner's "CR-" counted "CR--"): answered as the first
+        // was, before anything sees it (the session, typing out, Translate as You Type's long press).
+        return answeredOnce(event) { handleNewKeyDown(event, client: client) }
     }
 
     /// A key down at the key tap (`KeyGuard`), before any app has it: nil when it's no key for us there (the app hands it
@@ -685,8 +671,6 @@ final class AllInOneIMEInputController: IMKInputController {
         TISCopyCurrentASCIICapableKeyboardLayoutInputSource().flatMap { KeyboardLayout(source: $0.takeRetainedValue())?.id }
     }
 
-    static func modifiers(_ flags: NSEvent.ModifierFlags) -> KeyModifiers { MacKeyEvents.modifiers(flags) }
-
     /// Device-dependent bits of NSEvent.modifierFlags (`MacKeyEvents`).
     static let leftOptionBit = MacKeyEvents.leftOptionBit, rightOptionBit = MacKeyEvents.rightOptionBit
 
@@ -798,10 +782,10 @@ final class AllInOneIMEInputController: IMKInputController {
                 applyKeyboardLayout(client: target)
                 // The menu bar icon shows Code's mark while the field being typed in is in Code.
                 if Self.activeController === self { MenuBarIcon.shared.setCode(composer.coding ? composer.messages.codeMode : nil) }
-            case let .readField(id, focus):
-                readFieldAfterPause(id: id, in: target, focus: focus)
+            case let .readField(id, focus): readFieldAfterPause(id: id, in: target, focus: focus)
             case let .readPasswordField(focus):
                 readPasswordField(focus: focus, in: target)
+            case let .readConversation(focus, parts): readConversation(focus: focus, parts: parts, in: target)
             case let .readSelection(id):
                 readSelectionAfterKey(id: id, in: target)
             case let .ghost(text):
@@ -962,7 +946,8 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     private func startVoice(id: Int, language: Language) {
-        // Voice input is off for now (`Features.voiceInput`): the session never asks, and the microphone stays untouched.
+        // With voice input switched off in the build (`Features.voiceInput`) the session never asks: the microphone stays
+        // untouched.
         guard Features.voiceInput, #available(macOS 26.0, *), VoiceInput.isSupported else {
             received(.voice(.failed(UIText.describe(VoiceError.unsupportedSystem), id: id)))
             return
@@ -977,8 +962,8 @@ final class AllInOneIMEInputController: IMKInputController {
             case .granted:
                 break
             case .notDetermined:
-                received(.voice(.failed(tr("请在弹窗里允许使用麦克风，然后再按住右 ⌥ 说话",
-                                           "Allow the microphone in the dialog, then hold right ⌥ again"), id: id)))
+                received(.voice(.failed(tr("请在弹窗里允许使用麦克风，然后再按住 fn 说话",
+                                           "Allow the microphone in the dialog, then hold fn again"), id: id)))
                 Task { _ = await VoiceInput.requestMicrophoneAccess() }
                 return
             case .denied:
@@ -1053,7 +1038,7 @@ final class AllInOneIMEInputController: IMKInputController {
                                     id: id)))
             VoiceInput.startDownload(missing) { [weak self] error in
                 self?.showNotice(error.map { tr("语音模型下载失败：", "Speech model download failed: ") + UIText.describe($0) }
-                                 ?? tr("\(name)语音模型已就绪：按住右 ⌥ 说话", "\(name) speech model ready: hold right ⌥ to talk"),
+                                 ?? tr("\(name)语音模型已就绪：按住 fn 说话", "\(name) speech model ready: hold fn to talk"),
                                  client: nil)
             }
         case let .failure(error):

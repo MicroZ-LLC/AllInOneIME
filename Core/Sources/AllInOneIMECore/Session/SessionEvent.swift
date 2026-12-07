@@ -36,6 +36,10 @@ public enum SessionEvent: Sendable {
     /// One of where a conversation can go on (`PanelModel.handoff`) clicked, by its place (one-based): it goes on there as
     /// its ⌥digit does (`Composer.handOff(digit:)`).
     case handoff(Int)
+    /// The panel's line of input clicked, at the boundary between its text's characters nearest the click (an index into
+    /// `PanelModel.Input.text`, 0 … its count): the caret in the pinyin goes to the letter boundary nearest it
+    /// (`Composer.placeCaret(atIndex:)`). Nothing where the line has no caret to place.
+    case placeCaret(Int)
     /// The clipboard as `SessionOutput.readClipboard` asked for it, for the draft's request `id` (below 0: clipboard
     /// history's, whose image row needs only that there is one).
     case clipboard(ClipboardContent, id: Int)
@@ -53,6 +57,10 @@ public enum SessionEvent: Sendable {
     /// focused, no answer in time, the focused element not the app's being typed in), unknown, never none. One for a
     /// field that has lost the focus since is dropped.
     case passwordField(Bool?, focus: Int)
+    /// What the shell read of the conversation the field is in, as `SessionOutput.readConversation` asked for it, for the
+    /// focus it was asked in (`focus`): the field's language may be chosen from it (`AutoLanguage`). One for a field that
+    /// has lost the focus since is dropped.
+    case conversation(ConversationRead, focus: Int)
     /// The selection read after the "@" key (`SessionOutput.readSelection`, its `id`); nil: none, or the read gave up. A key
     /// parked for it is done then (`Composer.parkedForSelection`). One the draft no longer waits for (the field lost the
     /// focus, the draft ended, a key settled it as none) is dropped.
@@ -147,6 +155,12 @@ public enum SessionOutput: Equatable, Sendable {
     /// field, never while secure input is on. A shell that can't tell answers nil. A shell must answer: until it
     /// does, no command reads the field (its selection, the text around the caret: `InputSession.fieldMayNotBeRead`).
     case readPasswordField(focus: Int)
+    /// Read `parts` of the conversation the field that has the focus is in (`ConversationRead`: its window's title, the
+    /// text before the caret, its last messages), off the session's thread and within a moment (the Mac: Accessibility,
+    /// never asked for from here), never during secure input or of a password field, and hand it back as
+    /// `SessionEvent.conversation` with `focus`. A shell that can't read a part leaves it nil; one that can't read any
+    /// may answer nothing.
+    case readConversation(focus: Int, parts: ConversationRead.Parts)
     /// Read the selection off the session's thread, as the key couldn't (`FieldContext.selectionFollows`: the Mac's
     /// Accessibility, a quarter of a second a call), and hand it back as `SessionEvent.selection` with `id`. No key waits
     /// for it: one the list takes meanwhile is parked until it lands (`Composer.parkedForSelection`).
@@ -222,11 +236,18 @@ public enum TimerID: Hashable, Sendable {
     case notice(Int)
     /// The voice key has been held long enough to dictate.
     case voiceHold(Int)
+    /// Hands-free dictation (its id) may have heard no new words for `Composer.voiceSilenceLimit`.
+    case voiceSilence(Int)
+    /// Hands-free dictation (its id) has gone on for its limit in all (`Config.voiceLimitMinutes`).
+    case voiceLimit(Int)
     /// Autocomplete's pause is over (`Autocomplete.Route.pause`): its suggestion may be asked for.
     case autocomplete(Int)
     /// Suggestions' (`InputSession+Suggestions.swift`): Shift held long enough to turn Translate as You Type on or off, a
     /// pause before a query is asked again, a list's refresh (or its back-off or pause) due.
     case suggestions(SuggestionsTimer)
+    /// The conversation the field is in read again (`AutoLanguage`): after a click or a key the app took, it may be
+    /// another one in the same field (another channel).
+    case autoLanguage(Int)
 }
 
 /// A timer of suggestions' (`TimerID.suggestions`), counted: an older one of a kind does nothing.
@@ -241,7 +262,7 @@ public enum SuggestionsTimer: Hashable, Sendable {
 }
 
 /// The modifier keys changed: `key` the one that did (`.modifier(kind, side)`), `modifiers` those down now with their
-/// sides (fn as `.function`, where there is one: only the long press of Shift minds it), `timestamp` when (seconds),
+/// sides (fn as `.function`, where there is one: the Mac's voice key, and the long press of Shift minds it), `timestamp` when (seconds),
 /// `late` how long ago that was when the shell got it (the pointer is asked later: it looks back that much further).
 public struct ModifierChange: Equatable, Sendable {
     public var key: Key

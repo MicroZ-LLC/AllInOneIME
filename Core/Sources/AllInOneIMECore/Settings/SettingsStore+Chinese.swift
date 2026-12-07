@@ -20,14 +20,18 @@ extension SettingsStore {
         save()
     }
 
-    /// How Chinese is typed in pinyin (`Config.pinyinScheme`: full pinyin, a Shuangpin scheme, Zhuyin or Wubi), saved. The shell
-    /// deploys its schema, as it applies fuzzy pinyin; the next key types with it. Zhuyin picked by one who never picked
-    /// the characters (`Config.chineseCharacters` absent: the system's languages') picks Taiwan's with it, as Taiwan types
-    /// Zhuyin; the user can change them after. Characters picked before stay. A Shuangpin scheme set is the one
-    /// Shuangpin picks again after another way (`shuangpinScheme`).
+    /// How Chinese is typed in pinyin (`Config.pinyinScheme`: full pinyin, a Shuangpin scheme, Zhuyin, Wubi or Quick),
+    /// saved. The shell deploys its schema, as it applies fuzzy pinyin; the next key types with it. Zhuyin picked by one
+    /// who never picked the characters (`Config.chineseCharacters` absent: the system's languages') picks Taiwan's with
+    /// it, as Taiwan types Zhuyin; Quick (速成) Hong Kong's, as Hong Kong types Quick (its dictionary is in Traditional
+    /// characters too; owner, issue #234); the user can change them after. Characters picked before stay. A Shuangpin
+    /// scheme set is the one Shuangpin picks again after another way (`shuangpinScheme`).
     public func setPinyinScheme(_ scheme: PinyinScheme) {
         config.pinyinScheme = scheme.setting
-        if scheme == .zhuyin, config.chineseCharacters == nil { config.chineseCharacters = .taiwan }
+        if config.chineseCharacters == nil {
+            if scheme == .zhuyin { config.chineseCharacters = .taiwan }
+            if scheme == .quick { config.chineseCharacters = .hongkong }
+        }
         save()
     }
 

@@ -5,6 +5,10 @@ import Testing
 // #122: a three-step start instead of "type @improve". The acceptance tests, written from the issue and the
 // integrator's contract by an author other than the implementation's (whose changes don't edit them).
 //
+// 0.7.7 adds a step after the first, "Permissions" (StartPermissionsAcceptanceTests): the issue's step 2 (connect an
+// AI) is step 3 now and its step 3 (try one @) step 4. The tests below say the new numbers; Continue
+// (`permissionsDone()`) is what moves Permissions on, so the scripts that went on from step 2 click it first.
+//
 // "The installer's last dialog says 「…然后在任意输入框里打 @improve」. That teaches a command name, while the point of one @
 // (0.7.0) is that after the magic key you type anything and pick from what the list offers. This replaces it with a
 // short start that ends with the user trying one @ on a sentence of their own."
@@ -12,9 +16,10 @@ import Testing
 // The issue's acceptance list, as seen here:
 //   1. "Step 1 moves on only when the selected input source becomes AllInOneIME's source ID": `StartModel` starts at
 //      step 1 and stays there for any other source ID and for none; ours moves it to step 2 ("Moves to step 2 by itself
-//      when the input source becomes AllInOneIME"); shown with ours selected already, it starts at 2; past step 1 a
-//      change of input source does nothing.
-//   2. "Signing in or Later moves from step 2 to step 3", and neither does anything at step 1 or 3.
+//      when the input source becomes AllInOneIME"; Permissions since 0.7.7); shown with ours selected already, it
+//      starts at 2; past step 1 a change of input source does nothing.
+//   2. "Signing in or Later moves from step 2 to step 3" (connecting an AI, step 3 since 0.7.7, on to trying, 4), and
+//      neither does anything at step 1, on Permissions (2) or at the last step (4).
 //   3. "Each example's text gives the same first one-@ row as the same text typed anywhere": the three examples, in
 //      order, and the field's text for each ("Three example buttons each fill in a text after the magic key"; "The field
 //      is prefilled with the magic key"), with "@" and with another magic key. Their first rows are the core's
@@ -27,7 +32,7 @@ import Testing
 //   6. "The installer text no longer names `@improve`": `installedDetails(trigger:)` "says that after @ you type
 //      anything and pick what to do, in both languages, with the configured trigger": in English and Chinese, with "@"
 //      and "~", it has the trigger in it and neither "improve" nor any other command's name after the trigger.
-// Not seen here: the window as drawn (its size, the dots, 「1 / 3」, the buttons and their wording), that the sign-in
+// Not seen here: the window as drawn (its size, the dots, 「1 / 4」, the buttons and their wording), that the sign-in
 // buttons make the calls Settings → AI makes, the current input source as shown, the field's focus, that `--start` and
 // the notification open the window (and Settings once it was seen), and that AllInOneIME Settings passes `--start` on.
 //
@@ -48,7 +53,7 @@ struct StartWindowMacTests {
                          "com.allinoneime.inputmethod", "com.allinoneime.inputmethod.AllInOneIME.Pinyin",
                          "com.allinoneime.inputmethod.AllInOneIME_Connection", "com.example.inputmethod.AllInOneIME"]
 
-    /// The issue's examples, in the order of step 3's buttons: "a sum (`200*15%`), a time (「明天下午三点开会」), and an app
+    /// The issue's examples, in the order of the try step's buttons (step 4 since 0.7.7): "a sum (`200*15%`), a time (「明天下午三点开会」), and an app
     /// every Mac has (`safari`, instead of the mockup's `weixin`)".
     static let examples = ["200*15%", "明天下午三点开会", "safari"]
 
@@ -103,41 +108,46 @@ struct StartWindowMacTests {
     }
 
     /// Past step 1 a change of input source does nothing: at step 2 another source doesn't go back to step 1 and ours
-    /// doesn't move on; at step 3 neither does anything.
+    /// doesn't move on; at steps 3 and 4 neither does anything.
     @Test func aChangeOfInputSourceDoesNothingPastStepOne() throws {
         let changes: [Child.Step] = [.source("com.apple.keylayout.ABC"), .source(nil), .source(Self.ours)]
         let atTwo = Child.Script(Self.ours, [.start(Self.ours)] + changes)
-        let atThree = Child.Script(Self.ours, [.start(Self.ours), .later] + changes)
-        let report = try Child.run([atTwo, atThree])
+        let atThree = Child.Script(Self.ours, [.start(Self.ours), .permissionsDone] + changes)
+        let atFour = Child.Script(Self.ours, [.start(Self.ours), .permissionsDone, .later] + changes)
+        let report = try Child.run([atTwo, atThree, atFour])
         #expect(report.steps(atTwo) == [1, 2, 2, 2, 2], "\(atTwo): \(report)")
         #expect(report.steps(atThree) == [1, 2, 3, 3, 3, 3], "\(atThree): \(report)")
+        #expect(report.steps(atFour) == [1, 2, 3, 4, 4, 4, 4], "\(atFour): \(report)")
     }
 
-    // MARK: - Step 2 → 3
+    // MARK: - Step 3 → 4 (the issue's 2 → 3)
 
-    /// "Signing in moves on. 「稍后再说」 / "Later" moves on too, since typing works without signing in": each moves step 2
-    /// to step 3, whether step 2 was reached by switching or was where the start began.
-    @Test func signingInOrLaterMovesStepTwoToStepThree() throws {
+    /// "Signing in moves on. 「稍后再说」 / "Later" moves on too, since typing works without signing in": each moves
+    /// connecting an AI (step 3) on to trying (step 4), whether step 2 was reached by switching or was where the start
+    /// began, once Permissions' Continue was clicked.
+    @Test func signingInOrLaterMovesStepThreeToStepFour() throws {
         var scripts: [Child.Script] = []
         for move in [Child.Step.signedIn, .later] {
-            scripts.append(Child.Script(Self.ours, [.start(Self.ours), move]))
-            scripts.append(Child.Script(Self.ours, [.start(nil), .source(Self.ours), move]))
+            scripts.append(Child.Script(Self.ours, [.start(Self.ours), .permissionsDone, move]))
+            scripts.append(Child.Script(Self.ours, [.start(nil), .source(Self.ours), .permissionsDone, move]))
         }
         let report = try Child.run(scripts)
         for script in scripts {
             let steps = try #require(report.steps(script), "\(script): \(report)")
-            #expect(steps.dropLast().last == 2 && steps.last == 3, "\(script): steps \(steps)")
+            #expect(steps.dropLast().last == 3 && steps.last == 4, "\(script): steps \(steps)")
         }
     }
 
-    /// "at 1 or 3 they do nothing": neither skips step 1 (the input source still has to become ours), and at step 3
-    /// neither moves anywhere.
-    @Test func signingInAndLaterDoNothingAtStepOneOrThree() throws {
+    /// "at 1 or 3 they do nothing" (now 1, Permissions and 4): neither skips step 1 (the input source still has to
+    /// become ours) nor Permissions (only its Continue moves on), and at step 4 neither moves anywhere.
+    @Test func signingInAndLaterDoNothingAtStepOneTwoOrFour() throws {
         let atOne = Child.Script(Self.ours, [.start(nil), .signedIn, .later, .signedIn, .source(Self.ours)])
-        let atThree = Child.Script(Self.ours, [.start(Self.ours), .signedIn, .signedIn, .later, .signedIn])
-        let report = try Child.run([atOne, atThree])
+        let atTwo = Child.Script(Self.ours, [.start(Self.ours), .signedIn, .later, .signedIn])
+        let atFour = Child.Script(Self.ours, [.start(Self.ours), .permissionsDone, .signedIn, .signedIn, .later, .signedIn])
+        let report = try Child.run([atOne, atTwo, atFour])
         #expect(report.steps(atOne) == [1, 1, 1, 1, 1, 2], "\(atOne): \(report)")
-        #expect(report.steps(atThree) == [1, 2, 3, 3, 3, 3], "\(atThree): \(report)")
+        #expect(report.steps(atTwo) == [1, 2, 2, 2, 2], "\(atTwo): \(report)")
+        #expect(report.steps(atFour) == [1, 2, 3, 4, 4, 4, 4], "\(atFour): \(report)")
     }
 
     // MARK: - Shown once
@@ -152,13 +162,15 @@ struct StartWindowMacTests {
         #expect(report.value("KEPT", script.argument) == "1", "nothing kept under the key: \(report)")
     }
 
-    /// "Done, Skip or closing the window marks it as seen": `close()` at step 1 (Skip), step 2 (the window closed) and
-    /// step 3 (Done); until then it would still show, whatever steps went by; after it, it doesn't, again or ever.
+    /// "Done, Skip or closing the window marks it as seen": `close()` at step 1 (Skip), steps 2 and 3 (the window
+    /// closed) and step 4 (Done); until then it would still show, whatever steps went by; after it, it doesn't, again
+    /// or ever.
     @Test func closingAtAnyStepMarksTheStartSeen() throws {
         let scripts = [Child.Script(Self.ours, [.start(nil), .close]),
                        Child.Script(Self.ours, [.start(nil), .source(Self.ours), .close]),
-                       Child.Script(Self.ours, [.start(Self.ours), .signedIn, .close]),
-                       Child.Script(Self.ours, [.start(nil), .source(Self.ours), .later, .close, .close])]
+                       Child.Script(Self.ours, [.start(Self.ours), .permissionsDone, .close]),
+                       Child.Script(Self.ours, [.start(Self.ours), .permissionsDone, .signedIn, .close]),
+                       Child.Script(Self.ours, [.start(nil), .source(Self.ours), .permissionsDone, .later, .close, .close])]
         let report = try Child.run(scripts)
         for script in scripts {
             let shows = try #require(report.shows(script), "\(script): \(report)")
@@ -173,14 +185,14 @@ struct StartWindowMacTests {
     /// "in the settings app's own defaults": the defaults the model was given, a suite of the test's here; another
     /// suite, and the process's own, still say to show it.
     @Test func closingMarksOnlyTheDefaultsTheModelWasGiven() throws {
-        let script = Child.Script(Self.ours, [.start(Self.ours), .later, .close])
+        let script = Child.Script(Self.ours, [.start(Self.ours), .permissionsDone, .later, .close])
         let report = try Child.run([script])
         #expect(report.shows(script)?.last == false, "\(script): \(report)")
         #expect(report.value("ELSEWHERE", script.argument) == "1", "another suite was marked seen: \(report)")
         #expect(report.value("STANDARD", script.argument) == "1", "the process's own defaults were marked seen: \(report)")
     }
 
-    // MARK: - Step 3's field and examples
+    // MARK: - The try step's field and examples (step 4)
 
     /// "Three example buttons each fill in a text after the magic key: a sum (`200*15%`), a time (「明天下午三点开会」), and
     /// an app every Mac has (`safari`…)", in that order.
@@ -255,15 +267,16 @@ struct StartWindowMacTests {
 
 enum StartWindowChild {
     /// What is done to a `StartModel`, in order: the window shown with an input source selected (`start`), the input
-    /// source changed (`source`), signed in, Later, the window closed, or the start marked seen without a model
-    /// (`StartWindow.markSeen`). An ID of nil: no input source told.
+    /// source changed (`source`), Permissions' Continue (`permissionsDone`), signed in, Later, the window closed, or the
+    /// start marked seen without a model (`StartWindow.markSeen`). An ID of nil: no input source told.
     enum Step: Hashable, CustomStringConvertible, Sendable {
-        case start(String?), source(String?), signedIn, later, close, markSeen
+        case start(String?), source(String?), permissionsDone, signedIn, later, close, markSeen
 
         var description: String {
             switch self {
             case let .start(id): return "start=" + (id ?? "nil")
             case let .source(id): return "source=" + (id ?? "nil")
+            case .permissionsDone: return "permissionsDone"
             case .signedIn: return "signedIn"
             case .later: return "later"
             case .close: return "close"
@@ -399,6 +412,7 @@ MainActor.assumeIsolated {
             var shows = [StartWindow.shouldShow(defaults)]
             for word in words.dropFirst(2) {
                 switch word {
+                case "permissionsDone": model.permissionsDone()
                 case "signedIn": model.signedIn()
                 case "later": model.later()
                 case "close": model.close()

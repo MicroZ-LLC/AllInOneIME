@@ -64,6 +64,7 @@ struct DoctorTests {
         let findings = Doctor.findings(facts {
             $0.accessibility = .denied
             $0.microphone = .denied
+            $0.config?.voiceInput = true  // turned on, as a trial is
             $0.automation = ["Notes": .denied, "Terminal": .granted]
         }, chinese: false)
         #expect(findings.map(\.fix).contains(.openPrivacy(.accessibility)) && findings.map(\.fix).contains(.openPrivacy(.microphone))
@@ -97,6 +98,17 @@ struct DoctorTests {
         #expect(preview.rows.map { $0.text(chinese: false) }.last == "→ Remove the repeated languages from config.json (nothing else changes)")
         #expect(Doctor.configFindings(data: try JSONEncoder().encode(Config.default), error: nil, config: .default, chinese: false)
             .map(\.status) == [.ok])
+    }
+
+    /// An upgraded user's file still holds `"voiceInput": true` (saving keeps the keys this version doesn't read): a
+    /// retired key, not one the doctor reports as unknown, every time. The Assistant knows it too.
+    @Test func aRetiredKeyIsNotReportedAsUnknown() throws {
+        #expect(Config.retiredKeys == ["voiceInput"])
+        var file = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Config.default)) as? [String: Any])
+        file["voiceInput"] = true
+        let data = try JSONSerialization.data(withJSONObject: file)
+        #expect(Doctor.configFindings(data: data, error: nil, config: .default, chinese: false).map(\.status) == [.ok])
+        #expect(Config.retiredKeys.allSatisfy(AIConfig.Key.knownRoots.contains))
     }
 
     @Test func fixesPreviewAsActionsAndKeyRows() {

@@ -156,8 +156,11 @@ struct InputSessionTests {
             }
             #expect(host.document == "bob@" && !host.composer.isComposing, "no command list after a word (\(host.preedit))")
             host.document += " "
+            if !host.press(FakeHost.at) { host.document += "@" }
+            #expect(host.document == "bob@ @" && host.composer.draft.isEmpty, "after a space too: only the start opens the list")
+            host.document += "\n"
             host.press(FakeHost.at)
-            #expect(host.composer.draft == "@", "after a space it opens")
+            #expect(host.composer.draft == "@", "on a line of its own it opens")
         }
     }
 
@@ -234,10 +237,12 @@ struct InputSessionTests {
             #expect(host.preedit == "nihao" && host.panel?.input?.caret == 5 && host.document == "Hi ", "\(host.preedit)")
             host.press(KeyEvent(keyCode: VirtualKey.space, characters: " "))
             #expect(host.document == "Hi 你好" && host.preedit.isEmpty && host.panel == nil, "\(host.document) | \(host.preedit)")
-            // A command's draft: in the input line, the panel with it.
+            // A command's draft (on a line of its own: only there does the magic key open the list): in the input line, the
+            // panel with it.
+            host.document += "\n"
             host.composer.setInputMode(.english)
             host.type("@improve ok")
-            #expect(host.preedit == "improve › ok" && host.document == "Hi 你好", "\(host.preedit)")
+            #expect(host.preedit == "improve › ok" && host.document == "Hi 你好\n", "\(host.preedit)")
             // The app empties the field meanwhile: nothing of ours is there, and the draft is kept.
             host.document = ""
             host.type("!")
@@ -310,15 +315,15 @@ struct InputSessionTests {
     @Test func aClickLeavesNothing() async {
         await inEnglish {
             let host = host()
-            host.document = "Hi "
+            host.document = "Hi\n"
             host.type("nihao")
             host.send(.pointerDown)
-            #expect(host.document == "Hi " && host.preedit.isEmpty && host.panel == nil, "\(host.document)")
+            #expect(host.document == "Hi\n" && host.preedit.isEmpty && host.panel == nil, "\(host.document)")
             host.composer.setInputMode(.english)
             host.type("@improve ok")
             #expect(host.preedit == "improve › ok")
             host.send(.pointerDown)
-            #expect(host.document == "Hi " && host.preedit.isEmpty && host.panel == nil && !host.composer.isComposing, "\(host.document)")
+            #expect(host.document == "Hi\n" && host.preedit.isEmpty && host.panel == nil && !host.composer.isComposing, "\(host.document)")
             host.composer.setInputMode(.chinese)
             host.type("wo")
             #expect(host.preedit == "wo", "the next key starts afresh")
@@ -331,10 +336,13 @@ struct InputSessionTests {
             let a = KeyEvent(keyCode: 0, characters: "a")
             #expect(host.session.fieldWants(for: a, given: FieldContext()) == [.secure], "first whether anything is composed")
             #expect(host.session.fieldWants(for: a, given: FieldContext(read: .secure)) == [.secure], "then nothing else at idle")
-            #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure, .passwordField],
-                    "\"@\" may start a command: first whether it's a password field, nothing of it read until it's told none")
+            #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure, .passwordField, .beforeCaret],
+                    "\"@\" may start a command: first whether it's a password field and what is before the caret, nothing else")
             host.send(.passwordField(false, focus: host.session.fieldSession))
-            #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure, .selection, .selectedRange],
+            #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure, .beforeCaret, .selectedRange],
+                    "\"@\" may start a command: where it is")
+            let atStart = FieldContext(read: [.secure, .beforeCaret, .selectedRange], beforeCaret: .nothing)
+            #expect(host.session.fieldWants(for: FakeHost.at, given: atStart) == [.secure, .beforeCaret, .selectedRange, .selection],
                     "\"@\" may start a command on the selection")
             host.type("ni")
             #expect(host.session.fieldWants(for: a, given: FieldContext(read: .secure)) == [.secure], "composing: nothing is marked to check")
@@ -806,15 +814,26 @@ struct InputSessionTests {
         }
     }
 
-    /// With voice input on (`Features.voiceInput`, off for now: `VoiceOffTests`).
+    /// The user's setting on (`Config.voiceInput`): a trial, off until turned on.
+    static func voiceTurnedOn(_ services: inout SessionServices) {
+        let settings = services.loadSettings
+        services.loadSettings = {
+            var config = settings()
+            config.voiceInput = true
+            return config
+        }
+    }
+
+    /// With voice input on (`Features.voiceInput`): fn held on its own.
     @Test func holdingTheVoiceKeyStartsDictation() async {
         await Features.$voiceInputInTests.withValue(true) {
             await inEnglish {
                 let host = host {
                     $0.voiceSupported = { true }
                     $0.isVoiceKeyHeld = { true }
+                    Self.voiceTurnedOn(&$0)
                 }
-                host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [.option, .rightOption], timestamp: 100))
+                host.modifiers(ModifierChange(key: .function, modifiers: .function, timestamp: 100))
                 #expect(host.timers.contains { if case .voiceHold = $0 { true } else { false } }, "\(host.timers)")
                 host.fireTimers()
                 guard case let .startVoice(id, language)? = host.platformActions.last else {
@@ -823,10 +842,35 @@ struct InputSessionTests {
                 }
                 #expect(language == .chinese)
                 host.send(.voice(.text("你好", id: id)))
-                host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [], timestamp: 101))  // let go
+                host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 101))  // let go
                 #expect(host.platformActions.last == .stopVoice(id: id), "\(host.platformActions)")
                 host.send(.voice(.finished("你好。", id: id)))
                 #expect(host.composer.voice == .off && host.document == "你好。", "the transcript goes in (\(host.document) | \(host.preedit))")
+            }
+        }
+    }
+
+    /// fn with a key the input method is never handed (fn-F, fn-A and the system's other fn shortcuts): no dictation
+    /// when the hold is up, no "Hold fn to talk" when it is let go, and its changes stay the app's.
+    @Test(arguments: [false, true]) func anFnShortcutTheSessionNeverSawStartsAndSaysNothing(_ heldPast: Bool) async {
+        await Features.$voiceInputInTests.withValue(true) {
+            await inEnglish {
+                let host = host {
+                    $0.voiceSupported = { true }
+                    $0.isVoiceKeyHeld = { true }
+                    $0.keyPressedWithin = { _ in true }
+                    Self.voiceTurnedOn(&$0)
+                }
+                let before = host.outputs.count
+                host.modifiers(ModifierChange(key: .function, modifiers: .function, timestamp: 100))
+                #expect(!host.composer.tookModifierChange)  // the press is the app's too
+                if heldPast { host.fireTimers() }
+                host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 100.1))
+                #expect(!host.composer.tookModifierChange)
+                #expect(host.composer.voice == .off && !host.composer.isComposing)
+                #expect(!host.platformActions.contains { if case .startVoice = $0 { true } else { false } }, "\(host.platformActions)")
+                let notices = host.outputs.dropFirst(before).filter { if case .notice = $0 { true } else { false } }
+                #expect(notices.isEmpty && host.noticeAlone == nil, "\(notices)")
             }
         }
     }

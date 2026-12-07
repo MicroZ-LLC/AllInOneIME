@@ -15,7 +15,7 @@ public enum SettingsPlace: String, Equatable, Sendable {
 /// pinyin input method, and without an @ command that is all it does (commits go straight in). A
 /// sentence that starts with an @ command (`Command`, e.g. "@question …") collects into a *draft*
 /// (shown inline, not yet in the document) instead of being inserted, typed in Chinese or English
-/// mode or dictated (hold the right Option key). The action key (`ActionKey`: Return by default, an
+/// mode or dictated (hold fn). The action key (`ActionKey`: Return by default, an
 /// Option tap, ⌥Space, or Space on a finished draft) starts level two: pinyin still being typed is
 /// converted first, then the command runs on the rest of the sentence; `@improve` sends it to the
 /// model, which streams three versions in the output language and rewrites in the configured styles.
@@ -33,29 +33,6 @@ public final class Composer {
         case translating(id: Int)
         case choosing
         case failed(String)
-    }
-
-    /// Dictation (hold the right Option key).
-    public enum Voice: Equatable, Sendable {
-        case off
-        /// Recording; `text` is what has been recognized so far.
-        case listening(id: Int, text: String)
-        /// The key was released; waiting for the final transcript.
-        case finishing(id: Int, text: String)
-
-        public var id: Int? {
-            switch self {
-            case .off: return nil
-            case let .listening(id, _), let .finishing(id, _): return id
-            }
-        }
-
-        public var text: String {
-            switch self {
-            case .off: return ""
-            case let .listening(_, text), let .finishing(_, text): return text
-            }
-        }
     }
 
     public enum Effect: Equatable, Sendable {
@@ -149,6 +126,13 @@ public final class Composer {
         /// `Platform.current.text`), and hand it to `recognized(_:id:)`, or why not to `recognitionFailed(_:id:)`
         /// (Composer+Reply.swift).
         case recognizeText(image: Data, id: Int)
+        /// Read the window the field is in (`FrontContext`), off the main thread, and hand it to `frontContextRead(_:id:)`
+        /// (nil: nothing readable), or why not to `frontContextFailed(_:id:)` (Composer+FrontContext.swift).
+        case readFrontContext(id: Int)
+        /// Wait for a typing pause (`SessionServices.frontPause`) and hand its end to `frontPaused(id:)`: a word that ends
+        /// the request points then (Composer+FrontContext.swift). The next one, or the draft's end, makes this one's end do
+        /// nothing.
+        case frontPause(id: Int)
         case cancelConversion
         /// Show or refresh the candidate panel.
         case showPanel
@@ -158,7 +142,7 @@ public final class Composer {
         /// The input language changed (Shift): the controller types with its keyboard layout. Into Code or out of it too
         /// (`input`): its language is English, whose letters it types.
         case inputLanguageChanged(Language)
-        /// The right Option key went down on its own: call `voiceHoldElapsed` after `delay` seconds.
+        /// The voice key (fn on the Mac) went down on its own: call `voiceHoldElapsed` after `delay` seconds.
         case armVoice(delay: Double)
         /// Start recording and recognizing speech in `language`.
         case startVoice(id: Int, language: Language)
@@ -341,7 +325,7 @@ public final class Composer {
             let app = terms.terminal == .terminalApp
             return Messages(
                 notReady: t.tr("词库准备中，稍候可用", "Loading the dictionaries, one moment"),
-                holdToTalk: t.tr("按住右 \(terms.voiceKey) 说话", "Hold right \(terms.voiceKey) to talk"),
+                holdToTalk: Self.holdToTalk(t, terms),
                 didNotHear: t.tr("没听清，再说一次", "Didn't catch that, try again"),
                 chineseMode: t.tr("中", "Chinese"),
                 englishMode: t.tr("英", "English"),
@@ -528,8 +512,9 @@ public final class Composer {
     /// A result picked in level two is typed out character by character (`Config.typeOut`), not inserted at once.
     public var typesResults = false
     /// The engine's candidates are shown in a row (`Config.candidateLayout`, horizontal by default; the controller
-    /// sets it): ← → move along it and ↑↓ turn the page; in a column ↑↓ move and ← → turn the page (`candidateKey`), as in
-    /// macOS's own panel. False here: a composer on its own has the keys of a column.
+    /// sets it): ← → move along it (with the highlight on the first, the caret in the pinyin) and ↑↓ turn the page; in a
+    /// column ↑↓ move and ← → turn the page (`candidateKey`), as in macOS's own panel. False here: a composer on its own
+    /// has the keys of a column.
     public var horizontalCandidates = false
     /// How level one types Chinese (`Config.pinyinScheme`): the scheme whose schema its engine took last (the session sets
     /// it, `PinyinEngine.selectSchema`). Full pinyin here: a composer on its own.
@@ -673,9 +658,9 @@ public final class Composer {
     /// The field's selection, asked for when "@" starts a draft (nil: none, or not to be used: the setting, secure
     /// input). Set by the controller; a composer on its own has none.
     public var readSelection: () -> Selection? = { nil }
-    /// The character right before the caret where "@" is typed (nil: none, or not known). Set by the controller, from
-    /// what it typed into the field (a terminal tells nothing); a composer on its own knows none. Right after a word
-    /// (`continuesWord`) the "@" is just text: no command list.
+    /// The character right before the caret where the magic key is typed (nil: none, or not known). Set by the controller,
+    /// from the field, else from what it typed or put in there (a terminal tells nothing); a composer on its own knows
+    /// none. Only with nothing before it on its line does the magic key open the command list (`magicKeyAtStart`).
     public var characterBeforeCaret: () -> Character? = { nil }
     /// Whether `typed`, the letters pinyin holds and the key typed after them ("proj-"), finishes the prefix of a suggestion
     /// source that may show rows here ("PROJ-"): the composition then goes in as typed and the token starts
@@ -762,10 +747,14 @@ public final class Composer {
     /// Text the user didn't type is in the draft (pasted, dictated, a draft given back): a command in it that
     /// runs code (`Command.runsCode`) stays text. Something copied from a web page may hide "@py …".
     private var draftHasOutsideText = false
-    /// Last known state of the level-one engine.
-    public internal(set) var engineState = EngineSnapshot.empty
+    /// Last known state of the level-one engine; its line with the caret at either end is the whole pinyin's
+    /// (`wholePinyinSeen`, Composer+PinyinCaret.swift).
+    public internal(set) var engineState = EngineSnapshot.empty { didSet { rememberWholePinyin() } }
+    var wholePinyinSeen: (raw: String, preedit: String)?
     public internal(set) var result = ConversionResult.empty
-    public private(set) var voice = Voice.off
+    /// Dictation; once it is off, whatever ended it, the next one isn't hands-free until the pair starts it
+    /// (`VoiceKeys.handsFree`).
+    public internal(set) var voice = Voice.off { didSet { if voice == .off { voiceKeys.handsFree = false } } }
     /// The input languages on (`Config.inputLanguages`): with one, and no Code, a tap of Shift doesn't switch.
     public var inputLanguages: [Language] = [.chinese, .english]
     /// Code is among the inputs, after the languages (`Config.codingLanguage`, its pack installed: decision 22). Gone, the
@@ -777,13 +766,13 @@ public final class Composer {
     /// autocomplete and no Translate as You Type; the session offers the Code pack's rows, and where they may show the word
     /// being typed is held in the panel (`codeWord`).
     public private(set) var coding = false
-    /// Holding the right Option key records speech. Off, as voice input is for now (`Features.voiceInput`), unless
-    /// made so directly.
+    /// Holding fn (`ModifierRoles.voiceHold`), or tapping it with ⌃, records speech: as the voice setting says where
+    /// speech is recognized (`InputSession`), never while `Features.voiceInput` is off.
     public var voiceEnabled: Bool
     /// The key that runs the @ command at the start of the draft.
     public var actionKey: ActionKey
     /// The action key was pressed during dictation: the sentence goes once the transcript is final.
-    public private(set) var actsAfterVoice = false
+    public internal(set) var actsAfterVoice = false
     /// Level one. Nil while the dictionaries are being prepared; keys then go to the application.
     /// Level one: librime (or `LatinEngine` without the Chinese pack), as the controller sets it, its candidates shown
     /// without those the user removed (`levelOne`); in Hindi, `HindiEngine` in its place.
@@ -798,36 +787,24 @@ public final class Composer {
     /// The engine the controller set (`engine`), also while Hindi's is in its place: what to check for which
     /// engine level one has (`LatinEngine` without the Chinese pack).
     public private(set) var primaryEngine: PinyinEngine?
-    /// It as level one shows it (`shown`).
+    /// It as level one shows it (`shown`, TextReplacements.swift).
     private var levelOne: PinyinEngine?
     /// The candidates the user removed (`Config.removedCandidates`), by their text: level one never shows them
     /// (`EnglishWordsEngine.removedCandidates`), whatever engine it is given later. The session sets them from the
     /// settings; one removed here (`deleteCandidate(index:)`) is among them at once.
     public var removedCandidates: [String] {
-        get { (levelOne as? EnglishWordsEngine)?.removedCandidates ?? removedKept }
+        get { (levelOne as? TextReplacementsEngine)?.base.removedCandidates ?? removedKept }
         set {
             removedKept = newValue
-            (levelOne as? EnglishWordsEngine)?.removedCandidates = newValue
+            (levelOne as? TextReplacementsEngine)?.base.removedCandidates = newValue
         }
     }
     /// What `removedCandidates` was last set to, with those removed here since: an engine put in later gets them.
-    private var removedKept: [String] = []
-
-    /// `engine` as level one shows it, leaving out those removed (`removedKept`): an engine with English words among its
-    /// candidates (`EnglishWordsEngine`) as it is, given them besides those it has; any other in one without words, which
-    /// leaves them out all the same (an engine set without rime-ice's English dictionary, a test's). `LatinEngine` has no
-    /// candidates.
-    private func shown(_ engine: PinyinEngine?) -> PinyinEngine? {
-        if let level = engine as? EnglishWordsEngine {
-            // librime deployed again: one removed under the engine before stays out under this one.
-            let own = Set(level.removedCandidates)
-            level.removedCandidates += removedKept.filter { !own.contains($0) }
-            removedKept = level.removedCandidates
-            return level
-        }
-        guard let engine, !(engine is LatinEngine) else { return engine }
-        return EnglishWordsEngine(base: engine, dictionary: EnglishDictionary([]), removedCandidates: removedKept)
-    }
+    var removedKept: [String] = []
+    /// The Mac's Text Replacements (`SessionServices.textReplacements`), shortcut to phrase, read when a composition
+    /// starts to offer among level one's candidates (`TextReplacementsEngine`); none while they are off
+    /// (`Config.textReplacements`). Set by the session; a composer on its own offers none.
+    public var textReplacements: () -> [String: String] = { [:] }
     /// Hindi's engine, on the Hindi pack's tables (`hindiTables`, set by the controller once the pack is installed).
     private var hindiEngine: HindiEngine?
     public var hindiTables: HindiTables? {
@@ -855,10 +832,9 @@ public final class Composer {
     var choicesTop = 0
     var requestCounter = 0
     private var voiceCounter = 0
-    /// The right Option key is down on its own and dictation hasn't started yet.
-    var voiceArmed = false
-    /// Whether the voice key's events tell left and right Option apart (device bits).
-    private var voiceKeySided = false
+    /// The voice key's hold (`voiceArmed`) and its hands-free pair's tap, between changes of the modifiers
+    /// (Composer+VoiceKey.swift, Composer+VoicePair.swift).
+    var voiceKeys = VoiceKeys()
     /// When Shift went down with no other key since (nil once any key is pressed).
     var shiftPressedAt: TimeInterval?
     /// Whether a tap of Shift switches the input language: with Shift the switch key (`Config.switchKey`, the default).
@@ -867,6 +843,14 @@ public final class Composer {
     /// Whether a mouse button, a drag or the scroll wheel was used in the last `seconds`: a Shift-click
     /// or ⌥-click is no tap of the key (the mouse never reaches the input method). Set by the app.
     public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    /// Whether the pointer moved in the last `seconds` (`SessionServices.pointerMovedWithin`): a voice key let go after
+    /// that was a hand on its way to the mouse, not a tap, so nothing is said of how to talk. Set by the app.
+    public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    /// Whether a key went down in the last `seconds`, anywhere, also one the input method never saw (⌘C taken by the
+    /// app's menu, ⌘Tab and ⌘Space by the system): the voice key held with it is a shortcut's. Set by the app.
+    public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    /// What macOS itself does on fn (`SessionServices.fnKeyAction`; nil: can't tell), asked when the voice key is tapped.
+    public var fnKeyAction: () -> FnKeyAction? = { nil }
     /// What each modifier is for: shortcuts', a word at a time, the one held to dictate, the one tapped as the action
     /// key … Set by the shell (the Mac's are `ModifierRoles.mac`).
     public var modifierRoles = ModifierRoles.mac
@@ -942,12 +926,13 @@ public final class Composer {
         actionKey == .space && (!engineState.isAsciiMode || draft.hasSuffix(" ") || draftEndsWithVoice)
     }
 
-    /// Inline text: the draft followed by the engine's composition and any speech being recognized.
+    /// Inline text: the draft followed by the engine's composition (its pinyin in syllables: `pinyinLine`) and any speech
+    /// being recognized.
     public var markedText: String {
         if isLevelTwo { return shownDraft }
         // What is being typed or said goes in at the cursor; what follows it (`tail`, shown the same) after.
         let shown = shownDraft, after = Self.shownLength(tail)
-        return String(shown.dropLast(after)) + (engineState.isComposing ? engineState.preedit : "") + (pendingAccent ?? "") + hangul.preedit
+        return String(shown.dropLast(after)) + (engineState.isComposing ? pinyinLine.text : "") + (pendingAccent ?? "") + hangul.preedit
             + appendix(voice.text) + String(shown.suffix(after))
     }
 
@@ -956,7 +941,7 @@ public final class Composer {
         let before = shownDraft.count - Self.shownLength(tail) + (pendingAccent?.count ?? 0) + hangul.preedit.count
         if voice != .off { return before + appendix(voice.text).count }
         guard !isLevelTwo, engineState.isComposing else { return before }
-        return before + min(max(engineState.cursor, 0), engineState.preedit.count)
+        return before + pinyinLine.caret
     }
 
     // MARK: The cursor in a command's text
@@ -1217,14 +1202,6 @@ public final class Composer {
     /// The draft is shown in the candidate panel, not marked in the field: a command on the selection (`selection`), or
     /// while the selection is still being read (`selectionPending`: marked text would take its place).
     public var draftInPanel: Bool { selection != nil || selectionPending }
-
-    /// `effects` for a field the draft isn't in (`draftInPanel`): nothing is marked there, so what would show the
-    /// marked text again shows the panel.
-    func forField(_ effects: [Effect]) -> [Effect] {
-        guard draftInPanel, effects.contains(.updateMarkedText) else { return effects }
-        let panel = effects.contains(.showPanel) || effects.contains(.hidePanel)
-        return effects.filter { $0 != .updateMarkedText } + (panel ? [] : [.showPanel])
-    }
 
     /// The field's selection changed while a command was written on it (a click, the app's own keys): the command is
     /// given up, and nothing goes in; the field stays as the user left it.
@@ -1533,7 +1510,7 @@ public final class Composer {
         }
         shiftPressedAt = nil
         optionPressed = nil
-        voiceArmed = false
+        voiceKeys.keyPressed()
     }
 
     /// `keyDown`, the selection read after the "@" key in (or not: the key only edits the draft).
@@ -1562,7 +1539,7 @@ public final class Composer {
         guard back || jamo != nil else { return nil }
         shiftPressedAt = nil
         optionPressed = nil
-        voiceArmed = false
+        voiceKeys.keyPressed()
         var effects: [Effect] = []
         if back {
             _ = hangul.backspace()
@@ -1594,7 +1571,7 @@ public final class Composer {
     func handleOtherKeyDown(_ event: KeyEvent) -> Response {
         shiftPressedAt = nil
         optionTapEnded(by: event)  // ⌥ with a key is a shortcut, not a tap
-        voiceArmed = false  // a key with right ⌥ down is an ⌥ shortcut, not dictation
+        voiceKeys.keyPressed()  // a key with the voice key down is a shortcut, not dictation (nor the pair's tap)
         // Code's word being typed, held in the panel (Composer+CodeWord.swift).
         if let response = handleCodeWordKey(event) { return response }
         // A held key goes no further than its first press did: holding ⏎ runs a command, it doesn't then
@@ -1612,20 +1589,23 @@ public final class Composer {
         draftEndsWithVoice = false
         var prefix: [Effect] = []
         switch voice {
-        case let .listening(id, _):
-            // Any key while recording (an Option chord, or typing) cancels the recording.
-            prefix = cancelVoice(id)
+        case let .listening(id, text) where listensHandsFree && event.key != .escape,
+             let .finishing(id, text) where event.key != .escape:
+            // The final transcript hasn't arrived yet (hands-free, it would come after the key): keep what was recognized so
+            // far, then the key does what it does (Composer+VoicePair.swift); another key after the action key: not
+            // sending after all.
+            prefix = heardSoFar(id: id, text: text, because: .anotherKey)
+        case let .listening(id, _), let .finishing(id, _):
+            // Esc cancels; any other key while the voice key is held (an Option chord, or typing) cancels the recording.
+            prefix = cancelVoice(id, because: event.key == .escape ? .esc : .anotherKey)
             if event.key == .escape { return .consumed(prefix) }
-        case let .finishing(id, text):
-            // The final transcript hasn't arrived yet: keep what was recognized so far.
-            if event.key == .escape { return .consumed(cancelVoice(id)) }
-            actsAfterVoice = false  // another key after the action key: not sending after all
-            prefix = [.cancelVoice(id: id)] + voiceFinished(text, id: id)
         case .off:
             break
         }
         // ⌥1 … on numbered choices first, before a dead key could wait (Composer+NumberedPicks.swift).
-        let response = handleNumberedPick(event) ?? dispatchKey(event, afterVoice: afterVoice || !prefix.isEmpty && draftEndsWithVoice)
+        // What the recording put in is before the caret for the key (Composer+MagicKeyStart.swift).
+        let response = handleNumberedPick(event)
+            ?? afterPutting(prefix) { dispatchKey(event, afterVoice: afterVoice || !prefix.isEmpty && draftEndsWithVoice) }
         return Response(effects: prefix + response.effects, handled: response.handled)
     }
 
@@ -1700,8 +1680,9 @@ public final class Composer {
            !engineState.isComposing || dropsCommandDraft, voice == .off, palette == nil, !(oneAt != nil && draft == commandTrigger) {
             return .consumed(convertBeforeCursorMove() + moveCursor(event))
         }
-        // ⌘⏎ in a conversation: where it can go on (`ChatHandoff`); ⌘R on @reply's replies: three more (Composer+Reply.swift).
-        if let response = handleHandoffKey(event) ?? handleReplyKey(event) { return response }
+        // ⌘⏎ in a conversation: where it can go on (`ChatHandoff`); ⌘R on @reply's replies: three more (Composer+Reply.swift);
+        // ⌘← ⌘→ on the pinyin: to its start or end (Composer+PinyinCaret.swift).
+        if let response = handleHandoffKey(event) ?? handleReplyKey(event) ?? pinyinLineEdge(event) { return response }
         // A word at a time is no shortcut where its modifier is the shortcuts' too (Ctrl+← on Windows): it moves on below.
         let byWord = leftOrRight && modifiers.subtracting(.shift) == Modifiers.kind(roles.word)
         if modifiers.contains(primary), !byWord {
@@ -1725,9 +1706,10 @@ public final class Composer {
     /// Shift-click selection doesn't count) switches the engine between Chinese and Latin input.
     /// Words already picked are kept and remaining letters are committed as typed (librime's
     /// `commit_code`); in Zhuyin and Wubi what is composed is committed converted (`commit_text`).
-    /// The right Option key held on its own records speech until it is released.
+    /// The voice key (`ModifierRoles.voiceHold`: fn on the Mac) held on its own records speech until it is
+    /// released (Composer+VoiceKey.swift).
     /// With the `optionTap` action key, either Option key pressed and released on its own sends
-    /// the sentence (a hold of the right one still dictates). With another, a tap of the right one
+    /// the sentence. With another, a tap of the right one
     /// while pinyin is typed with shape codes on is "`" (`shapeCodeTap`).
     /// The application receives modifier changes as well, but for that key's press and release while it may be
     /// that tap (`tookModifierChange`). `modifiers` with fn, if it is held; `timestamp` is in seconds.
@@ -1757,22 +1739,22 @@ public final class Composer {
             }
             settled += selectionRead(nil)
             if let effects = actionKeyPressed() {
-                voiceArmed = false  // a tap of right ⌥, not a hold
+                voiceKeys.keyPressed()  // a tap, no hold
                 shiftPressedAt = nil
                 return settled + effects
             }
         }
         // The right one's tap while pinyin is typed with shape codes on: "`", as its key types it (no hold, no notice).
         if tapped, let typed = shapeCodeTap(key) { return settled + typed }
-        // fn counts for the Option's tap alone (it is none with fn held).
-        return settled + modifierChanged(key: key, modifiers: modifiers.subtracting(.function), timestamp: timestamp)
+        // fn counts for the Option's tap (it is none with fn held) and the voice key (the Mac's), not for Shift's tap.
+        return settled + modifierChanged(key: key, modifiers: modifiers, timestamp: timestamp)
     }
 
     /// `flagsChanged` but for the action key's tap.
     private func modifierChanged(key: Key, modifiers: KeyModifiers, timestamp: TimeInterval) -> [Effect] {
-        if let effects = handleVoiceKey(key: key, modifiers: modifiers) { return effects }
+        if let effects = handleVoiceKey(key: key, modifiers: modifiers, timestamp: timestamp) { return effects }
         let isShift = key.modifierKind == .shift
-        let others = modifiers.subtracting([.shift, .capsLock]).subtracting(.sides)
+        let others = modifiers.subtracting([.shift, .capsLock, .function]).subtracting(.sides)
         if isShift, modifiers.contains(.shift), others.isEmpty {
             shiftPressedAt = timestamp
             return []
@@ -1798,56 +1780,9 @@ public final class Composer {
     }
 
     static let shiftTapWindow: TimeInterval = 0.5
-    /// Longest press of an Option key that still counts as a tap (`optionTap`). A hold of the right
-    /// Option key turns into dictation sooner, after `voiceArmDelay`.
+    /// Longest press of an Option key that still counts as a tap (`optionTap`).
     static let optionTapWindow: TimeInterval = 0.5
-    /// How long the right Option key must be held on its own before dictation starts (so ⌥
-    /// shortcuts, ⌥-arrows and taps never touch the microphone).
-    public static let voiceArmDelay: TimeInterval = 0.2
 
-    /// The voice key: arms on press, dictation runs while it is held, stops on release. Nil for
-    /// modifier changes that are for the Shift logic.
-    private func handleVoiceKey(key: Key, modifiers: KeyModifiers) -> [Effect]? {
-        let voiceKey = modifierRoles.voiceHold
-        let held = Modifiers.side(voiceKey.side, of: voiceKey.kind), either = Modifiers.kind(voiceKey.kind)
-        let sided = !modifiers.isDisjoint(with: Modifiers.sides(of: voiceKey.kind))
-        if case let .listening(id, text) = voice {
-            // Released, also when the release itself went unseen (another modifier changed meanwhile).
-            let released = voiceKeySided ? !modifiers.contains(held) : !modifiers.contains(either)
-            if released { return releaseVoice(id: id, text: text) }
-            return key == voiceKey.key ? [] : nil
-        }
-        guard key == voiceKey.key else {
-            voiceArmed = false  // another modifier joined in: not a hold on its own
-            return nil
-        }
-        shiftPressedAt = nil
-        let down = sided ? modifiers.contains(held) : modifiers.contains(either)
-        if down {
-            let others = modifiers.subtracting([either, held, .capsLock])
-            guard others.isEmpty, voice == .off, voiceEnabled, engine != nil else {
-                voiceArmed = false
-                return []
-            }
-            voiceArmed = true
-            voiceKeySided = sided
-            return [.armVoice(delay: Self.voiceArmDelay)]
-        }
-        guard voiceArmed else { return [] }
-        voiceArmed = false
-        return [.notice(messages.holdToTalk)]  // released before dictation started: a tap
-    }
-
-    /// `voiceArmDelay` after `.armVoice`: starts dictation if the key is still held on its own
-    /// (`stillHeld` false, e.g. its release went unseen or a mouse button is down, disarms).
-    public func voiceHoldElapsed(stillHeld: Bool = true) -> [Effect] { forField(voiceHeld(stillHeld: stillHeld)) }
-
-    /// `voiceHoldElapsed`, before `forField`.
-    private func voiceHeld(stillHeld: Bool) -> [Effect] {
-        guard voiceArmed, voice == .off else { return [] }
-        voiceArmed = false
-        return stillHeld ? startVoice() : []
-    }
 
     /// A row clicked in the panel (`index` among the rows it shows): picked as its digit would pick it, or as the
     /// action key would pick it highlighted where digits are text (a list's rows, `@open`'s results as you type).
@@ -1887,7 +1822,7 @@ public final class Composer {
         let shown = engine.snapshot().candidates
         guard shown.indices.contains(index), engine.deleteCandidate(onPage: index) else { return [] }
         // Removed for good where level one leaves those removed out (Hindi's engine deletes nothing).
-        guard let level = engine as? EnglishWordsEngine else { return afterEngineChange(engine, effects: []) }
+        guard let level = (engine as? TextReplacementsEngine)?.base else { return afterEngineChange(engine, effects: []) }
         removedKept = level.removedCandidates  // an engine put in later (librime deployed again) leaves it out too
         return afterEngineChange(engine, effects: [.candidateRemoved(shown[index].text)])
     }
@@ -2137,16 +2072,17 @@ public final class Composer {
     /// The application ends the composition (the menu's commit, a window of ours taking the focus): everything pending is
     /// committed as converted text, including speech recognized so far (but not a note with line breaks:
     /// `finishAsTyped`); without `convertingComposition`, what the engine composes is dropped instead (`leaveField`).
-    /// A command not run yet goes instead, and one that ran stops: nothing typed in (`leavesNothing`).
-    public func commitAll(convertingComposition: Bool = true) -> [Effect] {
+    /// A command not run yet goes instead, and one that ran stops: nothing typed in (`leavesNothing`). `reason`: why, for
+    /// the log of a recording it ends (`VoiceEnd`).
+    public func commitAll(convertingComposition: Bool = true, because reason: VoiceEnd = .focusLost) -> [Effect] {
         // A key parked for the selection read after the "@" key is done first: the read gives up with the field.
         var effects = parkedForSelection != nil ? selectionRead(nil) : []
-        if leavesNothing { return effects + dropCommandDraft() }
+        if leavesNothing { return effects + dropCommandDraft(because: reason) }
         typePendingAccent()
         var spoken = ""
         if let id = voice.id {
             spoken = voice.text
-            effects += cancelVoice(id, refresh: false)
+            effects += cancelVoice(id, refresh: false, because: reason, heard: .putIn)
         }
         var text = draft
         if !isLevelTwo, convertingComposition, let engine, engine.snapshot().isComposing {
@@ -2163,7 +2099,7 @@ public final class Composer {
     public func commitAsTyped() -> [Effect] {
         typePendingAccent()
         var effects: [Effect] = []
-        if let id = voice.id { effects = cancelVoice(id, refresh: false) }
+        if let id = voice.id { effects = cancelVoice(id, refresh: false, because: .secureInput) }
         var text = draft
         if !isLevelTwo, let engine, engine.snapshot().isComposing { text += engine.rawInput }
         return effects + finishAsTyped(text)
@@ -2252,10 +2188,9 @@ public final class Composer {
         if !composing {
             if !draft.isEmpty, let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
             if draft.isEmpty {
-                // "@" first: one @ (Composer+OneAt.swift), or a command written out ("@question …").
-                if event.printableText == commandTrigger {
-                    // Right after a word it's text, as in "bob@example.com" or "ssh user@host": no list.
-                    if let before = characterBeforeCaret(), Self.continuesWord(before) { return .passThrough }
+                // "@" first: one @ (Composer+OneAt.swift), or a command written out ("@question …"). Only at the start:
+                // anywhere else it is the key as any other symbol is (Composer+MagicKeyStart.swift), "bob@example.com".
+                if event.printableText == commandTrigger, magicKeyAtStart() {
                     // Text selected in the field: the command works on it, written in the panel (the field keeps it selected).
                     // Where the field reads it after the key, the draft waits in the panel for it (`selectionPending`).
                     selection = readSelection().flatMap { Selection.isNone($0.text) ? nil : $0 }
@@ -2288,7 +2223,7 @@ public final class Composer {
         if composing, !engineState.candidates.isEmpty, modifiers.isEmpty {
             switch candidateKey(event.key, engine, inARow: horizontalCandidates || oneAt != nil) {
             case let .send(key)?: rimeEvent = rimeEvent.replacingKey(key)
-            case .nothing?: return .consumed()
+            case let .done(effects)?: return .consumed(effects)
             case nil: break
             }
         }
@@ -2347,30 +2282,6 @@ public final class Composer {
         if let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
         appendTyped(text, afterVoice: afterVoice)
         return .consumed([.updateMarkedText, .showPanel])
-    }
-
-    private enum CandidateKey {
-        /// The engine gets this key instead.
-        case send(Key)
-        /// Nothing to do (no other page).
-        case nothing
-    }
-
-    /// An arrow key on the engine's candidates, as macOS's own panel has them. In a row (`inARow`): ← → are the previous
-    /// and next candidate (the engine's ↑↓, which go on from a page's last to the next page's first and back from its
-    /// first to the previous page's last), ↑↓ the previous and next page (its Page Up and Down). In a column ↑↓ are the
-    /// engine's own (the same, down the column) and ← → turn the page; the cursor in the pinyin moves with ⌥← ⌥→ (a
-    /// syllable at a time) in either. Hindi's spellings are one page: its page keys do nothing. Nil for the other keys
-    /// (- = turn the page in either).
-    private func candidateKey(_ key: Key, _ engine: PinyinEngine, inARow: Bool) -> CandidateKey? {
-        let page: (Key) -> CandidateKey = { engine.language == .hindi ? .nothing : .send($0) }
-        switch key {
-        case .arrow(.left): return inARow ? .send(.arrow(.up)) : page(.pageUp)
-        case .arrow(.right): return inARow ? .send(.arrow(.down)) : page(.pageDown)
-        case .arrow(.up): return inARow ? page(.pageUp) : nil
-        case .arrow(.down): return inARow ? page(.pageDown) : nil
-        default: return nil
-        }
     }
 
     // MARK: - Paste
@@ -2517,12 +2428,6 @@ public final class Composer {
     }
 
     // MARK: - Command palette
-
-    /// Whether an "@" right after `c` is part of a word, as in an email address or `user@host`, and not a command: an
-    /// ASCII letter or digit, ".", "_" or "-". (Not after Chinese: "谢谢@张三" is a mention.)
-    public static func continuesWord(_ c: Character) -> Bool {
-        c.isASCII && (c.isLetter || c.isNumber || c == "." || c == "_" || c == "-")
-    }
 
     /// Keys while a command name is typed after "@" inside a command's text (`palette`): letters narrow the list, Tab,
     /// Space, Return or a digit pick a command, ↑↓ move, ⌫ edits, Esc removes the "@…". Any other key, or a letter no
@@ -2762,7 +2667,7 @@ public final class Composer {
     }
 
     /// Collects the engine's commit and new state after it processed something.
-    private func afterEngineChange(_ engine: PinyinEngine, effects: [Effect]) -> [Effect] {
+    func afterEngineChange(_ engine: PinyinEngine, effects: [Effect]) -> [Effect] {
         var effects = effects
         if let committed = engine.takeCommit(), !committed.isEmpty {
             effects += accept(committed)
@@ -2885,14 +2790,15 @@ public final class Composer {
 
     // MARK: - Voice
 
-    private func startVoice() -> [Effect] {
-        // An accent waiting and a Hangul syllable being typed go in first: the transcript follows them.
-        var effects = typeWaitingAccent() + finishHangul()
+    func startVoice() -> [Effect] {
+        // An accent waiting, a Hangul syllable being typed and Code's word held (its rows the session's, over the panel)
+        // go in first: the transcript follows them.
+        var effects = typeWaitingAccent() + finishHangul() + endCodeWord()
         if isLevelTwo { effects += backToDraft() }
-        // "@q" + hold right ⌥: the command is picked, and the dictation is what follows it (one @'s letters composed as
-        // pinyin were its name: they go, as when its row is picked).
+        // "@q" + hold fn: the command is picked (one @'s highlighted row, `oneAtVoiceCommand`), and the dictation is what
+        // follows it (one @'s letters composed as pinyin were its name: they go, as when its row is picked).
         if paletteQuery != nil, !paletteMatches.isEmpty {
-            effects += oneAt != nil ? doOneAt(.command(paletteMatches[paletteHighlighted]), run: false) : complete(paletteMatches)
+            effects += oneAt != nil ? doOneAt(.command(oneAtVoiceCommand), run: false) : complete(paletteMatches)
         }
         // Pinyin still being typed is converted first; the transcript follows it.
         if let engine, engine.snapshot().isComposing, let text = engine.commitComposition(), !text.isEmpty {
@@ -2909,17 +2815,9 @@ public final class Composer {
         return effects + [.updateMarkedText, .showPanel, .startVoice(id: voiceCounter, language: language)]
     }
 
-    private func releaseVoice(id: Int, text: String) -> [Effect] {
+    func releaseVoice(id: Int, text: String) -> [Effect] {
         voice = .finishing(id: id, text: text)
         return [.stopVoice(id: id), .showPanel]
-    }
-
-    private func cancelVoice(_ id: Int, refresh: Bool = true) -> [Effect] {
-        voice = .off
-        actsAfterVoice = false
-        guard refresh else { return [.cancelVoice(id: id)] }
-        setLevelOnePhase()
-        return [.cancelVoice(id: id), .updateMarkedText, wantsPanel ? .showPanel : .hidePanel]
     }
 
     /// `text` as it continues the draft: English words get a separating space.
@@ -3180,8 +3078,8 @@ public final class Composer {
         resetRefine()
         // Local, like a note: no AI, nothing sent, so neither a No-AI app nor secure input holds it back.
         if command.kind == .snippet { return .consumed(insertSnippet(command)) }
-        let typed = sentText
-        // `@reply`, and any command while its screenshot is still being read (Composer+Reply.swift).
+        let typed = typedBesideFront(sentText, saved: saved)
+        // `@reply`, and any command while its screenshot (or the window) is still being read (Composer+Reply.swift).
         if let response = startReply(command, typed: typed) { return response }
         // The text selected when the draft started (`selectionInUse`): the command's text when nothing is typed after
         // it; a question typed after it is about it. Otherwise what is typed is the text (and for `@improve` and
@@ -3195,7 +3093,7 @@ public final class Composer {
         } else {
             input = selected ?? typed
         }
-        if let screenshot, command.kind != .convert { input = Prompt.withScreenshot(input, screenshot) }
+        if let screenshot, command.kind != .convert { input = withAttached(input, screenshot) }
         if command.kind == .message { return startMessage(command, input: input) }
         if command.kind == .settings, !isLevelTwo {
             return .consumed(finish(committing: "") + [command == .stats ? .openSettingsAt(.weekStats) : .openSettings, used(command)])
@@ -3304,12 +3202,6 @@ public final class Composer {
         highlightOverride = nil
         activeCommand = command
         return requestCounter
-    }
-
-    /// The response to the action key once `start` is the request's effect (`beginRequest`): the panel shows it, each of
-    /// `commands` (it and those inside its text) counts as used, and code in the text that wasn't run (`codeLeft`) is said.
-    func requestStarted(_ start: Effect, commands: [Command], codeLeft: Bool) -> Response {
-        .consumed([start, .updateMarkedText, .showPanel] + commands.map(used) + (codeLeft ? [.notice(messages.codeNotRun)] : []))
     }
 
     // MARK: Snippets
@@ -3673,7 +3565,7 @@ public final class Composer {
     /// the session closed): start over with nothing pending, without inserting anything or sending a request.
     public func appTookMarkedText() -> [Effect] {
         let wasRequesting = isLevelTwo
-        let recording = voice.id
+        let recording = voiceEnds(.app)
         draft = ""
         pendingAccent = nil
         _ = hangul.flush()
@@ -3699,9 +3591,9 @@ public final class Composer {
 
     // MARK: - Action key
 
-    /// ⌥Space, when that is the action key (an Option tap arrives as modifier changes instead).
-    /// The action key as a key press: Return, or ⌥Space (an Option tap arrives as modifier changes).
-    /// While right ⌥ is held for dictation, Return arrives as ⌥Return.
+    /// The action key as a key press: Return, ⌥Space or a recorded shortcut (an Option tap arrives as modifier changes),
+    /// and Space where it is the action key while dictation runs hands-free (Composer+VoicePair.swift).
+    /// While the voice key is held for dictation, Return arrives with it (with no modifier for fn, Ctrl+Enter on Windows).
     func isActionKey(_ event: KeyEvent) -> Bool {
         let modifiers = event.modifiers.subtracting(.capsLock)
         switch actionKey {
@@ -3709,12 +3601,14 @@ public final class Composer {
             let listening: Bool
             if case .listening = voice { listening = true } else { listening = false }
             return (event.key == .enter || event.key == .keypadEnter)
-                && (modifiers.isEmpty || listening && modifiers == Modifiers.kind(modifierRoles.voiceHold.kind))
+                && (modifiers.isEmpty || listening && modifiers == voiceKeyWithKeys)
         case .optionSpace:
             return event.key == .space && modifiers == Modifiers.kind(modifierRoles.actionTap)
         case let .shortcut(key):
             return key.matches(event, roles: modifierRoles)
-        case .optionTap, .space:
+        case .space:
+            return listensHandsFree && event.key == .space && modifiers.isEmpty
+        case .optionTap:
             return false
         }
     }
@@ -3874,7 +3768,7 @@ public final class Composer {
             effects.append(leaving && activeCommand?.script?.output == .show ? .detachScript(id: id) : .cancelConversion)
         }
         resetRefine()
-        if let id = voice.id { effects += cancelVoice(id, refresh: false) }
+        if let id = voice.id { effects += cancelVoice(id, refresh: false, because: .other) }
         engine?.clearComposition()
         engineState = engine?.snapshot() ?? .empty
         draft = ""

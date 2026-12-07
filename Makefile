@@ -85,14 +85,18 @@ ZHUYIN_FILES := bopomofo.schema.yaml zhuyin.yaml terra_pinyin.dict.yaml stroke.s
 
 # Shape codes (辅助码, Settings → Input → Chinese → Typing: `ShapeCode`): HowcanoeWang/rime-lua-aux-code (MIT) at a pinned
 # commit, its filter (lua/aux_code.lua; never its updater, which downloads) and the tables of it the app may carry: 墨奇
-# (from gaboolic/moqima-tables, MIT), 鹤形 (the repository's own, MIT), 五笔 86 and 仓颉 (from rime/rime-wubi and
-# rime/rime-cangjie, LGPL-3.0). Not its 自然码 table (copperay/ZRM_Aux-code: no license, "禁止商用"). The app carries them,
-# not the pack: the filter with its other Lua (Contents/SharedSupport/rime-lua), the tables in
-# Contents/SharedSupport/rime-aux-code/aux_code, linked into the Chinese pack (`LanguagePackStore.linkData`), each
-# source's license beside them (rime-aux-code/LICENSE, rime-aux-code/<repository>/), fetched at a pinned commit.
+# (from gaboolic/moqima-tables, MIT), 鹤形 (the repository's own, MIT) and 五笔 86 (from rime/rime-wubi, LGPL-3.0). Not its
+# 自然码 table (copperay/ZRM_Aux-code: no license, "禁止商用"). The app carries them, not the pack: the filter with its
+# other Lua (Contents/SharedSupport/rime-lua), the tables in Contents/SharedSupport/rime-aux-code/aux_code, linked into
+# the Chinese pack's aux_code file by file (`LanguagePackStore.linkData`, `ShapeCode.appTables`), each source's license
+# beside them (rime-aux-code/LICENSE, rime-aux-code/<repository>/), fetched at a pinned commit. Its 仓颉 table
+# (AUX_CODE_PACK_TABLE, made from rime/rime-cangjie's cangjie5.dict.yaml, whose header says "License: GPL") is the
+# Chinese pack's, with Quick's data (QUICK_DATA), never the app's (owner, 2026-12-05: no file with a GPL header in the
+# app).
 AUX_CODE_COMMIT := f9780033396f8998697c2a004d40bd543c46308b
 AUX_CODE_SHA256 := 863cda2fe0266af8af3d66a06ebd00a1d65f3bf6a3945ae386d29ba5cf40b762
-AUX_CODE_TABLES := moqi_aux_code.txt flypy_full.txt wubi86-code.txt cangjie5_quick_code.txt
+AUX_CODE_TABLES := moqi_aux_code.txt flypy_full.txt wubi86-code.txt
+AUX_CODE_PACK_TABLE := cangjie5_quick_code.txt
 MOQIMA_TABLES_COMMIT := 6d8ba8f1c57466f358e682baefe11bbd0fe389ab
 RIME_WUBI_COMMIT     := 152a0d3f3efe40cae216d1e3b338242446848d07
 RIME_CANGJIE_COMMIT  := fcb3d7dd94ac1304663d575727d24d8107f6b082
@@ -108,6 +112,28 @@ RIME_WUBI_AUTHORS_SHA256 := 4e4ca0e3ae6763a7cd5913f92c3b28091a7ec97d5cf4fc96c8f1
 WUBI_FILES := wubi86.schema.yaml wubi86.dict.yaml
 RIME_WUBI_SCHEMA_SHA256 := cdb5aac1a9aa071552d5fdffdfe5a6618b429b19358b8b1e003130e835d5a166
 RIME_WUBI_DICT_SHA256   := f833d86b72341fe82e069a425b6625f29ef85f1bc0f34f6fb7975fe514888b5a
+
+# Quick (速成, Settings → Common → Chinese typing), LGPL-3.0: rime-quick's `quick5` schema, its dictionary and the
+# characters that dictionary adds (quick5.supplement), and rime-cangjie's Cangjie table it imports
+# (cangjie5.base.dict.yaml, at the commit the shape codes' table is from: RIME_CANGJIE_COMMIT), unmodified, each file
+# checked against its sha256. The table's header says "License: GPL" while rime-cangjie's LICENSE is the LGPL-3.0
+# (THIRD_PARTY_NOTICES.md says so): they are the Chinese pack's (its top, librime's shared data, since its 1.1.0), never
+# the app's (owner, 2026-12-05: no file with a GPL header in the app), with the Cangjie shape codes' table
+# (aux_code/AUX_CODE_PACK_TABLE), which is made from rime-cangjie's too. librime compiles them where Quick is picked (a
+# couple of seconds), their words weighed by rime-essay's essay.txt (Zhuyin's data, the app's). Each repository's
+# LICENSE and AUTHORS go with them (rime-quick/<repository>/ in the pack). What the schema takes from other repositories
+# (luna_pinyin's dictionary for its reverse lookup after "`") its patch takes from rime-ice's data instead
+# (`PinyinScheme.ownPatch`): nothing more.
+RIME_QUICK_COMMIT := 207d1efcc0dc9574510b61be861544edcf993736
+QUICK_FILES := quick5.schema.yaml quick5.dict.yaml quick5.supplement.dict.yaml cangjie5.base.dict.yaml
+RIME_QUICK_SCHEMA_SHA256     := f890706cde4776e2fdc800cf1d7ba40f24a33d33ae814fd03564dc5f773b82ed
+RIME_QUICK_DICT_SHA256       := 47dee37657c75afce60b3c65e650dbcbd4df39e4a7aecba7153ab56649632cd0
+RIME_QUICK_SUPPLEMENT_SHA256 := c7e38622084f4be1c64a240f64e41ec5571da22563e60ea14028945e3f76a4b7
+RIME_QUICK_LICENSE_SHA256    := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
+RIME_QUICK_AUTHORS_SHA256    := b6b8569734aa9f2363bfad23d4f848ca88aee2aca8e592188202eca52676f5c0
+RIME_CANGJIE_BASE_SHA256     := 0b7a801720bbf04cea06c55577c159e2e67b9bbb763bf00026a8520497772799
+RIME_CANGJIE_LICENSE_SHA256  := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
+RIME_CANGJIE_AUTHORS_SHA256  := fdc15be409ae8776d516385da6f9e021b49f98fa58d3c610c11227f0d8ba35bb
 
 # Where they go, ThirdParty: $ALLINONEIME_THIRDPARTY if it is set (an absolute path, a folder several checkouts share,
 # say), else ThirdParty here. The one setting: Package.swift (librime's folder), the Rime tests (rime-ice's data) and
@@ -125,16 +151,25 @@ ZHUYIN_DATA  := $(DEPS)/rime-zhuyin
 ZHUYIN_BUILT := $(RIME_DATA)/bopomofo.schema.yaml
 WUBI_DATA  := $(DEPS)/rime-wubi
 WUBI_BUILT := $(RIME_DATA)/wubi86.dict.yaml
+QUICK_DATA  := $(DEPS)/rime-quick
+# The Cangjie shape codes' table, the last file of the Chinese pack's own data (a folder from before it had it, Quick's
+# alone as the app carried it, is made again).
+QUICK_BUILT := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 # The shape codes' (its sources' licenses last).
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
-AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-cangjie/AUTHORS
+AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
 
-# The Chinese language pack (Core/Sources/AllInOneIMECore/LanguagePack.swift): rime-ice's data, prebuilt, without
-# its Lua (the app carries that). The app ships English only; users download the pack in Settings → Input.
+# The Chinese language pack (Core/Sources/AllInOneIMECore/LanguagePack.swift): rime-ice's data, prebuilt, and, since
+# 1.1.0, rime-ice's Lua scripts and lunar database (its lua/, rime-ice's LICENSE beside them: GPL-3.0, never the app's
+# since 0.7.7), Quick's data and the Cangjie shape codes' table (QUICK_DATA: what has a GPL header, or only goes with it).
+# The app ships English only; users download the pack in Settings → Input.
 # Its archive is a release asset of the language library repository (MicroZ-LLC/AllInOneIME-languages), listed in
-# its signed packs.json.
+# its signed packs.json. PACK_MIN_APP: the first app version that reads this pack's layout (its own aux_code folder and
+# lua/, the app's tables and Lua linked in file by file); an earlier one refuses a pack with lua/, and links aux_code
+# whole (it would keep the pack's folder and lose the Moqi, Xiaohe and Wubi tables), so the library offers it 1.0.0 still.
 PACK_ID      := zh-pinyin
-PACK_VERSION := 1.0.0
+PACK_VERSION := 1.1.0
+PACK_MIN_APP := 0.7.7
 PACK_NAME    := $(PACK_ID)-$(PACK_VERSION)
 PACK         := $(BUILD_DIR)/packs/$(PACK_NAME).tar.xz
 PACK_URL     := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download/$(PACK_NAME)/$(PACK_NAME).tar.xz
@@ -143,11 +178,11 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check redaction-words dmg update-zip update-manifest update-test test test-core test-mac check-ios lint lint-baseline swiftlint ratchet portable changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check redaction-words dmg update-zip update-manifest update-test test test-core test-mac check-ios lint lint-baseline swiftlint ratchet portable changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
-deps: $(RIME_LIB) $(RIME_BUILT) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(AUX_CODE_BUILT)
+deps: $(RIME_LIB) $(RIME_BUILT) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(QUICK_BUILT) $(AUX_CODE_BUILT)
 
 $(RIME_LIB):
 	mkdir -p $(DEPS)
@@ -216,8 +251,27 @@ $(WUBI_BUILT): $(RIME_BUILT)
 	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),AUTHORS,$(RIME_WUBI_AUTHORS_SHA256),$(WUBI_DATA))
 	cp $(addprefix $(WUBI_DATA)/,$(WUBI_FILES)) $(RIME_DATA)/
 
-# The shape codes' filter and tables in AUX_CODE_DATA (lua/aux_code.lua, aux_code/*.txt), as the app carries them; the
-# Rime tests link them as the app does. Its sources' licenses last (AUX_CODE_BUILT).
+# The Chinese pack's own data beyond rime-ice's in QUICK_DATA, as the pack has it: Quick's (each repository's LICENSE
+# and AUTHORS in a folder of its name) and the Cangjie shape codes' table (aux_code/, as rime-lua-aux-code's archive has
+# it). Never put in RIME_DATA: `make pack` merges the two in a folder of its own (PACK_DATA), and the Rime tests read it
+# here.
+$(QUICK_BUILT): $(AUX_CODE_BUILT)
+	rm -rf $(QUICK_DATA) && mkdir -p $(QUICK_DATA)
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.schema.yaml,$(RIME_QUICK_SCHEMA_SHA256),$(QUICK_DATA))
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.dict.yaml,$(RIME_QUICK_DICT_SHA256),$(QUICK_DATA))
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.supplement.dict.yaml,$(RIME_QUICK_SUPPLEMENT_SHA256),$(QUICK_DATA))
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),LICENSE,$(RIME_QUICK_LICENSE_SHA256),$(QUICK_DATA)/rime-quick)
+	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),AUTHORS,$(RIME_QUICK_AUTHORS_SHA256),$(QUICK_DATA)/rime-quick)
+	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),cangjie5.base.dict.yaml,$(RIME_CANGJIE_BASE_SHA256),$(QUICK_DATA))
+	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),LICENSE,$(RIME_CANGJIE_LICENSE_SHA256),$(QUICK_DATA)/rime-cangjie)
+	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),AUTHORS,$(RIME_CANGJIE_AUTHORS_SHA256),$(QUICK_DATA)/rime-cangjie)
+	mkdir -p $(QUICK_DATA)/aux_code
+	cp $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE) $(QUICK_DATA)/aux_code/
+	touch $@
+
+# The shape codes' filter and tables in AUX_CODE_DATA (lua/aux_code.lua, aux_code/*.txt), the Rime tests' folder of
+# them; the app takes its own (AUX_CODE_TABLES) by name, the Chinese pack the Cangjie table (QUICK_BUILT). Its sources'
+# licenses last (AUX_CODE_BUILT), but rime-cangjie's, which go with the pack's.
 $(AUX_CODE_BUILT):
 	mkdir -p $(DEPS)
 	[ -f $(DEPS)/rime-lua-aux-code-$(AUX_CODE_COMMIT).tar.gz ] || curl -fsSL -o $(DEPS)/rime-lua-aux-code-$(AUX_CODE_COMMIT).tar.gz \
@@ -225,12 +279,10 @@ $(AUX_CODE_BUILT):
 	echo "$(AUX_CODE_SHA256)  $(DEPS)/rime-lua-aux-code-$(AUX_CODE_COMMIT).tar.gz" | shasum -a 256 -c -
 	rm -rf $(AUX_CODE_DATA) && mkdir -p $(AUX_CODE_DATA)
 	tar xzf $(DEPS)/rime-lua-aux-code-$(AUX_CODE_COMMIT).tar.gz -C $(AUX_CODE_DATA) --strip-components 1 \
-		$(addprefix rime-lua-aux-code-$(AUX_CODE_COMMIT)/,LICENSE lua/aux_code.lua $(addprefix aux_code/,$(AUX_CODE_TABLES)))
+		$(addprefix rime-lua-aux-code-$(AUX_CODE_COMMIT)/,LICENSE lua/aux_code.lua $(addprefix aux_code/,$(AUX_CODE_TABLES) $(AUX_CODE_PACK_TABLE)))
 	$(call aux-code-license,gaboolic/moqima-tables,$(MOQIMA_TABLES_COMMIT),LICENSE,38df95976ee2af13c6782bbddbb6048d5a4ac0496505591a1e3abfcac3a430cc)
 	$(call aux-code-license,rime/rime-wubi,$(RIME_WUBI_COMMIT),LICENSE,$(RIME_WUBI_LICENSE_SHA256))
 	$(call aux-code-license,rime/rime-wubi,$(RIME_WUBI_COMMIT),AUTHORS,$(RIME_WUBI_AUTHORS_SHA256))
-	$(call aux-code-license,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),LICENSE,da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768)
-	$(call aux-code-license,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),AUTHORS,fdc15be409ae8776d516385da6f9e021b49f98fa58d3c610c11227f0d8ba35bb)
 
 # Only the OpenCC files the app uses (ChineseCharacters.openCCFiles in the core), out of the asset's share/opencc.
 $(OPENCC_BUILT):
@@ -297,6 +349,9 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	# reads for a question about AllInOneIME (UserGuide in the core).
 	cp Resources/icon.tiff Resources/panel-icon.tiff Resources/AppIcon.icns Resources/user-guide.md LICENSE THIRD_PARTY_NOTICES.md \
 		"$(APP)/Contents/Resources/"
+	# The GPL-3.0's text, which the LGPL-3.0 of Zhuyin's and Wubi's data asks to go with it (a license document: nothing
+	# in the app is GPL; Scripts/check-bundle-licenses.sh allows this one copy).
+	mkdir -p "$(APP)/Contents/Resources/licenses" && cp Resources/licenses/GPL-3.0.txt "$(APP)/Contents/Resources/licenses/"
 	# The logos of Settings → AI's choices (made from the SVGs beside them: Scripts/make-ai-logos.swift).
 	mkdir -p "$(APP)/Contents/Resources/AILogos" && cp Resources/AILogos/*.pdf "$(APP)/Contents/Resources/AILogos/"
 	for lang in en zh-Hans; do \
@@ -307,15 +362,18 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	printf 'APPL????' > "$(APP)/Contents/PkgInfo"
 	cp $(RIME_LIB) "$(APP)/Contents/Frameworks/"
 	cp -R $(RIME_DIST)/lib/rime-plugins "$(APP)/Contents/Frameworks/"
-	# Only rime-ice's Lua scripts (code, so never downloaded): the dictionaries are the Chinese pack. Beside them our own
-	# filter of the candidates removed (lua_filter@*allinoneime_removed, which rime_ice.custom.yaml adds).
-	cp -R $(RIME_DATA)/lua "$(APP)/Contents/SharedSupport/rime-lua"
-	cp $(RIME_DATA)/LICENSE "$(APP)/Contents/SharedSupport/rime-lua/LICENSE"
+	# The app's own Lua alone (`LanguagePackStore.appLua`), linked into the Chinese pack's lua/ file by file: our filter of
+	# the candidates removed (lua_filter@*allinoneime_removed, which rime_ice.custom.yaml adds) and the shape codes'
+	# filter (MIT), unmodified. Nothing of rime-ice's (its Lua scripts and lunar.db, GPL-3.0, are the pack's since its
+	# 1.1.0). The shape codes' tables in rime-aux-code (linked into the Chinese pack, `LanguagePackStore.linkData`), with
+	# each source's license; the notices are in THIRD_PARTY_NOTICES.md. The tables by name: never the Cangjie one, the
+	# pack's, which a ThirdParty from before may still have.
+	mkdir -p "$(APP)/Contents/SharedSupport/rime-lua"
 	cp Resources/rime/lua/allinoneime_removed.lua "$(APP)/Contents/SharedSupport/rime-lua/"
-	# The shape codes' filter (MIT) with them, unmodified; its tables in rime-aux-code (linked into the Chinese pack,
-	# `LanguagePackStore.linkData`), with each source's license; the notices are in THIRD_PARTY_NOTICES.md.
 	cp $(AUX_CODE_DATA)/lua/aux_code.lua "$(APP)/Contents/SharedSupport/rime-lua/"
-	for item in aux_code LICENSE moqima-tables rime-wubi rime-cangjie; do \
+	mkdir -p "$(APP)/Contents/SharedSupport/rime-aux-code/aux_code"
+	cp $(addprefix $(AUX_CODE_DATA)/aux_code/,$(AUX_CODE_TABLES)) "$(APP)/Contents/SharedSupport/rime-aux-code/aux_code/"
+	for item in LICENSE moqima-tables rime-wubi; do \
 		ditto "$(AUX_CODE_DATA)/$$item" "$(APP)/Contents/SharedSupport/rime-aux-code/$$item" || exit 1; \
 	done
 	# OpenCC's data for Traditional characters, with librime (its .ocd2 format is the linked OpenCC's), not in the pack;
@@ -325,7 +383,7 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	# Zhuyin's data (LGPL-3.0, each repository's LICENSE and AUTHORS in a folder of its name), linked into the Chinese
 	# pack (`LanguagePackStore.linkData`); its notice is in THIRD_PARTY_NOTICES.md.
 	ditto $(ZHUYIN_DATA) "$(APP)/Contents/SharedSupport/rime-zhuyin"
-	# Wubi's (LGPL-3.0, rime-wubi's LICENSE and AUTHORS beside), the same way.
+	# Wubi's (LGPL-3.0, rime-wubi's LICENSE and AUTHORS beside), the same way. Not Quick's: the Chinese pack's (QUICK_DATA).
 	ditto $(WUBI_DATA) "$(APP)/Contents/SharedSupport/rime-wubi"
 	# Hardened runtime: library validation then only loads code signed by the same team, and
 	# DYLD_* injection is ignored. Ad-hoc signing (no identity) can't use it. The entitlements
@@ -370,6 +428,9 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 			fi; \
 		fi; \
 	fi
+	# The whole app, last: nothing GPL in it (THIRD_PARTY_NOTICES.md's list; the owner, 2026-12-05). A GPL file stops
+	# the build here, and `make install` and `make dmg` with it.
+	Scripts/check-bundle-licenses.sh "$(APP)"
 	@echo "Built $(APP)"
 
 # Both icons come from the 1024 px artwork Resources/AppIcon.png: the app icon (input method and
@@ -624,10 +685,25 @@ check: lint test
 check-ios:
 	cd $(CORE) && xcodebuild -scheme AllInOneIMECore -destination generic/platform=iOS -derivedDataPath .build/ios -quiet build
 
+# The Chinese pack's data as the pack has it, in this checkout's build folder: rime-ice's (RIME_DATA, cloned: on APFS
+# it takes no room: its lua/, the scripts and lunar.db, with rime-ice's LICENSE put beside them) with the pack's own
+# (QUICK_DATA) over it. Made anew each time, never in RIME_DATA itself: a ThirdParty several checkouts share
+# (ALLINONEIME_THIRDPARTY) is read by other branches too, whose `make pack` takes RIME_DATA as it is (a 1.0.x pack must
+# not get Quick's data).
+PACK_DATA := $(BUILD_DIR)/packs/$(PACK_ID)-data
+define pack-data
+	rm -rf $(PACK_DATA) && mkdir -p $(dir $(PACK_DATA))
+	cp -cR $(RIME_DATA) $(PACK_DATA)
+	cp $(RIME_DATA)/LICENSE $(PACK_DATA)/lua/LICENSE
+	ditto $(QUICK_DATA) $(PACK_DATA)
+endef
+
 # build/packs/zh-pinyin-<version>.tar.xz, its .sha256, and its packs.json entry (.json) for
-# Scripts/build-packs-index.swift. The minimum app version is this one.
-pack: $(RIME_BUILT)
-	EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh $(RIME_DATA) $(PACK_ID) $(PACK_VERSION) $(VERSION) "rime-ice $(RIME_ICE_TAG)" "$(PACK_URL)" $(PACK)
+# Scripts/build-packs-index.swift: rime-ice's data and Lua (lua/) with the pack's own beside it (PACK_DATA), not the
+# app's Zhuyin and Wubi data. The minimum app version is PACK_MIN_APP.
+pack: $(RIME_BUILT) $(QUICK_BUILT)
+	$(pack-data)
+	EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh $(PACK_DATA) $(PACK_ID) $(PACK_VERSION) $(PACK_MIN_APP) "rime-ice $(RIME_ICE_TAG)" "$(PACK_URL)" $(PACK)
 
 # Every pack: Chinese, Korean, Hindi.
 packs: pack $(KO_PACK) $(HI_PACK)
@@ -658,8 +734,9 @@ $(HI_PACK): $(CORE)/LanguagePacks/hi-phonetic/hindi.json
 
 # The Chinese pack from this checkout's data, into the installed input method's packs folder, without a
 # download (a developer's Mac before the pack is published).
-install-pack: $(RIME_BUILT)
-	"$$($(INSTALLED_APP))/Contents/MacOS/$(APP_NAME)" --adopt-pack "$(abspath $(RIME_DATA))" $(PACK_VERSION)
+install-pack: $(RIME_BUILT) $(QUICK_BUILT)
+	$(pack-data)
+	"$$($(INSTALLED_APP))/Contents/MacOS/$(APP_NAME)" --adopt-pack "$(abspath $(PACK_DATA))" $(PACK_VERSION)
 
 # Stops the running IME (macOS relaunches it on next use), replaces the bundle, registers it
 # (--register also keeps it in the user's input sources, so Ctrl+Space reaches it).
@@ -744,18 +821,25 @@ screenshots: selftest
 	swift Scripts/make-readme-images.swift "$(OUT)" docs
 	swift Scripts/make-readme-images.swift "$(OUT)" docs/en en
 
-# The menu bar panel on screen, frosted glass over a colorful window (an offscreen render can't blur):
-# docs/panel-glass.png, docs/panel-swipe.png (a row swiped open), docs/candidates-glass.png (the
-# candidate panel), docs/candidates-horizontal.png (in a row), docs/language-menu.png (Settings → General's
-# interface language menu, open) and docs/note-save-to-menu.png (@note's Save to menu, open; the release notes show
-# them cropped), and docs/en/ in English. Run it with CFFIXED_USER_HOME set to a sample home, so the Plugins page
-# lists none of your plugins. Shows
-# windows for a few seconds; needs the screen unlocked.
-panel-images: app
+# The menu bar panel drawn offscreen over a colorful backdrop, its glass that backdrop blurred, with sample data:
+# docs/panel-glass.png, docs/panel-swipe.png (a row swiped open); then on screen, frosted glass over a colorful window:
+# docs/candidates-glass.png (the candidate panel), docs/candidates-horizontal.png (in a row), docs/language-menu.png
+# (Settings → General's interface language menu, open) and docs/note-save-to-menu.png (@note's Save to menu, open; the
+# release notes show them cropped), and docs/en/ in English. Run it with CFFIXED_USER_HOME set to a sample home, so the
+# Plugins page lists none of your plugins. Shows windows for a few seconds; needs the screen unlocked.
+# It also writes the website's pictures (site-images below).
+panel-images: app site-images
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs/en
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs zh
+	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs/en screen
+	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs zh screen
 	mv docs/en/panel.png docs/en/panel-glass.png && mv docs/en/candidates.png docs/en/candidates-glass.png
 	mv docs/panel.png docs/panel-glass.png && mv docs/candidates.png docs/candidates-glass.png
+
+# The website's panel pictures, site/public/images/panel-swipe.jpg and panel-swipe-zh.jpg: drawn offscreen (no screen
+# needed), the backdrop without text, scaled to 1520 × 900 (Scripts/make-site-images.sh). Run on the Mac mini.
+site-images: app
+	Scripts/make-site-images.sh "$(APP)/Contents/MacOS/$(APP_NAME)"
 
 # Types into a real NSTextView in a separate app through the *installed* input method and the
 # system text input path (switches the input source for the test and restores it afterwards).

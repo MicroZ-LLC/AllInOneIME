@@ -14,7 +14,8 @@ extension SettingsSpot {
         case .inputLanguages, .pinyinScheme, .chineseCharacters, .switchKey, .candidateLayout,
              .magicKey, .outputLanguages, .clipboardHistory, .autocomplete:
             return .common
-        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .englishWords, .codingLanguage, .actionKey: return .inputAndKeys
+        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements, .englishWords, .codingLanguage, .actionKey:
+            return .inputAndKeys
         case .suggestions, .suggestionsInsert, .appInserts: return .suggestions
         case .hideSensitive, .wordsToHide, .appsWithoutAI, .pageContext, .learnEnglishWords, .learned, .installID:
             return .privacy
@@ -36,7 +37,7 @@ extension SettingsSpot {
     /// The input whose options section (Input and keys) holds it.
     var chip: Input? {
         switch self {
-        case .fuzzyPinyin, .personalDictionaries, .removedCandidates: return .language(.chinese)
+        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements: return .language(.chinese)
         case .englishWords: return .language(.english)
         case .codingLanguage: return .code
         default: return nil
@@ -53,6 +54,8 @@ extension SettingsSpot {
         case .fuzzyPinyin: return tr("模糊音", "Fuzzy pinyin")
         case .personalDictionaries: return tr("个人词库", "Personal Dictionaries")
         case .removedCandidates: return tr("删掉的候选词", "Removed candidates")
+        // Its section's name: the switch's own words ("Show macOS Text Replacements") say it again.
+        case .textReplacements: return tr("文本替换", "Text Replacements")
         case .englishWords: return tr("你的英文词", "Your English words")
         case .codingLanguage: return tr("代码", "Code")
         case .outputLanguages: return tr("翻译成", "Translate to")
@@ -79,7 +82,7 @@ extension SettingsSpot {
         case .hideSensitive: return tr("发送前隐藏敏感信息", "Hide sensitive information before sending")
         case .wordsToHide: return tr("要隐藏的词", "Words to hide")
         case .appsWithoutAI: return tr("不用 AI 的 App", "Apps without AI")
-        case .pageContext: return UIText.triggered(tr("@agent 和 @reply 带上 Chrome 里的网页", "@agent and @reply take the Chrome page along"))
+        case .pageContext: return UIText.triggered(UIText.pageContextSwitch)
         case .rememberQuestions: return tr("记住最近的问题", "Remember recent questions")
         case .learnEnglishWords: return tr("学习英文词", "Learn English words")
         case .learned: return tr("学到的内容", "Learned")
@@ -111,6 +114,7 @@ extension SettingsSpot {
         case .chineseCharacters: return UIText.chineseCharactersHelp
         case .fuzzyPinyin: return tr("分不清的音两种拼法都能打出来，比如 zh 和 z：打 zi 也有「之」", "Sounds you don't tell apart typed either way, e.g. zh and z: zi also offers 之")
         case .personalDictionaries: return tr("UTF-8 Rime .dict.yaml，最多 32 MiB", "UTF-8 Rime .dict.yaml, up to 32 MiB")
+        case .textReplacements: return TextReplacementsSection.note
         case .autocomplete: return tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
         case .suggestions:
             return tr("插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
@@ -119,7 +123,7 @@ extension SettingsSpot {
         case .appInserts:
             return tr("这里的 App 用它自己的选择；选「关闭」，那个 App 里就不显示建议。", "An app here inserts its own choice; with Off it shows no suggestions.")
         case .clipboardHistory: return UIText.clipboardHistoryHelp()
-        case .magicKey: return tr("打在句首打开命令列表。", "Typed at the start of a sentence, it opens the commands.")
+        case .magicKey: return tr("行首打它，打开命令。", "Typed at the start of a line, it opens the commands.")
         case .menuBarIcon: return tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away")
         case .iCloudSync: return Self.iCloudNote
         case .previousAppSettings: return Self.previousNote
@@ -167,11 +171,14 @@ extension SettingsSpot {
         // The ways (`TypingWay`) and the schemes by their names in either language (`PinyinScheme.name`): the Shuangpin
         // schemes' row, shown only with Shuangpin, has no spot of its own, so a scheme's name lands here, on the row
         // always shown right above it. Zhuyin by its other names too (Bopomofo, 注音符號, 大千, ㄅㄆㄇ), Wubi by its
-        // others (五筆, wubi86, 五笔字型). The shape codes (`ShapeCode`, no row of the search's own) the same.
+        // others (五筆, wubi86, 五笔字型), Quick by its (Sucheng, 簡易 Jianyi, Cangjie, quick5; not "simplified", which is
+        // the Characters row's: Simplified Cangjie's first word would list this row above it). The shape codes (`ShapeCode`,
+        // no row of the search's own) the same.
         case .pinyinScheme:
             return "shuangpin double pinyin full pinyin typing scheme 双拼 全拼 雙拼 双拼方案 雙拼方案 输入方式 方案 拼音 中文 "
                 + "zhuyin bopomofo daqian taiwan 注音 注音符號 注音符号 大千 標準 标准 ㄅㄆㄇ 台灣 台湾 "
                 + "wubi wubi86 86 五笔 五筆 五笔86 五笔字型 "
+                + "quick quick5 sucheng jianyi cangjie 速成 簡易 简易 简化仓颉 簡化倉頡 速成输入法 速成輸入法 "
                 + PinyinScheme.others.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
                 + " shape codes aux code 辅助码 辅码 形码 " + UIText.shapeCodeLabel + " "
                 + ShapeCode.allCases.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
@@ -179,6 +186,7 @@ extension SettingsSpot {
         case .fuzzyPinyin: return "zh ch sh z c s 拼音 pinyin"
         case .personalDictionaries: return "dictionary import dict yaml vocabulary 词库 导入 个人"
         case .removedCandidates: return "removed candidates delete remove right-click ⌃⌦ control delete restore 删掉 删除 候选词 右键 恢复 不再出现"
+        case .textReplacements: return "text replacements macos show shortcut phrase keyboard system settings 文本替换 显示 缩写 短语 全文 键盘 系统设置"
         // Not "learn": learning them is Privacy's switch (`learnEnglishWords`), which the search would otherwise rank
         // after this chip in a Chinese interface.
         case .englishWords: return "english words dictionary bedrock 英文词 词典"
@@ -207,7 +215,9 @@ extension SettingsSpot {
         case .hideSensitive: return "privacy hide sensitive information redact placeholder email phone card key token ip address 隐私 隐藏 敏感信息 脱敏 占位符 邮箱 电话 卡号 地址"
         case .wordsToHide: return "words codename names hide 词 代号 名字"
         case .appsWithoutAI: return "no ai apps off 不用 AI 关掉"
-        case .pageContext: return "@agent @reply chrome page context accessibility 网页 辅助功能"
+        case .pageContext:
+            return Features.frontContext ? "@agent @reply chrome page context window front this above accessibility 网页 窗口 这个 上面 辅助功能"
+                : "@agent @reply chrome page context accessibility 网页 辅助功能"
         case .rememberQuestions: return "@question ai commands recent questions history forget 最近的问题 提问 记录 历史 忘掉 AI 命令"
         case .learnEnglishWords: return "learn english words 学习 英文词"
         case .installID: return "install id anonymous count installs statistics update check user agent 安装 编号 匿名 统计 安装数 检查更新"
@@ -281,7 +291,7 @@ extension SettingsSpot {
         // No switch: learned per app; off in the config, its Restore Default row (Advanced).
         case .useSelection: return !config.useSelection
         case .previousAppSettings: return config.appProfiles.values.contains { !$0.previousFields.isEmpty }
-        case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .personalDictionaries, .removedCandidates:
+        case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements:
             return config.inputLanguages.contains(.chinese)
         case .englishWords: return config.inputLanguages.contains { SettingsView.showsEnglishWords(under: $0, config) }
         default: return true
@@ -301,8 +311,12 @@ extension SettingsSpot {
     }
 
     static var pageContextNote: String {
-        UIText.triggered(tr("网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
-                            "The address and what's on screen go along, never a password field; needs Accessibility."))
+        guard Features.frontContext else {
+            return UIText.triggered(tr("网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
+                                       "The address and what's on screen go along, never a password field; needs Accessibility."))
+        }
+        return UIText.triggered(tr("在 @ 后说“这个”“上面”“他说的”（如“@ 总结这个”），就读眼前窗口里看得到的文字：聊天的对话、网页、访达里选中的文件，或别的 App 的窗口，发送前先显示出来；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+                            "Say “this”, “above” or “what he said” after @ (as in “@ summarize this”) and the text you can see in the window in front goes along: a chat's conversation, a web page, Finder's selected files or another app's window, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility."))
     }
 
     static var learnEnglishWordsNote: String {

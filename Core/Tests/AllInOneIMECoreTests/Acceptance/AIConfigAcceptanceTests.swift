@@ -332,6 +332,9 @@ struct AIConfigAcceptanceTests {
             ("openai.baseURL", "https://api.example.com/v1", { $0.openai.baseURL == "https://api.example.com/v1" }),
             ("appProfiles.WeChat.noAI", true, { $0.profile(for: AIC.wechat.bundleID)?.noAI == true }),
             ("appProfiles.WeChat.suggestionsInsert", "titleAndLink", { $0.profile(for: AIC.wechat.bundleID)?.suggestionsInsert == .titleAndLink }),
+            // The magic key (owner, 2026-12-02; AIMagicKeyAcceptanceTests); last, so a failure here
+            // leaves the others checked.
+            ("commandTrigger", "#", { $0.commandTrigger == "#" }),
         ]
         // The table covers the whole allowlist.
         let covered = Set(cases.map(\.key))
@@ -372,7 +375,7 @@ struct AIConfigAcceptanceTests {
             ("extensionSources", ["https://example.com/ext.git"]), ("extensionPreferences", ["a": ["b": "c"]]),
             ("plugins", ["evil"]), ("jargonFile", "/etc/passwd"),
             // keys of the config that aren't on the allowlist
-            ("voiceInput", false), ("actionKey", "space"), ("maxTokens", 99999), ("claudeInBackground", false),
+            ("voiceInputOn", true), ("voiceInput", false), ("actionKey", "space"), ("maxTokens", 99999), ("claudeInBackground", false),
         ]
         let url = try AIC.tempConfig()
         let before = try AIC.bytes(url)
@@ -913,6 +916,9 @@ struct AIConfigAcceptanceTests {
                 #expect(text.components(separatedBy: added).count == 2, "\(name) lacks \(added)")
                 compared = compared.replacingOccurrences(of: added, with: "")
             }
+            // D1 (the owner, 2026-12-01): `voiceInput` is kept as `voiceInputOn`, off by default; put back, the rest
+            // is 0.6.3's (`AcceptanceGolden.changedSince063`).
+            compared = try #require(AcceptanceGolden.text(compared, as063: name), "\(name) lacks a change since 0.6.3")
             #expect(AcceptanceGolden.sha256(compared) == golden, "\(name) differs from 0.6.3")
         }
         // @config's own prompt isn't one of them.

@@ -10,8 +10,9 @@ import Darwin
 /// scenarios, by name: `LunarDatabaseTests.scenarios`, `PersonalDictionaryBuildTests.scenarios`, `RedeployTests.scenarios`,
 /// `TraditionalChineseRimeTests.scenarios`, `RemovedCandidatesFilterRimeTests.scenarios`,
 /// `RemovedDerivedCandidatesRimeTests.scenarios`, `ShuangpinSchemaTests.scenarios`, `ZhuyinSchemaTests.scenarios`,
-/// `WubiSchemaTests.scenarios`, `CandidateKeysSchemeTests.scenarios`, `DeploymentLogTests.scenarios`,
-/// `ShapeCodeRimeTests.scenarios`, `ConcurrentStartRimeTests.scenarios`.
+/// `WubiSchemaTests.scenarios`, `QuickSchemaTests.scenarios`, `CandidateKeysSchemeTests.scenarios`, `DeploymentLogTests.scenarios`,
+/// `ShapeCodeRimeTests.scenarios`, `ConcurrentStartRimeTests.scenarios`, `BracketKeysEnglishCandidateRimeTests.scenarios`,
+/// `LuaStandInRimeTests.scenarios`.
 enum RimeWorker {
     static let scenarioKey = "ALLINONEIME_RIME_WORKER"
     static let rootKey = "ALLINONEIME_RIME_WORKER_ROOT"
@@ -28,10 +29,13 @@ enum RimeWorker {
         .merging(ShuangpinSchemaTests.scenarios) { first, _ in first }
         .merging(ZhuyinSchemaTests.scenarios) { first, _ in first }
         .merging(WubiSchemaTests.scenarios) { first, _ in first }
+        .merging(QuickSchemaTests.scenarios) { first, _ in first }
         .merging(CandidateKeysSchemeTests.scenarios) { first, _ in first }
         .merging(DeploymentLogTests.scenarios) { first, _ in first }
         .merging(ShapeCodeRimeTests.scenarios) { first, _ in first }
         .merging(ConcurrentStartRimeTests.scenarios) { first, _ in first }
+        .merging(BracketKeysEnglishCandidateRimeTests.scenarios) { first, _ in first }
+        .merging(LuaStandInRimeTests.scenarios) { first, _ in first }
 
     /// Runs `scenario` in `root` (made here) and waits for it: it must exit cleanly, having run.
     static func run(_ scenario: String, root: URL) throws {

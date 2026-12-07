@@ -177,9 +177,18 @@ fileprivate struct PWUnknownField {
         host.session.fieldWants(for: FakeHost.enter, given: FieldContext(read: .secure)).contains(.text)
     }
 
-    /// Whether "@" asks the field for its selection, once secure input is read off.
+    /// Whether "@" asks the field for its selection, once secure input is read off and, where it asks for it first, the
+    /// character before the caret is told (owner, 2026-12-03: "@" opens the list only at the start, so a session may ask
+    /// for the selection once that character is known, `MagicKeyAtStartAcceptanceTests`).
     var selectionWanted: Bool {
-        !host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)).isDisjoint(with: [.selection, .selectedRange])
+        var told = FieldContext(read: .secure)
+        var wants = host.session.fieldWants(for: FakeHost.at, given: told)
+        if wants.contains(.beforeCaret) {
+            told.read.insert(.beforeCaret)
+            told.beforeCaret = host.context.beforeCaret
+            wants.formUnion(host.session.fieldWants(for: FakeHost.at, given: told))
+        }
+        return !wants.isDisjoint(with: [.selection, .selectedRange])
     }
 
     /// The parts of the field's own text found in `texts` (requests, or what is shown).

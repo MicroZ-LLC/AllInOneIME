@@ -30,13 +30,19 @@ extension SettingsStore {
             }
             // Three versions with one translation language, a line each with several.
             guard let first = final.versions.first?.text ?? final.translations.first?.line.text else {
-                throw BedrockError.invalidResponse(tr("没有返回结果", "no result"))
+                // Said with the provider in use's name (`UIText.describe`), never Bedrock's for another.
+                let none = tr("没有返回结果", "no result")
+                guard config.provider != .bedrock else { throw BedrockError.invalidResponse(none) }
+                throw ProviderError.invalidResponse(config.provider, none)
             }
             // Like the candidate panel: a rewrite that only changes punctuation or repeats a row isn't shown.
             let shown = Set(([sample] + final.versions.map(\.text) + final.translations.map(\.line.text)).map(\.wordingKey))
             let rewrite = final.rewrites.first { !shown.contains($0.line.text.wordingKey) }
                 .map { "\n" + (RewriteStyle.named($0.style).map(UIText.name) ?? $0.style) + tr("：", ": ") + $0.line.text } ?? ""
-            return .passed(String(format: tr("%.1f 秒：%@%@", "%.1f s: %@%@"), elapsed, first, rewrite))
+            // An OpenAI-compatible service asked without streaming (`StreamingSupport`), now or since an earlier request.
+            let unstreamed = config.provider == .openai && converter.client.bedrock.streaming.skips(config.settings(for: .openai))
+                ? "\n" + tr("（没有用流式：这个服务对流式请求没有回答）", "(without streaming: this service didn't answer a streamed request)") : ""
+            return .passed(String(format: tr("%.1f 秒：%@%@", "%.1f s: %@%@"), elapsed, first, rewrite) + unstreamed)
         } catch {
             return .failed(UIText.describe(error))
         }

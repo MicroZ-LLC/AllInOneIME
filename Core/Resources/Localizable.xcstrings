@@ -2170,6 +2170,53 @@
         }
       }
     },
+    "(without streaming: this service didn't answer a streamed request)" : {
+      "comment" : "（没有用流式：这个服务对流式请求没有回答）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(ohne Streaming: Dieser Dienst hat auf eine gestreamte Anfrage nicht geantwortet)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sin streaming: este servicio no respondió a una solicitud en streaming)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sans streaming : ce service n’a pas répondu à une requête en streaming)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（ストリーミングなし：このサービスはストリーミングのリクエストに応答しませんでした）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(스트리밍 없이: 이 서비스는 스트리밍 요청에 응답하지 않았습니다)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sem streaming: este serviço não respondeu a uma solicitação com streaming)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（沒有用串流：這個服務對串流請求沒有回應）"
+          }
+        }
+      }
+    },
     "(write the title on GitHub)" : {
       "comment" : "（标题在 GitHub 上写）",
       "localizations" : {
@@ -2401,6 +2448,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "{input} 會換成指令後的文字，一律作為單一參數，不經過 shell（需要 shell 就寫 zsh -c {input}）。含空格的參數請加上引號。"
+          }
+        }
+      }
+    },
+    "@ reads the window in front and the Chrome page" : {
+      "comment" : "@ 读眼前的窗口和 Chrome 的网页",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ liest das Fenster im Vordergrund und die Chrome-Seite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lee la ventana en primer plano y la página de Chrome"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lit la fenêtre au premier plan et la page Chrome"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ が手前のウインドウと Chrome のページを読む"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@가 앞에 있는 창과 Chrome 페이지를 읽음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ lê a janela em primeiro plano e a página do Chrome"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ 讀取眼前的視窗和 Chrome 的網頁"
           }
         }
       }
@@ -3253,6 +3347,53 @@
         }
       }
     },
+    "%@ again to send with it" : {
+      "comment" : "再按 %@ 连同它一起发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drück noch einmal %@, um es mitzusenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ otra vez para enviarlo con la ventana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez de nouveau sur %@ pour l’envoyer avec la fenêtre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度 %@ を押すと、ウインドウの内容と一緒に送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 한 번 더 누르면 창 내용과 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %@ de novo para enviar com a janela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再按 %@ 連同它一起傳送"
+          }
+        }
+      }
+    },
     "%@ ask · %@ insert · %@ pick · %@ copy · Esc back" : {
       "comment" : "%@ 追问 · %@ 上屏 · %@ 选 · %@ 复制 · Esc 返回",
       "localizations" : {
@@ -3531,6 +3672,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 不能是「%@」"
+          }
+        }
+      }
+    },
+    "%@ can't be chosen as the magic key any more. These work: %@" : {
+      "comment" : "%@ 不能再选作魔法键了。可以用：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kann nicht mehr als magische Taste gewählt werden. Möglich sind: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ya no se puede elegir como tecla mágica. Sirven: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ne peut plus être choisi comme touche magique. Possibles : %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ はもうマジックキーに選べません。使える記号：%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 은(는) 이제 매직 키로 고를 수 없습니다. 쓸 수 있는 기호: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ não pode mais ser escolhido como tecla mágica. Funcionam: %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 不能再選作魔法鍵了。可以用：%2$@"
           }
         }
       }
@@ -5655,6 +5843,53 @@
         }
       }
     },
+    "%@ minutes" : {
+      "comment" : "%@ 分钟",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Minuten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ minutos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ minutes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@분"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ minutos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 分鐘"
+          }
+        }
+      }
+    },
     "%@ more not added: at most %@ at a time, each one line of at most %@ characters" : {
       "comment" : "另外 %@ 个没加：一次最多 %@ 个，每个一行、不超过 %@ 个字",
       "localizations" : {
@@ -5698,6 +5933,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "另外 %@ 個未加入：一次最多 %@ 個，每個一行、不超過 %@ 個字元"
+          }
+        }
+      }
+    },
+    "%@ needs a newer Chinese language pack; until then pinyin types as before" : {
+      "comment" : "%@要用新版的中文语言包，更新以前照常打拼音",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ braucht ein neueres chinesisches Sprachpaket; bis dahin tippt Pinyin wie bisher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ necesita un paquete de idioma chino más reciente; hasta entonces, el pinyin se escribe como antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a besoin d’un pack de langue chinois plus récent ; d’ici là, le pinyin se tape comme avant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@には新しい中国語の言語パックが必要です。更新するまではピンインでこれまでどおり入力できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에는 더 새로운 중국어 언어 팩이 필요함. 그때까지 병음은 전처럼 입력됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ precisa de um pacote de idioma chinês mais recente; até lá, o pinyin digita como antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@要用新版的中文語言套件，更新以前照常打拼音"
           }
         }
       }
@@ -5792,6 +6074,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 需要 API 金鑰"
+          }
+        }
+      }
+    },
+    "%@ needs its newer version; until then pinyin types as before" : {
+      "comment" : "%@要用新版的语言包，更新以前照常打拼音",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ braucht seine neuere Version; bis dahin tippt Pinyin wie bisher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ necesita su versión más reciente; hasta entonces, el pinyin se escribe como antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a besoin de sa version plus récente ; d’ici là, le pinyin se tape comme avant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@には新しいバージョンが必要です。更新するまではピンインでこれまでどおり入力できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에는 새 버전이 필요함. 그때까지 병음은 전처럼 입력됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ precisa da versão mais recente; até lá, o pinyin digita como antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@要用新版的語言套件，更新以前照常打拼音"
           }
         }
       }
@@ -7535,6 +7865,288 @@
         }
       }
     },
+    "%@: %@ files" : {
+      "comment" : "%@：%@ 个文件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ Dateien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : %2$@ fichiers"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@ 個のファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 파일 %2$@개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ arquivos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@ 個檔案"
+          }
+        }
+      }
+    },
+    "%@: 1 file" : {
+      "comment" : "%@：1 个文件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : 1 fichier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：1 個のファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 파일 1개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1 arquivo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：1 個檔案"
+          }
+        }
+      }
+    },
+    "%@: conversation, %@ lines" : {
+      "comment" : "%@：对话，%@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Unterhaltung, %2$@ Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversación, %2$@ líneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : conversation, %2$@ lignes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：会話、%2$@ 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 대화, %2$@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversa, %2$@ linhas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：對話，%2$@ 行"
+          }
+        }
+      }
+    },
+    "%@: conversation, %@ messages" : {
+      "comment" : "%@：对话，%@ 条消息",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Unterhaltung, %2$@ Nachrichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversación, %2$@ mensajes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : conversation, %2$@ messages"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：会話、%2$@ 件のメッセージ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 대화, 메시지 %2$@개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: conversa, %2$@ mensagens"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：對話，%2$@ 則訊息"
+          }
+        }
+      }
+    },
+    "%@: conversation, 1 line" : {
+      "comment" : "%@：对话，1 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Unterhaltung, 1 Zeile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversación, 1 línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : conversation, 1 ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：会話、1 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 대화, 1줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversa, 1 linha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：對話，1 行"
+          }
+        }
+      }
+    },
+    "%@: conversation, 1 message" : {
+      "comment" : "%@：对话，1 条消息",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Unterhaltung, 1 Nachricht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversación, 1 mensaje"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : conversation, 1 message"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：会話、1 件のメッセージ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 대화, 메시지 1개"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: conversa, 1 mensagem"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：對話，1 則訊息"
+          }
+        }
+      }
+    },
     "%@: starts in %@" : {
       "comment" : "%@：用%@开始",
       "localizations" : {
@@ -7578,6 +8190,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@：用%@開始"
+          }
+        }
+      }
+    },
+    "%@: window text, %@ lines" : {
+      "comment" : "%@：窗口文字，%@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Fenstertext, %2$@ Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: texto de la ventana, %2$@ líneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : texte de la fenêtre, %2$@ lignes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：ウインドウのテキスト、%2$@ 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: 창 텍스트, %2$@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: texto da janela, %2$@ linhas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：視窗文字，%2$@ 行"
+          }
+        }
+      }
+    },
+    "%@: window text, 1 line" : {
+      "comment" : "%@：窗口文字，1 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Fenstertext, 1 Zeile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: texto de la ventana, 1 línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : texte de la fenêtre, 1 ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：ウインドウのテキスト、1 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 창 텍스트, 1줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: texto da janela, 1 linha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：視窗文字，1 行"
           }
         }
       }
@@ -8474,6 +9180,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已對 AI 隱藏 1 項"
+          }
+        }
+      }
+    },
+    "1 minute" : {
+      "comment" : "1 分钟",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Minute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 minuto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 minute"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1分"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1분"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 minuto"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 分鐘"
           }
         }
       }
@@ -9465,6 +10218,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有模型設定的值超出範圍"
+          }
+        }
+      }
+    },
+    "A newer %@ language pack couldn't be installed automatically; the installed one stays in use" : {
+      "comment" : "新版的%@语言包没能自动装上，装着的这个照常用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein neueres Sprachpaket für %@ ließ sich nicht automatisch installieren; das installierte bleibt in Gebrauch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo instalar automáticamente un paquete de idioma %@ más reciente; el instalado sigue en uso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pack de langue %@ plus récent n’a pas pu s’installer automatiquement ; celui qui est installé reste utilisé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい%@の言語パックを自動でインストールできませんでした。インストール済みのものをそのまま使います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 새로운 %@ 언어 팩을 자동으로 설치하지 못함. 설치된 언어 팩을 계속 사용함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível instalar automaticamente um pacote de idioma %@ mais recente; o instalado continua em uso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新版的%@語言套件沒能自動裝上，裝著的這個照常用"
           }
         }
       }
@@ -16477,6 +17277,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "倉頡"
+          }
+        }
+      }
+    },
+    "Cangjie shape codes" : {
+      "comment" : "仓颉辅助码",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cangjie-Formcodes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Códigos de forma Cangjie"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes de forme Cangjie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡の補助コード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창힐(仓颉) 자형 보조 코드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Códigos de forma Cangjie"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡輔助碼"
+          }
+        }
+      }
+    },
+    "Cangjie shape codes need a newer Chinese language pack; until then pinyin types as before" : {
+      "comment" : "仓颉辅助码要用新版的中文语言包，更新以前照常打拼音",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Cangjie-Formcodes brauchen ein neueres chinesisches Sprachpaket; bis dahin tippt Pinyin wie bisher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los códigos de forma Cangjie necesitan un paquete de idioma chino más reciente; hasta entonces, el pinyin se escribe como antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les codes de forme Cangjie ont besoin d’un pack de langue chinois plus récent ; d’ici là, le pinyin se tape comme avant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡の補助コードには新しい中国語の言語パックが必要です。更新するまではピンインでこれまでどおり入力できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창힐(仓颉) 자형 보조 코드에는 더 새로운 중국어 언어 팩이 필요함. 그때까지 병음은 전처럼 입력됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os códigos de forma Cangjie precisam de um pacote de idioma chinês mais recente; até lá, o pinyin digita como antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倉頡輔助碼要用新版的中文語言套件，更新以前照常打拼音"
           }
         }
       }
@@ -23588,6 +24483,100 @@
         }
       }
     },
+    "Esc cancel" : {
+      "comment" : "Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc 取消"
+          }
+        }
+      }
+    },
+    "Even if others keep talking or a TV is on. What was heard goes in." : {
+      "comment" : "旁边一直有人说话或开着电视也会到时结束；听到的内容照常上屏。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch wenn andere weiterreden oder ein Fernseher läuft. Das Gehörte wird eingefügt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aunque otros sigan hablando o haya una tele encendida. Lo que se oyó se inserta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même si d’autres continuent de parler ou qu’une télé est allumée. Ce qui a été entendu est inséré."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "周りで誰かが話し続けていても、テレビがついていても止まります。聞き取った内容は入力されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 사람이 계속 말하거나 TV가 켜져 있어도 멈춥니다. 들린 내용은 입력됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesmo que outras pessoas continuem falando ou uma TV esteja ligada. O que foi ouvido é inserido."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旁邊一直有人說話或開著電視也會到時結束；聽到的內容照常插入。"
+          }
+        }
+      }
+    },
     "Every %@" : {
       "comment" : "每 %@",
       "localizations" : {
@@ -24107,6 +25096,165 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尋找檔案、檔案夾或 App 並打開"
+          }
+        }
+      }
+    },
+    "fnKey.changeInputSource" : {
+      "comment" : "更改输入法",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabequelle ändern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Input Source"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar fuente de entrada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de source d’entrée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力ソースを変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력 소스 변경"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterar Layout de Teclado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改輸入方式"
+          }
+        }
+      }
+    },
+    "fnKey.dictation" : {
+      "comment" : "开始听写",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktierfunktion starten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Dictation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar dictado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer la dictée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声入力を開始"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받아쓰기 시작"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar Ditado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "啟動聽寫"
+          }
+        }
+      }
+    },
+    "fnKey.emojiAndSymbols" : {
+      "comment" : "显示表情与符号",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emojis & Symbole anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Emoji & Symbols"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar emojis y símbolos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher Emoji et symboles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絵文字と記号を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이모지 및 기호 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar Emoji e Símbolos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示表情符號與符號"
           }
         }
       }
@@ -24818,8 +25966,56 @@
         }
       }
     },
+    "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg), Quick (Sucheng) types the first and last keys of the Cangjie code (你: of)." : {
+      "comment" : "全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg），速成打仓颉码的头尾两码（你：of）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volles Pinyin schreibt jede Silbe aus (nihao), Shuangpin tippt jede mit zwei Tasten (Xiaohe: nihc), Zhuyin tippt Bopomofo auf den Daqian-Tasten (ㄋㄧˇ: su3), Wubi 86 tippt nach der Form der Zeichen (王: gggg), Quick (Sucheng) tippt die erste und die letzte Taste des Cangjie-Codes (你: of)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pinyin completo escribe cada sílaba entera (nihao), Shuangpin cada una con dos teclas (Xiaohe: nihc), Zhuyin escribe bopomofo con las teclas Daqian (ㄋㄧˇ: su3), Wubi 86 escribe por la forma de los caracteres (王: gggg) y Quick (Sucheng) escribe la primera y la última tecla del código Cangjie (你: of)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pinyin complet écrit chaque syllabe en entier (nihao), le Shuangpin chacune en deux touches (Xiaohe : nihc), le Zhuyin tape le bopomofo sur les touches Daqian (ㄋㄧˇ : su3), le Wubi 86 tape d’après la forme des caractères (王 : gggg), le Quick (Sucheng) tape la première et la dernière touche du code Cangjie (你 : of)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全拼は音節をすべてつづり（nihao）、双拼は音節を2キーで入力し（小鶴：nihc）、注音は大千配列で注音符号を入力し（ㄋㄧˇ：su3）、五筆 86 は字形で入力し（王：gggg）、速成は倉頡コードの最初と最後のキーで入力します（你：of）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체 병음은 음절을 모두 입력하고(nihao), 쌍병은 음절마다 두 키로 입력하며(샤오허: nihc), 주음은 다첸 배열로 주음 부호를 입력하고(ㄋㄧˇ: su3), 우비 86은 글자 모양으로 입력하며(王: gggg), 속성은 창힐 코드의 첫 키와 마지막 키로 입력합니다(你: of)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pinyin completo escreve cada sílaba por inteiro (nihao), o Shuangpin digita cada uma em duas teclas (Xiaohe: nihc), o Zhuyin digita bopomofo nas teclas Daqian (ㄋㄧˇ: su3), o Wubi 86 digita pela forma dos caracteres (王: gggg) e o Quick (Sucheng) digita a primeira e a última tecla do código Cangjie (你: of)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全拼把每個音節拼全（nihao），雙拼每個音節打兩個鍵（小鶴雙拼：nihc），注音按大千鍵位打注音符號（ㄋㄧˇ：su3），五筆 86 按字形打（王：gggg），速成打倉頡碼的頭尾兩碼（你：of）。"
+          }
+        }
+      }
+    },
     "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg)." : {
       "comment" : "全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg）。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25479,6 +26675,53 @@
         }
       }
     },
+    "Hands-free talking stops after" : {
+      "comment" : "不按键说话最长",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freihändiges Sprechen endet nach"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hablar sin mantener tecla termina tras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parler sans touche s’arrête après"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを押さずに話せる時間"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키를 누르지 않고 말하기 최대 시간"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falar sem segurar tecla para após"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不按鍵說話最長"
+          }
+        }
+      }
+    },
     "Hide" : {
       "comment" : "隐藏",
       "localizations" : {
@@ -25855,6 +27098,194 @@
         }
       }
     },
+    "Hold %@ to talk" : {
+      "comment" : "按住 %@ 说话",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Taste halten und sprechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la tecla %@ para hablar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez %@ pour parler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を押したまま話す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 누른 채 말하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha %@ pressionado para falar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 %@ 說話"
+          }
+        }
+      }
+    },
+    "Hold fn to talk, release to stop" : {
+      "comment" : "按住 fn 说话，松开结束",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn-Taste halten und sprechen, loslassen zum Beenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la tecla fn para hablar y suéltala para terminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez fn pour parler, relâchez pour arrêter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fnを押したまま話し、離すと終了"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn을 누른 채 말하고, 놓으면 중지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha fn pressionado para falar e solte para parar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 fn 說話，放開即停止"
+          }
+        }
+      }
+    },
+    "Hold fn to talk: macOS also acts on fn" : {
+      "comment" : "按住 fn 说话：macOS 按下 fn 键时还有别的操作",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn halten und sprechen: macOS reagiert auch auf fn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén fn para hablar: macOS también reacciona a fn"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenir fn pour parler : macOS réagit aussi à fn"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fnを押したまま話す：macOSもfnで操作を行います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn을 누른 채 말하기: macOS도 fn에 반응함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha fn para falar: o macOS também age com fn"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 fn 說話：macOS 按下 fn 鍵時還有別的動作"
+          }
+        }
+      }
+    },
+    "Hold fn to talk: macOS does nothing else on fn" : {
+      "comment" : "按住 fn 说话：macOS 按下 fn 键时不执行任何操作",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn halten und sprechen: macOS macht sonst nichts mit fn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén fn para hablar: macOS no hace nada más con fn"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenir fn pour parler : macOS ne fait rien d’autre avec fn"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fnを押したまま話す：macOSはfnでほかの操作をしません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn을 누른 채 말하기: macOS는 fn으로 다른 동작을 하지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha fn para falar: o macOS não faz mais nada com fn"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 fn 說話：macOS 按下 fn 鍵時不執行任何動作"
+          }
+        }
+      }
+    },
     "Hold right %@ to talk" : {
       "comment" : "按住右 %@ 说话",
       "localizations" : {
@@ -25902,8 +27333,57 @@
         }
       }
     },
+    "Hold right ⌘ to talk, release to stop" : {
+      "comment" : "按住右 ⌘ 说话，松开结束",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechte ⌘-Taste halten und sprechen, loslassen zum Beenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la tecla ⌘ derecha para hablar y suéltala para terminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez ⌘ droite pour parler, relâchez pour arrêter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右⌘を押したまま話し、離すと終了"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오른쪽 ⌘를 누른 채 말하고, 놓으면 중지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha o ⌘ direito pressionado para falar e solte para parar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住右 ⌘ 說話，放開即停止"
+          }
+        }
+      }
+    },
     "Hold right ⌥ to talk, release to stop" : {
       "comment" : "按住右 ⌥ 说话，松开结束",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29683,6 +31163,147 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從第幾個字開始查"
+          }
+        }
+      }
+    },
+    "macOS also acts when fn is pressed, and holding fn to talk may set that off. In System Settings → Keyboard, set what pressing fn does to “Do Nothing”." : {
+      "comment" : "macOS 按下 fn 键时还会执行别的操作，按住 fn 说话时也可能触发它。请在 系统设置 → 键盘 里把按下 fn 键时的操作改成「不执行任何操作」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS führt auch eine Aktion aus, wenn fn gedrückt wird, und fn zum Sprechen zu halten kann sie auslösen. Wähle unter Systemeinstellungen → Tastatur für das Drücken der fn-Taste „Keine Aktion“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS también hace algo al pulsar fn, y mantener fn para hablar puede activarlo. En Ajustes del Sistema → Teclado, elige “No hacer nada” como acción al pulsar la tecla fn."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS effectue aussi une action quand on appuie sur fn, et maintenir fn pour parler peut la déclencher. Dans Réglages Système → Clavier, choisissez « Ne rien faire » pour la touche fn."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSはfnキーを押したときにも操作を行うため、fnを押したまま話すとそれが実行されることがあります。システム設定 → キーボードで、fnキーを押したときの操作を「何もしない」にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS도 fn 키를 누를 때 동작을 실행하므로, fn을 누른 채 말하면 그 동작이 실행될 수 있습니다. 시스템 설정 → 키보드에서 fn 키를 누를 때 실행할 동작을 “안 함”으로 바꾸세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS também faz algo quando fn é pressionado, e manter fn para falar pode disparar isso. Em Ajustes do Sistema → Teclado, escolha “Não Fazer Nada” para a tecla fn."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 按下 fn 鍵時還會執行別的動作，按住 fn 說話時也可能觸發它。請在 系統設定 → 鍵盤 裡把按下 fn 鍵時的動作改成「不執行任何動作」。"
+          }
+        }
+      }
+    },
+    "macOS also does “%@” when fn is pressed, and holding fn to talk may set that off. In System Settings → Keyboard, set what pressing fn does to “Do Nothing”." : {
+      "comment" : "macOS 按下 fn 键时还会「%@」，按住 fn 说话时也可能触发它。请在 系统设置 → 键盘 里把按下 fn 键时的操作改成「不执行任何操作」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS führt beim Drücken von fn auch „%@“ aus, und fn zum Sprechen zu halten kann das auslösen. Wähle unter Systemeinstellungen → Tastatur für das Drücken der fn-Taste „Keine Aktion“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS también hace “%@” al pulsar fn, y mantener fn para hablar puede activarlo. En Ajustes del Sistema → Teclado, elige “No hacer nada” como acción al pulsar la tecla fn."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS effectue aussi « %@ » quand on appuie sur fn, et maintenir fn pour parler peut le déclencher. Dans Réglages Système → Clavier, choisissez « Ne rien faire » pour la touche fn."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSはfnキーを押したときに「%@」も行うため、fnを押したまま話すとそれが実行されることがあります。システム設定 → キーボードで、fnキーを押したときの操作を「何もしない」にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS도 fn 키를 누를 때 “%@”을(를) 실행하므로, fn을 누른 채 말하면 그 동작이 실행될 수 있습니다. 시스템 설정 → 키보드에서 fn 키를 누를 때 실행할 동작을 “안 함”으로 바꾸세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS também faz “%@” quando fn é pressionado, e manter fn para falar pode disparar isso. Em Ajustes do Sistema → Teclado, escolha “Não Fazer Nada” para a tecla fn."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 按下 fn 鍵時還會「%@」，按住 fn 說話時也可能觸發它。請在 系統設定 → 鍵盤 裡把按下 fn 鍵時的動作改成「不執行任何動作」。"
+          }
+        }
+      }
+    },
+    "macOS also does “Change Input Source” when fn is pressed, and holding fn to talk may set that off. In System Settings → Keyboard, set what pressing fn does to “Do Nothing”. The fn (🌐) key then no longer switches input sources: ⌃Space does (Keyboard Shortcuts… → Input Sources → “Select the previous input source”)." : {
+      "comment" : "macOS 按下 fn 键时还会「更改输入法」，按住 fn 说话时也可能触发它。请在 系统设置 → 键盘 里把按下 fn 键时的操作改成「不执行任何操作」。这样 fn（🌐）键就不再切换输入法，改用 ⌃空格 切换（键盘快捷键… → 输入法 →「选择上一个输入法」）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS führt beim Drücken von fn auch „Eingabequelle ändern“ aus, und fn zum Sprechen zu halten kann das auslösen. Wähle unter Systemeinstellungen → Tastatur für das Drücken der fn-Taste „Keine Aktion“. Die fn-Taste (🌐) wechselt dann nicht mehr die Eingabequelle: Das macht ⌃Leertaste (Tastaturkurzbefehle … → Eingabequellen → „Vorherige Eingabequelle auswählen“)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS también hace “Cambiar fuente de entrada” al pulsar fn, y mantener fn para hablar puede activarlo. En Ajustes del Sistema → Teclado, elige “No hacer nada” como acción al pulsar la tecla fn. La tecla fn (🌐) ya no cambiará la fuente de entrada: lo hará ⌃Espacio (Funciones rápidas de teclado… → Fuentes de entrada → “Seleccionar la fuente de entrada anterior”)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS effectue aussi « Changer de source d’entrée » quand on appuie sur fn, et maintenir fn pour parler peut le déclencher. Dans Réglages Système → Clavier, choisissez « Ne rien faire » pour la touche fn. La touche fn (🌐) ne change alors plus de source d’entrée : ⌃Espace le fait (Raccourcis clavier… → Méthodes de saisie → « Sélectionner la source de saisie précédente »)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSはfnキーを押したときに「入力ソースを変更」も行うため、fnを押したまま話すとそれが実行されることがあります。システム設定 → キーボードで、fnキーを押したときの操作を「何もしない」にしてください。そうすると fn（🌐）キーでは入力ソースが切り替わらなくなるので、⌃スペースで切り替えます（キーボードショートカット… → 入力ソース → 「前の入力ソースを選択」）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS도 fn 키를 누를 때 “입력 소스 변경”을 실행하므로, fn을 누른 채 말하면 그 동작이 실행될 수 있습니다. 시스템 설정 → 키보드에서 fn 키를 누를 때 실행할 동작을 “안 함”으로 바꾸세요. 그러면 fn(🌐) 키로는 더 이상 입력 소스가 바뀌지 않으니 ⌃스페이스로 바꾸세요(키보드 단축키… → 입력 소스 → “이전 입력 소스 선택”)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS também faz “Alterar Layout de Teclado” quando fn é pressionado, e manter fn para falar pode disparar isso. Em Ajustes do Sistema → Teclado, escolha “Não Fazer Nada” para a tecla fn. A tecla fn (🌐) deixa então de trocar a fonte de entrada: ⌃Espaço faz isso (Atalhos de Teclado… → Fontes de Entrada → “Selecionar a fonte de entrada anterior”)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 按下 fn 鍵時還會「更改輸入方式」，按住 fn 說話時也可能觸發它。請在 系統設定 → 鍵盤 裡把按下 fn 鍵時的動作改成「不執行任何動作」。這樣 fn（🌐）鍵就不再切換輸入方式，改用 ⌃空白鍵 切換（鍵盤快速鍵… → 輸入方式 →「選擇上一個輸入方式」）。"
           }
         }
       }
@@ -35017,6 +36638,53 @@
         }
       }
     },
+    "Nothing readable in this window: take a screenshot and press %@ to paste it" : {
+      "comment" : "这个窗口里没有读得到的文字；可以截图后按 %@ 贴进来",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Fenster ist nichts lesbar: Mach ein Bildschirmfoto und drück %@, um es einzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada legible en esta ventana: haz una captura de pantalla y pulsa %@ para pegarla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de lisible dans cette fenêtre : faites une capture d’écran et appuyez sur %@ pour la coller"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このウインドウには読み取れるテキストがありません。スクリーンショットを撮って %@ で貼り付けてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 창에는 읽을 수 있는 텍스트가 없습니다. 스크린샷을 찍고 %@ 키로 붙여 넣으세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada legível nesta janela: faça uma captura de tela e pressione %@ para colá-la"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個視窗裡沒有讀得到的文字；可以截圖後按 %@ 貼進來"
+          }
+        }
+      }
+    },
     "Nothing to undo from the last 10 minutes" : {
       "comment" : "10 分钟内没有可以撤销的设置修改",
       "localizations" : {
@@ -36860,6 +38528,53 @@
         }
       }
     },
+    "Open System Settings → Keyboard" : {
+      "comment" : "打开系统设置 → 键盘",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systemeinstellungen → Tastatur öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes del Sistema → Teclado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Réglages Système → Clavier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定 → キーボードを開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정 → 키보드 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes do Sistema → Teclado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開系統設定 → 鍵盤"
+          }
+        }
+      }
+    },
     "Open System Settings → Privacy & Security → Accessibility" : {
       "comment" : "打开系统设置 → 隐私与安全性 → 辅助功能",
       "localizations" : {
@@ -37667,6 +39382,53 @@
         }
       }
     },
+    "Or press fn and ⌃ together and let go to talk without holding a key; do it again to stop." : {
+      "comment" : "或者一起按下 fn 和 ⌃ 再松开：不用一直按着就能说，再这样按一次结束。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder fn und ⌃ zusammen drücken und loslassen, um ohne gehaltene Taste zu sprechen; zum Beenden noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pulsa fn y ⌃ a la vez y suéltalas para hablar sin mantener ninguna tecla; repítelo para terminar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou appuyez sur fn et ⌃ ensemble puis relâchez pour parler sans maintenir de touche ; recommencez pour arrêter."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "または fn と ⌃ を一緒に押して離すと、キーを押し続けずに話せます。もう一度同じように押すと終了します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "또는 fn과 ⌃를 함께 눌렀다 놓으면 키를 누르고 있지 않아도 말할 수 있고, 한 번 더 그렇게 누르면 중지합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou pressione fn e ⌃ juntos e solte para falar sem segurar nenhuma tecla; repita para parar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或者一起按下 fn 和 ⌃ 再放開：不用一直按著就能說，再這樣按一次即停止。"
+          }
+        }
+      }
+    },
     "Orange" : {
       "comment" : "橙色",
       "localizations" : {
@@ -37757,6 +39519,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原文"
+          }
+        }
+      }
+    },
+    "Other apps may also listen for a long press of fn (WeChat's voice input does by default), and then both record: turn that shortcut off in the other app." : {
+      "comment" : "别的 App 也可能在听长按 fn（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这个快捷键。",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch andere Apps können auf langes Drücken von fn reagieren (die Spracheingabe von WeChat tut das standardmäßig), dann nehmen beide auf: Schalte den Kurzbefehl in der anderen App aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras apps también pueden escuchar una pulsación larga de fn (la entrada de voz de WeChat lo hace por omisión), y entonces graban las dos: desactiva ese atajo en la otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’autres apps peuvent aussi réagir à un appui long sur fn (la saisie vocale de WeChat le fait par défaut), et les deux enregistrent alors : désactivez ce raccourci dans l’autre app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのアプリも fn の長押しを監視していることがあり（WeChat の音声入力は初期設定でそうです）、その場合は両方で録音されます。そのアプリでショートカットをオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 앱도 fn 길게 누르기를 감지할 수 있으며(WeChat 음성 입력은 기본으로 그렇습니다), 그러면 양쪽에서 모두 녹음됩니다. 그 앱에서 해당 단축키를 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros apps também podem detectar um toque longo em fn (a entrada de voz do WeChat faz isso por padrão), e então os dois gravam: desative esse atalho no outro app."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別的 App 也可能在聽長按 fn（微信的語音輸入預設就是），那樣兩邊會同時錄音：請在那個 App 裡關掉這個快速鍵。"
+          }
+        }
+      }
+    },
+    "Other apps may also listen for fn held, or fn with ⌃ (WeChat's voice input does by default), and then both record: turn those shortcuts off in the other app." : {
+      "comment" : "别的 App 也可能在听长按 fn 或 fn ⌃（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这些快捷键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch andere Apps können auf gehaltenes fn oder fn mit ⌃ reagieren (die Spracheingabe von WeChat tut das standardmäßig), dann nehmen beide auf: Schalte diese Kurzbefehle in der anderen App aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras apps también pueden escuchar fn mantenida, o fn con ⌃ (la entrada de voz de WeChat lo hace por omisión), y entonces graban las dos: desactiva esos atajos en la otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’autres apps peuvent aussi réagir à fn maintenue, ou à fn avec ⌃ (la saisie vocale de WeChat le fait par défaut), et les deux enregistrent alors : désactivez ces raccourcis dans l’autre app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのアプリも fn の長押しや fn ⌃ を監視していることがあり（WeChat の音声入力は初期設定でそうです）、その場合は両方で録音されます。そのアプリでこれらのショートカットをオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 앱도 fn 길게 누르기나 fn ⌃를 감지할 수 있으며(WeChat 음성 입력은 기본으로 그렇습니다), 그러면 양쪽에서 모두 녹음됩니다. 그 앱에서 해당 단축키를 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros apps também podem detectar fn pressionada, ou fn com ⌃ (a entrada de voz do WeChat faz isso por padrão), e então os dois gravam: desative esses atalhos no outro app."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別的 App 也可能在聽長按 fn 或 fn ⌃（微信的語音輸入預設就是），那樣兩邊會同時錄音：請在那個 App 裡關掉這些快速鍵。"
           }
         }
       }
@@ -38133,6 +39990,147 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "頁面或資料庫連結"
+          }
+        }
+      }
+    },
+    "Page: %@" : {
+      "comment" : "网页：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページ：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網頁：%@"
+          }
+        }
+      }
+    },
+    "Page: %@ · this pane" : {
+      "comment" : "网页：%@ · 这一栏",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite: %@ · dieser Bereich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@ · este panel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page : %@ · ce volet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページ：%@ · この欄"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지: %@ · 이 영역"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@ · este painel"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網頁：%@ · 這一欄"
+          }
+        }
+      }
+    },
+    "Page: %@ · this thread" : {
+      "comment" : "网页：%@ · 这段对话",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite: %@ · dieser Verlauf"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@ · este hilo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page : %@ · ce fil"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページ：%@ · このスレッド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페이지: %@ · 이 대화"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página: %@ · esta conversa"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網頁：%@ · 這段對話"
           }
         }
       }
@@ -39505,6 +41503,100 @@
         }
       }
     },
+    "Press %@ again to stop · %@ run now · Esc cancel" : {
+      "comment" : "再按 %@ 结束 · %@ 直接执行 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ erneut drücken zum Beenden · %2$@ sofort ausführen · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %1$@ otra vez para terminar · %2$@ ejecutar ya · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez de nouveau sur %1$@ pour arrêter · %2$@ exécuter maintenant · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度 %1$@ を押して終了 · %2$@ すぐ実行 · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 키를 다시 누르면 중지 · %2$@ 바로 실행 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %1$@ de novo para parar · %2$@ executar agora · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再按 %1$@ 即停止 · %2$@ 立即執行 · Esc 取消"
+          }
+        }
+      }
+    },
+    "Press %@ again to stop · Esc cancel" : {
+      "comment" : "再按 %@ 结束 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ erneut drücken zum Beenden · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ otra vez para terminar · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez de nouveau sur %@ pour arrêter · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一度 %@ を押して終了 · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 다시 누르면 중지 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %@ de novo para parar · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再按 %@ 即停止 · Esc 取消"
+          }
+        }
+      }
+    },
     "press ⌥Space" : {
       "comment" : "按 ⌥空格",
       "localizations" : {
@@ -39601,6 +41693,7 @@
     },
     "Press either ⌥ and let go right away; holding right ⌥ still dictates. @ commands also run on Return." : {
       "comment" : "按一下 ⌥ 马上松开，左右都行；按住右 ⌥ 仍然是说话。@ 命令按 ⏎ 也执行。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40685,6 +42778,53 @@
         }
       }
     },
+    "Quick (Sucheng)" : {
+      "comment" : "速成",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick (Sucheng)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick (Sucheng)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick (Sucheng)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速成"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "속성(速成)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick (Sucheng)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速成"
+          }
+        }
+      }
+    },
     "Ran " : {
       "comment" : "已运行：",
       "localizations" : {
@@ -41016,6 +43156,243 @@
         }
       }
     },
+    "Reading the window took too long, so nothing was sent; %@ sends without it" : {
+      "comment" : "读取窗口超时，没有发送；按 %@ 不带它发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert, es wurde nichts gesendet; %@ sendet ohne es"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado, así que no se envió nada; %@ lo envía sin ella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps, rien n’a été envoyé ; %@ envoie sans elle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎたため、何も送信していません。%@ を押すとウインドウなしで送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸려 아무것도 보내지 않았습니다. %@ 키를 누르면 창 없이 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais, então nada foi enviado; %@ envia sem ela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時，沒有傳送；按 %@ 不帶它傳送"
+          }
+        }
+      }
+    },
+    "Reading the window took too long, so nothing was sent; try again" : {
+      "comment" : "读取窗口超时，没有发送；再试一次",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert, es wurde nichts gesendet; versuch es noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado, así que no se envió nada; inténtalo de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps, rien n’a été envoyé ; réessayez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎたため、何も送信していません。もう一度お試しください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸려 아무것도 보내지 않았습니다. 다시 시도하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais, então nada foi enviado; tente de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時，沒有傳送；再試一次"
+          }
+        }
+      }
+    },
+    "Reading the window took too long; it's read again when you send" : {
+      "comment" : "读取窗口超时；发送时会再读一次",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert; es wird beim Senden noch einmal gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado; se volverá a leer al enviar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps ; elle sera relue à l’envoi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎました。送信するときにもう一度読み取ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸렸습니다. 보낼 때 다시 읽습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais; ela será lida de novo ao enviar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時；傳送時會再讀一次"
+          }
+        }
+      }
+    },
+    "Reading the window took too long; the request goes without it" : {
+      "comment" : "读取窗口超时；请求不带它发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen des Fensters hat zu lange gedauert; die Anfrage geht ohne es"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer la ventana tardó demasiado; la solicitud se envía sin ella"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de la fenêtre a pris trop de temps ; la demande part sans elle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウの読み取りに時間がかかりすぎました。リクエストはウインドウなしで送信します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 읽는 데 너무 오래 걸렸습니다. 요청은 창 없이 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura da janela demorou demais; o pedido vai sem ela"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取視窗逾時；請求不帶它傳送"
+          }
+        }
+      }
+    },
+    "Reading…" : {
+      "comment" : "读取中…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gelesen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取り中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lendo…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取中…"
+          }
+        }
+      }
+    },
     "ready" : {
       "comment" : "可以用",
       "localizations" : {
@@ -41159,6 +43536,7 @@
     },
     "Recognized on this Mac, never uploaded" : {
       "comment" : "在这台 Mac 上识别，不上传",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41200,6 +43578,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這台 Mac 上辨識，絕不上傳"
+          }
+        }
+      }
+    },
+    "Recognized on this Mac, never uploaded. Needs a keyboard with an fn key that macOS sees (on many other makers' keyboards fn works only inside the keyboard, and the Mac never gets it)." : {
+      "comment" : "在这台 Mac 上识别，不上传。键盘要有 fn 键，而且 macOS 收得到它（不少其他品牌的键盘，fn 只在键盘里起作用，Mac 收不到）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac erkannt, nie hochgeladen. Braucht eine Tastatur mit einer fn-Taste, die macOS erkennt (bei vielen Tastaturen anderer Hersteller wirkt fn nur in der Tastatur selbst, und der Mac bekommt sie nie)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconoce en este Mac, nunca se sube. Necesita un teclado con una tecla fn que macOS detecte (en muchos teclados de otras marcas, fn solo funciona dentro del teclado y el Mac nunca la recibe)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnu sur ce Mac, jamais envoyé. Nécessite un clavier avec une touche fn que macOS reçoit (sur de nombreux claviers d’autres marques, fn n’agit que dans le clavier et le Mac ne la reçoit jamais)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMac上で認識され、アップロードされません。macOSが認識できるfnキーのあるキーボードが必要です（他社製キーボードの多くは、fnがキーボード内部でしか働かず、Macには届きません）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서 인식하며 업로드하지 않음. macOS가 인식하는 fn 키가 있는 키보드가 필요합니다(다른 제조사 키보드 중 상당수는 fn이 키보드 안에서만 동작해 Mac에 전달되지 않습니다)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconhecido neste Mac, nunca enviado. Precisa de um teclado com uma tecla fn que o macOS reconheça (em muitos teclados de outras marcas, fn só funciona dentro do teclado e o Mac nunca a recebe)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這台 Mac 上辨識，絕不上傳。鍵盤要有 fn 鍵，而且 macOS 收得到它（不少其他品牌的鍵盤，fn 只在鍵盤裡起作用，Mac 收不到）。"
           }
         }
       }
@@ -41253,6 +43678,7 @@
     },
     "Recognizing… · Esc cancel" : {
       "comment" : "识别中… · Esc 取消",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41768,6 +44194,100 @@
         }
       }
     },
+    "Release %@ to stop · %@ run now · Esc cancel" : {
+      "comment" : "松开 %@ 结束 · %@ 直接执行 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@-Taste loslassen zum Beenden · %2$@ sofort ausführen · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suelta la tecla %1$@ para terminar · %2$@ ejecutar ya · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relâchez %1$@ pour arrêter · %2$@ exécuter maintenant · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を離して終了 · %2$@ すぐ実行 · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 키를 놓으면 중지 · %2$@ 바로 실행 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte %1$@ para parar · %2$@ executar agora · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放開 %1$@ 即停止 · %2$@ 立即執行 · Esc 取消"
+          }
+        }
+      }
+    },
+    "Release %@ to stop · Esc cancel" : {
+      "comment" : "松开 %@ 结束 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Taste loslassen zum Beenden · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suelta la tecla %@ para terminar · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relâchez %@ pour arrêter · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を離して終了 · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 놓으면 중지 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solte %@ para parar · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放開 %@ 即停止 · Esc 取消"
+          }
+        }
+      }
+    },
     "Release right %@ to stop · %@ run now · Esc cancel" : {
       "comment" : "松开右 %@ 结束 · %@ 直接执行 · Esc 取消",
       "localizations" : {
@@ -41864,6 +44384,7 @@
     },
     "Release right %@ to stop · Space run now · Esc cancel" : {
       "comment" : "松开右 %@ 结束 · 空格 直接执行 · Esc 取消",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53176,6 +55697,53 @@
         }
       }
     },
+    "The %@ language pack needs an update" : {
+      "comment" : "%@语言包需要更新",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachpaket für %@ braucht ein Update"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paquete de idioma %@ necesita una actualización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pack de langue %@ doit être mis à jour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の言語パックの更新が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 언어 팩을 업데이트해야 함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pacote de idioma %@ precisa de uma atualização"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@語言套件需要更新"
+          }
+        }
+      }
+    },
     "The %@ pack isn't installed: Code can be typed once it is (from the coding language library below)." : {
       "comment" : "%@ 的语言包还没安装：从下面的编程语言库装好以后才能切到代码。",
       "localizations" : {
@@ -55636,6 +58204,53 @@
         }
       }
     },
+    "The language library has no newer version yet; the installed one stays in use" : {
+      "comment" : "语言包库里还没有更新的版本，装着的这个照常用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sprachbibliothek hat noch keine neuere Version; die installierte bleibt in Gebrauch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La biblioteca de idiomas aún no tiene una versión más reciente; la instalada se sigue usando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bibliothèque de langues n’a pas encore de version plus récente ; celle qui est installée reste utilisée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語ライブラリにはまだ新しいバージョンがありません。インストール済みのものをそのまま使います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "언어 라이브러리에 아직 새 버전이 없음. 설치된 버전을 계속 사용함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A biblioteca de idiomas ainda não tem uma versão mais recente; a instalada continua em uso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語言套件庫裡還沒有更新的版本，裝著的這個照常用"
+          }
+        }
+      }
+    },
     "The last update didn't work" : {
       "comment" : "上次更新没有成功",
       "localizations" : {
@@ -57897,6 +60512,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字也已在剪貼簿中。"
+          }
+        }
+      }
+    },
+    "The text of %@ files goes too" : {
+      "comment" : "%@ 个文件的内容也会发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text von %@ Dateien wird mitgesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se envía el texto de %@ archivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte de %@ fichiers est aussi envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個のファイルの内容も送信されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 %@개의 내용도 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto de %@ arquivos também é enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個檔案的內容也會傳送"
+          }
+        }
+      }
+    },
+    "The text of 1 file goes too" : {
+      "comment" : "1 个文件的内容也会发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text von 1 Datei wird mitgesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se envía el texto de 1 archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte de 1 fichier est aussi envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個のファイルの内容も送信されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 1개의 내용도 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O texto de 1 arquivo também é enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 個檔案的內容也會傳送"
           }
         }
       }
@@ -60405,49 +63114,49 @@
         }
       }
     },
-    "Type one symbol, such as @ or ~, to open commands at the start of a sentence." : {
-      "comment" : "输入一个符号，例如 @ 或 ~。打在句首打开命令列表。",
+    "Type one symbol, such as @ or ~, to open commands at the start of a line." : {
+      "comment" : "输入一个符号，例如 @ 或 ~。打在行首打开命令列表。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib am Satzanfang ein Symbol wie @ oder ~ ein, um Befehle zu öffnen."
+            "value" : "Gib am Zeilenanfang ein Symbol wie @ oder ~ ein, um Befehle zu öffnen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe un símbolo, como @ o ~, al inicio de una frase para abrir los comandos."
+            "value" : "Escribe un símbolo, como @ o ~, al inicio de una línea para abrir los comandos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saisissez un symbole, comme @ ou ~, en début de phrase pour ouvrir les commandes."
+            "value" : "Saisissez un symbole, comme @ ou ~, en début de ligne pour ouvrir les commandes."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文頭で @ や ~ などの記号を1つ入力するとコマンドが開きます。"
+            "value" : "行頭で @ や ~ などの記号を1つ入力するとコマンドが開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "문장 시작에 @ 또는 ~ 같은 기호 하나를 입력하면 명령이 열립니다."
+            "value" : "줄 시작에 @ 또는 ~ 같은 기호 하나를 입력하면 명령이 열립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Digite um símbolo, como @ ou ~, no início de uma frase para abrir os comandos."
+            "value" : "Digite um símbolo, como @ ou ~, no início de uma linha para abrir os comandos."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在句首輸入一個符號，例如 @ 或 ~，即可開啟命令清單。"
+            "value" : "在行首輸入一個符號，例如 @ 或 ~，即可開啟命令清單。"
           }
         }
       }
@@ -63101,8 +65810,56 @@
         }
       }
     },
+    "Word candidates (pinyin, Hindi) side by side, like the system's own input methods: ← → choose (in pinyin they first move the caret a syllable at a time; with it at the end, → chooses the next), ↑↓ or - = turn the page." : {
+      "comment" : "选词（拼音、印地语）的候选并排，像系统自带的输入法：← → 选词（打拼音时先在拼音里按音节移动光标，光标到末尾后 → 选下一个），↑↓ 或 - = 翻页。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wortkandidaten (Pinyin, Hindi) nebeneinander, wie bei den Eingabemethoden des Systems: ← → auswählen (beim Pinyin bewegen sie zuerst die Einfügemarke silbenweise; steht sie am Ende, wählt → den nächsten), ↑↓ oder - = blättern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos de palabras (pinyin, hindi) uno al lado de otro, como en los métodos de entrada del sistema: ← → elegir (en pinyin primero mueven el cursor de sílaba en sílaba; con él al final, → elige el siguiente), ↑↓ o - = pasar página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidats de mots (pinyin, hindi) côte à côte, comme les méthodes de saisie du système : ← → pour choisir (en pinyin, ils déplacent d'abord le curseur syllabe par syllabe ; le curseur à la fin, → choisit le suivant), ↑↓ ou - = pour changer de page."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語の候補（ピンイン、ヒンディー語）を、システム標準の入力メソッドと同じく横に並べます：← →で選択（ピンインではまずカーソルを音節ごとに移動し、カーソルが末尾にあるときは→で次の候補へ）、↑↓または- =でページ送り。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단어 후보(병음, 힌디어)를 시스템 입력기처럼 나란히 배열: ← → 이동(병음에서는 먼저 커서를 음절 단위로 옮기고, 커서가 끝에 있으면 →로 다음 후보 선택), ↑↓ 또는 - = 페이지 넘기기."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos de palavras (pinyin, hindi) lado a lado, como nos métodos de entrada do sistema: ← → selecionam (no pinyin, primeiro movem o cursor sílaba por sílaba; com ele no fim, → seleciona o próximo), ↑↓ ou - = mudam de página."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選字（拼音、印地語）的候選字並排，和系統內建的輸入法一樣：← → 選字（打拼音時先在拼音裡按音節移動游標，游標到末尾後 → 選下一個），↑↓ 或 - = 翻頁。"
+          }
+        }
+      }
+    },
     "Word candidates (pinyin, Hindi) side by side, like the system's own input methods: ← → choose, ↑↓ or - = turn the page." : {
       "comment" : "选词（拼音、印地语）的候选并排，像系统自带的输入法：← → 选词，↑↓ 或 - = 翻页。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

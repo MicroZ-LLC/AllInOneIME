@@ -2,8 +2,9 @@ import Foundation
 
 /// An input language's data beyond English, which needs none: dictionaries and schemas for an engine the
 /// app carries (librime for pinyin). The app ships English only; the user downloads a pack in Settings →
-/// Input (`LanguagePackLibrary`). Data only: a pack never carries code (no Lua, no libraries), and the Lua
-/// scripts its schemas use come from the app bundle (`LanguagePackStore.linkCode`).
+/// Input (`LanguagePackLibrary`). Data, but for the Chinese pack's `lua/` (since its 1.1.0): rime-ice's Lua scripts,
+/// which its schemas use (GPL-3.0: the app carries none since 0.7.7), and nothing else that runs
+/// (`LanguagePackStore.validate`); the app's own Lua is linked in beside them (`LanguagePackStore.linkCode`).
 public struct LanguagePack: Sendable, Equatable, Hashable, Identifiable {
     /// Folder and index name: "zh-pinyin".
     public let id: String
@@ -34,6 +35,28 @@ public struct LanguagePack: Sendable, Equatable, Hashable, Identifiable {
     /// The pack `language` needs; nil when it needs none (English).
     public static func `for`(_ language: Language) -> LanguagePack? {
         catalog.first { $0.language == language }
+    }
+
+    /// The files of the pack's own that what `config` picks needs beyond `requiredFiles` (a pack without them is installed,
+    /// and its language types): for Chinese, Quick's data (`PinyinScheme.quickData`) with Quick picked, and the Cangjie
+    /// shape codes' table (`ShapeCode.isPackTable`) with them on while pinyin is typed. The pack has them since its 1.1.0
+    /// (what they are made from has a GPL header: the app carries none); an earlier one lacks them
+    /// (`LanguagePackStore.lacksFiles`), and what needs them leaves typing as it was until the newer one is there.
+    public func filesNeeded(by config: Config) -> [String] {
+        guard self == .chinesePinyin else { return [] }
+        let scheme = config.typedPinyin
+        if scheme == .quick { return PinyinScheme.quickData }
+        guard scheme.isPinyin, let code = config.typedShapeCode, code.isPackTable else { return [] }
+        return [code.tablePath]
+    }
+
+    /// The files the pack has of its own from a version on, whatever the settings pick (`filesNeeded` names those they
+    /// need): for Chinese, Quick's data and the Cangjie shape codes' table since 1.1.0. An installed pack of that version
+    /// or later without one of them is damaged (`LanguagePackStore.lacksOwnFiles`), not outdated: no newer version is
+    /// needed, the same one downloaded again has them.
+    public var ownFiles: (since: String, files: [String])? {
+        guard self == .chinesePinyin else { return nil }
+        return ("1.1.0", PinyinScheme.quickData + ShapeCode.allCases.filter(\.isPackTable).map(\.tablePath))
     }
 }
 
@@ -84,12 +107,19 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
     case malformedIndex
     /// The library has no version of the pack this app can use.
     case notOffered(String)
+    /// The pack is installed, and the library has no newer version of it this app can use (an update asked for before
+    /// it is published): the installed one stays. Said in the interface language, under the pack's name (Settings'
+    /// failed download), so without its id.
+    case noNewerVersion(String)
     case invalidEntry(String)
     case hashMismatch
     case unpack(String)
     /// The archive holds something a pack may not: code, links, a file outside it, or misses a required file.
     case invalidContent(String)
     case cancelled
+    /// The pack an automatic update was for is no longer installed (the user removed it meanwhile): nothing was put in
+    /// its place (`LanguagePackAutoUpdate`, which counts it as no failure).
+    case removed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -102,11 +132,14 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
         case let .unsupportedSchema(schema): return "The language packs need a newer AllInOneIME (index schema \(schema))"
         case .malformedIndex: return "The language pack index can't be read"
         case let .notOffered(id): return "No version of \(id) for this AllInOneIME is available yet"
+        case .noNewerVersion:
+            return tr("语言包库里还没有更新的版本，装着的这个照常用", "The language library has no newer version yet; the installed one stays in use")
         case let .invalidEntry(detail): return "The language pack index has a bad entry: \(detail)"
         case .hashMismatch: return "The download doesn't match the signed index; nothing was changed"
         case let .unpack(detail): return "Couldn't unpack the language pack: \(detail)"
         case let .invalidContent(detail): return "The language pack isn't valid: \(detail)"
         case .cancelled: return "Cancelled"
+        case let .removed(id): return "\(id) was removed meanwhile; nothing was installed"
         }
     }
 
@@ -160,9 +193,11 @@ public struct LanguagePackStore: Sendable {
         return total
     }
 
-    /// Deletes an installed pack. The engine may still have it open: it keeps working until it's started anew.
+    /// Deletes an installed pack, and what its automatic update kept (`LanguagePackAutoUpdate`). The engine may still
+    /// have it open: it keeps working until it's started anew.
     public func remove(_ pack: LanguagePack) throws {
         let folder = folder(pack)
+        keepAutoUpdate(pack, nil)
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
         // Renamed away first, so the folder is gone in one step even if deleting the files takes a moment.
         let trash = directory.appendingPathComponent(".\(pack.id).removing-\(UUID().uuidString)")
@@ -172,16 +207,19 @@ public struct LanguagePackStore: Sendable {
 
     /// Installs `pack` from a data folder an earlier app bundled (`Contents/SharedSupport/rime`): copied
     /// without its code (Lua) and checked like a download, then put in place in one step. An existing
-    /// install is left alone. For upgrades: a user who typed pinyin keeps it without a download.
+    /// install is left alone. For upgrades: a user who typed pinyin keeps it without a download. `withLua`: a pack's data
+    /// as `make pack` makes it (`--adopt-pack`, `make install-pack`), its `lua/` kept and checked as a download's is.
     @discardableResult
-    public func adopt(_ pack: LanguagePack, from source: URL, version: String) throws -> LanguagePackRecord {
+    public func adopt(_ pack: LanguagePack, from source: URL, version: String, withLua: Bool = false) throws -> LanguagePackRecord {
         if let record = installed(pack) { return record }
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         let temporary = directory.appendingPathComponent(".\(pack.id).tmp-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: temporary) }
         try fm.copyItem(at: source, to: temporary)
-        for item in Self.codeFolders { try? fm.removeItem(at: temporary.appendingPathComponent(item)) }
+        for item in Self.codeFolders where !(withLua && item == Self.luaFolder && pack.mayHaveLua) {
+            try? fm.removeItem(at: temporary.appendingPathComponent(item))
+        }
         // What the app bundled had no pack.json: written for it, like a download's.
         let manifest = LanguagePackManifest(id: pack.id, version: version, upstream: nil)
         try JSONEncoder().encode(manifest).write(to: temporary.appendingPathComponent("pack.json"))
@@ -190,27 +228,41 @@ public struct LanguagePackStore: Sendable {
         return record
     }
 
-    /// Checks an unpacked pack in `temporary`, writes its record and swaps it into place.
-    func finish(_ pack: LanguagePack, temporary: URL, record: LanguagePackRecord) throws {
+    /// Checks an unpacked pack in `temporary`, writes its record and swaps it into place. `replacingOnly` (the automatic
+    /// update): only in the place of the pack there, swapped with it in one step; with none there any more (the user
+    /// removed it meanwhile) nothing is put in its place, and it throws `LanguagePackError.removed`.
+    func finish(_ pack: LanguagePack, temporary: URL, record: LanguagePackRecord, replacingOnly: Bool = false) throws {
         try Self.validate(temporary, pack: pack)
         try JSONEncoder().encode(record).write(to: temporary.appendingPathComponent("install.json"))
         let destination = folder(pack)
-        try PluginLibrary.moveIntoPlace(temporary, destination)
+        guard replacingOnly else { return try PluginLibrary.moveIntoPlace(temporary, destination) }
+        Platform.current.files.recoverInterruptedSwaps(in: directory)
+        do {
+            // A swap needs both folders: when the user's Remove got there first it fails, and nothing takes its place.
+            try Platform.current.files.swap(temporary, into: destination, exists: true)
+        } catch {
+            if (try? FileManager.default.attributesOfItem(atPath: destination.path)) == nil { throw LanguagePackError.removed(pack.id) }
+            throw error
+        }
+        try? FileManager.default.removeItem(at: temporary)  // now holds the old version
     }
 
-    /// Folders of code an engine's data may come with (rime-ice's Lua): never taken from a pack.
-    static let codeFolders = ["lua"]
+    /// Folders of code an engine's data may come with (rime-ice's Lua): never taken from what an old app bundled
+    /// (`adopt`), and from a pack only where `validate` lets it (`luaFolder`).
+    static let codeFolders = [luaFolder]
     /// Extensions of files that are code (scripts, libraries, executables; Windows' too, as a pack is the same everywhere):
-    /// a pack with one is refused.
+    /// a pack with one is refused (a Lua script but in the Chinese pack's `lua/`: `validateLua`).
     static let codeExtensions: Set<String> = ["lua", "dylib", "so", "bundle", "app", "framework", "sh", "py", "js", "rb", "pl", "command", "plugin",
                                               "exe", "dll", "com", "bat", "cmd", "ps1", "psm1", "vbs", "wsf", "hta", "msi", "scr", "lnk"]
 
-    /// A pack folder that is data only: plain files and folders (no links, no special files), nothing
-    /// with code's extension, no code folder, every required file present, and a pack.json naming this pack.
+    /// A pack folder that is data only: plain files and folders (no links, no special files), nothing with code's
+    /// extension, no code folder but the Chinese pack's `lua/` of Lua scripts (`validateLua`), every required file present,
+    /// and a pack.json naming this pack.
     static func validate(_ folder: URL, pack: LanguagePack) throws {
         let fm = FileManager.default
-        for item in codeFolders where fm.fileExists(atPath: folder.appendingPathComponent(item).path) {
-            throw LanguagePackError.invalidContent("it has code (\(item)/)")
+        let lua = folder.appendingPathComponent(luaFolder, isDirectory: true)
+        if (try? fm.attributesOfItem(atPath: lua.path)) != nil, !pack.mayHaveLua {
+            throw LanguagePackError.invalidContent("it has code (\(luaFolder)/)")
         }
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .isExecutableKey]
         guard let walker = fm.enumerator(at: folder, includingPropertiesForKeys: keys) else {
@@ -223,7 +275,14 @@ public struct LanguagePackStore: Sendable {
             let values = try url.resourceValues(forKeys: Set(keys))
             let name = url.lastPathComponent
             if values.isSymbolicLink == true { throw LanguagePackError.invalidContent("it has a link (\(name))") }
-            if values.isDirectory == true { continue }
+            if values.isDirectory == true {
+                // The Chinese pack's lua/ (the only one there may be, above): checked by its own rules.
+                if name == luaFolder, isTop(url, of: folder) {
+                    walker.skipDescendants()
+                    try validateLua(url)
+                }
+                continue
+            }
             guard values.isRegularFile == true else { throw LanguagePackError.invalidContent("it has a special file (\(name))") }
             if codeExtensions.contains(url.pathExtension.lowercased()) {
                 throw LanguagePackError.invalidContent("it has code (\(name))")
@@ -256,32 +315,20 @@ public struct LanguagePackStore: Sendable {
     }
     #endif
 
-    /// Points the pack's `lua/` at the app's own copy of the scripts its schemas use (`code`), replacing
-    /// whatever link was there; removes it when the app has none. Called before every engine start, so a
-    /// moved or updated app is followed. The pack itself never holds code (`validate`).
-    public func linkCode(_ pack: LanguagePack, from code: URL?) throws {
-        let link = folder(pack).appendingPathComponent("lua")
-        let fm = FileManager.default
-        // On Windows a link's target reads back with "\" ("C:\…\rime-lua"), a URL's path with "/": spelled alike first.
-        if let current = try? fm.destinationOfSymbolicLink(atPath: link.path),
-           (CorePaths.isSeparator("\\") ? current.replacingOccurrences(of: "\\", with: "/") : current) == code?.path { return }
-        if (try? fm.attributesOfItem(atPath: link.path)) != nil {
-            // Only ever our link: a real folder here would be code that didn't come from the app.
-            try fm.removeItem(at: link)
-        }
-        if let code { try fm.createSymbolicLink(at: link, withDestinationURL: code) }
-    }
-
     /// Links in the pack's folder to the data files `names` the app carries in `folder` beside the pack's (Zhuyin's,
     /// `PinyinScheme.zhuyinData`, in `Contents/SharedSupport/rime-zhuyin`; Wubi's, `PinyinScheme.wubiData`, in
-    /// `Contents/SharedSupport/rime-wubi`), where librime reads its shared data; a link
-    /// to a file the app doesn't have (`folder` nil, or without it) removed. Called before every engine start, as
-    /// `linkCode`, so a moved or updated app is followed. Only links are ever replaced or removed (the pack holds none,
-    /// `validate`): a file of the pack's own with the name stays.
+    /// `Contents/SharedSupport/rime-wubi`; the shape codes' tables, `ShapeCode.appTables`, in
+    /// `Contents/SharedSupport/rime-aux-code`), where librime reads its shared data; a link to a file the app doesn't have
+    /// (`folder` nil, or without it) removed. Called before every engine start, as `linkCode`, so a moved or updated app
+    /// is followed. Only links are ever replaced or removed (the pack holds none, `validate`): a file of the pack's own
+    /// with the name stays. A name in a folder ("aux_code/moqi_aux_code.txt") is linked into the pack's folder of that
+    /// name, beside the pack's own files there (its Cangjie table), the folder made when the pack has none; where an
+    /// earlier app linked that folder whole (`aux_code`, up to 0.7.6), its link goes first.
     public func linkData(_ pack: LanguagePack, from folder: URL?, names: [String]) throws {
         let fm = FileManager.default
         for name in names {
             let link = self.folder(pack).appendingPathComponent(name)
+            try unlinkFolders(of: name, in: pack)
             let source = folder?.appendingPathComponent(name)
             let wanted = source.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil }
             if let current = try? fm.destinationOfSymbolicLink(atPath: link.path) {
@@ -290,8 +337,38 @@ public struct LanguagePackStore: Sendable {
             } else if (try? fm.attributesOfItem(atPath: link.path)) != nil {
                 continue  // the pack's own
             }
-            if let wanted { try fm.createSymbolicLink(at: link, withDestinationURL: wanted) }
+            guard let wanted else { continue }
+            if name.contains("/") { try fm.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true) }
+            try fm.createSymbolicLink(at: link, withDestinationURL: wanted)
         }
+    }
+
+    /// The folders `name` is in, inside the pack's: one that is a link (an earlier app's, to its own folder: the pack
+    /// holds no link) removed, so that what is linked into it never lands in the app's folder.
+    private func unlinkFolders(of name: String, in pack: LanguagePack) throws {
+        var folder = self.folder(pack)
+        for part in name.split(separator: "/").dropLast() {
+            folder.appendPathComponent(String(part), isDirectory: true)
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: folder.path)) != nil {
+                try FileManager.default.removeItem(at: folder)
+            }
+        }
+    }
+
+    /// Whether the installed `pack` lacks a file `config` needs (`LanguagePack.filesNeeded`): a pack from before those
+    /// files were its own. Its newer version has them (`Doctor.Facts.Pack.outdated`, whose fix downloads it).
+    public func lacksFiles(_ pack: LanguagePack, for config: Config) -> Bool {
+        let folder = folder(pack)
+        return pack.filesNeeded(by: config).contains { !FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
+    }
+
+    /// Whether the installed `pack` is of a version that has files of its own (`LanguagePack.ownFiles`) and lacks one of
+    /// them (removed by hand, or a copy made without them): damaged, which the same version downloaded again repairs
+    /// (`LanguagePackLibrary.install`).
+    public func lacksOwnFiles(_ pack: LanguagePack) -> Bool {
+        guard let own = pack.ownFiles, let record = installed(pack), SemVer.compare(record.version, own.since) >= 0 else { return false }
+        let folder = folder(pack)
+        return own.files.contains { !FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
     }
 }
 

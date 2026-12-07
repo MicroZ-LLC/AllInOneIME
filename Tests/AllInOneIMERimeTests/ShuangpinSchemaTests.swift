@@ -78,6 +78,13 @@ struct ShuangpinSchemaTests {
                 return session.snapshot().candidates.prefix(5).map(\.text)
             }
             #expect(type("nihc").contains("你好"))
+            // Moved onto a Text Replacement's phrase (0.7.7): a punctuation key puts it in, then the mark; Xiaohe's
+            // ";" is no key of its own.
+            for (key, mark) in [(Int32(0x2C), "，"), (0x3B, "；"), (0x2E, "。")] {
+                let typed = PhraseBeforeMark.type("nihc", on: session, schema: "double_pinyin_flypy", then: key)
+                #expect(typed.rows.dropFirst().first == PhraseBeforeMark.phrase && typed.highlighted == 1, "\(typed)")
+                #expect(typed.committed == PhraseBeforeMark.phrase + mark && !typed.composing, "\(typed)")
+            }
             // Every syllable's keys as the core reads Xiaohe (`Pinyin.Reading`, with f ↔ h) are librime's: each types a
             // character of its own, but for two syllables of the core's list (`Pinyin.syllables`) rime-ice has no
             // character of: nia and nun (full pinyin reads them as ni a, nu n).

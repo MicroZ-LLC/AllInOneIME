@@ -70,9 +70,15 @@ public struct Config: Codable, Equatable, Sendable {
     public var defaultInput: Language
     /// `@improve` also translates, as `@translate @improve` (one request with both).
     public var improveTranslates: Bool
-    /// Hold the right Option key to dictate (on-device speech recognition): the text is inserted, or
-    /// added to the @ command being written.
+    /// Hold fn (Windows: the right Ctrl) to dictate (on-device speech recognition): the text is inserted, or
+    /// added to the @ command being written. A trial, off until the user turns it on: kept as `voiceInputOn` in the
+    /// file (0.7.7), as every file before held `"voiceInput": true` (the default, always written) while the feature was
+    /// switched off; that key is no longer read nor written.
     public var voiceInput: Bool
+    /// How long hands-free dictation goes on in all before it stops by itself, in minutes (`voiceLimit`: 1…60, 10 unless
+    /// set; Config+Voice.swift): with others talking or a TV on, new words keep coming and its silence never stops it.
+    /// Written once set otherwise than 10; synced as `voiceInputOn` is.
+    public var voiceLimitMinutes = Config.defaultVoiceLimitMinutes
     /// The user's own jargon list for the jargon (黑话) style (see `JargonLibrary`); nil = the default file.
     public var jargonFile: String?
     /// The key that runs the @ command at the start of the draft.
@@ -82,7 +88,6 @@ public struct Config: Codable, Equatable, Sendable {
     public var commandTrigger: String = "@" {
         didSet { commandTrigger = Self.validCommandTrigger(commandTrigger) ? commandTrigger : "@" }
     }
-    public static func validCommandTrigger(_ value: String) -> Bool { commandTriggerProblem(value) == nil }
 
     /// The interface language (`InterfaceLanguage.code(forSetting:shipped:)`): "zh" (Simplified Chinese) and "en", as
     /// older versions write them, or another shipped language's code ("fr"); nil follows the system. A code this version
@@ -167,7 +172,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var chineseCharacters: ChineseCharacters?
     /// How Chinese is typed in pinyin (`PinyinScheme`, Settings → Input → Chinese → Typing): nil (or "full") for full
     /// pinyin, else the scheme's id, librime's schema (Shuangpin's "double_pinyin_flypy", Zhuyin's "bopomofo", Wubi's
-    /// "wubi86").
+    /// "wubi86", Quick's "quick5").
     /// `typedPinyin` reads it.
     public var pinyinScheme: String?
     /// Shape codes after "`" while typing pinyin (`ShapeCode`, Settings → Input → Chinese → Typing): the table's id
@@ -207,6 +212,10 @@ public struct Config: Codable, Equatable, Sendable {
     /// from before the setting); off, the panel leaves them out (`PanelModel.withoutKeyHints`), a smaller panel for one who
     /// knows them.
     public var keyHints: Bool = true
+    /// Whether the Mac's Text Replacements (`SessionServices.textReplacements`) are offered among the candidates (#249,
+    /// `TextReplacementsEngine`): on by default (also for a file from before the setting), written into the file only
+    /// when off. Off for one whose shortcut is a syllable they type ("wo"): its phrase moves the second candidate.
+    public var textReplacements: Bool = true
     /// The key that switches the input language (`SwitchKey`): a tap of Shift (the default, also for a file from before
     /// the setting), or a press of Caps Lock, whose lock is turned off again at once (Settings → Input). Written into the
     /// file only when it isn't Shift.
@@ -319,7 +328,7 @@ public struct Config: Codable, Equatable, Sendable {
         rewriteStyles: [String] = RewriteStyle.defaultNames,
         outputLanguage: OutputLanguage = .english, outputLanguages: [OutputLanguage]? = nil,
         inputLanguages: [Language] = [.english], defaultInput: Language = .english,
-        voiceInput: Bool = true, jargonFile: String? = nil,
+        voiceInput: Bool = false, jargonFile: String? = nil,
         actionKey: ActionKey = .enter, uiLanguage: String? = nil, customCommands: [CustomCommand] = [],
         provider: Provider = .bedrock, anthropic: ProviderSettings = ProviderSettings(),
         gemini: ProviderSettings = ProviderSettings(), openai: ProviderSettings = ProviderSettings()
@@ -401,9 +410,9 @@ public struct Config: Codable, Equatable, Sendable {
     /// Every key a config file may hold (`allKeys`: what the Assistant's checks and changes know as the config's own).
     enum CodingKeys: String, CodingKey, CaseIterable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
-        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
+        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
-        case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints
+        case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
@@ -417,9 +426,6 @@ public struct Config: Codable, Equatable, Sendable {
         case extensionSources
         case provider, anthropic, gemini, openai
     }
-
-    /// The names of every key a config file may hold, those it only reads (`typeOutSpeed`) too.
-    public static var allKeys: [String] { CodingKeys.allCases.map(\.rawValue) }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -452,7 +458,8 @@ public struct Config: Codable, Equatable, Sendable {
         codingLanguage = (try? c.decodeIfPresent(String.self, forKey: .codingLanguage)).flatMap { $0 }
             .flatMap { CodingLanguagePack.isLanguage($0) ? $0 : nil }
         improveTranslates = try c.decodeIfPresent(Bool.self, forKey: .improveTranslates) ?? d.improveTranslates
-        voiceInput = try c.decodeIfPresent(Bool.self, forKey: .voiceInput) ?? d.voiceInput
+        // The limit within 1…60, 10 for a file from before it (`decodeVoice`).
+        (voiceInput, voiceLimitMinutes) = try Self.decodeVoice(c, default: d)
         jargonFile = try c.decodeIfPresent(String.self, forKey: .jargonFile)
         // One this version can't read (a later one's, or a recorded key gone wrong) is the default, not an error.
         actionKey = (try? c.decodeIfPresent(ActionKey.self, forKey: .actionKey)).flatMap { $0 } ?? d.actionKey
@@ -515,8 +522,8 @@ public struct Config: Codable, Equatable, Sendable {
         typeOutVaries = try c.decodeIfPresent(Bool.self, forKey: .typeOutVaries) ?? (older == "random")
         typeOutMistakes = try c.decodeIfPresent(Bool.self, forKey: .typeOutMistakes) ?? d.typeOutMistakes
         // Not chosen (a file from before the setting) or a value a later version added: the default, in a row; key hints
-        // on (`decodePanel`).
-        (candidateLayout, keyHints) = try Self.decodePanel(c, default: d)
+        // and Text Replacements on (`decodePanel`).
+        (candidateLayout, keyHints, textReplacements) = try Self.decodePanel(c, default: d)
         // The same: Shift.
         switchKey = (try? c.decodeIfPresent(SwitchKey.self, forKey: .switchKey)).flatMap { $0 } ?? d.switchKey
         checkForUpdates = try c.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? d.checkForUpdates
@@ -672,7 +679,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(improveTranslates, forKey: .improveTranslates)
         try c.encode(defaultInput, forKey: .defaultInput)
         try c.encodeIfPresent(codingLanguage, forKey: .codingLanguage)
-        try c.encode(voiceInput, forKey: .voiceInput)
+        try encodeVoice(into: &c)
         try c.encode(jargonFile, forKey: .jargonFile)  // null: the default file
         try c.encode(actionKey, forKey: .actionKey)
         if commandTrigger != "@" { try c.encode(commandTrigger, forKey: .commandTrigger) }

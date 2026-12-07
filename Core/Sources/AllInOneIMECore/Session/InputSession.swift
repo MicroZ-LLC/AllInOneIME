@@ -67,7 +67,7 @@ public final class InputSession {
     /// Level one's engine as `services.levelOne` gave it.
     private var engine: PinyinEngine?
     /// It with the English words among its candidates, the composer's engine (`levelOneEngine`).
-    private var englishWords: EnglishWordsEngine?
+    var englishWords: EnglishWordsEngine?
     /// What its words were last made of (the user's, the jargon list's terms): made again only when that changes.
     private var englishWordsMadeOf: [String]?
     /// The schema it was last given (`selectPinyinScheme`): given again only when the settings name another, or to a new
@@ -88,6 +88,8 @@ public final class InputSession {
     private var deadKeys = DeadKeyComposer()
     /// The last character the user typed straight into the field (`characterBeforeCaret`).
     var lastTyped = LastTyped()
+    /// The field's language chosen from its context (InputSession+AutoLanguage.swift).
+    var autoLanguage = AutoLanguageField()
     /// Autocomplete in this field (InputSession+Autocomplete.swift).
     var autocomplete = AutocompleteField()
     /// Suggestions in this field: the token, its rows (InputSession+Suggestions.swift), and the long press of Shift that
@@ -145,6 +147,8 @@ public final class InputSession {
     /// The latest notice's timer, and the voice key's (older ones do nothing).
     private var noticeToken = 0
     private var voiceArmToken = 0
+    /// When hands-free dictation started or last heard new words: its silence's clock (InputSession+Voice.swift).
+    var voiceHeardAt: TimeInterval = 0
     /// The text the last result put in: a snippet's caret goes back into it (`Composer.Effect.moveCaret`).
     private var lastInserted: String?
     /// The command list as last built from the settings and the extensions.
@@ -167,8 +171,8 @@ public final class InputSession {
     private(set) var preparingScripts: [Int: (script: ScriptCommand, arguments: [String])] = [:]
     /// The page asked for while `@agent …` is written (`wakePageIfAgent`), and the focus it was asked for in; what waits
     /// for a page being read.
-    private var wokenPage: PageSource?
-    private var pageLookedFor = -1
+    var wokenPage: PageSource?
+    var pageLookedFor = -1
     private var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
     /// `@reply`'s message as the composer sent it and with the web page added, for its refines.
     private var replyWithPage: (input: String, full: String)?
@@ -200,6 +204,7 @@ public final class InputSession {
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
         composer.readFieldText = { [weak self] in self?.readFieldText() }
         composer.pageContextApplies = { [weak self] in self.map { $0.agentPageContext && $0.pageSource() != nil } ?? false }
+        composer.readsFrontContext = { [weak self] in self?.frontMayBeRead() ?? false }
         composer.finishesSuggestionPrefix = { [weak self] typed in self?.suggestionsPrefixFinished(by: typed) ?? false }
         // This week's stats: the characters typed, as a number (InputSession+WeekStats.swift).
         composer.typedIntoField = { [weak self] typed in self?.countTyped(typed) }
@@ -261,8 +266,7 @@ public final class InputSession {
                 // round, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
                 let rows = panelModel().rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
-                perform(composer.pickClicked(choice))
-                lastTyped.forget()
+                pickClicked(choice)
             case let .delete(row):
                 // Clipboard history's rows and suggestions' are none of the engine's.
                 guard !clipboard.shown, !suggesting.shown else { return }
@@ -270,8 +274,8 @@ public final class InputSession {
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 perform(composer.deleteClicked(choice))
                 lastTyped.forget()
-            case let .handoff(digit):
-                perform(composer.handOff(digit: digit))
+            case let .handoff(digit): perform(composer.handOff(digit: digit))
+            case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
             case let .scroll(steps):
                 panelWheelAt = services.uptime()
                 // The wheel short of a row (a trackpad's small steps, its momentum): nothing moves.
@@ -288,6 +292,7 @@ public final class InputSession {
                 fieldRead(context, id: id, focus: focus)
             case let .passwordField(told, focus):
                 passwordFieldTold(told, focus: focus)
+            case let .conversation(read, focus): conversationRead(read, focus: focus)
             case let .selection(selected, id):
                 // Read after the "@" key (`SessionOutput.readSelection`), the read the draft waits for: it takes it, and a key
                 // parked for it is done now, outside any key. One a key settled as none, or of a draft that's gone, is dropped.
@@ -300,11 +305,7 @@ public final class InputSession {
             case let .timer(id):
                 timer(id)
             case let .voice(update):
-                switch update {
-                case let .text(text, id): perform(composer.voiceText(text, id: id))
-                case let .finished(text, id): perform(composer.voiceFinished(text, id: id))
-                case let .failed(message, id): perform(composer.voiceFailed(message, id: id))
-                }
+                voiceHeard(update)
             case .configChanged:
                 settings(app: nil)
                 suggestionsSettingsChanged()
@@ -524,34 +525,6 @@ public final class InputSession {
                                      secureInput: secureInputActive(), config: services.loadSettings)
     }
 
-    /// `typed` offered in this field at once, kept for every field (`SessionServices.learnEnglishWord`). While the
-    /// settings are only the defaults (their file doesn't parse, `SuggestionsServices.settingsValid`), neither: held with
-    /// its app (`SessionServices.englishWordsHeld`) until the user's are read again (`learnHeldEnglishWords`). Whether
-    /// it was learned now.
-    private func learned(_ typed: String, _ englishWords: EnglishWordsEngine) -> Bool {
-        guard services.suggestions.settingsValid() else {
-            services.englishWordsHeld.hold(typed, in: app)
-            log.notice("held an English word until the settings parse (\(typed.count) letters)")
-            return false
-        }
-        englishWords.words.append(typed)
-        services.learnEnglishWord(typed)
-        return true
-    }
-
-    /// The words held while the settings were only the defaults (`learned`), now that the user's are read (`config`):
-    /// learned if they allow it in the app each was typed in (`EnglishWords.allows`), else forgotten. Kept held where
-    /// there are no English words to tell them by.
-    private func learnHeldEnglishWords(_ config: Config) {
-        guard let englishWords, !services.englishWordsHeld.isEmpty else { return }
-        for (typed, app) in services.englishWordsHeld.take()
-        where EnglishWords.allows(typed, in: app, config: config, known: englishWords.keys,
-                                  dictionary: englishWords.dictionary, removed: englishWords.removedKeys) {
-            guard learned(typed, englishWords) else { continue }
-            log.notice("learned an English word held while the settings didn't parse (\(typed.count) letters)")
-        }
-    }
-
     /// Whether a key goes straight to the app as English typed (a tap of Shift: English mode), with nothing composed: what
     /// `EnglishModeWords` follows. Only with English words among pinyin's candidates (`englishWords`); never in Code, whose
     /// letters are code (no English words are learned there).
@@ -613,12 +586,13 @@ public final class InputSession {
         if valid { services.autocomplete.saw(switch: config.autocomplete) }
         autocompleteTakeSettings(config)
         let app = app ?? self.app
-        composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()  // off for now
+        composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()  // a trial: off until turned on
         composer.actionKey = config.actionKey
         composer.commandTrigger = config.commandTrigger
         UIText.commandTrigger = config.commandTrigger  // the panel's and the notices' text
         composer.typesResults = config.applying(app: app).typeOut
-        composer.horizontalCandidates = config.candidateLayout == .horizontal
+        // The Mac's Text Replacements among the candidates, read as a composition starts (`TextReplacementsEngine`).
+        (composer.horizontalCandidates, composer.textReplacements) = (config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] })
         if let englishWords {
             englishWords.fuzzyPinyin = config.fuzzyPinyin
             let jargon = services.jargon(config)
@@ -879,30 +853,32 @@ public final class InputSession {
 
     /// What of the field `key` may need, given what was read of it so far (`context`): what the shell reads before it hands
     /// the key on, asking again until there is nothing more: three reads at most (whether secure input is on; what the key
-    /// may need, with the character before an "@", and once a field where suggestions may show or a command starts,
-    /// whether it's a password field all the same; the selection, unless that "@" comes right after a word or the field
-    /// isn't told yet to be no password field: `fieldMayBeRead`). Nothing of the field's text for a command where it
-    /// stays here (`FieldInfo.textStaysHere`: a terminal, a password manager). A shell where reading is cheap reads it all.
+    /// may need, with the character before the magic key and where the selection is, and once a field where suggestions
+    /// may show or a command starts, whether it's a password field all the same; the selection, unless something is
+    /// before that key on its line (it opens no list then: `Composer.opensList(after:)`) or the field isn't told yet to be
+    /// no password field: `fieldMayBeRead`). Nothing of the field's text for a command where it stays here
+    /// (`FieldInfo.textStaysHere`: a terminal, a password manager). A shell where reading is cheap reads it all.
     public func fieldWants(for key: KeyEvent, given context: FieldContext) -> FieldContext.Parts {
         // First whether anything is composed at all: nothing else is read in a password field.
         var wants: FieldContext.Parts = [.secure]
         guard context.read.contains(.secure), !context.secure, !field.secure else { return wants }
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
         if composer.draftInPanel, selectionReported != nil { wants.insert(.selectedRange) }
-        // "@" may start a command where level one would start one (`Composer.handleLevelOne`: an engine, nothing composed
-        // in it, no draft): on the selection, unless it comes right after a word ("bob@example.com"). A field not told yet
-        // is asked whether it's a password field (a command run there must know), and its selection isn't read unless
-        // that says none (`fieldMayBeRead`). Where the field's text stays here (a terminal, a password manager) neither
-        // the character before the caret nor the selection is read: the command starts as in a terminal.
+        // The magic key may start a command where level one would start one (`Composer.handleLevelOne`: an engine, nothing
+        // composed in it, no draft) and only at the start (`Composer.magicKeyAtStart`): it reads the character before the
+        // caret, whoever typed it, and where the selection is, which wins over what was typed or put in; then the
+        // selection, unless something is before it on its line ("bob@example.com"). A field not told yet is asked whether
+        // it's a password field (a command run there must know), and its selection isn't read unless that says none
+        // (`fieldMayBeRead`). Where the field's text stays here (a terminal, a password manager) neither the character
+        // before the caret nor the selection is read: the command starts as in a terminal.
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         if key.printableText == config.commandTrigger, !composer.isLevelTwo, composer.draft.isEmpty, let engine = composer.engine,
            !engine.snapshot().isComposing {
             let staysHere = (context.field ?? field).textStaysHere
-            if lastTyped.character != nil, !staysHere { wants.insert(.beforeCaret) }
+            if !staysHere { wants.formUnion(mayRead ? [.beforeCaret, .selectedRange] : .beforeCaret) }
             if passwordField(for: context) == nil { wants.insert(.passwordField) }
-            let afterWord = context.read.contains(.beforeCaret)
-                && characterBeforeCaret(in: context).map(Composer.continuesWord) == true
-            if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !afterWord, !staysHere,
+            let notAtStart = context.read.contains(.beforeCaret) && !Composer.opensList(after: characterBeforeCaret(in: context, key: key))
+            if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !notAtStart, !staysHere,
                usesSelection(in: (context.field ?? field).app, config: config), mayRead {
                 wants.formUnion([.selection, .selectedRange])  // where it is, as the field reports it: a click moves it
             }
@@ -966,8 +942,10 @@ public final class InputSession {
         // off its thread (no key waits for Accessibility), and told later.
         if learningAsksPasswordField(for: event, in: context.field ?? field) { askPasswordField() }
         // One @ while the selection after the "@" key is read: a key that neither edits the draft nor is parked for the read
-        // settles it as none first (`Composer.whileSelectionIsRead`), whatever takes it then.
-        perform(composer.settleSelectionRead(before: event))
+        // settles it as none first (`Composer.whileSelectionIsRead`), whatever takes it then. Dictation hands-free, or
+        // stopped and still recognized, ends first too, what was heard in (`Composer.voiceEnded`): the keys below are as
+        // with nothing recording (⌃V opens clipboard history).
+        performBeforeKey(composer.settleSelectionRead(before: event) + composer.voiceEnded(before: event))
         // Autocomplete's suggestion: Tab puts it in, Esc takes it down; any key ends its pause and stops its request.
         if let taken = autocompleteBeforeKey(event) { return taken }
         // ⌃V shows clipboard history, in place of suggestions' rows; while it shows, its keys (the same in every app).
@@ -1039,8 +1017,7 @@ public final class InputSession {
         // language's engine (in English mode, a digit or a mark with nothing composed …); without one (no language pack,
         // librime still deploying), every key goes straight to the app and none is counted.
         if !response.handled, engine != nil, let typed = key.printableText { countTyped(typed) }
-        let inserted = response.effects.compactMap { if case let .commit(text) = $0 { intoField(text) } else { nil } }.last
-        lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime)
+        lastTypedAnswered(key, response)  // what this key typed or put in last (not past a snippet's caret moved back)
         // What went into the field with this key: what the input method put in, and the key's own text if the app types it.
         let put = response.effects.compactMap { effect -> String? in
             switch effect {
@@ -1048,8 +1025,7 @@ public final class InputSession {
             default: return nil
             }
         }.joined() + (response.handled ? "" : key.printableText ?? "")
-        suggestionsAfterKey(key, handled: response.handled, inserted: put, held: (held, composer.codeWord ?? ""), context: context)
-        autocompleteAfterKey(key, handled: response.handled, inserted: put)
+        followKey(key, handled: response.handled, inserted: put, held: held, context: context)
         if let learned { say(learned, long: true) }  // once, as it is learned
         return response.handled
     }
@@ -1066,16 +1042,21 @@ public final class InputSession {
         ensureLevelOne()
         // As the settings say now. The key that switches the input language: with Caps Lock, a tap of Shift is just Shift.
         // The shape codes the right Option's tap types "`" for (turned on or off elsewhere with the focus where it was);
-        // none under clipboard history's panel, whose keys are the panel's: the pinyin behind it isn't shown.
-        let settings = services.loadSettings(), switchKey = settings.switchKey
-        (composer.shiftTapSwitches, composer.shapeCode) = (switchKey == .shift, clipboard.shown ? nil : settings.typedShapeCode)
+        // none under clipboard history's panel, whose keys are the panel's: the pinyin behind it isn't shown. No
+        // dictation starts under it either (`Composer.VoiceKeys.heldOff`).
+        let settings = services.loadSettings(), switchKey = settings.switchKey, shown = clipboard.shown
+        (composer.shiftTapSwitches, composer.shapeCode, composer.voiceKeys.heldOff) = (switchKey == .shift, shown ? nil : settings.typedShapeCode, shown)
         suggestionsModifiers(change)  // a long press of Shift turns Translate as You Type on or off
-        // The key was held up to the event; the pointer is asked later, so look back that much further.
-        let (late, pointerUsedWithin) = (change.late, services.pointerUsedWithin)
-        composer.pointerUsedWithin = { pointerUsedWithin($0 + late) }
+        // The key was held up to the event; the pointer and the keys are asked later, so look back that much further.
+        let late = change.late, pointerUsed = services.pointerUsedWithin
+        let keyPressed = services.keyPressedWithin, moved = services.pointerMovedWithin
+        composer.pointerUsedWithin = { pointerUsed($0 + late) }
+        composer.keyPressedWithin = { keyPressed($0 + late) }
+        composer.pointerMovedWithin = { moved($0 + late) }
+        composer.fnKeyAction = services.fnKeyAction  // what macOS does on fn: whether a tap of it says how to talk
         keyContext = context
-        // fn is the long press's (fn and Shift is none) and the Option's tap's (fn and Option is none: the composer's); a
-        // tap of Shift with fn held switches as it always did.
+        // fn is the long press's (fn and Shift is none), the Option's tap's (fn and Option is none: the composer's) and the
+        // Mac's voice key (the composer's); a tap of Shift with fn held switches as it always did.
         let before = composer.input
         perform(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp))
         if switchKey == .capsLock, capsLockPressed(change) {
@@ -1087,17 +1068,6 @@ public final class InputSession {
         keyContext = nil
         learningSwitched(from: before)
         return composer.tookModifierChange
-    }
-
-    /// Caps Lock pressed on its own: its lock turned on, with no Shift, Control, Option or Command held (fn doesn't count,
-    /// as with Shift's tap). macOS tells an input method only Caps Lock's lock changing (on at one press, off at the next),
-    /// never the key's release; with Caps Lock the switch key the session turns the lock off again after each press, so
-    /// each press turns it on. The lock turning off is never a press (that one, or one with the lock on before Caps Lock
-    /// was chosen). In a field where nothing may leave the device (a password field, secure input) Caps Lock is the
-    /// system's.
-    private func capsLockPressed(_ change: ModifierChange) -> Bool {
-        guard change.key == .capsLock, change.modifiers.contains(.capsLock) else { return false }
-        return change.modifiers.subtracting([.capsLock, .function]).subtracting(.sides).isEmpty && !nothingLeavesDevice()
     }
 
     /// Whether AI may run in the app typed in (`Config.allowsAI`), read once a turn (`turn`): one @ asks on each read of
@@ -1376,9 +1346,8 @@ public final class InputSession {
                 // After the key has been answered: if the system asks whether this may read the clipboard, the app isn't
                 // left waiting for the key (and doesn't paste on its own meanwhile).
                 emit(.readClipboard(id: id))
-            case let .recognizeText(image, id):
-                // On the device: the image goes nowhere.
-                tasks.recognize(image, id: id, languages: ScreenText.languages(services.loadSettings()), with: services.recognizeText)
+            case .recognizeText, .readFrontContext, .frontPause:
+                readAttached(effect)  // a screenshot's text, the window in front (InputSession+FrontContext.swift)
             case .cancelConversion:
                 tasks.cancel(.request)
                 if let run = scriptRun { services.cancelScript(run.run) }
@@ -1395,7 +1364,7 @@ public final class InputSession {
                 voiceArmToken += 1
                 emit(.startTimer(.voiceHold(voiceArmToken), after: delay))
             case let .startVoice(id, language):
-                emit(.platform(.startVoice(id: id, language: language)))
+                voiceStarts(id: id, language: language)
             case let .stopVoice(id):
                 emit(.platform(.stopVoice(id: id)))
             case let .cancelVoice(id):
@@ -1416,11 +1385,15 @@ public final class InputSession {
             noticeExpired()
         case let .voiceHold(token):
             guard token == voiceArmToken else { return }
-            perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld()))
+            perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime(), pointerMoved: services.pointerMovedWithin))
+        case let .voiceSilence(id): voiceSilenceElapsed(id)
+        case let .voiceLimit(id): voiceLimitReached(id)
         case let .autocomplete(token):
             autocompletePaused(token)
         case let .suggestions(timer):
             suggestionsTimer(timer)
+        case let .autoLanguage(token):
+            autoLanguageTimer(token)
         }
     }
 
@@ -1593,10 +1566,8 @@ public final class InputSession {
             say(tr("已发送给 ", "Sent to ") + recipient.displayName)
         case let .saved(outcome):
             saved(outcome)
-        case let .recognized(text, image, request):
-            perform(composer.recognized(text, image: image, id: request))
-        case let .recognitionFailed(error, request):
-            perform(composer.recognitionFailed(composer.messages.reply.describe(failure: error), id: request))
+        case .recognized, .recognitionFailed, .front, .frontPaused:
+            perform(attachedRead(update))
         case let .programs(missing, check):
             programsChecked(missing: missing, check: check)
         case let .noteFolderNamed(name, settings):
@@ -1765,19 +1736,6 @@ public final class InputSession {
 
     // MARK: - The web page
 
-    /// `@agent …` being written in a web browser: its page is asked for now, ready by ⏎; the draft given up (Esc, deleted,
-    /// refused, another command), it's given back.
-    private func wakePageIfAgent() {
-        // `@reply` with nothing selected, copied or pasted takes the page too.
-        let writingAgent = composer.draftCommand == .agent || composer.draftCommand == .reply && composer.replyTakesPage
-        if wokenPage != nil, !writingAgent { return releasePage() }
-        guard agentPageContext, wokenPage == nil, pageLookedFor != fieldSession, writingAgent else { return }
-        pageLookedFor = fieldSession
-        guard let page = pageSource() else { return }
-        wokenPage = page
-        page.wake()
-    }
-
     /// An `@question` about to be asked (`modelAhead`: typed or picked, or one @'s Ask AI row highlighted) while the
     /// questions go to a session (a CLI is the AI chosen, `Converter.questionSession`): the session's process starts now
     /// (off this thread), so that the answer doesn't wait for the agent to start. Once while the question stays ahead;
@@ -1801,19 +1759,6 @@ public final class InputSession {
             guard !Task.isCancelled, !secureInput.value() else { return }
             session.prewarm()
         }
-    }
-
-    /// The web page the field is in (`SessionServices.page`), never where the field's text stays here
-    /// (`FieldInfo.textStaysHere`: a terminal, a password manager).
-    private func pageSource() -> PageSource? {
-        fieldTextStaysHere ? nil : services.page(app)
-    }
-
-    /// The page given back, if `@agent` asked for it.
-    private func releasePage() {
-        wokenPage?.release()
-        wokenPage = nil
-        pageLookedFor = -1  // written again in this field, asked for again
     }
 
     deinit {

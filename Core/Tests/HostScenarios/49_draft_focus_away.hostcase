@@ -2,15 +2,16 @@
 # "improve › ok"), never as marked text in the field; the field gets text only on commit.
 # Owner decision 2026-11-15, an unrun command draft ("@question …", "@improve …"): ⌘⏎ runs it as ⏎ does; the focus
 # leaving discards it; any other ⌘ shortcut discards it and goes on to the app.
+# The draft on a line of its own: only at the start does the magic key open the list (owner, 2026-12-03).
 NAME losing the focus discards an unrun command draft
 PROFILES all
 LANG english
-TEXT "Hi |"
+TEXT "Hi\n|"
 TYPE "@improve ok"
 EXPECT marked none
 EXPECT preedit "improve › ok"   # a command draft shows as its name › its text
 FOCUS away
-EXPECT doc "Hi "
+EXPECT doc "Hi\n"
 EXPECT marked none
 EXPECT preedit none
 EXPECT panel hidden

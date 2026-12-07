@@ -238,3 +238,26 @@ extension AcceptanceGolden {
         ],
     ]
 }
+
+extension AcceptanceGolden {
+    /// What a later decision changed on purpose in a group's output, as (what is written now, what 55d496e wrote in its
+    /// place): `text(_:as063:)` puts the old back before the group is compared with its golden, so the rest must still
+    /// be 0.6.3's byte for byte.
+    /// - Voice input off until turned on (the owner, 2026-12-01, D1 of 0.7.7): the setting is kept as `voiceInputOn`,
+    ///   off by default; `voiceInput`, which every older file holds as true (the old default), is no longer written.
+    ///   `config/old` re-encodes an old config, so it has the new key with its default where it had the old.
+    public static let changedSince063: [String: [(now: String, then: String)]] = [
+        "config/old": [(now: #""voiceInputOn":false"#, then: #""voiceInput":true"#)],
+    ]
+
+    /// `text` (the group `name`'s output, less what was added since) with what changed since 0.6.3 put back as it was;
+    /// nil where a change isn't there exactly once.
+    public static func text(_ text: String, as063 name: String) -> String? {
+        var text = text
+        for change in changedSince063[name] ?? [] {
+            guard text.components(separatedBy: change.now).count == 2 else { return nil }
+            text = text.replacingOccurrences(of: change.now, with: change.then)
+        }
+        return text
+    }
+}

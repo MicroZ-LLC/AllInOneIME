@@ -26,11 +26,11 @@ public enum Doctor {
              updates, iCloudSync, recentErrors
     }
 
-    /// A System Settings privacy pane.
+    /// A System Settings pane a fix opens: one of Privacy & Security's, or Keyboard (what fn does, voice input's key:
+    /// `FnKeyAction`). Its `url` and its fix's label: Doctor+Voice.swift.
     public enum PrivacyPane: String, Equatable, Sendable {
         case accessibility = "Privacy_Accessibility", microphone = "Privacy_Microphone", automation = "Privacy_Automation"
-
-        public var url: URL { URL(string: "x-apple.systempreferences:com.apple.preference.security?\(rawValue)")! }
+        case keyboard = "Keyboard"
     }
 
     /// What fixes a finding: only local, safe things; none deletes the user's data or touches a key.
@@ -92,7 +92,11 @@ public enum Doctor {
 
         public enum Permission: Equatable, Sendable { case granted, denied, notDetermined, unknown }
 
-        public enum Pack: Equatable, Sendable { case installed, missing, damaged, downloading }
+        /// A language pack: `outdated`, installed and whole, but without a file of its own what the settings pick needs
+        /// (`LanguagePack.filesNeeded`: Quick's, the Cangjie shape codes' table, which an earlier pack hasn't); `damaged`,
+        /// without a file it must have, or one of its own its version has (`LanguagePackStore.lacksOwnFiles`). `of` says
+        /// which an installed one is.
+        public enum Pack: Equatable, Sendable { case installed, missing, damaged, downloading, outdated }
 
         public enum Connection: Equatable, Sendable {
             case notRun
@@ -125,6 +129,8 @@ public enum Doctor {
         public var accessibility: Permission = .unknown
         /// Unknown, so not checked, while voice input is off (`Features.voiceInput`): the shell doesn't look.
         public var microphone: Permission = .unknown
+        /// What macOS itself does on fn, the voice key (`FnKeyAction`); nil, not checked: voice input off, not a Mac.
+        public var fnKey: FnKeyAction?
         /// The apps the commands control (Notes, Reminders, Terminal, Messages) and whether that's allowed (unknown: not
         /// told without asking).
         public var automation: [String: Permission] = [:]
@@ -377,18 +383,7 @@ public enum Doctor {
                                              "Some features don't fully work without it; if it's already on in System Settings, turn it off and on again.")))
         case .unknown: break
         }
-        if facts.config?.voiceInput != false {
-            switch facts.microphone {
-            case .granted: out.append(Finding(area: .permissions, status: .ok, title: t.tr("麦克风已允许", "The microphone is allowed")))
-            case .denied:
-                out.append(Finding(area: .permissions, status: .problem, title: t.tr("麦克风没有允许", "The microphone isn't allowed"),
-                                   detail: t.tr("语音输入用不了", "voice input can't work"), fix: .openPrivacy(.microphone)))
-            case .notDetermined:
-                out.append(Finding(area: .permissions, status: .ok,
-                                   title: t.tr("麦克风：第一次说话时会问", "The microphone: asked the first time you dictate")))
-            case .unknown: break
-            }
-        }
+        out += voice(facts, t)  // Doctor+Voice.swift
         let denied = facts.automation.filter { $0.value == .denied }.keys.sorted()
         if !denied.isEmpty {
             out.append(Finding(area: .permissions, status: .warning,
@@ -399,33 +394,6 @@ public enum Doctor {
         if !allowed.isEmpty {
             out.append(Finding(area: .permissions, status: .ok,
                                title: t.tr("可以控制：", "Allowed to control: ") + allowed.joined(separator: t.tr("、", ", "))))
-        }
-        return out
-    }
-
-    static func packs(_ facts: Facts, _ t: Words) -> [Finding] {
-        guard let config = facts.config else { return [] }
-        var out: [Finding] = [], installed: [String] = []
-        for language in config.inputLanguages where LanguagePack.for(language) != nil {
-            let name = language.name(in: t.language)
-            switch facts.packs[language] ?? .missing {
-            case .installed: installed.append(name)
-            case .downloading:
-                out.append(Finding(area: .languagePacks, status: .warning,
-                                   title: t.tr("\(name)语言包正在下载", "The \(name) language pack is downloading")))
-            case .missing:
-                out.append(Finding(area: .languagePacks, status: .problem,
-                                   title: t.tr("\(name)语言包没有装", "The \(name) language pack isn't installed"),
-                                   detail: t.tr("装好以前打不了\(name)", "\(name) can't be typed until it is"), fix: .downloadPack(language)))
-            case .damaged:
-                out.append(Finding(area: .languagePacks, status: .problem,
-                                   title: t.tr("\(name)语言包坏了", "The \(name) language pack is damaged"),
-                                   detail: t.tr("可以重新下载", "it can be downloaded again"), fix: .downloadPack(language)))
-            }
-        }
-        if !installed.isEmpty {
-            out.append(Finding(area: .languagePacks, status: .ok,
-                               title: t.tr("语言包已安装：", "Language packs installed: ") + installed.joined(separator: t.tr("、", ", "))))
         }
         return out
     }
@@ -488,8 +456,9 @@ public enum Doctor {
 
     // MARK: - The config file
 
-    /// The keys a config file may have: `Config`'s coding keys (those it writes, and those it only reads).
-    public static let knownConfigKeys = Set(Config.allKeys)
+    /// The keys a config file may have: `Config`'s coding keys (those it writes, and those it only reads), and those
+    /// earlier versions wrote that are ignored now (`Config.retiredKeys`): an upgraded file keeps them.
+    public static let knownConfigKeys = Set(Config.allKeys + Config.retiredKeys)
 
     /// What is wrong with the config file: it can't be read (no automatic fix: it is never replaced), keys this version
     /// doesn't know, values out of range, a language listed twice, more than 5 translation languages. The fixes go
@@ -898,16 +867,7 @@ extension Doctor {
             case .enableInputMethod:
                 action(t.tr("重新启用 AllInOneIME 输入法", "Enable the AllInOneIME input method again"), .enableInputMethod)
             case let .openPrivacy(pane):
-                let label: String
-                switch pane {
-                case .accessibility:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 辅助功能", "Open System Settings → Privacy & Security → Accessibility")
-                case .microphone:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 麦克风", "Open System Settings → Privacy & Security → Microphone")
-                case .automation:
-                    label = t.tr("打开系统设置 → 隐私与安全性 → 自动化", "Open System Settings → Privacy & Security → Automation")
-                }
-                action(label, .openPrivacy(pane))
+                action(pane.label(t), .openPrivacy(pane))
             case let .downloadPack(language):
                 action(t.tr("下载\(language.displayName)语言包", "Download the \(language.name(in: t.language)) language pack"),
                        .downloadPack(language))

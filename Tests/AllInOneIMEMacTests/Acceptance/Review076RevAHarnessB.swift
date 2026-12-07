@@ -153,20 +153,21 @@ extension RevA {
     }
 
     /// Item 1: `return:<app>:<typeout|plain>:<ax|noax>:<selection|caret>`: `~bold` on the selection (or `~mysig` at the
-    /// caret of "hi there"), ⏎.
+    /// caret of "hi⏎there", the second line's start: the magic key opens the list only at a line's start, owner
+    /// 2026-12-03), ⏎.
     static func returnKey(_ parts: [String]) {
         let (app, handling) = kind(parts[1])
         let typeOut = parts[2] == "typeout", ax = parts[3] == "ax", onSelection = parts[4] == "selection"
         if onSelection {
             make(app: app, handling: handling, typeOut: typeOut, accessibility: ax)
         } else {
-            make(app: app, handling: handling, text: "hi there", selection: NSRange(location: 3, length: 0), typeOut: typeOut,
+            make(app: app, handling: handling, text: "hi\nthere", selection: NSRange(location: 3, length: 0), typeOut: typeOut,
                  accessibility: ax)
         }
         command(onSelection ? "bold" : "mysig")
         let before = field.calls.count
         press("\r", VirtualKey.returnKey)
-        let expected = !onSelection ? "hi \(signature)there" : app == weChat && !ax ? selected + wrapped : wrapped
+        let expected = !onSelection ? "hi\n\(signature)there" : app == weChat && !ax ? selected + wrapped : wrapped
         settle(from: before, expecting: expected)
     }
 

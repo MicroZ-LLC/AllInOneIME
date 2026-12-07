@@ -32,7 +32,7 @@ struct WubiRepositoryTests {
         #expect(makefile.contains("RIME_WUBI_COMMIT     := 152a0d3f3efe40cae216d1e3b338242446848d07"))
         #expect(makefile.contains("RIME_WUBI_SCHEMA_SHA256 :=") && makefile.contains("RIME_WUBI_DICT_SHA256   :="))
         #expect(makefile.contains(#"ditto $(WUBI_DATA) "$(APP)/Contents/SharedSupport/rime-wubi""#))
-        #expect(makefile.contains(#"EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)""#), "the pack leaves it out")
+        #expect(makefile.contains(#"EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)"#), "the pack leaves it out")
         #expect(try read("Scripts/make-dmg.sh").contains(#"cp "$thirdparty/rime-wubi/LICENSE" "$stage/LICENSE-Wubi-data-LGPL-3.0.txt""#))
         #expect(try read("Resources/DMG-ReadMe.txt").contains("LICENSE-Wubi-data-LGPL-3.0.txt"))
         let notices = try read("THIRD_PARTY_NOTICES.md")

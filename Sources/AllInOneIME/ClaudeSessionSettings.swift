@@ -166,6 +166,7 @@ extension SettingsModel {
         // A config file that can't be read (`canSave` false) disables the page, Cancel and Esc too: its choices stay shut.
         let cards = spot == .provider && canSave
         if cards || spot != nil || card != nil { changeAICards { $0.show(search: cards ? search : nil, target: cards ? card : nil) } }
+        showList(of: spot)  // a long list pointed at: whole, then scrolled to
         self.spot = spot
     }
 
@@ -180,7 +181,7 @@ extension SettingsModel {
     /// Looks whether each CLI is installed and signed in (`ClaudeSessionMac.checkAvailability`: as last found unless that
     /// is too old; `force`: each one's program run now), then shows it. A preview shows what it was given: nothing of this
     /// Mac's.
-    /// The CLI picked as the AI, shown again (the start's step 2 come back to, after picking it in Settings or signing in
+    /// The CLI picked as the AI, shown again (the start's step 3 come back to, after picking it in Settings or signing in
     /// in Terminal): its sign-in looked at again while it isn't ready, so that the step moves on once it is. Still only as
     /// a CLI is picked: nothing is looked at for another AI, nor at launch.
     func pickedCLIShownAgain() {

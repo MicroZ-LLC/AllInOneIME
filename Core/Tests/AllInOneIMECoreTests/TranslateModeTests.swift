@@ -598,6 +598,18 @@ struct TranslateModeToneTests {
         #expect(TranslateMode.tone(app: nil, config: config()) == .natural)
     }
 
+    /// WhatsApp (the Mac app's id and the old Electron app's), Signal, LINE and Lark/Feishu are chat apps, by their ids
+    /// in any letter case: the chat tone and reply, the window in front read as a conversation, suggestions' chat rows.
+    @Test(arguments: ["net.whatsapp.WhatsApp", "desktop.WhatsApp", "org.whispersystems.signal-desktop", "jp.naver.line.mac",
+                      "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu", "com.larksuite.larkApp"])
+    func moreMessagingAppsAreChatApps(_ app: String) {
+        for id in [app, app.lowercased(), app.uppercased()] {
+            #expect(AppClass(app: id) == .chat, "\(id)")
+            #expect(TranslateMode.tone(app: id, config: config()) == .casual, "\(id)")
+            #expect(SuggestionsAppClass(app: id, terminal: false) == .chat, "\(id)")
+        }
+    }
+
     @Test func theRequestSaysTheTone() {
         let request = Prompt.translateModeRequest(for: "你好", target: .english, tone: .casual, config: .default)
         #expect(request.system[0].text.hasSuffix("- " + AppTone.casual.rule))

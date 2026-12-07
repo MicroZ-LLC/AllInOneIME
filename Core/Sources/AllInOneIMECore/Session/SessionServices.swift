@@ -37,6 +37,9 @@ public struct SessionServices {
     /// rime-ice's English dictionary, for the English words put among librime's candidates (`EnglishWordsEngine`); nil:
     /// none are (no Chinese pack, a test's engine).
     public var englishDictionary: () -> EnglishDictionary?
+    /// The Mac's Text Replacements (System Settings > Keyboard > Text Replacements), shortcut to phrase (#249): the Mac's
+    /// shell reads NSSpellChecker's `userReplacementsDictionary`. None by default.
+    public var textReplacements: () -> [String: String] = { [:] }
     /// An English word learned from letters put in as typed (`EnglishWords.learnable`): kept in the settings
     /// (`EnglishWords.learn`, `Config.englishWords`) off the session's thread (`EnglishWords.Writer`), as it is told
     /// while a key is handled; the session offers the word at once.
@@ -92,8 +95,18 @@ public struct SessionServices {
     /// (`InputSession.caretMayHaveMoved`). A shell that can't tell them apart leaves it false: `pointerUsedWithin` then
     /// tells the clicks too.
     public var buttonUsedWithin: (_ seconds: TimeInterval) -> Bool
+    /// Whether a key went down in the last `seconds`, anywhere, also one the input method was never handed (a shortcut
+    /// the app's menu or the system took): the voice key held with it is that shortcut's, no dictation
+    /// (`Composer.keyPressedWithin`). A shell that can't tell leaves it false.
+    public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool
+    /// Whether the pointer moved in the last `seconds`, anywhere: the voice key held while aiming a click (fn-click, a
+    /// Ctrl-click) is that click's, no dictation (`Composer.voiceHoldElapsed`). A shell that can't tell leaves it false.
+    public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool
     /// Whether the voice key is still held with no mouse button down, when its hold timer fires.
     public var isVoiceKeyHeld: () -> Bool
+    /// What macOS itself does on a press of fn, the Mac's voice key (`FnKeyAction`), read when fn is tapped: a tap says
+    /// how to talk only where it does nothing (`Composer.fnKeyAction`). Nil: the shell can't tell (not a Mac), nothing said.
+    public var fnKeyAction: () -> FnKeyAction? = { nil }
     /// What reads a screenshot's text on the device (`Platform.current.text` by default).
     public var recognizeText: any TextRecognizer
     /// Whether line breaks can go into a terminal as a paste (the Mac's `TerminalPaste`: it may ask for a permission, so
@@ -102,6 +115,13 @@ public struct SessionServices {
     /// The web page the field is in, for `@agent` and `@reply` (`PageSource`; nil: none, or not to be read: the setting,
     /// no permission).
     public var page: (_ app: String?) -> PageSource?
+    /// The window the field in `app` is in, read for a request that points at it (`Composer+FrontContext.swift`): a reader
+    /// made now, on the session's thread, run off it (it may block for seconds), nil from it when nothing is readable.
+    /// Nil: this shell reads no window (the default: Windows and the others answer "nothing readable" through it).
+    public var frontContext: (_ app: String?) -> (@Sendable () -> FrontContext?)? = { _ in nil }
+    /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be
+    /// shorter).
+    public var frontPause: TimeInterval = FrontPointer.pause
     /// Errors only the user can fix (a permission, an account): their notice stays up longer, the text on the clipboard
     /// too. Called off the session's thread.
     public var needsTheUser: @Sendable (Error) -> Bool
@@ -262,7 +282,7 @@ public struct SessionServices {
         secureInputActive = { false }
         pointerUsedWithin = { _ in false }
         buttonUsedWithin = { _ in false }
-        isVoiceKeyHeld = { false }
+        (keyPressedWithin, pointerMovedWithin, isVoiceKeyHeld) = ({ _ in false }, { _ in false }, { false })
         recognizeText = Platform.current.text
         searchFiles = { _, _ in [] }
         instantResults = { _, _ in [] }

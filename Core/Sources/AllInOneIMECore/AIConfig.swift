@@ -22,6 +22,8 @@ public enum AIConfig {
     /// A setting the AI may change, by its path in the config file.
     public enum Setting: String, CaseIterable, Sendable {
         case outputLanguages, inputLanguages, defaultInput, rewriteStyles, candidateLayout
+        /// The magic key (`Config.commandTrigger`): only one of the symbols Settings offers (`checkCommandTrigger`).
+        case commandTrigger
         case typeOut, typeOutRate, typeOutVaries, typeOutMistakes
         case useSelection, rememberQuestions
         case redactionEnabled = "redaction.enabled", redactionEmails = "redaction.emails", redactionPhones = "redaction.phones"
@@ -146,9 +148,9 @@ public enum AIConfig {
             }
         }
 
-        /// The config's own keys (and a few names of what it holds elsewhere): one not on the allowlist is refused, not
-        /// unreadable.
-        static let knownRoots: Set<String> = Set(Config.allKeys).union([
+        /// The config's own keys (and a few names of what it holds elsewhere, and the keys earlier versions wrote:
+        /// `Config.retiredKeys`): one not on the allowlist is refused, not unreadable.
+        static let knownRoots: Set<String> = Set(Config.allKeys + Config.retiredKeys).union([
             "extensionSources", "plugins", "extensions", "hosted", "apple", "bedrock", "jargon",
         ])
     }
@@ -305,6 +307,8 @@ public enum AIConfig {
         case defaultInput(Language)
         case rewriteStyles([String])
         case candidateLayout(CandidateArrangement)
+        /// The magic key (`Config.commandTrigger`).
+        case commandTrigger(String)
         case flag(Setting, Bool)
         case typeOutRate(Double)
         /// Words added to `redaction.customWords` (those already there are skipped).
@@ -373,6 +377,7 @@ public enum AIConfig {
             config.setOrder([language] + config.inputLanguages.filter { $0 != language })
         case let .rewriteStyles(names): config.rewriteStyles = names
         case let .candidateLayout(layout): config.candidateLayout = layout
+        case let .commandTrigger(symbol): config.commandTrigger = symbol
         case let .flag(setting, on): setFlag(setting, on, in: &config)
         case let .typeOutRate(rate): config.typeOutRate = rate
         case let .addWords(words):
@@ -404,6 +409,7 @@ public enum AIConfig {
         case .inputLanguages, .defaultInput: return .inputLanguages(config.inputLanguages)
         case .rewriteStyles: return .rewriteStyles(config.rewriteStyles)
         case .candidateLayout: return .candidateLayout(config.candidateLayout)
+        case .commandTrigger: return .commandTrigger(config.commandTrigger)
         case let .flag(setting, _): return .flag(setting, flag(setting, in: config))
         case .typeOutRate: return .typeOutRate(config.typeOutRate)
         case .addWords, .customWords: return .customWords(config.redaction.customWords)
@@ -632,55 +638,6 @@ public enum AIConfig {
         case .gemini: config.gemini.model = model
         case .openai: config.openai.model = model
         case .hosted, .apple: break
-        }
-    }
-
-    // MARK: - Keys typed into the sentence
-
-    /// `sentence` without the API keys and tokens in it (`Redaction`'s detection of keys), and whether there were any:
-    /// a key typed here is never sent to the AI. The provider its shape belongs to, if it tells.
-    public static func droppingKeys(_ sentence: String) -> (text: String, dropped: Bool, provider: Provider?) {
-        let found = Redaction.find(sentence, settings: keysOnly).filter { $0.kind == .key }
-        guard !found.isEmpty else { return (sentence, false, nil) }
-        let ns = sentence as NSString
-        let keys = found.map { ns.substring(with: $0.range) }
-        let out = NSMutableString(string: sentence)
-        for item in found.reversed() { out.replaceCharacters(in: item.range, with: "") }
-        let text = (out as String).split(whereSeparator: { $0 == " " }).joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let provider: Provider? = keys.lazy.compactMap { key -> Provider? in
-            if key.hasPrefix("sk-ant-") { return .anthropic }
-            if key.hasPrefix("AIza") { return .gemini }
-            if key.hasPrefix("sk-") { return .openai }
-            return nil
-        }.first
-        return (text, true, provider)
-    }
-
-    /// `Redaction`'s detection of API keys and tokens alone, whatever the user's hiding settings.
-    static let keysOnly = RedactionSettings(enabled: true, emails: false, phones: false, cards: false, keys: true, ips: false)
-
-    /// Whether `text` holds something that looks like an API key or a token (`Redaction`'s key detection).
-    public static func looksLikeKey(_ text: String) -> Bool {
-        Redaction.find(text, settings: keysOnly).contains { $0.kind == .key }
-    }
-
-    /// `text` with what looks like a key replaced by `mask`: never shown, never sent.
-    public static func maskingKeys(_ text: String, with mask: String = "•••") -> String {
-        let found = Redaction.find(text, settings: keysOnly).filter { $0.kind == .key }
-        guard !found.isEmpty else { return text }
-        let out = NSMutableString(string: text)
-        for item in found.reversed() { out.replaceCharacters(in: item.range, with: mask) }
-        return out as String
-    }
-
-    /// Whether any string in `value` looks like a key.
-    static func holdsKey(_ value: JSONValue) -> Bool {
-        switch value {
-        case let .string(text): return looksLikeKey(text)
-        case let .array(items): return items.contains(where: holdsKey)
-        case let .object(fields): return fields.keys.contains(where: looksLikeKey) || fields.values.contains(where: holdsKey)
-        case .null, .bool, .number: return false
         }
     }
 }

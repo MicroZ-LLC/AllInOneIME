@@ -49,6 +49,7 @@ extension AllInOneIMEInputController {
     /// clicks meanwhile are never its fake fields').
     @MainActor
     func watchPointerDowns() {
+        watchAway()  // the screen locked, the Mac asleep: they leave a recording too (with the key tap off as well)
         guard !KeyGuard.shared.disabled else { return }
         Self.pointerOwner = self
         guard Self.pointerMonitor == nil else { return }

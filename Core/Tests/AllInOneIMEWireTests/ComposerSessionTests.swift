@@ -120,3 +120,45 @@ struct ComposerSessionTests {
         #expect(SessionText.panelInput(session.composer)?.text == "impr")
     }
 }
+
+/// The character before the caret is the one before the selection's start (`WireContext.before`): with text selected
+/// there is none, as on the Mac, so a magic key that may be Chinese punctuation opens the command on the selection
+/// whatever is before it, on every platform.
+struct SelectionCharacterBeforeCaretTests {
+    /// librime in Chinese input with nothing composed, as far as these tests go: every key goes on to the app.
+    final class IdleChineseEngine: PinyinEngine {
+        func processKey(_ keycode: Int32, mask: Int32) -> Bool { false }
+        func takeCommit() -> String? { nil }
+        func snapshot() -> EngineSnapshot { EngineSnapshot(isAsciiMode: false) }
+        func selectCandidate(onPage index: Int) -> Bool { false }
+        func commitComposition() -> String? { nil }
+        var rawInput: String { "" }
+        func clearComposition() {}
+        func setAsciiMode(_ on: Bool) {}
+    }
+
+    /// `trigger`, the magic key, pressed in Chinese input with `context` the document around the caret: its composer.
+    func press(_ trigger: String, in context: WireContext) -> Composer {
+        let composer = Composer(engine: IdleChineseEngine())
+        composer.setInputMode(.chinese)
+        composer.commandTrigger = trigger
+        let session = ComposerSession(sid: 1, field: GoldenWriter.notepad, peer: WirePeer.trustedClient, composer: composer,
+                                      host: TestHost(), allowsForeground: true, enqueue: { _ in })
+        let key = WireKey(vk: 0x31, scan: 0x02, text: trigger, textIgnoringModifiers: trigger, modifiers: [.shift, .leftShift])
+        withExtendedLifetime(session) {
+            _ = session.keyDown(KeyFrame(sid: 1, t: 1100, key: key, ctx: context))
+            #expect(composer.characterBeforeCaret() == (context.selText.isEmpty ? context.before.last : nil))
+        }
+        return composer
+    }
+
+    @Test(arguments: ["!", "$", "^"])
+    func aMagicKeyAfterChineseOpensTheCommandOnTheSelection(_ trigger: String) {
+        let selected = press(trigger, in: WireContext(sel: [2, 8], before: "你好", selText: "secret"))
+        #expect(selected.draft == trigger && selected.selection?.text == "secret" && !selected.paletteMatches.isEmpty,
+                "\(trigger): \(selected.draft)")
+        // With nothing selected, right after Chinese it is the punctuation, the engine's: no command.
+        let typed = press(trigger, in: WireContext(sel: [2, 2], before: "你好"))
+        #expect(typed.draft.isEmpty && typed.selection == nil, "\(trigger): \(typed.draft)")
+    }
+}

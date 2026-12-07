@@ -48,6 +48,8 @@ extension InputSession {
         autocompleteLeft(.ignored)
         clipboardLeft()
         suggestionsLeft()
+        // Dropped first, so a draft typed before dictation can wait for the field as any draft does.
+        if keptDraft == nil { perform(composer.leftWhileListening(.focusLost)) }
         if keptDraft == nil {
             if composer.waitsForField {
                 composer.modifierChangesMissed()  // a modifier held now is released elsewhere, as `leaveField` has it
@@ -104,12 +106,12 @@ extension InputSession {
             || context.read.contains(.passwordField) && context.passwordFieldUnknown && !context.passwordFieldFollows
     }
 
-    /// Whether `change` is a modifier let go that does nothing on its own: none of those a tap or a hold of which acts
-    /// as it is let go (Shift's tap, the action key's, the voice key's), and no key going down (Caps Lock, fn).
+    /// Whether `change` is a modifier let go that does nothing on its own: none of those a tap of which acts as it is let
+    /// go (Shift's tap, the action key's: on Windows the right Ctrl, the voice key, is of its kind), and no key going
+    /// down or the Mac's voice key (Caps Lock, fn). ⌘ let go after ⌘Tab back is idle.
     private func releasesIdly(_ change: ModifierChange) -> Bool {
         guard case let .modifier(kind, _) = change.key, !change.modifiers.contains(Modifiers.kind(kind)) else { return false }
-        let roles = composer.modifierRoles
-        return kind != .shift && kind != roles.actionTap && kind != roles.voiceHold.kind
+        return kind != .shift && kind != composer.modifierRoles.actionTap
     }
 
     /// `SessionEvent.focus`: a draft kept for another field goes, and so does one where secure input is on or the field
@@ -118,6 +120,7 @@ extension InputSession {
         dropKeptDraft(unlessIn: info)  // another field's: it starts clean
         if info.secure || services.secureInputActive() { dropKeptDraft() }
         focus()
+        autoLanguageFocused()  // its starting input applied: what is around it may choose another (AutoLanguage)
         showKeptDraft()
     }
 

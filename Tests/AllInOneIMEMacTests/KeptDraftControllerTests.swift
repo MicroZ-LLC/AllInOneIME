@@ -59,6 +59,16 @@ struct KeptDraftControllerTests {
         #expect(report["kept"] == "true,true,true,true" && report["dropped"] == "true,true,true,true", "\(report)")
     }
 
+    /// The review of hands-free dictation, #2: the session switched away from, the displays or the Mac asleep, the screen
+    /// locked stop a recording in the field typed in, as the focus leaving does (`InputSession.userAway`), with no draft
+    /// kept and no key tap (the child's own: `KeyGuard` off). The child records nothing (no microphone): the composer
+    /// alone is told the pair's tap.
+    @Test func lockAndSleepStopARecording() throws {
+        let report = try Self.run("voice-away")
+        #expect(report["listening"] == "true,true,true,true", "\(report)")
+        #expect(report["stopped"] == "true,true,true,true", "the recording went on: \(report)")
+    }
+
     /// Review #2: a draft kept longer than its life (ten minutes; the child's is 0.2 s) goes, the field not back.
     @Test func aDraftKeptTooLongGoes() throws {
         let report = try Self.run("expiry")
@@ -404,6 +414,35 @@ struct KeptDraftControllerTests {
             OffMain.say("dropped", dropped.map(String.init).joined(separator: ","))
         }
 
+        /// Hands-free dictation as the composer has it once fn and ⌃ are tapped together, then each way away told.
+        static func voiceAway() {
+            make()
+            let field = OffMainField()
+            controller.activateServer(field)
+            _ = controller.session.ensureEngine()
+            let workspace = NSWorkspace.shared.notificationCenter
+            let endings: [(NotificationCenter, Notification.Name)] = [
+                (workspace, NSWorkspace.sessionDidResignActiveNotification), (workspace, NSWorkspace.screensDidSleepNotification),
+                (workspace, NSWorkspace.willSleepNotification), (center, Notification.Name("com.apple.screenIsLocked")),
+            ]
+            let composer = controller.composer, control: Modifiers = [.control, .leftControl]
+            var (listening, stopped, at): ([Bool], [Bool], TimeInterval) = ([], [], 1000)
+            for (center, name) in endings {
+                composer.voiceEnabled = true
+                _ = composer.handleFlagsChanged(key: .function, modifiers: .function, timestamp: at)
+                _ = composer.handleFlagsChanged(key: .modifier(.control, .left), modifiers: control.union(.function), timestamp: at + 0.05)
+                _ = composer.handleFlagsChanged(key: .function, modifiers: control, timestamp: at + 0.1)
+                _ = composer.handleFlagsChanged(key: .modifier(.control, .left), modifiers: [], timestamp: at + 0.15)
+                at += 10
+                listening.append(composer.listensHandsFree)
+                center.post(name: name, object: nil)
+                OffMain.pump(0.1)
+                stopped.append(composer.voice == .off)
+            }
+            OffMain.say("listening", listening.map(String.init).joined(separator: ","))
+            OffMain.say("stopped", stopped.map(String.init).joined(separator: ","))
+        }
+
         static func expiry() {
             make()
             OffMain.say("life", DraftKeeper.shared.life)
@@ -420,7 +459,8 @@ struct KeptDraftControllerTests {
         static func double() {
             make()
             let (field, elsewhere) = (OffMainField(), OffMainField())
-            field.insertText("ab", replacementRange: NSRange(location: NSNotFound, length: 0))
+            // On a line of its own: only at the start does the magic key open the list (owner, 2026-12-03).
+            field.insertText("ab\n", replacementRange: NSRange(location: NSNotFound, length: 0))
             draft(in: field)
             controller.deactivateServer(field)
             OffMain.say("keptOnLeave", controller.session.keepsDraft)
@@ -678,6 +718,7 @@ struct KeptDraftControllerTests {
             case "kept-secure-field": password(securInput: false)
             case "kept-source": source()
             case "kept-lock": lock()
+            case "kept-voice-away": voiceAway()
             case "kept-expiry": expiry()
             case "kept-double": double()
             case "kept-orphan": orphan(activating: false)

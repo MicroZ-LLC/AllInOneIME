@@ -43,6 +43,9 @@ extension SessionServices {
         services.englishWordsHeld = wordsHeld
         services.learnEnglishWord = { englishWordsWriter.learn($0, at: Config.defaultURL) }
         services.removeCandidate = { englishWordsWriter.remove($0, at: Config.defaultURL) }
+        // The Mac's Text Replacements among the candidates, read as a composition starts, on the main thread, only while
+        // their switch is on (the session asks for none otherwise); the first read makes the spell checker. Never logged.
+        services.textReplacements = { MainActor.assumeIsolated { MacTextReplacements.read() } }
         // Until it is in the file every field leaves it out; once it is, the file's list has the say (a restore there
         // reaches every field).
         services.unwrittenRemovals = { englishWordsWriter.unwrittenRemovals(at: Config.defaultURL) }
@@ -101,10 +104,21 @@ extension SessionServices {
         }
         services.pointerUsedWithin = { used(buttons + [.scrollWheel], $0) }
         services.buttonUsedWithin = { used(buttons, $0) }
-        // An Option key still down with no mouse button pressed, as a sanity check when the hold timer fires (the
-        // composer tracks which key from the events).
-        services.isVoiceKeyHeld = { NSEvent.modifierFlags.contains(.option) && NSEvent.pressedMouseButtons == 0 }
+        // Any key down, also one the input method is never handed (a key taken by the app's menu, fn-F, fn-A and the other
+        // fn shortcuts by the system): fn held with it is that shortcut's, no dictation. The system's own count, no
+        // permission.
+        services.keyPressedWithin = { used([.keyDown], $0) }
+        // The pointer moved: fn held while aiming a click is no hold to talk. The system's own count too.
+        services.pointerMovedWithin = { used([.mouseMoved], $0) }
+        // fn still down with no mouse button pressed, as a sanity check when the hold timer fires (the composer tracks the
+        // key from the events: held on its own).
+        services.isVoiceKeyHeld = macVoiceKeyHeld
+        // What macOS itself does on fn (System Settings → Keyboard), read when fn is tapped: the tap says how to talk only
+        // where it does nothing (a tap meant to switch the input source, or to open Emoji & Symbols, says nothing).
+        services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
+        // The window in front for a request that points at it ("@ 总结这个"): Accessibility only, off the main thread.
+        services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.
         // A row that opens an app, a folder or a file shows its own icon (`ItemIcons`): loaded off the main thread with the
@@ -214,5 +228,10 @@ extension SessionServices {
         case let RemindersBridge.RemindersError.failed(code): return "reminders error \(code)"
         default: return nil
         }
+    }
+
+    /// fn (the Mac's voice key, `ModifierRoles.mac`) still down and no mouse button pressed: the Mac's `isVoiceKeyHeld`.
+    static func macVoiceKeyHeld() -> Bool {
+        NSEvent.modifierFlags.contains(.function) && NSEvent.pressedMouseButtons == 0
     }
 }

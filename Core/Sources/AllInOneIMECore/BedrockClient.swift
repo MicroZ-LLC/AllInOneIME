@@ -119,32 +119,39 @@ public struct BedrockClient: Sendable {
     /// When something last went to each service on `session`, the origins a request succeeded at, and the HEADs that open
     /// a connection ahead of a request (`Converter.warmConnection`), here and for the other providers of `ChatClient`.
     let warmth: ConnectionWarmth
+    /// The OpenAI-compatible backends asked without streaming, for `ChatClient`.
+    let streaming: StreamingSupport
 
     /// The app's own client: a session of its own (`makeSession`), the models that refuse a temperature and the origins a
-    /// request succeeded at kept in the caches (`TemperatureSupport.shared`, `WarmOrigins.shared`).
+    /// request succeeded at kept in the caches (`TemperatureSupport.shared`, `WarmOrigins.shared`), the backends that
+    /// can't stream the process's (`StreamingSupport.shared`).
     public init() {
-        self.init(session: Self.makeSession(), temperatureSupport: .shared, warmOrigins: .shared)
+        self.init(session: Self.makeSession(), temperatureSupport: .shared, warmOrigins: .shared, streaming: .shared)
     }
 
     /// A client on `session`, one of the caller's own (a stub's: the tests', the self-test's): the models that refuse a
-    /// temperature and the origins a request succeeded at it keeps for itself, in memory, never in the user's caches.
+    /// temperature, the origins a request succeeded at and the backends that can't stream it keeps for itself, in memory,
+    /// never in the user's caches.
     public init(session: URLSession) {
         self.init(session: session, temperatureSupport: TemperatureSupport(file: nil))
     }
 
-    init(session: URLSession, temperatureSupport: TemperatureSupport, warmOrigins: WarmOrigins = WarmOrigins(file: nil)) {
-        self.init(session: session, temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins))
+    init(session: URLSession, temperatureSupport: TemperatureSupport, warmOrigins: WarmOrigins = WarmOrigins(file: nil),
+         streaming: StreamingSupport = StreamingSupport()) {
+        self.init(session: session, temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins),
+                  streaming: streaming)
     }
 
     /// A client on `session` whose connections `warmth` opens ahead (a test's), the rest as `init(session:)`'s.
     init(session: URLSession, warmth: ConnectionWarmth) {
-        self.init(session: session, temperatureSupport: TemperatureSupport(file: nil), warmth: warmth)
+        self.init(session: session, temperatureSupport: TemperatureSupport(file: nil), warmth: warmth, streaming: StreamingSupport())
     }
 
-    private init(session: URLSession, temperatureSupport: TemperatureSupport, warmth: ConnectionWarmth) {
+    private init(session: URLSession, temperatureSupport: TemperatureSupport, warmth: ConnectionWarmth, streaming: StreamingSupport) {
         self.session = session
         self.temperatureSupport = temperatureSupport
         self.warmth = warmth
+        self.streaming = streaming
     }
 
     /// One long-lived session so the TLS connection is reused between conversions.

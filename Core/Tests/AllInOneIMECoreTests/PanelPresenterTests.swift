@@ -437,6 +437,99 @@ struct PanelPresenterTests {
         #expect([850, 1234, 9999, 12_345].map(PanelPresenter.count) == ["850", "1.2k", "9.9k", "12k"])
     }
 
+    // MARK: - Voice input
+
+    /// A composer as if voice input were on, its voice key held down until dictation started.
+    func dictating(key: ActionKey = .space) throws -> (Composer, Int) {
+        let c = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: key)
+        c.commands = Command.builtins
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: .function, timestamp: 0)
+        _ = c.voiceHoldElapsed()
+        return (c, try #require(c.voice.id))
+    }
+
+    #if canImport(AppKit)
+    /// VoiceOver is told the words heard so far (they show in the input line, which is no element of the panel's): with
+    /// nothing heard, or with no voice mark, the status as ever.
+    @MainActor @Test func voiceOverIsToldTheWordsHeard() {
+        var model = PanelModel(status: .hint("Listening…"), statusIcon: .listening, input: .init(text: "hello there", caret: 11))
+        #expect(PanelAccessibility.spoken(model) == "hello there")
+        model.input = nil
+        #expect(PanelAccessibility.spoken(model) == "Listening…")
+        model = PanelModel(status: .hint("⏎ → Notes"), input: .init(text: "nihao", caret: 5))
+        #expect(PanelAccessibility.spoken(model) == "⏎ → Notes")
+    }
+    #endif
+
+    /// Holding fn (the voice key) and letting it go: the status line says it listens, then, once the key is let
+    /// go, that it recognizes until the final text is in, after voice input's mark (`statusIcon`, each shell drawing its
+    /// own: no emoji in the status's text). What was heard shows once: in the input line, never in the status too.
+    @Test func voiceInputsStatusSaysWhatGoesOnAndTheWordsShowOnceInTheInputLine() throws {
+        let (c, id) = try dictating()
+        func status(_ presenter: PanelPresenter) -> (PanelModel.Status, PanelModel.StatusIcon?) {
+            let model = presenter.model(for: c)
+            #expect(!(model.statusText ?? "").unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0x1F399 },
+                    "\(model.status)")
+            return (model.status, model.statusIcon)
+        }
+        #expect(status(zh) == (.hint("正在听…"), .listening) && status(en) == (.hint("Listening…"), .listening))
+        #expect(zh.model(for: c).inputLine == nil)  // nothing heard yet
+        _ = c.voiceText("我今天", id: id)
+        #expect(status(zh) == (.hint("正在听…"), .listening) && status(en) == (.hint("Listening…"), .listening))
+        for presenter in [zh, en] {
+            let model = presenter.model(for: c)
+            #expect(model.inputLine == "我今天▏" && model.statusText?.contains("我今天") == false, "\(model)")
+        }
+        // fn named alone (it has no side); Windows' right Ctrl with its side.
+        #expect(zh.model(for: c).footer == "松开 fn 结束 · Esc 取消" && en.model(for: c).footer == "Release fn to stop · Esc cancel")
+        #expect(windows(c).footer == "Release right Ctrl to stop · Esc cancel" && windows(c, language: "zh-Hans").footer == "松开右 Ctrl 结束 · Esc 取消")
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: [], timestamp: 0)
+        #expect(c.voice == .finishing(id: id, text: "我今天"))
+        #expect(status(zh) == (.hint("识别中…"), .recognizing) && status(en) == (.hint("Recognizing…"), .recognizing))
+        // The footer only says what Esc does: the status says it recognizes.
+        let (zhModel, enModel) = (zh.model(for: c), en.model(for: c))
+        #expect(zhModel.inputLine == "我今天▏" && zhModel.statusText == "识别中…")
+        #expect(zhModel.footer == "Esc 取消" && enModel.footer == "Esc cancel")
+        #expect(zhModel.footerHints.note == nil && zhModel.footerHints.hints == [PanelModel.Hint("Esc", "取消")])
+        _ = c.voiceFinished("我今天有点不舒服", id: id)
+        #expect(c.voice == .off && zh.model(for: c).statusIcon == nil && en.model(for: c).statusIcon == nil)
+
+        // Let go before anything was heard: it says it recognizes, with no input line.
+        let (d, _) = try dictating()
+        _ = d.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: [], timestamp: 0)
+        let (zhEmpty, enEmpty) = (zh.model(for: d), en.model(for: d))
+        #expect(zhEmpty.status == .hint("识别中…") && zhEmpty.statusIcon == .recognizing && zhEmpty.inputLine == nil)
+        #expect(enEmpty.status == .hint("Recognizing…") && enEmpty.statusIcon == .recognizing)
+        // Nothing else has a mark on its status.
+        #expect(zh.model(for: composer()).statusIcon == nil && PanelModel.notice("英").statusIcon == nil)
+    }
+
+    /// Dictating after a command's name, Return pressed with the voice key still held (fn: Return with no modifier): what
+    /// was heard shows after the command in the input line, once; the footer says it sends once recognized.
+    @Test func voiceAfterACommandShowsTheWordsOnceAndSaysItSendsOnceRecognized() throws {
+        let c = composer(key: .enter)
+        improveDraft(c)
+        c.voiceEnabled = true
+        _ = c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: .function, timestamp: 0)
+        _ = c.voiceHoldElapsed()
+        let id = try #require(c.voice.id)
+        _ = c.voiceText("你好", id: id)
+        #expect(zh.model(for: c).inputLine == "improve › 你好▏" && zh.model(for: c).statusText == "正在听…")
+        #expect(zh.model(for: c).footer == "松开 fn 结束 · ⏎ 直接执行 · Esc 取消")
+        #expect(en.model(for: c).footer == "Release fn to stop · ⏎ run now · Esc cancel")
+        #expect(windows(c).footer == "Release right Ctrl to stop · Enter run now · Esc cancel")
+        _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r"))
+        #expect(c.actsAfterVoice)
+        let (zhModel, enModel) = (zh.model(for: c), en.model(for: c))
+        #expect(zhModel.inputLine == "improve › 你好▏" && zhModel.statusText == "识别中…" && zhModel.statusIcon == .recognizing)
+        #expect(zhModel.footer == "识别完就发送 · Esc 取消" && enModel.footer == "Sends once recognized · Esc cancel")
+    }
+
+    /// The marks a shell draws (`StatusIcon`).
+    @Test func theStatusMarksAreTheListAShellDraws() {
+        #expect(PanelModel.StatusIcon.allCases.map(\.rawValue) == ["listening", "recognizing"])
+    }
+
     // MARK: - Notices and the chip
 
     @Test func aNoticeOnItsOwnIsAHint() {

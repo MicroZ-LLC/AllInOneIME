@@ -8,7 +8,8 @@ import InputMethodKit
 /// code builds on its own.
 enum SettingsSpot: String, CaseIterable {
     // Input
-    case inputLanguages, pinyinScheme, chineseCharacters, fuzzyPinyin, personalDictionaries, removedCandidates, englishWords, codingLanguage
+    case inputLanguages, pinyinScheme, chineseCharacters, fuzzyPinyin, personalDictionaries, removedCandidates, textReplacements
+    case englishWords, codingLanguage
     case switchKey, candidateLayout, keyHints
     // General
     case autocomplete, suggestions, suggestionsInsert, appInserts, clipboardHistory

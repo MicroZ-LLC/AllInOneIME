@@ -12,12 +12,13 @@ final class KeyProbe {
     /// The clock's time as the key is handed over (the shell's `systemUptime`).
     var now: TimeInterval = 10
 
+    /// `atTap`: the key at the key tap, before any app has it (the Mac's `keyAtTap`); else handed over by the app.
     @discardableResult
     func key(_ keyCode: UInt16, _ characters: String, _ modifiers: UInt = 0, repeat isRepeat: Bool = false,
-             at timestamp: TimeInterval, handled: Bool = false) -> Bool? {
+             at timestamp: TimeInterval, handled: Bool = false, atTap: Bool = false) -> Bool? {
         let key = KeyEchoes.Key(keyCode: keyCode, characters: characters, modifiers: modifiers, isRepeat: isRepeat, timestamp: timestamp)
-        if let answer = echoes.copy(of: key, now: now) { return answer }
-        echoes.answered(key, now: now, handled: handled)
+        if let answer = echoes.copy(of: key, now: now, atTap: atTap) { return answer }
+        echoes.answered(key, now: now, handled: handled, atTap: atTap)
         return nil
     }
 }
@@ -117,6 +118,85 @@ struct KeyEchoesTests {
     }
 }
 
+// MARK: - The key tap's key, handed over by the app
+
+/// A key the key tap answered and let go on to the app (Slack's page, 2026-12-02: "CR" typed, rows showing, then "-")
+/// comes back from the app as an event of its own: on the Mac the tap's `NSEvent(cgEvent:)` has no 0x100 in its flags
+/// (AppKit drops the event's NX_NONCOALSESCEDMASK there), the one the app hands over has it; an app may tell a time of
+/// its own too. It is the same key all the same, and expected back once: the session saw "-" twice, its token "CR--"
+/// while the field held "CR-".
+extension KeyEchoesTests {
+    /// "-" (0x1B) at the tap, left to the app; the app hands it over with other flags bits and its own time: a copy,
+    /// answered as at the tap (the app's), and the session never sees it.
+    @Test func theTapsKeyHandedOverByTheAppIsACopy() {
+        let e = KeyProbe()
+        #expect(e.key(0x1B, "-", 0, at: 1.0, handled: false, atTap: true) == nil)
+        e.now = 10.004
+        #expect(e.key(0x1B, "-", Self.none, at: 1.0) == false, "the tap's own time, other flags bits")
+        #expect(e.key(0x1B, "-", Self.none, at: 1.0) == false, "and the app's copy of it (Chromium hands a key over twice)")
+        e.now = 10.2
+        #expect(e.key(0x1B, "-", 0x20000000, at: 1.1, handled: false, atTap: true) == nil)
+        #expect(e.key(0x1B, "-", Self.none, at: 1.1003) == false, "a time of the app's own")
+        #expect(e.key(0x1B, "-", Self.none, at: 1.2) == nil, "once: the same key pressed again, no tap, is new")
+    }
+
+    /// "--" and "ll" typed fast, each at the tap first: each press once, its copy dropped, whether the app hands each over
+    /// before the next press or both after (a busy page); a third press the tap didn't see (no rows showing) is new.
+    @Test func twoQuickPressesOfTheSameKeyAreTwo() {
+        let e = KeyProbe()
+        #expect(e.key(0x1B, "-", 0, at: 1.0, atTap: true) == nil)
+        e.now = 10.01
+        #expect(e.key(0x1B, "-", Self.none, at: 1.0) == false)
+        e.now = 10.05
+        #expect(e.key(0x1B, "-", 0, at: 1.05, atTap: true) == nil, "the second press, at the tap: new")
+        e.now = 10.06
+        #expect(e.key(0x1B, "-", Self.none, at: 1.05) == false)
+        // Both at the tap first, then both handed over.
+        e.now = 11.0
+        #expect(e.key(0x25, "l", 0, at: 2.0, atTap: true) == nil)
+        e.now = 11.03
+        #expect(e.key(0x25, "l", 0, at: 2.03, atTap: true) == nil, "a press at the tap is never a copy")
+        e.now = 11.3
+        #expect(e.key(0x25, "l", Self.none, at: 2.3) == false)
+        #expect(e.key(0x25, "l", Self.none, at: 2.31) == false)
+        #expect(e.key(0x25, "l", Self.none, at: 2.4) == nil, "the third, the tap didn't ask about it: new")
+    }
+
+    /// Only a key the tap left to the app comes back: one it took (true) no app has, so the same key handed over after
+    /// is new; and only the same key with the same ⇧ ⌃ ⌥ ⌘ ("_" is ⇧ and the same key).
+    @Test func onlyTheKeyTheTapLeftToTheAppComesBack() {
+        let e = KeyProbe()
+        #expect(e.key(0x30, "\t", 0, at: 1.0, handled: true, atTap: true) == nil)
+        #expect(e.key(0x30, "\t", Self.none, at: 1.0001) == nil, "taken at the tap: no app hands it over")
+        #expect(e.key(0x1B, "-", 0, at: 1.1, atTap: true) == nil)
+        #expect(e.key(0x1B, "_", Self.shift, at: 1.1002) == nil, "⇧: another key")
+        #expect(e.key(0x18, "=", Self.none, at: 1.1003) == nil, "another key")
+        #expect(e.key(0x1B, "-", Self.none | 0x10000, at: 1.1004) == false, "Caps Lock's bit aside, it")
+    }
+
+    /// The tap's key comes back within `window`: later, a key like it is new.
+    @Test func theTapsKeyComesBackWithinTheWindow() {
+        let e = KeyProbe()
+        #expect(e.key(0x1B, "-", 0, at: 1.0, atTap: true) == nil)
+        e.now = 10 + KeyEchoes.window + 0.01
+        #expect(e.key(0x1B, "-", Self.none, at: 3.1) == nil)
+    }
+
+    /// A held key's repeats at the tap, each left to the app, each handed over: each once.
+    @Test func aHeldKeysRepeatsAtTheTapComeBackOnceEach() {
+        let e = KeyProbe()
+        #expect(e.key(0x1B, "-", 0, at: 1.0, atTap: true) == nil)
+        for n in 1...3 {
+            #expect(e.key(0x1B, "-", 0, repeat: true, at: 1.4 + Double(n) / 30, atTap: true) == nil, "repeat \(n) at the tap")
+        }
+        #expect(e.key(0x1B, "-", Self.none, at: 1.0) == false)
+        for n in 1...3 {
+            #expect(e.key(0x1B, "-", Self.none, repeat: true, at: 1.4 + Double(n) / 30) == false, "repeat \(n) handed over")
+        }
+        #expect(e.key(0x1B, "-", Self.none, repeat: true, at: 1.6) == nil, "one more, not seen at the tap")
+    }
+}
+
 // MARK: - Through the session
 
 /// A field's keys as the Mac's shell hands them to its session (`AllInOneIMEInputController.handleKeyDown`): each at its
@@ -170,13 +250,37 @@ final class KeyFeed {
         return deliver(last.key, at: last.timestamp, new: false)
     }
 
-    private func deliver(_ key: KeyEvent, at timestamp: TimeInterval, new: Bool) -> Bool {
-        let echo = KeyEchoes.Key(keyCode: key.keyCode, characters: key.characters, modifiers: UInt(key.modifiers.rawValue),
+    /// A new key down at the key tap first (the Mac's `keyAtTap`, while rows show): what the tap answered. Left to the
+    /// app (false), the app types it and hands it over `after` seconds later as an event of its own (other flags bits,
+    /// the tap's `NSEvent(cgEvent:)` without 0x100; a time of its own), which the session must not see again.
+    @discardableResult
+    func atTap(_ key: KeyEvent, after: TimeInterval = 0.004) -> Bool {
+        now += 0.08
+        let tapped = deliver(key, at: now - 0.001, new: true, tap: true)
+        guard !tapped else { return true }
+        now += after
+        return deliver(key, at: now - 0.001, new: false, flags: Self.flags(key.modifiers) | 0x100)
+    }
+
+    /// Types `text` at the key tap, a key a character.
+    func typeAtTap(_ text: String) {
+        for character in text { atTap(SuggestionKeys.key(character)) }
+    }
+
+    /// `modifiers` as the Mac's NSEvent flags have them (⇧ ⌃ ⌥ ⌘, Caps Lock).
+    static func flags(_ modifiers: KeyModifiers) -> UInt {
+        let bits: [(KeyModifiers, UInt)] = [(.shift, 0x20000), (.control, 0x40000), (.option, 0x80000), (.command, 0x100000), (.capsLock, 0x10000)]
+        return bits.reduce(0) { modifiers.contains($1.0) ? $0 | $1.1 : $0 }
+    }
+
+    private func deliver(_ key: KeyEvent, at timestamp: TimeInterval, new: Bool, tap: Bool = false, flags: UInt? = nil) -> Bool {
+        let echo = KeyEchoes.Key(keyCode: key.keyCode, characters: key.characters, modifiers: flags ?? Self.flags(key.modifiers),
                                  isRepeat: key.isRepeat, timestamp: timestamp)
-        if let answer = echoes.copy(of: echo, now: now) { return answer }
+        if let answer = echoes.copy(of: echo, now: now, atTap: tap) { return answer }
         reached += 1
+        // The app types a key it has: one left to it at the tap, as one never seen there.
         let handled = new ? press(key) : session(key)
-        echoes.answered(echo, now: now, handled: handled)
+        echoes.answered(echo, now: now, handled: handled, atTap: tap)
         return handled
     }
 }

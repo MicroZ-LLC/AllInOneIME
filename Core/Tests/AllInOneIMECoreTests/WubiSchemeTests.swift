@@ -13,7 +13,7 @@ struct WubiSchemeTests {
     @Test func wubiIsAWayOfItsOwnThatTypesNoPinyin() throws {
         #expect(PinyinScheme(setting: "wubi86") == .wubi && PinyinScheme.wubi.setting == "wubi86")
         #expect(PinyinScheme.wubi.schema == "wubi86" && PinyinScheme.wubi.schemaList == ["rime_ice", "wubi86"])
-        #expect(PinyinScheme.allCases.last == .wubi && PinyinScheme.others.last == .wubi)
+        #expect(PinyinScheme.allCases.suffix(2) == [.wubi, .quick] && PinyinScheme.others.suffix(2) == [.wubi, .quick], "Quick after it")
         #expect(!PinyinScheme.wubi.isShuangpin && !PinyinScheme.wubi.isPinyin && PinyinScheme.wubi.algebra.isEmpty)
         #expect(!PinyinScheme.zhuyin.isPinyin && PinyinScheme.full.isPinyin && PinyinScheme.shuangpin.allSatisfy(\.isPinyin))
         #expect(PinyinScheme.shuangpin.count == 7, "Wubi is no Shuangpin scheme")
@@ -155,7 +155,7 @@ struct WubiSchemeTests {
 
     // MARK: Settings
 
-    @Test func settingsListItLastAndHideTheShapeCodesWithIt() throws {
+    @Test func settingsListItAfterZhuyinAndHideTheShapeCodesWithIt() throws {
         let folder = TestScratch.temporary("wubi-settings-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -164,7 +164,9 @@ struct WubiSchemeTests {
         let service = SettingsService(store: SettingsStore(configURL: url), platform: .mac,
                                       library: PluginLibrary(directory: folder.appendingPathComponent("plugins")))
         let field = try #require(service.document().field("pinyinScheme"))
-        #expect(field.choices?.last?.value == .string("wubi86") && field.choices?.last?.label == "Wubi 86")
+        let wubi = try #require(field.choices?.firstIndex { $0.value == .string("wubi86") })
+        #expect(field.choices?[wubi].label == "Wubi 86" && field.choices?[wubi - 1].value == .string("bopomofo"))
+        #expect(field.choices?.last?.value == .string("quick5"), "Quick after it")
         #expect(field.help?.contains("Wubi 86") == true)
         #expect(service.document().field("shapeCode") != nil)
         _ = try service.set("pinyinScheme", to: .string("wubi86")).get()

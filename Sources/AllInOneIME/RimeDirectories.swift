@@ -1,8 +1,8 @@
 import AllInOneIMECore
 import Foundation
 
-/// Where level one keeps its data: the Chinese language pack's dictionaries, learned words per user,
-/// and the Lua scripts the pack's schemas use (in the bundle: packs are data only).
+/// Where level one keeps its data: the Chinese language pack's dictionaries and rime-ice's Lua scripts (its `lua/`,
+/// since its 1.1.0), learned words per user, and the app's own Lua, linked into the pack's.
 enum RimeDirectories {
     /// The self-test's data folder instead of the pack (`--rime-data`).
     static var override: URL?
@@ -13,7 +13,8 @@ enum RimeDirectories {
         let store = LanguagePackStore()
         return store.installed(.chinesePinyin) == nil ? nil : store.folder(.chinesePinyin)
     }
-    /// The app's copy of rime-ice's Lua scripts, linked into the pack (`LanguagePackStore.linkCode`).
+    /// The app's own Lua (`LanguagePackStore.appLua`: the shape codes' filter and the one of the candidates removed; no
+    /// script of rime-ice's, which are the pack's), linked into the pack's `lua/` file by file (`LanguagePackStore.linkCode`).
     static var code: URL? {
         Bundle.main.sharedSupportURL?.appendingPathComponent("rime-lua")
     }
@@ -27,8 +28,9 @@ enum RimeDirectories {
     static var wubi: URL? {
         Bundle.main.sharedSupportURL?.appendingPathComponent("rime-wubi")
     }
-    /// The app's tables of shape codes (`ShapeCode`, the folder `aux_code` in it), linked into the pack
-    /// (`LanguagePackStore.linkData`); their filter is with the scripts (`code`).
+    /// The app's tables of shape codes (`ShapeCode.appTables`, in the folder `aux_code` in it), linked into the pack's
+    /// `aux_code` file by file (`LanguagePackStore.linkData`), beside its own Cangjie table; their filter is with the
+    /// scripts (`code`). Quick's data is the pack's own too (`PinyinScheme.quickData`): the app carries none.
     static var auxCode: URL? {
         Bundle.main.sharedSupportURL?.appendingPathComponent("rime-aux-code")
     }

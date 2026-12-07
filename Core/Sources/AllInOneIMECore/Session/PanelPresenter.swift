@@ -352,22 +352,17 @@ public struct PanelPresenter {
             PanelRedaction.annotate(&model, choices: choices, hidden: composer.showsSavedAnswer ? 0 : hidden, phase: composer.phase,
                                     language: language)
         } else if composer.voice != .off {
-            let heard = composer.voice.text
+            // What was heard shows once, in the input line (`SessionText.panelInput`: the composition ends with it, never
+            // in level two, which dictation leaves); the status only says what is going on, after voice input's mark.
             if case .listening = composer.voice {
-                model.status = .hint("🎙 " + (heard.isEmpty ? t.tr("正在听…", "Listening…") : heard))
-                // The action key while the right voice key (⌥) is still held (⌥Return, or Space = ⌥Space): stop and run it.
-                let key = composer.actionKey, voice = terms.voiceKey
-                let runs = composer.draftCommand != nil
-                model.footer = runs && (key == .optionSpace || key == .enter)
-                    ? (key == .enter ? t.tr("松开右 \(voice) 结束 · \(enter) 直接执行 · Esc 取消", "Release right \(voice) to stop · \(enter) run now · Esc cancel")
-                                     : t.tr("松开右 \(voice) 结束 · 空格 直接执行 · Esc 取消",
-                                            "Release right \(voice) to stop · Space run now · Esc cancel"))
-                    : t.tr("松开右 \(voice) 结束 · Esc 取消", "Release right \(voice) to stop · Esc cancel")
+                (model.status, model.statusIcon) = (.hint(t.tr("正在听…", "Listening…")), .listening)
+                model.footer = listeningFooter(composer)  // PanelPresenter+VoiceFooter.swift
             } else {
-                model.status = .hint("🎙 " + (heard.isEmpty ? t.tr("识别中…", "Recognizing…") : heard))
+                (model.status, model.statusIcon) = (.hint(t.tr("识别中…", "Recognizing…")), .recognizing)
+                // The status says it recognizes: the footer only what Esc does.
                 model.footer = composer.actsAfterVoice
                     ? t.tr("识别完就发送 · Esc 取消", "Sends once recognized · Esc cancel")
-                    : t.tr("识别中… · Esc 取消", "Recognizing… · Esc cancel")
+                    : t.tr("Esc 取消", "Esc cancel")
             }
             model.detail = composer.messages.mode(composer.inputLanguage)
         } else if composer.oneAt != nil {
