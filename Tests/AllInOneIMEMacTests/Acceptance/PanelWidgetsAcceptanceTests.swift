@@ -92,15 +92,15 @@ struct PanelWidgetsAcceptanceTests {
             try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
         }
         // Wrapped lines joined: English with a space, Chinese with nothing.
-        let english = try ["README.md", "changes/panel-widgets.md"].map { try read($0) }.joined(separator: "\n")
+        let english = try [read("README.md"), ReleaseNotes.text(fragment: "panel-widgets.md", changelog: "CHANGELOG.md", root: root)].joined(separator: "\n")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         for phrase in ["over the last minute as lines", "the last minute is kept in memory", "last minute's numbers"] {
-            #expect(!english.contains(phrase), "README.md or changes/panel-widgets.md still says \"\(phrase)\"")
+            #expect(!english.contains(phrase), "README.md or the panel-widgets notes still says \"\(phrase)\"")
         }
-        let chinese = try ["README.zh-CN.md", "changes/panel-widgets.md"].map { try read($0) }.joined()
+        let chinese = try [read("README.zh-CN.md"), ReleaseNotes.text(fragment: "panel-widgets.md", changelog: "CHANGELOG.zh-CN.md", root: root)].joined()
             .filter { !$0.isWhitespace }
         for phrase in ["最近一分钟的曲线", "最近一分钟的数字"] {
-            #expect(!chinese.contains(phrase), "README.zh-CN.md or changes/panel-widgets.md still says 「\(phrase)」")
+            #expect(!chinese.contains(phrase), "README.zh-CN.md or the panel-widgets notes still says 「\(phrase)」")
         }
     }
 }

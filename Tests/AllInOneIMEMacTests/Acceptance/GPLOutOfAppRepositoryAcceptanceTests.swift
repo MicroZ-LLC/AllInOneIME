@@ -143,6 +143,18 @@ private struct DryRun {
     }
 }
 
+/// What a change told its readers: its fragment (changes/<slug>.md) before a release, else the newest dated section of
+/// the changelog `changelog` names (a release writes the fragments there and removes them).
+enum ReleaseNotes {
+    static func text(fragment: String, changelog: String, root: URL) throws -> String {
+        if let text = try? String(contentsOf: root.appendingPathComponent("changes/\(fragment)"), encoding: .utf8) { return text }
+        let log = try String(contentsOf: root.appendingPathComponent(changelog), encoding: .utf8)
+        let sections = log.components(separatedBy: "\n## ").dropFirst()
+        let dated = sections.first { $0.prefix { $0 != "\n" }.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil }
+        return try #require(dated, "\(changelog) has no dated section")
+    }
+}
+
 @Suite("GPL out of the app bundle: the build and the docs", .serialized)
 struct GPLOutOfAppRepositoryAcceptanceTests {
     static var root: URL { BundleAuditRig.root }
@@ -371,12 +383,14 @@ struct GPLOutOfAppRepositoryAcceptanceTests {
         #expect(!names, "Resources/DMG-ReadMe.txt still names rime-ice's Lua scripts or their licence file")
     }
 
-    /// A changelog fragment (changes/<slug>.md, rule 15) says rime-ice's Lua moved to the pack, and one that the Chinese
+    /// A changelog fragment (changes/<slug>.md, rule 15; once released, the changelog's newest section) says rime-ice's Lua moved to the pack, and one that the Chinese
     /// pack now updates itself.
     @Test func aChangelogFragmentSaysSo() throws {
         let folder = Self.root.appendingPathComponent("changes", isDirectory: true)
-        let fragments = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".md") && $0 != "README.md" }
+        var fragments = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".md") && $0 != "README.md" }
             .compactMap { try? String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8) }
+        // Released: the fragments are in the changelog's newest section.
+        if fragments.isEmpty { fragments = [try ReleaseNotes.text(fragment: "", changelog: "CHANGELOG.md", root: Self.root)] }
         #expect(fragments.contains { $0.contains("Lua") }, "no changelog fragment says where rime-ice's Lua went")
         let updates = fragments.contains { text in
             text.contains("pack") && ["automatic", "itself", "in the background", "on its own", "unasked", "silently"].contains { text.contains($0) }
