@@ -743,10 +743,11 @@ struct PageScopeTests {
 
     // MARK: - A dialog
 
-    /// A mail compose window with no thread (a dialog over the inbox): the dialog, never the page behind it.
+    /// A mail compose window with no thread (a dialog over the inbox): the dialog, never the page behind it; its fields,
+    /// never its buttons' labels (F7).
     @Test func aComposeDialogIsItself() {
         let sent = frontText(Pages.composeOverInbox())
-        #expect(sent.contains("COMPOSE New Message") && sent.contains("[field: To]") && sent.contains("[button: Send]"))
+        #expect(sent.contains("COMPOSE New Message") && sent.contains("[field: To]") && !sent.contains("[button: Send]"))
         #expect(!sent.contains("INBOX-ROW") && !sent.contains("NAV-LABEL"))
         // A dialog with a pane of its own beside the box (its own tabs) is still the dialog, never the page behind it; the
         // pane not holding the box is left out of it, as any pane is.
@@ -1487,7 +1488,7 @@ struct PageScopeGuardTests {
         Case(name: "a composer before main", last: nil, others: ["POST-", "NAV-LABEL"]) { Pages.composerBeforeMain() },
     ]
 
-    static let cases = firstCases + secondCases + thirdCases
+    static let cases = firstCases + secondCases + thirdCases + fourthCases
 
     /// A conversation with 200 characters or more of messages before the box: the scope's text holds the last of them.
     @Test(arguments: cases.filter { $0.last != nil })
@@ -1504,4 +1505,263 @@ struct PageScopeGuardTests {
         let sent = frontText(page) + "\n" + read.layers().joined(separator: "\n")
         for marker in item.others { #expect(!sent.contains(marker), "\(item.name): \(marker)") }
     }
+}
+
+// MARK: - The fourth review's pages
+
+extension Pages {
+    /// The open mail in main beside the inbox's table: its subject, four messages (about 620 characters), then the reply
+    /// form, a form landmark holding 300 characters of help and a region that wraps a list of attachments and the box.
+    static func attachmentsInForm() -> PageNode {
+        let rows = Rows()
+        let messages = (1...4).map {
+            group([text(String(format: "MSG-%02d from Ann", $0), rows), text(filler(String(format: "MSG-BODY-%02d", $0), 140), rows)])
+        }
+        let attachments = list((1...3).map { group([text(String(format: "ATTACHMENT-%02d agenda.pdf", $0), rows)]) })
+        let region = group([attachments, box("Message Body", rows)], subrole: "AXLandmarkRegion")
+        let form = group([text(filler("HELP-TEXT", 300), rows), region, button("Send", rows)], subrole: "AXLandmarkForm")
+        let mail = group([heading("MAIL-SUBJECT Offsite", rows), group(messages + [form], id: "thread")], id: "mail")
+        let inbox = group([table((1...20).map { filler(String(format: "INBOX-ROW-%02d", $0), 100) }, Rows())], subrole: "AXTabPanel")
+        return page([group([inbox, mail], subrole: "AXLandmarkMain")])
+    }
+
+    /// A new chat beside an AXList of eight chats' titles (136 characters): its branch shows a line of 22 characters and,
+    /// a level down, one of 23 (45 in all, no heading) before the box.
+    static func newChatWithTwoLines() -> PageNode {
+        let rows = Rows()
+        let titles = list((1...8).map { group([text(String(format: "OTHER-CHAT-%02d Ann", $0), rows)]) })
+        let pane = group([text("CHAT-TO To Ann Example", rows),
+                          group([text("CHAT-HINT Say hi to Ann", rows), group([box("Message", rows)])])], id: "pane")
+        return page([group([titles, pane])])
+    }
+
+    /// A pane out of view: a navigation collapsed (pinned to the window's edge, 0 high), or a navigation or a table
+    /// scrolled above the window.
+    static func paneOutOfView(_ kind: String) -> PageNode {
+        func above(_ row: Int) -> CGRect { CGRect(x: 20, y: -3000 + CGFloat(row) * 20, width: 900, height: 16) }
+        let block = CGRect(x: 20, y: -3000, width: 900, height: 140)
+        let labels = (1...6).map {
+            PageNode(role: "AXStaticText", value: "NAV-LABEL \($0)", frame: kind == "collapsed navigation" ? offScreen : above($0))
+        }
+        switch kind {
+        case "collapsed navigation":
+            return PageNode(role: "AXGroup", subrole: "AXLandmarkNavigation", frame: offScreen, children: labels)
+        case "navigation above":
+            return PageNode(role: "AXGroup", subrole: "AXLandmarkNavigation", frame: block, children: labels)
+        default:
+            return PageNode(role: "AXTable", frame: block, children: (1...6).map { row in
+                PageNode(role: "AXRow", frame: above(row), children: [PageNode(role: "AXCell", frame: above(row), children: [
+                    PageNode(role: "AXStaticText", value: "INBOX-ROW-0\(row) Re: venue", frame: above(row)),
+                ])])
+            })
+        }
+    }
+
+    /// A new chat's pane (its heading and the box) beside a pane out of view (`paneOutOfView`).
+    static func newChatBesidePaneOutOfView(_ kind: String) -> PageNode {
+        let rows = Rows()
+        return page([group([paneOutOfView(kind), group([heading("CHAT-NAME New chat", rows), group([box("Message", rows)])], id: "pane")])])
+    }
+
+    /// chat[`messages`, composer["Replying to Ann" and its close button, the box]], a sidebar of 12 chats' links beside.
+    static func messagesBeforeReplyBar(_ messages: (Rows) -> PageNode) -> PageNode {
+        let rows = Rows()
+        let sidebar = sidebarOfChats(rows)
+        let composer = group([group([text("Replying to Ann", rows), button("Cancel reply", rows)]), box("Message", rows)], id: "composer")
+        return page([group([sidebar, group([messages(rows), composer], id: "chat")])])
+    }
+
+    /// Six messages of 60 characters as an AXOutline's rows.
+    static func outlineMessages(_ rows: Rows) -> PageNode {
+        PageNode(role: "AXOutline", children: (1...6).map {
+            group([text(filler(String(format: "CHAT-MSG-%02d", $0), 60), rows)], role: "AXRow")
+        })
+    }
+
+    /// Six messages in a list, each a shared link (45 characters) and a few words of its own.
+    static func linkMessages(_ rows: Rows) -> PageNode {
+        list((1...6).map {
+            group([link(filler(String(format: "CHAT-MSG-%02d https://example.com/venue", $0), 45), rows), text("see this", rows)])
+        })
+    }
+
+    /// Six rows, no list role, each a shared link (45 characters) and its time.
+    static func linkRowMessages(_ rows: Rows) -> PageNode {
+        group((1...6).map {
+            group([link(filler(String(format: "CHAT-MSG-%02d https://example.com/venue", $0), 45), rows), text("10:4\($0)", rows)])
+        })
+    }
+
+    /// A list of eight bare links (240 characters): other chats.
+    static func bareLinks(_ rows: Rows) -> PageNode {
+        list((1...8).map { group([link(filler(String(format: "OTHER-CHAT-%02d", $0), 30), rows)]) })
+    }
+
+    /// A composer in a drawer after the page's main landmark (six posts), main inside a wrapper with no text of its own; a
+    /// banner beside.
+    static func drawerBesideWrappedMain() -> PageNode {
+        let rows = Rows()
+        return page([group([text("SITE-BANNER Example", rows)], subrole: "AXLandmarkBanner"), group([mainOfPosts(rows)]),
+                     group([group([box("Reply", rows)])], id: "drawer")])
+    }
+
+    /// A short mail (120 characters) beside rows of a mail's link and its time (no list role, no landmark).
+    static func shortMailBesideLinkRows() -> PageNode {
+        let rows = Rows()
+        let mails = group((1...8).map {
+            group([link(String(format: "INBOX-ROW-%02d Ann: Lunch on Friday?", $0), rows), text("10:4\($0 % 10)", rows)])
+        })
+        let message = group([text("MSG-01 from Ann", rows), text(filler("MSG-BODY-01", 105), rows)])
+        let form = group([text("REPLY-FORM To: Ann", rows), box("Message Body", rows)], subrole: "AXLandmarkRegion")
+        return page([group([mails, group([message, form], id: "mail-pane")])])
+    }
+
+    /// chat[six messages (960 characters), composer[a toolbar holding a status text and two buttons, the box, a button]],
+    /// and beside them a wrapper of a toolbar holding 60 characters of status text and a details pane.
+    static func barsWithText() -> PageNode {
+        let rows = Rows()
+        let messages = list((1...6).map { group([text(filler(String(format: "CHAT-MSG-%02d", $0), 160), rows)]) })
+        let toolbar = group([text("TOOLBAR-TEXT 3 drafts saved", rows), button("Bold", rows), button("Italic", rows)], role: "AXToolbar")
+        let details = group([group([text(filler("BAR-STATUS Synced with the server", 60), rows)], role: "AXToolbar"),
+                             group([text(filler("DETAILS-FILES", 200), rows)], subrole: "AXLandmarkComplementary")])
+        return page([group([messages, group([toolbar, box("Message", rows), button("Send", rows)]), details], id: "chat")])
+    }
+}
+
+/// The fourth review of the page scope (0.7.7): the box's own form is the outermost form landmark (F1), a branch's short
+/// lines are summed over its levels (F2), a pane out of view is still a pane (F3), a list right before the composer is
+/// its thread unless it is nothing but links (F4), main in a wrapper (F5), rows of a link and a time are a list (F6), a
+/// bar of controls' text and buttons' labels are no text of the scope (F7).
+struct PageScopeFourthReviewTests {
+    // MARK: - F1: the outermost form landmark
+
+    /// The reply form a form landmark with 300 characters of help, a region inside it wrapping a list of attachments and
+    /// the box: the form landmark is the box's own form (its help never makes it the thread), the thread goes up to its
+    /// subject, its last message in it.
+    @Test func aRegionWithAListInsideAFormLandmarkLeavesTheFormLandmarkTheForm() {
+        let mailPage = Pages.attachmentsInForm()
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "mail")
+        let sent = frontText(mailPage)
+        for part in ["MAIL-SUBJECT", "MSG-BODY-01", "MSG-BODY-04", "HELP-TEXT", "ATTACHMENT-01", "★ [field: Message Body]"] {
+            #expect(sent.contains(part), "\(part)")
+        }
+        #expect(!sent.contains("INBOX-ROW") && !context(mailPage).threadPane)
+    }
+
+    // MARK: - F2: more than 40 characters, summed over the branch
+
+    /// A new chat whose branch shows 22 and 23 characters on two levels (45 in all, more than a label) beside a list of
+    /// other chats' titles: the branch is the box's own pane, never the titles.
+    @Test func twoShortLinesOnTwoLevelsMakeTheBranchThePane() {
+        let chat = Pages.newChatWithTwoLines()
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "pane")
+        let sent = frontText(chat)
+        #expect(sent.contains("CHAT-TO") && sent.contains("CHAT-HINT") && sent.contains("★ [field: Message]"))
+        #expect(!sent.contains("OTHER-CHAT") && context(chat).threadPane)
+    }
+
+    // MARK: - F3: a pane out of view
+
+    /// A navigation collapsed to 0 high at the window's edge, or a navigation or a table scrolled above the window, beside
+    /// a new chat: still a pane, so the chat is the box's own pane, never the visible page as before. A frame 1 pixel high
+    /// is still no frame and no pane (A7).
+    @Test(arguments: ["collapsed navigation", "navigation above", "table above"])
+    func aPaneOutOfViewIsStillAPane(_ kind: String) {
+        let chat = Pages.newChatBesidePaneOutOfView(kind)
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "pane", "\(kind)")
+        let read = context(chat)
+        #expect(read.scoped && read.visible == nil && read.threadPane, "\(kind)")
+        #expect(read.thread?.contains("CHAT-NAME") == true && read.thread?.contains("★ [field: Message]") == true, "\(kind)")
+        #expect(PageContext.isPane(Pages.paneOutOfView(kind), window), "\(kind)")
+        let tiny = PageNode(role: "AXWebArea", frame: CGRect(x: 300, y: 300, width: 900, height: 1))
+        #expect(!PageContext.isPane(tiny, window))
+    }
+
+    // MARK: - F4: the list right before the composer
+
+    /// A chat's messages right before its composer (a "Replying to Ann" bar before the box), 200 characters or more, are
+    /// its thread whatever their role: an AXOutline's rows, a list whose items each hold a link, rows of a link and a time;
+    /// never the sidebar of other chats beside.
+    @Test(arguments: ["an outline", "a list of links with words", "rows of a link and a time"])
+    func aListRightBeforeTheComposerIsTheThread(_ kind: String) {
+        let chat = Pages.messagesBeforeReplyBar { rows in
+            switch kind {
+            case "an outline": Pages.outlineMessages(rows)
+            case "a list of links with words": Pages.linkMessages(rows)
+            default: Pages.linkRowMessages(rows)
+            }
+        }
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "chat", "\(kind)")
+        let sent = frontText(chat)
+        for part in ["CHAT-MSG-01", "CHAT-MSG-06", "Replying to Ann", "★ [field: Message]"] { #expect(sent.contains(part), "\(kind): \(part)") }
+        #expect(!sent.contains("OTHER-CHAT") && !context(chat).threadPane, "\(kind)")
+    }
+
+    /// A column of bare links (each item nothing but a link) right before the composer is navigation: the composer is the
+    /// box's own pane, never the links.
+    @Test func aColumnOfBareLinksRightBeforeTheComposerIsNoThread() {
+        let chat = Pages.messagesBeforeReplyBar(Pages.bareLinks)
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "composer")
+        let sent = frontText(chat)
+        #expect(sent.contains("Replying to Ann") && !sent.contains("OTHER-CHAT") && context(chat).threadPane)
+    }
+
+    // MARK: - F5: main in a wrapper
+
+    /// A composer in a drawer after main, main inside a wrapper with no text of its own: the drawer rule looks into the
+    /// wrapper, main's posts go before the box.
+    @Test func aDrawerBesideAWrappedMainTakesMainsPosts() {
+        let forum = Pages.drawerBesideWrappedMain()
+        #expect(PageContext.threadScope(in: forum, viewport: window)?.domID == "drawer")
+        let sent = frontText(forum)
+        #expect(sent.contains("POST-01") && sent.contains("POST-06") && sent.hasSuffix("★ [field: Reply]   ← you are here"))
+        #expect(!sent.contains("SITE-BANNER"))
+    }
+
+    // MARK: - F6: rows of a link and a time
+
+    /// Rows of a mail's link and its time (no list role, 8 of them, each under 100 characters) beside a short mail: a list
+    /// of other things, navigation, a pane: the mail's own pane, never the rows.
+    @Test func rowsOfALinkAndATimeBesideAShortMailAreAPane() {
+        let mailPage = Pages.shortMailBesideLinkRows()
+        #expect(PageContext.threadScope(in: mailPage, viewport: window)?.domID == "mail-pane")
+        let sent = frontText(mailPage)
+        #expect(sent.contains("MSG-BODY-01") && sent.contains("★ [field: Message Body]") && !sent.contains("INBOX-ROW"))
+        #expect(context(mailPage).threadPane)
+    }
+
+    // MARK: - F7: bars of controls and buttons
+
+    /// A toolbar's static text and buttons' labels are never the scope's text, and never counted: a wrapper of a details
+    /// pane and a toolbar with 60 characters of status text is a pane (its toolbar's text no label), left out.
+    @Test func aBarsTextAndButtonsAreNoTextOfTheScope() {
+        let chat = Pages.barsWithText()
+        #expect(PageContext.threadScope(in: chat, viewport: window)?.domID == "chat")
+        let sent = frontText(chat)
+        #expect(sent.contains("CHAT-MSG-01") && sent.contains("CHAT-MSG-06") && sent.contains("★ [field: Message]"))
+        for part in ["TOOLBAR-TEXT", "BAR-STATUS", "[button:", "Bold", "Send", "DETAILS-FILES"] { #expect(!sent.contains(part), "\(part)") }
+        // The visible page, with no message box, still reads every control.
+        let rows = Rows()
+        let plain = page([group([text(filler("POST", 300), rows), button("Go", rows)])])
+        #expect(frontText(plain).contains("[button: Go]") && !context(plain).scoped)
+    }
+}
+
+extension PageScopeGuardTests {
+    static let fourthCases: [Case] = [
+        Case(name: "attachments in a region inside a form landmark", last: "MSG-BODY-04", others: ["INBOX-ROW"]) { Pages.attachmentsInForm() },
+        Case(name: "a new chat with two short lines", last: nil, others: ["OTHER-CHAT"]) { Pages.newChatWithTwoLines() },
+        Case(name: "a new chat beside a collapsed navigation", last: nil,
+             others: ["NAV-LABEL"]) { Pages.newChatBesidePaneOutOfView("collapsed navigation") },
+        Case(name: "an outline of messages before a reply bar", last: "CHAT-MSG-06",
+             others: ["OTHER-CHAT"]) { Pages.messagesBeforeReplyBar(Pages.outlineMessages) },
+        Case(name: "messages with links before a reply bar", last: "CHAT-MSG-06",
+             others: ["OTHER-CHAT"]) { Pages.messagesBeforeReplyBar(Pages.linkMessages) },
+        Case(name: "rows of links and times before a reply bar", last: "CHAT-MSG-06",
+             others: ["OTHER-CHAT"]) { Pages.messagesBeforeReplyBar(Pages.linkRowMessages) },
+        Case(name: "bare links before a reply bar", last: nil, others: ["OTHER-CHAT"]) { Pages.messagesBeforeReplyBar(Pages.bareLinks) },
+        Case(name: "a drawer beside a wrapped main", last: "POST-06", others: ["SITE-BANNER"]) { Pages.drawerBesideWrappedMain() },
+        Case(name: "a short mail beside rows of links and times", last: nil, others: ["INBOX-ROW"]) { Pages.shortMailBesideLinkRows() },
+        Case(name: "bars with text", last: "CHAT-MSG-06", others: ["DETAILS-FILES", "BAR-STATUS"]) { Pages.barsWithText() },
+    ]
 }

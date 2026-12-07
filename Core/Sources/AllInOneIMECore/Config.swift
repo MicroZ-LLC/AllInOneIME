@@ -75,6 +75,10 @@ public struct Config: Codable, Equatable, Sendable {
     /// file (0.7.7), as every file before held `"voiceInput": true` (the default, always written) while the feature was
     /// switched off; that key is no longer read nor written.
     public var voiceInput: Bool
+    /// How long hands-free dictation goes on in all before it stops by itself, in minutes (`voiceLimit`: 1…60, 10 unless
+    /// set; Config+Voice.swift): with others talking or a TV on, new words keep coming and its silence never stops it.
+    /// Written once set otherwise than 10; synced as `voiceInputOn` is.
+    public var voiceLimitMinutes = Config.defaultVoiceLimitMinutes
     /// The user's own jargon list for the jargon (黑话) style (see `JargonLibrary`); nil = the default file.
     public var jargonFile: String?
     /// The key that runs the @ command at the start of the draft.
@@ -84,7 +88,6 @@ public struct Config: Codable, Equatable, Sendable {
     public var commandTrigger: String = "@" {
         didSet { commandTrigger = Self.validCommandTrigger(commandTrigger) ? commandTrigger : "@" }
     }
-    public static func validCommandTrigger(_ value: String) -> Bool { commandTriggerProblem(value) == nil }
 
     /// The interface language (`InterfaceLanguage.code(forSetting:shipped:)`): "zh" (Simplified Chinese) and "en", as
     /// older versions write them, or another shipped language's code ("fr"); nil follows the system. A code this version
@@ -407,7 +410,7 @@ public struct Config: Codable, Equatable, Sendable {
     /// Every key a config file may hold (`allKeys`: what the Assistant's checks and changes know as the config's own).
     enum CodingKeys: String, CodingKey, CaseIterable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
-        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
+        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey
@@ -455,7 +458,8 @@ public struct Config: Codable, Equatable, Sendable {
         codingLanguage = (try? c.decodeIfPresent(String.self, forKey: .codingLanguage)).flatMap { $0 }
             .flatMap { CodingLanguagePack.isLanguage($0) ? $0 : nil }
         improveTranslates = try c.decodeIfPresent(Bool.self, forKey: .improveTranslates) ?? d.improveTranslates
-        voiceInput = try c.decodeIfPresent(Bool.self, forKey: .voiceInput) ?? d.voiceInput
+        // The limit within 1…60, 10 for a file from before it (`decodeVoice`).
+        (voiceInput, voiceLimitMinutes) = try Self.decodeVoice(c, default: d)
         jargonFile = try c.decodeIfPresent(String.self, forKey: .jargonFile)
         // One this version can't read (a later one's, or a recorded key gone wrong) is the default, not an error.
         actionKey = (try? c.decodeIfPresent(ActionKey.self, forKey: .actionKey)).flatMap { $0 } ?? d.actionKey
@@ -675,7 +679,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(improveTranslates, forKey: .improveTranslates)
         try c.encode(defaultInput, forKey: .defaultInput)
         try c.encodeIfPresent(codingLanguage, forKey: .codingLanguage)
-        try c.encode(voiceInput, forKey: .voiceInput)
+        try encodeVoice(into: &c)
         try c.encode(jargonFile, forKey: .jargonFile)  // null: the default file
         try c.encode(actionKey, forKey: .actionKey)
         if commandTrigger != "@" { try c.encode(commandTrigger, forKey: .commandTrigger) }

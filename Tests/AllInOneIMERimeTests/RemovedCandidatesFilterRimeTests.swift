@@ -48,8 +48,10 @@ struct RemovedCandidatesFilterRimeTests {
 
     static let script = RimeFixture.root.appendingPathComponent("Resources/rime/lua/allinoneime_removed.lua")
 
-    /// The Chinese pack in `root` (rime-ice's data, linked) with its `lua/` linked to the app's scripts in `code`: rime-ice's,
-    /// with `script` beside them (the app's own filter, as the Makefile puts it in SharedSupport/rime-lua) unless nil.
+    /// The Chinese pack in `root` as 1.1.0 has it (rime-ice's data, linked; its `lua/`, rime-ice's scripts and lunar.db, a
+    /// real folder of its own), the app's own Lua in `code` (as the Makefile puts it in SharedSupport/rime-lua: the shape
+    /// codes' aux_code.lua, and `script`, the filter of the candidates removed, unless nil) linked into it file by file
+    /// (`LanguagePackStore.linkCode`).
     @discardableResult
     static func pack(_ root: URL, code name: String, script: String?) throws -> URL {
         let fm = FileManager.default
@@ -61,9 +63,12 @@ struct RemovedCandidatesFilterRimeTests {
                 try fm.createSymbolicLink(at: pack.appendingPathComponent(item),
                                           withDestinationURL: RimeFixture.sharedData.appendingPathComponent(item))
             }
+            try fm.copyItem(at: RimeFixture.sharedData.appendingPathComponent("lua"), to: pack.appendingPathComponent("lua"))
         }
         let code = root.appendingPathComponent(name)
-        try fm.copyItem(at: RimeFixture.sharedData.appendingPathComponent("lua"), to: code)
+        try fm.createDirectory(at: code, withIntermediateDirectories: true)
+        let auxCode = RimeFixture.thirdParty.appendingPathComponent("rime-aux-code/lua/\(ShapeCode.luaFilter).lua")
+        if fm.fileExists(atPath: auxCode.path) { try fm.copyItem(at: auxCode, to: code.appendingPathComponent(auxCode.lastPathComponent)) }
         if let script { try Data(script.utf8).write(to: code.appendingPathComponent(RemovedCandidates.luaFilter + ".lua")) }
         try store.linkCode(.chinesePinyin, from: code)
         return pack

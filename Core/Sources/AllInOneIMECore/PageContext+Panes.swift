@@ -21,28 +21,29 @@ extension PageContext {
     /// Whether `node`, beside the box's branch, is another pane: a landmark pane (`isLandmarkPane`), a table pane
     /// (`isTable`) or a navigation list (`isNavigationList`). The read of a thread leaves such a node out (`reading`).
     static func isPane(_ node: PageNode, _ viewport: CGRect?) -> Bool {
-        isLandmarkPane(node, viewport) || isTable(node, viewport) || isNavigationList(node, viewport)
+        isLandmarkPane(node) || isTable(node) || isNavigationList(node, viewport)
     }
 
-    /// Whether `node` is a landmark of `paneSubroles`, or nothing but such landmarks: wrappers whose visible content
-    /// (text, controls) is all in them, but for a short label or heading (`labelsOnly`: a site's name beside its
-    /// navigation). A node holding other visible text besides a landmark is content: an earlier HTML mail's header,
-    /// navigation and footer are its message's, as a layout table is (`isTable`).
-    static func isLandmarkPane(_ node: PageNode, _ viewport: CGRect?) -> Bool {
-        guard onScreen(node, viewport) else { return false }
+    /// Whether `node` is a landmark of `paneSubroles`, or nothing but such landmarks: wrappers whose content (text,
+    /// controls) is all in them, but for a short label or heading (`labelsOnly`: a site's name beside its navigation). A
+    /// node holding other text besides a landmark is content: an earlier HTML mail's header, navigation and footer are
+    /// its message's, as a layout table is (`isTable`). Told by role and subrole, in view or not: a sidebar collapsed to
+    /// the window's edge or scrolled away is still a pane (what is read of it is still only what is in view).
+    static func isLandmarkPane(_ node: PageNode) -> Bool {
         if paneSubroles.contains(node.subrole ?? "") { return true }
         var panes = 0, rest: [PageNode] = []
-        for child in node.children where onScreen(child, viewport) && shownCount(child, viewport) > 0 {
-            if isLandmarkPane(child, viewport) { panes += 1 } else { rest.append(child) }
+        for child in node.children where shownCount(child, nil) > 0 {
+            if isLandmarkPane(child) { panes += 1 } else { rest.append(child) }
         }
-        return panes > 0 && labelsOnly(rest, viewport)
+        return panes > 0 && labelsOnly(rest, nil)
     }
 
-    /// Whether `node`, beside the box's branch, is a table pane (an inbox's list): a visible table or grid, or nothing but
-    /// one (wrappers whose visible text is all in it). A table sharing its node with other visible text (a message's
-    /// sender line, its body around a layout table) is that message's: it neither ends the climb nor is left out.
-    static func isTable(_ node: PageNode, _ viewport: CGRect?) -> Bool {
-        isOrOnlyWraps(node, viewport) { tableRoles.contains($0.role) }
+    /// Whether `node`, beside the box's branch, is a table pane (an inbox's list): a table or grid, or nothing but one
+    /// (wrappers whose text is all in it), in view or not, as `isLandmarkPane`. A table sharing its node with other text
+    /// (a message's sender line, its body around a layout table) is that message's: it neither ends the climb nor is
+    /// left out.
+    static func isTable(_ node: PageNode) -> Bool {
+        isOrOnlyWraps(node, nil) { tableRoles.contains($0.role) }
     }
 
     /// Whether `node`, beside the box's branch, is a list of other things: it shows text (a bar of controls never is),
@@ -61,7 +62,8 @@ extension PageContext {
 
     /// Whether `node` holds a run of items (a node's children with visible text, at any depth in it): `listItemsAtLeast`
     /// or more, each under `listItemAtMost` characters, more than half of them links, rows or cells (`itemRoles`, or
-    /// nothing but one), holding at least half of `node`'s visible text: a folder list's rows, chats as links. A message
+    /// nothing but one) or a link and a short text (`isNavigationItem`: a mail's subject and its time), holding at least
+    /// half of `node`'s visible text: a folder list's rows, chats as links, mails as rows of a link and a time. A message
     /// with a few links in its text holds no such run. Only static text counts (a link's words), never a button's label.
     static func holdsItems(_ node: PageNode, _ viewport: CGRect?) -> Bool {
         let total = visibleCount(node, viewport)
@@ -69,8 +71,9 @@ extension PageContext {
             guard onScreen(list, viewport) else { return false }
             let counts = list.children.map { visibleCount($0, viewport) }
             let items = list.children.indices.filter { counts[$0] > 0 }
+            let item = { isItem(list.children[$0], viewport, itemRoles) || isNavigationItem(list.children[$0], viewport) }
             if items.count >= listItemsAtLeast, items.allSatisfy({ counts[$0] < listItemAtMost }),
-               items.filter({ isItem(list.children[$0], viewport, itemRoles) }).count * 2 > items.count,
+               items.filter(item).count * 2 > items.count,
                items.reduce(0, { $0 + counts[$1] }) * 2 >= total { return true }
             return list.children.contains(where: run)
         }
@@ -99,6 +102,41 @@ extension PageContext {
     static func isNavigationItem(_ node: PageNode, _ viewport: CGRect?) -> Bool {
         let text = visibleCount(node, viewport), links = linkCount(node, viewport)
         return links * 2 > text && text - links <= labelsAtMost
+    }
+
+    /// The index of the child of `node` that is its composer's thread, never a pane: with `node` the box's parent, or its
+    /// grandparent (`way`, the indices from `node` down to the box: one or two; the box's parent its own wrapper), the
+    /// nearest child before the box's branch that shows text, holding `threadBefore` characters or more, that would be a
+    /// navigation list (`isNavigationList`: an outline, rows, a list whose items each hold a link) but for one whose
+    /// every item is nothing but a link or a button (`isBareLink`): that one is navigation. A landmark or a table is a
+    /// pane wherever it is.
+    static func composerThread(in node: PageNode, way: ArraySlice<Int>, _ viewport: CGRect?) -> Int? {
+        guard let at = way.first, (1...2).contains(way.count),
+              let index = node.children[..<at].lastIndex(where: { visibleCount($0, viewport) > 0 }) else { return nil }
+        let list = node.children[index]
+        guard visibleCount(list, viewport) >= threadBefore, !isLandmarkPane(list), !isTable(list),
+              isNavigationList(list, viewport), !listItems(list, viewport).allSatisfy({ isBareLink($0, viewport) })
+        else { return nil }
+        return index
+    }
+
+    /// The items of the list `node` is or wraps: the children that show something (`shownCount`) of a list or an outline
+    /// (`listRoles`), else of the first node down its only such child with two or more of them besides headings (a list's
+    /// own heading is no item).
+    static func listItems(_ node: PageNode, _ viewport: CGRect?) -> [PageNode] {
+        let shown = node.children.filter { shownCount($0, viewport) > 0 }
+        if listRoles.contains(node.role) { return shown }
+        let items = shown.filter { child in
+            let counts = labelCounts([child], viewport)
+            return counts.labels > 0 || counts.headings == 0
+        }
+        return items.count == 1 ? listItems(items[0], viewport) : items
+    }
+
+    /// Whether a list's item is nothing but a link or a button: all its visible static text in links, or none (a button's
+    /// label is no text).
+    static func isBareLink(_ node: PageNode, _ viewport: CGRect?) -> Bool {
+        linkCount(node, viewport) == visibleCount(node, viewport)
     }
 
     /// Whether `node` is of `roles`, or nothing but one (wrappers with one child showing text).
@@ -164,11 +202,12 @@ extension PageContext {
         return node.children.reduce(0) { $0 + shownCount($1, viewport) }
     }
 
-    /// The characters of visible text of `nodes` in headings, and in other text (labels), as `labelsOnly` counts them.
+    /// The characters of visible text of `nodes` in headings, and in other text (labels), as `labelsOnly` counts them:
+    /// none of a control's or a bar of controls' (`controlBarRoles`).
     static func labelCounts(_ nodes: some Sequence<PageNode>, _ viewport: CGRect?) -> (headings: Int, labels: Int) {
         var headings = 0, labels = 0
         func count(_ node: PageNode, heading: Bool) {
-            guard onScreen(node, viewport), !node.isControl else { return }
+            guard onScreen(node, viewport), !node.isControl, !controlBarRoles.contains(node.role) else { return }
             if node.role == "AXStaticText", let count = node.value?.trimmingCharacters(in: .whitespacesAndNewlines).count {
                 if heading { headings += count } else { labels += count }
                 return

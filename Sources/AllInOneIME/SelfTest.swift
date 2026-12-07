@@ -2654,10 +2654,10 @@ enum SelfTest {
             check(false, "no Rime data: pass --rime-data ThirdParty/rime-data or install the Chinese pack")
             return summary()
         }
-        // A downloaded pack has no Lua of its own: the app's is linked in, as at launch.
+        // A downloaded pack: the app's own Lua linked into its lua/ (rime-ice's scripts are the pack's), as at launch.
         if FileManager.default.fileExists(atPath: shared.appendingPathComponent("install.json").path) {
             check((try? LanguagePackStore(directory: shared.deletingLastPathComponent())
-                .linkCode(.chinesePinyin, from: RimeDirectories.code)) != nil, "the app's Rime scripts linked into the pack")
+                .linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)) != nil, "the app's Rime scripts linked into the pack")
         }
         let userDir = snapshotDirectory.appendingPathComponent("rime-user")
         let logDir = snapshotDirectory.appendingPathComponent("rime-log")

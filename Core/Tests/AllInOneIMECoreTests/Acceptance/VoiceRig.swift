@@ -5,8 +5,9 @@ import AllInOneIMETestSupport
 
 // The rig of the voice input acceptance tests (VoiceFnAcceptanceTests.swift, VoiceDroppedRecordingAcceptanceTests.swift,
 // the hands-free suites VoiceHandsFree*AcceptanceTests.swift, VoiceFnTapNoticeAcceptanceTests.swift, the review
-// round's VoiceRecordingStartsAcceptanceTests.swift and VoiceAwayAcceptanceTests.swift, and the silence round's
-// VoiceSilenceAcceptanceTests.swift and VoiceEndLogAcceptanceTests.swift), written from the specification only: on the
+// round's VoiceRecordingStartsAcceptanceTests.swift and VoiceAwayAcceptanceTests.swift, the silence round's
+// VoiceSilenceAcceptanceTests.swift and VoiceEndLogAcceptanceTests.swift, and the length limit's
+// VoiceLimit*AcceptanceTests.swift), written from the specification only: on the
 // Mac, voice input's key is fn (🌐) held on its own; fn and either ⌃ pressed together and let go talk hands-free.
 //
 // ⌃ is told as the modifier change of `.modifier(.control, side)`, the modifiers then carrying `.control` and that

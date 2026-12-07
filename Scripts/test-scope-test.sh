@@ -83,7 +83,8 @@ each "the updater, the installer and the apps' packaging" "- mac update" Sources
     Sources/AllInOneIMEMac/UpdateInstall.swift Sources/AllInOneIME/Updates.swift Sources/AllInOneIME/main.swift \
     Sources/AllInOneIMEMac/AppBundles.swift Sources/AllInOneIMESettings/main.swift Scripts/test-update.sh \
     Scripts/build-update-manifest.swift Scripts/installed-input-method.sh Scripts/strip-rpaths.sh \
-    Scripts/check-weak-links.sh Scripts/sign-identity.sh Scripts/profile-entitlements.sh Resources/Info.plist \
+    Scripts/check-weak-links.sh Scripts/sign-identity.sh Scripts/profile-entitlements.sh Scripts/check-bundle-licenses.sh \
+    Scripts/rime-ice-files.sha256 Resources/Info.plist \
     Resources/Settings-Info.plist Resources/Installer-Info.plist Resources/AllInOneIME.entitlements \
     Resources/Signing/AllInOneIME-DeveloperID.provisionprofile
 each "the resources that go into the apps" "- mac update" Resources/Localizable.xcstrings Resources/user-guide.md \

@@ -25,9 +25,6 @@ extension PageContext {
                                     "AXLandmarkContentInfo", "AXLandmarkMain", "AXTabPanel", "AXApplicationDialog",
                                     "AXApplicationAlertDialog"]
     static let dialogSubroles: Set = ["AXApplicationDialog", "AXApplicationAlertDialog"]
-    /// The box's own form, whose text (labels, help) alone never makes it, or a level inside it, the thread: the nearest
-    /// form landmark around the box, or region landmark holding nothing more than the composer (`Climb.ownForm`).
-    static let formSubroles: Set = ["AXLandmarkForm", "AXLandmarkRegion"]
     static let tableRoles: Set = ["AXTable", "AXGrid"]
 
     /// The part of the page that goes with the caret in a message box: `node`, `level` hops below the page, `way` the
@@ -53,9 +50,10 @@ extension PageContext {
     /// search landmark. A dialog around it (in its own document) is taken whatever it holds (`Climb.dialog`). Else,
     /// climbing from it, at each level, what lies beside the box's branch (the level's other children, before it and
     /// after it):
-    /// - A pane (`Climb.isBoundary`: a landmark pane, a table pane, or above the box's own form a navigation list) makes
-    ///   the level the first boundary (`Climb.boundary`): a reply composer beside the page's main landmark takes main's
-    ///   text (`mainThread`); the level goes when its own children before the box hold `threadBefore` characters (the
+    /// - A pane (`Climb.isBoundary`: a landmark pane or a table pane, in view or not, or above the box's own form a
+    ///   navigation list, but for the list right before the composer, `composerThread`) makes the level the first
+    ///   boundary (`Climb.boundary`): a reply composer beside the page's main landmark (looked for inside the wrappers
+    ///   beside the branch, never inside another landmark) takes main's text (`mainThread`); the level goes when its own children before the box hold `threadBefore` characters (the
     ///   messages beside a "Details" pane; the page's article beside its banner and footer), its panes left out; else
     ///   the box's own pane goes, the level below. A pane is never climbed past.
     /// - A frame's web area with no pane and no thread below it: the frame (a comment widget, an editor in a frame of
@@ -63,8 +61,10 @@ extension PageContext {
     ///   frame 1 pixel high or wide (a text-event frame) is no frame.
     /// - Above the box's own form (`ownForm`: its help text alone makes no thread), the thread first: the nearest level
     ///   with `threadBefore` characters of visible text before the box (panes not counted) adding some of its own (a list
-    ///   of messages beside a reply bar is the thread). Then a list of other things before a short branch with text of
-    ///   its own (`listBeside`: a new chat's heading beside a few chats' names) makes the branch the box's own pane.
+    ///   of messages beside a reply bar is the thread; so is a list right before the composer, whatever its role, but for
+    ///   bare links: `composerThread`). Then a list of other things before a short branch with text of its own beyond a
+    ///   label, summed over the branch's levels (`listBeside`: a new chat's heading beside a few chats' names), makes the
+    ///   branch the box's own pane.
     /// - Above the thread: the levels while they add at most a quarter more (`threadGrowth`) or only headings and short
     ///   labels (`labelsOnly`), and no pane and no list of other things (`isListPane`) is beside them.
     static func scope(in page: PageNode, viewport: CGRect?) -> Scope? {
@@ -77,7 +77,8 @@ extension PageContext {
     }
 
     /// The climb from a message box up (`scope`): `nodes` the page down to the box, `way` the indices between them,
-    /// `form` the box's own form (`ownForm`; `nodes.count`: none).
+    /// `form` the box's own form (`ownForm`: its text, labels and help, alone never makes it or a level inside it the
+    /// thread; `nodes.count`: none).
     struct Climb {
         let nodes: [PageNode]
         let way: [Int]
@@ -89,33 +90,35 @@ extension PageContext {
             form = Self.ownForm(nodes, way, viewport)
         }
 
-        /// The level of the box's own form: the nearest form landmark around the box, or region landmark holding nothing
-        /// more than the composer: no list and no table beside the box's branch inside it (a region around a
-        /// conversation, or around a mail list and the open mail, holds more: its text counts, its lists are looked at).
-        /// `nodes.count`: none.
+        /// The level of the box's own form: the outermost form landmark around the box (a region inside it, around a
+        /// list of attachments and the box, is the form's), else the nearest region landmark holding no thread: no list
+        /// and no table beside the box's branch inside it (a region around a conversation, or around a mail list and the
+        /// open mail, holds more: its text counts, its lists are looked at). `nodes.count`: none.
         static func ownForm(_ nodes: [PageNode], _ way: [Int], _ viewport: CGRect?) -> Int {
-            for level in stride(from: nodes.count - 2, through: 0, by: -1) where formSubroles.contains(nodes[level].subrole ?? "") {
-                guard nodes[level].subrole == "AXLandmarkRegion" else { return level }
-                let more = (level..<nodes.count - 1).contains { inner in
+            let levels = nodes.indices.dropLast()
+            if let form = levels.first(where: { nodes[$0].subrole == "AXLandmarkForm" }) { return form }
+            let region = levels.last { level in
+                nodes[level].subrole == "AXLandmarkRegion" && !(level..<nodes.count - 1).contains { inner in
                     nodes[inner].children.indices.contains { index in
                         let child = nodes[inner].children[index]
-                        return index != way[inner] && (isListPane(child, viewport) || isTable(child, viewport))
+                        return index != way[inner] && (isListPane(child, viewport) || isTable(child))
                     }
                 }
-                return more ? nodes.count : level
             }
-            return nodes.count
+            return region ?? nodes.count
         }
 
         func scope() -> Scope? {
             if let dialog = dialog() { return scope(dialog, thread: textBefore(from: dialog) >= threadBefore) }
-            // `loose`: the branch shows text before the box outside its own form beyond a label (a heading, a message).
-            var before = 0, loose = false, visible = 0, found: (level: Int, visible: Int)?
+            // `shown`: the text the branch shows before the box outside its own form, panes left out (`isLoose`).
+            var before = 0, shown = (headings: 0, labels: 0), visible = 0, found: (level: Int, visible: Int)?
             for level in stride(from: nodes.count - 2, through: 0, by: -1) {
                 let node = nodes[level], at = way[level]
-                let others = node.children.indices.filter { $0 != at }.map { node.children[$0] }
+                // While no thread is found, the list right before the composer is none of the panes beside the branch.
+                let list = found == nil ? composerThread(in: node, way: way[level...], viewport) : nil
+                let others = node.children.indices.filter { $0 != at && $0 != list }.map { node.children[$0] }
                 let beside = others.contains { isBoundary($0, level) }, web = isFrame(level)
-                let counts = node.children.indices.map { $0 == at ? 0 : besideCount(node.children[$0], viewport) }
+                let counts = counts(level, list: list)
                 let own = counts[..<at].reduce(0, +)
                 visible += counts.reduce(0, +)
                 if let thread = found {
@@ -131,8 +134,9 @@ extension PageContext {
                 if web { return level > 0 ? scope(level, thread: before >= threadBefore) : nil }  // a frame's: the frame
                 guard level < form else { continue }
                 if before >= threadBefore, own > 0 { found = (level, visible); continue }  // the thread first
-                if loose, listBeside(level) { return scope(level + 1, thread: false) }
-                loose = loose || isLoose(node.children[..<at])
+                if isLoose(shown), listBeside(level) { return scope(level + 1, thread: false) }
+                let labels = labelCounts(node.children[..<at].filter { !isPane($0, viewport) }, viewport)
+                shown = (shown.headings + labels.headings, shown.labels + labels.labels)
             }
             return found.map { scope($0.level, thread: true) }
         }
@@ -155,7 +159,18 @@ extension PageContext {
         /// The characters of visible text before the box from `level` down, panes not counted.
         func textBefore(from level: Int) -> Int {
             (level..<nodes.count - 1).reduce(0) { total, inner in
-                total + nodes[inner].children[..<way[inner]].reduce(0) { $0 + besideCount($1, viewport) }
+                let list = composerThread(in: nodes[inner], way: way[inner...], viewport)
+                return total + counts(inner, list: list)[..<way[inner]].reduce(0, +)
+            }
+        }
+
+        /// The characters of visible text in each child of the node at `level` that may be the thread's: none of the box's
+        /// branch, none of a pane's (`besideCount`) but `list`'s (`composerThread`: never a pane).
+        func counts(_ level: Int, list: Int?) -> [Int] {
+            nodes[level].children.indices.map { index in
+                let child = nodes[level].children[index]
+                if index == way[level] { return 0 }
+                return index == list ? visibleCount(child, viewport) : besideCount(child, viewport)
             }
         }
 
@@ -171,7 +186,7 @@ extension PageContext {
         /// or a table pane, or, above the box's own form, a navigation list (a list of links inside the form is the
         /// composer's, left out of the read as any pane but no boundary).
         func isBoundary(_ node: PageNode, _ level: Int) -> Bool {
-            isLandmarkPane(node, viewport) || isTable(node, viewport) || (level < form && isNavigationList(node, viewport))
+            isLandmarkPane(node) || isTable(node) || (level < form && isNavigationList(node, viewport))
         }
 
         /// The scope at the first level with a pane beside the box's branch: with the branch a reply composer beside the
@@ -184,7 +199,7 @@ extension PageContext {
         }
 
         /// Whether a list of other things (`isListPane`, no pane: a plain list, not navigation) before the box's branch at
-        /// `level` makes the branch the box's own pane, the branch holding text of its own beyond a label (`loose`,
+        /// `level` makes the branch the box's own pane, the branch holding text of its own beyond a label (`isLoose`,
         /// checked by the caller) and under `threadBefore` characters with the list (a list holding more is the thread,
         /// taken first): a few chats' names beside a new chat's heading. Never beside a bare composer or one with only a
         /// reply bar or a hint: a list there is its messages.
@@ -192,11 +207,11 @@ extension PageContext {
             nodes[level].children[..<way[level]].contains { !isPane($0, viewport) && isListPane($0, viewport) }
         }
 
-        /// Whether `nodes` (a level's children before the box's branch, panes left out) show text beyond a label: a heading,
-        /// or more than `labelsAtMost` characters (a message), never only a reply bar's "Replying to Ann" or a hint.
-        func isLoose(_ nodes: ArraySlice<PageNode>) -> Bool {
-            let counts = labelCounts(nodes.filter { !isPane($0, viewport) }, viewport)
-            return counts.headings > 0 || counts.labels > labelsAtMost
+        /// Whether the branch shows text before the box beyond a label (`shown`: its levels' children before the box's
+        /// branch, panes left out, summed over the levels): a heading, or more than `labelsAtMost` characters in all (a
+        /// message, two short lines on two levels), never only a reply bar's "Replying to Ann" or a hint.
+        func isLoose(_ shown: (headings: Int, labels: Int)) -> Bool {
+            shown.headings > 0 || shown.labels > labelsAtMost
         }
 
         /// The page's main landmark beside the box's branch at `level` whose text is the box's thread: the only main
@@ -218,12 +233,13 @@ extension PageContext {
 
     /// The scope's text (`scope`), read from its own start with the panes beside the box's branch left out, at most
     /// `Limits.visible` characters, what's nearest the box kept (`nearBox`), and where the box is in it. With `main`
-    /// before it, main's text first, its own panes and tables left out at any depth.
+    /// before it, main's text first, its own panes and tables left out at any depth. Never a button's label or a bar of
+    /// controls' text (`reading`'s `buttons`).
     static func threadText(_ scope: Scope, viewport: CGRect?) -> (text: String, box: Range<Int>)? {
-        var read = reading(scope.node, viewport: viewport, limit: .max, field: scope.way)
+        var read = reading(scope.node, viewport: viewport, limit: .max, field: scope.way, buttons: false)
         if let main = scope.main {
             // Read as the end of a way: its children that are panes left out, and every landmark and table below them.
-            let lines = reading(main, viewport: viewport, limit: .max, field: [], panes: false).lines
+            let lines = reading(main, viewport: viewport, limit: .max, field: [], panes: false, buttons: false).lines
             read = (lines + read.lines, read.box.map { $0.lowerBound + lines.count..<$0.upperBound + lines.count })
         }
         // A piece of text with line breaks of its own is as many lines of the text.

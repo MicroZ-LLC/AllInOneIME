@@ -3,7 +3,8 @@ import Foundation
 extension InputSession {
     /// Dictation `id` starts (`Composer.startVoice`): the shell records. The token suggestions' rows were for ends (what is
     /// heard goes in as no typing does): their rows go, and don't come back for it once the words are in. Hands-free, its
-    /// silence's clock starts (`voiceSilenceElapsed`).
+    /// silence's clock starts (`voiceSilenceElapsed`), and its limit in all, as the settings say it now (one timer, which
+    /// a change of the setting meanwhile doesn't move: `voiceLimitReached`).
     func voiceStarts(id: Int, language: Language) {
         suggestionsBoundary()
         suggestionsUpdate()
@@ -11,6 +12,7 @@ extension InputSession {
         guard composer.listensHandsFree, composer.voice.id == id else { return }
         voiceHeardAt = services.uptime()
         emit(.startTimer(.voiceSilence(id), after: Composer.voiceSilenceLimit))
+        emit(.startTimer(.voiceLimit(id), after: services.loadSettings().voiceLimit))
     }
 
     /// Dictation as the shell recorded it (`SessionEvent.voice`), to the composer. New words heard hands-free start its
@@ -35,6 +37,14 @@ extension InputSession {
         guard composer.listensHandsFree, composer.voice.id == id else { return }
         let rest = voiceHeardAt + Composer.voiceSilenceLimit - services.uptime()
         if rest > 0 { emit(.startTimer(.voiceSilence(id), after: rest)) } else { perform(composer.voiceSilent(id: id)) }
+    }
+
+    /// `TimerID.voiceLimit`: hands-free dictation `id` has gone on for its limit in all, words heard all along or not, and
+    /// stops by itself (`Composer.voiceLimitReached`). Nothing once it ended, also if another records now: the timer is
+    /// the recording's own (the ids are new for each).
+    func voiceLimitReached(_ id: Int) {
+        guard composer.listensHandsFree, composer.voice.id == id else { return }
+        perform(composer.voiceLimitReached(id: id))
     }
 
     /// The user went away from the device without leaving the field (the Mac: the screen locked, the displays or the Mac
