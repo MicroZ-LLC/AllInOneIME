@@ -11,6 +11,11 @@ import Testing
 struct ConversationPaneTests {
     let en = InterfaceWords(language: "en")
     static let slack = "com.tinyspeck.slackmacgap", messages = "com.apple.MobileSMS"
+    /// The chat apps (`AppClass.chat`) review 1's windows are read in: Slack and Messages, and WhatsApp, Signal, LINE and
+    /// Lark/Feishu, whose whole window (its list of chats, their previews too) was read until they were made chat apps.
+    static let chatApps = [slack, messages, "net.whatsapp.WhatsApp", "desktop.WhatsApp", "org.whispersystems.signal-desktop",
+                           "jp.naver.line.mac", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu",
+                           "com.larksuite.larkApp"]
 
     /// What the reader gives `app` whose focused element is `focused` (`FrontContextWays`): its way's read, the
     /// conversation, and the window's text where the way may fall back to it.
@@ -39,20 +44,20 @@ struct ConversationPaneTests {
 
     /// 1(a): the field refused (the focus on Slack's page itself, as while its tree wakes; its sidebar's search):
     /// nothing, not the window with its sidebar's other conversations.
-    @Test func aRefusedFieldInAChatAppGivesNothingNotTheWindow() throws {
+    @Test(arguments: chatApps) func aRefusedFieldInAChatAppGivesNothingNotTheWindow(app: String) throws {
         var (tree, _, _, _) = try FrontContextFixtureTests.slack()
         let sidebar = tree.numbers(in: try #require(tree.first(class: "p-view_contents--sidebar")))
-        let page = front(tree, focused: try #require(tree.first(role: "AXWebArea")), app: Self.slack)
+        let page = front(tree, focused: try #require(tree.first(role: "AXWebArea")), app: app)
         #expect(page == nil, "the window, its sidebar's \(Set(elements(page)).intersection(sidebar).sorted()) too")
         let search = try #require(tree.first(role: kAXComboBoxRole))
         tree.set(kAXSubroleAttribute, of: search, to: ConversationShape.searchSubrole)
-        let searched = front(tree, focused: search, app: Self.slack)
+        let searched = front(tree, focused: search, app: app)
         #expect(searched == nil, "the window, its sidebar's \(Set(elements(searched)).intersection(sidebar).sorted()) too")
     }
 
     /// 1(b): nothing above the field in its pane (the composer first in its dialog; its list not built yet): nothing,
     /// not the window with the navigation's other conversations.
-    @Test func aPaneWithNothingAboveTheFieldGivesNothingNotTheWindow() throws {
+    @Test(arguments: chatApps) func aPaneWithNothingAboveTheFieldGivesNothingNotTheWindow(app: String) throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
           AXWebArea (0,0,800,600) title=T5|nl=0
@@ -68,13 +73,13 @@ struct ConversationPaneTests {
               AXTextArea (200,540,600,60) val=T1|nl=1 <== FOCUSED
               AXList (200,0,600,500)
         """)
-        let context = front(tree, focused: try #require(tree.focused), app: Self.slack)
+        let context = front(tree, focused: try #require(tree.focused), app: app)
         #expect(context == nil, "the window, the navigation's \(elements(context)) too")
     }
 
     /// 1(c): a native chat with two short messages (no conversation's shape): nothing, not the window with its list of
-    /// conversations.
-    @Test func aNativeChatWithTooLittleGivesNothingNotTheWindow() throws {
+    /// conversations, which an app that is no chat app gets.
+    @Test(arguments: chatApps) func aNativeChatWithTooLittleGivesNothingNotTheWindow(app: String) throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T8|nl=0
           AXSplitGroup (0,0,800,600)
@@ -95,8 +100,11 @@ struct ConversationPaneTests {
                 AXStaticText (260,40,300,20) val=T3|nl=0
               AXTextField (251,520,549,40) val=T1|nl=1 <== FOCUSED
         """)
-        let context = front(tree, focused: try #require(tree.focused), app: Self.messages)
+        let context = front(tree, focused: try #require(tree.focused), app: app)
         #expect(context == nil, "the window, the list of conversations \(elements(context)) too")
+        let list = tree.numbers(in: try #require(tree.first(role: kAXTableRole)))
+        let other = front(tree, focused: try #require(tree.focused), app: "com.apple.TextEdit")
+        #expect(!list.isDisjoint(with: elements(other)), "another app: the window, its list's previews too")
     }
 
     // MARK: Review 2: what ends the field's pane
