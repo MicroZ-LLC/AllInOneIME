@@ -297,8 +297,12 @@ extension Composer {
     }
 
     /// Why `action` can't be done here (nil: it can): an AI command typed by its name, the only AI row listed in an app
-    /// with No AI or in a password field (`OneAt.Unavailable`).
+    /// with No AI or in a password field; a writing row whose request would take the window in front, which can't be read
+    /// (`frontBlocked(converts:)`, by its command's rule) (`OneAt.Unavailable`).
     public func oneAtUnavailable(_ action: OneAt.Action) -> OneAt.Unavailable? {
+        if case let .write(command) = action, Self.takesFrontContext(command), frontBlocked(converts: command.kind == .convert) {
+            return .frontUnreadable
+        }
         guard case let .command(command) = action, command.usesAI else { return nil }
         if secureInputActive() { return .passwordField }
         return aiAllowed() ? nil : .noAI
@@ -308,10 +312,16 @@ extension Composer {
     /// text; an app, a folder, a file or a web address opens; a reminder is added; a writing action does what `@name
     /// text` does, the text converted first (its pinyin, as Space would pick it). A row that can't be done here
     /// (`oneAtUnavailable`) done (`run`: ⏎, the action key, a click, its number) only says why, the list as it was; Tab or
-    /// Space after its name only writes the command, as `@name ` typed does, refused when it runs.
+    /// Space after its name only writes the command, as `@name ` typed does, refused when it runs. A writing row that
+    /// can't take the window it would (nothing readable) only says why, Tab too: nothing is sent, the draft stays.
     func doOneAt(_ action: OneAt.Action, run: Bool) -> [Effect] {
-        if run, let unavailable = oneAtUnavailable(action) {
-            let notice = unavailable == .noAI ? aiRefusal() : messages.secureInputCommand
+        if let unavailable = oneAtUnavailable(action), run || unavailable == .frontUnreadable {
+            let notice: String?
+            switch unavailable {
+            case .noAI: notice = aiRefusal()
+            case .passwordField: notice = messages.secureInputCommand
+            case .frontUnreadable: notice = FrontContext.nothingReadable(InterfaceWords(language: messages.language))
+            }
             return [.notice(notice ?? unavailable.reason(InterfaceWords(language: messages.language))), .showPanel]
         }
         switch action {

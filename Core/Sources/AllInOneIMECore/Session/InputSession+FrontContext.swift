@@ -81,11 +81,9 @@ extension InputSession {
         tasks.readFront(reader, id: id)
     }
 
-    /// The window's read answered (`TaskUpdate.front`): to the composer, or, not read in time, why not (and whether
-    /// something was waiting to be sent).
+    /// The window's read answered (`TaskUpdate.front`): to the composer. Not read in time is nothing readable (revision 8:
+    /// what would take it is disabled, a key held for it dropped), never sent without it.
     func frontAnswered(_ context: FrontContext?, timedOut: Bool, id: Int) -> [Composer.Effect] {
-        guard timedOut else { return composer.frontContextRead(context, id: id) }
-        let words = InterfaceWords(language: composer.messages.language)
-        return composer.frontContextFailed(FrontContext.timedOut(words, sending: composer.startsWhenFrontRead), id: id)
+        composer.frontContextRead(timedOut ? nil : context, id: id)
     }
 }

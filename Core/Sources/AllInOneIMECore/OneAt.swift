@@ -48,19 +48,23 @@ public enum OneAt {
     }
 
     /// Why a row listed can't be done where the text is typed (`Composer.oneAtUnavailable`): an AI command typed by its
-    /// name in an app with No AI or in a password field. It is listed, so that its name still finds it, dimmed with the
-    /// reason; picking it only says why.
+    /// name in an app with No AI or in a password field; a row that would take the window in front the text points at,
+    /// where nothing in it can be read. It is listed, so that its name still finds it, dimmed with the reason; picking it
+    /// only says why.
     public enum Unavailable: Equatable, Sendable {
         /// The app has No AI (Settings → Privacy's apps without AI).
         case noAI
         /// A password field: secure input on, or a field known as one.
         case passwordField
+        /// The text points at the window in front, and nothing in it could be read (`Composer.frontBlocked`).
+        case frontUnreadable
 
         /// What its row says in place of what the command does.
         public func reason(_ t: InterfaceWords) -> String {
             switch self {
             case .noAI: return t.tr("这个 App 里不用 AI", "No AI in this app")
             case .passwordField: return t.tr("密码框里不用 AI", "No AI in a password field")
+            case .frontUnreadable: return t.tr("读不到当前应用", "Can't read this app")
             }
         }
     }

@@ -127,7 +127,7 @@ public final class Composer {
         /// (Composer+Reply.swift).
         case recognizeText(image: Data, id: Int)
         /// Read the window the field is in (`FrontContext`), off the main thread, and hand it to `frontContextRead(_:id:)`
-        /// (nil: nothing readable), or why not to `frontContextFailed(_:id:)` (Composer+FrontContext.swift).
+        /// (nil: nothing readable, or not read in time) (Composer+FrontContext.swift).
         case readFrontContext(id: Int)
         /// Wait for a typing pause (`SessionServices.frontPause`) and hand its end to `frontPaused(id:)`: a word that ends
         /// the request points then (Composer+FrontContext.swift). The next one, or the draft's end, makes this one's end do

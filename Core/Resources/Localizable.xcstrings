@@ -3350,6 +3350,7 @@
     },
     "%@ again to send with it" : {
       "comment" : "再按 %@ 连同它一起发送",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16901,6 +16902,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連線到 %@"
+          }
+        }
+      }
+    },
+    "Can't read this app" : {
+      "comment" : "读不到当前应用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App ist nicht lesbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer esta app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire cette app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このAppを読み取れません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱을 읽을 수 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler este app"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到目前的 App"
+          }
+        }
+      }
+    },
+    "Can't read this app: take a screenshot and press %@ to paste it" : {
+      "comment" : "读不到当前应用；可以截图后按 %@ 贴进来",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App ist nicht lesbar: Mach ein Bildschirmfoto und drück %@, um es einzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer esta app: haz una captura de pantalla y pulsa %@ para pegarla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire cette app : faites une capture d’écran et appuyez sur %@ pour la coller"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このAppを読み取れません。スクリーンショットを撮って %@ で貼り付けてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱을 읽을 수 없습니다. 스크린샷을 찍고 %@ 키로 붙여 넣으세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler este app: faça uma captura de tela e pressione %@ para colá-la"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到目前的 App；可以截圖後按 %@ 貼進來"
           }
         }
       }
@@ -36641,6 +36736,7 @@
     },
     "Nothing readable in this window: take a screenshot and press %@ to paste it" : {
       "comment" : "这个窗口里没有读得到的文字；可以截图后按 %@ 贴进来",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43159,6 +43255,7 @@
     },
     "Reading the window took too long, so nothing was sent; %@ sends without it" : {
       "comment" : "读取窗口超时，没有发送；按 %@ 不带它发送",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43302,6 +43399,7 @@
     },
     "Reading the window took too long; the request goes without it" : {
       "comment" : "读取窗口超时；请求不带它发送",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

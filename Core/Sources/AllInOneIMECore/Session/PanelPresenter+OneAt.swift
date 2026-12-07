@@ -41,6 +41,9 @@ extension PanelPresenter {
         }
         // ⌥ and a row's number picks it: said once in the keys at the bottom (owner, 0.7.5).
         if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("直接选", "pick", key: "oneAt.pickByPlace"))) }
+        // The text points at the window in front, and nothing in it can be read: one line says so, and how to give it a
+        // screenshot (its rows that would take it dimmed: `oneAtRow`).
+        if composer.frontBlocked { model.status = .hint(FrontContext.nothingReadable(t, terms: terms)) }
     }
 
     /// A row of the one @ list: what ⏎ does, in the interface language, and the command's name with the magic key.
@@ -88,6 +91,12 @@ extension PanelPresenter {
                        comment: named(.reminder), kind: .candidate, icon: IconToken.command(.reminder),
                        action: t.tr("加到提醒事项", "add to Reminders"))
         case let .write(command):
+            // One that would take the window in front, which can't be read: dimmed with why, as an AI command where AI
+            // isn't used; nothing picks it (`Composer.oneAtUnavailable`).
+            if let unavailable = composer.oneAtUnavailable(action) {
+                return Row(label: "", text: oneAtWriting(command, composer), comment: unavailable.reason(t), kind: .original,
+                           icon: IconToken.command(command), pickable: false, saysWhy: true)
+            }
             return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
         case .edit:

@@ -146,27 +146,13 @@ public struct FrontContext: Equatable, Sendable {
     /// The panel's line while it is read.
     public static func reading(_ t: InterfaceWords) -> String { t.tr("读取中…", "Reading…") }
 
-    /// The notice when nothing could be read (an app that shows Accessibility nothing, as WeChat 4): the existing way,
-    /// a screenshot pasted, with the paste key as `terms` names it.
+    /// The panel's line when nothing could be read for a request that points at the window (an app that shows
+    /// Accessibility nothing, as WeChat 4; a read that took longer than `timeout`): "Can't read this app", then the
+    /// existing way, a screenshot pasted, with the paste key as `terms` names it (0.7.7, revision 8 B).
     public static func nothingReadable(_ t: InterfaceWords, terms: PlatformTerms = Platform.current.terms) -> String {
         let paste = terms.paste
-        return t.tr("这个窗口里没有读得到的文字；可以截图后按 \(paste) 贴进来",
-                    "Nothing readable in this window: take a screenshot and press \(paste) to paste it")
-    }
-
-    /// The notice when the action key brought the window (no chip before it): nothing was sent, the next key sends it with
-    /// the request. ⏎ as `terms` names it: commands run on it whatever the action key.
-    public static func sendAgain(_ t: InterfaceWords, terms: PlatformTerms = Platform.current.terms) -> String {
-        let enter = terms.enter
-        return t.tr("再按 \(enter) 连同它一起发送", "\(enter) again to send with it")
-    }
-
-    /// The notice when the read took longer than `timeout`: it isn't read again in this draft, and the request goes without
-    /// it; with the action key pressed (`sending`), nothing was sent, and ⏎ (as `terms` names it) sends it now.
-    public static func timedOut(_ t: InterfaceWords, sending: Bool = true, terms: PlatformTerms = Platform.current.terms) -> String {
-        guard sending else { return t.tr("读取窗口超时；请求不带它发送", "Reading the window took too long; the request goes without it") }
-        let enter = terms.enter
-        return t.tr("读取窗口超时，没有发送；按 \(enter) 不带它发送", "Reading the window took too long, so nothing was sent; \(enter) sends without it")
+        return t.tr("读不到当前应用；可以截图后按 \(paste) 贴进来",
+                    "Can't read this app: take a screenshot and press \(paste) to paste it")
     }
 
     /// The visible text of a window, as the shell read its elements into `root` (`PageNode`s, Accessibility's roles): top

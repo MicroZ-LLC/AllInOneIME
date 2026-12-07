@@ -260,74 +260,92 @@ struct FrontContextTests {
 
     // MARK: - The action key
 
-    /// A word that ends the text counts at the action key: asked then, its chip shown, nothing sent (revision 3: nothing
-    /// of the window goes before its chip was shown); the next key sends it.
-    @Test func theActionKeyAsksForTheLastWordAndTheNextKeySendsIt() throws {
+    /// The notice while nothing can be read, in `c`'s interface language.
+    func nothingReadable(_ c: Composer) -> Effect { .notice(FrontContext.nothingReadable(InterfaceWords(language: c.messages.language))) }
+
+    /// A word that ends the text counts at the action key: asked then, the key held (nothing sent yet); once the window is
+    /// read its chip shows and the request goes with it, no second key (revision 8 A).
+    @Test func theActionKeyAsksForTheLastWordAndSendsOnceItIsRead() throws {
         let c = composer()
         #expect(asks(draft(c, "question", "how do I answer this")).isEmpty)
         let waiting = c.handleKeyDown(enterKey).effects
         let id = try #require(asks(waiting).first)
-        #expect(started(waiting) == nil && !c.isLevelTwo)
-        let read = c.frontContextRead(slack, id: id)
-        #expect(started(read) == nil && !c.isLevelTwo && header(c) == ["Slack: conversation, 2 messages"])
-        #expect(read.contains(.notice(FrontContext.sendAgain(InterfaceWords(language: c.messages.language)))))
-        let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
-        #expect(command == .question)
+        #expect(started(waiting) == nil && !c.isLevelTwo && header(c) == ["Reading…"])
+        let (command, input) = try #require(started(c.frontContextRead(slack, id: id)))
+        #expect(command == .question && c.isLevelTwo && header(c) == ["Slack: conversation, 2 messages"])
         #expect(input == Prompt.withFrontContext("how do I answer this", slack, limit: FrontContext.limit(c.provider)))
     }
 
-    /// The action key while "Reading…" shows sends nothing, then nor once the window is read (revision 6): the chip names
-    /// what was read, the notice says the next key sends, and it does.
-    @Test func theActionKeyWhileReadingShowsTheChipThenTheNextKeySends() throws {
+    /// The action key while "Reading…" shows is held: once the window is read, exactly one request, with it (point 28); a
+    /// key again meanwhile changes nothing.
+    @Test func theActionKeyWhileReadingSendsOnceItIsRead() throws {
         let c = composer()
         let id = try #require(asks(draft(c, "question", "how do I answer this?")).first)
         let waiting = c.handleKeyDown(enterKey).effects
-        #expect(started(waiting) == nil && asks(waiting).isEmpty && !c.isLevelTwo && c.startsWhenFrontRead)
+        #expect(started(waiting) == nil && asks(waiting).isEmpty && !c.isLevelTwo)
+        #expect(started(c.handleKeyDown(enterKey).effects) == nil)
         let read = c.frontContextRead(slack, id: id)
-        #expect(started(read) == nil && !c.isLevelTwo && header(c) == ["Slack: conversation, 2 messages"])
-        #expect(read.contains(.notice(FrontContext.sendAgain(InterfaceWords(language: c.messages.language)))))
-        let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
+        #expect(read.filter { if case .startCommand = $0 { true } else { false } }.count == 1)
+        let (_, input) = try #require(started(read))
         #expect(input == Prompt.withFrontContext("how do I answer this?", slack, limit: FrontContext.limit(c.provider)))
     }
 
-    /// ... and with nothing read, the request goes then, without it.
-    @Test func theActionKeyWhileReadingSendsWithoutWhenNothingIsRead() throws {
+    /// The key held, the text edited before the answer: nothing is sent; the next key sends the text as it is now (point
+    /// 30).
+    @Test func theKeyHeldThenTheTextEditedSendsNothing() throws {
         let c = composer()
         let id = try #require(asks(draft(c, "question", "how do I answer this?")).first)
         _ = c.handleKeyDown(enterKey)
-        let (_, input) = try #require(started(c.frontContextRead(nil, id: id)))
-        #expect(input == "how do I answer this?" && c.attachment == nil)
+        type(" now", c)
+        #expect(started(c.frontContextRead(slack, id: id)) == nil && !c.isLevelTwo)
+        #expect(started(c.handleKeyDown(enterKey).effects)?.1.hasPrefix("how do I answer this? now") == true)
     }
 
-    /// A read that took too long sends nothing then; it isn't asked for again in the draft, and the next action key sends
-    /// the request without it (revision 5: a read that hangs isn't waited for again and again).
-    @Test func aReadThatTimesOutSendsNothingThenTheNextKeySendsWithout() throws {
+    /// The key held, another app in front when the answer comes: nothing is sent (revision 8 A).
+    @Test func theKeyHeldThenAnotherAppSendsNothing() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "this?")).first)
+        c.appInUse = { "com.example.one" }
+        let id = try #require(asks(draft(c, "question", "how do I answer this?")).first)
         _ = c.handleKeyDown(enterKey)
-        #expect(c.startsWhenFrontRead)
-        let effects = c.frontContextFailed("too long", id: id)
-        #expect(started(effects) == nil && effects.contains(.notice("too long")) && asks(effects).isEmpty)
-        #expect(c.attachment == nil && !c.isLevelTwo)
-        #expect(c.frontContextRead(slack, id: id).isEmpty)  // a late answer does nothing
-        let again = c.handleKeyDown(enterKey).effects
-        #expect(asks(again).isEmpty)
-        #expect(started(again).map { $0.0 == .question && $0.1 == "this?" } == true)
-        // Timed out while typing: not read again as the text changes; the key sends without it.
-        let typing = composer()
-        let first = try #require(asks(draft(typing, "question", "this?")).first)
-        #expect(!typing.startsWhenFrontRead)
-        _ = typing.frontContextFailed("too long", id: first)
-        #expect(asks(type(" What is this?", typing)).isEmpty)
-        let sent = typing.handleKeyDown(enterKey).effects
-        #expect(asks(sent).isEmpty && started(sent)?.1 == "this? What is this?")
+        c.appInUse = { "com.example.two" }
+        #expect(started(c.frontContextRead(slack, id: id)) == nil && !c.isLevelTwo)
     }
 
-    /// The notice says what the next key does.
-    @Test func theTimeoutNoticeSaysTheNextKeySendsWithout() {
-        let english = InterfaceWords(language: "en")
-        #expect(FrontContext.timedOut(english, terms: .mac).contains("sends without it"))
-        #expect(!FrontContext.timedOut(english, sending: false, terms: .mac).contains("again"))
+    /// The key held and nothing readable: nothing is sent, the notice says why, the draft stays (point 32); the key again
+    /// sends nothing either (point 31).
+    @Test func theActionKeyWhileReadingWithNothingReadableSendsNothing() throws {
+        let c = composer()
+        let id = try #require(asks(draft(c, "question", "how do I answer this?")).first)
+        _ = c.handleKeyDown(enterKey)
+        let effects = c.frontContextRead(nil, id: id)
+        #expect(started(effects) == nil && effects.contains(nothingReadable(c)))
+        #expect(c.attachment == nil && !c.isLevelTwo && c.draft == "@question how do I answer this?" && c.frontBlocked)
+        let again = c.handleKeyDown(enterKey).effects
+        #expect(started(again) == nil && asks(again).isEmpty && again.contains(nothingReadable(c)) && !c.isLevelTwo)
+    }
+
+    /// A read past the timeout is nothing readable (the session's answer: revision 8): the key held sends nothing, the
+    /// request that points stays disabled, a late answer does nothing.
+    @Test func aReadThatTimesOutIsNothingReadable() throws {
+        let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
+        var services = SessionServices(loadSettings: { Config.default })
+        let read = slack
+        services.frontContext = { _ in
+            { gate.wait(); return read }
+        }
+        let host = FakeHost(services: services)
+        host.focus()
+        host.composer.setInputMode(.english)
+        host.type("@question")
+        _ = host.press(tab)
+        host.type("what is this?")
+        let id = try #require(host.composer.replyState.frontID)
+        _ = host.press(enterKey)
+        let effects = host.session.frontAnswered(read, timedOut: true, id: id)
+        #expect(started(effects) == nil && effects.contains(nothingReadable(host.composer)))
+        #expect(host.composer.attachment == nil && host.composer.frontBlocked && !host.composer.isLevelTwo)
+        #expect(host.composer.frontContextRead(read, id: id).isEmpty)
     }
 
     @Test func thePointerTypedWithTheActionKeyIsReadFirst() throws {
@@ -338,8 +356,7 @@ struct FrontContextTests {
         let effects = c.handleKeyDown(enterKey).effects
         let id = try #require(asks(effects).first)
         #expect(started(effects) == nil)
-        #expect(started(c.frontContextRead(slack, id: id)) == nil && c.attachment == .front(.ready(slack)))
-        #expect(started(c.handleKeyDown(enterKey).effects)?.0 == .question)
+        #expect(started(c.frontContextRead(slack, id: id))?.0 == .question && c.attachment == .front(.ready(slack)))
     }
 
     // MARK: - Context or the text worked on
@@ -438,15 +455,64 @@ struct FrontContextTests {
 
     // MARK: - Nothing readable
 
-    @Test func nothingReadableIsSaidOnceAndTheRequestGoesWithoutIt() throws {
+    /// Nothing readable (revision 8 B): no chip; while the request points at the window the action key sends nothing (the
+    /// draft stays, the notice says why) and the panel's line says so; it isn't asked again (point 31).
+    @Test func nothingReadableDisablesTheRequestThatPointsAtIt() throws {
         let c = composer()
         let id = try #require(asks(draft(c, "question", "what is this?")).first)
         let effects = c.frontContextRead(nil, id: id)
-        #expect(c.attachment == nil && header(c).isEmpty)
-        #expect(effects.contains(.notice(FrontContext.nothingReadable(InterfaceWords(language: c.messages.language)))))
-        #expect(asks(type(" now", c)).isEmpty)
+        #expect(c.attachment == nil && header(c).isEmpty && !effects.contains(nothingReadable(c)))  // no key: the line says it
+        #expect(c.frontBlocked)
+        #expect(SessionText.draftHint(c, config: .default, language: "en", terms: .mac)
+            == FrontContext.nothingReadable(InterfaceWords(language: "en"), terms: .mac))
+        #expect(asks(type(" explain this?", c)).isEmpty)
+        let key = c.handleKeyDown(enterKey).effects
+        #expect(started(key) == nil && key.contains(nothingReadable(c)) && c.draft == "@question what is this? explain this?")
+    }
+
+    /// ... the request edited so that it doesn't point any more: enabled again, sent without the window (point 33); back
+    /// to pointing, disabled again (never sent without what it points at).
+    @Test func nothingReadableThenTheRequestNoLongerPointsSendsAsUsual() throws {
+        let c = composer()
+        let id = try #require(asks(draft(c, "question", "what is this?")).first)
+        _ = c.frontContextRead(nil, id: id)
+        for _ in 0..<"this?".count { _ = c.handleKeyDown(backspaceKey) }
+        type("love", c)
+        #expect(!c.frontBlocked)
         let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
-        #expect(input == "what is this? now")
+        #expect(input == "what is love")
+        let again = composer()
+        let second = try #require(asks(draft(again, "question", "what is this?")).first)
+        _ = again.frontContextRead(nil, id: second)
+        _ = again.handleKeyDown(backspaceKey)
+        #expect(again.frontBlocked)  // "what is this": the last word counts as at the key
+    }
+
+    /// Nothing readable, then a screenshot pasted with ⌃V: enabled again, and the request carries the screenshot's text
+    /// (point 34), in a command's draft and in one @ (Ask AI first, as for any screenshot).
+    @Test(arguments: [true, false])
+    func nothingReadableThenAScreenshotPastedSendsIt(oneAt: Bool) throws {
+        let c = composer()
+        let typed = oneAt ? (c.handleKeyDown(at).effects + type("what is this?", c)) : draft(c, "question", "what is this?")
+        let id = try #require(asks(typed).first)
+        _ = c.frontContextRead(nil, id: id)
+        #expect(c.frontBlocked)
+        guard case let .readClipboard(paste)? = c.handleKeyDown(controlV).effects.last else {
+            Issue.record("no clipboard read")
+            return
+        }
+        guard case let .recognizeText(_, recognition)? = c.pasted(.image(Data([1, 2, 3])), id: paste).last else {
+            Issue.record("no recognition")
+            return
+        }
+        #expect(!c.frontBlocked)
+        let screen = ScreenText(lines: [RecognizedLine(text: "Invoice 42: due Friday", box: CGRect(x: 0.05, y: 0.1, width: 0.4, height: 0.03),
+                                                       confidence: 0.9)])
+        _ = c.recognized(screen, id: recognition)
+        #expect(c.attachment == .screenshot(.ready(screen)) && !c.frontBlocked)
+        if oneAt { #expect(c.oneAtRows.first == OneAt.Action.write(.question) && c.oneAtUnavailable(.write(.question)) == nil) }
+        let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
+        #expect(command == .question && input.contains("Invoice 42: due Friday") && input.contains("what is this?"), "\(input)")
     }
 
     @Test func aScreenshotPastedTakesItsPlace() throws {
@@ -553,11 +619,10 @@ struct FrontContextTests {
         host.type("@question")
         _ = host.press(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
         host.type("what is this?")
-        // Answered at once: nothing waits for a read that won't come.
-        #expect(host.composer.attachment == nil && host.composer.draft == "@question what is this?")
-        let said = [host.noticeAlone, host.panel?.detail].compactMap { $0 }
+        // Answered at once: nothing waits for a read that won't come. The panel's line says so (revision 8 B).
+        #expect(host.composer.attachment == nil && host.composer.draft == "@question what is this?" && host.composer.frontBlocked)
         let hint = ["en", "zh-Hans"].map { FrontContext.nothingReadable(InterfaceWords(language: $0)) }
-        #expect(said.contains { hint.contains($0) }, "\(said)")
+        #expect(hint.contains(host.panel?.statusText ?? ""), "\(String(describing: host.panel?.status))")
         #expect(!(host.panel?.header.contains { $0.contains("Reading") || $0.contains("读取") } ?? false))
     }
 

@@ -596,7 +596,7 @@ public struct PanelPresenter {
                                                         "question \(next)/\(QuestionChat.rounds(composer.questionRounds)) › "),
                                            text: typed, caret: typed.count)
         }
-        model.header = [SessionText.selectionHeader(composer, language: language)].compactMap { $0 } + SessionText.followUpHeader(composer, language: language)
+        model.header = SessionText.chatHeader(composer, language: language, terms: terms)
         if let error = composer.refineError { model.status = .error(error) }
         if answering, rounds.last?.answer.isEmpty ?? true { model.status = .loading(t.tr("AI 回答中…", "Answering…")) }
         let copy = terms.copy, again = terms.again, enter = terms.enter, shiftEnter = terms.shiftEnter

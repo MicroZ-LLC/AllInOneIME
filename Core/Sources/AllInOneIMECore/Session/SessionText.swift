@@ -130,6 +130,9 @@ public enum SessionText {
             : composer.spaceActs ? t.name(ActionKey.space, terms: terms) : t.tr("连按两次空格", "Space twice")
         // A snippet: what it will insert, with the blanks typed so far.
         if let preview = composer.snippetPreview { return "\(how) → “" + selectionPreview(preview, limit: 80) + "”" }
+        // The text points at the window in front, and nothing in it can be read: the action key sends nothing; how to give
+        // it a screenshot (revision 8 B).
+        if composer.frontBlocked { return FrontContext.nothingReadable(t, terms: terms) }
         // On the selection: what the action key does with it; `@improve` / `@translate` with something typed rewrite it as asked.
         if let selected = composer.selectionInUse {
             if command.kind == .convert, !WritingMode.parse(command, composer.sentText, trigger: composer.commandTrigger).text.isEmpty {
@@ -319,6 +322,16 @@ extension SessionText {
         let lines = text.lineCount
         return lines == 0 ? t.tr("截图（没有文字）· 图片发给 AI", "Screenshot (no text) · its image goes to the AI")
             : t.tr("截图 · \(lines) 行 · 图片和认出的文字一起发给 AI", "Screenshot · \(lines) lines · its image and text go to the AI")
+    }
+
+    /// An `@question` conversation's header lines: what its question was on (the selection, `selectionHeader`; the window
+    /// in front, its chip as before it was sent: with one action key it may go as soon as it is read, revision 8), then a
+    /// follow-up's screenshot (`followUpHeader`).
+    public static func chatHeader(_ composer: Composer, language: String, terms: PlatformTerms = Platform.current.terms) -> [String] {
+        let front = composer.attachment.map { if case .front(.ready) = $0 { true } else { false } } == true
+        return [selectionHeader(composer, language: language)].compactMap { $0 }
+            + (front ? attachmentHeader(composer, language: language, terms: terms) : [])
+            + followUpHeader(composer, language: language)
     }
 
     /// The header line for a follow-up's screenshot (`Composer.followUpAttachment`): being read, or ready.

@@ -3,9 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// One @'s keys while the window in front is read (0.7.7, revision 6): ⏎, Tab and the action key pick no row while
-/// "Reading…" shows, unless ↑↓ moved the highlight; once read, Ask AI is first and the next key asks the AI with it. After
-/// a read that timed out, Ask AI stays first.
+/// One @'s keys while the window in front is read (0.7.7, revision 8): ⏎, Tab and the action key while "Reading…" shows
+/// are held, unless ↑↓ moved the highlight; once read, Ask AI is first and the held key asks the AI with it, no second key.
+/// Nothing readable (or not in time): the held key is dropped, and Ask AI, first, is disabled while the text points at the
+/// window; the other rows work as before.
 struct FrontContextOneAtTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -50,14 +51,14 @@ struct FrontContextOneAtTests {
         return id
     }
 
-    func sendAgain(_ c: Composer) -> Effect { .notice(FrontContext.sendAgain(InterfaceWords(language: c.messages.language))) }
+    func nothingReadable(_ c: Composer) -> Effect { .notice(FrontContext.nothingReadable(InterfaceWords(language: c.messages.language))) }
 
     // MARK: - While "Reading…" shows
 
-    /// ⏎ or Tab while the window is read (the third review's #1): no row is picked, nothing starts, the rows stay; once
-    /// read, Ask AI is first, and the same key asks the AI with the window.
+    /// ⏎ or Tab while the window is read: held, no row picked yet, nothing starts, the rows stay; once read, Ask AI is
+    /// first and the held key asks the AI with the window (point 28: one request, no second key).
     @Test(arguments: [true, false])
-    func aKeyWhileReadingPicksNoRow(enter: Bool) throws {
+    func aKeyWhileReadingAsksTheAIOnceRead(enter: Bool) throws {
         let c = composer()
         let id = try readingAfterAPause(c)
         let rows = c.oneAtRows
@@ -66,14 +67,12 @@ struct FrontContextOneAtTests {
         let during = c.handleKeyDown(key).effects
         #expect(started(during) == nil && c.draft == "@summarize this" && c.oneAt != nil && c.oneAtRows == rows)
         #expect(during.contains(.notice(FrontContext.reading(InterfaceWords(language: c.messages.language)))))
-        let read = c.frontContextRead(slack, id: id)
-        #expect(started(read) == nil && read.contains(sendAgain(c)) && c.oneAtRows.first == OneAt.Action.write(.question))
-        let (command, input) = try #require(started(c.handleKeyDown(key).effects))
+        let (command, input) = try #require(started(c.frontContextRead(slack, id: id)))
         #expect(command == .question && input == Prompt.withFrontContext("summarize this", slack, limit: FrontContext.limit(c.provider)))
     }
 
-    /// The same with pinyin: "总结这个" points at once, ⏎ while it is read picks no row.
-    @Test func pinyinThenAKeyWhileReadingPicksNoRow() throws {
+    /// The same with pinyin: "总结这个" points at once, ⏎ while it is read is held, and sends once it is.
+    @Test func pinyinThenAKeyWhileReadingSendsOnceRead() throws {
         let engine = FakeEngine()
         engine.dictionary["zongjiezhege"] = ["总结这个"]
         let c = composer(engine, mode: .chinese)
@@ -82,9 +81,20 @@ struct FrontContextOneAtTests {
         let id = try #require(asks(c.handleKeyDown(spaceKey).effects).first)
         #expect(c.draft == "@总结这个" && c.oneAtRows.first != OneAt.Action.write(.question))
         #expect(started(c.handleKeyDown(enterKey).effects) == nil && c.oneAt != nil)
-        _ = c.frontContextRead(slack, id: id)
-        #expect(c.oneAtRows.first == OneAt.Action.write(.question))
-        let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
+        let (command, input) = try #require(started(c.frontContextRead(slack, id: id)))
+        #expect(command == .question && input.contains("Alice: lunch at 12?"), "\(input)")
+    }
+
+    /// The key that makes the text point ("summarize this", no pause) asks for the window and is held: it sends once the
+    /// window is read (point 29).
+    @Test func theKeyThatMakesItPointSendsOnceRead() throws {
+        let c = composer()
+        _ = c.handleKeyDown(at)
+        type("summarize this", c)
+        let held = c.handleKeyDown(enterKey).effects
+        let id = try #require(asks(held).first)
+        #expect(started(held) == nil && c.oneAt != nil)
+        let (command, input) = try #require(started(c.frontContextRead(slack, id: id)))
         #expect(command == .question && input.contains("Alice: lunch at 12?"), "\(input)")
     }
 
@@ -104,22 +114,19 @@ struct FrontContextOneAtTests {
         #expect(command == .question && input.contains("Alice: lunch at 12?"), "\(input)")
     }
 
-    /// Nothing readable after a key held so: the row the key was pressed on is done then, Tab as Tab does it.
-    @Test func nothingReadableDoesTheRowAsTheKeyWould() throws {
+    /// Nothing readable after a key held so (Tab too): nothing is done, the notice says why (point 32); Ask AI, first now,
+    /// is disabled, the draft stays.
+    @Test func nothingReadableDropsTheHeldKey() throws {
         let c = composer()
         let id = try readingAfterAPause(c)
-        let row = try #require(c.oneAtRows.first)
         _ = c.handleKeyDown(tab)
         let effects = c.frontContextRead(nil, id: id)
-        guard case let .write(command) = row else {
-            Issue.record("the first row: \(row)")
-            return
-        }
-        #expect(started(effects)?.0 == command && c.attachment == nil, "\(effects)")
+        #expect(started(effects) == nil && effects.contains(nothingReadable(c)) && c.draft == "@summarize this", "\(effects)")
+        #expect(c.oneAtRows.first == OneAt.Action.write(.question) && c.oneAtUnavailable(.write(.question)) == .frontUnreadable)
     }
 
-    /// ... but only on the text the key was pressed on (the fourth review's F1): retyped since ("@3*7") and nothing
-    /// readable, nothing is done (no "21" goes in), only the notice says why; the draft and its rows stay.
+    /// ... on any text: retyped since ("@3*7") and nothing readable, nothing is done either (no "21" goes in), only the
+    /// notice says why; the draft and its rows stay, the sum's row first (the text doesn't point).
     @Test(arguments: [true, false])
     func nothingReadableAfterTheTextChangedDoesNothing(enter: Bool) throws {
         let c = composer()
@@ -140,23 +147,20 @@ struct FrontContextOneAtTests {
         let id = try readingAfterAPause(c)
         _ = c.handleKeyDown(enterKey)
         _ = c.handleKeyDown(downKey)
-        let highlighted = c.oneAtHighlighted
+        let highlighted = c.oneAtRows[c.oneAtHighlighted]
         let effects = c.frontContextRead(nil, id: id)
-        #expect(started(effects) == nil && c.draft == "@summarize this" && c.oneAtHighlighted == highlighted, "\(effects)")
+        #expect(started(effects) == nil && c.draft == "@summarize this" && c.oneAtRows[c.oneAtHighlighted] == highlighted, "\(effects)")
     }
 
-    /// The same text with nothing readable: ⏎ held while "Reading…" showed does its row then, no further key.
-    @Test func nothingReadableOnTheSameTextDoesTheRow() throws {
+    /// The same text with nothing readable: ⏎ held while "Reading…" showed does nothing, nor ⏎ again on Ask AI, disabled
+    /// (point 31); the draft stays.
+    @Test func nothingReadableOnTheSameTextDoesNothing() throws {
         let c = composer()
         let id = try readingAfterAPause(c)
-        let row = try #require(c.oneAtRows.first)
         _ = c.handleKeyDown(enterKey)
-        let effects = c.frontContextRead(nil, id: id)
-        guard case let .write(command) = row else {
-            Issue.record("the first row: \(row)")
-            return
-        }
-        #expect(started(effects)?.0 == command, "\(effects)")
+        #expect(started(c.frontContextRead(nil, id: id)) == nil)
+        let again = c.handleKeyDown(enterKey).effects
+        #expect(started(again) == nil && again.contains(nothingReadable(c)) && c.draft == "@summarize this" && c.oneAt != nil)
     }
 
     /// A row moved to with ↓ is done as chosen while the window is read: Translate on the typed words at once.
@@ -171,18 +175,45 @@ struct FrontContextOneAtTests {
         #expect(started(effects).map { $0.0 == .translate && $0.1 == "summarize this" } == true, "\(effects)")
     }
 
-    // MARK: - After a timeout
+    // MARK: - Nothing readable
 
-    /// A read that timed out in one @ (the third review's #6): Ask AI first for the draft, and ⏎, as the notice says,
-    /// asks the AI without the window.
-    @Test func afterATimeoutAskAIIsFirst() throws {
+    /// Nothing readable (the session's answer to a read past the timeout too): Ask AI first, dimmed with why, the panel's
+    /// line says so; ⏎, a click or its number on it send nothing. The rows that never take the window are as before:
+    /// ↓ to Translate translates the typed words (revision 8 B).
+    @Test func nothingReadableDisablesAskAIOnlyAndThePanelSaysSo() throws {
         let c = composer()
         let id = try readingAfterAPause(c)
-        #expect(c.oneAtRows.first != OneAt.Action.write(.question))
-        _ = c.handleKeyDown(enterKey)
-        _ = c.frontContextFailed("too long", id: id)
-        #expect(c.oneAtRows.first == OneAt.Action.write(.question) && c.attachment == nil)
+        _ = c.frontContextRead(nil, id: id)
+        #expect(c.oneAtRows.first == OneAt.Action.write(.question) && c.attachment == nil && c.frontBlocked)
+        let panel = PanelPresenter(config: .default, language: "en", terms: .mac).model(for: c)
+        let ask = try #require(panel.rows.first)
+        #expect(ask.text == "Ask AI" && ask.comment == "Can't read this app" && ask.kind == .original && !ask.pickable && ask.saysWhy)
+        #expect(ask.action == nil && panel.rows.dropFirst().allSatisfy { !$0.saysWhy }, "\(panel.rows)")
+        #expect(panel.statusText == FrontContext.nothingReadable(InterfaceWords(language: "en"), terms: .mac))
+        #expect(started(c.handleKeyDown(enterKey).effects) == nil && started(c.chooseOneAt(0)) == nil && c.oneAt != nil)
+        #expect(started(c.oneAtClicked(0)) == nil && c.draft == "@summarize this")
+        let rows = c.oneAtRows
+        let translate = try #require(rows.firstIndex(of: OneAt.Action.write(.translate)), "\(rows)")
+        for _ in 0..<translate { _ = c.handleKeyDown(downKey) }
+        let effects = c.handleKeyDown(enterKey).effects
+        #expect(started(effects).map { $0.0 == .translate && $0.1 == "summarize this" } == true, "\(effects)")
+    }
+
+    /// The text edited so that it doesn't point any more: Ask AI enabled, in its place, and sent without the window
+    /// (point 33).
+    @Test func nothingReadableThenTheTextNoLongerPoints() throws {
+        let c = composer()
+        let id = try readingAfterAPause(c)
+        _ = c.frontContextRead(nil, id: id)
+        for _ in 0..<"this".count { _ = c.handleKeyDown(backspaceKey) }
+        type("the news", c)
+        #expect(!c.frontBlocked && c.oneAtUnavailable(.write(.question)) == nil)
+        let rows = c.oneAtRows
+        let ask = try #require(rows.firstIndex(of: OneAt.Action.write(.question)), "\(rows)")
+        let panel = PanelPresenter(config: .default, language: "en", terms: .mac).model(for: c)
+        #expect(!panel.rows.contains { $0.saysWhy } && panel.statusText == nil, "\(panel.rows) \(panel.status)")
+        for _ in 0..<ask { _ = c.handleKeyDown(downKey) }
         let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
-        #expect(command == .question && input == "summarize this")
+        #expect(command == .question && input == "summarize the news")
     }
 }
