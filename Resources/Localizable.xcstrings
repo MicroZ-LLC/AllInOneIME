@@ -37674,7 +37674,6 @@
     },
     "The address and what's on screen go along, never a password field; needs Accessibility." : {
       "comment" : "网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

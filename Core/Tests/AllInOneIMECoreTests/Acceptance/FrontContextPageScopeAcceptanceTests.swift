@@ -9,6 +9,7 @@ import AllInOneIMETestSupport
 // in FrontContextPageScopeRig.swift, which says how the list is read; the other parts of the list are in the
 // FrontContextPageScope*AcceptanceTests suites beside this one.
 
+@Suite(FrontContextOn())
 struct FrontContextPageScopeAcceptanceTests {
     typealias Rig = PageScopeRig
     typealias Suite = FrontContextPageScopeAcceptanceTests

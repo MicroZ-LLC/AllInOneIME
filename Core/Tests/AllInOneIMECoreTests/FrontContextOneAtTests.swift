@@ -6,6 +6,7 @@ import Testing
 /// One @'s keys while the window in front is read (0.7.7, revision 6): ⏎, Tab and the action key pick no row while
 /// "Reading…" shows, unless ↑↓ moved the highlight; once read, Ask AI is first and the next key asks the AI with it. After
 /// a read that timed out, Ask AI stays first.
+@Suite(FrontContextSwitchedOn())
 struct FrontContextOneAtTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)

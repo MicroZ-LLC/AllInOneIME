@@ -15,7 +15,7 @@ import AllInOneIMETestSupport
 //  P. "Asks the AI with the window": the request is the one a pause on the same text and one Return give (point 17's
 //     way, where the chip showed before the key), and the window's text is in it.
 
-@Suite(.serialized)
+@Suite(.serialized, FrontContextOn())
 struct FrontContextRevision6AcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
     typealias Field = FrontContextAcceptanceTests.Field

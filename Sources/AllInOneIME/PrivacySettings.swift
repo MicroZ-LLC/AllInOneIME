@@ -69,7 +69,7 @@ struct PrivacySection: View {
         .disabled(!model.canSave)
         Section {
             // `@agent` (and `@reply` with nothing selected or pasted) in Chrome takes the page along (`PageContext`), and a
-            // request that points at the window in front reads it (`FrontContext`), with Accessibility allowed. The key
+            // request that points at the window in front reads it (`FrontContext`, `Features.frontContext`). The key
             // stays `agentPageContext`.
             Toggle(isOn: $model.config.agentPageContext) {
                 titled(.pageContext)

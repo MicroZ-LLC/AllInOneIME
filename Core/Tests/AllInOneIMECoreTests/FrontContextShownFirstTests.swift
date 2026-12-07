@@ -6,6 +6,7 @@ import Testing
 /// Nothing of the window in front is sent before its chip was shown (0.7.7, revision 3): a word that ends the request
 /// points once typing pauses on it (`Composer.Effect.frontPause`, `frontPaused`), and the action key that brings the window
 /// itself only shows it; "I know that" + Improve is as before the feature (FrontPointerTests: "that" and its like).
+@Suite(FrontContextSwitchedOn())
 struct FrontContextShownFirstTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)

@@ -2595,7 +2595,6 @@
     },
     "@agent and @reply take the Chrome page along" : {
       "comment" : "@agent 和 @reply 带上 Chrome 里的网页",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
