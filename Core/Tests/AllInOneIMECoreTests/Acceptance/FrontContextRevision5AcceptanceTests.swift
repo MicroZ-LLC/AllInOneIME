@@ -18,7 +18,7 @@ import AllInOneIMETestSupport
 //     chip that names what was read ("Slack: conversation, 3 messages"), not only "Reading…". Revision 6 settles what
 //     Revision 5 left open: the held key never sends by itself; the next key does.
 
-@Suite(.serialized)
+@Suite(.serialized, FrontContextOn())
 struct FrontContextRevision5AcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
     typealias Field = FrontContextAcceptanceTests.Field

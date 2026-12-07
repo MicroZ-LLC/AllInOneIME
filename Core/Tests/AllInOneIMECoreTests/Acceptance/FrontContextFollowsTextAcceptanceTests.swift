@@ -11,7 +11,7 @@ import AllInOneIMETestSupport
 //  H. "Nothing of the window is sent": no line of the window's text is in any request the model got.
 //  I. The pause is the spec's 0.5 s, real time (the session's own default): a key at once means no `settle` between.
 
-@Suite(.serialized)
+@Suite(.serialized, FrontContextOn())
 struct FrontContextFollowsTextAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
     typealias Field = FrontContextAcceptanceTests.Field

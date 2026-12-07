@@ -191,7 +191,9 @@ struct FrontContextOffTests {
             host.type("summarize this")
             host.type(" ")
             #expect((typed.isEmpty ? host.composer.oneAt?.text : host.composer.draft)?.contains("summarize this") == true, "the draft was typed (\(typed.isEmpty ? "one @" : typed)): \(host.composer.draft)")
-            #expect(host.settle { asked.withLock { $0 } > 0 || host.composer.attachment != nil } == false)
+            // A short wait: the reader is asked for on the key itself (`asked`), so nothing is left to come; a long one would hold
+            // a pool thread for the full default 10 s per case, and 12 such cases starve the work of the tests beside them.
+            #expect(host.settle(timeout: 0.3) { asked.withLock { $0 } > 0 || host.composer.attachment != nil } == false)
             #expect(asked.withLock { $0 } == 0 && host.composer.attachment == nil, "\(app) \(typed)")
             let shown = ([host.noticeAlone, host.panel?.detail].compactMap { $0 } + (host.panel?.header ?? [])).joined(separator: "\n")
             for word in ["Reading", "读取", "screenshot", "截图", "conversation", "对话", "Page:", "网页："] {

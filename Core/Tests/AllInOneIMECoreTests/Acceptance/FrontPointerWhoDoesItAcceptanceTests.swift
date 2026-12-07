@@ -222,7 +222,7 @@ struct FrontPointerWhoDoesItAcceptanceTests {
 // FrontContextFollowsTextAcceptanceTests' G-I, FrontContextRevision5AcceptanceTests' J-M, FrontContextRevision6's N-P),
 // as FrontContextXiaAcceptanceTests reads them.
 
-@Suite(.serialized)
+@Suite(.serialized, FrontContextOn())
 struct FrontContextWhoDoesItAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
     typealias Field = FrontContextAcceptanceTests.Field

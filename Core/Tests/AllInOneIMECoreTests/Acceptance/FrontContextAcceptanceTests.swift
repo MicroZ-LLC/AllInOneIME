@@ -33,7 +33,7 @@ import AllInOneIMETestSupport
 //  F. The redaction switch is `Config.redaction.enabled`; "the same redaction as typed text": an email address in the
 //     window's text reaches the model as the placeholder an email typed in the request does ("[EMAIL_1]").
 
-@Suite(.serialized)
+@Suite(.serialized, FrontContextOn())
 struct FrontContextAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
 
@@ -932,7 +932,7 @@ struct FrontContextAcceptanceTests {
 /// A suite of its own: its tests wait out the screenshot's timeout (`ScreenText.timeout`, 20 s), alongside the others,
 /// one at a time: each holds a read that doesn't end, and with it a thread of the global queue the shell's reads run
 /// on (`SessionTasks.offThePool`), of which Linux has one a core.
-@Suite(.serialized)
+@Suite(.serialized, FrontContextOn())
 struct FrontContextTimeoutAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
 

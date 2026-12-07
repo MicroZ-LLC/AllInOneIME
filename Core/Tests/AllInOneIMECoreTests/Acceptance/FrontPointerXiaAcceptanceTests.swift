@@ -201,7 +201,7 @@ struct FrontPointerXiaAcceptanceTests {
 //  "Ask AI is the first row": One @'s first row, and the row chosen, once read.
 //  "Holds the window's text": a line of the window's text is in the request the model got on ⏎.
 
-@Suite(.serialized)
+@Suite(.serialized, FrontContextOn())
 struct FrontContextXiaAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
     typealias Field = FrontContextAcceptanceTests.Field
