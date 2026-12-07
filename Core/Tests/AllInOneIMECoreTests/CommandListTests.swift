@@ -75,8 +75,9 @@ struct CommandListTests {
     }
 
     /// "@jira" then the action key (⏎) does what it does where no command has that name (no Suggestions command at all):
-    /// each key answers the same, the same text goes in, the same row is done (Ask AI, first of what a request offers since
-    /// 0.7.7's revision 8), nothing is said; and so does Esc, which leaves "@jira" as typed; in English and in Chinese.
+    /// each key answers the same, the same text goes in, the same row is done (Translate, as for any English word: the
+    /// composer's main input language is Chinese), nothing is said; and so does Esc, which leaves "@jira" as typed; in
+    /// English and in Chinese.
     @Test func atItsNameTheActionKeyDoesWhatAnUnknownNameDoes() {
         let with = Command.catalog([Self.jira()])
         let without = Command.catalog([])
@@ -90,8 +91,8 @@ struct CommandListTests {
                 #expect(!typed.responses.contains { $0.effects.contains { if case .notice = $0 { return true } else { return false } } },
                         "\(place): nothing said: \(typed.responses)")
                 if last == enterKey {
-                    #expect(typed.command == .question && typed.text.isEmpty, "\(place): the first row: \(String(describing: typed.command))")
-                    #expect(typed.responses.last?.effects.contains { if case .startCommand(.question, _, _) = $0 { true } else { false } } == true,
+                    #expect(typed.command == .translate && typed.text.isEmpty, "\(place): the first row: \(String(describing: typed.command))")
+                    #expect(typed.responses.last?.effects.contains { if case .startConversion = $0 { true } else { false } } == true,
                             "\(place): \(String(describing: typed.responses.last))")
                 } else {
                     #expect(typed.text == "@jira" && typed.command == nil, "\(place): \(typed.text)")

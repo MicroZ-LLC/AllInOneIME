@@ -504,8 +504,8 @@ struct QuestionSessionBackendsTests {
             let host = host(settings, session: session)
             // The magic key alone, another row highlighted: nothing looked at, nothing started.
             host.press(FakeHost.at)
-            host.type("no")  // a command's name first (Ask AI leads a request's rows since 0.7.7's revision 8)
-            #expect(host.composer.oneAtRows.first == .command(.note))
+            host.type("hello")
+            #expect(host.composer.oneAtRows.first == .write(.improve))
             Thread.sleep(forTimeInterval: 0.1)
             #expect(runs.runs == 0 && fake.processes.isEmpty)
             // A question typed: Ask AI highlighted, the session chosen started, once (its sign-in not looked at: since 0.7.4
@@ -545,9 +545,9 @@ struct QuestionSessionBackendsTests {
             host.press(FakeHost.at)
             Thread.sleep(forTimeInterval: 0.1)
             #expect(fake.processes.isEmpty, "the magic key alone")
-            host.type("no")
+            host.type("hello")
             Thread.sleep(forTimeInterval: 0.1)
-            #expect(fake.processes.isEmpty, "a command's name highlighted")
+            #expect(fake.processes.isEmpty, "Improve highlighted")
             let ask = host.composer.oneAtRows.firstIndex(of: .write(.question))
             #expect(ask != nil, "\(host.composer.oneAtRows.map(\.id))")
             while let ask, host.composer.oneAtHighlighted < ask { host.press(FakeHost.down) }

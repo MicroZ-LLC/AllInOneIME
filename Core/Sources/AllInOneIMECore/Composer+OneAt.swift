@@ -84,9 +84,9 @@ extension Composer {
         var files: [String]
         var main: Language
         var language: String
-        /// A screenshot is attached: Ask AI first (`screenshotFirst`).
+        /// A screenshot is attached, or the window's read timed out: Ask AI first (`screenshotFirst`).
         var screenshot = false
-        /// Ask AI with what's in front offered, and first (`Composer+AskRows.swift`).
+        /// Ask AI with what's in front offered (right after Ask AI), and leading (the text points: Composer+AskRows.swift).
         var front = false
         var pointed = false
     }

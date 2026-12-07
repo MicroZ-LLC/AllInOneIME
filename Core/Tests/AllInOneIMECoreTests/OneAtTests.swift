@@ -58,8 +58,7 @@ struct OneAtTests {
         let rows = OneAt.actions(input("tr", letters: "tr"))
         #expect(rows.first == .command(.translate), "\(names(rows))")
         #expect(!rows.contains(.write(.translate)), "Translate is there by name already: \(names(rows))")
-        // Ask AI right after what the letters name, before the writing actions (0.7.7, revision 8).
-        #expect(rows.dropFirst().first == .write(.question) && rows.last == .write(.improve), "\(names(rows))")
+        #expect(rows.last == .write(.question))
     }
 
     @Test func theUsersOwnWritingActionsOnceUsed() {
@@ -77,8 +76,7 @@ struct OneAtTests {
         }
         #expect(own.count == OneAt.ownLimit && own.first == "pd" && !own.contains("pe"), "used ones, at most three: \(names(rows)) \(commands.map(\.name))")
         #expect(!rows.contains { $0.command?.name == "shout" }, "a run command is never guessed: \(names(rows))")
-        // Ask AI first of what a request offers (0.7.7, revision 8), Improve then.
-        #expect(rows.first == .write(.question) && rows.dropFirst().first == .write(.improve), "\(names(rows))")
+        #expect(rows.first == .write(.improve) && rows.last == .write(.question))
         // Found by its summary's words, in any language.
         let found = OneAt.actions(OneAt.Input(text: "upper", commands: commands, words: { Composer.words(of: $0).flatMap(OneAt.words) }))
         #expect(found.first == .command(commands.first { $0.name == "shout" }!), "\(names(found))")
@@ -625,10 +623,10 @@ struct OneAtTests {
         return host
     }
 
-    /// `readingAfterTheKey`, then ⏎: taken and parked on the row highlighted (Ask AI for "hello", the value for a sum).
+    /// `readingAfterTheKey`, then ⏎: taken and parked on the row highlighted (Improve for "hello", the value for a sum).
     func parkedReturn(after text: String, secure: Locked<Bool>) -> FakeHost {
         let host = readingAfterTheKey(text, secure: secure)
-        #expect(host.composer.oneAtRows.first == (text == "hello" ? .write(.question) : .value("21")), "\(names(host.composer.oneAtRows))")
+        #expect(host.composer.oneAtRows.first == (text == "hello" ? .write(.improve) : .value("21")), "\(names(host.composer.oneAtRows))")
         #expect(host.press(FakeHost.enter))
         #expect(host.composer.parkedForSelection == .key(FakeHost.enter) && host.document.isEmpty)
         return host
@@ -677,12 +675,12 @@ struct OneAtTests {
                 }
             }
 
-            // Ask AI (the first row) clicked while the read is in flight, secure input on before it gives up: not listed
-            // then, so the text as typed, as for ⏎.
+            // Improve clicked while the read is in flight, secure input on before it gives up: not listed then, so the
+            // text as typed, as for ⏎.
             let secure = Locked(initialState: false)
             let click = readingAfterTheKey("hello", secure: secure)
             click.send(.pick(0))
-            #expect(click.composer.parkedForSelection == .row(.write(.question)))
+            #expect(click.composer.parkedForSelection == .row(.write(.improve)))
             secure.withLock { $0 = true }
             click.selectionReadsGiveUp()
             #expect(click.document == "@hello" && click.composer.phase == .idle && !click.composer.isLevelTwo,
@@ -737,7 +735,7 @@ struct OneAtTests {
     }
 
     /// Spotlight's files never take the first row nor move the highlight (rule 4 is what is known at once): they join
-    /// below the rows already shown (Ask AI first of them since 0.7.7's revision 8), and are never listed alone.
+    /// below the rows already shown, Ask AI still last, and are never listed alone.
     @Test func spotlightsFilesJoinBelowTheRowsShown() {
         let file = SearchResult(name: "Quarterly Report.pdf", path: "/Users/me/Documents/Quarterly Report.pdf")
         func rows(_ noAI: Bool = false, files: [SearchResult]) -> [OneAt.Action] {
@@ -747,7 +745,7 @@ struct OneAtTests {
         let before = rows(files: [])
         let after = rows(files: [file])
         #expect(after.first == before.first && after.first != .open(file), "\(names(after))")
-        #expect(after.last == .open(file) && Array(after.dropLast()) == before, "\(names(after))")
+        #expect(after.last == .write(.question) && after.dropLast().last == .open(file), "\(names(after))")
         #expect(rows(true, files: [file]).isEmpty, "no row but a file: none")
         // In the composer: the highlight stays on the first row as the files come.
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -1083,7 +1081,7 @@ struct OneAtTests {
         await withInterfaceLanguage("en") {
             let open = field(secureInput: false)
             open.type("@hello")
-            #expect(open.composer.oneAtRows.first == .write(.question) && open.composer.oneAtRows.contains(.write(.translate)),
+            #expect(open.composer.oneAtRows.first == .write(.translate) && open.composer.oneAtRows.contains(.write(.question)),
                     "\(names(open.composer.oneAtRows))")
             let secure = field(secureInput: true)
             secure.type("@hello")

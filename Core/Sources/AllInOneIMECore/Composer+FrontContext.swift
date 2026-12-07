@@ -330,10 +330,12 @@ extension Composer {
     }
 
     /// One @'s rows put Ask AI first: a screenshot or a message attached (one @ takes the window only as Ask AI with what's
-    /// in front picked: Composer+AskRows.swift).
+    /// in front picked: Composer+AskRows.swift), or the window's read timed out in this draft where that row led or was
+    /// picked (revision 6: the notice's "⏎ sends without it" asks the AI; `FrontAhead.askFirst`).
     var attachmentPutsAskFirst: Bool {
         switch attachment {
-        case nil, .front?: return false
+        case nil: return replyState.ahead.askFirst
+        case .front?: return false
         case .screenshot?, .copiedText?: return true
         }
     }

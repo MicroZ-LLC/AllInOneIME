@@ -2,12 +2,12 @@ import Foundation
 
 /// One @ (0.7.0): the magic key, then whatever the user wants. The list says what can be done with the text, the likeliest
 /// first, each row what ⏎ does with it: the commands its letters start (a power user's `@tr`), what is known at once
-/// (a sum's value, a web address, an app or folder, a reminder for a time in it), then Ask AI, and, where the window in
-/// front may go with it, Ask AI with what's in front (0.7.7, revision 8: `Composer+AskRows.swift`), then the writing
-/// actions (Improve, Translate, the user's own AI instructions once used). Nothing is sent or run before ⏎; only the
-/// window in front is read, on the device, for the row that would take it. The same on every platform: the sources are
-/// the session's services (an app index, a reminder's reading of a time); where a platform has none, those rows don't
-/// appear.
+/// (a sum's value, a web address, an app or folder, a reminder for a time in it), the writing actions (Improve,
+/// Translate, the user's own AI instructions once used), and Ask AI last, so that nothing is a dead end; where the window
+/// in front may go with it, Ask AI with what's in front right after Ask AI (0.7.7, revision 8: `Composer+AskRows.swift`).
+/// Nothing is sent or run before ⏎; only the window in front is read, on the device, for the row that would take it. The
+/// same on every platform: the sources are the session's services (an app index, a reminder's reading of a time); where a
+/// platform has none, those rows don't appear.
 public enum OneAt {
     /// What a row does with ⏎.
     public enum Action: Equatable, Sendable {
@@ -133,12 +133,13 @@ public enum OneAt {
     /// The most of the user's own writing actions listed for a sentence or a selection.
     public static let ownLimit = 3
 
-    /// The rows for `input`, in order ("The order, exactly"): the rows the text names (a command by its letters or words,
-    /// a sum's value, a web address, an app or a file known at once, a reminder) first, then Ask AI's (with what's in front
-    /// beside it where offered: `askRows`), then Translate for another language, Improve, and the writing actions by use
-    /// in this app (then overall). With a selection and nothing typed: Reply first in a chat app, Translate or Improve
-    /// by the selected text, the writing actions, Ask AI about it last; text typed with a selection is an instruction for
-    /// it. AI rows aren't offered in an app with No AI, nor Reply outside chat apps, nor a command that is off.
+    /// The rows for `input`, in order ("The order, exactly"): the first rule that applies decides the first row, the
+    /// others that apply follow in the same order, then the writing actions by use in this app (then overall), Ask AI last
+    /// unless a question put it first; Ask AI with what's in front right after Ask AI where it is offered, both first where
+    /// the text points at what is in front (`withAskFront`). With a selection and nothing typed: Reply first in a chat app,
+    /// Translate or Improve by the selected text, the writing actions, Ask AI about it last; text typed with a selection is
+    /// an instruction for it. AI rows aren't offered in an app with No AI, nor Reply outside chat apps, nor a command that
+    /// is off.
     public static func actions(_ input: Input) -> [Action] {
         let text = input.text.trimmingCharacters(in: .whitespaces)
         let ai = !input.noAI
@@ -206,11 +207,11 @@ public enum OneAt {
             add(.reminder(reminder))
             ruled = true
         }
-        // 6. Ask AI, and with what's in front where that is offered, next to each other: first of what a request offers
-        // (0.7.7, revision 8), the pointer words choosing which of the two leads. A question rules Improve out.
-        if ai, offered(.question) != nil, !input.named.contains(.question) {
-            askRows(front: input.front, pointed: input.pointed).forEach(add)
-            if isQuestion(text) { ruled = true }
+        // 6. A question: Ask AI.
+        let question = isQuestion(text)
+        if question, ai, let ask = offered(.question), !input.named.contains(ask) {
+            add(.write(ask))
+            ruled = true
         }
         // 7. Mostly another language than the main input language: Translate.
         let other = isOtherLanguage(text, main: input.mainLanguage)
@@ -220,23 +221,38 @@ public enum OneAt {
         }
         // 8. Otherwise (no earlier rule applied): Improve.
         if !ruled, input.named.isEmpty, ai, let improve = offered(.improve) { add(.write(improve)) }
-        // The writing actions by use; not one whose command the letters named (its row is there).
+        // The writing actions by use, then Ask AI last; not one whose command the letters named (its row is there).
         let named = Set(input.named.map(\.name))
         writingActions(input, other: other).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
+        if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
         let files = input.files.filter { file in !instant.contains { $0.path == file.path } }.prefix(openLimit)
-        return withFiles(rows, files.map(Action.open))
+        return withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed)
     }
 
-    /// Ask AI's row, and Ask AI with what's in front's where it is offered (`front`), the latter first where the text
-    /// points at what is in front (`pointed`).
-    static func askRows(front: Bool, pointed: Bool) -> [Action] {
-        guard front else { return [.write(.question)] }
-        return pointed ? [.askFront, .write(.question)] : [.write(.question), .askFront]
+    /// `rows` with Ask AI with what's in front where it is offered (`front`): right after Ask AI, wherever that is (0.7.7,
+    /// revision 8); where the text points at what is in front (`pointed`), the two first, that one leading. None where
+    /// Ask AI isn't listed (No AI, its name typed).
+    static func withAskFront(_ rows: [Action], front: Bool, pointed: Bool) -> [Action] {
+        guard front, let ask = rows.firstIndex(of: .write(.question)) else { return rows }
+        var rows = rows
+        guard pointed else {
+            rows.insert(.askFront, at: ask + 1)
+            return rows
+        }
+        rows.remove(at: ask)
+        return [.askFront, .write(.question)] + rows
+    }
+
+    /// Ask AI's two rows, in their order: Ask AI, then with what's in front; where the text points at what is in front
+    /// (`pointed`), the other way round.
+    static func askRows(pointed: Bool) -> [Action] {
+        pointed ? [.askFront, .write(.question)] : [.write(.question), .askFront]
     }
 
     /// `rows` with Spotlight's files: they come after the rows are shown, so they never take the first row nor move the
     /// highlight (⏎ does the same whether Spotlight answered yet or not): below the rows, above Ask AI when it is the
-    /// last; none where there is no row of the rules (nothing to keep first).
+    /// last (and above Ask AI with what's in front, which `withAskFront` puts after it); none where there is no row of
+    /// the rules (nothing to keep first).
     static func withFiles(_ rows: [Action], _ files: [Action]) -> [Action] {
         let files = files.filter { !rows.contains($0) }
         guard !rows.isEmpty, !files.isEmpty else { return rows }

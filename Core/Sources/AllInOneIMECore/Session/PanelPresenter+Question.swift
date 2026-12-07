@@ -40,8 +40,8 @@ extension PanelPresenter {
     /// Ask AI's row (`.write(.question)`) or Ask AI with what's in front's (`.askFront`), in one @'s list or `@question`'s.
     /// Beside the other, the plain one says only what was typed goes (its command's name after it, as every row of one @
     /// shows it); the other names what would go, as the chip did
-    /// (`FrontContext.chip`, and Finder's files' text going too), or "Reading…" while the window is read for the text as it
-    /// is now (`Composer.aheadContext`).
+    /// (`FrontContext.chip`, and Finder's files' text going too), or "Reading…" while the window is read, or not read yet
+    /// in the draft (`Composer.aheadContext`).
     func askRow(_ action: OneAt.Action, _ composer: Composer) -> PanelModel.Row {
         let doIt = t.tr("执行", "do it"), icon = IconToken.command(.question)
         guard action == .askFront else {

@@ -393,6 +393,8 @@ struct ReplyState {
     /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
     /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
     var readsFront: () -> Bool = { false }
+    /// Whether the shell reads windows at all (`Composer.readsWindow`).
+    var readsWindow: () -> Bool = { true }
     var frontID: Int?
     var frontDone = false
     /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
