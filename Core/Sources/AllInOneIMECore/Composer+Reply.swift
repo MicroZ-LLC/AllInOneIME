@@ -178,16 +178,10 @@ extension Composer {
         return [.updateMarkedText, .showPanel]
     }
 
-    /// ⌫ with nothing typed after the command, or, the window in front's chip only, after the magic key (one @; a
-    /// screenshot there goes with the "@", as before 0.7.7): the attachment goes (a screenshot still being read is
-    /// forgotten; the window in front isn't asked for again in this draft).
+    /// ⌫ with nothing typed after the command: the attachment goes (a screenshot still being read is forgotten; the window
+    /// in front isn't asked for again in this draft). After one @'s magic key, a screenshot goes with the "@", as before.
     func removeAttachment() -> Bool {
-        guard attachment != nil else { return false }
-        if let command = draftCommand {
-            guard draft == "\(commandTrigger)\(command.name) " else { return false }
-        } else {
-            guard draft == commandTrigger, oneAt != nil, frontOnDraft else { return false }
-        }
+        guard attachment != nil, let command = draftCommand, draft == "\(commandTrigger)\(command.name) " else { return false }
         attachment = nil
         (replyState.frontID, replyState.frontAside, replyState.frontHeld) = (nil, nil, false)
         replyState.recognitionID = nil
@@ -409,16 +403,14 @@ struct ReplyState {
     var frontPaused: String?
     /// Whether the window's chip was on the draft as the panel last showed it: the action key sends it only then
     /// (`Composer.waitForFront`). Whether the action key asked for it, or came while it was read, nothing sent
-    /// (`Composer.holdForFront`), whether that key does one @'s row as ⏎ does (`frontHeldRuns`; Tab only picks a command)
-    /// should nothing be read, and the draft it was pressed on (it is done only on the same), and whether the next key
+    /// (`Composer.holdForFront`), and the draft it was pressed on (it is done only on the same), and whether the next key
     /// sending it was said in this draft.
     var frontShown = false
     var frontHeld = false
-    var frontHeldRuns = true
     var frontHeldOn: Composer.HeldDraft?
     var frontHeldSaid = false
-    /// The read timed out in this draft: one @ puts Ask AI first (`Composer.attachmentPutsAskFirst`).
-    var frontTimedOut = false
+    /// The window read ahead for Ask AI's rows (Composer+AskRows.swift).
+    var ahead = Composer.FrontAhead()
 
     /// The draft is done: what it had attached goes (the hooks stay).
     mutating func draftEnded() {
@@ -426,7 +418,7 @@ struct ReplyState {
         frontID = nil
         frontDone = false
         frontAside = nil
-        (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, frontTimedOut) = (nil, nil, false, false, false, false)
+        (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, ahead) = (nil, nil, false, false, false, Composer.FrontAhead())
         recognitionID = nil
         startWhenRead = false
         context = nil

@@ -14498,6 +14498,53 @@
         }
       }
     },
+    "Ask AI · with what's in front" : {
+      "comment" : "问 AI · 带上眼前的内容",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI fragen · mit dem, was vor dir ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar a la IA · con lo que tienes delante"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander à l'IA · avec ce qui est à l'écran"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI に聞く · 目の前の内容と一緒に"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI에게 묻기 · 눈앞의 내용과 함께"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perguntar à IA · com o que está à sua frente"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問 AI · 帶上眼前的內容"
+          }
+        }
+      }
+    },
     "assumed when a request needs it" : {
       "comment" : "需要时才切换角色",
       "localizations" : {
@@ -38149,6 +38196,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只能在設定 → 更多設定 → 介面與同步中選擇"
+          }
+        }
+      }
+    },
+    "Only what you typed" : {
+      "comment" : "只发送你打的字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur, was du geschrieben hast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo lo que escribiste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seulement ce que vous avez tapé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力した文字だけを送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력한 내용만 전송"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só o que você digitou"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只傳送你打的字"
           }
         }
       }

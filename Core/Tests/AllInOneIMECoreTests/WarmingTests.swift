@@ -80,7 +80,7 @@ struct WarmingTests {
 
     // MARK: - The on-device model
 
-    /// "@" alone loads nothing (a mention, a sum, an app); "@hello" with Improve highlighted loads it once, and typing on,
+    /// "@" alone loads nothing (a mention, a sum, an app); "@hello" with Ask AI highlighted loads it once, and typing on,
     /// the command picked, doesn't again; a minute later, in another field, the next AI command loads it again. The
     /// commands that ask no model (`@note`, `@agent`: the agent has its own) don't.
     @Test func anAICommandLoadsTheOnDeviceModel() async {
@@ -92,10 +92,10 @@ struct WarmingTests {
             Thread.sleep(forTimeInterval: 0.05)
             #expect(model.prewarms == 0, "\"@\" alone asks nothing")
             first.type("hello")
-            #expect(first.composer.oneAtRows.first == .write(.improve), "\(first.composer.oneAtRows.map(\.id))")
+            #expect(first.composer.oneAtRows.first == .write(.question), "\(first.composer.oneAtRows.map(\.id))")
             #expect(settled { model.prewarms == 1 }, "the highlighted row asks the model")
             first.press(FakeHost.enter)
-            #expect(first.composer.isLevelTwo || first.composer.draftCommand == .improve)
+            #expect(first.composer.isLevelTwo || first.composer.draftCommand == .question)
             Thread.sleep(forTimeInterval: 0.05)
             #expect(model.prewarms == 1, "once a minute at most")
             clock.advance(61)

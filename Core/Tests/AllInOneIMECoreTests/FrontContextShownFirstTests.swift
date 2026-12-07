@@ -5,7 +5,9 @@ import Testing
 
 /// Nothing of the window in front is sent before its chip was shown (0.7.7, revision 3): a word that ends the request
 /// points once typing pauses on it (`Composer.Effect.frontPause`, `frontPaused`), and the action key that brings the window
-/// itself only shows it; "I know that" + Improve is as before the feature (FrontPointerTests: "that" and its like).
+/// itself only shows it; "I know that" + Improve is as before the feature (FrontPointerTests: "that" and its like). The
+/// commands that keep this are those that work on a text (a prompt command, `@explain` here, `@translate`, `@improve`,
+/// `@reply`); `@question` and one @ offer the window as a row of their own (FrontContextAskRowsTests, revision 8).
 struct FrontContextShownFirstTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -17,9 +19,13 @@ struct FrontContextShownFirstTests {
     /// The notice saying the next key sends the window, in `c`'s interface language.
     func sendAgain(_ c: Composer) -> Effect { .notice(FrontContext.sendAgain(InterfaceWords(language: c.messages.language))) }
 
+    /// A prompt command of the user's: it takes the window by the pointer's rule, as `@question` did before revision 8.
+    static let explain = CustomCommand(name: "explain", type: .prompt, prompt: "Explain it.")
+
     func composer() -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
+        c.commands = Command.catalog([Self.explain])
         c.readsFrontContext = { true }
         return c
     }
@@ -63,7 +69,7 @@ struct FrontContextShownFirstTests {
     /// before any key.
     @Test func aPauseOnTheLastWordAsksForTheWindow() throws {
         let c = composer()
-        let typed = draft(c, "question", "summarize this")
+        let typed = draft(c, "explain", "summarize this")
         #expect(asks(typed).isEmpty && c.attachment == nil)
         let pause = try #require(pauses(typed).last)
         let effects = c.frontPaused(id: pause)
@@ -75,7 +81,7 @@ struct FrontContextShownFirstTests {
     /// then), the draft gone.
     @Test func theNextKeyOrTheDraftsEndCancelsThePause() throws {
         let c = composer()
-        let first = try #require(pauses(draft(c, "question", "summarize this")).last)
+        let first = try #require(pauses(draft(c, "explain", "summarize this")).last)
         #expect(pauses(type("t", c)).isEmpty)  // "thist": nothing to wait for
         #expect(c.frontPaused(id: first).isEmpty && c.attachment == nil)
         let second = try #require(pauses(c.handleKeyDown(backspaceKey).effects).last)
@@ -85,7 +91,7 @@ struct FrontContextShownFirstTests {
         #expect(c.draft.isEmpty && c.frontPaused(id: second).isEmpty)
         // A key that leaves the text as it is (the caret moved) starts the pause again.
         let d = composer()
-        let pause = try #require(pauses(draft(d, "question", "summarize this")).last)
+        let pause = try #require(pauses(draft(d, "explain", "summarize this")).last)
         let moved = try #require(pauses(d.handleKeyDown(KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")).effects).last)
         #expect(d.frontPaused(id: pause).isEmpty)
         #expect(asks(d.frontPaused(id: moved)).count == 1)
@@ -94,7 +100,7 @@ struct FrontContextShownFirstTests {
     /// No pause where it changes nothing: a text that points already, one that won't, a command that takes no window, the
     /// switch off. One waited for on the way ("summarize this" to "summarize this?") ends unheard.
     @Test func noPauseWhereItChangesNothing() {
-        for (command, text) in [("question", "summarize this?"), ("question", "please improve this sentence")] {
+        for (command, text) in [("explain", "summarize this?"), ("explain", "please improve this sentence")] {
             let c = composer()
             let typed = draft(c, command, String(text.dropLast()))
             #expect(pauses(type(String(text.last ?? " "), c)).isEmpty, "\(text)")
@@ -103,14 +109,14 @@ struct FrontContextShownFirstTests {
         #expect(pauses(draft(composer(), "note", "remember this")).isEmpty)
         let off = composer()
         off.readsFrontContext = { false }
-        #expect(pauses(draft(off, "question", "summarize this")).isEmpty)
+        #expect(pauses(draft(off, "explain", "summarize this")).isEmpty)
     }
 
     /// The window set aside while the last word is typed is back after the pause; typed on and back to the paused text,
     /// at once.
     @Test func aPauseBringsTheWindowBackFromAside() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "summarize this?")).first)
+        let id = try #require(asks(draft(c, "explain", "summarize this?")).first)
         _ = c.frontContextRead(slack, id: id)
         #expect(c.attachment == .front(.ready(slack)))
         let pause = try #require(pauses(c.handleKeyDown(backspaceKey).effects).last)  // "summarize this": being typed
@@ -127,7 +133,7 @@ struct FrontContextShownFirstTests {
     /// The chip shown before the key (a pause): the key sends with it, no second key needed.
     @Test func theChipShownBeforeTheKeyGoesWithIt() throws {
         let c = composer()
-        let pause = try #require(pauses(draft(c, "question", "summarize this")).last)
+        let pause = try #require(pauses(draft(c, "explain", "summarize this")).last)
         let id = try #require(asks(c.frontPaused(id: pause)).first)
         _ = c.frontContextRead(slack, id: id)
         let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
@@ -137,21 +143,21 @@ struct FrontContextShownFirstTests {
     /// Back from aside with the key: shown, the notice at once, nothing sent; the next key sends.
     @Test func theWindowBackWithTheKeyIsShownNotSent() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "summarize this?")).first)
+        let id = try #require(asks(draft(c, "explain", "summarize this?")).first)
         _ = c.frontContextRead(slack, id: id)
         _ = c.handleKeyDown(backspaceKey)
         #expect(c.attachment == nil)
         let held = c.handleKeyDown(enterKey).effects
         #expect(started(held) == nil && !c.isLevelTwo && c.attachment == .front(.ready(slack)))
         #expect(held.contains(sendAgain(c)))
-        #expect(started(c.handleKeyDown(enterKey).effects)?.0 == .question)
+        #expect(started(c.handleKeyDown(enterKey).effects)?.0.name == "explain")
     }
 
     /// The key asks; during the read, another key sends nothing (revision 5): the window goes only once its chip named
     /// what was read, and the key after that sends.
     @Test func aSecondKeyDuringTheReadSendsNothing() throws {
         let c = composer()
-        draft(c, "question", "summarize this")
+        draft(c, "explain", "summarize this")
         let id = try #require(asks(c.handleKeyDown(enterKey).effects).first)
         #expect(c.startsWhenFrontRead)
         let second = c.handleKeyDown(enterKey).effects
@@ -163,43 +169,10 @@ struct FrontContextShownFirstTests {
         #expect(input == Prompt.withFrontContext("summarize this", slack, limit: FrontContext.limit(c.provider)))
     }
 
-    /// One @ ("@summarize this", ⏎ at once): the key picks no row (revision 5): the draft stays, the window is asked for;
-    /// another key during the read does nothing; once read, Ask AI is first, and ⏎ asks the AI with the window.
-    @Test func oneAtsKeyAtOnceShowsTheWindowFirst() throws {
-        let c = composer()
-        _ = c.handleKeyDown(at)
-        type("summarize this", c)
-        let held = c.handleKeyDown(enterKey).effects
-        let id = try #require(asks(held).first)
-        #expect(started(held) == nil && !c.isLevelTwo && c.draft == "@summarize this" && c.oneAt != nil)
-        let during = c.handleKeyDown(enterKey).effects
-        #expect(started(during) == nil && asks(during).isEmpty && c.draft == "@summarize this")
-        #expect(started(c.frontContextRead(slack, id: id)) == nil && c.attachment == .front(.ready(slack)))
-        #expect(c.oneAtRows.first == .write(.question))
-        let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
-        #expect(command == .question && input.contains("Alice: lunch at 12?"), "\(input)")
-    }
-
-    /// One @, the key at once, nothing readable: the row the key was pressed on is done then, as without the window.
-    @Test func oneAtsKeyWithNothingReadableDoesTheRow() throws {
-        let c = composer()
-        _ = c.handleKeyDown(at)
-        type("summarize this", c)
-        let row = try #require(c.oneAtRows.first)
-        let id = try #require(asks(c.handleKeyDown(enterKey).effects).first)
-        let effects = c.frontContextRead(nil, id: id)
-        #expect(c.attachment == nil && c.oneAt == nil)
-        guard case let .write(command) = row else {
-            Issue.record("the first row: \(row)")
-            return
-        }
-        #expect(started(effects)?.0 == command && c.draftCommand == command, "\(row): \(effects)")
-    }
-
     /// Nothing readable after the key asked: nothing of the window can go, so the request goes now, as the key meant.
     @Test func nothingReadableAfterTheKeySendsAtOnce() throws {
         let c = composer()
-        draft(c, "question", "summarize this")
+        draft(c, "explain", "summarize this")
         let id = try #require(asks(c.handleKeyDown(enterKey).effects).first)
         let effects = c.frontContextRead(nil, id: id)
         let (_, input) = try #require(started(effects))
@@ -212,7 +185,7 @@ struct FrontContextShownFirstTests {
     @Test(arguments: [true, false])
     func nothingReadableSendsOnlyTheTextTheKeyWasPressedOn(edited: Bool) throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "summarize this?")).first)
+        let id = try #require(asks(draft(c, "explain", "summarize this?")).first)
         #expect(started(c.handleKeyDown(enterKey).effects) == nil && c.readingFrontContext)
         if edited {
             for _ in 0..<"this?".count { _ = c.handleKeyDown(backspaceKey) }
@@ -224,14 +197,14 @@ struct FrontContextShownFirstTests {
             #expect(started(effects)?.1 == "summarize this?", "\(effects)")
             return
         }
-        #expect(started(effects) == nil && c.draft == "@question summarize the news" && c.attachment == nil, "\(effects)")
+        #expect(started(effects) == nil && c.draft == "@explain summarize the news" && c.attachment == nil, "\(effects)")
         #expect(started(c.handleKeyDown(enterKey).effects)?.1 == "summarize the news")
     }
 
     /// The notice is said once a draft.
     @Test func theNoticeIsSaidOnce() throws {
         let c = composer()
-        draft(c, "question", "summarize this")
+        draft(c, "explain", "summarize this")
         let id = try #require(asks(c.handleKeyDown(enterKey).effects).first)
         #expect(c.frontContextRead(slack, id: id).filter { $0 == sendAgain(c) }.count == 1)
         for _ in 0..<4 { _ = c.handleKeyDown(backspaceKey) }
@@ -259,7 +232,9 @@ struct FrontContextShownFirstTests {
     /// asked then, the chip shows, and the action key sends with it at once.
     @Test func theSessionAsksOnceTypingPauses() throws {
         let asked = Locked(initialState: 0)
-        var services = SessionServices(loadSettings: { Config.default })
+        var config = Config.default
+        config.customCommands = [Self.explain]
+        var services = SessionServices(loadSettings: { config })
         let read = slack
         services.frontContext = { _ in
             asked.withLock { $0 += 1 }
@@ -269,7 +244,7 @@ struct FrontContextShownFirstTests {
         let host = FakeHost(services: services)
         host.focus()
         host.composer.setInputMode(.english)
-        host.type("@question")
+        host.type("@explain")
         _ = host.press(tab)
         host.type("summarize this")
         #expect(asked.withLock { $0 } == 0 && host.composer.attachment == nil)
@@ -282,7 +257,9 @@ struct FrontContextShownFirstTests {
     /// The action key at once, no pause: the shell asked, the chip shown, nothing sent; the next key sends.
     @Test func theSessionsActionKeyAtOnceShowsTheWindowFirst() throws {
         let asked = Locked(initialState: 0)
-        var services = SessionServices(loadSettings: { Config.default })
+        var config = Config.default
+        config.customCommands = [Self.explain]
+        var services = SessionServices(loadSettings: { config })
         let read = slack
         services.frontContext = { _ in
             asked.withLock { $0 += 1 }
@@ -292,7 +269,7 @@ struct FrontContextShownFirstTests {
         let host = FakeHost(services: services)
         host.focus()
         host.composer.setInputMode(.english)
-        host.type("@question")
+        host.type("@explain")
         _ = host.press(tab)
         host.type("summarize this")
         _ = host.press(enterKey)

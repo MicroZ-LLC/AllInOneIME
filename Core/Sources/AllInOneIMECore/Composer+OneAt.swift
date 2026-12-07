@@ -34,22 +34,24 @@ extension Composer {
     /// name is listed, dimmed with why: `oneAtUnavailable`).
     public var oneAtRows: [OneAt.Action] {
         guard let (text, letters) = oneAt else { return [] }
-        let app = appInUse(), noAI = !aiAllowed() || secureInputActive()
+        let app = appInUse(), noAI = !aiAllowed() || secureInputActive(), front = offersAhead
         // Spotlight's files for the text: those found for it, else those for the text before that still match it.
         let fileQuery = oneAtFileQuery
         if fileQuery != nil, oneAtFiles.query != fileQuery { showOneAtFiles() }
         let files = fileQuery != nil && oneAtFiles.query == fileQuery ? oneAtFiles.rows : []
         let key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
                            app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
-                           language: messages.language, screenshot: attachmentPutsAskFirst)
+                           language: messages.language, screenshot: attachmentPutsAskFirst, front: front,
+                           pointed: front && aheadPointed)
         if let cached = oneAtCache, cached.key == key { return cached.rows }
         // The commands the letters start (nothing typed: all of them, as the command list keeps them).
         let named = letters.map { matches(for: $0) } ?? (text.isEmpty && selection == nil ? matches(for: "") : [])
-        let input = OneAt.Input(text: text, letters: letters, selection: selection.flatMap { selectionFits ? $0.text : nil },
+        var input = OneAt.Input(text: text, letters: letters, selection: selection.flatMap { selectionFits ? $0.text : nil },
                                 commands: commands, named: named, usage: commandUsage, app: app,
                                 chat: AppClass(app: app) == .chat, noAI: noAI, mainLanguage: key.main,
                                 instant: instantResults, files: files, reminder: { [parseReminder] in parseReminder($0) },
                                 words: commandWords())
+        (input.front, input.pointed) = (key.front, key.pointed)
         var rows = screenshotFirst(OneAt.actions(input))
         // A selection in an app with No AI and nothing typed: no action is left for it but the commands that don't use AI.
         if rows.isEmpty, selection != nil, text.isEmpty {
@@ -82,8 +84,11 @@ extension Composer {
         var files: [String]
         var main: Language
         var language: String
-        /// A screenshot is attached, or the window read: Ask AI first (`screenshotFirst`).
+        /// A screenshot is attached: Ask AI first (`screenshotFirst`).
         var screenshot = false
+        /// Ask AI with what's in front offered, and first (`Composer+AskRows.swift`).
+        var front = false
+        var pointed = false
     }
 
     /// The words each of the user's commands is found by (`words(of:)`, split as `OneAt.words` splits them), worked out
@@ -170,10 +175,10 @@ extension Composer {
             // No row at all (a text in an app with No AI, nothing offered for the key alone): the text goes in as typed,
             // never a dead end.
             if oneAtRows.isEmpty, selection == nil { return .consumed(finishOneAsTyped()) }
-            return .consumed(holdOneAtForFront(run: true) ?? doHighlightedOneAt(run: true))
+            return .consumed(doHighlightedOneAtFinal(run: true))
         case .tab where plain:
             guard !oneAtRows.isEmpty else { return lone ? commitPalette(then: event) : .consumed() }
-            return .consumed(holdOneAtForFront(run: false) ?? doHighlightedOneAt(run: false))
+            return .consumed(doHighlightedOneAtFinal(run: false))
         case .arrow(.up), .arrow(.down):
             guard plain else { return nil }
             moveOneAtHighlight(by: event.key == .arrow(.up) ? -1 : 1)
@@ -235,12 +240,11 @@ extension Composer {
         finish(committing: "") + [.copyWeekStatsImage, used(.stats)]
     }
 
-    /// The action key on one @ (nil: not written): the highlighted row, as ⏎ does it, right after the magic key too (none
-    /// where the key brings the window in front: `holdOneAtForFront`).
+    /// The action key on one @ (nil: not written): the highlighted row, as ⏎ does it, right after the magic key too.
     func oneAtActionKey() -> [Effect]? {
         guard oneAt != nil else { return nil }
         if oneAtRows.isEmpty, selection == nil { return finishOneAsTyped() }
-        return holdOneAtForFront(run: true) ?? doHighlightedOneAt(run: true)
+        return doHighlightedOneAtFinal(run: true)
     }
 
     /// The command dictation started with the list up picks (`startVoice`), its words then the command's text: the
@@ -336,11 +340,16 @@ extension Composer {
             return writeOneAt(command)
         case .edit:
             return writeOneAt(.improve)
+        case .askFront:
+            return pickAhead()
         }
     }
 
-    /// The text given to `command`, as `@name text` gives it: the pinyin converted, the draft "@name text", run.
-    private func writeOneAt(_ command: Command) -> [Effect] {
+    /// The text given to `command`, as `@name text` gives it: the pinyin converted, the draft "@name text", run. The window
+    /// in front goes only as Ask AI with what's in front attached it (`pickAhead`): no other row takes it nor waits for it,
+    /// whatever the text points at (0.7.7, revision 8).
+    func writeOneAt(_ command: Command) -> [Effect] {
+        (replyState.ahead.done, replyState.frontDone) = (true, true)
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         let text = String(draft.dropFirst(commandTrigger.count)).trimmingCharacters(in: .whitespaces)

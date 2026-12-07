@@ -87,6 +87,8 @@ extension PanelPresenter {
             return Row(label: "", text: t.tr("提醒：\(when) \(reminder.title)", "Reminder: \(when) \(reminder.title)"),
                        comment: named(.reminder), kind: .candidate, icon: IconToken.command(.reminder),
                        action: t.tr("加到提醒事项", "add to Reminders"))
+        case .askFront, .write(.question):
+            return askRow(action, composer)  // PanelPresenter+Question.swift
         case let .write(command):
             return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))

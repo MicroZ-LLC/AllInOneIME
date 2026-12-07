@@ -2,10 +2,12 @@ import Foundation
 
 /// One @ (0.7.0): the magic key, then whatever the user wants. The list says what can be done with the text, the likeliest
 /// first, each row what ⏎ does with it: the commands its letters start (a power user's `@tr`), what is known at once
-/// (a sum's value, a web address, an app or folder, a reminder for a time in it), the writing actions (Improve,
-/// Translate, the user's own AI instructions once used), and Ask AI last, so that nothing is a dead end. Nothing is sent,
-/// run or read before ⏎. The same on every platform: the sources are the session's services (an app index, a reminder's
-/// reading of a time); where a platform has none, those rows don't appear.
+/// (a sum's value, a web address, an app or folder, a reminder for a time in it), then Ask AI, and, where the window in
+/// front may go with it, Ask AI with what's in front (0.7.7, revision 8: `Composer+AskRows.swift`), then the writing
+/// actions (Improve, Translate, the user's own AI instructions once used). Nothing is sent or run before ⏎; only the
+/// window in front is read, on the device, for the row that would take it. The same on every platform: the sources are
+/// the session's services (an app index, a reminder's reading of a time); where a platform has none, those rows don't
+/// appear.
 public enum OneAt {
     /// What a row does with ⏎.
     public enum Action: Equatable, Sendable {
@@ -22,6 +24,9 @@ public enum OneAt {
         case write(Command)
         /// The selection rewritten as the text typed says (`Command.edit`, what `@improve text` does on a selection).
         case edit
+        /// Ask AI with what is in front: the text typed, and the window the field is in, read on the device as it is typed
+        /// (`Composer+AskRows.swift`). Next to Ask AI's own row (`.write(.question)`), which sends only what was typed.
+        case askFront
 
         /// What tells two rows apart while the list changes: a highlight stays on its row.
         public var id: String {
@@ -32,6 +37,7 @@ public enum OneAt {
             case let .reminder(reminder): return "reminder:" + reminder.title
             case let .write(command): return "write:" + command.name
             case .edit: return "edit"
+            case .askFront: return "askFront"
             }
         }
 
@@ -43,6 +49,7 @@ public enum OneAt {
             case .open: return .open
             case .reminder: return .reminder
             case .edit: return .improve
+            case .askFront: return .question
             }
         }
     }
@@ -94,6 +101,10 @@ public enum OneAt {
         /// The words of the user's commands (summary, title, keywords), split and folded as `OneAt.words` does: what a
         /// text finds them by besides their names.
         public var words: (Command) -> [String]
+        /// Whether Ask AI with what's in front is offered beside Ask AI (`Composer.offersAhead`), and whether the text
+        /// points at what is in front (`FrontPointer`: that row first then).
+        public var front = false
+        public var pointed = false
 
         public init(text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
                     usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,
@@ -122,9 +133,10 @@ public enum OneAt {
     /// The most of the user's own writing actions listed for a sentence or a selection.
     public static let ownLimit = 3
 
-    /// The rows for `input`, in order ("The order, exactly"): the first rule that applies decides the first row, the
-    /// others that apply follow in the same order, then the writing actions by use in this app (then overall), Ask AI last
-    /// unless a question put it first. With a selection and nothing typed: Reply first in a chat app, Translate or Improve
+    /// The rows for `input`, in order ("The order, exactly"): the rows the text names (a command by its letters or words,
+    /// a sum's value, a web address, an app or a file known at once, a reminder) first, then Ask AI's (with what's in front
+    /// beside it where offered: `askRows`), then Translate for another language, Improve, and the writing actions by use
+    /// in this app (then overall). With a selection and nothing typed: Reply first in a chat app, Translate or Improve
     /// by the selected text, the writing actions, Ask AI about it last; text typed with a selection is an instruction for
     /// it. AI rows aren't offered in an app with No AI, nor Reply outside chat apps, nor a command that is off.
     public static func actions(_ input: Input) -> [Action] {
@@ -194,11 +206,11 @@ public enum OneAt {
             add(.reminder(reminder))
             ruled = true
         }
-        // 6. A question: Ask AI.
-        let question = isQuestion(text)
-        if question, ai, let ask = offered(.question), !input.named.contains(ask) {
-            add(.write(ask))
-            ruled = true
+        // 6. Ask AI, and with what's in front where that is offered, next to each other: first of what a request offers
+        // (0.7.7, revision 8), the pointer words choosing which of the two leads. A question rules Improve out.
+        if ai, offered(.question) != nil, !input.named.contains(.question) {
+            askRows(front: input.front, pointed: input.pointed).forEach(add)
+            if isQuestion(text) { ruled = true }
         }
         // 7. Mostly another language than the main input language: Translate.
         let other = isOtherLanguage(text, main: input.mainLanguage)
@@ -208,12 +220,18 @@ public enum OneAt {
         }
         // 8. Otherwise (no earlier rule applied): Improve.
         if !ruled, input.named.isEmpty, ai, let improve = offered(.improve) { add(.write(improve)) }
-        // The writing actions by use, then Ask AI last; not one whose command the letters named (its row is there).
+        // The writing actions by use; not one whose command the letters named (its row is there).
         let named = Set(input.named.map(\.name))
         writingActions(input, other: other).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
-        if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
         let files = input.files.filter { file in !instant.contains { $0.path == file.path } }.prefix(openLimit)
         return withFiles(rows, files.map(Action.open))
+    }
+
+    /// Ask AI's row, and Ask AI with what's in front's where it is offered (`front`), the latter first where the text
+    /// points at what is in front (`pointed`).
+    static func askRows(front: Bool, pointed: Bool) -> [Action] {
+        guard front else { return [.write(.question)] }
+        return pointed ? [.askFront, .write(.question)] : [.write(.question), .askFront]
     }
 
     /// `rows` with Spotlight's files: they come after the rows are shown, so they never take the first row nor move the
