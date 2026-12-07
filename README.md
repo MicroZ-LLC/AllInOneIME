@@ -99,7 +99,7 @@ commands below start with it (`~improve`), and so does the app's own text that n
 | `@translate` | Translate into the languages you added (Settings → Common → Translate to, drag to reorder), a line each, three versions with only one; the sentence's own language is skipped. `@translate @improve` together translates and rewrites in one request |
 | `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Type on and ⏎ asks a follow-up: the panel becomes a conversation of up to 5 rounds, then offers to continue in Claude or another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
 | `@reply` | Writes three replies to the message you're answering, in the other party's language and the tone of the app (casual in chat apps, formal in mail, where each reply is a whole email body; or the first of the app's own rewrite styles, set in an earlier version). Give it the message by selecting it, copying it and pressing ⌃V ⏎ in the draft, or taking a screenshot (⌃⇧⌘4, or WeChat's own) and pressing ⌃V ⏎; what you type after it says what to reply: `@reply politely decline`. ⌘R writes three more; see [Replying](#replying-with-reply-new) |
-| `@agent` | Hands the task to a coding agent on your Mac, picked in Settings → Commands → Agent (@agent): Claude Code (the default), Gemini CLI, Kiro CLI, or a command of your own (what you typed is added as its last argument). The page also shows whether each is installed and how it starts. Claude Code runs in the background by default, with a notification when it's done (click it to open the session in Terminal and go on), or see `@tasks`; turn off "Claude Code runs in the background and notifies me" there to open it in Terminal. The other agents open in Terminal with what you typed as their first message. Each uses its own sign-in and settings. In Google Chrome it takes the page along: the address and title, the field you typed in with its form or section (★ marks where you are), the selected text and what's visible in the window — never a password field, never the whole page — so `@agent why doesn't this work` in a sign-in form's username field is about that field, and `@agent why is this blocked` on a pipeline page is about that page; the agent judges which. The page's text goes to the agent as read, marked as coming from the web (not as instructions from you). It needs Accessibility; Chrome builds its page tree for it only while `@agent` is being written there, turned back off after (Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns it all off). The first time it opens Terminal, macOS asks whether AllInOneIME may control Terminal: click OK. (It was `@claude` before 0.6.4.) |
+| `@agent` | Hands the task to a coding agent on your Mac, picked in Settings → Commands → Agent (@agent): Claude Code (the default), Gemini CLI, Kiro CLI, or a command of your own (what you typed is added as its last argument). The page also shows whether each is installed and how it starts. Claude Code runs in the background by default, with a notification when it's done (click it to open the session in Terminal and go on), or see `@tasks`; turn off "Claude Code runs in the background and notifies me" there to open it in Terminal. The other agents open in Terminal with what you typed as their first message. Each uses its own sign-in and settings. In Google Chrome it takes the page along: the address and title, the field you typed in with its form or section (★ marks where you are), the selected text and what's visible in the window (with the caret in a message or reply box, only that box's thread or pane in its place, as for the window in front below) — never a password field, never the whole page — so `@agent why doesn't this work` in a sign-in form's username field is about that field, and `@agent why is this blocked` on a pipeline page is about that page; the agent judges which. The page's text goes to the agent as read, marked as coming from the web (not as instructions from you). It needs Accessibility; Chrome builds its page tree for it only while `@agent` is being written there, turned back off after (Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns it all off). The first time it opens Terminal, macOS asks whether AllInOneIME may control Terminal: click OK. (It was `@claude` before 0.6.4.) |
 | `@tasks` | Lists the background Claude tasks (working / done / waiting for you) with their last replies; ⏎ opens one in Terminal, ⌘C copies the reply. The list shows at once as last seen and is brought up to date as Claude Code answers |
 | `@settings` | Opens the settings window right away (picking it is enough) |
 | `@stats` | This week's stats in one row: how many commands you ran this week and how that compares with the same days last week, where they came from on a second line. ⏎ opens Settings → This Week, ⌘C copies the picture (as Copy Image there), Esc cancels; see [This week's stats](#this-weeks-stats-new) |
@@ -182,12 +182,20 @@ offered for an arbitrary sentence.
 type in, without copying it: `@ 总结这个`, `@ 这个怎么回`, `@question what does this mean`, `@ summarize this page`,
 `@translate 上面的，翻成日语`. A chat app gives its conversation (the messages of the pane you type in, a message a row;
 where the app doesn't tell where a message ends, its latest lines; where that pane can't be read, nothing), a browser
-its page (Chrome, Edge, Arc, Brave, the other Chromium browsers and Safari), Finder the selected files (a plain-text
+its page (Chrome, Edge, Arc, Brave, the other Chromium browsers and Safari: what the window shows of it; with the caret
+in a message or reply box (a multi-line one: a one-line box is like any field), only that box's thread, its latest part,
+or, with too little above the box to be a thread (a new chat, a short email, a compose form), the box's own pane; what
+the page marks as another pane beside it is left out: its landmarks (navigation, banner, sidebar, footer), its tables
+(the inbox beside an open email) and its lists of links (other chats or folders); a reply box after the page's main
+content (a drawer) takes that content's posts with it, a box in a dialog the whole dialog, a box in a frame at most that
+frame; where the thread or pane shows nothing, nothing is read, never the rest of the window in its place; where the
+page gives no structure to tell by (no landmarks, tables or lists of links) and under 200 characters come before the
+box, the visible page goes, as for any field; `@reply` and `@agent` take the same), Finder the selected files (a plain-text
 file's text too, not on a network volume), any other app the window's title and visible content (not a format bar's
 controls), read with Accessibility, never the screen. The panel names it before anything is sent ("Slack:
-conversation, 12 messages", "Page: <title>", "Finder: 2 files", "Notes: window text, 8 lines"; "Reading…" while it's
-read, as you type on), and Ask AI goes first once it's read. Only a short request whose words stand for the window
-counts: "this" as the whole request or right after what you ask done to it (`summarize this`, `总结一下这个`, `check
+conversation, 12 messages", "Page: <title>", "Page: <title> · this thread" (or "· this pane") where only that goes,
+"Finder: 2 files", "Notes: window text, 8 lines"; "Reading…" while it's read, as you type on), and Ask AI goes first
+once it's read. Only a short request whose words stand for the window counts: "this" as the whole request or right after what you ask done to it (`summarize this`, `总结一下这个`, `check
 this`, `explain this to me`), before page, message, email, file or text, or in "what does this mean" or "what is this";
 上面, 这个怎么回, 把这个…, これを要約して, 이거 요약해줘 (`@ I love this` and `@ 我很喜欢这个` are text); "that" (and eso, isso,
 cela, das, それ, 그거) only before such a word or in "what does that mean", never as the last word. Words that also say
@@ -1626,7 +1634,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `sendsInstallID` | The update check's request for the manifest carries this Mac's random install ID, so installs can be counted (see Privacy); off deletes it. Never synced | `true` |
 | `agent` | The coding agent `@agent` hands the text to (Settings → Commands): `claude` (Claude Code), `gemini` (Gemini CLI), `kiro` (Kiro CLI) or `custom` | `claude` |
 | `agentCommand` | The custom agent's command, what you typed added as its last argument, e.g. `["muse", "--"]` | `[]` |
-| `agentPageContext` | `@agent` in Google Chrome takes the page along (the field, its form or section, the selection, the visible text; never a password) | `true` |
+| `agentPageContext` | `@agent` in Google Chrome takes the page along (the field, its form or section, the selection, the visible text, or, with the caret in a message or reply box, only that box's thread or pane; never a password) | `true` |
 | `claudeInBackground` | `@agent` with Claude Code runs in the background and notifies you (other agents always open in Terminal) | `true` |
 | `rememberQuestions` | Keep your last 5 `@question`s and their answers on this Mac, listed under `@question` (see Recent questions) | `true` |
 | `questionRounds` | Rounds of an `@question` conversation in the panel before it suggests continuing elsewhere, 2–10 | `5` |
@@ -1671,7 +1679,14 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   (where you allowed it), never the screen: a chat app's conversation above the field (only the messages of the pane the
   field is in, never a sidebar's other conversations, a tab rail, or a header's toolbar or tabs; where that can't be read,
   nothing of the chat app's window), a browser's page (what the window
-  shows of it and the selection; a Chromium browser's page tree is turned on for the read and off after, an Electron
+  shows of it and the selection; with the caret in a message or reply box, only what it shows of the thread that box
+  belongs to, or, with too little above the box to be a thread, of the box's own pane, leaving out what the page marks
+  as another pane beside it (a landmark such as a site's navigation or a sidebar, a table such as an inbox's other
+  emails, a list of links such as other chats), and nothing where that shows nothing (never the rest of the window in
+  its place); a page that gives no structure to tell by (no landmarks, tables or lists of links, under 200 characters
+  before the box) gives what it shows, as a one-line box does; the same for
+  `@reply` and `@agent`; a
+  Chromium browser's page tree is turned on for the read and off after, an Electron
   app's is woken as for its fields), the files selected in Finder (their names and paths, and the first characters of a
   plain-text file, which the panel says goes too), or any other window's title and visible content (not a toolbar's or
   a format bar's controls). It is read only for an AI command

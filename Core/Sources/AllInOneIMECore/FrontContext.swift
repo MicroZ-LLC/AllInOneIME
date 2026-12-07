@@ -58,21 +58,31 @@ public struct FrontContext: Equatable, Sendable {
     public var isEmpty: Bool {
         switch source {
         case let .conversation(_, messages, _): return Self.lines(messages).isEmpty
-        case let .page(page): return Self.nonEmpty(page.visible) == nil && Self.nonEmpty(page.selection) == nil
+        case let .page(page):
+            return Self.nonEmpty(page.visible) == nil && Self.nonEmpty(page.selection) == nil && Self.nonEmpty(page.thread) == nil
         case let .files(files): return files.isEmpty
         case let .window(_, lines): return Self.lines(lines).isEmpty
         }
     }
 
     /// Its text, at most `limit` characters: a conversation's latest messages (its last lines whole); a page's title, address
-    /// and visible text; the files' names and paths, then a plain-text file's contents; a window's title and lines; each
-    /// from its start.
+    /// and visible text, or, with the caret in a message box, its thread's or pane's, what's nearest the box kept
+    /// (`PageContext.thread`); the files' names and paths, then a plain-text file's contents; a window's title and lines;
+    /// each from its start.
     public func text(limit: Int) -> String {
         switch source {
         case let .conversation(_, messages, _):
             return ReplyContext.lastLines(Self.lines(messages).joined(separator: "\n"), limit: limit)
         case let .page(page):
-            let parts = [page.title, page.url, page.selection, page.visible].compactMap { Self.nonEmpty($0) }
+            let head = [page.title, page.url, page.selection].compactMap { Self.nonEmpty($0) }.joined(separator: "\n")
+            if let thread = page.thread, Self.nonEmpty(thread) != nil {
+                let room = limit - head.count - (head.isEmpty ? 0 : 1)
+                guard room > 0 else { return PageContext.clip(head, limit) }
+                let lines = thread.components(separatedBy: "\n")
+                let kept = PageContext.nearBox(lines, box: page.threadBox ?? lines.count..<lines.count, limit: room).lines
+                return (head.isEmpty ? "" : head + "\n") + kept.joined(separator: "\n")
+            }
+            let parts = [head, page.visible].compactMap { Self.nonEmpty($0) }
             return PageContext.clip(parts.joined(separator: "\n"), limit)
         case let .files(files):
             var parts = files.map { file in file.path.map { "\(file.name) (\($0))" } ?? file.name }
@@ -84,8 +94,9 @@ public struct FrontContext: Equatable, Sendable {
     }
 
     /// What the panel calls it, in the interface language `t`'s: "Slack: conversation, 12 messages" (where the shell
-    /// couldn't tell the messages, "Slack: conversation, 12 lines"), "Page: <title>", "Finder: 2 files", "Notes: window
-    /// text, 8 lines" (one: "1 message", "1 file", "1 line"). The counts are of what goes (`limit`).
+    /// couldn't tell the messages, "Slack: conversation, 12 lines"), "Page: <title>" ("Page: <title> · this thread" where
+    /// only the message box's thread goes, "· this pane" its pane), "Finder: 2 files", "Notes: window text, 8 lines" (one:
+    /// "1 message", "1 file", "1 line"). The counts are of what goes (`limit`).
     public func chip(_ t: InterfaceWords, limit: Int = ReplyContext.Limits.message) -> String {
         switch source {
         case let .conversation(_, _, rows):
@@ -97,8 +108,10 @@ public struct FrontContext: Equatable, Sendable {
             guard count != 1 else { return t.tr("\(app)：对话，1 条消息", "\(app): conversation, 1 message") }
             return t.tr("\(app)：对话，\(count) 条消息", "\(app): conversation, \(count) messages")
         case let .page(page):
-            let title = Self.nonEmpty(page.title) ?? Self.nonEmpty(page.url) ?? app
-            return t.tr("网页：\(SessionText.preview(title, limit: 40))", "Page: \(SessionText.preview(title, limit: 40))")
+            let title = SessionText.preview(Self.nonEmpty(page.title) ?? Self.nonEmpty(page.url) ?? app, limit: 40)
+            guard Self.nonEmpty(page.thread) != nil else { return t.tr("网页：\(title)", "Page: \(title)") }
+            return page.threadPane ? t.tr("网页：\(title) · 这一栏", "Page: \(title) · this pane")
+                : t.tr("网页：\(title) · 这段对话", "Page: \(title) · this thread")
         case let .files(files):
             let count = files.count
             guard count != 1 else { return t.tr("\(app)：1 个文件", "\(app): 1 file") }
