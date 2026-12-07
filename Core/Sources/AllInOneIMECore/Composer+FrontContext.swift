@@ -256,6 +256,9 @@ extension Composer {
     /// Whether the draft takes the window at all: one @ (the row picked decides), or a command that does
     /// (`takesFrontContext`).
     var frontTaken: Bool {
+        // The one gate of the window in front (`Features.frontContext`): off, no draft takes it, so no pointer is looked
+        // for, no read is asked for or waited for, no chip shows and the keys and one @'s rows are as in 0.7.6.
+        guard Features.frontContext else { return false }
         guard let command = draftCommand else { return oneAt != nil }
         return Self.takesFrontContext(command)
     }

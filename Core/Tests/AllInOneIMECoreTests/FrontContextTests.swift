@@ -5,6 +5,7 @@ import Testing
 
 /// The window in front read for a request that points at it (`FrontContext`, Composer+FrontContext.swift): when the
 /// composer asks for it, what the panel calls it, how the request takes it, and the session's seam to the shell.
+@Suite(FrontContextSwitchedOn())
 struct FrontContextTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
