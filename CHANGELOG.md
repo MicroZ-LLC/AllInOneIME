@@ -2,6 +2,223 @@
 
 English | [中文](CHANGELOG.zh-CN.md)
 
+## 0.7.7 (2026-12-07)
+
+### Added
+
+- The start (Get Started on a fresh install) has four steps now, with a Permissions step after switching to
+  AllInOneIME: a card with Accessibility (Required: reading the selected text for commands, putting results in its
+  place, keeping a panel's keys from the app and placing the panel at the caret) and Notifications (Optional: a note
+  when an agent or a script finishes). Each row shows a green checkmark once allowed, as you allow it, else a button:
+  Allow shows macOS's prompt and opens Privacy & Security → Accessibility, Turn On asks for notifications (or opens
+  Notifications in System Settings if you turned them down). Continue goes on to connecting an AI; it never goes on by
+  itself, and an AI that is ready already doesn't skip it. What other features need (Automation for Terminal, Notes
+  and Messages, Contacts, Reminders, the microphone) macOS still asks for the first time you use them.
+- Voice input is back (trial), with two ways to talk: hold `fn` on its own for about half a second, speak, and let go;
+  or press `fn` and `⌃` together and let go to talk without holding a key, then do that again to stop (it also stops by itself after 30 seconds without a new word recognized, and after 10 minutes in all even if others keep talking or a TV is on: what was heard goes in, nothing is sent; nothing heard at all ends like `Esc`; holding `fn` never stops on its own; set the 10 minutes under the switch in Settings → Typing, "Hands-free talking stops after": 1, 5, 10, 30 or 60 minutes, or 1 to 60 as `voiceLimitMinutes` in the config file). What was heard
+  goes into the field or the draft. Speech is recognized on this Mac and never uploaded. It is off until you turn it on
+  in Settings → Typing ("Hold fn to talk, release to stop", `voiceInputOn` in the config file; a config from an earlier
+  version doesn't turn it on); the first use asks for the microphone. `Esc` cancels; with a command typed, ⏎ (or your
+  action key) stops and runs it once the words are recognized. `fn` with another key or a click never starts it: a key,
+  a click or the pointer moved before it starts, and a key or a click while you hold it, and nothing is recorded or put
+  in; `fn` `⌃` with a third key (`fn` `⌃` `←`, or the other `⌃`) is the system's or the app's. While you talk hands-free,
+  a click or leaving the field drops the recording, and any other key stops it and puts in what was recognized so far
+  before the key does what it does (`⌃V` then opens clipboard history). Locking the screen or the Mac going to sleep drops
+  a recording, held or hands-free, as leaving the field does. Starting again while the last one is still being
+  recognized puts in what was recognized of it first. Neither way starts while clipboard history is open; with the `@`
+  list open, the command highlighted takes the words. A quick tap of `fn` says "Hold fn to talk" only where macOS does nothing on `fn`, so a tap that switches
+  the input source or opens Emoji & Symbols says nothing. It needs a keyboard with an `fn` key that macOS sees. If macOS
+  has its own action for `fn` (System Settings → Keyboard), the switch's note and Troubleshoot… say to set what pressing
+  `fn` does to "Do Nothing" (Troubleshoot… opens the Keyboard settings); where `fn` changed the input source, `⌃Space`
+  does that then. If another app also listens for `fn` held or `fn` `⌃` (WeChat's voice input does by default), both
+  record: the switch's note says to turn that app's shortcuts off.
+- A text field picks its input language from what is around it (a trial): the text already before the caret, else the
+  language you last typed in that conversation (Slack's channel, a browser tab, a chat: remembered by a salted hash of
+  the window's title without its unread count and, where the window shows it apart (WhatsApp, Messages), the chat's
+  name; never the title or the name; only where the title tells the conversation apart: a web page's, or one with the
+  chat's name), else the last messages above the field in any app that shows them to Accessibility (Slack, browsers,
+  Notion, WhatsApp, Messages, LINE …; WeChat shows none), without the times, dates and senders' names over them, else
+  the app's starting input as before. It switches only before you type, shows the switch as a tap of `Shift` does, and
+  never undoes your own `Shift` in that conversation. A browser's address bar or a search field is no conversation: only
+  its own text tells. Never in password fields, password managers, terminals, remote desktops or fields that start in
+  Code. Privacy → Learned… → Forget All forgets the conversations' languages, and so does Forget on This week's stats
+  row there (it replaces the salt they are hashed with).
+- In the Chinese input (full pinyin), letters that are no pinyin and an English word (`hello`, `github`, `kubectl`) have
+  the word first, so `Space` puts it in; after an English word and a space with no Chinese just before it (`I `, not
+  `这个 bug `), letters that are pinyin too (`can`, `he`, `long`) offer the English word first. An English word picked right after a Latin letter or a digit goes in after a
+  space.
+- WeChat starts in Chinese where Chinese is one of your input languages (it tells nothing of its chats, so nothing is
+  remembered or read there); its own starting input in Settings, or the one learned there, comes first.
+- The settings search's Change: … (and Settings → Common's field to say what to change) changes the magic key too:
+  "use ~ as the magic key" or "把魔法键换成 #" shows its row, `Magic key: @ → ~`, and Apply sets it at once (the magic key
+  card shows the new one), with Undo as for the other settings. It takes only the symbols Settings offers, `~` `!` `@`
+  `#` `$` `%` `^` `&` `*` `+`; anything else, `|` too (a config file that has it keeps it), is refused, saying which ones
+  work. In `config.json` it is `commandTrigger`.
+- macOS Text Replacements come up among the candidates (#249). While you type Chinese (full pinyin, Shuangpin, Zhuyin,
+  Wubi, and the English words among pinyin's candidates), letters that are a shortcut in System Settings > Keyboard >
+  Text Replacements (in any case) offer its full text as a candidate: the second when they have candidates of their
+  own (the first stays chosen), else the first. Pick it as any candidate (its number, a click, ↑↓ then ⏎ or Tab, Space
+  while it's chosen): the whole text goes in, line breaks kept, and nothing is learned from it. Moved onto it (↓, or →
+  in a row), a punctuation mark puts it in, then the mark, as with any candidate you move onto (`[` and `]`: see their entry). Nothing is
+  replaced by itself: a space or a punctuation mark right after the shortcut does what it did. Only shortcuts of letters
+  are offered. A change in System Settings shows from the next word, no restart. Settings → More Settings → Input and
+  keys → Chinese → Text Replacements turns it off (`textReplacements`), and searching Settings for "Text Replacements"
+  finds it. Snippets (`@sig`) stay as they are.
+- Quick (速成, Simplified Cangjie, #234): Settings → Common → Chinese typing → Quick types each character with the first
+  and last letters of its Cangjie code (`a` 日, `of` 你, `hi` 的, `x` 的, `z` 我; `ofhi` 你的 as a phrase) with Rime's own
+  Quick (rime-quick and rime-cangjie's table, which come with the Chinese language pack, version 1.1.0: with an earlier
+  pack, Settings → Common says the Chinese language pack needs an update, and Download gets it; pinyin types until
+  then). It works as Wubi 86 does: the candidates are in the panel as every way's, the first row chosen, Space or a
+  digit puts one in, a code with one candidate still waits for you, ← → move the caret in the code a letter at a time, and the panel's line shows the letters you typed (`of hi`),
+  not Cangjie's radicals. `` ` `` then pinyin looks a character up; `'` ends a code, `;` is punctuation. Its dictionary
+  is in Traditional characters: picking Quick when you never picked Characters sets them to Traditional (Hong Kong);
+  Taiwan's and Simplified ones work too, converted. Removed candidates and a tap of Shift work as with Wubi; fuzzy
+  pinyin, personal dictionaries, shape codes and English words don't apply to it, and the words it learns stay in
+  Quick's own. Settings search finds it as quick, sucheng, jianyi, 速成 or 簡易; in `config.json`,
+  `"pinyinScheme": "quick5"`.
+- The Chinese language pack updates itself: when the app starts and when it checks for its own updates, a newer
+  Chinese pack made for this version is downloaded and installed in the background, checked as a download is, and
+  pinyin goes on with it without a restart; nothing is shown meanwhile, and a pack you removed is never downloaded.
+  Turning off Check for updates automatically (Settings → About) turns it off too. If it fails three times in a row (it
+  tries again at most every six hours), Settings → Common says the Chinese language pack needs an update, with Download.
+  It asks `https://languages.allinoneime.com/packs.json` for the signed list of packs and downloads the pack from its
+  GitHub release, with no install ID; the pack's Lua scripts run in the input method (README's Privacy says what that
+  means).
+
+### Changed
+
+- Long lists in Settings collapse: Settings → AI's MCP Servers and Settings → Commands' Your Commands, Script
+  Extensions and Plugins show all their rows up to 3; with 4 or more, the page starts with a short list and a row
+  "Show all 12 servers ▸" (commands, extensions, plugins) under it, and "Show less ▴" folds it again. Collapsed, MCP
+  Servers shows the servers checked (those the AI chat may use) and the other lists their first 3; a command from
+  another Mac that awaits Allow, or one with a built-in command's name, always shows. A click, `Space` or `Return` on
+  the row opens or folds the list; each page shows them folded again, nothing is saved. Searching Settings for one of
+  these lists opens it. No new setting.
+- Settings → Common shows the magic key right under the field to say what to change: the key in use drawn as one large
+  Mac key with only its symbol on it, centered (`@`, or the one you picked), what it does ("Typed at the start of a
+  line, it opens the commands") and an example such as `@` → command panel · e.g. `@translate`. The other symbols
+  stay out of the way until you want them: click the key or Change (or press `Space` or `Return` on it) and the Mac
+  keyboard's number row opens under it, inline and as wide as the card, its keys printed as on the keyboard (`~` over
+  `` ` ``, `!` over `1` … `+` over `=`), the symbols it can be among them: `~` `!` `@` `#` `$` `%` `^` `&` `*` `+`
+  (`!`, `$` and `^` are new; `|` isn't offered any more, but a config file that has it keeps it). `(`, `)` and `_` are
+  there, dimmed: they can't be picked. Pick `!`, `$` or `^` and, typed anywhere but at the start, it gives `！`, `¥` or
+  `……` as usual (`你好！`), as any magic key is the key it is there (see the magic key's own entry). The one in use is
+  ringed and printed in the accent color
+  and sits a little lower,
+  `@` is marked default. Click a key to pick it: it presses down and is saved at once; its lower symbol is wiped away as
+  its symbol slides to the middle and grows, then it flies up into the big key's place as the row closes, in about
+  0.3 s. `Esc` (wherever the focus is on the card), Cancel or the big key again close the row with nothing changed. The
+  keyboard focus goes to the row as it opens: `←` `→` move along it, over the dimmed keys, and `Space` or `Return`
+  picks; VoiceOver reads the big key as a button ("Magic key, tilde") and the row as a group of radio buttons, the one
+  in use selected, the dimmed ones "not available". With Reduce Motion the row and the new symbol simply fade. In
+  `config.json` it is still `commandTrigger`. Commands and features keeps Translate to.
+- While you hold fn to talk, the candidate box's status line starts with red sound bars instead of the 🎙
+  emoji, moving with how loud you speak (still, with Reduce Motion), and says "Listening…"; once you let go, the bars
+  stay low and gray while it says "Recognizing…". What you said shows once, in the input line on top, no longer a
+  second time in the status line.
+- Typing pinyin with the candidates in a row (the default), ← → move the caret in the pinyin, as macOS's own Pinyin
+  does: with the first candidate chosen, ← moves the caret back a syllable (`zhe shi xi tong|` → `zhe shi xi| tong`), → one letter on (`xi t|o n g`), the candidates
+  then for what is before it, and → moves it on; at the start ← does nothing. With the caret at the end, → goes on to the
+  next candidate and ← back; on the first, ← moves the caret again. The caret isn't drawn while you choose among the
+  candidates. Full pinyin, double pinyin and Zhuyin; in a column ← → still turn the page.
+- ⌘← ⌘→ go to the start and the end of the pinyin being typed (they went to the app), as Home and End do.
+- A click in the pinyin line of the candidate panel puts the caret between the letters clicked (after the last: at the
+  end); the candidates follow it, and the app keeps the focus.
+- Wubi 86 moves its caret as pinyin does: with the candidates in a row (the default) and the first one chosen, ← moves
+  the caret back a letter of the code (`wqvb` → `wqv|b`), the candidates then for the letters before it, and → moves it
+  on; at the start ← does nothing. With the caret at the end, → goes on to the next candidate and ← back; the caret
+  isn't drawn while you choose among the candidates. Space or a digit picks for the letters before the caret, the rest
+  still typed. ⌘← ⌘→ go to the code's start and end (they went to the app), and a click in the code's line in the
+  candidate panel puts the caret between the letters clicked. In a column ← → still turn the page.
+- ⌘← ⌘→ go to the start and end of the pinyin or code while you choose among the candidates too (⌘← only took the
+  highlight back to the first candidate).
+- In terminals and code editors a plugin's suggestion rows put in what its `insert.terminal` says (`"{arg}"`,
+  `["{arg} {title}", "{arg}"]`), as `default` and `chat` do in their apps, while Insert is the source's own; a plugin
+  without `terminal` still puts in `{match}` there, `null` still shows no rows, and a template that replaces the token
+  is skipped in terminals, which don't tell their text (code editors that do tell it replace the token).
+- Typing pinyin, the pinyin line shows what you typed in syllables wherever the caret is, as macOS's own Pinyin does:
+  `zhe shi xi| tong pin yin` with the caret between two syllables, and the syllable the caret is inside letter by
+  letter, `zhe shi xi t|o n g pin yin` (the part after the caret no longer runs together, `zhe shi xi t|ongpinyin`). ←
+  goes to the syllable boundary before the caret (from inside a syllable to its start, from a boundary a syllable back)
+  and → a letter on; ⌥← ⌥→ go a syllable at a time. A click in the line puts the caret between the letters clicked, as
+  they are shown. Full pinyin, double pinyin and Zhuyin; Wubi 86's codes keep their letters.
+- The magic key (`@`, or the one you picked) opens the commands only at the start: in an empty field, at the start of a
+  line, or where nothing is known of what is before the caret (a terminal after a click, a field that tells nothing,
+  with nothing typed there yet). Anywhere else it is the key it is, as where it isn't the magic key: after a word, a
+  digit, a space, punctuation or Chinese, `@` is just text (`hello@`, `hi @`, `谢谢@张三`), and in Chinese input `!`, `$`
+  and `^` give `！`, `¥` and `……` (`你好！`, `hello！`). With text selected it opens the commands for the selection, as
+  before. Where the app doesn't tell what is before the caret (a terminal, WeChat), what you typed or AllInOneIME put in
+  there last counts, a candidate clicked in the panel too. Settings → Common's magic key card says so: "Typed at the
+  start of a line, it opens the commands."
+- The menu bar panel is now a set of widgets side by side on one pane of glass: reminders as a to-do card with round
+  check circles and how many at the top, the notes saved with `@note` on a yellow sticky note, this week's commands in
+  big type with the change from last week and the days so far as a line, Claude tasks and background commands with their
+  progress as rings, and autocomplete's switch. Clicking a row, ticking off a reminder, removing a row with a right-click
+  or a two-finger swipe, Refresh and the notices work as before; a row swiped open stays inside its card, its text ending
+  in "…", its Remove button beside it.
+- In full pinyin and Shuangpin, `[` and `]` do the same with every highlighted candidate: when it is Chinese, they put in
+  its first or last character alone (as rime-ice does with its own candidates), a Text Replacement in Chinese included;
+  when it isn't (an English word among the candidates, rime-ice's own included, a Text Replacement in Latin letters),
+  the candidate goes in, then the bracket (`【` `】`, or `[` `]` with English punctuation), as with any punctuation mark.
+  An English word highlighted no longer swallows the key or puts in only its first or last letter, and with rime-ice's
+  English punctuation (中英标点) on, the mark typed after an English word or a Text Replacement is no longer lost. In
+  Microsoft, Sogou and Ziguang Shuangpin `;` is always the final it types (`ing`), an English word highlighted too, while
+  `⇧;` stays punctuation. Wubi, Quick and Zhuyin keep what they did.
+- Shape codes: the Cangjie table now comes with the Chinese language pack (version 1.1.0) instead of the app, as Quick's
+  data does: what it is made from says GPL in its header, and the app carries no such file. With an earlier Chinese
+  pack, Settings → Common says the Chinese language pack needs an update, and Download gets the new one; until then
+  Cangjie leaves `` ` `` as rime-ice's, and Moqi, Xiaohe shape and Wubi 86 work as before.
+- Chinese input: rime-ice's Lua scripts and its lunar database now come with the Chinese language pack (version 1.1.0)
+  instead of the app, which carries nothing GPL any more: only its own two filters (the shape codes' and the removed
+  candidates') stay, linked in beside the pack's scripts. With an earlier Chinese pack, pinyin, Shuangpin, the shape
+  codes and removed candidates type as before (with a `rime_ice.custom.yaml` of your own too, even one that adds one of
+  rime-ice's optional scripts such as `lua_filter@*cn_en_spacer`), the app putting a stand-in that does nothing in the
+  place of each missing script, without the features of rime-ice's scripts until the new pack is there:
+  dates and times (`rq`, `sj`, `xq`), the lunar date (`nl`, `N20250129`), the calculator (`cC1+2`), capitals (`R123`),
+  Unicode (`U62fc`), `uuid`, pinned candidates, longer words first and the radicals' pinyin after `` ` ``.
+- The disk image carries the GNU GPL v3's text that the LGPL-3.0 of the Zhuyin and Wubi data asks for
+  (`LICENSE-GPL-3.0.txt`) in place of rime-ice's licence.
+- WhatsApp, Signal, LINE and Lark/Feishu are chat apps now, as WeChat, Slack and Telegram are: Translate as You Type
+  and `@reply` write casually there, each of `@reply`'s replies one short chat message; with text selected, `@` lists
+  Reply first; and in LINE and Lark/Feishu a suggestion row puts in what it puts in in chat apps (`@github`'s link too).
+
+### Fixed
+
+- With suggestion rows showing, a key you type counts once in Slack and other apps: typing `CR-` after `CR` no longer
+  asks the plugin for `CR--`, and the row you pick then goes in instead of nothing. Two quick presses of the same key
+  (`--`) are still two.
+- A suggestion row that can't put anything in says why in the log, never just "a row put in (0 characters)".
+- An extension source's own daily check that fails (an ssh source without a key loaded: "Permission denied") is no
+  longer logged as an error; its row in Settings still shows it, and Check Now still reports it.
+- A field's language is no longer chosen from text that isn't a conversation's (with Finder in front, file and folder
+  names switched it to English). The messages above a field are read only in a field you type text in, never in a
+  search field, a name being renamed in a list or a toolbar's field; outside a web page, only what looks like a chat
+  counts (several pieces of text in the field's own pane, no form's fields among them), so a note, a document or a mail
+  you write keeps the app's last language.
+- An OpenAI-compatible service that answers a streamed request with nothing, or with an error after the stream started
+  but before any answer text, now gets the request again once without streaming. Before, the answer was empty. When the
+  stream had nothing in it, or the error wasn't one of its `data:` events (a service that can't stream), that service
+  and model are then asked without streaming until the app restarts: rewrites, translations and Test Connection work
+  with it, and Test Connection says "(without streaming…)". After an error event, likely a passing one, the next
+  request streams again. A service that answers a streamed request with one whole JSON answer (`application/json`) has
+  it read as the answer. An error such a service sends partway is shown with its status and detail instead of being
+  skipped, and errors name the provider in use: Test Connection with the Claude API, Gemini or an OpenAI-compatible
+  service no longer says "Couldn't read the Bedrock response: no result".
+- This Week (Settings → This Week, `@stats`, the picture and the menu bar panel's card) starts on the first day of the
+  week your Mac is set to (System Settings → General → Language & Region), instead of always on Monday; the weekday
+  names under the bars and in "through Friday" follow it. Every day already counted is kept and counted in its week.
+- The menu bar panel: its header with the refresh button stays put while the cards scroll under it; it's never taller
+  than the screen leaves room for above the Dock, and it drops down at its full height at once.
+- `@agent` and `@reply` in Google Chrome no longer take the page around a reply box: with the caret in a message or
+  reply box (a multi-line one), they take only the thread that box belongs to, its latest part, or, with too little
+  above the box to be a thread (a new chat, a short email, a compose form), the box's own pane, leaving out what the
+  page marks as another pane beside it (navigation, banner, sidebar, footer, the inbox beside an open email, lists of
+  links such as other chats or folders). A reply box in a dialog takes the dialog, a box in a frame at most its frame;
+  where that shows nothing, nothing is read, never the rest of the page. A one-line box, or a page with no structure to
+  tell by and under 200 characters before the box, takes the visible page as before.
+- With Traditional characters (Taiwan or Hong Kong) chosen under Characters, Wubi 86 and Xiaohe shape codes no longer
+  empty the candidates: `` yu`qg `` lists 魚 with Wubi 86, as `` yu`da `` does with Xiaohe shape. (thanks [@zerolovesea](https://github.com/zerolovesea), #182)
+
 ## 0.7.6 (2026-11-28)
 
 ### Added
