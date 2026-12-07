@@ -31,14 +31,13 @@ public enum SuggestionsAppClass: Equatable, Sendable {
     static let launchers = ["com.raycast.macos", "com.runningwithcrayons.alfred", "com.apple.spotlight", "at.obdev.launchbar"]
     static let launcherPrograms: Set<String> = ["powertoys.powerlauncher.exe", "flow.launcher.exe", "wox.exe"]
 
-    /// The chat apps (`AppClass`'s: WeChat, Slack, Messages, Telegram, Discord, Teams), Electron chat apps, and the
-    /// Chromium browsers (Chrome, Edge, Brave, Arc, Vivaldi, Opera), whose web apps are chats; by the beginning of their
-    /// ids, in small letters.
+    /// The chat apps (`AppClass`'s: WeChat, Slack, Messages, Telegram, Discord, Teams, WhatsApp, Signal, LINE,
+    /// Lark/Feishu), other Electron chat apps, and the Chromium browsers (Chrome, Edge, Brave, Arc, Vivaldi, Opera), whose
+    /// web apps are chats; by the beginning of their ids, in small letters.
     static let chatApps = AppClass.chatApps.map { $0 } + [
         "com.google.chrome", "com.microsoft.edgemac", "com.brave.browser", "company.thebrowser.browser", "com.vivaldi.vivaldi",
-        "com.operasoftware.opera", "org.whispersystems.signal-desktop", "im.riot.app", "mattermost.desktop",
-        "org.zulip.zulip-electron", "chat.rocket", "com.electron.lark", "com.bytedance.lark", "com.alibaba.dingtalkmac",
-        "com.skype.skype", "net.whatsapp.whatsapp", "desktop.whatsapp",
+        "com.operasoftware.opera", "im.riot.app", "mattermost.desktop", "org.zulip.zulip-electron", "chat.rocket",
+        "com.alibaba.dingtalkmac", "com.skype.skype",
     ]
     static let chatPrograms: Set<String> = [
         "chrome.exe", "msedge.exe", "brave.exe", "arc.exe", "vivaldi.exe", "opera.exe", "slack.exe", "discord.exe", "teams.exe",

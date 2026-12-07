@@ -1155,9 +1155,9 @@ focus from the app. Click "ZH" to switch the input language, as a tap of Shift d
 translation languages, the current one checked, and click one: it's what it translates into at once (the chip and the
 next translation follow) and from then on. The keys work as before; one closes the list.
 
-- **Tone**: it follows the app: casual in chat apps (WeChat, Slack, Messages, Telegram, Discord, Teams), formal in mail
-  apps (Mail, Outlook, Spark), natural elsewhere; an app with rewrite styles of its own from an earlier version, the first
-  of them.
+- **Tone**: it follows the app: casual in chat apps (WeChat, Slack, Messages, Telegram, Discord, Teams, WhatsApp, Signal,
+  LINE, Lark/Feishu), formal in mail apps (Mail, Outlook, Spark), natural elsewhere; an app with rewrite styles of its own
+  from an earlier version, the first of them.
 - **Apps**: switching to another app (one with no text field too) turns it off, with no notice, and coming back leaves
   it off, unless that app has "Always Translate as You Type" (「总是边打边译」) from an earlier version (`translateAlways` in
   its profile, see [Per-app settings](#per-app-settings-new)): there it comes on by itself. In an app with No AI it does nothing: text goes in as typed, with a notice; so

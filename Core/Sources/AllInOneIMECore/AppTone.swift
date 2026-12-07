@@ -44,7 +44,7 @@ public enum AppTone: String, CaseIterable, Equatable, Sendable {
 /// What kind of app a bundle id is, for the tone it gets by default (`AppTone`) and the shape of a reply (`@reply`: a chat
 /// message, or an email body).
 public enum AppClass: Equatable, Sendable {
-    /// Messaging (WeChat, Slack, Messages, Telegram, Discord, Teams): casual.
+    /// Messaging (WeChat, Slack, Messages, Telegram, Discord, Teams, WhatsApp, Signal, LINE, Lark/Feishu): casual.
     case chat
     /// Email (Mail, Outlook, Spark): formal.
     case mail
@@ -54,7 +54,9 @@ public enum AppClass: Equatable, Sendable {
     static let chatApps: Set<String> = [
         "com.tencent.xinwechat", "com.tinyspeck.slackmacgap", "com.apple.mobilesms", "com.apple.ichat",
         "ru.keepcoder.telegram", "org.telegram.desktop", "com.tdesktop.telegram", "com.hnc.discord",
-        "com.microsoft.teams", "com.microsoft.teams2",
+        "com.microsoft.teams", "com.microsoft.teams2", "net.whatsapp.whatsapp", "desktop.whatsapp",
+        "org.whispersystems.signal-desktop", "jp.naver.line.mac", "com.electron.lark", "com.bytedance.lark",
+        "com.bytedance.macos.feishu", "com.larksuite.larkapp",
     ]
     static let mailApps: Set<String> = [
         "com.apple.mail", "com.microsoft.outlook", "com.readdle.smartemail-mac", "com.readdle.sparkdesktop",
