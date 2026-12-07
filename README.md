@@ -206,18 +206,23 @@ above 2GB` are text. `@please improve this sentence`, `@improve I know that`, `@
 anything with a colon, a quote, a link, or more than six words (fifteen Chinese characters), twelve (thirty) where the
 request names what it points at ("this page", 上面: `@question what does this page say about revenue` points), is the text
 to work on, as before. A word at the end that you're still typing counts once a punctuation mark follows it or you pause
-for half a second, so the panel names the window before you send. Nothing of the window is sent before that: when the
-action key is what makes the request point, or you press it (⏎, Tab) while "Reading…" shows, it sends nothing (in One @
-it picks no row, unless you moved to one with ↑↓: once the window is read Ask AI is first); once the panel names the
-window it says so, and ⏎ again sends it. With nothing but the pointer (`@translate 这个`) the window's text is what's
-worked on. `@translate` and `@improve` take the window only when the request is the pointer, alone, into a language (in
+for half a second, so the panel usually names the window before you send. One key sends: when the action key is what
+makes the request point, or you press it (⏎, Tab) while "Reading…" shows, the request waits for the window and goes with
+it as soon as it is read, the panel naming it (in One @ that is Ask AI, first once the window is read, unless you moved
+to another row with ↑↓); change the text before then, or switch apps, and nothing is sent. With nothing but the pointer
+(`@translate 这个`) the window's text is what's worked on. `@translate` and `@improve` take the window only when the
+request is the pointer, alone, into a language (in
 any interface language: `@translate this page into Japanese`, `@translate 把这个翻成日语`, `@translate これを英語に翻訳して`,
 `@translate 이거 영어로`, `@translate esto al inglés`) or before a comma and their instruction (`@translate 上面的，翻成日语`,
 `@translate 这个，正式一点`); `@translate 这个怎么卖`, `@translate I love this` or `@translate 这个，我觉得不行` translates what
 you typed, as before. Other commands take the window as what your request is about. Change the
 text so that it no longer points and the window is set aside, not sent; ⌫ with nothing typed after the command (or after
-a lone `@`) takes it off for that draft. A read that takes too long isn't tried again in that draft: ⏎ sends without the
-window (in One @, Ask AI stays first). A saved question asked again with ⌘R never reads it. Nothing readable (WeChat 4 shows Accessibility nothing): a hint to paste a screenshot with ⌃V. Never
+a lone `@`) takes it off for that draft. Where nothing can be read (WeChat 4 shows Accessibility nothing), or the read
+takes too long, it isn't tried again in that draft, and while the request points at the window nothing is sent without
+it: the panel says "Can't read this app: take a screenshot and press ⌃V to paste it", and what would take the window is
+dimmed and does nothing (in One @, Ask AI, first; in `@question 这个是什么意思`, the action key); the other rows work as
+usual. Change the request so that it no longer points, or paste a screenshot with ⌃V, and it goes as usual. A saved
+question asked again with ⌘R never reads it. Never
 during secure input, in an app with No AI, in a password field, a terminal or a password manager; Settings → More
 Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off. See [Privacy](#privacy).
 
@@ -1692,8 +1697,8 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   a format bar's controls). It is read only for an AI command
   (or one @) whose short request stands for the window (see [One @](#one--say-what-you-want-new)), and the panel names it
   before ⏎ (a word at the end still being typed counts once you pause for half a second; when the action key is what
-  makes the request point, or is pressed while "Reading…" shows, it only reads and shows the window, and ⏎ again sends
-  it). It goes only with that request,
+  makes the request point, or is pressed while "Reading…" shows, the request goes as soon as the window is read, the
+  panel naming it, and not at all if you change the text or the app meanwhile). It goes only with that request,
   to the AI you chose, with sensitive information hidden as for any request; a question asked with it isn't kept in your
   recent questions. Never read: during secure input, in an app with No AI, in a field the Mac hasn't told is no password
   field (nor any password field's value), in a terminal or a password manager, the input method's own windows; a file
