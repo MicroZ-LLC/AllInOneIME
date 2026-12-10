@@ -22,6 +22,7 @@ enum JSONFileText {
         for (index, member) in members.enumerated() { last[member.key] = index }
         var inserts: [(String, AIConfig.JSONValue)] = []
         var edits: [(range: Range<Int>, text: [UInt8])] = []
+        var removed = Set<Int>()
         for key in keys.sorted() {
             guard let index = last[key] else {
                 if let value = object[key] { inserts.append((key, value)) }
@@ -31,24 +32,29 @@ enum JSONFileText {
             if let value = object[key] {
                 edits.append((member.valueStart..<member.valueEnd, Array(encode(value, indent: indentation(of: member, in: bytes)).utf8)))
             } else if members.count == 1 {
+                removed.insert(index)
                 edits.append((open + 1..<close, []))
             } else if index + 1 < members.count {
                 // Up to the next member: its comma and the line break before it go with it.
+                removed.insert(index)
                 edits.append((member.keyStart..<members[index + 1].keyStart, []))
             } else {
                 // The last: from the end of the one before it (its comma goes).
+                removed.insert(index)
                 edits.append((members[index - 1].valueEnd..<member.valueEnd, []))
             }
         }
         if !inserts.isEmpty {
+            let kept = members.indices.last { !removed.contains($0) }
             let indent = members.last.map { indentation(of: $0, in: bytes) } ?? "  "
-            let at = members.last?.valueEnd ?? open + 1
             let added = inserts.map { "\n" + indent + quoted($0.0) + " : " + encode($0.1, indent: indent) }.joined(separator: ",")
-            // Every member removed (the one there was, for another key): the object is the new ones alone.
-            if !members.isEmpty, members.allSatisfy({ keys.contains($0.key) && object[$0.key] == nil }) {
-                edits = [(open + 1..<close, Array((added + "\n").utf8))]
+            if let kept {
+                let at = members[kept].valueEnd
+                edits.append((at..<at, Array(("," + added).utf8)))
             } else {
-                edits.append((at..<at, Array(((members.isEmpty ? "" : ",") + added + (members.isEmpty ? "\n" : "")).utf8)))
+                // Every existing member was removed (or there were none): replace the interior without a leading comma.
+                edits.removeAll()
+                edits.append((open + 1..<close, Array((added + "\n").utf8)))
             }
         }
         // Edits that would overlap (two members removed at the end): not in place.
@@ -57,6 +63,7 @@ enum JSONFileText {
         for edit in edits.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
             bytes.replaceSubrange(edit.range, with: edit.text)
         }
+        guard (try? JSONSerialization.jsonObject(with: Data(bytes))) is [String: Any] else { return nil }
         return String(decoding: bytes, as: UTF8.self)
     }
 

@@ -39,6 +39,11 @@ extension KeySync {
         /// The count now: a move that notes it before it reads anything leaves alone each account changed here since.
         func now() -> Int { locked { count } }
 
+        /// Non-blocking check: whether `account` changed here since `since`, is changing now, or is held by a move.
+        func wasChanged(_ account: String, since: Int) -> Bool {
+            locked { inFlight[account] != nil || writing.contains(account) || changed[account].map({ $0 > since }) ?? false }
+        }
+
         /// `change`, a save or Remove… of `account` (`made`: it went through), counted; made again by a move that held the
         /// account meanwhile, once the move's writes are done. Never waits for a move.
         func change<Result>(_ account: String, made: (Result) -> Bool, _ change: @escaping @Sendable () -> Result) -> Result {
