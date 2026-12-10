@@ -214,15 +214,14 @@ struct FrontContextPageScopeAcceptanceTests {
         }
     }
 
-    /// Through a field's session: "@" and 总结这个, the chip naming the thread, Return. The AI gets the thread only.
+    /// Rewritten (revision 10; was: the chip in the header naming the thread, then Return). Through a field's session:
+    /// "@" and 总结这个: the second row first, its comment naming the thread; Return. The AI gets the thread only.
     @Test func a2_oneAtSummarizeThisShowsTheThreadsChipAndSendsTheThread() async {
-        typealias Front = FrontContextAcceptanceTests
-        let field = Front.Field(Front.Shell(Rig.front(Rig.measuredMailPage())))
-        field.type("@")
-        field.write(pinyin: "zongjiezhege")
+        typealias Ask = AskRowsRig
         let chip = "Page: \(Rig.title) · this thread"
-        #expect(await field.settle { field.header.contains(chip) }, "the chip: \(field.header)")
-        let sent = await field.returnSends()?.prompt ?? ""
+        guard let sent = await Ask.expectSecondFirstAndSent(Ask.Request("", "总结这个", pinyin: "zongjiezhege"),
+                                                            context: Rig.front(Rig.measuredMailPage()), chip: chip, line: Rig.body(4))
+        else { return }
         #expect(sent.contains("总结这个"), "the request isn't in it: \(sent)")
         for word in [Rig.title, Rig.url, Rig.subject, Rig.draft] + (1...4).map(Rig.body) {
             #expect(sent.contains(word), "\"\(word)\" didn't reach the AI: \(sent)")
