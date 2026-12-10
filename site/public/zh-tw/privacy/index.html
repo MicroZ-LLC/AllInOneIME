@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隱私權政策 — AllInOneIME</title>
+<meta name="description" content="AllInOneIME、AllInOneIME Cloud 和 allinoneime.com 收集什麼、為什麼收集，以及怎麼刪除。">
+<link rel="icon" href="/favicon.png">
+<link rel="alternate" hreflang="en" href="https://allinoneime.com/privacy/">
+<link rel="alternate" hreflang="zh-Hans" href="https://allinoneime.com/zh/privacy/">
+<link rel="alternate" hreflang="zh-Hant-TW" href="https://allinoneime.com/zh-tw/privacy/">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .policy { max-width: 760px; padding: 56px 24px 80px; }
+  .policy h1 { font-size: clamp(34px, 5vw, 48px); margin: 0 0 8px; }
+  .policy h2 { font-size: 24px; margin: 40px 0 10px; }
+  .policy p, .policy li { color: var(--muted); }
+  .policy strong { color: var(--text); }
+  .policy ul { padding-left: 1.2em; }
+  .policy li { margin: 6px 0; }
+  .policy a { color: var(--blue-2); }
+  .policy .updated { color: var(--faint); font-size: 15px; }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/zh-tw/"><img src="/images/icon.png" alt="">AllInOneIME</a>
+    <nav class="nav-links">
+      <a href="/privacy/" lang="en">English</a>
+      <a href="/zh/privacy/" lang="zh-Hans">简体</a>
+      <a class="btn btn-primary btn-small" href="/download">下載</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap policy">
+  <h1>隱私權政策</h1>
+  <p class="updated">最後更新：2026 年 11 月 14 日</p>
+
+  <p>AllInOneIME 是 MicroZ LLC（以下稱「我們」）開發的 macOS 輸入法。本政策適用於這個 App、AllInOneIME Cloud（可以在 App 裡登入使用的 AI 服務，可選）以及本網站 allinoneime.com。</p>
+
+  <p><strong>簡單說：你打的字留在你的 Mac 上，除非你用指令把它傳給 AI，或開啟了「續寫」。我們不賣資料，不放廣告，也不追蹤你。</strong></p>
+
+  <h2>App</h2>
+  <ul>
+    <li>打字在你的 Mac 上處理。除了下面說的「續寫」和設定，只有當你在 AI 指令（如 <code>@improve</code>、<code>@translate</code>、<code>@question</code>）裡按下確認鍵時，才會把那段文字傳給你在設定裡選的 AI 服務：Mac 上的 Apple Intelligence、你自己在服務商那裡的帳號（如 Amazon Bedrock、OpenAI、Anthropic、Google），或 AllInOneIME Cloud。你傳給服務商的內容適用該服務商自己的條款。</li>
+    <li>「續寫」（預設關閉）不用按鍵就會傳送文字：每次打字停頓後，把游標所在行、它前面同一語言的最多 200 字和後面最多 200 字傳給你選的 AI 服務。只有開啟了「傳送前隱藏敏感資訊」（設定 →「隱私權」，預設關閉）時才會先隱藏敏感資訊，和所有請求一樣。選的是 Apple Intelligence 或 AllInOneIME Cloud 時，續寫用 Mac 上的 Apple Intelligence，文字留在你的 Mac 上，從不傳給 AllInOneIME Cloud。開啟它的地方都寫明文字傳到哪裡。</li>
+    <li>設定只在你選搜尋的最後一行「修改：…」、或在「排查問題」裡寫了問題（「遇到什麼問題？」）再按「檢查」時，把你在那裡打的字傳給模型，連同允許修改的設定目前的值（從不傳送金鑰），或問題連同遮掉金鑰和路徑的檢查結果：Mac 上的 Apple Intelligence 能用就用它，沒有就用你選的服務。「修改：…」的請求對 Apple Intelligence 太長時，改傳給你選的服務（你選的服務就是 Apple Intelligence 時除外），傳送之前設定裡會先說明。搜尋本身什麼都不傳。</li>
+    <li>App 不統計、不追蹤你在裡面做了什麼，唯一統計的是安裝數（靠下面說的匿名安裝 ID）。它在你 Mac 上的記錄檔不記錄你打的字。</li>
+    <li>你填的 API 金鑰存在 Mac 的鑰匙圈裡。</li>
+    <li>App 每天從 allinoneime.com 下載一次更新清單，這個請求帶一個匿名安裝 ID：在你的 Mac 上隨機產生的編號，不來自你的硬體、帳號或其他任何資訊，只用於統計安裝數，不附帶其他內容。可以在設定 →「隱私權」裡關閉，關閉時也會刪除這個編號。語言包和外掛在你安裝時從 allinoneime.com 和 GitHub 下載。</li>
+  </ul>
+
+  <h2>AllInOneIME Cloud（可選）</h2>
+  <ul>
+    <li><strong>帳號：</strong>你的電子郵件地址，存在 Amazon Cognito 裡。密碼由 Cognito 保管，我們看不到。</li>
+    <li><strong>用量：</strong>你每天的請求次數、方案和剩餘額度，存在我們位於 Amazon Web Services（美國西部）的資料庫裡。</li>
+    <li><strong>你的文字：</strong>轉送給模型服務商（目前經由 OpenRouter）來產生結果。我們不儲存，也不記錄。模型服務商依它自己的條款處理。</li>
+    <li><strong>付款：</strong>由 Stripe 處理。我們只收到訂閱狀態，看不到你的卡號等資訊。</li>
+    <li><strong>錯誤記錄：</strong>只記錄錯誤類型，不含你的文字或帳號資訊。</li>
+    <li><strong>電子郵件：</strong>我們只寄你自己要的信：註冊驗證碼和重設密碼的驗證碼，寄件地址是 noreply@allinoneime.com。不寄電子報或行銷郵件。回覆你的客服信件時用 support@allinoneime.com。</li>
+  </ul>
+
+  <h2>本網站</h2>
+  <p>allinoneime.com 由 Cloudflare 提供服務，Cloudflare 會為了傳送和保護網站處理一般的請求資料（如 IP 位址）。網站不用 cookie，沒有統計，也沒有廣告。</p>
+
+  <h2>分享</h2>
+  <p>我們不出售或出租個人資料。只在運作服務需要時，與上面提到的服務商（Amazon Web Services、Stripe、Cloudflare 和模型服務商）分享，或在法律要求時提供。</p>
+
+  <h2>保存和刪除</h2>
+  <p>AllInOneIME Cloud 在你的帳號存在期間保存帳號資料。要刪除帳號和相關資料，請用帳號的電子郵件寄信到
+  <a href="mailto:support@allinoneime.com">support@allinoneime.com</a>，我們會在 30 天內刪除。App 裡的資料只在你的 Mac 上，刪除 App 或它的資料夾即可清除。</p>
+
+  <h2>兒童</h2>
+  <p>AllInOneIME 不以 13 歲以下的兒童為對象，我們也不會有意收集他們的個人資料。</p>
+
+  <h2>變更</h2>
+  <p>本政策如有變更，新版本會發布在這裡，並更新日期。</p>
+
+  <h2>聯絡</h2>
+  <p>MicroZ LLC · <a href="mailto:support@allinoneime.com">support@allinoneime.com</a></p>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 MicroZ LLC</span>
+    <nav>
+      <a href="/zh-tw/">AllInOneIME</a>
+      <a href="/docs">文件</a>
+      <a href="/privacy/" lang="en">English</a>
+      <a href="/zh/privacy/" lang="zh-Hans">简体</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
