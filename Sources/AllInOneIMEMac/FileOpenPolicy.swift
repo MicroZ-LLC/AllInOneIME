@@ -16,8 +16,11 @@ public enum FileOpenPolicy {
         case reveal
     }
 
-    /// What Terminal runs when they're opened, whatever their permissions.
-    static let runExtensions: Set<String> = ["command", "tool", "sh", "terminal", "term"]
+    /// What opening runs whatever its POSIX execute bit (Terminal scripts/sessions, Java archives, and script languages
+    /// whose default handler or launcher executes `0644` files on APFS).
+    static let runExtensions: Set<String> = [
+        "command", "tool", "sh", "zsh", "bash", "pl", "py", "rb", "jar", "terminal", "term",
+    ]
 
     /// What opening runs by its type, on a volume whose execute bit says nothing: a program (a Unix executable, a Java
     /// archive, a Windows `.exe`) or a script (shell, Perl, Python, Ruby: `public.script` covers them).

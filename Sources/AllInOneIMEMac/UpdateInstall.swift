@@ -115,6 +115,19 @@ public enum UpdateRelaunch {
         }
     }
 
+    /// Configures `attributes` for a detached helper (`UpdateStaging.launchHelper`): new session, close all non-explicit
+    /// descriptors, and reset ignored/blocked signals (`SIGTERM`/`SIGPIPE` ignored by the input method) back to defaults.
+    public static func configureDetachedSpawn(_ attributes: inout posix_spawnattr_t?) {
+        var all = sigset_t()
+        var none = sigset_t()
+        sigfillset(&all)
+        sigemptyset(&none)
+        posix_spawnattr_setsigdefault(&attributes, &all)
+        posix_spawnattr_setsigmask(&attributes, &none)
+        let flags = POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK
+        posix_spawnattr_setflags(&attributes, Int16(flags))
+    }
+
     /// The path of `pid`'s executable as it is now (the kernel's: it follows a rename of its bundle); nil when it can't
     /// be had.
     public static func executablePath(of pid: pid_t) -> String? {

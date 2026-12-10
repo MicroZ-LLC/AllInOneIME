@@ -79,7 +79,7 @@ public enum ShellEnvironment {
         let marker = "__AllInOneIME_\(UUID().uuidString)__"
         // Interactive too: pyenv, nvm and the like are usually set up in .zshrc. Each value is printed
         // between markers, so whatever the shell's startup files print is skipped.
-        let script = names.map { "printf '\(marker)\($0)=%s' \"${\($0)}\"" }.joined(separator: "; ") + "; printf '\(marker)'"
+        let script = printScript(names: names, marker: marker)
         // Gathered: a shell that hangs after it printed is stopped, and what it printed is kept. A job the startup files
         // leave in the background (`foo &!`, `nohup foo &`) keeps the output open after the shell has exited, until
         // the job ends: that isn't waited for (`ProcessOutput`), and its reading goes on on its own, so the job never
@@ -96,6 +96,12 @@ public enum ShellEnvironment {
             if !value.isEmpty { values[String(part[..<eq])] = value }
         }
         return values
+    }
+
+    /// Shell snippet that prints `names` delimited by `marker`, using `${VAR:-}` so `set -u` / `setopt nounset`
+    /// never aborts on an unset variable.
+    static func printScript(names: [String], marker: String) -> String {
+        names.map { "printf '\(marker)\($0)=%s' \"${\($0):-}\"" }.joined(separator: "; ") + "; printf '\(marker)'"
     }
 }
 
