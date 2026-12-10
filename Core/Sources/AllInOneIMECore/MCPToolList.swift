@@ -213,10 +213,15 @@ final class MCPLineReader: @unchecked Sendable {
     func finish() { continuation.finish() }
 }
 
-/// Follows a redirect only to the same host (`MCPToolList.session`).
+/// Follows a redirect only to the same origin (same scheme, host and port: never downgrading HTTPS to HTTP or crossing
+/// ports with configured auth headers, `MCPToolList.session`).
 final class SameHostRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? {
-        request.url?.host == task.originalRequest?.url?.host ? request : nil
+        guard let orig = task.originalRequest?.url, let next = request.url,
+              orig.scheme?.lowercased() == next.scheme?.lowercased(),
+              orig.host?.lowercased() == next.host?.lowercased(),
+              orig.port == next.port else { return nil }
+        return request
     }
 }
