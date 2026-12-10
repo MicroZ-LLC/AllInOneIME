@@ -350,6 +350,10 @@ public final class ComposerSession: @unchecked Sendable {
             return map(composer.fail(notice, id: id), from: origin)
         case let .readClipboard(id):
             return map(composer.pasted(nil, id: id), from: origin)
+        case let .readFrontContext(id):
+            return map(composer.frontContextFailed(notice, id: id), from: origin)
+        case let .recognizeText(_, id):
+            return map(composer.recognitionFailed(notice, id: id), from: origin)
         case let .startVoice(id, _):
             return map(composer.voiceFailed(notice, id: id), from: origin)
         default:
@@ -357,16 +361,20 @@ public final class ComposerSession: @unchecked Sendable {
         }
     }
 
-    /// Effects that run, open, search files, read the clipboard or history, send, record or keep (§8): an untrusted
-    /// client gets none. Typing, and AI rewriting and translating its own text, are the rest.
+    /// Effects that run, open, search files, read the clipboard, window context or history, send, record or keep (§8):
+    /// an untrusted client gets none. Typing, and AI rewriting and translating its own text, are the rest. Exhaustive
+    /// so every new effect is classified on purpose.
     static func isPrivileged(_ effect: Composer.Effect) -> Bool {
         switch effect {
         case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueClaudeSession,
              .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
              .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
-             .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .startVoice, .armVoice:
+             .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
+             .recognizeText, .startVoice, .armVoice:
             return true
-        default:
+        case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion, .startRefine,
+             .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
+             .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
             return false
         }
     }

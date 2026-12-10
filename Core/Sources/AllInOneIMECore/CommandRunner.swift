@@ -401,10 +401,14 @@ public enum CommandRunner {
                         return
                     }
                     lock.lock()
-                    append(self, chunk)
+                    let exceeded = stopReason == .tooMuchOutput || output.count + errors.count > launch.maxOutput
+                    if !exceeded {
+                        let room = max(0, launch.maxOutput + 1 - (output.count + errors.count))
+                        if room > 0 { append(self, chunk.prefix(room)) }
+                    }
                     let tooMuch = output.count + errors.count > launch.maxOutput
                     var sofar: Data?
-                    if streamPending, !finished, ContinuousClock.now - lastStreamed >= .seconds(CommandRunner.streamInterval) {
+                    if !tooMuch, streamPending, !finished, ContinuousClock.now - lastStreamed >= .seconds(CommandRunner.streamInterval) {
                         (sofar, streamPending, lastStreamed) = (output, false, ContinuousClock.now)
                     }
                     lock.unlock()
