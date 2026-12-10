@@ -153,7 +153,7 @@ public struct Redaction: Sendable {
             let found = Self.find(text, settings: settings)
             let ns = text as NSString
             // Numbered as they appear, then replaced from the end (the ranges stay valid).
-            let placeholders = found.map { placeholder(for: ns.substring(with: $0.range), kind: $0.kind) }
+            let placeholders = found.map { placeholder(for: Self.canonicalValue(ns.substring(with: $0.range), kind: $0.kind, customWords: settings.customWords), kind: $0.kind) }
             let out = NSMutableString(string: text)
             for (item, placeholder) in zip(found, placeholders).reversed() { out.replaceCharacters(in: item.range, with: placeholder) }
             self.texts.append((text, out as String))
@@ -212,7 +212,7 @@ public struct Redaction: Sendable {
         let ns = out as NSString
         let replaced = NSMutableString(string: out)
         for item in Self.find(out, settings: settings).reversed() {
-            let value = ns.substring(with: item.range)
+            let value = Self.canonicalValue(ns.substring(with: item.range), kind: item.kind, customWords: settings.customWords)
             if let entry = hidden.first(where: { $0.value == value }) { replaced.replaceCharacters(in: item.range, with: entry.placeholder) }
         }
         out = replaced as String
@@ -452,7 +452,7 @@ public struct Redaction: Sendable {
     static func wordRegexes(_ words: [String]) -> [NSRegularExpression] {
         guard !words.isEmpty else { return [] }
         if let last = lastWords.withLock({ $0 }), last.words == words { return last.regexes }
-        let regexes = words.compactMap(wordRegex)
+        let regexes = customWordRegexes(words)
         lastWords.withLock { $0 = (words, regexes) }
         return regexes
     }
