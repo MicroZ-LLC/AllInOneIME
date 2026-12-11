@@ -21,4 +21,19 @@ extension Converter {
             loadJargon(config).filter { redaction?.allows($0) ?? true }
         }
     }
+
+    /// A command's own prompt, hidden as the text is (`runCommand`'s `hide`): a prompt command's, or the presets' a preset
+    /// in `mode` runs, as the user wrote them (`AICommand.prompts`); none for any other command.
+    static func ownPrompts(_ command: Command, mode: WritingMode?, config: Config) -> [String] {
+        command.custom?.prompt.map { [$0] } ?? mode.map { AICommand.prompts($0, config: config) } ?? []
+    }
+
+    /// An AI command's later round as one message to a CLI's session (`AICommand.sessionMessage`), its instructions (its
+    /// prompt) hidden as a provider's request has them (`Redaction.protect`); nil for any other command.
+    static func sessionMessage(_ spec: AICommand.Spec?, question: String, redaction: Redaction?) -> String? {
+        spec.map { spec in
+            let message = AICommand.sessionMessage(spec, question: question)
+            return redaction?.scrub(message) ?? message
+        }
+    }
 }

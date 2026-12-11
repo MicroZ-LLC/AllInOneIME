@@ -50,13 +50,18 @@ public enum AICommand {
     public static func spec(_ mode: WritingMode, text: String, config: Config, language: String = UIText.language,
                             jargon loadJargon: (Config) -> [JargonEntry] = { _ in [] }) -> Spec {
         let plan = WritingPlan.make(mode, text: text, config: config)
-        let improves = mode != .translate, translates = mode != .improve, targets = targets(mode, plan: plan)
-        let prompts = (translates ? [config.preset(.translate, language: promptLanguage).prompt] : [])
-            + (improves ? [config.preset(.improve, language: promptLanguage).prompt] : [])
+        let improves = mode != .translate, targets = targets(mode, plan: plan), prompts = prompts(mode, config: config)
         let name = config.presetName(mode == .translate ? .translate : .improve)
         let examples = examples(mode, plan: plan, config: config, language: language)
         return Spec(name: name, prompts: prompts, targets: targets, input: plan.input, namesInput: improves,
                     jargon: improves && config.improveAsksForJargon ? loadJargon(config) : [], language: language, examples: examples)
+    }
+
+    /// The prompts of the presets `mode` runs, `@translate`'s first, as the request carries them (`Spec.prompts`): what the
+    /// user wrote is hidden as a prompt command's is (`Converter.runCommand`).
+    static func prompts(_ mode: WritingMode, config: Config) -> [String] {
+        (mode != .improve ? [config.preset(.translate, language: promptLanguage).prompt] : [])
+            + (mode != .translate ? [config.preset(.improve, language: promptLanguage).prompt] : [])
     }
 
     /// The languages a preset in `mode` translates `text` into, in the setting's order: none for `@improve` alone.

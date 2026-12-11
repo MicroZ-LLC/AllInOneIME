@@ -468,6 +468,21 @@ struct RedactionTests {
         #expect(final?.result.versions.first?.text == "Hi Carol, your server 10.0.0.12 is fine. — sent from ops@acme.com")
     }
 
+    /// A preset's prompt the user wrote is hidden as a prompt command's is (0.7.8: `@improve`'s prompt can be edited), even
+    /// when the text has nothing to hide.
+    @Test func converterPresetsHideTheirOwnPromptToo() async throws {
+        let host = "redact-preset.test"
+        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: [
+            Self.claudeAnswer("```drafts\nThanks for the help. — [EMAIL_1]\n```\n")]))
+        let converter = converter(host: host, redaction: on, improve: "Polish it and sign as ops@acme.com.")
+        var final: ConversionUpdate?
+        for try await update in converter.convert("thanks for the help", mode: .improve) where update.isFinal { final = update }
+        let body = Self.body(StubURLProtocol.lastRequest(host: host))
+        #expect(!body.contains("ops@acme.com") && body.contains("sign as [EMAIL_1]"), "\(body)")
+        #expect(final?.hidden == 1)
+        #expect(final?.result.aiCommandVersions() == ["Thanks for the help. — ops@acme.com"])
+    }
+
     @Test func converterQuestionKeepsTheUsersOwnIdentifiers() async throws {
         let host = "redact-question.test"
         StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: [

@@ -194,7 +194,7 @@ public final class Converter: Sendable {
         // a refine's turns (as for `convert`). For the session, numbered on from its earlier questions (one long
         // conversation: a placeholder never stands for two values), and the rounds it didn't see too.
         func hide(_ redaction: inout Redaction?) -> (sent: String, last: String, missing: [QuestionChat.Round]) {
-            let sent = redaction?.hide([input] + [command.custom?.prompt].compactMap { $0 }).first ?? input
+            let sent = redaction?.hide([input] + Self.ownPrompts(command, mode: aiMode, config: config)).first ?? input
             let last = Self.hideTurns(turns, with: &redaction, wrap: chat ? { $0 } : Prompt.refineMessage) ?? sent
             let rounds = missing.map { round in
                 QuestionChat.Round(question: redaction?.hide(round.question) ?? round.question,
@@ -231,7 +231,7 @@ public final class Converter: Sendable {
             let told = QuestionChat.fitting(texts.missing, question: typed, contextSize: QuestionChat.contextSize(session.backend.agent))
             let question = ClaudeSession.message(typed, after: told.rounds)
             let noted = hidden > 0 ? question + "\n\n(" + Redaction.note + ")" : question
-            let message = spec.map { AICommand.sessionMessage($0, question: noted) } ?? ClaudeSession.message(noted, guide: guide)
+            let message = Self.sessionMessage(spec, question: noted, redaction: redaction) ?? ClaudeSession.message(noted, guide: guide)
             do {
                 try await runInSession(session, sessionRequest, message: message, images: images[turns.count].map { [$0] } ?? [],
                                        redaction: redaction, hidden: hidden, shortened: told.shortened, started: started,
