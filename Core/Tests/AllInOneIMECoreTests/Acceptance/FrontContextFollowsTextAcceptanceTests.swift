@@ -162,8 +162,8 @@ struct FrontContextFollowsTextAcceptanceTests {
 
     /// Rewritten (revision 10; was: never asked, the rows as before). "As before the feature" (R6): the rows in the same
     /// order with the second row right after Ask AI (the window read on the device after the pause), the same row chosen,
-    /// the same header, and ⏎ sends the same request.
-    @Test(arguments: ["@please improve this sentence", "@ improve this sentence: I has a apple"])
+    /// the same header, and ⏎ sends the same request. The spec's other case is the test below.
+    @Test(arguments: ["@please improve this sentence"])
     func point15_improveThisSentenceBehavesAsBefore(keys: String) async throws {
         typealias Rig = AskRowsRig
         let today = Self.without(english: true)
@@ -184,6 +184,38 @@ struct FrontContextFollowsTextAcceptanceTests {
         #expect(sent == todaySent, "sent now: \(sent ?? "nil"); before: \(todaySent ?? "nil")")
         #expect(!Self.sentTheWindow(field), "the window went: \(sent ?? "")")
         #expect(field.host.composer.draft == today.host.composer.draft, "\(field.host.composer.draft)")
+    }
+
+    /// The spec's "@ improve this sentence: I has a apple", typed as the other One @ requests here are: the magic key,
+    /// then the words. A space right after the magic key leaves a plain "@" with no list, in mainline as here (README:
+    /// "Right after `@`, a space … closes the list"), so the keys "@ improve…" reached neither the feature nor Improve.
+    /// "@improve " writes the `@improve` command, which keeps revisions 1-7 (revision 10's scope): the text has a colon,
+    /// so it doesn't point. As before the feature: the reader never asked (past the pause, at the action key), no second
+    /// row, no chip, the same draft, rows, row chosen and header, and ⏎ sends the same request, nothing of the window.
+    @Test func point15_improveCommandWithAColonBehavesAsBefore() async throws {
+        typealias Rig = AskRowsRig
+        let keys = "@improve this sentence: I has a apple"
+        let today = Self.without(english: true)
+        today.type(keys)
+        await today.wait(1.0)
+        let field = Field(Shell(Suite.window), english: true)
+        field.type(keys)
+        await field.wait(1.0)
+        #expect(field.host.composer.draft == keys, "\(field.host.composer.draft)")
+        #expect(field.host.composer.draft == today.host.composer.draft, "before: \(today.host.composer.draft)")
+        #expect(field.shell.asks == 0 && field.shell.reads == 0, "asked \(field.shell.asks), read \(field.shell.reads)")
+        #expect(!Rig.everShownSecond(field), "a second row: \(Rig.shown(field))")
+        #expect(Self.rows(field) == Self.rows(today), "rows now: \(Self.rows(field)); before: \(Self.rows(today))")
+        #expect(field.host.panel?.highlighted == today.host.panel?.highlighted, "the chosen row moved: \(Rig.shown(field))")
+        #expect(field.header == today.header, "header now: \(field.header); before: \(today.header)")
+        #expect(!field.headersShown.contains { $0.contains(Suite.reading) || $0.contains(Self.windowChip) }, "\(field.headersShown)")
+        let todaySent = await today.returnSends()?.prompt
+        let sent = await field.returnSends()?.prompt
+        #expect(todaySent != nil, "the premise: ⏎ improves the typed text where the feature can't act")
+        #expect(sent == todaySent, "sent now: \(sent ?? "nil"); before: \(todaySent ?? "nil")")
+        #expect(sent?.contains("I has a apple") == true, "the typed text didn't go: \(sent ?? "nil")")
+        #expect(field.shell.asks == 0 && field.shell.reads == 0, "at the key: asked \(field.shell.asks), read \(field.shell.reads)")
+        #expect(!Self.sentTheWindow(field), "the window went: \(sent ?? "")")
     }
 
     // MARK: - 16. The action key that first makes the text point: the chip shows, nothing is sent; again sends
