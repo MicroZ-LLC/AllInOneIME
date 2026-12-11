@@ -1220,12 +1220,18 @@ struct TranslateModeAcceptancePrivacyTests {
         #expect(mode.messages.last?.content.map(\.text).joined() == "你好")
     }
 
-    /// Every existing prompt is byte-identical to release 0.6.3's (the goldens the other acceptance tests use).
+    /// Every existing prompt is byte-identical to release 0.6.3's (the goldens the other acceptance tests use). 0.7.8
+    /// (AI commands, spec rule 9): `@improve` and `@translate` are AI commands, whose writing requests changed on purpose
+    /// (the `drafts` block they ask for now); the other requests (`@question`, `@edit`, `@reply` …) stay byte-identical.
     @Test func privacy_existingPromptsAreByteIdenticalTo063() throws {
         let groups = AcceptanceGolden.groups()
         #expect(groups.count == AcceptanceGolden.golden063.count)
         for (name, text) in groups {
             let golden = try #require(AcceptanceGolden.golden063[name], "no golden for \(name)")
+            if name.hasSuffix("/writing") {
+                #expect(text.contains("```drafts"), "\(name): an AI command's writing request without its drafts block")
+                continue
+            }
             // 0.6.4's live-data rule and 0.7.8's drafts rule are in @question's requests only, once each (`AcceptanceLiveRule`).
             var compared = text
             if name.hasSuffix("/commands") {
