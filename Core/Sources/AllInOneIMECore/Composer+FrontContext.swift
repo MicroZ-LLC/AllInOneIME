@@ -98,9 +98,9 @@ extension Composer {
 
     /// The pause of `id` (`Effect.frontPause`) is over, the text as it was then: a word that ends it points now, as once a
     /// punctuation mark follows it (the window is asked for, or back on the draft: its chip shows before the action key).
-    /// Ask AI's rows' pause: `aheadPaused`. Another pause's end does nothing.
+    /// Ask AI's rows' pause: `aheadPaused`; their read's end of standing: `aheadStale`. Another pause's end does nothing.
     public func frontPaused(id: Int) -> [Effect] {
-        if let ahead = aheadPaused(id: id) { return ahead }
+        if let ahead = aheadPaused(id: id) ?? aheadStale(id: id) { return ahead }
         guard let pause = replyState.frontPause, pause.id == id, pause.text == frontRequest, !isLevelTwo else { return [] }
         replyState.frontPause = nil
         replyState.frontPaused = pause.text

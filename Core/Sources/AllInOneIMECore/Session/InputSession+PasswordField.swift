@@ -257,8 +257,9 @@ extension InputSession {
         guard focus == fieldSession else { return }
         let before = passwordField
         takePasswordField(told.map { $0 ? .yes : .no } ?? .unknown)
-        composer.forgetAheadGate()  // Ask AI with what's in front: offered or not as the field is told now
         if before == nil, passwordField != .yes, !composesBesidesCodeWord { suggestionsUpdate() }
         autoLanguagePasswordTold()  // known to be none: the conversation may be read with the field's text
+        // Ask AI with what's in front: offered or not as the field is told now, the panel shown so at once (R10.6).
+        perform(composer.aheadGateChanged())
     }
 }

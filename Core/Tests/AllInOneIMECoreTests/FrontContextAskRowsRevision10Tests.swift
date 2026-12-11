@@ -210,7 +210,7 @@ extension FrontContextAskRowsTests {
         write(pinyin: "zongjiexia", c)
         try highlight(withFront, c)
         reads = false
-        c.forgetAheadGate()
+        _ = c.aheadGateChanged()
         #expect(!c.oneAtRows.contains(withFront) && c.oneAtRows[c.oneAtHighlighted] == ask, "\(c.oneAtRows)")
     }
 

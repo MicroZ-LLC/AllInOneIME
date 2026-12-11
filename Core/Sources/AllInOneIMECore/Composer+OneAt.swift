@@ -267,8 +267,10 @@ extension Composer {
         let row = oneAtFirstVisible + index, rows = oneAtRows
         guard rows.indices.contains(row) else { return [] }
         guard selectionPending else {
-            oneAtHighlight = row
-            return doOneAt(rows[row], run: true)
+            // The row the panel showed there (`clickedRow`: the window only with its row on screen); none: shown again.
+            guard let action = clickedRow(rows[row], at: index) else { return [.showPanel] }
+            oneAtHighlight = rows.firstIndex(of: action) ?? row
+            return doOneAt(action, run: true)
         }
         if parkedForSelection == nil {
             parkForSelection(.row(rows[row]))
@@ -293,7 +295,9 @@ extension Composer {
     func doHighlightedOneAt(run: Bool) -> [Effect] {
         let rows = oneAtRows
         guard rows.indices.contains(oneAtHighlighted) else { return [] }
-        return doOneAt(rows[oneAtHighlighted], run: run)
+        // The row as the panel last showed it highlighted (`keyedRow`, R10.6); none there: shown again, nothing done.
+        guard let row = keyedRow(rows[oneAtHighlighted]) else { return [.showPanel] }
+        return doOneAt(row, run: run)
     }
 
     /// One @'s row `row` (its place among the rows shown) clicked where nothing picks it but it says why

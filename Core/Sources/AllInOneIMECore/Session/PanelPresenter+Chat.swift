@@ -35,7 +35,7 @@ extension PanelPresenter {
         if composer.showsHandoff {
             // Each its number, ⌥ and it picks it, said in the footer (owner, 0.7.5).
             model.handoff = PanelModel.Handoff(title: t.tr("在 Claude 或别的 AI 里接着聊", "Continue in Claude or another AI"),
-                                               choices: numbered(composer.handoffChoices.map {
+                                               choices: numbered(composer.handoffShown.map {
                 PanelModel.Handoff.Choice(shortcut: "", name: SessionText.shortName($0, picked: agent, custom: agentCommand,
                                                                       session: composer.questionSessionAgent, language: language))
             }))

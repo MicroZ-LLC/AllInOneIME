@@ -350,8 +350,7 @@ public final class InputSession {
     func emit(_ output: SessionOutput) {
         var output = output
         if case let .panel(model) = output {
-            output = .panel(withPreedit(model))
-            preeditShown = SessionText.panelInput(composer)
+            output = .panel(panelTold(withPreedit(model)))
         }
         outputs.append(output)
         autocompleteFollow(output)  // what goes into the field, for a kept suggestion on the key

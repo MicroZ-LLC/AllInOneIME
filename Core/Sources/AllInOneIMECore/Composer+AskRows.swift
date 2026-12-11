@@ -9,12 +9,14 @@ import Foundation
 /// revision 10). The words choose only which row is first: in one @ Ask AI keeps its place (`OneAt.actions`) and the other
 /// comes right after it; where the text points at what is in front (`FrontPointer`), the other leads the list, Ask AI
 /// next. The order depends on the text alone, never on what a read answered, and a key acts on the rows and the highlight
-/// as the panel last showed them: nothing about the key reorders the list for it (a pointer that ends the text counts
-/// after a typing pause, not at the key). A row picked sends at once. A read stands for the window for `aheadFor` seconds
-/// in the same app, whatever is typed meanwhile (`aheadFresh`): reading wakes an app's tree (Chromium's), so a draft reads
-/// at most once in that time. The row with what's in front picked with no such read ("Reading…") holds the key and sends
-/// when the read answers, never once the text was edited, the highlight moved, the draft ended or the app in front
-/// changed; a pending pause or read goes when the field loses the focus or the user goes away (`dropAheadPending`).
+/// as the panel last showed them (`panelShown`): nothing about the key reorders the list for it (a pointer that ends the
+/// text counts after a typing pause, not at the key), and nothing that changed since (a late answer from the session)
+/// puts the row with what's in front under a key that didn't see it there. A row picked sends at once. A read stands for
+/// the window for `aheadFor` seconds in the same app, whatever is typed meanwhile (`aheadFresh`), then the row says
+/// "Reading…" again (`aheadStale`): reading wakes an app's tree (Chromium's), so a draft reads at most once in that time.
+/// The row with what's in front picked with no such read ("Reading…") holds the key and sends when the read answers,
+/// never once the text was edited, the highlight moved, the draft ended or the app in front changed; a pending pause or
+/// read goes when the field loses the focus or the user goes away (`dropAheadPending`).
 /// Nothing read leaves the device unless that row is picked. Never with a selection or an attachment (they are the
 /// context), secure input, No AI, the switch off, a field that may not be read (`readsFrontContext`), a shell with no
 /// reader, or a single Latin token typed (a mention, a command's name: `isOneLatinToken`). Nothing readable (an empty
@@ -50,10 +52,21 @@ extension Composer {
         var picked: HeldDraft?
         /// `@question`'s row the action key acts on, as the panel showed it before the key (`convertAndStart`).
         var keyRow: OneAt.Action?
+        /// The rows as the panel last showed them (`panelShown`); nil: no panel shown for the draft by a session.
+        var shown: ShownRows?
     }
 
-    /// A read in: the window, the text and the app it was asked for in, and when it came in.
+    /// One @'s rows or `@question`'s own (`questionAskRows`) as a panel showed them: the first on screen, the highlighted.
+    struct ShownRows: Equatable {
+        var rows: [OneAt.Action] = []
+        var first = 0
+        var highlighted: Int?
+    }
+
+    /// A read in: its request's id (the end of its `aheadFor` is told by it: `aheadStale`), the window, the text and the
+    /// app it was asked for in, and when it came in.
     struct AheadRead {
+        var id: Int
         var context: FrontContext
         var text: String
         var app: String?
@@ -61,7 +74,7 @@ extension Composer {
     }
 
     /// What `asksAhead` depends on in the composer: the same, the same answer, until the shell says the field changed
-    /// (`forgetAheadGate`).
+    /// (`aheadGateChanged`).
     struct AheadGate: Equatable {
         var text: String
         var letters: String?
@@ -121,10 +134,15 @@ extension Composer {
         return key.letters.map { matches(for: $0).isEmpty } ?? true
     }
 
-    /// The shell's answers to `asksAhead` may have changed (the field told to be a password field, or another): worked out
-    /// again on the next read of the rows.
-    public func forgetAheadGate() {
+    /// The shell's answers to `asksAhead` may have changed (the field told to be a password field or none): worked out
+    /// again now; where that offers the row with what's in front or takes it away, the draft is shown again at once, its
+    /// read after a pause as after an edit (R10.6 as clarified: the keys before that acted on the rows shown before; only
+    /// those after it act on these).
+    public func aheadGateChanged() -> [Effect] {
+        let before = replyState.ahead.gate?.asks
         replyState.ahead.gate = nil
+        guard !isLevelTwo, voice == .off, oneAt != nil || draftCommand == .question, asksAheadNow != before else { return [] }
+        return forField([.showPanel])
     }
 
     /// Whether `text` is one token of Latin letters, digits and punctuation, no space (R10.7): a chat mention ("@john"),
@@ -163,10 +181,11 @@ extension Composer {
         return points
     }
 
-    /// What the row with what's in front names now: the window as last read, what goes with it (read again first once it
-    /// is older than `aheadFor`: `aheadFresh`). Nil: being read, not read yet in this draft ("Reading…"), or unreadable.
+    /// What the row with what's in front names now: the window as last read, what goes with it. Nil ("Reading…"): being
+    /// read, not read yet in this draft, or read more than `aheadFor` ago (a pick reads it again first: `aheadFresh`,
+    /// `aheadStale`), or unreadable.
     public var aheadContext: FrontContext? {
-        guard replyState.ahead.picked == nil, replyState.ahead.reading == nil else { return nil }
+        guard replyState.ahead.picked == nil, replyState.ahead.reading == nil, aheadFresh else { return nil }
         return replyState.ahead.read?.context
     }
 
@@ -232,7 +251,7 @@ extension Composer {
             if picked != nil { replyState.ahead.keyOnDimmed = true }
             return forField([.showPanel])
         }
-        replyState.ahead.read = AheadRead(context: context, text: reading.text, app: reading.app, at: now())
+        replyState.ahead.read = AheadRead(id: id, context: context, text: reading.text, app: reading.app, at: now())
         guard let picked, picked == aheadDraft, !replyState.ahead.done, asksAheadNow else { return forField([.showPanel]) }
         guard aheadFresh else {
             replyState.ahead.picked = picked
@@ -241,19 +260,64 @@ extension Composer {
         return forField(sendAhead())
     }
 
+    /// The read `id` is `aheadFor` old (the session tells it as a pause's end, `frontPaused`; nil: not the last read): it
+    /// no longer stands, and the row says "Reading…" from now on, never naming a read a pick wouldn't send (a pick reads
+    /// again first: `pickAhead`).
+    func aheadStale(id: Int) -> [Effect]? {
+        guard replyState.ahead.read?.id == id else { return nil }
+        replyState.ahead.read?.at = .distantPast
+        return offersAhead ? [.showPanel] : []
+    }
+
     /// The read `id` took too long (nil: not one of these): nothing readable, as an empty window is (R10.4).
     func aheadFailed(id: Int) -> [Effect]? {
         aheadRead(nil, id: id)
     }
 
     /// The field lost the focus (its draft kept or not), or the user went away (the Mac locked or asleep): the pause
-    /// waited for, the read under way and a pick held for it go (R10.8). Back in the field, the next edit pauses again.
+    /// waited for, the read under way and a pick held for it go (R10.8), and the session's answers are worked out again:
+    /// back in the field, once it is told no password field (`aheadGateChanged`), a draft with no read in pauses again, so
+    /// its "Reading…" is followed by a read.
     public func dropAheadPending() {
         (replyState.ahead.pause, replyState.ahead.reading, replyState.ahead.picked) = (nil, nil, nil)
+        replyState.ahead.gate = nil
         if replyState.ahead.read == nil { replyState.ahead.paused = nil }
     }
 
     // MARK: Picking
+
+    /// A panel was shown (`presented`: the composer's; else another, or none): the rows the keys and clicks act on until
+    /// the next (R10.6), whatever changes meanwhile.
+    func panelShown(_ presented: Bool) {
+        guard presented else { return replyState.ahead.shown = ShownRows() }
+        if oneAt != nil {
+            let rows = oneAtRows
+            let highlighted = rows.isEmpty ? nil : oneAtHighlighted
+            replyState.ahead.shown = ShownRows(rows: rows, first: oneAtFirstVisible, highlighted: highlighted)
+        } else {
+            replyState.ahead.shown = ShownRows(rows: questionAskRows, highlighted: questionAskHighlighted)
+        }
+    }
+
+    /// The row a key acts on, `row` highlighted now: the one the panel last showed highlighted wherever either is the row
+    /// with what's in front (nil: it showed none), so that the window goes only with that row on screen and acted on;
+    /// else `row`. With no panel shown by a session (a composer on its own), `row`.
+    func keyedRow(_ row: OneAt.Action?) -> OneAt.Action? {
+        guard let shown = replyState.ahead.shown else { return row }
+        return Self.asShown(row, shown.highlighted.flatMap { shown.rows.indices.contains($0) ? shown.rows[$0] : nil })
+    }
+
+    /// The row a click (or its number) acts on, `row` the one at `index` among those on screen now: as `keyedRow`, the
+    /// panel's row at that place.
+    func clickedRow(_ row: OneAt.Action?, at index: Int) -> OneAt.Action? {
+        guard let shown = replyState.ahead.shown else { return row }
+        let place = shown.first + index
+        return Self.asShown(row, shown.rows.indices.contains(place) ? shown.rows[place] : nil)
+    }
+
+    private static func asShown(_ row: OneAt.Action?, _ shown: OneAt.Action?) -> OneAt.Action? {
+        row == .askFront || shown == .askFront ? shown : row
+    }
 
     /// The draft as a pick finds it (`HeldDraft`): its text, the pinyin composed, the row highlighted, the app in front.
     private var aheadDraft: HeldDraft {
@@ -294,7 +358,7 @@ extension Composer {
     /// pick it, then the command started; `@question` on the row of its own the panel showed highlighted, worked out
     /// before the key does anything (`keyRow`: none of the rows shows while pinyin is composed).
     func convertAndStart(_ engine: PinyinEngine) -> [Effect] {
-        replyState.ahead.keyRow = questionAskHighlighted.map { questionAskRows[$0] }
+        replyState.ahead.keyRow = keyedRow(questionAskHighlighted.map { questionAskRows[$0] })
         defer { replyState.ahead.keyRow = nil }
         let effects = engine.snapshot().isComposing ? convertComposition(engine) : []
         setLevelOnePhase()
@@ -357,7 +421,10 @@ extension Composer {
     func chooseQuestionRow(_ index: Int) -> [Effect] {
         let rows = questionAskRows
         guard index >= rows.count else {
-            (replyState.ahead.choice, questionPick) = ((rows[index].id, draft), nil)
+            // The row the panel showed there, highlighted for the key that does it (`keyedRow`); none: shown again.
+            guard let row = clickedRow(rows[index], at: index) else { return [.showPanel] }
+            (replyState.ahead.choice, questionPick) = ((row.id, draft), nil)
+            if let shown = replyState.ahead.shown { replyState.ahead.shown?.highlighted = shown.rows.firstIndex(of: row) }
             return actionKeyPressed() ?? []
         }
         return showSavedAnswer(at: index - rows.count)
