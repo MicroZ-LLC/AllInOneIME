@@ -33881,6 +33881,7 @@
     },
     "Say “this”, “above” or “what he said” after @ (as in “@ summarize this”) and the text you can see in the window in front goes along: a chat's conversation, a web page, Finder's selected files or another app's window, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility." : {
       "comment" : "在 @ 后说“这个”“上面”“他说的”（如“@ 总结这个”），就读眼前窗口里看得到的文字：聊天的对话、网页、访达里选中的文件，或别的 App 的窗口，发送前先显示出来；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43669,6 +43670,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開著編碼模式時，所有裝好的語言包都會用上（輸入框分不出是哪種語言）。"
+          }
+        }
+      }
+    },
+    "While you type after @ or @question, this Mac reads the text you can see in the window you type in (a chat's conversation, a web page, Finder's selected files or another app's window), so the list can offer “Ask AI · with what's in front” and say what it would send; it leaves the Mac only if you pick that row. @translate, @improve and @reply take it when you say “this” or “above”, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility." : {
+      "comment" : "在 @ 或 @question 后面打字时，这台 Mac 会读你打字的那个窗口里看得到的文字（聊天的对话、网页、访达里选中的文件，或别的 App 的窗口），列表里多一行「问 AI · 带上眼前的内容」，写明会带什么；只有选这一行才发出去。@translate、@improve、@reply 在你说“这个”“上面”时带上它，发送前先显示；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während du nach @ oder @question schreibst, liest dieser Mac den sichtbaren Text im Fenster, in dem du schreibst (die Unterhaltung eines Chats, eine Webseite, die im Finder ausgewählten Dateien oder das Fenster einer anderen App), damit die Liste „KI fragen · mit dem, was vor dir ist“ anbieten und zeigen kann, was mitginge; er verlässt den Mac nur, wenn du diese Zeile wählst. @translate, @improve und @reply nehmen ihn mit, wenn du „das hier“ oder „oben“ sagst, angezeigt, bevor etwas gesendet wird; @agent und @reply nehmen auch die Chrome-Seite mit. Nur was sichtbar ist, nie ein Passwortfeld, kein Bildschirmfoto; erfordert Bedienungshilfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras escribes después de @ o @question, este Mac lee el texto que ves en la ventana donde escribes (la conversación de un chat, una página web, los archivos seleccionados en Finder o la ventana de otra app), para que la lista ofrezca «Preguntar a la IA · con lo que tienes delante» y diga qué enviaría; solo sale del Mac si eliges esa fila. @translate, @improve y @reply lo llevan cuando dices «esto» o «arriba», y se muestra antes de enviar nada; @agent y @reply también llevan la página de Chrome. Solo lo visible, nunca un campo de contraseña, sin capturas de pantalla; necesita Accesibilidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant que vous tapez après @ ou @question, ce Mac lit le texte visible dans la fenêtre où vous tapez (la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app), pour que la liste propose « Demander à l'IA · avec ce qui est à l'écran » et indique ce qui serait envoyé ; il ne quitte le Mac que si vous choisissez cette ligne. @translate, @improve et @reply le joignent quand vous dites « ceci » ou « ci-dessus », affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ や @question の後に入力している間、この Mac は入力中のウインドウで見えているテキスト（チャットの会話、Web ページ、Finder で選択したファイル、ほかの App のウインドウ）を読み取り、リストに「AI に聞く · 目の前の内容と一緒に」を出して何を送るかを示します。その行を選んだときだけ Mac の外に送られます。@translate、@improve、@reply は「これ」「上記」と書いたときに一緒に送り、送信前に表示します。@agent と @reply は Chrome のページも一緒に送ります。見えている部分だけで、パスワード欄は読まず、画面の撮影もしません。アクセシビリティが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ 또는 @question 뒤에 입력하는 동안 이 Mac은 입력 중인 창에 보이는 텍스트(채팅의 대화, 웹 페이지, Finder에서 선택한 파일, 다른 앱의 창)를 읽어, 목록에 'AI에게 묻기 · 눈앞의 내용과 함께'를 보여 주고 무엇을 보낼지 표시합니다. 그 줄을 고를 때만 Mac 밖으로 나갑니다. @translate, @improve, @reply는 '이거', '위의'라고 쓰면 함께 보내며 보내기 전에 먼저 표시됩니다. @agent와 @reply는 Chrome 페이지도 함께 보냅니다. 보이는 부분만 읽고 암호 필드는 읽지 않으며 화면을 캡처하지 않습니다. 손쉬운 사용이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto você digita depois de @ ou @question, este Mac lê o texto que você vê na janela em que digita (a conversa de um chat, uma página web, os arquivos selecionados no Finder ou a janela de outro app), para que a lista ofereça “Perguntar à IA · com o que está à sua frente” e diga o que enviaria; ele só sai do Mac se você escolher essa linha. @translate, @improve e @reply o levam quando você diz “isto” ou “acima”, mostrado antes de qualquer envio; @agent e @reply levam também a página do Chrome. Só o que está visível, nunca um campo de senha, sem captura de tela; requer Acessibilidade."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 @ 或 @question 後面打字時，這台 Mac 會讀取你打字的那個視窗裡看得到的文字（聊天的對話、網頁、Finder 裡選取的檔案，或其他 App 的視窗），列表裡多一行「問 AI · 帶上眼前的內容」，寫明會帶什麼；只有選這一行才會傳出去。@translate、@improve、@reply 在你說「這個」「上面」時帶上它，傳送前先顯示；@agent 和 @reply 也帶上 Chrome 的網頁。只讀看得到的部分，不讀密碼框，不截圖；需要「輔助使用」權限。"
           }
         }
       }
