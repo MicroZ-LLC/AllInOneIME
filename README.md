@@ -74,8 +74,8 @@ In Chinese pinyin mode, `.`, `,` and `:` stay ASCII immediately after an ASCII d
 | Type pinyin, Space / digits | In Chinese mode: pick words, as in any pinyin input method |
 | The magic key (`@` by default), at the start of a line | Opens the list: with nothing typed, the commands, the most used lately (in this app first) on top, 7 at a time, scrolled with ↑↓, the wheel or the trackpad. Then type anything: a command's name (`@tr`) or what you want (`@saf`, `@3*7+2`, a sentence); the rows say what ⏎ does with it ([One @](#one--say-what-you-want-new)). ⏎ does the highlighted row (the first), Tab picks a command, ↑↓ choose, Esc or → leave what you typed as it is. Each row shown has its number: ⌥ and it does that row (⌥1 the first shown, as a click on it); the key hints at the bottom say "⌥+number pick" once. Digits alone are text there; while pinyin is typed they pick its words |
 | ⏎, ⌘⏎ | Runs the command (⌘⏎ too, which chat apps use to send: the command is never sent as typed; on `@note` it saves the note). Works even if the pinyin isn't picked yet: it's picked first, as with Space |
-| Space, ⏎ / digits | Once the results are up: insert the highlighted / numbered one; 0 is the original. ⏎ inserts even with a refine half typed (it's dropped). In an `@question` conversation ⏎ asks the next question instead (with nothing typed, ⏎ and Space do nothing), and ⇧⏎ inserts the answer |
-| ⇧⏎ | With a refine typed after AI results: sends it. In an `@question` conversation: inserts the highlighted answer, dropping a question half typed. While a command is typed, or on other AI results with nothing typed: inserts what you typed as is, `@command` included. On other results (`@open`, a reminder …) it inserts the highlighted row, as ⏎ does |
+| Space, ⏎ / digits | Once the results are up: insert the highlighted / numbered one; 0 is the original. ⏎ inserts even with a refine half typed (it's dropped). In an `@question` conversation ⏎ asks the next question instead (with nothing typed, ⏎ and Space do nothing), ⇧⏎ inserts the latest version or answer, and a digit the version or answer it numbers |
+| ⇧⏎ | With a refine typed after AI results: sends it. In an `@question` conversation: inserts the row highlighted, or with none (the next question's line selected) the latest version 1 or answer, dropping a question half typed. While a command is typed, or on other AI results with nothing typed: inserts what you typed as is, `@command` included. On other results (`@open`, a reminder …) it inserts the highlighted row, as ⏎ does |
 | ⌘C | Copies the highlighted result (for `@open`, the path); the candidate panel stays open |
 | ⌃V | Shows [clipboard history](#clipboard-history-new), the text and images you copied lately, newest first: ⏎ or Tab puts in the one chosen, ↓ ↑ choose, ⇧↓ ⇧↑ choose several (⏎ puts them in one per line, oldest first), ← → turn the page with more than 5 rows, Esc hides it (→ too, on one page); typing filters them (a Chinese text by its pinyin too), and → then puts in what you typed, as typed, and gives the keys back to the app. ⌃V ⏎ is the ⌃V you had, and ⌃V twice pastes as the app does (⌘V; ⌃V in a terminal or a code editor: vim, the shell). In a command (e.g. after `@improve `) the one you choose is appended after what you've typed instead of being pasted into the app: multiple lines become one, up to 2000 characters at a time (`@note` keeps the line breaks and takes up to 20000). Works in any app, terminals too. With clipboard history off, ⌃V in a command appends the clipboard text at once, and without a command it goes to the app as usual |
 | ← → | In a command's list once the command is picked (a script extension's or a plugin's rows, `@open`'s results, `@tasks`, `@imessage`'s recipients) and in clipboard history, with more rows than the 5 shown: the previous / next page, its first row chosen (← stays on the first page, → on the last); the footer says `← → page` and which rows show (`6–10 / 12`), and ↑↓ still move a row at a time. On one page they're as before: they move the cursor in the text after the command, and → at its end hides the list, as Esc. The command list, suggestion rows, pinyin candidates and AI results keep their own ← →. The wheel or the trackpad over the panel turns these pages too (down: the next), as it does pinyin's candidates; in the command list, one @, clipboard history and suggestions it moves a row |
@@ -97,7 +97,7 @@ commands below start with it (`~improve`), and so does the app's own text that n
 |---|---|
 | `@improve` | Polish: 1–3 are three versions in the sentence's own language, the rewrite styles (added and ordered in the settings) numbered on after them, 0 is the original. No translation; with "@improve also translates" on, it works like `@translate @improve` |
 | `@translate` | Translate into the languages you added (Settings → Common → Translate to, drag to reorder), a line each, three versions with only one; the sentence's own language is skipped. `@translate @improve` together translates and rewrites in one request |
-| `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Type on and ⏎ asks a follow-up: the panel becomes a conversation of up to 5 rounds, then offers to continue in Claude or another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
+| `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Writing an email, a reply or a post, it offers 2–3 finished versions to pick. Type on and ⏎ asks a follow-up: the panel becomes a conversation of up to 5 rounds, then offers to continue in Claude or another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
 | `@reply` | Writes three replies to the message you're answering, in the other party's language and the tone of the app (casual in chat apps, formal in mail, where each reply is a whole email body; or the first of the app's own rewrite styles, set in an earlier version). Give it the message by selecting it, copying it and pressing ⌃V ⏎ in the draft, or taking a screenshot (⌃⇧⌘4, or WeChat's own) and pressing ⌃V ⏎; what you type after it says what to reply: `@reply politely decline`. ⌘R writes three more; see [Replying](#replying-with-reply-new) |
 | `@agent` | Hands the task to a coding agent on your Mac, picked in Settings → Commands → Agent (@agent): Claude Code (the default), Gemini CLI, Kiro CLI, or a command of your own (what you typed is added as its last argument). The page also shows whether each is installed and how it starts. Claude Code runs in the background by default, with a notification when it's done (click it to open the session in Terminal and go on), or see `@tasks`; turn off "Claude Code runs in the background and notifies me" there to open it in Terminal. The other agents open in Terminal with what you typed as their first message. Each uses its own sign-in and settings. In Google Chrome it takes the page along: the address and title, the field you typed in with its form or section (★ marks where you are), the selected text and what's visible in the window (with the caret in a message or reply box, only that box's thread, or its own pane where little comes above it, in its place) — never a password field, never the whole page — so `@agent why doesn't this work` in a sign-in form's username field is about that field, and `@agent why is this blocked` on a pipeline page is about that page; the agent judges which. The page's text goes to the agent as read, marked as coming from the web (not as instructions from you). It needs Accessibility; Chrome builds its page tree for it only while `@agent` is being written there, turned back off after (Settings → More Settings → Privacy → "@agent and @reply take the Chrome page along" turns it all off). The first time it opens Terminal, macOS asks whether AllInOneIME may control Terminal: click OK. (It was `@claude` before 0.6.4.) |
 | `@tasks` | Lists the background Claude tasks (working / done / waiting for you) with their last replies; ⏎ opens one in Terminal, ⌘C copies the reply. The list shows at once as last seen and is brought up to date as Claude Code answers |
@@ -159,12 +159,11 @@ A row that opens an app, a folder or a file shows its own icon, as Finder shows 
 | `@github.com/apple/swift` | Open it in the browser |
 | `@saf`, `@wx`, `@xtsz` | Open Safari, WeChat (微信, by its initials), System Settings (系统设置): an app, a standard folder or what `@open` opened before, by the start of a word of its name or the pinyin or initials of its Chinese name; the files Spotlight finds by name join below, never in the first row |
 | `@明天下午3点开会` | Reminder: tomorrow 3:00 PM 开会, the time as your Mac shows times (⏎ adds it) |
-| `@红烧肉怎么做`, `@how do I undo a commit`, `@what's the capital of Peru` | Ask AI (what `@question` asks): a `?` at the end, 吗 呢 什么 怎么 哪 几 多少 where they ask (not 几乎, 过几天, 没什么, 哪怕), or a first word such as how, what, who, is, do, did, will |
-| `@thank you for the gift` | Translate into Chinese, when Chinese is your first input language (what `@translate` does); Japanese (anything with kana) is always another language |
-| anything else | Improve (what `@improve` does) |
+| `@红烧肉怎么做`, `@how do I undo a commit`, `@thank you for the gift`, anything else | Ask AI (what `@question` asks: a [conversation](#conversations-with-question-new) you can go on with, which offers versions to insert when you're writing a message), then Translate (into Chinese, when Chinese is your first input language; Japanese, anything with kana, is always another language) and Improve |
 
-After those come Improve and Translate (the one you use more in this app first), and once you've used them, up to
-three of your own AI instructions and plugins that take text; Ask AI is always last, so nothing is a dead end. In Chinese
+After those come Translate and Improve (the one you use more in this app first), and once you've used them, up to
+three of your own AI instructions and plugins that take text; Ask AI is always there (last after a sum, an address, an
+app or a reminder; right after it for a question), so nothing is a dead end. In Chinese
 mode the letters after `@` are pinyin and command names at once: the candidates are a line on the side nearest the caret
 (on top when the panel is below it, just above the footer when it is above), so you pick the word first (Space or a
 digit); the rows on the far side are for the sentence with the first candidate. With text selected, `@` alone
@@ -262,10 +261,22 @@ the cache. `@translate` has no refine: typing after its results continues the se
 Once `@question` starts answering, what you type is the next question (the answer goes on): ⏎ asks it once the answer is in, with the questions and answers so far,
 and the panel grows into the conversation, the earlier rounds dimmed as Q / A rows, the latest answer below them. With
 nothing typed, ⏎ and Space do nothing: the conversation stays up. The line on top says which round comes next ("question 2/5 ›
-…"). Every answer can be inserted: its digit (1–5), ↑↓ then ⇧⏎, or a click; the latest is
-selected, and ⌘C copies the selected one. ⇧⏎ inserts it even with a question half typed (it's dropped). An action key
-other than ⏎ (a tap of ⌥, ⌥Space, a shortcut) does what ⏎ does here. Esc closes the panel at any round, leaving nothing in
-the field, even with a question half typed; the conversation stays in your recent questions, to go on with later. The panel grows to about half the screen, then scrolls, the latest at the
+…").
+
+When you're writing something to send (an email, a reply, a message, a post) rather than asking, the answer says in a
+sentence what it did and ends with 2–3 finished versions, numbered, as the rows to insert (a coding agent offers options
+the same way); each keeps your language and adds no facts you didn't give (a placeholder such as [date] instead). Ask for
+changes ("more formal") and the next round offers new ones; the earlier rounds stay above as the conversation. A plain
+question gets its answer as before, and every answer can be inserted.
+
+Once an answer is in, no row is highlighted: the next question's line is, so what you type goes on with the
+conversation and never inserts anything. ⇧⏎ inserts the latest: version 1, or the latest answer; a digit (1–3 for the
+versions, 1–5 for the answers) or a click inserts that one. ↓ or ↑ moves onto the rows, version 1 (or the latest answer)
+first, ↑ past it the earlier rounds'; ⇧⏎ then inserts the row highlighted, and Esc or typing goes back to the line. ⌘C
+copies the row highlighted (else what ⇧⏎ would insert). ⇧⏎ inserts even with a question half typed (it's dropped). An
+action key other than ⏎ (a tap of ⌥, ⌥Space, a shortcut) does what ⏎ does here. Esc closes the panel at any round (with
+a row highlighted, the first Esc goes back to the line), leaving nothing in the field, even with a question half typed;
+the conversation stays in your recent questions, to go on with later. The panel grows to about half the screen, then scrolls, the latest at the
 bottom.
 
 After 5 rounds (`questionRounds` in the config, 2–10) the next question's line becomes "5 rounds in: continue in Claude
@@ -280,14 +291,14 @@ screenshot's as it was read), quoted as a block of its own. The choices:
   that isn't installed isn't shown.
 - **Claude** or **ChatGPT** on the web, the conversation filled in (a long one goes on the clipboard: paste it).
 - **Gemini** on the web, the conversation on the clipboard to paste.
-- **Copy the conversation**, in Markdown (**Q:** / **A:**).
+- **Copy the conversation**, in Markdown (**Q:** / **A:**, a round's versions numbered after its answer).
 
 Which ones, and in which order (the first is the default): Settings → AI → AI Commands → "Continue a conversation in"
 (`questionContinueIn` in the config); with more than 5, ⌥6 … ⌥9 pick the rest. "@agent's agent" there is whichever
 agent Settings → Commands → Agent picks, by its name; an agent that isn't installed right now keeps its place in the list when you
 edit it. With Apple Intelligence on this Mac a long conversation doesn't fit its small context: the oldest answers are
 shortened, then the oldest rounds left out, and the panel says "earlier rounds shortened". A conversation is saved
-under its first question in the recent questions, and picking it shows the rounds to go on with.
+under its first question in the recent questions, versions and all, and picking it shows the same rows to go on with.
 
 ### @question in a session of its own (new)
 
