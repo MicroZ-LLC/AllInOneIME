@@ -144,6 +144,49 @@ struct AICommandsTests {
         #expect(try #require(rig.requests.first?.system).contains("Give 3 versions in Japanese"))
     }
 
+    // MARK: Going on elsewhere
+
+    /// ⌘⏎ works in every AI command's conversation as in @question's: what goes on elsewhere (here copied) is the text it
+    /// ran on and the versions as the panel shows them, without their label lines; a preset's as a prompt command's.
+    @Test func handingOnAConversationTakesItsRounds() async throws {
+        let command = CustomCommand(name: "weekly", type: .prompt, prompt: "Make a weekly report.")
+        for name in ["improve", "weekly"] {
+            let rig = QCRig(commands: Command.catalog([command]))
+            QCStubProtocol.enqueue(rig.host, .answer(block(["label: Natural\nHello, world.", "label: Shorter\nHi, world."])))
+            await rig.pick(name)
+            await rig.type("helo wrld")
+            await rig.key(enterKey)
+            await rig.key(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command))
+            #expect(rig.c.isAIChat && rig.c.showsHandoff, "\(name)")
+            let copied = rig.c.handOff(to: .copy).compactMap { effect -> String? in
+                if case let .copy(text) = effect { return text }
+                return nil
+            }.first ?? ""
+            #expect(copied.contains("helo wrld") && copied.contains("1. Hello, world.") && copied.contains("2. Hi, world."),
+                    "\(name): \(copied)")
+            #expect(!copied.contains("label:") && !copied.contains("```"), "\(name): \(copied)")
+        }
+    }
+
+    /// Going on in the input method's own session (questions go to a CLI) after an AI command: its round 1 never went
+    /// there, so the CLI starts in Terminal with the whole conversation, not the session's last one resumed.
+    @Test func handingAnAIConversationToTheSessionStartsItsCLIWithTheConversation() async throws {
+        let rig = QCRig()
+        QCStubProtocol.enqueue(rig.host, .answer(block(["label: Natural\nHello, world."])))
+        await rig.pick("improve")
+        await rig.type("helo wrld")
+        await rig.key(enterKey)
+        rig.c.questionSession = true
+        rig.c.questionSessionAgent = .claude
+        let effects = rig.c.handOff(to: .claudeSession)
+        #expect(!effects.contains { if case .continueClaudeSession = $0 { return true } else { return false } }, "\(effects)")
+        let prompt = effects.compactMap { effect -> String? in
+            if case let .continueInClaudeCode(prompt) = effect { return prompt }
+            return nil
+        }.first ?? ""
+        #expect(prompt.contains("helo wrld") && prompt.contains("1. Hello, world."), "\(effects)")
+    }
+
     // MARK: Reading an answer
 
     @Test func anAnswerIsReadWhileItStreamsAndWithoutItsFormat() {

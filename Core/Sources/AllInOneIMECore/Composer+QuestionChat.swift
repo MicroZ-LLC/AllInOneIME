@@ -141,6 +141,12 @@ extension Composer {
 
     /// The rounds as they were sent: the first question with the selection and the screenshot it was about, if any.
     var sentRounds: [QuestionChat.Round] {
+        // An AI command's (`isAIChat`, a preset's request is `.writing`): as the panel shows them, the text it ran on first,
+        // each version without its label line.
+        if isAIChat {
+            return chatRounds.map { QuestionChat.Round(question: $0.question, answer: $0.answer,
+                                                       versions: $0.versions.map { AICommand.labelled($0).text }) }
+        }
         guard case let .command(_, input)? = refineRequest else { return [] }
         let latest = result.versions.first
         return QuestionChat.shown(QuestionChat.rounds(first: input, turns: refinements, latest: latest?.text),
@@ -382,6 +388,11 @@ extension Composer {
         if destination != .copy {
             if secureInputActive() { return [.notice(chatMessages.secureInput), .showPanel] }
             if let refusal = aiRefusal() { return [.notice(refusal), .showPanel] }
+        }
+        // An AI command's round 1 went the fast way, never to the session (`Converter`): its CLI starts in Terminal with the
+        // whole conversation instead, as for `@agent`'s.
+        if destination == .claudeSession, isAIChat, let agent = questionSessionAgent.agentKind {
+            return handOff(to: ChatHandoff.Destination(agent: agent))
         }
         // The session has the rounds already: only the next question typed goes along.
         if destination == .claudeSession {

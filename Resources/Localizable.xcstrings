@@ -3921,49 +3921,49 @@
         }
       }
     },
-    "⌘⏎ in an @question conversation continues it in one of these; the first is the default." : {
-      "comment" : "@question 对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+    "⌘⏎ in an @question or AI command conversation continues it in one of these; the first is the default." : {
+      "comment" : "@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ in einem @question-Gespräch führt es an einem dieser Orte weiter; der erste ist der Standard."
+            "value" : "⌘⏎ in einem Gespräch von @question oder einem KI-Befehl führt es an einem dieser Orte weiter; der erste ist der Standard."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ en una conversación de @question la continúa en uno de estos; el primero es el predeterminado."
+            "value" : "⌘⏎ en una conversación de @question o de un comando de IA la continúa en uno de estos; el primero es el predeterminado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ dans une conversation @question la poursuit dans l’un de ceux-ci ; le premier est celui par défaut."
+            "value" : "⌘⏎ dans une conversation @question ou d’une commande IA la poursuit dans l’un de ceux-ci ; le premier est celui par défaut."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@question の会話で ⌘⏎ を押すと、これらのどれかで続けます。最初のものがデフォルトです。"
+            "value" : "@question や AI コマンドの会話で ⌘⏎ を押すと、これらのどれかで続けます。最初のものがデフォルトです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@question 대화에서 ⌘⏎를 누르면 이 중 한 곳에서 이어 갑니다. 첫 번째가 기본입니다."
+            "value" : "@question 또는 AI 명령 대화에서 ⌘⏎를 누르면 이 중 한 곳에서 이어 갑니다. 첫 번째가 기본입니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ numa conversa do @question a continua em um destes; o primeiro é o padrão."
+            "value" : "⌘⏎ numa conversa do @question ou de um comando de IA a continua em um destes; o primeiro é o padrão."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@question 對話裡按 ⌘⏎，到這些地方接著聊；第一個是預設。"
+            "value" : "@question 或 AI 指令的對話裡按 ⌘⏎，到這些地方接著聊；第一個是預設。"
           }
         }
       }
