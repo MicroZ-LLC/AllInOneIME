@@ -431,9 +431,7 @@ public final class Composer {
     /// Whether the results shown can be refined now: they are an AI request's, and all in.
     public var canRefine: Bool { phase == .choosing && refineRequest != nil }
 
-    /// Whether keys go into the refine line: while results can be refined, a refine runs or an @question answer comes in,
-    /// the first too (what is typed is the next step, run with ⏎ once its results are in; the running one goes on).
-    public var typesRefine: Bool { canRefine || isRefining || chatIsAnswering }
+    // `typesRefine`: Composer+QuestionChat.swift.
 
     /// A refine is running (`refinements.last` is its instruction).
     public var isRefining: Bool {

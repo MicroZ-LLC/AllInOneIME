@@ -60,6 +60,10 @@ extension Composer {
         return true
     }
 
+    /// Whether keys go into the refine line: while results can be refined, a refine runs or an @question answer comes in,
+    /// the first too (what is typed is the next step, run with ⏎ once its results are in; the running one goes on).
+    public var typesRefine: Bool { canRefine || isRefining || chatIsAnswering }
+
     /// The failure of the request running (not a refine's: `refineFailed`). An @question's first answer failing takes the
     /// next question typed meanwhile with it, its pinyin too: there is no answer to follow up, and the failure shows as before.
     func failing(_ message: String) -> Phase {

@@ -317,16 +317,9 @@ public final class Converter: Sendable {
             : turns.isEmpty ? Prompt.commandRequest(command, input: input, config: config, guide: guide)
             : Prompt.commandRefineRequest(command, input: input, config: config, turns: turns)
         var protected = Self.attaching(images, to: redaction?.protect(request, sent: lastMessage) ?? request, config: config)
-        // A conversation too long for the model's context is fitted into it, the first round and the latest kept (said
-        // for an answer from the cache too): the on-device model's is small, its older answers shortened first; a
-        // provider's is its model family's (`QuestionChat.contextSize`), `QuestionChat.defaultContextSize` for another.
+        // A conversation too long for the model's context is fitted into it (`fitted`), said for an answer from the cache too.
         var shortened = false
-        if chat {
-            let model = config.settings(for: config.provider)
-            (protected, shortened) = QuestionChat.fit(protected, provider: config.provider, model: model.model ?? config.modelId,
-                                                      baseURL: model.baseURL, appleContextSize: client.apple.contextSize,
-                                                      maxTokens: protected.inferenceConfig.maxTokens ?? config.maxTokens)
-        }
+        if chat { (protected, shortened) = fitted(protected, config) }
         // An @question's answer says it's the provider's.
         let answeredBy: QuestionBackend? = command == .question ? .provider : nil
         if !fresh, let hit = cache.withLock({ $0.get(key) }) {
@@ -402,6 +395,15 @@ public final class Converter: Sendable {
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
             hidden: hidden, shortened: shortened, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens))
+    }
+
+    /// An @question conversation's `request` fitted into the context of the model `config` picks, the first round and the
+    /// latest kept: the on-device model's is small, its older answers shortened first; a provider's is its model family's
+    /// (`QuestionChat.contextSize`), `QuestionChat.defaultContextSize` for another. `shortened`: something was left out.
+    private func fitted(_ request: ConverseRequest, _ config: Config) -> (request: ConverseRequest, shortened: Bool) {
+        let model = config.settings(for: config.provider)
+        return QuestionChat.fit(request, provider: config.provider, model: model.model ?? config.modelId, baseURL: model.baseURL,
+                                appleContextSize: client.apple.contextSize, maxTokens: request.inferenceConfig.maxTokens ?? config.maxTokens)
     }
 
     /// The excerpts of the user guide for an @question conversation's `questions` (`UserGuide.excerpts`): nil when none
