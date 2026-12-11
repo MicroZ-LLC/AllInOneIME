@@ -452,11 +452,11 @@ public final class Converter: Sendable {
     /// fence goes as any other. A code block in one of its versions keeps its fences there too (`QuestionChat.Drafts`
     /// tells them from the block's: `isNested`), and they go with the block's when it is no block.
     static func lines(_ text: String, drafts: Bool = false, complete: Bool = true) -> String {
-        let text = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         var kept: [String] = [], inBlock = false, nested = false
         // The fences kept of the block open, its own first.
         var fences: [Int] = []
-        for line in text.components(separatedBy: "\n") {
+        // Its lines as `QuestionChat.Drafts` reads them, the same on every platform.
+        for line in QuestionChat.Drafts.lines(text) {
             guard line.trimmingCharacters(in: .whitespaces).hasPrefix("```") else {
                 kept.append(line)
                 continue
