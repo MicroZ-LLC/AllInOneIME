@@ -8,11 +8,12 @@ extension PanelPresenter {
     func chatFooters(savedAnswer: Bool, pick: String) -> (composing: String, handoff: String, idle: String) {
         let copy = terms.copy, enter = terms.enter, shiftEnter = terms.shiftEnter
         guard savedAnswer else {
-            return (t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏答案 · Esc 关闭",
-                         "Space picks · \(enter) ask · \(shiftEnter) insert the answer · Esc close"),
+            // While the next question's pinyin is typed: the keys of point 6's footer (`idle`), but digits and Space pick
+            // its candidates, and ⏎ converts it and asks.
+            return (t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏 · Esc 关闭", "Space picks · \(enter) ask · \(shiftEnter) insert · Esc close"),
                     t.tr(" · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 关闭", " · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc close"),
-                    t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 关闭",
-                         "\(enter) ask · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc close"))
+                    // An answer in (owner, 0.7.8): ⏎ sends the next question, ⇧⏎ inserts the latest (`Composer.chatHighlight`).
+                    t.tr("\(enter) 发送 · \(shiftEnter) 上屏 · \(pick) 选 · Esc 关闭", "\(enter) send · \(shiftEnter) insert · \(pick) pick · Esc close"))
         }
         return (t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏答案 · Esc 返回",
                      "Space picks · \(enter) ask · \(shiftEnter) insert the answer · Esc back"),

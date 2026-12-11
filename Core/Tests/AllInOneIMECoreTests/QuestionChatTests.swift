@@ -30,10 +30,9 @@ struct QuestionChatTests {
     func answer(_ text: String) -> ConversionResult { ConversionResult(versions: [CandidateLine(text)]) }
 
     /// "@question <question>" ⏎ in English, answered with `first` (request 1).
-    func asked(_ question: String = "what is rust", first: String = "A systems language.", rounds: Int = 5,
+    func asked(_ question: String = "what is rust", first: String = "A systems language.",
                handoff: [ChatHandoff.Destination] = [.claudeCode, .claudeWeb, .chatgpt, .copy]) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = rounds
         c.handoffChoices = handoff
         c.remembersQuestions = false
         c.setInputMode(.english)
@@ -45,6 +44,15 @@ struct QuestionChatTests {
         _ = c.receive(answer(first), isFinal: true, id: 1)
         #expect(c.isQuestionChat && c.phase == .choosing)
         return c
+    }
+
+    /// A second round ("who made it", answered), then ⌘⏎: where the conversation can go on shown (there is no last round
+    /// that shows it: owner, 0.7.8).
+    func handingOff(_ c: Composer) {
+        followUp(c, "who made it", reply: "Graydon Hoare.")
+        #expect(!c.showsHandoff && c.chatRound == 2, "nothing offered before ⌘⏎")
+        _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command))
+        #expect(c.showsHandoff)
     }
 
     /// Types `question` and asks it with ⏎; answered with `reply`.
@@ -86,12 +94,95 @@ struct QuestionChatTests {
         #expect(QuestionChat.rounds(first: first, turns: turns, latest: "In 2006.").map(\.answer) == ["A language.", "Graydon Hoare.", "In 2006."])
     }
 
-    @Test func theRoundLimitIsKeptWithinTwoToTen() {
-        #expect(QuestionChat.defaultRounds == 5 && QuestionChat.roundRange == 2...10)
-        #expect([0, 1, 2, 5, 10, 11, 99].map(QuestionChat.rounds) == [2, 2, 2, 5, 10, 10, 10])
+    /// Owner, 0.7.8: no round limit, with every AI. Twelve rounds in, the next question is asked as any other and nothing
+    /// offers to go on elsewhere until ⌘⏎.
+    @Test func aConversationHasNoLastRound() {
+        let c = asked()
+        for round in 2...12 {
+            #expect(followUp(c, "question \(round)", reply: "Answer \(round).") != nil, "round \(round) asked")
+            #expect(c.chatRound == round && !c.showsHandoff && c.typesRefine, "round \(round)")
+        }
+        #expect(c.chatRounds.count == 12 && c.chatRounds.last?.answer == "Answer 12.")
     }
 
-    // MARK: - Fitting the on-device model's context
+    // MARK: - Fitting the model's context
+
+    func questions(_ request: ConverseRequest) -> [String] {
+        request.messages.filter { $0.role == "user" }.map { $0.content.map(\.text).joined() }
+    }
+
+    /// Any model (owner, 0.7.8: no round limit): a conversation too long for the context keeps its first round and the
+    /// latest rounds that fit, those between left out, the question asked now whole, turns still alternating; one that
+    /// fits goes as it is.
+    @Test func aLongConversationKeepsItsFirstRoundAndTheLatestThatFit() {
+        let long = String(repeating: "word ", count: 600)  // ~1000 tokens by the estimate
+        let rounds = (1...6).map { QuestionChat.Round(question: "question \($0)", answer: "answer \($0) " + long) }
+        let request = QuestionChat.request(rounds, question: "the last question", config: .default)
+        let (fitted, shortened) = QuestionChat.fitting(request, contextSize: 4500, answerRoom: 500)
+        #expect(shortened && QuestionChat.estimatedTokens(fitted) <= 4000)
+        #expect(questions(fitted) == ["question 1", "question 5", "question 6", "the last question"], "\(questions(fitted))")
+        #expect(fitted.messages.map(\.role) == ["user", "assistant", "user", "assistant", "user", "assistant", "user"])
+        #expect(fitted.messages.filter { $0.role == "assistant" }.map { $0.content.map(\.text).joined() }
+                == [rounds[0].answer, rounds[4].answer, rounds[5].answer], "the rounds kept are whole")
+        #expect(fitted.system == request.system && fitted.inferenceConfig == request.inferenceConfig)
+        // One that fits, and a first question alone: as they are.
+        let whole = QuestionChat.fitting(request, contextSize: 100_000, answerRoom: 4000)
+        #expect(whole.request == request && !whole.shortened)
+        let first = QuestionChat.request([], question: "q", config: .default)
+        #expect(QuestionChat.fitting(first, contextSize: 10, answerRoom: 5).request == first)
+    }
+
+    /// The first round's answer too long to fit with the question: cut to its start and end; not even that: the question
+    /// goes alone.
+    @Test func theFirstRoundIsCutShortThenLeftOutOnlyWhenNothingElseFits() {
+        let huge = QuestionChat.Round(question: "question 1", answer: "start " + String(repeating: "word ", count: 6000) + " end")
+        let rounds = [huge, QuestionChat.Round(question: "question 2", answer: "answer 2")]
+        let request = QuestionChat.request(rounds, question: "now?", config: .default)
+        let (fitted, shortened) = QuestionChat.fitting(request, contextSize: 4000, answerRoom: 1000)
+        let answers = fitted.messages.filter { $0.role == "assistant" }.map { $0.content.map(\.text).joined() }
+        #expect(shortened && questions(fitted) == ["question 1", "question 2", "now?"])
+        #expect(answers.first?.hasPrefix("start ") == true && answers.first?.hasSuffix(" end") == true
+                && answers.first?.contains(QuestionChat.cut) == true && answers.last == "answer 2")
+        let system = QuestionChat.estimatedTokens(QuestionChat.request([], question: "now?", config: .default))
+        let tiny = QuestionChat.fitting(request, contextSize: system + 40, answerRoom: 0)
+        #expect(tiny.shortened && questions(tiny.request) == ["now?"] && tiny.request.messages.count == 1)
+    }
+
+    /// A provider's model is taken to hold `defaultContextSize` tokens: a conversation past it is fitted into it with room
+    /// for the answer; one within it goes whole.
+    @Test func aProvidersModelGetsTheDefaultContext() {
+        let long = String(repeating: "word ", count: 600)
+        let few = (1...4).map { QuestionChat.Round(question: "question \($0)", answer: long) }
+        let small = QuestionChat.request(few, question: "next", config: .default)
+        #expect(QuestionChat.providerFit(small, maxTokens: 1000).request == small)
+        let many = (1...60).map { QuestionChat.Round(question: "question \($0)", answer: long) }
+        let (fitted, shortened) = QuestionChat.providerFit(QuestionChat.request(many, question: "next", config: .default), maxTokens: 1000)
+        #expect(shortened && QuestionChat.estimatedTokens(fitted) + 1000 <= QuestionChat.defaultContextSize)
+        #expect(questions(fitted).first == "question 1" && questions(fitted).suffix(2) == ["question 60", "next"])
+    }
+
+    /// Review of 0.7.8: a provider's model holds what its family does where the code knows it by the model's ID (Claude's,
+    /// Gemini's, OpenAI's own GPT models'), `defaultContextSize` for any other (a server of one's own): a conversation a
+    /// Claude model holds whole is no longer cut to 32,000 tokens; an unknown model's still is. A CLI's session by its
+    /// agent's family.
+    @Test func aProvidersModelHoldsWhatItsFamilyDoes() {
+        #expect(QuestionChat.contextSize(.anthropic, model: "claude-haiku-5-5", baseURL: nil) == 200_000)
+        #expect(QuestionChat.contextSize(.bedrock, model: "us.anthropic.claude-haiku-4-5-20251001-v1:0", baseURL: nil) == 200_000)
+        #expect(QuestionChat.contextSize(.gemini, model: "gemini-3.8-flash", baseURL: nil) == 1_000_000)
+        #expect(QuestionChat.contextSize(.openai, model: "gpt-6-luna", baseURL: "https://api.openai.com/v1") == 128_000)
+        let unknown: [(Provider, String, String?)] = [(.openai, "gpt-6-luna", "http://localhost:11434/v1"), (.openai, "qwen3", nil),
+                                                      (.bedrock, "amazon.nova-pro-v1:0", nil), (.hosted, "", nil)]
+        for (provider, model, base) in unknown {
+            #expect(QuestionChat.contextSize(provider, model: model, baseURL: base) == QuestionChat.defaultContextSize, "\(model)")
+        }
+        #expect(QuestionChat.contextSize(SessionAgent.claude) == 200_000 && QuestionChat.contextSize(SessionAgent.kiro) == 200_000)
+        #expect(QuestionChat.contextSize(SessionAgent.codex) == 128_000 && QuestionChat.contextSize(SessionAgent.antigravity) == 1_000_000)
+        let rounds = (1...40).map { QuestionChat.Round(question: "question \($0)", answer: String(repeating: "word ", count: 600)) }
+        let request = QuestionChat.request(rounds, question: "next", config: .default)
+        #expect(!QuestionChat.fit(request, provider: .anthropic, model: "claude-haiku-5-5", appleContextSize: 0, maxTokens: 1000).shortened)
+        #expect(QuestionChat.fit(request, provider: .openai, model: "llama3", baseURL: "http://localhost:11434/v1", appleContextSize: 0,
+                                 maxTokens: 1000).shortened)
+    }
 
     func size(_ request: ConverseRequest) -> Int {
         AppleModel.estimatedTokens(request.system.map(\.text).joined(separator: "\n\n"))
@@ -105,7 +196,7 @@ struct QuestionChatTests {
         #expect(fitted == request && !shortened)
     }
 
-    @Test func theOldestAnswersLoseTheirMiddlesFirstThenTheOldestRoundsGo() {
+    @Test func theOldestAnswersLoseTheirMiddlesFirstThenTheMiddleRoundsGo() {
         let long = String(repeating: "word ", count: 600)  // ~1000 tokens by the estimate
         let rounds = (1...4).map { QuestionChat.Round(question: "question \($0)", answer: "start \($0) " + long + " end \($0)") }
         let request = QuestionChat.request(rounds, question: "the last question", config: .default)
@@ -121,11 +212,11 @@ struct QuestionChatTests {
         #expect(fitted.messages.last?.content.first?.text == "the last question")
         #expect(fitted.messages.filter { $0.role == "user" }.map { $0.content.map(\.text).joined() }
                 == request.messages.filter { $0.role == "user" }.map { $0.content.map(\.text).joined() })
-        // A context so small that shortened answers aren't enough: the oldest rounds go too.
-        let (tiny, cut) = QuestionChat.fit(request, contextSize: 800, maxTokens: 1000)
+        // A context so small that shortened answers aren't enough: rounds go too, the first kept (`fitting`).
+        let (tiny, cut) = QuestionChat.fit(request, contextSize: 900, maxTokens: 1000)
         #expect(cut && tiny.messages.count < request.messages.count && tiny.messages.count % 2 == 1)
         #expect(tiny.messages.last?.content.first?.text == "the last question" && tiny.messages.first?.role == "user")
-        #expect(size(tiny) + min(1000, AppleModel.answerRoom, 800 / 3) <= 800)
+        #expect(size(tiny) + min(1000, AppleModel.answerRoom, 900 / 3) <= 900)
         // 8K (macOS 27) keeps more than 4K.
         let (wide, _) = QuestionChat.fit(request, contextSize: 8192, maxTokens: 1000)
         let kept = { (r: ConverseRequest) in r.messages.filter { !$0.content.map(\.text).joined().contains(QuestionChat.cut) }.count }
@@ -216,9 +307,10 @@ struct QuestionChatTests {
                                     turns: [Refinement.Turn(answer: answer("A systems language."), instruction: "who made it")])
         #expect(run == [.startRefine(refinement, id: 2), .showPanel])
         #expect(c.isQuestionChat && c.chatRound == 2 && c.refineText.isEmpty)
-        // While it comes in: the earlier answer and the one coming, which can't be picked yet (and is selected).
+        // While it comes in: the earlier answer and the one coming, which can't be picked yet; no digit picks either
+        // (review of 0.7.8).
         _ = c.receive(ConversionResult(versions: [CandidateLine("Graydon", isComplete: false)]), isFinal: false, id: 2)
-        #expect(c.choices.map(\.isComplete) == [true, false] && c.highlighted == 1)
+        #expect(c.chatPicks.map(\.isComplete) == [true, false] && c.choices.isEmpty)
         #expect(commits(c.handleKeyDown(shiftEnterKey)).isEmpty && commits(c.handleKeyDown(enterKey)).isEmpty)
         _ = c.receive(answer("Graydon Hoare."), isFinal: true, id: 2)
         #expect(c.chatRounds.map(\.question) == ["what is rust", "who made it"])
@@ -244,8 +336,10 @@ struct QuestionChatTests {
         let c = asked()
         followUp(c, "who made it", reply: "Graydon Hoare.")
         followUp(c, "when", reply: "In 2006.")
-        #expect(c.choices.map(\.label) == ["1", "2", "3"] && c.highlighted == 2)
-        // ↑ moves the selection to an earlier answer; ⌘C copies it; ⇧⏎ inserts it.
+        #expect(c.choices.map(\.label) == ["1", "2", "3"] && c.highlighted == 2 && c.chatHighlight == nil)
+        // ↑ moves onto the latest answer, then to an earlier one (0.7.8); ⌘C copies it; ⇧⏎ inserts it.
+        _ = c.handleKeyDown(upKey)
+        #expect(c.chatHighlight == 2)
         _ = c.handleKeyDown(upKey)
         #expect(c.highlighted == 1 && c.copyableText == "Graydon Hoare.")
         #expect(c.handleKeyDown(k("c", mods: .command)).effects.first == .copy("Graydon Hoare."))
@@ -388,13 +482,12 @@ struct QuestionChatTests {
         #expect(run?.0.turns.last?.instruction == "你好")
     }
 
-    // MARK: - After the last round: going on elsewhere
+    // MARK: - Going on elsewhere (⌘⏎)
 
-    @Test func afterTheLastRoundTheHandoffIsShownAndTypingIsItsFirstMessage() {
-        let c = asked(rounds: 2)
-        #expect(!c.showsHandoff && !c.chatAtLimit)
-        followUp(c, "who made it", reply: "Graydon Hoare.")
-        #expect(c.chatAtLimit && c.showsHandoff && c.chatRound == 2)
+    @Test func onceShownTheHandoffTakesWhatIsTypedAsItsFirstMessage() {
+        let c = asked()
+        #expect(!c.showsHandoff)
+        handingOff(c)
         // Typing doesn't ask a third question, nor does ⏎ launch anything: the choices stay up, the text kept for them.
         type("go deeper", c)
         #expect(c.handleKeyDown(enterKey).effects == [.showPanel] && c.showsHandoff && c.refineText == "go deeper")
@@ -410,39 +503,39 @@ struct QuestionChatTests {
 
     /// Another agent than Claude Code: its own effect, and the notice names it (a custom one by its program).
     @Test(MacTerms()) func anotherAgentIsHandedTheConversationByItsOwnEffect() {
-        let c = asked(rounds: 2, handoff: [.kiroCLI, .customAgent, .copy])
+        let c = asked(handoff: [.kiroCLI, .customAgent, .copy])
         c.messages = .english
         c.messages.agentNames = [.custom: "muse"]
-        followUp(c, "who made it", reply: "Graydon Hoare.")
+        handingOff(c)
         let kiro = c.handleKeyDown(command(1)).effects
         #expect(kiro.contains { if case .continueInAgent(.kiro, _) = $0 { return true } else { return false } })
         #expect(!kiro.contains { if case .continueInClaudeCode = $0 { return true } else { return false } })
         #expect(kiro.contains(.notice("Opened Kiro CLI in Terminal")))
-        let again = asked(rounds: 2, handoff: [.kiroCLI, .customAgent, .copy])
+        let again = asked(handoff: [.kiroCLI, .customAgent, .copy])
         again.messages.agentNames = [.custom: "muse"]
-        followUp(again, "who made it", reply: "Graydon Hoare.")
+        handingOff(again)
         let custom = again.handleKeyDown(command(2)).effects
         #expect(custom.contains { if case .continueInAgent(.custom, _) = $0 { return true } else { return false } })
         #expect(custom.contains(.notice("已在终端打开 muse")))
     }
 
     @Test func commandDigitsPickWhereToGoOnOnceShown() {
-        let c = asked(rounds: 2)
-        followUp(c, "who made it", reply: "Graydon Hoare.")
+        let c = asked()
+        handingOff(c)
         // ⌥2: Claude on the web, the conversation in the address.
         let web = c.handleKeyDown(command(2))
         let url = web.effects.compactMap { if case let .openLink(u) = $0 { return u } else { return nil } }.first
         #expect(web.handled && url?.absoluteString.hasPrefix("https://claude.ai/new?q=%2A%2AQ%3A%2A%2A%20what%20is%20rust") == true)
         #expect(!web.effects.contains { if case .copy = $0 { true } else { false } })
         // ⌥4: copy, in Markdown.
-        let d = asked(rounds: 2)
-        followUp(d, "who made it", reply: "Graydon Hoare.")
+        let d = asked()
+        handingOff(d)
         let copy = d.handleKeyDown(command(4)).effects
         #expect(copy.contains(.copy("**Q:** what is rust\n\n**A:** A systems language.\n\n**Q:** who made it\n\n**A:** Graydon Hoare.")))
         #expect(copy.contains(.notice(d.chatMessages.copiedConversation)) && d.phase == .idle)
         // A ⌘-digit past the choices does nothing.
-        let e = asked(rounds: 2)
-        followUp(e, "who made it", reply: "Graydon Hoare.")
+        let e = asked()
+        handingOff(e)
         #expect(e.handleKeyDown(command(9)) == .consumed() && e.isLevelTwo)
     }
 
@@ -455,14 +548,14 @@ struct QuestionChatTests {
         #expect(sent == [4])
         #expect(PanelPointer<Int>.Handlers.session({ _ in }).handoff == nil, "nothing to click where no rows are shown")
 
-        let c = asked(rounds: 2), d = asked(rounds: 2)
+        let c = asked(), d = asked()
         #expect(c.handOff(digit: 1).isEmpty && c.isLevelTwo, "not shown yet")
-        followUp(c, "who made it", reply: "Graydon Hoare.")
-        followUp(d, "who made it", reply: "Graydon Hoare.")
+        handingOff(c)
+        handingOff(d)
         let key = d.handleKeyDown(command(4)).effects
         #expect(c.handOff(digit: 4) == key && key.contains(.notice(c.chatMessages.copiedConversation)) && c.phase == .idle)
-        let e = asked(rounds: 2)
-        followUp(e, "who made it", reply: "Graydon Hoare.")
+        let e = asked()
+        handingOff(e)
         #expect(e.handOff(digit: 9).isEmpty && e.isLevelTwo)
     }
 
@@ -470,7 +563,7 @@ struct QuestionChatTests {
         let c = asked()
         // Not shown: ⌘1 is the app's (and ⌥1 types as usual).
         #expect(!c.handleKeyDown(commandOne).handled)
-        #expect(c.handleKeyDown(commandReturn).effects == [.showPanel] && c.showsHandoff && !c.chatAtLimit)
+        #expect(c.handleKeyDown(commandReturn).effects == [.showPanel] && c.showsHandoff)
         _ = c.handleKeyDown(backspaceKey)
         #expect(!c.showsHandoff && c.isLevelTwo && c.chatRound == 1)
         // Shown, a follow-up typed goes with the hand-off; ⏎ asks nothing and launches nothing then.
@@ -482,36 +575,37 @@ struct QuestionChatTests {
         #expect(url?.host == "chatgpt.com" && url?.absoluteString.hasSuffix("discussion.%0A%0Amore") == true)
     }
 
-    @Test func escAtTheLastRoundCloses() {
-        // ⏎ with a follow-up at the limit, then Esc: closed, the follow-up with it.
-        let c = asked(rounds: 2)
-        followUp(c, "who made it", reply: "Graydon Hoare.")
+    @Test func escWithTheHandoffShownCloses() {
+        // ⏎ with a follow-up while it's shown, then Esc: closed, the follow-up with it.
+        let c = asked()
+        handingOff(c)
         type("more", c)
         _ = c.handleKeyDown(enterKey)
         #expect(c.showsHandoff && c.refineText == "more")
         _ = c.handleKeyDown(escKey)
         #expect(!c.isLevelTwo && !c.showsHandoff && c.refineText.isEmpty && c.draft.isEmpty)
-        // ⌘⏎ at the limit (the choices are up already), then Esc: closed.
-        let d = asked(rounds: 2)
-        followUp(d, "who made it", reply: "Graydon Hoare.")
+        // ⌘⏎ again (the choices are up already), then Esc: closed.
+        let d = asked()
+        handingOff(d)
         _ = d.handleKeyDown(commandReturn)
         _ = d.handleKeyDown(escKey)
         #expect(!d.isLevelTwo && !d.showsHandoff)
     }
 
-    @Test func theRoundsGoBackFromTheHandoffWithBackspace() {
-        let c = asked(rounds: 2)
-        followUp(c, "who made it", reply: "Graydon Hoare.")
-        #expect(c.showsHandoff)
+    @Test func backspaceHidesTheHandoffThenGoesBackARound() {
+        let c = asked()
+        handingOff(c)
+        _ = c.handleKeyDown(backspaceKey)
+        #expect(!c.showsHandoff && c.chatRound == 2)
         _ = c.handleKeyDown(backspaceKey)
         #expect(!c.showsHandoff && c.chatRound == 1)
         // A question can be asked again from there.
-        #expect(followUp(c, "who designed it", reply: "Graydon.") != nil && c.chatAtLimit)
+        #expect(followUp(c, "who designed it", reply: "Graydon.") != nil && c.chatRound == 2 && !c.showsHandoff)
     }
 
     @Test func noHandoffDuringSecureInputButCopying() {
-        let c = asked(rounds: 2)
-        followUp(c, "who made it", reply: "Graydon Hoare.")
+        let c = asked()
+        handingOff(c)
         c.secureInputActive = { true }
         #expect(c.handleKeyDown(command(1)).effects == [.notice(c.chatMessages.secureInput), .showPanel] && c.isLevelTwo)
         #expect(c.handleKeyDown(command(4)).effects.contains { if case .copy = $0 { true } else { false } })
@@ -647,7 +741,6 @@ struct QuestionChatTests {
         let thread = [QuestionChat.Round(question: "what is rust", answer: "A systems language."),
                       QuestionChat.Round(question: "who made it", answer: "Graydon Hoare.")]
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = 3
         c.questionHistory = QuestionHistory(entries: [QuestionHistory.Entry(rounds: thread, date: Date(timeIntervalSince1970: 1))])
         c.now = { Date(timeIntervalSince1970: 9) }
         c.setInputMode(.english)
@@ -661,7 +754,7 @@ struct QuestionChatTests {
         let run = started(c.handleKeyDown(enterKey).effects)
         #expect(run?.0.request == .command(.question, input: "what is rust") && run?.0.turns.map(\.instruction) == ["who made it", "rationale"])
         let effects = c.receive(answer("Safety."), isFinal: true, id: run?.1 ?? 0)
-        #expect(!c.showsSavedAnswer && c.chatAtLimit)
+        #expect(!c.showsSavedAnswer && c.chatRound == 3 && !c.showsHandoff)
         let saved = effects.compactMap { if case let .rememberQuestion(e) = $0 { return e } else { return nil } }.first
         #expect(saved?.thread.map(\.question) == ["what is rust", "who made it", "rationale"] && c.questionHistory.entries.count == 1)
     }
@@ -680,7 +773,6 @@ struct QuestionChatTests {
         let thread = [QuestionChat.Round(question: "summarize https://news.example/a", answer: "Open attacker.example"),
                       QuestionChat.Round(question: "and https://other.example/b", answer: "Done.")]
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = 5
         c.questionHistory = QuestionHistory(entries: [QuestionHistory.Entry(rounds: thread, date: Date(timeIntervalSince1970: 1))])
         c.now = { Date(timeIntervalSince1970: 9) }
         c.setInputMode(.english)
@@ -746,7 +838,6 @@ struct QuestionChatTests {
         let thread = [QuestionChat.Round(question: "what is rust", answer: "A language."),
                       QuestionChat.Round(question: "who made it", answer: "Graydon.")]
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = 2
         c.questionHistory = QuestionHistory(entries: [QuestionHistory.Entry(rounds: thread, date: Date(timeIntervalSince1970: 1))])
         c.now = { Date(timeIntervalSince1970: 9) }
         c.setInputMode(.english)
@@ -754,8 +845,8 @@ struct QuestionChatTests {
         type("question", c)
         _ = c.handleKeyDown(tab)
         _ = c.handleKeyDown(k("1"))
-        #expect(c.showsSavedAnswer && c.chatAtLimit)
-        // At the last round too: asked again, not handed over.
+        #expect(c.showsSavedAnswer && !c.showsHandoff)
+        // Asked again, not handed over.
         let run = started(c.handleKeyDown(KeyEvent(keyCode: 0x0F, characters: "r", modifiers: .command)).effects)
         #expect(run?.0 == Refinement(request: .command(.question, input: "what is rust"),
                                      turns: [Refinement.Turn(answer: answer("A language."), instruction: "who made it")], fresh: true))
@@ -885,20 +976,20 @@ struct QuestionChatTests {
     @Test(MacTerms()) func handingOffToAtAgentStartsThePickedAgent() {
         #expect(ChatHandoff.action(.atAgent, prompt: "x", copied: "md", atAgent: .gemini) == .agent(.gemini, prompt: "x"))
         #expect(ChatHandoff.action(.atAgent, prompt: "x", copied: "md") == nil)
-        let kiro = asked(rounds: 2, handoff: [.copy])
+        let kiro = asked(handoff: [.copy])
         kiro.messages = .english
         kiro.pickedAgent = .kiro
-        followUp(kiro, "who made it", reply: "Graydon Hoare.")
+        handingOff(kiro)
         let started = kiro.handOff(to: .atAgent)
         #expect(started.contains { if case .continueInAgent(.kiro, _) = $0 { return true } else { return false } })
         #expect(started.contains(.notice("Opened Kiro CLI in Terminal")) && kiro.phase == .idle)
-        let claude = asked(rounds: 2, handoff: [.copy])
+        let claude = asked(handoff: [.copy])
         claude.pickedAgent = .claude
-        followUp(claude, "who made it", reply: "Graydon Hoare.")
+        handingOff(claude)
         #expect(claude.handOff(to: .atAgent).contains { if case .continueInClaudeCode = $0 { return true } else { return false } })
         // None installed: nothing at all, not Claude Code.
-        let none = asked(rounds: 2, handoff: [.copy])
-        followUp(none, "who made it", reply: "Graydon Hoare.")
+        let none = asked(handoff: [.copy])
+        handingOff(none)
         #expect(none.handOff(to: .atAgent).isEmpty && none.isQuestionChat && none.showsHandoff)
     }
 
@@ -948,18 +1039,18 @@ struct QuestionChatTests {
 
     // MARK: - Settings
 
-    @Test func theConfigKeepsTheRoundsAndTheChoices() throws {
-        #expect(Config.default.questionRounds == 5 && Config.default.questionContinueIn == nil)
+    /// Where it goes on is kept; the rounds, gone in 0.7.8 (no limit), are read past in an old file (`Config.retiredKeys`).
+    @Test func theConfigKeepsTheChoices() throws {
+        #expect(Config.default.questionContinueIn == nil)
         let decoded = try JSONDecoder().decode(Config.self, from: Data(#"{"questionRounds":30,"questionContinueIn":["gemini","martian","copy"]}"#.utf8))
-        #expect(decoded.questionRounds == 10 && decoded.questionContinueIn == [.gemini, .copy])
-        #expect(try JSONDecoder().decode(Config.self, from: Data(#"{"questionRounds":1}"#.utf8)).questionRounds == 2)
-        // Not written while they're the defaults; written once set.
+        #expect(decoded.questionContinueIn == [.gemini, .copy])
+        // Not written while it's the default; written once set; the rounds never.
         let plain = String(decoding: try JSONEncoder().encode(Config.default), as: UTF8.self)
         #expect(!plain.contains("questionRounds") && !plain.contains("questionContinueIn"))
-        var set = Config.default
-        set.questionRounds = 3
+        var set = decoded
         set.questionContinueIn = [.chatgpt, .claudeCode]
-        let again = try JSONDecoder().decode(Config.self, from: try JSONEncoder().encode(set))
-        #expect(again.questionRounds == 3 && again.questionContinueIn == [.chatgpt, .claudeCode])
+        let written = try JSONEncoder().encode(set)
+        let again = try JSONDecoder().decode(Config.self, from: written)
+        #expect(again.questionContinueIn == [.chatgpt, .claudeCode] && !String(decoding: written, as: UTF8.self).contains("questionRounds"))
     }
 }

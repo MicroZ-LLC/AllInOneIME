@@ -69,14 +69,14 @@ struct QuestionConversationTests {
         // A follow-up: the same process and conversation, the new question alone.
         #expect(try await ask(converter, "what is rust", turns: [turn("A language.", "shorter")], in: first, fake,
                               answer: "Rust.") == "Rust.")
-        #expect(fake.processes.count == 1 && one.messages == ["what is rust", "shorter"])
+        #expect(fake.processes.count == 1 && one.messages == ["what is rust", "shorter"].map(ClaudeSessionTests.asked))
         // Another conversation: a new Claude Code session, named as ever; the earlier one's process ended, nothing of it
         // sent.
         #expect(try await ask(converter, "what is go", in: second, fake, answer: "Another.") == "Another.")
         let two = try #require(fake.last)
         #expect(fake.processes.count == 2 && one.terminated && !two.terminated)
         let secondID = try #require(value("--session-id", two.arguments))
-        #expect(secondID != firstID && two.messages == ["what is go"])
+        #expect(secondID != firstID && two.messages == [ClaudeSessionTests.asked("what is go")])
         #expect(value("--name", two.arguments) == "AllInOneIME")
         #expect(try ClaudeSessionStore(directory: folder).sessionID() == secondID)
     }
@@ -91,7 +91,7 @@ struct QuestionConversationTests {
         let warm = try #require(fake.last)
         let firstID = try #require(value("--session-id", warm.arguments))
         _ = try await ask(converter, "one", in: QuestionConversation(), fake, answer: "1")
-        #expect(fake.processes.count == 1 && warm.messages == ["one"])
+        #expect(fake.processes.count == 1 && warm.messages == [ClaudeSessionTests.asked("one")])
         // The next one typed: a new conversation's process started at once, ahead of its question.
         session.prewarm()
         #expect(fake.processes.count == 2 && warm.terminated)
@@ -102,7 +102,7 @@ struct QuestionConversationTests {
         session.prewarm()
         #expect(fake.processes.count == 2 && !next.terminated)
         _ = try await ask(converter, "two", in: QuestionConversation(), fake, answer: "2")
-        #expect(fake.processes.count == 2 && next.messages == ["two"])
+        #expect(fake.processes.count == 2 && next.messages == [ClaudeSessionTests.asked("two")])
     }
 
     @Test func aFollowUpAfterTheProcessEndedResumesItsConversation() async throws {
@@ -115,7 +115,7 @@ struct QuestionConversationTests {
         session.stop()  // ended (idle, a crash)
         _ = try await ask(converter, "what is rust", turns: [turn("A language.", "shorter")], in: conversation, fake, answer: "R.")
         #expect(fake.processes.count == 2 && value("--resume", fake.last?.arguments ?? []) == id)
-        #expect(fake.last?.messages == ["shorter"])
+        #expect(fake.last?.messages == [ClaudeSessionTests.asked("shorter")])
         session.stop()
 
         // The input method relaunched: a conversation it didn't keep starts a new one, its earlier rounds told with the
@@ -128,7 +128,7 @@ struct QuestionConversationTests {
         let last = try #require(fake.last)
         #expect(value("--session-id", last.arguments) != nil && value("--session-id", last.arguments) != id)
         let message = try #require(last.messages.first)
-        #expect(message.contains("what is rust") && message.contains("A language.") && message.hasSuffix("and go?"), "\(message)")
+        #expect(message.contains("what is rust") && message.contains("A language.") && message.hasSuffix(ClaudeSessionTests.asked("and go?")), "\(message)")
     }
 
     @Test func withoutAConversationQuestionsGoOnInTheCurrentOne() async throws {
@@ -292,7 +292,7 @@ struct QuestionConversationTests {
             host.press(FakeHost.enter)
             #expect(try answered("Rust.", messages: 2))
             #expect(host.composer.questionConversation == conversation)
-            #expect(fake.processes.count == 1 && fake.last?.messages == ["what is rust", "shorter"])
+            #expect(fake.processes.count == 1 && fake.last?.messages == ["what is rust", "shorter"].map(ClaudeSessionTests.asked))
             // A new @question: a new conversation, made ready as it is typed.
             host.press(FakeHost.escape)
             host.press(FakeHost.escape)
@@ -305,7 +305,7 @@ struct QuestionConversationTests {
             host.press(FakeHost.enter)
             #expect(try answered("Another language.", messages: 1))
             #expect(host.composer.questionConversation != conversation)
-            #expect(fake.processes.count == 2 && fake.last?.messages == ["what is go"])
+            #expect(fake.processes.count == 2 && fake.last?.messages == [ClaudeSessionTests.asked("what is go")])
             let ids = fake.processes.map { value("--session-id", $0.arguments) }
             #expect(ids[0] != nil && ids[1] != nil && ids[0] != ids[1])
         }

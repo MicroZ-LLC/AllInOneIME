@@ -888,7 +888,7 @@ struct RefineAcceptanceTests {
         let cases = refineAcceptanceGoldenCases()
         #expect(cases.count == refineAcceptanceGolden.count)
         for (name, request) in cases {
-            // @question's without 0.6.4's live-data rule; the others as they are.
+            // @question's without the live-data and drafts rules (`AcceptanceLiveRule`); the others as they are.
             let data = AcceptanceLiveRule.strip(refineAcceptanceEncode(request), question: name.hasPrefix("question/"))
             let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             #expect(refineAcceptanceGolden[name] == hash, "\(name) differs from 55d496e")

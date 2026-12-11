@@ -326,6 +326,29 @@ struct AIChoiceTests {
         #expect(process.arguments[tools + 1] == "" && !process.arguments.contains("--allowedTools"))
     }
 
+    /// Review of 0.7.8: a block of versions the session writes for a writing task anyway (a CLAUDE.md that asks for one)
+    /// never shows: the text is the block's first version, without its fences, its "---" or the sentence about it. The
+    /// task's message has no drafts rule.
+    @Test func aWritingTaskFromTheSessionNeverShowsABlockOfVersions() async throws {
+        var config = Config.default
+        config.ai = .provider(.openai)
+        config.ai = .cli(.claude)
+        let fake = FakeClaude()
+        let converter = converter(config, fake, apple: StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"]))
+        let stream = converter.convert("hello there", mode: .improve)
+        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
+        let process = try #require(fake.last)
+        #expect(!(process.messages.first ?? "").contains(Prompt.draftsRule))
+        let written = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```"
+        process.started()
+        process.text(written)
+        process.done(written)
+        var shown: [String] = []
+        for try await update in stream { shown += update.result.versions.map(\.text) }
+        #expect(shown.last == "Hello there!", "\(shown)")
+        #expect(!shown.contains { $0.contains("```") || $0.contains("---") || $0.contains("fixed") }, "\(shown)")
+    }
+
     @Test(TaskLanguage("en")) func aQuestionTheCLICantAnswerGoesToTheFallbackOrFails() async throws {
         var config = Config.default
         config.ai = .provider(.bedrock)

@@ -14,6 +14,10 @@ import Testing
 // (what the checks are told). A change is made as Settings makes it: the config file is rewritten and gets the Mac's
 // clock as its modification time. Nothing here touches ~/.config/allinoneime, iCloud Drive, the Rime folder or ~/.aws;
 // the one test of "Remove from iCloud…" takes its own uniquely named folder back out of the Trash.
+//
+// `questionRounds`, the whole-number setting with a range that the file leaves out at its default, was dropped in 0.7.8
+// ("@question conversation: pickable drafts", point 8, the owner's): `voiceLimitMinutes`, a setting of the same kind,
+// stands in for it where a test used it as an example.
 
 // MARK: - The rig
 
@@ -125,7 +129,7 @@ enum ICA {
         ICABadValue(key: "outputLanguages", json: #"["en","fr","de","ja","ko","es"]"#),
         ICABadValue(key: "inputLanguages", json: "[]"),
         ICABadValue(key: "region", json: "\"mars-1\""),
-        ICABadValue(key: "questionRounds", json: "99"),
+        ICABadValue(key: "voiceLimitMinutes", json: "99"),
         ICABadValue(key: "menuBarIcon", json: "\"yes\""),
         ICABadValue(key: "customCommands", json: #"[{"name":"bad name 1","type":"prompt","prompt":"x"}]"#),
         ICABadValue(key: "customCommands", json: #"[{"name":"twin","type":"prompt","prompt":"x"},{"name":"twin","type":"prompt","prompt":"y"}]"#),
@@ -393,7 +397,7 @@ struct ICloudSyncAcceptanceTests {
             c.uiLanguage = .chinese
             c.claudeInBackground = false
             c.rememberQuestions = false
-            c.questionRounds = 8
+            c.voiceLimitMinutes = 8
             c.questionContinueIn = [.chatgpt, .copy]
             c.menuBarIcon = false
             c.typeOut = true
@@ -419,7 +423,7 @@ struct ICloudSyncAcceptanceTests {
         let keys = ["provider", "awsProfile", "region", "modelId", "anthropic", "gemini", "openai", "maxTokens", "temperature",
                     "timeoutSeconds", "outputLanguage", "outputLanguages", "inputLanguages", "defaultInput", "rewriteStyles",
                     "improveTranslates", "voiceInputOn", "actionKey", "uiLanguage", "claudeInBackground", "rememberQuestions",
-                    "questionRounds", "questionContinueIn", "menuBarIcon", "typeOut", "typeOutRate", "typeOutVaries",
+                    "voiceLimitMinutes", "questionContinueIn", "menuBarIcon", "typeOut", "typeOutRate", "typeOutVaries",
                     "typeOutMistakes", "fuzzyPinyin", "keyboardLayouts", "candidateLayout", "checkForUpdates", "useSelection",
                     "appProfiles", "redaction", "customCommands"]
         for key in keys {
@@ -925,19 +929,19 @@ struct ICloudSyncAcceptanceTests {
     }
 
     @Test("merge: a key both Macs set for the first time since they synced: the newer wins",
-          arguments: ["questionRounds", "appProfile", "jargon"])
+          arguments: ["voiceLimitMinutes", "appProfile", "jargon"])
     func newKeyOnBothNewerWins(what: String) throws {
         let (_, a, b) = ICA.pair()
         func set(_ mac: ICAMac, _ n: Int, at seconds: TimeInterval) {
             switch what {
-            case "questionRounds": mac.edit(at: seconds) { $0.questionRounds = n }
+            case "voiceLimitMinutes": mac.edit(at: seconds) { $0.voiceLimitMinutes = n }
             case "appProfile": mac.edit(at: seconds) { $0.appProfiles["com.apple.mail"] = AppProfile(rewriteStyles: n == 3 ? ["简洁"] : ["正式"]) }
             default: mac.writeJargon("list \(n)\n", at: seconds)
             }
         }
         func value(_ mac: ICAMac) -> String {
             switch what {
-            case "questionRounds": return "\(mac.config.questionRounds)"
+            case "voiceLimitMinutes": return "\(mac.config.voiceLimitMinutes)"
             case "appProfile": return mac.config.appProfiles["com.apple.mail"]?.rewriteStyles == ["简洁"] ? "3" : "8"
             default: return mac.jargon == "list 3\n" ? "3" : mac.jargon == "list 8\n" ? "8" : "\(mac.jargon ?? "none")"
             }
@@ -1022,14 +1026,14 @@ struct ICloudSyncAcceptanceTests {
 
     @Test("merge: a setting put back to its default (left out of the file) is put back on the other Mac too")
     func backToDefaultSyncs() throws {
-        let (_, a, b) = ICA.pair { $0.questionRounds = 8; $0.questionContinueIn = [.chatgpt] }
-        #expect(b.config.questionRounds == 8)
+        let (_, a, b) = ICA.pair { $0.voiceLimitMinutes = 8; $0.questionContinueIn = [.chatgpt] }
+        #expect(b.config.voiceLimitMinutes == 8)
         #expect(b.config.questionContinueIn == [.chatgpt])
-        a.edit(at: 100) { $0.questionRounds = QuestionChat.defaultRounds; $0.questionContinueIn = nil }
-        #expect(a.file["questionRounds"] == nil)
+        a.edit(at: 100) { $0.voiceLimitMinutes = Config.defaultVoiceLimitMinutes; $0.questionContinueIn = nil }
+        #expect(a.file["voiceLimitMinutes"] == nil)
         a.sync(at: 200)
         b.sync(at: 210)
-        #expect(b.config.questionRounds == QuestionChat.defaultRounds)
+        #expect(b.config.voiceLimitMinutes == Config.defaultVoiceLimitMinutes)
         #expect(b.config.questionContinueIn == nil)
     }
 
@@ -1076,7 +1080,7 @@ struct ICloudSyncAcceptanceTests {
         a.sync(at: 10)
         let b = world.mac("B", at: 3000) { c in
             c.maxTokens = 3000
-            c.questionRounds = 8
+            c.voiceLimitMinutes = 8
             c.appProfiles["com.apple.Notes"] = AppProfile(typeOut: true)
         }
         b.writeJargon("B's jargon\n", at: 3000)
@@ -1084,7 +1088,7 @@ struct ICloudSyncAcceptanceTests {
         a.sync(at: 3700)
         #expect(b.config.maxTokens == 2000, "iCloud had it")
         #expect(a.config.maxTokens == 2000)
-        #expect(a.config.questionRounds == 8, "iCloud lacked it")
+        #expect(a.config.voiceLimitMinutes == 8, "iCloud lacked it")
         #expect(a.config.appProfiles["com.apple.Notes"]?.typeOut == true, "iCloud lacked it")
         #expect(b.config.appProfiles["com.apple.mail"]?.inputLanguage == .chinese)
         #expect(b.config.appProfiles["com.apple.Notes"]?.typeOut == true)
@@ -1325,7 +1329,7 @@ struct ICloudSyncAcceptanceTests {
             c.maxTokens = 2000
             c.appProfiles["com.apple.mail"] = AppProfile(inputLanguage: .chinese)
             c.customCommands = [ICA.command("alpha")]
-            c.questionRounds = 8
+            c.voiceLimitMinutes = 8
         }
         let aBefore = a.config, bBefore = b.config
         try FileManager.default.removeItem(at: world.settingsURL)

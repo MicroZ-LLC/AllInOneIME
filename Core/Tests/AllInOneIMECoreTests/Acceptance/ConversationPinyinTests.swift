@@ -51,6 +51,8 @@ struct ConversationPinyinTests {
         #expect(host.composer.inputLanguage == .chinese)
     }
 
+    /// 0.7.8 ("@question conversation: pickable drafts", the owner's, 2026-12-10): after the answer the "continue" line
+    /// is selected, no row (point 3: it was the answer), and the line's round has no maximum (point 8: it was "2/5").
     @Test func questionKeepsItsFirstRoundWhileTheNextQuestionIsComposed() async throws {
         try await withInterfaceLanguage("en") {
             let host = field(answer: "OK")
@@ -61,7 +63,7 @@ struct ConversationPinyinTests {
             let before = try #require(host.panel)
             #expect(before.transcript)
             #expect(before.rows.map(\.text) == ["Q: what is rust", "A: OK"])
-            #expect(before.highlighted == 1)
+            #expect(before.highlighted == nil)
 
             switchToChinese(host)
             host.type("nihao")
@@ -71,7 +73,7 @@ struct ConversationPinyinTests {
             #expect(composing.rows == before.rows, "pinyin must not replace the conversation with candidate rows")
             #expect(composing.highlighted == before.highlighted)
             #expect(composing.input?.text == "nihao" && composing.input?.caret == 5)
-            #expect(composing.input?.prompt.hasPrefix("question 2/") == true)
+            #expect(composing.input?.prompt.contains("/") == false, "\(String(describing: composing.input?.prompt))")
             #expect(composing.candidates == "1 你好   2 拟好")
             #expect(composing.candidatesHint == PanelModel.Hint("Space", "picks a word"))
             #expect(composing.footer.contains("ask") && composing.footer.contains("insert"))

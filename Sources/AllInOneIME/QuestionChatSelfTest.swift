@@ -53,12 +53,13 @@ extension SelfTest {
     }
 
     /// An @question conversation through the controller, with canned answers (`CannedChatModel`): typing after the
-    /// answer is the next question, ⏎ asks it as user and assistant turns, the panel grows into 问/答 rows with the next
-    /// question's line on top and its round, every answer can be picked (↑, ⌘C), Esc goes back a round, the third
-    /// round (`questionRounds` 3 here) offers where to go on (⌥1 the agent `@agent` hands to, then the other agents
-    /// "installed", the web and copying; nothing is started or opened here), a long conversation is shortened for a small
-    /// context and the panel scrolls within half the screen, and the thread is kept whole. Images: question-chat*.png,
-    /// question-chat-handoff*.png.
+    /// answer is the next question, ⏎ asks it as user and assistant turns, the panel grows into a chat ("你" and "AI",
+    /// each round's name, the header with the round, no maximum) with the next question's line at the bottom, sized to
+    /// the current round with the earlier ones above it, every answer can be picked (↑, which brings it into view, ⌘C),
+    /// ⌫ goes back a round, there is no last round: ⌘⏎ offers where to go on (⌥1 the agent `@agent` hands to, then the
+    /// other agents "installed", the web and copying; nothing is started or opened here), a long conversation is
+    /// shortened for a small context and the panel scrolls within half the screen, and the thread is kept whole. Images:
+    /// question-chat*.png, question-chat-handoff*.png.
     static func testQuestionChat(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("@question: a conversation in the panel (canned answers)", needs: .composing)
         let answers = [
@@ -78,7 +79,6 @@ extension SelfTest {
             controller.composer.setInputMode(settings.defaultInput)
         }
         settings.provider = .apple
-        settings.questionRounds = 3
         settings.rememberQuestions = true
         let fixed = settings
         controller.services.converter = Converter(loadConfig: { fixed }, appleModel: model)
@@ -109,14 +109,10 @@ extension SelfTest {
         ask("what is rust")
         guard finishConversion(controller, "@question, round 1") else { return }
         var panel = controller.panelModel()
-        check(panel.transcript && panel.rows.map(\.text) == ["问：what is rust", "答：" + answers["what is rust"]!]
-              && panel.rows.map(\.label) == ["", "1"] && panel.highlighted == 1,
-              "round 1: the question and its answer, numbered (\(panel.rows.map(\.text)))")
-        check(panel.inputText == "追问 2/3 › ▏" && panel.footer == "⏎ 追问 · ⇧⏎ 上屏 · 1–3 选 · ⌘C 复制 · Esc 关闭",
-              "the next question's line on top, with its round; the footer's keys (\(panel.inputText ?? "-") | \(panel.footer))")
+        checkChatRows(panel, round: 1, answer: answers["what is rust"] ?? "")
 
         type("who made", controller, client)
-        check(controller.panelModel().inputText == "追问 2/3 › who made▏" && controller.composer.phase == .choosing,
+        check(controller.panelModel().inputText == "who made▏" && controller.composer.phase == .choosing,
               "typing goes into the next question (\(controller.panelModel().inputText ?? "-"))")
         type(" it", controller, client)
         _ = enter(controller, client)
@@ -127,31 +123,35 @@ extension SelfTest {
                   && request.prompt == "who made it" && request.instructions == Prompt.commandRequest(.question, input: "", config: fixed).system.map(\.text).joined(separator: "\n\n"),
                   "round 2 is sent as turns: the first question and answer, then the new question, plainly")
         }
-        panel = controller.panelModel()
-        check(panel.rows.count == 4 && panel.rows[0].kind == .original && panel.rows[1].kind == .original
-              && panel.rows[3].kind == .translation && panel.highlighted == 3 && panel.rows[0].pickable == false,
-              "the earlier round dimmed, the latest answer selected; questions aren't picked")
+        checkChatRows(controller.panelModel(), round: 2, answer: "")
         readmeSnapshot("question-chat", controller, client, in: snapshotDirectory)
+        testChatSizedToItsRound(controller, client)
 
-        // ↑ picks the earlier answer; ⌘C copies it.
-        _ = press(controller, client, "", code: VirtualKey.up)
+        // ↑ moves onto the latest answer, ↑ again the earlier one, scrolled into view; ⌘C copies it.
+        for _ in 0..<2 { _ = press(controller, client, "", code: VirtualKey.up) }
         _ = command("c", code: 0x08)
-        check(controller.composer.highlighted == 0 && copied.last == answers["what is rust"], "↑ selects round 1's answer, ⌘C copies it")
+        check(controller.composer.highlighted == 0 && copied.last == answers["what is rust"], "↑↑ selects round 1's answer, ⌘C copies it")
+        testChatHighlightInView(controller.panelModel(), anchor: client.caretRect)
         _ = press(controller, client, "", code: VirtualKey.down)
+        _ = press(controller, client, "\u{1B}", code: VirtualKey.escape)
+        check(controller.composer.isQuestionChat && controller.panelModel().highlighted == nil, "Esc on a row goes back to the line")
 
-        // ⌘⏎ shows where it can go on, before the last round; ⌫ hides it (Esc closes the chat, #132).
+        // ⌘⏎ shows where it can go on; ⌫ hides it (Esc closes the chat, #132).
         _ = command("\r", code: VirtualKey.returnKey)
         check(controller.composer.showsHandoff && (controller.panelModel().handoff?.choices.isEmpty == false), "⌘⏎ shows where to go on")
         _ = press(controller, client, "", code: VirtualKey.delete)
         check(!controller.composer.showsHandoff && controller.composer.chatRound == 2, "⌫ hides it again")
 
-        // Round 3, the last here: the hand-off row in place of the next question.
+        // Round 3: no last round (owner, 0.7.8); ⌘⏎ shows where it can go on.
         guard followUp("why is it safe") else { return }
+        check(!controller.composer.showsHandoff && controller.panelModel().chat?.title == "Apple Intelligence · 第 3 轮"
+              && controller.panelModel().inputText == "▏", "after round 3 the conversation goes on, no hand-off offered")
+        _ = command("\r", code: VirtualKey.returnKey)
         panel = controller.panelModel()
         let choices = controller.composer.handoffChoices
-        check(controller.composer.showsHandoff && (panel.inputText ?? "").hasPrefix("已经聊了 3 轮：在 Claude 或别的 AI 里接着聊\n1 Claude Code")
+        check(controller.composer.showsHandoff && (panel.inputText ?? "").hasPrefix("在 Claude 或别的 AI 里接着聊\n1 Claude Code")
               && panel.footer.hasPrefix("⌥+数字 接着聊"),
-              "after round 3: where to go on (\(panel.inputText?.replacingOccurrences(of: "\n", with: " / ") ?? "-") | \(panel.footer))")
+              "⌘⏎: where to go on (\(panel.inputText?.replacingOccurrences(of: "\n", with: " / ") ?? "-") | \(panel.footer))")
         check(choices == [.claudeCode, .geminiCLI, .claudeWeb, .chatgpt, .copy] && panel.handoff?.choices.map(\.name).prefix(2) == ["Claude Code", "Gemini CLI"]
               && panel.handoff?.choices.map(\.shortcut) == choices.indices.map { String($0 + 1) },  // numbers, ⌥ in the footer (0.7.5)
               "the agent @agent hands to first, then the other agents installed, then the web and Copy (\(choices.map(\.rawValue)))")
@@ -175,8 +175,9 @@ extension SelfTest {
         type("question", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
         type("1", controller, client)
-        check(controller.composer.showsSavedAnswer && controller.composer.chatRounds.count == 3 && controller.composer.showsHandoff,
-              "the saved thread shows its 3 rounds and where to go on")
+        check(controller.composer.showsSavedAnswer && controller.composer.chatRounds.count == 3 && !controller.composer.showsHandoff,
+              "the saved thread shows its 3 rounds, to go on with")
+        _ = command("\r", code: VirtualKey.returnKey)
         type("go deeper", controller, client)
         _ = press(controller, client, "¡", code: 0x12, flags: .option)  // ⌥1 (U.S. types ¡)
         check(started.count == 1 && started[0].hasPrefix("**Q:** what is rust") && started[0].hasSuffix("Let's continue this discussion.\n\ngo deeper"),
@@ -192,6 +193,7 @@ extension SelfTest {
             type("question", controller, client)
             _ = press(controller, client, "\t", code: VirtualKey.tab)
             type("1", controller, client)
+            _ = command("\r", code: VirtualKey.returnKey)
         }
         recall()
         let six = controller.panelModel()
@@ -215,7 +217,7 @@ extension SelfTest {
         controller.composer.setInputMode(.english)
 
         // ⌫ with nothing typed goes back a round (Esc closes the chat, #132); ⏎ with nothing typed keeps the conversation;
-        // ⇧⏎ inserts the answer selected, dropping a half-typed question.
+        // ⇧⏎ inserts the latest answer, dropping a half-typed question.
         ask("what is rust")
         guard finishConversion(controller, "@question, from the cache") else { return }
         guard followUp("who made it") else { return }
@@ -227,13 +229,12 @@ extension SelfTest {
               "⏎ with nothing typed inserts nothing, the conversation stays")
         type("half typed", controller, client)
         _ = shiftEnter(controller, client)
-        check(client.inserted.last == answers["what is rust"] && !controller.composer.isComposing, "⇧⏎ inserts the selected answer, the half-typed question dropped")
+        check(client.inserted.last == answers["what is rust"] && !controller.composer.isComposing, "⇧⏎ inserts the latest answer, the half-typed question dropped")
 
         // A long conversation for a small context: shortened, and said so; the panel scrolls within half the screen.
         let long = String(repeating: "This answer goes on and on to fill the model's small context. ", count: 30)
         let small = CannedChatModel(contextSize: 1800, answers: ["one": long, "two": long, "three": long])
         controller.services.converter = Converter(loadConfig: { fixed }, appleModel: small)
-        settings.questionRounds = 5
         controller.applySettings()
         ask("one")
         guard finishConversion(controller, "a long answer, round 1") else { return }
@@ -279,5 +280,53 @@ extension SelfTest {
         comeIn(more)
         check(bottom > end && panel.view.rowsShift > bottom,
               "at the bottom, it follows the answer's end (\(Int(bottom)) → \(Int(panel.view.rowsShift)))")
+    }
+
+    /// The chat's rows after round 1 (`answer` its answer) or round 2: 你 and AI, each round's name over its question
+    /// once there are two, the earlier dimmed, no row highlighted (the next question's line is, 继续说… while empty), ⇧⏎'s
+    /// mark on the latest answer, the header with the round.
+    static func checkChatRows(_ panel: PanelModel, round: Int, answer: String) {
+        func pair(_ round: String?) -> [PanelModel.ChatLine?] {
+            [.question(badge: "你", prefix: "问：", round: round), .answer(badge: "AI", prefix: "答：")]
+        }
+        guard round == 2 else {
+            check(panel.transcript && panel.rows.map(\.said) == ["what is rust", answer] && panel.rows.map(\.chatLine) == pair(nil)
+                  && panel.highlighted == nil && panel.chat?.title == "Apple Intelligence · 第 1 轮" && panel.chat?.inserts == 1,
+                  "round 1: 你 and the question, AI and its answer, no row highlighted (the next question's line is), ⇧⏎'s mark "
+                  + "on the answer (\(panel.rows.map(\.text)) | \(panel.chat?.title ?? "-"))")
+            check(panel.inputText == "▏" && panel.chat?.placeholder == "继续说…" && panel.footer == "⏎ 发送 · ⇧⏎ 上屏 · 1 选 · Esc 关闭",
+                  "the next question's line, 继续说… while empty; the footer's keys (\(panel.inputText ?? "-") | \(panel.footer))")
+            return
+        }
+        check(panel.rows.map(\.chatLine) == pair("第 1 轮") + pair("第 2 轮") && panel.rows.count == 4
+              && panel.rows[0].kind == .original && panel.rows[1].kind == .original && panel.rows[3].kind == .translation
+              && panel.highlighted == nil && panel.rows[0].pickable == false && panel.chat?.current == 2 && panel.chat?.inserts == 3
+              && panel.chat?.earlier == "↑ 第 1 轮" && panel.chat?.title == "Apple Intelligence · 第 2 轮",
+              "round 2: the whole conversation, each round's name, the earlier one dimmed, no row highlighted; questions aren't picked")
+    }
+
+    /// Round 1's answer highlighted (↑↑ in round 2) is scrolled into view on the panel.
+    static func testChatHighlightInView(_ model: PanelModel, anchor: NSRect) {
+        let panel = CandidatePanel.shared
+        panel.show(model, anchor: anchor)
+        let view = panel.view, clip = view.rowsClip ?? view.bounds
+        check(view.rowFrame(2).map { $0.midY >= clip.minY && $0.midY <= clip.maxY } == true,
+              "round 1's answer highlighted is scrolled into view (shift \(Int(view.rowsShift)))")
+    }
+
+    /// A conversation drawn as a chat is as tall as its current round: the earlier one is above it, out of view (the
+    /// rows moved up by it), the current round's start at the top of the rows; typing keeps it so.
+    static func testChatSizedToItsRound(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
+        let panel = CandidatePanel.shared
+        defer { panel.hide() }
+        let model = controller.panelModel()
+        panel.show(model, anchor: client.caretRect)
+        let view = panel.view
+        let current = model.chat.flatMap { view.rowFrame($0.current) }
+        let peek = CandidateView.ChatMetrics.fadeHeight  // round 1's end shows through the fade above it
+        let below = current.map { $0.minY - (view.rowsClip?.minY ?? -100) } ?? -100
+        check(view.rowsShift > 0 && below > -0.5 && below < peek + 0.5,
+              "the panel is sized to round 2, round 1 above it out of view (shift \(Int(view.rowsShift)), "
+              + "round 2 at \(Int(current?.minY ?? -1)), rows from \(Int(view.rowsClip?.minY ?? -1)))")
     }
 }

@@ -361,8 +361,8 @@ struct ICloudSyncTests {
         let ok: [(String, J?)] = [
             ("typeOut", .bool(true)), ("maxTokens", .number(1200)), ("temperature", .null), ("timeoutSeconds", .number(30)),
             ("outputLanguages", .array([.string("zh-Hant"), .string("en")])), ("inputLanguages", .array([.string("zh"), .string("xx")])),
-            ("region", .string("eu-west-1")), ("region", .null), ("uiLanguage", .null), ("questionRounds", .number(7)),
-            ("questionRounds", nil), ("appProfiles.com.apple.mail", nil), ("redaction", .object(["enabled": .bool(true)])),
+            ("region", .string("eu-west-1")), ("region", .null), ("uiLanguage", .null), ("voiceLimitMinutes", .number(7)),
+            ("voiceLimitMinutes", nil), ("appProfiles.com.apple.mail", nil), ("redaction", .object(["enabled": .bool(true)])),
             (ICloudSync.hiddenWordsKey, .array([.string("Atlas")])), ("actionKey", .string("enter")),
             ("customCommands", .array([.object(["name": .string("py"), "type": .string("run"), "argv": .array([.string("python3")])])])),
         ]
@@ -371,7 +371,7 @@ struct ICloudSyncTests {
             ("typeOut", nil, .cannotDelete), ("maxTokens", .number(0), .outOfRange), ("timeoutSeconds", .string("30"), .wrongType),
             ("inputLanguages", .array([]), .outOfRange), ("inputLanguages", .array([.string("xx")]), .outOfRange),
             ("outputLanguages", .array([.string("not a code")]), .unknownValue), ("region", .string("mars-1"), .unknownValue),
-            ("candidateLayout", .string("grid"), .unknownValue), ("questionRounds", .number(42), .outOfRange),
+            ("candidateLayout", .string("grid"), .unknownValue), ("voiceLimitMinutes", .number(99), .outOfRange),
             ("uiLanguage", .string("fr"), .unknownValue), ("provider", .string("someone"), .unknownValue),
             ("anthropic", .object(["baseURL": .string("ftp://x")]), .outOfRange), ("redaction", .object(["enabled": .string("on")]), .wrongType),
             ("customCommands", .array([.object(["name": .string("a"), "type": .string("prompt"), "prompt": .string("x")]),

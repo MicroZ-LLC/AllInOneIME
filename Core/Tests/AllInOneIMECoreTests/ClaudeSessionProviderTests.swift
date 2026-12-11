@@ -356,7 +356,7 @@ struct ClaudeSessionProviderTests {
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let process = try #require(fake.last)
         let told = ClaudeSession.message("and go?", after: [QuestionChat.Round(question: "what is rust", answer: "From the provider.")])
-        #expect(process.messages[0] == told && told.contains("From the provider.") && told.hasSuffix("\nand go?"))
+        #expect(process.messages[0] == ClaudeSessionTests.asked(told) && told.contains("From the provider.") && told.hasSuffix("\nand go?"))
         answer(process, "Go is simpler.")
         #expect(try await final(two)?.result.versions.first?.text == "Go is simpler.")
 
@@ -364,7 +364,7 @@ struct ClaudeSessionProviderTests {
         turns.append(turn("Go is simpler.", "which is faster?"))
         let three = converter.generate(.question, input: "what is rust", turns: turns)
         #expect(await Timing.eventually { process.messages.count == 2 })
-        #expect(process.messages[1] == "which is faster?")
+        #expect(process.messages[1] == ClaudeSessionTests.asked("which is faster?"))
         answer(process, "Rust.")
         _ = try await final(three)
 
@@ -375,12 +375,59 @@ struct ClaudeSessionProviderTests {
         let four = again.generate(.question, input: "what is rust", turns: saved)
         #expect(await Timing.eventually { fake.processes.count == 2 && fake.last?.messages.count == 1 })
         #expect(try #require(fake.last).messages[0]
-                == ClaudeSession.message("and now?", after: [
+                == ClaudeSessionTests.asked(ClaudeSession.message("and now?", after: [
                     .init(question: "what is rust", answer: "Go is simpler."),
                     .init(question: "x", answer: "Rust."),
-                    .init(question: "y", answer: "An answer from elsewhere.")]))
+                    .init(question: "y", answer: "An answer from elsewhere.")])))
         answer(try #require(fake.last), "Now.")
         _ = try await final(four)
+    }
+
+    /// Review of 0.7.8: the rule about versions to insert (`Prompt.draftsRule`) goes with each @question to the session,
+    /// as the provider has it in @question's system prompt; never in the instruction files (CLAUDE.md, Codex's AGENTS.md,
+    /// Kiro's steering, Antigravity's agent), which every writing task sent there has too. The block it answers with is
+    /// read as the provider's.
+    @Test func theDraftsRuleGoesWithEachQuestionNeverInTheInstructions() async throws {
+        let backends: [any SessionBackend] = [ClaudeCodeBackend(), CodexBackend(), ACPBackend.kiro, AntigravityBackend()]
+        for backend in backends {
+            #expect(backend.files.allSatisfy { !$0.content.contains(Prompt.draftsRule) && !$0.content.contains("drafts") }, "\(backend.agent)")
+        }
+        let fake = FakeClaude()
+        let (converter, _) = converter(manager(fake))
+        let one = converter.generate(.question, input: "reply to Ann: yes")
+        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
+        let process = try #require(fake.last)
+        #expect(process.messages[0] == "reply to Ann: yes\n\n(" + Prompt.draftsRule + ")")
+        answer(process, "Done.\n```drafts\nYes, Ann.\n---\nSure, Ann.\n```")
+        let text = try await final(one)?.result.versions.first?.text ?? ""
+        #expect(QuestionChat.Drafts.parse(text) == ("Done.", ["Yes, Ann.", "Sure, Ann."]))
+        let two = converter.generate(.question, input: "reply to Ann: yes", turns: [turn(text, "shorter")])
+        #expect(await Timing.eventually { process.messages.count == 2 })
+        #expect(process.messages[1] == "shorter\n\n(" + Prompt.draftsRule + ")")
+        answer(process, "Yes.")
+        _ = try await final(two)
+    }
+
+    /// Review of 0.7.8: the rounds the session didn't see are fitted to its agent's model as a provider's request is
+    /// (`QuestionChat.fitting`: the first round and the latest that fit), not all put in one message that overflows it;
+    /// the footer says earlier rounds were shortened.
+    @Test func roundsTheSessionDidntSeeAreFittedToItsContext() async throws {
+        let long = String(repeating: "word ", count: 20_000)
+        let answers = (1...6).map { "answer \($0) " + long }
+        let rounds = answers.enumerated().map { QuestionChat.Round(question: "question \($0.offset + 1)", answer: $0.element) }
+        let (kept, cut) = QuestionChat.fitting(rounds, question: "next", contextSize: 200_000)
+        #expect(cut && kept == [rounds[0], rounds[5]])
+        #expect(QuestionChat.fitting(Array(rounds.prefix(2)), question: "next", contextSize: 200_000) == (Array(rounds.prefix(2)), false))
+        let fake = FakeClaude()
+        let (converter, _) = converter(manager(fake))
+        let turns = answers.enumerated().map { turn($0.element, $0.offset == 5 ? "next" : "question \($0.offset + 2)") }
+        let asked = converter.generate(.question, input: "question 1", turns: turns)
+        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
+        let message = try #require(fake.last?.messages.first)
+        #expect(message == ClaudeSessionTests.asked(ClaudeSession.message("next", after: kept)))
+        #expect(!message.contains("answer 3 ") && message.contains("answer 1 ") && message.contains("answer 6 "))
+        answer(try #require(fake.last), "Sure.")
+        #expect(try await final(asked)?.shortened == true)
     }
 
     @Test func toldRoundsAreHiddenToo() async throws {

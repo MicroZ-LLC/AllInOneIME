@@ -205,13 +205,14 @@ extension SessionServices {
     /// beside the panel (`ImagePreview`), and an image made ready and kept after the panel opened has its row there
     /// (`ClipboardHistoryShared.keptLater`); a row that opens an app, a folder or a file shows
     /// its own icon once it is loaded (`ItemIcons`), and what `@open` knows at once has its icons fetched as it is kept
-    /// (`InstantFiles`).
+    /// (`InstantFiles`); an `@question` conversation is drawn as a chat (`ChatPanelLook`).
     @MainActor
     static func wireUI() {
         guard uiWirings == 0 else { return }
         ImagePreview.shared.attach(to: CandidatePanel.shared)
         ClipboardHistoryShared.keptLater = { AllInOneIMEInputController.activeController?.received(.clipboardHistoryChanged) }
         CandidateView.itemIcon = { ItemIcons.shared.icon(requesting: $0) }
+        CandidateView.chatLook = ChatPanelLook()
         ItemIcons.shared.onLoaded = { paths in MainActor.assumeIsolated { CandidateView.itemIconsCameIn(paths) } }
         InstantFiles.shared.onKept = { ItemIcons.shared.prefetch($0) }
         uiWirings += 1

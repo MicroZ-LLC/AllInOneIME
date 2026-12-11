@@ -24,9 +24,15 @@ public final class PanelAccessibility {
     /// The list's name.
     public static var listLabel: String { tr("候选", "Candidates") }
 
-    /// A row as said: its number (a key), its text and its comment.
+    /// A row as said: its number (a key), in a conversation the round it starts ("第 2 轮") and who says it ("你", "AI",
+    /// for the prefix of its text: `PanelModel.Row.said`), its text and its comment.
     public static func label(_ row: PanelModel.Row) -> String {
-        [row.label, row.text, row.comment].filter { !$0.isEmpty }.joined(separator: " ")
+        let who: String
+        switch row.chatLine {
+        case let .question(badge, _, _)?, let .answer(badge, _)?: who = badge
+        case .version?, nil: who = ""
+        }
+        return [row.label, row.roundName ?? "", who, row.said, row.comment].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// The model changed: the elements are made again when next asked for, and what it shows now said once the changes
@@ -51,11 +57,29 @@ public final class PanelAccessibility {
 
     /// What is said of `model`: its highlighted row, else its status. With voice input's mark on the status, the words
     /// heard so far (they show only in the input line, which isn't an element): said as they come, as when the status
-    /// held them.
+    /// held them. A conversation with no row highlighted (`chatSpoken`): its latest answer, not its first row.
     static func spoken(_ model: PanelModel) -> String? {
         if let index = model.highlighted, model.rows.indices.contains(index) { return label(model.rows[index]) }
         if model.statusIcon != nil, let heard = model.input?.text, !heard.isEmpty { return heard }
+        if let chat = model.chat, let said = chatSpoken(model, chat) { return said }
         return model.statusText ?? model.rows.first.map(label)
+    }
+
+    /// A conversation with its next question's line selected (`PanelModel.Chat`, no row highlighted; review of 0.7.8:
+    /// round 1's question was said): the latest answer as far as it has come in, the row ⇧⏎ inserts after it where
+    /// that's another (its version 1), then that the line is selected ("继续说…，已选中"). Nil, and the status is said,
+    /// before any of the answer is in ("Answering…") or with an error.
+    static func chatSpoken(_ model: PanelModel, _ chat: PanelModel.Chat) -> String? {
+        if case .error = model.status { return nil }
+        let answer = model.rows.indices.dropFirst(chat.current).first { index in
+            guard case .answer? = model.rows[index].chatLine else { return false }
+            return !model.rows[index].said.isEmpty
+        }
+        let rows = [answer, chat.inserts == answer ? nil : chat.inserts].compactMap { $0 }.filter(model.rows.indices.contains)
+        guard !rows.isEmpty else { return nil }
+        // A line each: VoiceOver pauses between them.
+        return (rows.map { label(model.rows[$0]) } + [tr("\(chat.placeholder)，已选中", "\(chat.placeholder) selected")])
+            .joined(separator: "\n")
     }
 
     /// The panel's children: a row element per row shown (`rowFrame`: its place in the view, nil where it isn't laid out),

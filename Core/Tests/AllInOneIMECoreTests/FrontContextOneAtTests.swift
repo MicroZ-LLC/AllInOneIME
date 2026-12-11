@@ -56,13 +56,13 @@ struct FrontContextOneAtTests {
     // MARK: - While "Reading…" shows
 
     /// ⏎ or Tab while the window is read (the third review's #1): no row is picked, nothing starts, the rows stay; once
-    /// read, Ask AI is first, and the same key asks the AI with the window.
+    /// read, Ask AI is first (as it is for free text from the start: 0.7.8), and the same key asks the AI with the window.
     @Test(arguments: [true, false])
     func aKeyWhileReadingPicksNoRow(enter: Bool) throws {
         let c = composer()
         let id = try readingAfterAPause(c)
         let rows = c.oneAtRows
-        #expect(rows.first != OneAt.Action.write(.question), "the premise: Ask AI isn't first yet: \(rows)")
+        #expect(rows.first == OneAt.Action.write(.question), "free text: Ask AI first (0.7.8): \(rows)")
         let key = enter ? enterKey : tab
         let during = c.handleKeyDown(key).effects
         #expect(started(during) == nil && c.draft == "@summarize this" && c.oneAt != nil && c.oneAtRows == rows)
@@ -81,7 +81,7 @@ struct FrontContextOneAtTests {
         _ = c.handleKeyDown(at)
         type("zongjiezhege", c)
         let id = try #require(asks(c.handleKeyDown(spaceKey).effects).first)
-        #expect(c.draft == "@总结这个" && c.oneAtRows.first != OneAt.Action.write(.question))
+        #expect(c.draft == "@总结这个" && c.oneAtRows.first == OneAt.Action.write(.question))
         #expect(started(c.handleKeyDown(enterKey).effects) == nil && c.oneAt != nil)
         _ = c.frontContextRead(slack, id: id)
         #expect(c.oneAtRows.first == OneAt.Action.write(.question))
@@ -174,12 +174,12 @@ struct FrontContextOneAtTests {
 
     // MARK: - After a timeout
 
-    /// A read that timed out in one @ (the third review's #6): Ask AI first for the draft, and ⏎, as the notice says,
-    /// asks the AI without the window.
+    /// A read that timed out in one @ (the third review's #6): Ask AI first for the draft (as before the read, for free
+    /// text: 0.7.8), and ⏎, as the notice says, asks the AI without the window.
     @Test func afterATimeoutAskAIIsFirst() throws {
         let c = composer()
         let id = try readingAfterAPause(c)
-        #expect(c.oneAtRows.first != OneAt.Action.write(.question))
+        #expect(c.oneAtRows.first == OneAt.Action.write(.question))
         _ = c.handleKeyDown(enterKey)
         _ = c.frontContextFailed("too long", id: id)
         #expect(c.oneAtRows.first == OneAt.Action.write(.question) && c.attachment == nil)

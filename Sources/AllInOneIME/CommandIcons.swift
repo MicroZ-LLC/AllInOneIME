@@ -219,6 +219,81 @@ extension CandidateView {
     }
 }
 
+// MARK: - Text cut to fit, and rows on their way (kept here: CandidatePanel.swift is over the size limit)
+
+extension CandidateView {
+    /// `text` on one line no wider than `width`: as it is, or its longest start that fits with "…" after it (whole
+    /// characters, so an emoji or a Hangul syllable isn't split).
+    static func fitted(_ text: NSAttributedString, width: CGFloat) -> NSAttributedString {
+        guard text.length > 0, ceil(text.size().width) > width else { return text }
+        let string = text.string as NSString
+        var ends: [Int] = [0]  // where each character ends, in UTF-16
+        string.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: .byComposedCharacterSequences) {
+            _, range, _, _ in ends.append(range.upperBound)
+        }
+        func cut(_ end: Int) -> NSAttributedString {
+            // Not "word …": the space before the "…" goes.
+            var end = end
+            while end > 0, let scalar = Unicode.Scalar(string.character(at: end - 1)), CharacterSet.whitespaces.contains(scalar) { end -= 1 }
+            let out = NSMutableAttributedString(attributedString: text.attributedSubstring(from: NSRange(location: 0, length: end)))
+            out.append(NSAttributedString(string: "…", attributes: text.attributes(at: max(end - 1, 0), effectiveRange: nil)))
+            return out
+        }
+        // The most characters that fit with the "…" (none at least).
+        var low = 0, high = ends.count - 1
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if ceil(cut(ends[mid]).size().width) <= width { low = mid } else { high = mid - 1 }
+        }
+        return cut(ends[low])
+    }
+}
+
+/// A light passing over the bars of rows on their way (`PanelModel.pending`), left to right, again and again: Core
+/// Animation's, so the main thread (the keys) isn't asked for it. Drawn over the bars, which the panel draws; nothing to
+/// click (clicks go to the panel), and nothing in an offscreen image.
+final class ShimmerView: NSView {
+    private let gradient = CAGradientLayer()
+    private let mask = CAShapeLayer()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        gradient.startPoint = CGPoint(x: 0, y: 0.5)
+        gradient.endPoint = CGPoint(x: 1, y: 0.5)
+        gradient.mask = mask
+        layer?.addSublayer(gradient)
+        let sweep = CABasicAnimation(keyPath: "locations")
+        sweep.fromValue = [-0.6, -0.3, 0]
+        sweep.toValue = [1, 1.3, 1.6]
+        sweep.duration = 1.4
+        sweep.repeatCount = .infinity
+        gradient.add(sweep, forKey: "sweep")
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// The bars, in its own coordinates from its top left, and the light's color for the appearance.
+    func update(bars: [NSRect], dark: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.frame = bounds
+        let light = NSColor.white.withAlphaComponent(dark ? 0.1 : 0.55).cgColor, clear = NSColor.white.withAlphaComponent(0).cgColor
+        gradient.colors = [clear, light, clear]
+        let path = CGMutablePath()
+        let flipped = gradient.contentsAreFlipped()
+        for bar in bars {
+            // Unless the layers are flipped, their y goes up: the bar's from the bottom.
+            let rect = CGRect(x: bar.minX, y: flipped ? bar.minY : bounds.height - bar.maxY, width: bar.width, height: bar.height)
+            path.addRoundedRect(in: rect, cornerWidth: bar.height / 2, cornerHeight: bar.height / 2)
+        }
+        mask.path = path
+        CATransaction.commit()
+    }
+}
+
 /// Voice input's mark (`PanelModel.StatusIcon`), sound bars: five bars with fully round ends, as drawn on a 24 × 24 box
 /// (each one's left edge and full height there, all as wide and centered on y = 12), scaled to the status's text.
 enum VoiceBars {

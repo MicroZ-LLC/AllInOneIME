@@ -36,14 +36,14 @@ enum PromptGolden {
     }
 
     /// `requests()` as JSON, keys sorted: what the fixture holds. `withoutLiveDataRule`: @question's system prompt
-    /// without the rule 0.6.4 added (`Prompt.liveDataRule`), as 0.6.3 sent it.
+    /// without the rules 0.6.4 and 0.7.8 added (`Prompt.liveDataRule`, `Prompt.draftsRule`), as 0.6.3 sent it.
     static func json(withoutLiveDataRule: Bool = false) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         var all = requests()
         if withoutLiveDataRule {
             for (name, request) in all where name.hasPrefix("question") {
-                all[name]?.system = request.system.map { .init($0.text.replacingOccurrences(of: " " + Prompt.liveDataRule, with: "")) }
+                all[name]?.system = request.system.map { .init($0.text.replacingOccurrences(of: LiveDataRule.added, with: "")) }
             }
         }
         return try encoder.encode(all)

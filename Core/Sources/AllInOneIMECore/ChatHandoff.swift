@@ -1,8 +1,8 @@
 import Foundation
 
-/// Going on with an `@question` conversation elsewhere (`QuestionChat`): after the last round the panel allows
-/// (`Config.questionRounds`), or at any round with ⌘⏎, it offers the coding agents installed here (the one `@agent` hands
-/// to first, then the others), Claude, ChatGPT or Gemini on the web, or copying the conversation, picked with ⌥1–⌥9
+/// Going on with an `@question` conversation elsewhere (`QuestionChat`): at any round, with ⌘⏎ (the conversation has no
+/// last round), the panel offers the coding agents installed here (the one `@agent` hands to first, then the others),
+/// Claude, ChatGPT or Gemini on the web, or copying the conversation, picked with ⌥1–⌥9
 /// (`Config.questionContinueIn` says which, in which order). The text goes to the service the user picks, as it was
 /// shown: values hidden from our own requests (`Redaction`) are in it as they are, since the user chooses to send it
 /// there.
@@ -121,14 +121,21 @@ public enum ChatHandoff {
     public static let continuation = "Let's continue this discussion."
 
     /// The conversation in Markdown: "**Q:** …" and "**A:** …" paragraphs, oldest first (rounds without an answer
-    /// yet have only their question). `selection`: the text selected in the field that the first question was about, as
-    /// a quoted block before them ("**Selected text:**", then each of its lines after "> "); `screenshot`: the text read
-    /// in a screenshot it was about, likewise ("**Screenshot text:**"), as it was read.
+    /// yet have only their question), the versions a round offered as a numbered list after its answer. `selection`:
+    /// the text selected in the field that the first question was about, as a quoted block before them ("**Selected
+    /// text:**", then each of its lines after "> "); `screenshot`: the text read in a screenshot it was about, likewise
+    /// ("**Screenshot text:**"), as it was read.
     public static func markdown(_ rounds: [QuestionChat.Round], selection: String? = nil, screenshot: String? = nil) -> String {
         let blocks = [quoted("Selected text", selection), quoted("Screenshot text", screenshot)].compactMap { $0 }
         return (blocks + rounds.flatMap { round -> [String] in
             let answer = round.answer.trimmingCharacters(in: .whitespacesAndNewlines)
-            return ["**Q:** " + round.question.trimmingCharacters(in: .whitespacesAndNewlines)] + (answer.isEmpty ? [] : ["**A:** " + answer])
+            // The versions it offered (`QuestionChat.Drafts`), numbered, so that where it goes on knows them too.
+            let versions = round.versions.enumerated().map { place, version in
+                "\(place + 1). " + version.replacingOccurrences(of: "\n", with: "\n   ")
+            }
+            let reply = answer.isEmpty && versions.isEmpty ? [] : ["**A:**" + (answer.isEmpty ? "" : " " + answer)]
+            return ["**Q:** " + round.question.trimmingCharacters(in: .whitespacesAndNewlines)] + reply
+                + (versions.isEmpty ? [] : [versions.joined(separator: "\n")])
         }).joined(separator: "\n\n")
     }
 
