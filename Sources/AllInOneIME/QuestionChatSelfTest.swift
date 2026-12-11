@@ -110,9 +110,9 @@ extension SelfTest {
         guard finishConversion(controller, "@question, round 1") else { return }
         var panel = controller.panelModel()
         check(panel.transcript && panel.rows.map(\.text) == ["问：what is rust", "答：" + answers["what is rust"]!]
-              && panel.rows.map(\.label) == ["", "1"] && panel.highlighted == 1,
-              "round 1: the question and its answer, numbered (\(panel.rows.map(\.text)))")
-        check(panel.inputText == "追问 2/3 › ▏" && panel.footer == "⏎ 追问 · ⇧⏎ 上屏 · 1–3 选 · ⌘C 复制 · Esc 关闭",
+              && panel.rows.map(\.label) == ["", "1"] && panel.highlighted == nil,
+              "round 1: the question and its answer, numbered, no row highlighted: the next question's line is (\(panel.rows.map(\.text)))")
+        check(panel.inputText == "追问 2/3 › ▏" && panel.footer == "⏎ 发送 · ⇧⏎ 上屏 · 1–3 选 · Esc 关闭",
               "the next question's line on top, with its round; the footer's keys (\(panel.inputText ?? "-") | \(panel.footer))")
 
         type("who made", controller, client)
@@ -129,14 +129,14 @@ extension SelfTest {
         }
         panel = controller.panelModel()
         check(panel.rows.count == 4 && panel.rows[0].kind == .original && panel.rows[1].kind == .original
-              && panel.rows[3].kind == .translation && panel.highlighted == 3 && panel.rows[0].pickable == false,
-              "the earlier round dimmed, the latest answer selected; questions aren't picked")
+              && panel.rows[3].kind == .translation && panel.highlighted == nil && panel.rows[0].pickable == false,
+              "the earlier round dimmed, the latest answer below it, no row highlighted; questions aren't picked")
         readmeSnapshot("question-chat", controller, client, in: snapshotDirectory)
 
-        // ↑ picks the earlier answer; ⌘C copies it.
-        _ = press(controller, client, "", code: VirtualKey.up)
+        // ↑ moves onto the latest answer, ↑ again the earlier one; ⌘C copies it.
+        for _ in 0..<2 { _ = press(controller, client, "", code: VirtualKey.up) }
         _ = command("c", code: 0x08)
-        check(controller.composer.highlighted == 0 && copied.last == answers["what is rust"], "↑ selects round 1's answer, ⌘C copies it")
+        check(controller.composer.highlighted == 0 && copied.last == answers["what is rust"], "↑↑ selects round 1's answer, ⌘C copies it")
         _ = press(controller, client, "", code: VirtualKey.down)
 
         // ⌘⏎ shows where it can go on, before the last round; ⌫ hides it (Esc closes the chat, #132).
@@ -215,7 +215,7 @@ extension SelfTest {
         controller.composer.setInputMode(.english)
 
         // ⌫ with nothing typed goes back a round (Esc closes the chat, #132); ⏎ with nothing typed keeps the conversation;
-        // ⇧⏎ inserts the answer selected, dropping a half-typed question.
+        // ⇧⏎ inserts the latest answer, dropping a half-typed question.
         ask("what is rust")
         guard finishConversion(controller, "@question, from the cache") else { return }
         guard followUp("who made it") else { return }
@@ -227,7 +227,7 @@ extension SelfTest {
               "⏎ with nothing typed inserts nothing, the conversation stays")
         type("half typed", controller, client)
         _ = shiftEnter(controller, client)
-        check(client.inserted.last == answers["what is rust"] && !controller.composer.isComposing, "⇧⏎ inserts the selected answer, the half-typed question dropped")
+        check(client.inserted.last == answers["what is rust"] && !controller.composer.isComposing, "⇧⏎ inserts the latest answer, the half-typed question dropped")
 
         // A long conversation for a small context: shortened, and said so; the panel scrolls within half the screen.
         let long = String(repeating: "This answer goes on and on to fill the model's small context. ", count: 30)

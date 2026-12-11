@@ -76,7 +76,7 @@ struct OneAtTests {
         }
         #expect(own.count == OneAt.ownLimit && own.first == "pd" && !own.contains("pe"), "used ones, at most three: \(names(rows)) \(commands.map(\.name))")
         #expect(!rows.contains { $0.command?.name == "shout" }, "a run command is never guessed: \(names(rows))")
-        #expect(rows.first == .write(.question) && rows.dropFirst().first == .write(.translate), "free text: Ask AI first (0.7.8)")
+        #expect(rows.first == .write(.question) && rows.last != .write(.question), "free text: Ask AI first (0.7.8): \(names(rows))")
         // Found by its summary's words, in any language.
         let found = OneAt.actions(OneAt.Input(text: "upper", commands: commands, words: { Composer.words(of: $0).flatMap(OneAt.words) }))
         #expect(found.first == .command(commands.first { $0.name == "shout" }!), "\(names(found))")

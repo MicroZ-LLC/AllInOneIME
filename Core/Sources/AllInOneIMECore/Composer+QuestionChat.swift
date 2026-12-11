@@ -9,9 +9,8 @@ import Foundation
 /// answer offered to insert, or every round's answer (`chatChoices`), can be picked (digits, ↑↓ then ⇧⏎, a click).
 /// Nothing is highlighted once an answer is in: the next question's line is (`chatHighlight`, owner 0.7.8), and ⇧⏎ there
 /// inserts the latest version 1 or answer, dropping a question half typed. After the last round, or with ⌘⏎ at any
-/// round, the panel offers to go on in the
-/// coding agents installed (the one `@agent` hands to first), Claude, ChatGPT or Gemini, or to copy the conversation
-/// (`handoffChoices`, ⌥1–⌥9; `ChatHandoff`).
+/// round, the panel offers to go on in the coding agents installed (the one `@agent` hands to first), Claude, ChatGPT
+/// or Gemini, or to copy the conversation (`handoffChoices`, ⌥1–⌥9; `ChatHandoff`).
 extension Composer {
     /// What a hand-off says near the caret, in the interface language.
     public struct ChatMessages: Equatable, Sendable {
