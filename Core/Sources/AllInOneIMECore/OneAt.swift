@@ -4,8 +4,9 @@ import Foundation
 /// first, each row what ⏎ does with it: the commands its letters start (a power user's `@tr`), what is known at once
 /// (a sum's value, a web address, an app or folder, a reminder for a time in it), else Ask AI (the `@question`
 /// conversation, 0.7.8), the writing actions (Translate, Improve, the user's own AI instructions once used), and Ask AI
-/// always, so that nothing is a dead end. Nothing is sent, run or read before ⏎. The same on every platform: the sources are the session's services (an app index, a reminder's
-/// reading of a time); where a platform has none, those rows don't appear.
+/// always, so that nothing is a dead end. Nothing is sent, run or read before ⏎. The same on every platform: the
+/// sources are the session's services (an app index, a reminder's reading of a time); where a platform has none, those
+/// rows don't appear.
 public enum OneAt {
     /// What a row does with ⏎.
     public enum Action: Equatable, Sendable {
@@ -128,9 +129,9 @@ public enum OneAt {
     /// another language) has Ask AI first, the `@question` conversation (owner, 0.7.8), then the writing actions by use
     /// in this app (then overall; unused, Translate then Improve). 7 After a row of 1–5: Ask AI for a question, Translate
     /// for another language, the writing actions by use, Ask AI last. With a selection and nothing typed: Reply first in a
-    /// chat app, Translate or Improve
-    /// by the selected text, the writing actions, Ask AI about it last; text typed with a selection is an instruction for
-    /// it. AI rows aren't offered in an app with No AI, nor Reply outside chat apps, nor a command that is off.
+    /// chat app, Translate or Improve by the selected text, the writing actions, Ask AI about it last; text typed with a
+    /// selection is an instruction for it. AI rows aren't offered in an app with No AI, nor Reply outside chat apps, nor a
+    /// command that is off.
     public static func actions(_ input: Input) -> [Action] {
         let text = input.text.trimmingCharacters(in: .whitespaces)
         let ai = !input.noAI
