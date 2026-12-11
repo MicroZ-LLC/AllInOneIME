@@ -141,42 +141,18 @@ enum PerAppAccGolden {
     }
 }
 
-/// Per case: the structure's SHA-256, then the Claude API body's SHA-256 and length, then the OpenAI-compatible body's.
+/// Unchanged @question and @edit cases: structure SHA-256, then Claude and OpenAI body SHA-256 and length.
 private let perAppAccGoldenTable = """
-default/improve-zh	cbc422b92df0fc87a912e9c6491600d53b0377562e6c00fc3afcc7ec7dd83456	91b441ac53818fc08c36fb2a1ea73c1a694be05c9f4fc1d89c32ba9b6789d1fd	5245	4e6a11ac529618cf8b70cd08f8b27ee6c4974cdbc754b41788bbf24e8b1dcb97	5228
-default/translate-zh	08418a13d687860a3fef335dcb39bb14de04353d2498c478c323db8e39d9ae2f	17f6a8df81513cd62d94410ce1c9e9420c75dae2c0ea7ef812ed60f32c8d5d55	2997	c3fe07a4f0effdc3b5209ed52bc97b83e634678a2cf29da60de1d2951e745a85	2980
-default/both-zh	0d917310e7c332abbed4050ca6e42dadda324cb170edba47d6f6f6aa5668927d	27e2050123926722ecc13a6c3157d9e033374068e472bd9b50e41c18cf3f312d	5545	d06b6e28418657a75f1b161b70d4f63ca740f0b2fbb7014f60d8c0c5ecdf730a	5528
-default/improve-en	9a1755c3519c34efdc5a611ad0ec281bbd08b7a7a040c588fb7ea96e4f5c3b74	c4d4bcf41c31fd007003ee0a5de4cb6592b74d044cad148459a557201f527404	5155	d114bedb6e92e2f4f9152252d13350b2cf6e2128c803f7cb410c679aae3b3826	5138
-default/both-en	acc6960ae3f1118c9cebaec3b27089e85a0e6df0139f7988975651993bb2a131	2cbf7a788179d28543f71d6280658b7f73c8bc98fd524c8cd43d9c8fd407f9f2	5521	763c02e6d126f7f23ca9a14623b3972f8e49d5e8347fc15f1525028fbd9c4f4d	5504
 default/question	f08e33204e95bded1f27d28cd760dd395d2191a0bc2b152c37d8ebd6f6e4a102	81cc52d71928ca80be8fc52927761162a7535421991eb7bd791c82104b86b249	776	d6d5b1b873c2d238efd9103664500e2df766a4111f12657f55eaf586d1dda880	759
-default/custom-prompt	650cabc2a7664432587249544f7c27a35a25658a258e9ca0d45031f61084e297	0b81ec2c344eff74ff896fe7d967eb1bb1349382ccbb17f1f32a559f9f2b73ae	638	df2bbf021d9aa1035a2771d44a4d194abba041fbf8e098a351b92de7339feab9	621
 default/edit-selection	4a446a372622444365c704e1ec4ef93515cba7b65d7b295881db5926201f43ad	968d6e96c6828bf2f3583e5d08ee6ebc520348787ca8f5c857a296392737454f	1121	1090d983febb38f6b4637a4c571a8cc46f6b568d2dba0e5ba41c850f624cabb3	1104
 default/question-about-selection	8e92fd68dcd9a419e8d6673e9b91028c669a16133df37bc4e0f99691d5bcdabf	035be327cf8cb278d5aaa7e9c95f9307a7237b907f170402850f459de1d93920	820	36416ffa931c39d90b2902d92190e4b9336e2f81ff1ac1770a2003906bdf5d55	803
-styles/improve-zh	e31840a46301b01004dbb0efb61adb58a3adfb0f27e3a4c4a103e1376b919922	5a34e2f8542197b0f661c42bf4cca9702a800ca3bd38ea88cb883e715a4f7104	5979	18bd8f9ecd07243db3856ad1086af127af864051c444268e28024e0853a38e4a	5962
-styles/translate-zh	08418a13d687860a3fef335dcb39bb14de04353d2498c478c323db8e39d9ae2f	17f6a8df81513cd62d94410ce1c9e9420c75dae2c0ea7ef812ed60f32c8d5d55	2997	c3fe07a4f0effdc3b5209ed52bc97b83e634678a2cf29da60de1d2951e745a85	2980
-styles/both-zh	0aaa2c7db60922a50fbb25b03edd404ceabd245f1725233d89347d432fb58f9a	ad54f14f70cb8939e21ca84ec1cf4fcb7a1ee5d216b3ee37e713df4c0b5d7c75	6279	e099a10fc7687066d78cae9f3b510f5dc808edeb095e877101a0035292cf0d3f	6262
-styles/improve-en	b89d85c7434cfe7dcfd8d26191adec7edeb427369a336a32c5f036146039be58	f3a3bd08ff4b046b6b52c18d755c7ed908f6684877354a94e3462134464c6470	5889	056f67d2588aefe2e786858936faab0d92a8109551b0d6564e5944a874a675bf	5872
-styles/both-en	1d1282b774b72d3cae5a58d8e2f113ba86384d4ddc9d7edc0d39507f4f1c7fea	6801a80bb3c0a9f84cbf64c8ceb384cee73c90ff54cc6450050583702ee39ae4	6255	cfb95e619f76361e5ada5556e9d8ca707547d381527dda9cef082c387c6460d9	6238
 styles/question	f08e33204e95bded1f27d28cd760dd395d2191a0bc2b152c37d8ebd6f6e4a102	81cc52d71928ca80be8fc52927761162a7535421991eb7bd791c82104b86b249	776	d6d5b1b873c2d238efd9103664500e2df766a4111f12657f55eaf586d1dda880	759
-styles/custom-prompt	650cabc2a7664432587249544f7c27a35a25658a258e9ca0d45031f61084e297	0b81ec2c344eff74ff896fe7d967eb1bb1349382ccbb17f1f32a559f9f2b73ae	638	df2bbf021d9aa1035a2771d44a4d194abba041fbf8e098a351b92de7339feab9	621
 styles/edit-selection	4a446a372622444365c704e1ec4ef93515cba7b65d7b295881db5926201f43ad	968d6e96c6828bf2f3583e5d08ee6ebc520348787ca8f5c857a296392737454f	1121	1090d983febb38f6b4637a4c571a8cc46f6b568d2dba0e5ba41c850f624cabb3	1104
 styles/question-about-selection	8e92fd68dcd9a419e8d6673e9b91028c669a16133df37bc4e0f99691d5bcdabf	035be327cf8cb278d5aaa7e9c95f9307a7237b907f170402850f459de1d93920	820	36416ffa931c39d90b2902d92190e4b9336e2f81ff1ac1770a2003906bdf5d55	803
-noStyles/improve-zh	89925999a84af89fd91e87acc7dafe81e210b7b374f9b889921ec3e2b9beb61e	e28e748d3bddff6f0ca29ac269b3d5d74212377f5361706ac924a8c756f7b5f9	2697	1d9710af3d270ae8881c5b0b92ec2a570317992bbff6da421ecf615c9f4eb1e7	2680
-noStyles/translate-zh	08418a13d687860a3fef335dcb39bb14de04353d2498c478c323db8e39d9ae2f	17f6a8df81513cd62d94410ce1c9e9420c75dae2c0ea7ef812ed60f32c8d5d55	2997	c3fe07a4f0effdc3b5209ed52bc97b83e634678a2cf29da60de1d2951e745a85	2980
-noStyles/both-zh	08418a13d687860a3fef335dcb39bb14de04353d2498c478c323db8e39d9ae2f	17f6a8df81513cd62d94410ce1c9e9420c75dae2c0ea7ef812ed60f32c8d5d55	2997	c3fe07a4f0effdc3b5209ed52bc97b83e634678a2cf29da60de1d2951e745a85	2980
-noStyles/improve-en	fce26152e80a8a689a0d40dc1d009f0f7c70243b72c84a6a0d4a48350a34f9eb	39db1773c508da4890857d202d6acdbf255bbaed9a036ffd0444ef5f38f49859	2651	ef22471a1cb109567624aa0ab78de6a3f9cabc4de0ba292cb4df22fbca6ddc4c	2634
-noStyles/both-en	900c552f541efe2e1ccf85e553ae99af5dab2155cf1d8e5e9a17f1782e25064a	f68ff16eba926fc16d6076d3a7cf998141406f3f2de96a4de17482b3a5582078	3017	e850fa3216d933aa15a3accc6fd543d1412bddc9e72528b49096a4ec068d1661	3000
 noStyles/question	f08e33204e95bded1f27d28cd760dd395d2191a0bc2b152c37d8ebd6f6e4a102	81cc52d71928ca80be8fc52927761162a7535421991eb7bd791c82104b86b249	776	d6d5b1b873c2d238efd9103664500e2df766a4111f12657f55eaf586d1dda880	759
-noStyles/custom-prompt	650cabc2a7664432587249544f7c27a35a25658a258e9ca0d45031f61084e297	0b81ec2c344eff74ff896fe7d967eb1bb1349382ccbb17f1f32a559f9f2b73ae	638	df2bbf021d9aa1035a2771d44a4d194abba041fbf8e098a351b92de7339feab9	621
 noStyles/edit-selection	4a446a372622444365c704e1ec4ef93515cba7b65d7b295881db5926201f43ad	968d6e96c6828bf2f3583e5d08ee6ebc520348787ca8f5c857a296392737454f	1121	1090d983febb38f6b4637a4c571a8cc46f6b568d2dba0e5ba41c850f624cabb3	1104
 noStyles/question-about-selection	8e92fd68dcd9a419e8d6673e9b91028c669a16133df37bc4e0f99691d5bcdabf	035be327cf8cb278d5aaa7e9c95f9307a7237b907f170402850f459de1d93920	820	36416ffa931c39d90b2902d92190e4b9336e2f81ff1ac1770a2003906bdf5d55	803
-threeOutputs/improve-zh	d48f453f85261f4fb0c89522fd54db4b2b0cdc120bafd09326c240a75380722c	1c1ce81485426191f3a26378eb00d4f581fe590dfe272ae16378432cca3799f5	3926	9be52b2887eb89a25f37f5778a0a0ad83beeff4e909dd479d9a478626509d000	3909
-threeOutputs/translate-zh	b9ff3918498e7717b04234d2d8cb50986b42ff81ad1ebf3a1f4739080b1baafb	0bc7e8df873fea81433805241df798fea016bf1e836916d7619689aa9d2cf609	1130	056aa5233f60cb9798bb0fc44615732404a5bf2902053d9c09249ae1c874c0ab	1113
-threeOutputs/both-zh	648021b1e2889f3e7fcfc09fe08ed2d64818ad4410d281c6a3a08d18798b2ccc	e672615b0bf13c73d3a41c50a415ca16af741bea2671a807c9065417def414d2	2065	6b6344e42cf4e06dea80106e0e4e1cd1051887896d823c991146d2d21c241f06	2048
-threeOutputs/improve-en	0340d0ebe294174baa7023bc522446ffb9163011740c393a9b590ee392d79a6d	59a141003cd2cf9720eeb86332d9f2acebafb93d6bb85f968d4598afab234797	3858	fe91621de644946a07c90927047bf6e50174618cd2bd234d13a97a4efa8fbb75	3841
-threeOutputs/both-en	43ee899541511cb371fa30dba6289cc87d62e3d7480e0c80c03662f8c9bcd532	d4ebfff80aef293b5724d339a35b47faa3bb4f157f36d7fdd79be5dea81b8028	2041	8c6d0a37587102e1887aa2e3dea67f7883f241e083332206377162477fdbbbe7	2024
 threeOutputs/question	f08e33204e95bded1f27d28cd760dd395d2191a0bc2b152c37d8ebd6f6e4a102	81cc52d71928ca80be8fc52927761162a7535421991eb7bd791c82104b86b249	776	d6d5b1b873c2d238efd9103664500e2df766a4111f12657f55eaf586d1dda880	759
-threeOutputs/custom-prompt	650cabc2a7664432587249544f7c27a35a25658a258e9ca0d45031f61084e297	0b81ec2c344eff74ff896fe7d967eb1bb1349382ccbb17f1f32a559f9f2b73ae	638	df2bbf021d9aa1035a2771d44a4d194abba041fbf8e098a351b92de7339feab9	621
 threeOutputs/edit-selection	4a446a372622444365c704e1ec4ef93515cba7b65d7b295881db5926201f43ad	968d6e96c6828bf2f3583e5d08ee6ebc520348787ca8f5c857a296392737454f	1121	1090d983febb38f6b4637a4c571a8cc46f6b568d2dba0e5ba41c850f624cabb3	1104
 threeOutputs/question-about-selection	8e92fd68dcd9a419e8d6673e9b91028c669a16133df37bc4e0f99691d5bcdabf	035be327cf8cb278d5aaa7e9c95f9307a7237b907f170402850f459de1d93920	820	36416ffa931c39d90b2902d92190e4b9336e2f81ff1ac1770a2003906bdf5d55	803
 """
@@ -317,9 +293,9 @@ struct PerAppAcceptanceTests {
         #expect(global.startingInput(in: "a.lang", among: usable) == .chinese)
         #expect(global.applying(app: "a.lang").rewriteStyles == ["简洁"] && global.applying(app: "a.lang").typeOut)
         #expect(global.allowsAI(in: "a.lang"))
-        // Only its styles.
+        // A legacy per-app style no longer overrides the global settings.
         #expect(global.startingInput(in: "a.styles", among: usable) == .english)
-        #expect(global.applying(app: "a.styles").rewriteStyles == ["口语"] && global.applying(app: "a.styles").typeOut)
+        #expect(global.applying(app: "a.styles").rewriteStyles == ["简洁"] && global.applying(app: "a.styles").typeOut)
         #expect(global.allowsAI(in: "a.styles"))
         // Only typing out.
         #expect(global.startingInput(in: "a.typeout", among: usable) == .english)
@@ -722,7 +698,7 @@ struct PerAppAcceptanceTests {
         #expect(config.appProfiles["long.app"]?.inputLanguage == nil)
         // Unknown style names: only the known ones are asked for.
         let plan = WritingPlan.make(.improve, text: "hello", config: config.applying(app: "styles.app"))
-        #expect(plan.styles.map(\.name) == ["口语"])
+        #expect(plan.styles.isEmpty)
         let longPlan = WritingPlan.make(.improve, text: "hello", config: config.applying(app: "long.app"))
         #expect(longPlan.styles.isEmpty)
         // And it all round-trips.
@@ -802,12 +778,13 @@ struct PerAppAcceptanceTests {
 
     // MARK: 8. Prompts byte-identical to release-0.6.3 (55d496e) without a profile
 
-    @Test func goldensCoverEveryCase() {
-        #expect(perAppAccGoldens.count == PerAppAccGolden.cases.count && PerAppAccGolden.cases.count == 36)
+    @Test func oldGoldensCoverEveryUnchangedCase() {
+        let unchanged = Set(PerAppAccGolden.cases.map(\.name).filter(Self.unchangedPrompt))
+        #expect(unchanged.count == 12 && Set(perAppAccGoldens.keys) == unchanged)
     }
 
-    @Test func thePromptStructureIsByteIdenticalToBefore() throws {
-        for c in PerAppAccGolden.cases {
+    @Test func questionAndEditPromptStructuresStayByteIdentical() throws {
+        for c in PerAppAccGolden.cases where Self.unchangedPrompt(c.name) {
             let row = try #require(perAppAccGoldens[c.name])
             // An @question case without the live-data and drafts rules (`AcceptanceLiveRule`); the others as they are.
             let question = c.name.split(separator: "/").last?.hasPrefix("question") == true
@@ -819,7 +796,7 @@ struct PerAppAcceptanceTests {
         }
     }
 
-    @Test func whatIsSentWithoutAProfileIsByteIdenticalToBefore() async throws {
+    @Test func questionAndEditProviderBodiesStayByteIdentical() async throws {
         let others: [String: AppProfile] = [
             Self.slack: AppProfile(inputLanguage: .english, rewriteStyles: ["口语"], typeOut: true, noAI: false),
             Self.bank: AppProfile(noAI: true),
@@ -835,7 +812,7 @@ struct PerAppAcceptanceTests {
             ("an empty profile", [Self.mail: AppProfile()], Self.mail),
             ("an empty bundle id", ["": AppProfile(rewriteStyles: ["口语"], noAI: true)], ""),
         ]
-        for c in PerAppAccGolden.cases {
+        for c in PerAppAccGolden.cases where Self.unchangedPrompt(c.name) {
             let row = try #require(perAppAccGoldens[c.name])
             for (label, profiles, app) in variants {
                 var config = c.config
@@ -854,6 +831,10 @@ struct PerAppAcceptanceTests {
         }
     }
 
+    private static func unchangedPrompt(_ name: String) -> Bool {
+        name.hasSuffix("/question") || name.hasSuffix("/question-about-selection") || name.hasSuffix("/edit-selection")
+    }
+
     // MARK: 9. Switching apps
 
     @Test func switchingAppsAppliesEachAppsOwnSettings() {
@@ -869,7 +850,7 @@ struct PerAppAcceptanceTests {
             switch app {
             case Self.slack:
                 #expect(c.inputLanguage == .english && c.typesResults, "#\(i)")
-                #expect(config.applying(app: app).rewriteStyles == ["口语"] && config.allowsAI(in: app))
+                #expect(config.applying(app: app).rewriteStyles == RewriteStyle.defaultNames && config.allowsAI(in: app))
             case Self.bank:
                 #expect(c.inputLanguage == .chinese && !c.typesResults && !config.allowsAI(in: app), "#\(i)")
                 #expect(config.applying(app: app).rewriteStyles == RewriteStyle.defaultNames)
@@ -894,9 +875,7 @@ struct PerAppAcceptanceTests {
         let host = newHost()
         let converter = makeConverter(config, host: host)
         let run = PerAppAccGolden.Run.convert("今天天气很好，我们出去玩吧", .improve)
-        let stylesSha = perAppAccGoldens["styles/improve-zh"]!.anthropic.sha
-        let defaultSha = perAppAccGoldens["default/improve-zh"]!.anthropic.sha
-        var expected: [String] = []
+        var sentCount = 0
         for app in [Self.slack, Self.mail, Self.bank, Self.slack, Self.mail, Self.bank, Self.mail] {
             let before = PerAppAccRecorder.bodies(host).count
             let sent = await send(run, config: config, app: app, converter: (converter, host))
@@ -906,12 +885,12 @@ struct PerAppAcceptanceTests {
                 continue
             }
             #expect(sent.error == nil)
-            // A repeat may come from the cache, but never another app's answer: what is sent is the app's own prompt.
-            for body in new { expected.append(app == Self.slack ? stylesSha : defaultSha); _ = body }
+            // A repeat may come from the cache; legacy styles cannot change the effective request.
+            sentCount += new.count
         }
         let shas = PerAppAccRecorder.bodies(host).map(PerAppAccGolden.sha256)
-        #expect(shas == expected)
-        #expect(shas.first == stylesSha && shas.dropFirst().first == defaultSha)
+        #expect(shas.count == sentCount && !shas.isEmpty)
+        #expect(Set(shas).count == 1)
     }
 
     @Test func aProfileWithOnlyNoAI() async throws {
@@ -970,7 +949,7 @@ struct PerAppAcceptanceTests {
             #expect(again.applying(app: app).typeOut == file.applying(app: app).typeOut, "\(app)")
             #expect(again.applying(app: app).rewriteStyles == file.applying(app: app).rewriteStyles, "\(app)")
         }
-        #expect(again.applying(app: "com.example.nostyles").rewriteStyles == [])
+        #expect(again.applying(app: "com.example.nostyles").rewriteStyles == RewriteStyle.defaultNames)
         #expect(again.applying(app: "com.example.typer").typeOut && !again.applying(app: Self.mail).typeOut)
     }
 
@@ -985,12 +964,12 @@ struct PerAppAcceptanceTests {
         for app in ["com.apple.mail", "COM.APPLE.MAIL", "com.apple.Mail", "Com.Apple.Mail"] {
             #expect(config.profile(for: app) == AppProfile(inputLanguage: .english, rewriteStyles: ["口语"], typeOut: true), "\(app)")
             #expect(config.startingInput(in: app, among: [.chinese, .english]) == .english, "\(app)")
-            #expect(config.applying(app: app).typeOut && config.applying(app: app).rewriteStyles == ["口语"], "\(app)")
+            #expect(config.applying(app: app).typeOut && config.applying(app: app).rewriteStyles == RewriteStyle.defaultNames, "\(app)")
         }
         for app in ["com.example.bank", "COM.EXAMPLE.BANK", "com.example.Bank"] {
             #expect(!config.allowsAI(in: app), "\(app)")
         }
-        #expect(config.applying(app: "COM.TINYSPECK.SLACKMACGAP").rewriteStyles == [])
+        #expect(config.applying(app: "COM.TINYSPECK.SLACKMACGAP").rewriteStyles == RewriteStyle.defaultNames)
         // Only case: another id is another app.
         for app in ["com.apple.mail2", "com.apple", "com.apple.mail.compose", " com.apple.mail", "com.example.bank "] {
             #expect(config.profile(for: app) == nil && config.allowsAI(in: app), "\(app)")
@@ -1006,12 +985,13 @@ struct PerAppAcceptanceTests {
         #expect(!sendsToAI(effects) && notices(effects).contains(Self.refusalNotice))
         let run = PerAppAccGolden.Run.convert("hello", .improve)
         #expect(await send(run, config: config, app: "COM.EXAMPLE.BANK").bodies.isEmpty)
-        // The styles of the hand-written id are the ones sent.
+        // A legacy per-app style does not change the request.
         var styled = PerAppAccGolden.configs.first { $0.0 == "default" }!.1
         styled.appProfiles = ["COM.TINYSPECK.SlackMacGap": AppProfile(rewriteStyles: PerAppAccGolden.configs.first { $0.0 == "styles" }!.1.rewriteStyles)]
         let zh = PerAppAccGolden.Run.convert("今天天气很好，我们出去玩吧", .improve)
         let body = try #require(await send(zh, config: styled, app: Self.slack).bodies.first)
-        #expect(PerAppAccGolden.sha256(body) == perAppAccGoldens["styles/improve-zh"]!.anthropic.sha)
+        let globalBody = try #require(await send(zh, config: styled, app: nil).bodies.first)
+        #expect(body == globalBody)
     }
 
     @Test func duplicateIDsDifferingOnlyInCaseResolveDeterministically() throws {

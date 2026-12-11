@@ -237,3 +237,32 @@ final class RARig {
     /// The rows shown (not the original, row 0).
     var rows: [String] { composer.choices.filter { $0.kind != .original }.map(\.text) }
 }
+
+struct EditRefineAcceptanceTests {
+    @Test func selectionEditStillSendsShiftReturnRefineAndReplacesTheSelection() async throws {
+        let selected = "this sentence have a error"
+        let selection = Composer.Selection(text: selected, range: 0..<selected.utf16.count)
+        let rig = RARig(selection: selection)
+        RAStubProtocol.enqueue(rig.host, .answer("This sentence contains an error."),
+                               .answer("This sentence has a mistake."))
+        rig.c.setInputMode(.english)
+        rig.pick("i")
+        rig.type("more formal")
+        let first = await rig.press(enterKey)
+        let input = Prompt.editRequest(instruction: "improve: more formal", text: selected)
+        #expect(first.contains(.startCommand(.edit, input: input, id: 1)))
+        #expect(rig.rows == ["This sentence contains an error."], "\(rig.c.phase) \(rig.c.result)")
+        rig.type("shorter")
+        let refined = await rig.press(shiftEnterKey)
+        #expect(refined.contains { if case .startRefine = $0 { return true }; return false })
+        #expect(rig.rows == ["This sentence has a mistake."])
+        let sent = try rig.sent()
+        try #require(sent.count == 2)
+        #expect(sent[1].messages.map(\.role) == ["user", "assistant", "user"])
+        #expect(sent[1].messages[0].text == input)
+        #expect(sent[1].messages[1].text == "This sentence contains an error.")
+        #expect(sent[1].lastUser.contains("shorter"))
+        let pick = rig.key(enterKey)
+        #expect(pick.contains(.replaceSelection("This sentence has a mistake.", selection)))
+    }
+}

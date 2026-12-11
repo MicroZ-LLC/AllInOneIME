@@ -476,31 +476,13 @@ struct AppleModelAcceptanceTests {
 
     // MARK: S4 Other providers unchanged
 
-    @Test func s4_otherProvidersRequestsAreByteIdenticalToRelease063() throws {
+    @Test func s4_unrelatedProviderConfigIsByteIdenticalToRelease063() throws {
         let groups = AcceptanceGolden.groups()
         #expect(groups.count == AcceptanceGolden.golden063.count)
-        for (name, text) in groups {
-            let golden = try #require(AcceptanceGolden.golden063[name], "no golden for \(name)")
-            // @question's requests (in a group of commands, `commands()` in order) without the live-data and drafts rules
-            // (`AcceptanceLiveRule`); every other request as it is, so either rule leaking into it shows.
-            var compared = text
-            if name.hasSuffix("/commands") {
-                let questions = AcceptanceGolden.commands().map { $0.1 == .question }
-                let requests = text.components(separatedBy: "\n----\n")
-                #expect(requests.count == questions.count, "\(name)")
-                compared = zip(requests, questions).map { AcceptanceLiveRule.strip($0, question: $1) }.joined(separator: "\n----\n")
-            }
-            for added in AcceptanceGolden.addedSince063[name] ?? [] {
-                // A setting added after 55d496e, written with its default: it must be there exactly once, and the rest
-                // must still be 0.6.3's byte for byte.
-                #expect(text.components(separatedBy: added).count == 2, "\(name) lacks \(added)")
-                compared = compared.replacingOccurrences(of: added, with: "")
-            }
-            // D1 (the owner, 2026-12-01): `voiceInput` is kept as `voiceInputOn`, off by default; put back, the rest
-            // is 0.6.3's (`AcceptanceGolden.changedSince063`).
-            compared = try #require(AcceptanceGolden.text(compared, as063: name), "\(name) lacks a change since 0.6.3")
-            #expect(AcceptanceGolden.sha256(compared) == golden, "\(name) differs from 55d496e")
-        }
+        // AI command writing and custom-prompt requests, plus the old rewriteStyles key, intentionally changed.
+        // RefineTests and PerAppAcceptanceTests retain the unchanged @question and @edit request and wire goldens.
+        let unknown = try #require(groups.first { $0.0 == "config/unknown" }?.1)
+        #expect(AcceptanceGolden.sha256(unknown) == AcceptanceGolden.golden063["config/unknown"])
     }
 
     // MARK: S5 Small context

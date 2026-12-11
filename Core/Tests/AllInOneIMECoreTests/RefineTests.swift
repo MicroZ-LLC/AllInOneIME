@@ -31,13 +31,34 @@ struct RefineTests {
         #expect(composer.phase == .drafting && composer.draft == "@open notesx")
     }
 
-    // This wire golden is intentionally left for the implementation merge and its second pass.
+    @Test func editOnASelectionKeepsItsShiftReturnRefineLine() {
+        let selected = "First paragraph here.\n\nsecond one, it have errors"
+        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
+        composer.setInputMode(.english)
+        composer.readSelection = { Composer.Selection(text: selected, range: 0..<selected.utf16.count) }
+        _ = composer.handleKeyDown(at)
+        _ = type("i", composer)
+        _ = composer.handleKeyDown(tab)
+        _ = type("more formal", composer)
+        let input = Prompt.editRequest(instruction: "improve: more formal", text: selected)
+        #expect(composer.handleKeyDown(enterKey).effects.contains(.startCommand(.edit, input: input, id: 1)))
+        _ = composer.receive(ConversionResult(versions: [CandidateLine("The second paragraph has errors.")]),
+                             isFinal: true, id: 1)
+        _ = type("warmer", composer)
+        let refine = started(composer.handleKeyDown(shiftEnterKey).effects)?.0
+        #expect(refine?.request == .command(.edit, input: input))
+        #expect(refine?.turns.last?.instruction == "warmer")
+    }
+
+    // The writing and custom-prompt requests changed to ask for conversation drafts. @question and @edit did not.
     @Test func normalRequestsAreUnchangedSinceRelease063() throws {
         let url = try #require(Bundle.module.url(forResource: "prompts-release-0.6.3", withExtension: "json", subdirectory: "Fixtures"))
-        let golden = try Data(contentsOf: url)
-        #expect(try PromptGolden.json(withoutLiveDataRule: true) == golden)
-        #expect(try PromptGolden.json() != golden)
-        #expect(Prompt.version == 9 && Prompt.commandVersion == 6)
+        let golden = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let current = try #require(JSONSerialization.jsonObject(with: PromptGolden.json(withoutLiveDataRule: true)) as? [String: Any])
+        for name in ["question", "question-about-selection", "edit"] {
+            #expect((current[name] as? NSDictionary) == (golden[name] as? NSDictionary), "\(name) changed")
+        }
+        #expect(Prompt.commandVersion == 6)
     }
 
     @Test func questionRefusesToMakeUpLiveData() {

@@ -277,20 +277,21 @@ struct ConverterTests {
     @Test func chineseOutputPromptAndExamples() {
         var config = Config.default
         config.setOrder([OutputLanguage.chinese])  // only Chinese: English is translated, Chinese polished
-        config.rewriteStyles = ["黑话"]
-        let request = Prompt.request(for: "this is a blocker bug", config: config)
+        let text = "this is a blocker bug"
+        let defaultSpec = AICommand.spec(.both, text: text, config: config)
+        let defaultRequest = AICommand.request(defaultSpec, input: text, config: config)
+        #expect(defaultRequest.messages.count > 1)
+        #expect(defaultRequest.messages.dropLast().contains { $0.content.first?.text.contains("```drafts") == true })
+        config.presetCommands["improve"] = PresetOverride(prompt: "Polish this using jargon where it fits.")
+        let spec = AICommand.spec(.both, text: text, config: config) { _ in [JargonEntry(term: "bandwidth")] }
+        let request = AICommand.request(spec, input: text, config: config)
         let system = request.system.first?.text ?? ""
-        #expect(system.contains("\nZH: <how a native Simplified Chinese speaker") && !system.contains("\nEN: "))
-        #expect(system.contains("\nSTYLE_JARGON: ") && system.contains("bandwidth"))
-        for (index, example) in Prompt.examples.enumerated() {
-            let answer = request.messages[index * 2 + 1].content.first?.text ?? ""
-            let parsed = CandidateParser.parse(answer, isFinal: true, output: .chinese)
-            #expect(parsed.versions.count == 3 && parsed.versions.allSatisfy { $0.text.containsHan }, "\(example.input)")
-            #expect(parsed.rewrites.map(\.style) == ["黑话"])
-            // Rewrites stay in the input's language.
-            #expect(parsed.rewrites[0].line.text.containsHan == example.input.containsHan, "\(example.input)")
-        }
-        #expect(request.messages.last?.content.first?.text == "this is a blocker bug")
+        #expect(spec.targets == [.chinese])
+        let target = OutputLanguage.chinese.promptName
+        #expect(system.contains("Target language: \(target)") && system.contains("Give 3 versions in \(target)"))
+        #expect(system.contains("jargon") && system.contains("bandwidth"))
+        #expect(system.contains("```drafts") && !system.contains("STYLE_JARGON"))
+        #expect(request.messages.count == 1 && request.messages.last?.content.first?.text == text)
     }
 
     @Test func otherOutputLanguages() {
