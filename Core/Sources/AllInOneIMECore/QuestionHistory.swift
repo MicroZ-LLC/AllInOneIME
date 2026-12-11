@@ -13,8 +13,9 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         public var answer: String
         /// When it was answered.
         public var date: Date
-        /// A conversation of two rounds or more (`QuestionChat`), all of them, the first being `question`; nil for one
-        /// question and its answer (and in a file from before conversations: it loads as one round).
+        /// A conversation of two rounds or more (`QuestionChat`), or one round that offered versions to insert
+        /// (`QuestionChat.Round.versions`), all of them, the first being `question`; nil for one question and its answer
+        /// (and in a file from before conversations: it loads as one round).
         public var rounds: [QuestionChat.Round]?
 
         public init(question: String, answer: String, date: Date) {
@@ -23,15 +24,18 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
             self.date = date
         }
 
-        /// A conversation (`rounds`); one round is kept as a question and an answer, as before.
+        /// A conversation (`rounds`); one round without versions is kept as a question and an answer, as before. An
+        /// answer that is only versions is kept as its first, for the list (`answer`).
         public init(rounds: [QuestionChat.Round], date: Date) {
-            self.init(question: rounds.first?.question ?? "", answer: rounds.last?.answer ?? "", date: date)
-            self.rounds = rounds.count > 1 ? rounds : nil
+            let last = rounds.last
+            self.init(question: rounds.first?.question ?? "", answer: last.map { $0.answer.isEmpty ? $0.versions.first ?? "" : $0.answer } ?? "",
+                      date: date)
+            self.rounds = rounds.count > 1 || rounds.contains { !$0.versions.isEmpty } ? rounds : nil
         }
 
         /// Every round, oldest first: one for a single question.
         public var thread: [QuestionChat.Round] {
-            if let rounds, rounds.count > 1 { return rounds }
+            if let rounds, !rounds.isEmpty { return rounds }
             return [QuestionChat.Round(question: question, answer: answer)]
         }
     }

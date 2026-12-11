@@ -6,14 +6,42 @@ import Foundation
 /// answers so far as user and assistant turns, then the new question (`request`). The composer keeps the rounds in the
 /// refine plumbing (`Refinement`): its request is the first question, each turn an answer and the question after it.
 public enum QuestionChat {
-    /// One round: a question and the answer to it.
+    /// One round: a question and the answer to it, as shown, with the versions it offered to insert (`Drafts`; none for
+    /// a question answered, and in a file from before 0.7.8).
     public struct Round: Codable, Equatable, Sendable {
         public var question: String
         public var answer: String
+        public var versions: [String]
 
-        public init(question: String, answer: String) {
+        public init(question: String, answer: String, versions: [String] = []) {
             self.question = question
             self.answer = answer
+            self.versions = versions
+        }
+
+        /// A round whose answer is `text` as the model wrote it, its block of versions read out (`Drafts.parse`).
+        public init(question: String, written text: String) {
+            let (answer, versions) = Drafts.parse(text)
+            self.init(question: question, answer: answer, versions: versions)
+        }
+
+        /// The answer as the model wrote it, its versions in their block (`Drafts.text`).
+        public var written: String { Drafts.text(answer, versions: versions) }
+
+        private enum CodingKeys: String, CodingKey { case question, answer, versions }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.init(question: try c.decode(String.self, forKey: .question), answer: try c.decode(String.self, forKey: .answer),
+                      versions: try c.decodeIfPresent([String].self, forKey: .versions) ?? [])
+        }
+
+        /// Without `versions` when there are none: a round as it always was written.
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(question, forKey: .question)
+            try c.encode(answer, forKey: .answer)
+            if !versions.isEmpty { try c.encode(versions, forKey: .versions) }
         }
     }
 
@@ -28,11 +56,12 @@ public enum QuestionChat {
     public static let maxFollowUpLength = 2000
 
     /// The rounds of a conversation kept as a refinement: `first` the first question (as sent), each turn the answer
-    /// shown and the question typed after it, `latest` the answer to the last question (nil: not in yet).
+    /// as written (its versions in their block: `Drafts`) and the question typed after it, `latest` the answer to the
+    /// last question as far as it has come (nil: not in yet).
     public static func rounds(first: String, turns: [Refinement.Turn], latest: String?) -> [Round] {
         let questions = [first] + turns.map(\.instruction)
         let answers = turns.map { $0.answer.versions.first?.text ?? "" } + [latest ?? ""]
-        return zip(questions, answers).map { Round(question: $0, answer: $1) }
+        return zip(questions, answers).map { Round(question: $0, written: $1) }
     }
 
     /// `rounds` as the refine plumbing keeps them (`rounds(first:turns:latest:)` the other way round): the first
@@ -40,9 +69,9 @@ public enum QuestionChat {
     public static func turns(_ rounds: [Round]) -> (first: String, turns: [Refinement.Turn], latest: String) {
         guard let first = rounds.first else { return ("", [], "") }
         let turns = zip(rounds, rounds.dropFirst()).map {
-            Refinement.Turn(answer: ConversionResult(versions: [CandidateLine($0.answer)]), instruction: $1.question)
+            Refinement.Turn(answer: ConversionResult(versions: [CandidateLine($0.written)]), instruction: $1.question)
         }
-        return (first.question, turns, rounds.last?.answer ?? "")
+        return (first.question, turns, rounds.last?.written ?? "")
     }
 
     // MARK: - The request
@@ -53,7 +82,7 @@ public enum QuestionChat {
     public static func request(_ rounds: [Round], question: String, config: Config, guide: String? = nil) -> ConverseRequest {
         var request = Prompt.commandRequest(.question, input: question, config: config, guide: guide)
         let earlier = rounds.flatMap {
-            [ConverseRequest.Message(role: "user", text: $0.question), ConverseRequest.Message(role: "assistant", text: $0.answer)]
+            [ConverseRequest.Message(role: "user", text: $0.question), ConverseRequest.Message(role: "assistant", text: $0.written)]
         }
         request.messages.insert(contentsOf: earlier, at: 0)
         return request

@@ -121,14 +121,18 @@ public enum ChatHandoff {
     public static let continuation = "Let's continue this discussion."
 
     /// The conversation in Markdown: "**Q:** …" and "**A:** …" paragraphs, oldest first (rounds without an answer
-    /// yet have only their question). `selection`: the text selected in the field that the first question was about, as
-    /// a quoted block before them ("**Selected text:**", then each of its lines after "> "); `screenshot`: the text read
-    /// in a screenshot it was about, likewise ("**Screenshot text:**"), as it was read.
+    /// yet have only their question), the versions a round offered as a numbered list after its answer. `selection`:
+    /// the text selected in the field that the first question was about, as a quoted block before them ("**Selected
+    /// text:**", then each of its lines after "> "); `screenshot`: the text read in a screenshot it was about, likewise
+    /// ("**Screenshot text:**"), as it was read.
     public static func markdown(_ rounds: [QuestionChat.Round], selection: String? = nil, screenshot: String? = nil) -> String {
         let blocks = [quoted("Selected text", selection), quoted("Screenshot text", screenshot)].compactMap { $0 }
         return (blocks + rounds.flatMap { round -> [String] in
             let answer = round.answer.trimmingCharacters(in: .whitespacesAndNewlines)
+            // The versions it offered (`QuestionChat.Drafts`), numbered, so that where it goes on knows them too.
+            let versions = round.versions.enumerated().map { "\($0.offset + 1). " + $0.element.replacingOccurrences(of: "\n", with: "\n   ") }
             return ["**Q:** " + round.question.trimmingCharacters(in: .whitespacesAndNewlines)] + (answer.isEmpty ? [] : ["**A:** " + answer])
+                + (versions.isEmpty ? [] : [versions.joined(separator: "\n")])
         }).joined(separator: "\n\n")
     }
 

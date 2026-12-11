@@ -3443,6 +3443,7 @@
     },
     "%@ ask · %@ insert · %@ pick · %@ copy · Esc close" : {
       "comment" : "%@ 追问 · %@ 上屏 · %@ 选 · %@ 复制 · Esc 关闭",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7018,6 +7019,9 @@
           }
         }
       }
+    },
+    "%@ send · %@ insert · %@ pick · Esc close" : {
+      "comment" : "%@ 发送 · %@ 上屏 · %@ 选 · Esc 关闭"
     },
     "%@ send · Esc back to editing" : {
       "comment" : "%@ 发送 · Esc 返回修改",

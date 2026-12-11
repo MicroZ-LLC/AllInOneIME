@@ -438,12 +438,20 @@ public final class Converter: Sendable {
     }
 
     /// A command's answer as text safe to insert, its line breaks kept (code, steps): controls go, tabs
-    /// become 4 spaces, a Markdown code fence line the model wrote anyway goes, trailing spaces and runs
+    /// become 4 spaces, a Markdown code fence line the model wrote anyway goes (not those of @question's versions:
+    /// `QuestionChat.Drafts`), trailing spaces and runs
     /// of blank lines are trimmed; indentation stays. A terminal still gets it on one line (the controller).
     static func lines(_ text: String) -> String {
+        var inDrafts = false  // the fences of @question's versions stay (`QuestionChat.Drafts`); no other
         let all = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
+            .filter { line in
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                guard trimmed.hasPrefix("```") else { return true }
+                let drafts = trimmed.lowercased() == "```" + QuestionChat.Drafts.tag || inDrafts && trimmed == "```"
+                if drafts { inDrafts.toggle() }
+                return drafts
+            }
             .map { line -> String in
                 let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))
                 return String(cleaned.reversed().drop(while: { $0 == " " }).reversed())

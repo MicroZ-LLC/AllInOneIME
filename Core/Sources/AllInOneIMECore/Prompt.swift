@@ -285,13 +285,23 @@ public enum Prompt {
     }
 
     /// Bump when the wording of `commandSystem` changes (it is part of the cache key).
-    public static let commandVersion = 4
+    public static let commandVersion = 5
 
     /// What `@question` adds about live data: the model can't look anything up, so it must not make up today's weather,
     /// news, prices or scores. (`package`: the acceptance helpers in AllInOneIMETestSupport compare requests without it.)
     package static let liveDataRule = "You can't check live information: never make up the weather, news, prices, scores, "
         + "exchange rates or anything else about today or right now. If the question needs it, say plainly that you "
         + "can't check live information, then give what general guidance you can."
+
+    /// What `@question` adds, after `liveDataRule`, for text the user is writing to send (0.7.8): 2–3 finished versions
+    /// in a block the panel offers to insert (`QuestionChat.Drafts`); none for a question.
+    package static let draftsRule = "When the user is writing something to send or post (an email, a reply, a message, "
+        + "a post) rather than asking a question, say in one short sentence what you did, then end your reply with 2 or 3 "
+        + "complete versions they can insert as they are, in one block exactly like this, the versions separated by a "
+        + "line of three hyphens:\n```" + QuestionChat.Drafts.tag + "\nThe first version\n" + QuestionChat.Drafts.separator
+        + "\nThe second version\n```\nThat block is the only code fence you may write. Each version keeps the language "
+        + "the user is writing in unless they ask for another, and adds no facts, names, dates or numbers they didn't "
+        + "give: write a placeholder such as [date] instead. When the user asks a question, answer it and add no block."
 
     /// The request for a `.generate` command (`@question`, a custom `prompt` command): the text goes to the model as
     /// it was typed, and the answer is written to be inserted at the cursor. `guide`: excerpts of AllInOneIME's user
@@ -331,6 +341,7 @@ public enum Prompt {
         case .question:
             return insert + " Answer the user's question accurately and concisely: two or three sentences, "
                 + "unless the question asks for more. If you are not sure, say so briefly." + " " + liveDataRule
+                + " " + draftsRule
         default:
             return insert
         }

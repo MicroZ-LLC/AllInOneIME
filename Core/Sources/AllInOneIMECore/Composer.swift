@@ -1178,8 +1178,8 @@ public final class Composer {
         }
         if activeCommand?.kind == .search || activeCommand?.kind == .agents || activeCommand?.kind == .reminder
             || activeCommand?.kind == .message || activeCommand?.kind == .report { return 0 }
-        // A conversation: its latest answer (still coming in, it can't be picked yet).
-        if isQuestionChat { return max(all.count - 1, 0) }
+        // A conversation: its latest version 1 or answer (still coming in, it can't be picked yet), what ⇧⏎ inserts.
+        if isQuestionChat { return chatDefaultChoice(all) }
         if let first = replyHighlight(all) { return first }
         if case .translating = phase { return 1 }
         // The first version, answer or translation (`@translate` into several languages has no versions).
@@ -1924,6 +1924,7 @@ public final class Composer {
             // A refine that brought nothing leaves the results before it.
             if !answered, id == refineID { return refineFailed(messages.noResult) }
             if id == refineID { refineID = nil }
+            if isQuestionChat { highlightOverride = nil }  // the answer in: the next question's line is selected
             phase = answered ? .choosing : failing(activeCommand?.isCode == true ? messages.noOutput : messages.noResult)
             return [.showPanel] + rememberAnswer()
         }
@@ -3915,20 +3916,5 @@ extension Composer {
             if case let .startCommand(command, input, id) = $0, command == .question { return .reask(command, input: input, id: id) }
             return $0
         }
-    }
-
-    /// An `@question` answered (`receive`, final): kept with its question, newest first (`questionHistory`), unless the
-    /// setting is off, secure input is on, it was asked on selected text or with something attached (a screenshot's text,
-    /// someone else's, isn't kept, nor synced; asked again later, it wouldn't be there), or it's a saved answer shown again.
-    func rememberAnswer() -> [Effect] {
-        guard remembersQuestions, phase == .choosing, recalled == nil, activeCommand == .question, selection == nil,
-              attachment == nil, !hasQuestionScreenshot, !secureInputActive(), let answer = result.versions.first, answer.isComplete,
-              !answer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-        let question = sentText
-        guard !question.isEmpty else { return [] }
-        // A conversation is kept whole, by its first question.
-        let entry = QuestionHistory.Entry(rounds: QuestionChat.rounds(first: question, turns: refinements, latest: answer.text), date: now())
-        questionHistory.record(entry)
-        return [.rememberQuestion(entry)]
     }
 }

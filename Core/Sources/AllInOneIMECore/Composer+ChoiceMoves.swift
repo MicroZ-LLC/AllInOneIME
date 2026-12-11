@@ -9,10 +9,15 @@ extension Composer {
         return true
     }
 
-    /// ↑ (-1) or ↓ (1) among the rows (`movesOnto`; any, where none is), round the ends.
+    /// ↑ (-1) or ↓ (1) among the rows (`movesOnto`; any, where none is), round the ends. In a conversation with its next
+    /// question's line selected (`chatHighlight` nil), either moves onto the latest version 1 or answer first.
     func moveHighlight(by delta: Int) -> [Effect] {
         let all = choices, count = all.count
         guard count > 0 else { return [] }
+        if isQuestionChat, highlightOverride == nil {
+            highlightOverride = chatDefaultChoice(all)
+            return [.showPanel]
+        }
         let anyRow = !all.contains(where: Self.movesOnto)
         var index = min(highlighted(in: all), count - 1)
         repeat { index = (index + delta + count) % count } while !anyRow && !Self.movesOnto(all[index])

@@ -552,25 +552,15 @@ public struct PanelPresenter {
         let choices = composer.choices
         let answering: Bool
         if case .translating = composer.phase { answering = true } else { answering = false }
-        func line(_ text: String) -> String { text.split(whereSeparator: \.isNewline).joined(separator: " ↵ ") }
-        for (index, round) in rounds.enumerated() {
-            let latest = index == rounds.count - 1
-            model.rows.append(PanelModel.Row(label: "", text: t.tr("问：", "Q: ") + SessionText.preview(line(round.question), limit: Self.earlierLimit),
-                                             kind: .original, pickable: false, choice: nil))
-            let answer = latest ? SessionText.preview(round.answer, limit: Self.latestLimit)
-                : SessionText.preview(line(round.answer), limit: Self.earlierLimit)
-            let choice = choices.indices.contains(index) ? choices[index] : nil
-            model.rows.append(PanelModel.Row(label: String(index + 1), text: t.tr("答：", "A: ") + answer,
-                                             kind: latest ? .translation : .original, isComplete: choice?.isComplete ?? true,
-                                             pickable: choice.map(Composer.picks) ?? false, choice: index))
-        }
-        model.highlighted = 2 * composer.highlighted + 1
+        let (rows, rowOf) = chatRows(rounds, choices: choices)
+        model.rows = rows
+        // None while the next question's line is selected (`Composer.chatHighlight`).
+        model.highlighted = composer.chatHighlight.flatMap { rowOf[$0] }
         // The values hidden from the AI, and an answer whose placeholder it changed past telling.
         if hidden > 0 {
             let original = rounds.first?.question ?? ""
             for (index, choice) in choices.enumerated() where choice.isComplete && Redaction.isAltered(choice.text, original: original) {
-                let row = 2 * index + 1
-                if model.rows.indices.contains(row) { model.rows[row].comment = PanelRedaction.changed(language: language) }
+                if let row = rowOf[index] { model.rows[row].comment = PanelRedaction.changed(language: language) }
             }
         }
         // On top: where the conversation can go on (and what was typed to take along), or the next question, the caret
@@ -600,8 +590,7 @@ public struct PanelPresenter {
         if let error = composer.refineError { model.status = .error(error) }
         if answering, rounds.last?.answer.isEmpty ?? true { model.status = .loading(t.tr("AI 回答中…", "Answering…")) }
         let copy = terms.copy, again = terms.again, enter = terms.enter, shiftEnter = terms.shiftEnter
-        // The digits that pick an answer: up to the round limit (none with a question session), 9 at most (no digit after it).
-        let pick = "1–\(composer.questionSession ? 9 : min(QuestionChat.rounds(composer.questionRounds), 9))"
+        let pick = chatPickDigits(composer, latest: rounds.last)
         let footers = chatFooters(savedAnswer: composer.showsSavedAnswer, pick: pick)
         if composer.refineIsComposing, !composer.showsHandoff {
             // The next question's pinyin: the conversation stays, its candidates on a line of their own (⏎ converts it and

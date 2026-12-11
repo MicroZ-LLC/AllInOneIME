@@ -5,9 +5,10 @@ import Foundation
 /// `@question` answered, what is typed is the next question, not a refine: the panel grows into a conversation of up to
 /// `questionRounds` rounds (`QuestionChat`). The rounds are kept in the refine plumbing: `refineRequest` is the first
 /// question, each of `refinements` an answer and the question typed after it, `result` the latest answer. ⏎ (and the
-/// action key) asks the question typed, and with nothing typed does nothing (`continueChat`); every round's answer can
-/// be picked (digits 1–5, ↑↓ then ⇧⏎, a click; the latest is selected), ⇧⏎ dropping a question half typed. Esc with
-/// nothing typed goes back a round. After the last round, or with ⌘⏎ at any round, the panel offers to go on in the
+/// action key) asks the question typed, and with nothing typed does nothing (`continueChat`); every round's answer, or
+/// the versions the latest offered (`chatChoices`), can be picked (digits, ↑↓ then ⇧⏎, a click). Nothing is highlighted
+/// once an answer is in: the next question's line is (`chatHighlight`), and ⇧⏎ there inserts the latest version 1 or
+/// answer, dropping a question half typed. After the last round, or with ⌘⏎ at any round, the panel offers to go on in the
 /// coding agents installed (the one `@agent` hands to first), Claude, ChatGPT or Gemini, or to copy the conversation
 /// (`handoffChoices`, ⌥1–⌥9; `ChatHandoff`).
 extension Composer {
@@ -97,14 +98,50 @@ extension Composer {
     /// Where the conversation can go on is shown, in place of the next question's line: after the last round, or ⌘⏎.
     public var showsHandoff: Bool { isQuestionChat && phase == .choosing && (chatAtLimit || handoffRequested) }
 
-    /// The answers, numbered from 1: what digits, ↑↓ and clicks pick (the latest can't be while it's coming in).
+    /// What digits, ↑↓ and clicks pick (the latest can't be while it's coming in). The latest answer offered versions
+    /// (`QuestionChat.Drafts`): the earlier rounds' answers, unnumbered (↑ from the first version reaches them), then the
+    /// versions, numbered from 1. Else the answers, numbered from 1, as before 0.7.8. Either way round `i`'s answer is
+    /// choice `i`, and the latest round's first version or answer is choice `rounds.count - 1` (`chatDefaultChoice`).
     var chatChoices: [Choice]? {
         guard isQuestionChat else { return nil }
         let rounds = chatRounds
         let latestComplete = result.versions.first?.isComplete ?? false
-        return rounds.enumerated().map { index, round in
-            Choice(label: String(index + 1), kind: .answer, text: round.answer, isComplete: index < rounds.count - 1 || latestComplete)
+        guard let versions = rounds.last?.versions, !versions.isEmpty else {
+            return rounds.enumerated().map { index, round in
+                Choice(label: String(index + 1), kind: .answer, text: round.answer, isComplete: index < rounds.count - 1 || latestComplete)
+            }
         }
+        return rounds.dropLast().map { Choice(label: "", kind: .answer, text: $0.answer, isComplete: true) }
+            + versions.enumerated().map { Choice(label: String($0.offset + 1), kind: .version, text: $0.element, isComplete: latestComplete) }
+    }
+
+    /// The choice ⇧⏎ inserts with nothing highlighted (the next question's line selected, `chatHighlight` nil): the
+    /// latest round's first version, else its answer.
+    func chatDefaultChoice(_ all: [Choice]) -> Int {
+        all.firstIndex { $0.kind == .version } ?? max(all.count - 1, 0)
+    }
+
+    /// The row highlighted in a conversation, by its index in `choices`; nil: none, the next question's line is selected,
+    /// as it is once an answer is in (owner, 0.7.8): typing goes to the line, ⏎ asks it. ↑ or ↓ moves onto the rows
+    /// (first onto the latest version or answer, `chatDefaultChoice`), Esc or a letter typed goes back to the line.
+    public var chatHighlight: Int? {
+        guard isQuestionChat, highlightOverride != nil else { return nil }
+        return highlighted
+    }
+
+    /// An `@question` answered (`receive`, final): kept with its question, newest first (`questionHistory`), unless the
+    /// setting is off, secure input is on, it was asked on selected text or with something attached (a screenshot's text,
+    /// someone else's, isn't kept, nor synced; asked again later, it wouldn't be there), or it's a saved answer shown again.
+    func rememberAnswer() -> [Effect] {
+        guard remembersQuestions, phase == .choosing, recalled == nil, activeCommand == .question, selection == nil,
+              attachment == nil, !hasQuestionScreenshot, !secureInputActive(), let answer = result.versions.first, answer.isComplete,
+              !answer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        let question = sentText
+        guard !question.isEmpty else { return [] }
+        // A conversation is kept whole, by its first question.
+        let entry = QuestionHistory.Entry(rounds: QuestionChat.rounds(first: question, turns: refinements, latest: answer.text), date: now())
+        questionHistory.record(entry)
+        return [.rememberQuestion(entry)]
     }
 
     /// ⌘R on a saved answer asks it again, for a fresh answer: a single question as it was asked (`reaskQuestion`), a
@@ -152,6 +189,12 @@ extension Composer {
         // ⌘V, ⌃V: the clipboard for the follow-up (a screenshot attached to it); ⏎ while it's read, ⌫ to take it away.
         if let response = followUpPasteKey(event) ?? followUpAttachmentKey(event) { return response }
         let modifiers = event.modifiers.subtracting(.capsLock)
+        // A row highlighted: Esc goes back to the next question's line (`chatHighlight`), as a letter typed does.
+        if chatHighlight != nil, !showsHandoff,
+           event.key == .escape || modifiers.isSubset(of: .shift) && event.printableText?.first?.isLetter == true {
+            highlightOverride = nil
+            if event.key == .escape { return .consumed([.showPanel]) }
+        }
         // Esc with any modifier held closes as well (never the round back the line's Esc would take).
         if event.key == .escape {
             return .consumed(showsSavedAnswer ? backToDraft() : finish(committing: "", selection: .kept))
