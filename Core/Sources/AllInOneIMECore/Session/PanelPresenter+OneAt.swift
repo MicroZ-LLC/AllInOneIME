@@ -99,15 +99,18 @@ extension PanelPresenter {
     /// What a writing action does, in a few words: 「改写」, 「翻译成英文」 (the languages `@translate` would translate the
     /// text into), 「问 AI」, 「回复」; one of the user's by its summary.
     private func oneAtWriting(_ command: Command, _ composer: Composer) -> String {
-        switch command {
-        case .improve: return t.tr("改写", "Improve")
-        case .translate:
+        switch command.preset {
+        case .improve?: return command.presetSummary ?? t.tr("润色", "Improve")
+        case .translate?:
             let text = composer.selection?.text ?? composer.oneAt?.text ?? ""
             let plan = WritingPlan.make(.translate, text: text, config: config)
             let targets = ([plan.versions].compactMap { $0 }.filter { $0 != plan.input }) + plan.translations
             guard !targets.isEmpty else { return t.tr("翻译", "Translate") }
             let names = targets.map { t.name($0, typing: config.typedChinese) }.joined(separator: t.tr("、", ", "))
             return t.tr("翻译成\(names)", "Translate into \(names)")
+        case nil: break
+        }
+        switch command {
         case .question: return t.tr("问 AI", "Ask AI")
         case .reply: return t.tr("回复", "Reply")
         default:

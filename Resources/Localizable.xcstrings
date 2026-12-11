@@ -3874,6 +3874,53 @@
         }
       }
     },
+    "＋ New AI Command" : {
+      "comment" : "＋ 新的 AI 命令",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "＋ Neuer KI-Befehl"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "＋ Nuevo comando de IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "＋ Nouvelle commande IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "＋ 新しい AI コマンド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "＋ 새 AI 명령"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "＋ Novo comando de IA"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "＋ 新的 AI 指令"
+          }
+        }
+      }
+    },
     "⌘⏎ in an @question conversation continues it in one of these; the first is the default." : {
       "comment" : "@question 对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
       "localizations" : {
@@ -5431,6 +5478,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入 App⋯"
+          }
+        }
+      }
+    },
+    "Add Back" : {
+      "comment" : "加回来",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a añadir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rajouter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加し直す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 추가"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar de volta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加回來"
           }
         }
       }
@@ -14718,7 +14812,6 @@
     },
     "Delete" : {
       "comment" : "删除",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32984,6 +33077,7 @@
     },
     "Rewrite Styles" : {
       "comment" : "改写风格",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41161,6 +41255,53 @@
         }
       }
     },
+    "Type @ and the name. The presets can be renamed and edited too, and added back once deleted." : {
+      "comment" : "打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe @ und den Namen. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Löschen wieder hinzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe @ y el nombre. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de borrarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez @ et le nom. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois supprimés."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ と名前を入力します。プリセットも名前やプロンプトを変えられ、削除しても追加し直せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@와 이름을 입력하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 삭제한 뒤 다시 추가할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite @ e o nome. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de apagadas."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打 @ 加名字使用。預設的也可以改名字和提示詞，刪掉後還能加回來。"
+          }
+        }
+      }
+    },
     "Type a few letters and the English words they start (yours, your jargon list's and %@ common ones) come up among pinyin's candidates: bedr → Bedrock." : {
       "comment" : "打几个字母，以它们开头的英文词（你的、黑话库里的和 %@ 个常用词）就出现在拼音的候选里：bedr → Bedrock。",
       "localizations" : {
@@ -42626,6 +42767,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 ⏎"
+          }
+        }
+      }
+    },
+    "Use letters only for the name, one no other command has, and write a prompt." : {
+      "comment" : "名字只用英文字母，不能和别的命令重名；提示词不能空着。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende für den Namen nur Buchstaben, einen, den kein anderer Befehl hat, und schreibe einen Prompt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa solo letras para el nombre, uno que no tenga otro comando, y escribe un prompt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez seulement des lettres pour le nom, un nom qu’aucune autre commande n’a, et écrivez un prompt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前は英字のみで、ほかのコマンドと重ならないものにし、プロンプトを書いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름은 영문자만, 다른 명령과 겹치지 않게 쓰고, 프롬프트를 적어 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use só letras no nome, um que nenhum outro comando tenha, e escreva um prompt."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字只用英文字母，不能和別的指令重名；提示詞不能空著。"
           }
         }
       }

@@ -16,7 +16,7 @@ enum SettingsSpot: String, CaseIterable {
     case magicKey, actionKey, menuBarIcon, interfaceLanguage, iCloudSync
     // AI: the AI, then the AI commands' options (@improve's, @translate's, @question's)
     case provider, model, apiKey, awsProfile, baseURL, testConnection
-    case rewriteStyles, improveTranslates, jargonList, outputLanguages, questionContinueIn, rememberQuestions
+    case aiCommands, improveTranslates, jargonList, outputLanguages, questionContinueIn, rememberQuestions
     // Privacy
     case hideSensitive, wordsToHide, appsWithoutAI, pageContext, learnEnglishWords, learned, installID
     // Commands
@@ -28,7 +28,7 @@ enum SettingsSpot: String, CaseIterable {
 }
 
 /// The input menu (the menu bar's input source menu while a field has the focus): the settings, the model, the languages,
-/// the rewrite styles, this app's own settings (AppProfiles.swift), the Rime folder, a report, updates. Its actions write
+/// @improve's translating, this app's own settings (AppProfiles.swift), the Rime folder, a report, updates. Its actions write
 /// the config file and tell the field's session (`applySettings`).
 extension AllInOneIMEInputController {
     @MainActor
@@ -109,25 +109,6 @@ extension AllInOneIMEInputController {
         inputItem.submenu = inputs
         menu.addItem(inputItem)
 
-        // The styles in a submenu: six rows with summaries made the menu too long. Its title says which
-        // are on, so the menu still shows the state without opening it.
-        let enabledStyles = RewriteStyle.resolve(config?.rewriteStyles ?? Config.default.rewriteStyles)
-        let enabled = Set(enabledStyles.map(\.name))
-        let on = enabledStyles.map(UIText.name).joined(separator: tr("、", ", "))
-        let stylesItem = NSMenuItem(title: tr("改写风格", "Rewrite Styles") + tr("：", ": ") + (on.isEmpty ? tr("无", "none") : on),
-                                    action: nil, keyEquivalent: "")
-        let styles = NSMenu()
-        for style in RewriteStyle.catalog {
-            let item = NSMenuItem(title: UIText.name(style) + tr("　", "  ") + UIText.summary(style),
-                                  action: #selector(toggleStyle(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = style.name
-            item.state = enabled.contains(style.name) ? .on : .off
-            item.isEnabled = config != nil  // don't overwrite a config file that failed to parse
-            styles.addItem(item)
-        }
-        stylesItem.submenu = styles
-        menu.addItem(stylesItem)
         let improveTranslates = NSMenuItem(title: tr("@improve 同时翻译", "@improve Also Translates")
                                                 .replacingOccurrences(of: "@", with: config?.commandTrigger ?? "@"),
                                            action: #selector(toggleImproveTranslates(_:)), keyEquivalent: "")
@@ -166,25 +147,6 @@ extension AllInOneIMEInputController {
         guard let info = sender as? NSDictionary else { return nil }
         return info[kIMKCommandMenuItemName as Any] as? NSMenuItem
     }
-
-    @objc func toggleStyle(_ sender: Any?) {
-        MainActor.assumeIsolated {
-            guard let name = Self.menuItem(from: sender)?.representedObject as? String else {
-                log.error("style menu action without a style")
-                return
-            }
-            do {
-                let config = try Config.change { $0.rewriteStyles = SessionText.toggled(name, in: $0.rewriteStyles) }
-                NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-                log.notice("rewrite styles now \(config.rewriteStyles.joined(separator: ","), privacy: .public)")
-            } catch {
-                log.error("could not update rewrite styles: \(String(describing: error), privacy: .public)")
-            }
-        }
-    }
-
-    /// Turns a preset on or off, keeping the user's order (`SessionText.toggled`).
-    static func toggled(_ name: String, in current: [String]) -> [String] { SessionText.toggled(name, in: current) }
 
     @objc func setOutputLanguage(_ sender: Any?) {
         MainActor.assumeIsolated {

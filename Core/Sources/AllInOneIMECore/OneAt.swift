@@ -137,7 +137,10 @@ public enum OneAt {
         let ai = !input.noAI
         // The built-in writing actions, where they are offered (not off): the catalog has them first.
         let builtins = input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
-        func offered(_ command: Command) -> Command? { builtins.first { $0.name == command.name } }
+        // A preset by what it is, whatever it is called now (`Config.presetCommands`); deleted, it isn't offered.
+        func offered(_ command: Command) -> Command? {
+            builtins.first { offered in command.preset.map { offered.preset == $0 } ?? (offered.name == command.name) }
+        }
         var rows: [Action] = []
         var listed = Set<String>()
         func add(_ action: Action) { if listed.insert(action.id).inserted { rows.append(action) } }
@@ -147,7 +150,8 @@ public enum OneAt {
             input.named.forEach { add(.command($0)) }
             if !text.isEmpty {
                 // An instruction for the selection ("改正式一点"), then a reply that says it, then a question about it.
-                if ai, offered(.improve) != nil { add(.edit) }
+                // @edit doesn't depend on the presets (spec rule 4): offered whether or not @improve is.
+                if ai { add(.edit) }
                 if ai, input.chat, let reply = offered(.reply) { add(.write(reply)) }
                 if ai, let question = offered(.question) { add(.write(question)) }
                 return rows
@@ -234,7 +238,8 @@ public enum OneAt {
         let builtins = Set(input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }.map(\.name))
         var actions: [Command] = []
         if !input.noAI {
-            actions += (other ? [Command.translate, .improve] : [.improve, .translate]).filter { builtins.contains($0.name) }
+            let presets: [PresetCommand] = other ? [.translate, .improve] : [.improve, .translate]
+            actions += presets.compactMap { preset in input.commands.first { $0.preset == preset && builtins.contains($0.name) } }
         }
         // The user's own used anywhere, the most used in this app first, then overall, then in the catalog's order.
         let own = input.commands.enumerated().filter { _, command in

@@ -18,6 +18,10 @@ public struct Command: Hashable, Sendable {
     public let bundle: String?
     /// A snippet's text, read (`SnippetTemplate`): `custom.text`. Nil for every other command.
     public let snippet: SnippetTemplate?
+    /// The preset AI command it is (`@improve`, `@translate`, maybe renamed: `Config.presetCommands`); nil for the others.
+    public let preset: PresetCommand?
+    /// A preset's summary as the user wrote it (`PresetOverride.summary`); nil: its default.
+    public let presetSummary: String?
 
     public enum Kind: Equatable, Sendable {
         /// The improve conversion (versions and rewrites).
@@ -51,13 +55,9 @@ public struct Command: Hashable, Sendable {
     }
 
     init(name: String, kind: Kind, custom: CustomCommand? = nil, plugin: InstalledPlugin? = nil, script: ScriptCommand? = nil,
-         bundle: String? = nil) {
-        self.name = name
-        self.kind = kind
-        self.custom = custom
-        self.plugin = plugin
-        self.script = script
-        self.bundle = bundle
+         bundle: String? = nil, preset: PresetCommand? = nil, presetSummary: String? = nil) {
+        (self.name, self.kind, self.preset, self.presetSummary) = (name, kind, preset, presetSummary)
+        (self.custom, self.plugin, self.script, self.bundle) = (custom, plugin, script, bundle)
         snippet = kind == .snippet ? SnippetTemplate.parse(custom?.text ?? "") : nil
     }
 
@@ -74,11 +74,12 @@ public struct Command: Hashable, Sendable {
 
     public static let rowTextLength = 40
 
-    /// Polish in the sentence's own language, with the rewrite styles (`WritingMode.improve`).
-    public static let improve = Command(name: "improve", kind: .convert)
-    /// Translate into the output languages the user added (`WritingMode.translate`); written together
-    /// with `@improve`, one request does both.
-    public static let translate = Command(name: "translate", kind: .convert)
+    /// The preset AI command that polishes in the text's own language (`PresetCommand.improve`, `WritingMode.improve`),
+    /// as it is by default: the catalog has it renamed, or not at all (`presets`).
+    public static let improve = Command(name: "improve", kind: .convert, preset: .improve)
+    /// The preset AI command that translates into the output languages the user added (`PresetCommand.translate`,
+    /// `WritingMode.translate`); written together with `@improve`, one request does both.
+    public static let translate = Command(name: "translate", kind: .convert, preset: .translate)
     /// Answer a question; the answer can be inserted.
     public static let question = Command(name: "question", kind: .generate)
     /// Three replies to the message being answered (selected, copied, or a screenshot pasted with ⌃V), in the other
@@ -177,8 +178,10 @@ public struct Command: Hashable, Sendable {
     /// `SuggestionsSettings.commands`), and a plugin or script extension with suggestions taken out of the list
     /// (`hidden`: `Config.hiddenFromCommandList`, `hidesFromCommandList`), its suggestions as they were.
     public static func catalog(_ custom: [CustomCommand], plugins: [InstalledPlugin] = [],
-                               scripts: [ScriptCommand] = [], snippets: [BundleSnippet] = [], hidden: [String] = []) -> [Command] {
-        var taken = builtinNames
+                               scripts: [ScriptCommand] = [], snippets: [BundleSnippet] = [], hidden: [String] = [],
+                               presets: [String: PresetOverride] = [:]) -> [Command] {
+        let builtins = withPresets(presets, custom: custom, plugins: plugins.map(\.name))
+        var taken = builtinNames.union(builtins.map(\.name))
         let fromPlugins = plugins.compactMap { plugin -> Command? in
             guard taken.insert(plugin.name).inserted else {
                 if builtinNames.contains(plugin.name) { logHidden("plugin", plugin.name) }
@@ -197,7 +200,7 @@ public struct Command: Hashable, Sendable {
                 return Command(name: plugin.name, kind: .link, plugin: plugin)
             }
         }
-        let all = offeredBuiltins + fromPlugins + custom.compactMap { definition in
+        let all = builtins + fromPlugins + custom.compactMap { definition in
             let name = definition.name.lowercased()
             guard definition.isValid, taken.insert(name).inserted else {
                 if definition.isValid, builtinNames.contains(name) { logHidden("custom command", name) }
@@ -232,8 +235,8 @@ public struct Command: Hashable, Sendable {
 
     /// The built-ins' names, taken whether they are offered or not, and those offered (a built-in that's off isn't, but
     /// its name stays taken): made once, not for each catalog.
-    private static let builtinNames = Set(builtins.map(\.name))
-    private static let offeredBuiltins = builtins.filter { !off.contains($0) }
+    static let builtinNames = Set(builtins.map(\.name))
+    static let offeredBuiltins = builtins.filter { !off.contains($0) }
 
     /// An extension in the order its names are given out: the bundles' commands, their snippets, then the rest.
     private enum Extension {

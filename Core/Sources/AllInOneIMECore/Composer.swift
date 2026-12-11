@@ -1114,28 +1114,8 @@ public final class Composer {
         case .convert?, .terminal?, .settings?, .note?, .snippet?, nil:
             break
         }
-        let original = originalText
-        var out = [Choice(label: "0", kind: .original, text: original, isComplete: true)]
-        var shownWordings: Set<String> = [original.wordingKey]
-        var label = 1
-        for line in result.versions {
-            // A version that only re-punctuates the original or another version adds nothing.
-            if line.isComplete, !shownWordings.insert(line.text.wordingKey).inserted { continue }
-            out.append(Choice(label: String(label), kind: .version, text: line.text, isComplete: line.isComplete))
-            label += 1
-        }
-        for translation in result.translations where label <= 9 {
-            out.append(Choice(label: String(label), kind: .translation(translation.language.code), text: translation.line.text,
-                              isComplete: translation.line.isComplete))
-            label += 1
-        }
-        for rewrite in result.rewrites where rewrite.line.isComplete && label <= 9 {
-            let key = rewrite.line.text.wordingKey
-            guard !key.isEmpty, shownWordings.insert(key).inserted else { continue }
-            out.append(Choice(label: String(label), kind: .rewrite(rewrite.style), text: rewrite.line.text, isComplete: true))
-            label += 1
-        }
-        return out
+        // An AI command's conversation (`isAIChat`); else, a failure, the text as typed.
+        return chatChoices ?? [Choice(label: "0", kind: .original, text: originalText, isComplete: true)]
     }
 
     /// Index into `choices`. Defaults to the first main version, even before it has streamed in,
@@ -1923,6 +1903,7 @@ public final class Composer {
             let answered = !result.versions.isEmpty || choices.contains { $0.kind != .original && !$0.text.isEmpty }
             // A refine that brought nothing leaves the results before it.
             if !answered, id == refineID { return refineFailed(messages.noResult) }
+            if !answered, let failed = aiFirstRoundFailed(messages.noResult) { return failed }
             if id == refineID { refineID = nil }
             phase = answered ? .choosing : failing(activeCommand?.isCode == true ? messages.noOutput : messages.noResult)
             return [.showPanel] + answerIn()
@@ -1967,6 +1948,7 @@ public final class Composer {
         guard phase == .translating(id: id) else { return [] }
         if id == modeRequestID { return modeFailed(message) }
         if id == refineID { return refineFailed(message) }
+        if place == nil, let failed = aiFirstRoundFailed(message) { return failed }
         phase = failing(message)
         failureFix = place.map { (message, $0) }
         return [.showPanel]
@@ -3174,10 +3156,11 @@ public final class Composer {
         default: start = .startConversion(input: input, id: id)
         }
         // What the results can be refined from: the AI's answers (not a program's output, nor a text with commands
-        // inside it, whose outputs the model saw but the composer doesn't have).
-        // Not @translate's (typing after them goes back to its text, translated again with ⏎).
+        // inside it, whose outputs the model saw but the composer doesn't have). An AI command's are a conversation
+        // (`isAIChat`), with commands inside its text too: its later rounds have the text as typed.
         switch start {
-        case _ where command == .translate: refineRequest = nil
+        case .startPlan where command.isAICommand:
+            refineRequest = command.preset != nil ? .writing(command, input: input) : .command(command, input: input)
         case let .startConversion(input, _): refineRequest = .writing(command, input: input)
         case let .startCommand(command, input, _) where command.kind == .generate: refineRequest = .command(command, input: input)
         default: refineRequest = nil
@@ -3188,7 +3171,8 @@ public final class Composer {
         // address, and has no web search, as a saved conversation (`loadThread`).
         let untrusted = selected != nil || screenshot != nil || plan?.isEmpty == false
         let web = saved ? SessionWeb.only([]) : SessionWeb(untrusted: untrusted, typed: typed)
-        questionConversation = command == .question ? QuestionConversation(web: web, attachments: questionAttachments(command)) : nil
+        questionConversation = command == .question || command.isAICommand
+            ? QuestionConversation(web: web, attachments: questionAttachments(command)) : nil
         return requestStarted(start, commands: [command] + (inner?.snippets ?? []) + (plan?.inner.map(\.command) ?? []), codeLeft: codeLeft)
     }
 
@@ -3271,12 +3255,13 @@ public final class Composer {
         return !template.needsTyping && !typed.isEmpty ? text + " " + typed : text
     }
 
-    /// `@improve` / `@translate` on the selection: its versions and rewrites as for a typed sentence when nothing else is
-    /// typed and it is one line (the answer has a line per version); otherwise one rewrite of it, its lines kept, as the
-    /// text typed after the command asks ("ja", "more formal": `Command.edit`).
+    /// `@improve` / `@translate` on the selection: the AI command's conversation on it when nothing else is typed, one line
+    /// or several (`isAIChat`); otherwise one rewrite of it, its lines kept, as the text typed after the command asks
+    /// ("ja", "more formal": `Command.edit`).
     private func writing(_ command: Command, typed: String, selection: String, id: Int) -> Effect {
-        let (mode, rest) = WritingMode.parse(command, typed, trigger: commandTrigger)
-        if rest.isEmpty, !selection.contains(where: \.isNewline) {
+        let other = command.preset == .translate ? PresetCommand.improve : .translate
+        let (mode, rest) = WritingMode.parse(command, typed, trigger: commandTrigger, other: Command.preset(other, in: commands)?.name)
+        if rest.isEmpty {
             // The other writing command typed after it ("@translate @improve") goes along, as for a typed sentence.
             return .startConversion(input: typed.isEmpty ? selection : typed + " " + selection, id: id)
         }

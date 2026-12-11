@@ -23,7 +23,7 @@ extension SettingsSpot {
         case .menuBarIcon, .interfaceLanguage, .iCloudSync, .keyHints: return .interface
         case .typeOut, .useSelection, .previousAppSettings, .configFile, .rimeFolder: return .advanced
         case .provider, .model, .apiKey, .awsProfile, .baseURL, .testConnection,
-             .rewriteStyles, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions:
+             .aiCommands, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions:
             return .ai
         case .customCommands, .agent, .notes, .plugins, .scriptExtensions, .extensionSources:
             return .commands
@@ -59,7 +59,7 @@ extension SettingsSpot {
         case .englishWords: return tr("你的英文词", "Your English words")
         case .codingLanguage: return tr("代码", "Code")
         case .outputLanguages: return tr("翻译成", "Translate to")
-        case .rewriteStyles: return tr("改写风格", "Rewrite styles")
+        case .aiCommands: return tr("AI 命令", "AI commands")
         case .improveTranslates: return UIText.triggered(tr("@improve 同时翻译", "@improve also translates"))
         case .jargonList: return tr("黑话库", "Jargon list")
         case .autocomplete: return tr("续写（Beta）", "Autocomplete (Beta)")
@@ -192,7 +192,7 @@ extension SettingsSpot {
         case .englishWords: return "english words dictionary bedrock 英文词 词典"
         case .codingLanguage: return "code coding languages programming packs python java go typescript javascript c++ keywords snippets 代码 编程语言 语言包 关键字 代码片段"
         case .outputLanguages: return "@translate ai commands translate languages 翻译 语言 AI 命令"
-        case .rewriteStyles: return "@improve ai commands rewrite styles polish concise formal casual tactful jargon 改写 润色 简洁 正式 口语 委婉 黑话 风格 AI 命令"
+        case .aiCommands: return "AI 命令 ai commands @improve @translate improve translate prompt preset polish rewrite style 润色 翻译 改写 风格 提示词 预设"
         case .improveTranslates: return "improve translate 润色 翻译"
         case .jargonList: return "jargon terms team 黑话 术语 团队"
         case .autocomplete: return "autocomplete continue ghost gray tab 续写 灰字"

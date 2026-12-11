@@ -43,7 +43,7 @@ public enum ICloudSync {
     public static let settingsKeys: [String] = [
         "provider", "awsProfile", "region", "modelId", "anthropic", "gemini", "openai",
         "maxTokens", "temperature", "timeoutSeconds",
-        "outputLanguages", "inputLanguages", "codingLanguage", "rewriteStyles", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
+        "outputLanguages", "inputLanguages", "codingLanguage", "presetCommands", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
         "claudeInBackground", "rememberQuestions", "questionContinueIn", "menuBarIcon",
         "typeOut", "typeOutRate", "typeOutVaries", "typeOutMistakes", "fuzzyPinyin", "chineseCharacters", "pinyinScheme", "shapeCode", "keyboardLayouts", "candidateLayout", "keyHints",
         "switchKey", "checkForUpdates", "notifiesUpdates", "useSelection", "redaction", "learnsEnglishWords", "textReplacements", "suggestionsInsert",
@@ -79,14 +79,16 @@ public enum ICloudSync {
     /// `clipboardHistoryLimit`) are this Mac's, as its history is, and so is whether the update check sends its install ID
     /// (`sendsInstallID`), as the ID is; so is the CLI chosen as the AI (`questionBackend`: whether Claude Code,
     /// Codex, Antigravity or Kiro CLI is installed and signed in on this Mac), and the MCP servers its session may use
-    /// (`sessionMCP`: they are this Mac's agents' own). `questionRounds` is read by nothing since 0.7.8. Apps without
+    /// (`sessionMCP`: they are this Mac's agents' own). `questionRounds` is read by nothing since 0.7.8, and
+    /// `rewriteStyles` only until a file is moved on (`Config.writeRewriteStyleMigration`): one from iCloud is ignored, and
+    /// its removal here never removes it there, for the older versions (the presets sync, `presetCommands`). Apps without
     /// typos and the recent apps aren't config keys either: named so that no later version adds them.
     public static let neverSynced: Set<String> = [
         "extensionSources", "extensionFolders", "hiddenExtensionFolders", "findRaycastScripts", "disabledExtensions",
         "hiddenFromCommandList", "extensionPreferences", "jargonFile", "iCloudSync", "typeOutSpeed", "outputLanguage",
         "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "autocomplete",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
-        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds",
+        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles",
     ]
 
     /// The category `key` (a key of `settings.json`) is synced under; nil for a key this version doesn't sync (one a newer
@@ -692,8 +694,9 @@ public enum ICloudSync {
     /// own (`neverSynced`): whether autocomplete runs in the app, always or never (`AppProfile.autocomplete`), and whether
     /// Suggestions are off there (`AppProfile.suggestions`). Never sent; another Mac's settings for the app neither replace
     /// nor remove this Mac's (`withThisMacsOwn`). What a suggestion row inserts there (`AppProfile.suggestionsInsert`)
-    /// isn't among them: it says what goes into the app, the same on every Mac, as its other fields do.
-    public static let thisMacsOwnAppFields: Set<String> = ["autocomplete", "suggestions"]
+    /// isn't among them: it says what goes into the app, the same on every Mac, as its other fields do. The app's rewrite
+    /// styles of before 0.7.8 (`AppProfile.rewriteStyles`) are kept here too: ignored, left as the file has them.
+    public static let thisMacsOwnAppFields: Set<String> = ["autocomplete", "suggestions", "rewriteStyles"]
 
     /// An app's settings as they sync (`profile` as the config file writes it): without `thisMacsOwnAppFields`; nil when
     /// nothing else is left.
@@ -942,7 +945,6 @@ public enum ICloudSync {
                 guard case let .string(code) = language else { return .wrongType }
                 if Input(rawValue: code) == nil { return .unknownValue }
             }
-            if let styles = fields["rewriteStyles"], styles != .null, styles.strings == nil { return .wrongType }
             for flag in ["typeOut", "noAI", "translateAlways", "autocomplete"] {
                 guard let field = fields[flag], field != .null else { continue }
                 guard case .bool = field else { return .wrongType }
@@ -1002,8 +1004,11 @@ public enum ICloudSync {
         case "codingLanguage":
             guard case let .string(language) = value else { return .wrongType }
             return CodingLanguagePack.isLanguage(language) ? nil : .unknownValue
-        case "rewriteStyles", "fuzzyPinyin":
+        case "fuzzyPinyin":
             return strings() == nil ? .wrongType : nil
+        case "presetCommands":
+            guard case let .object(presets) = value else { return .wrongType }
+            return presets.values.allSatisfy { if case .object = $0 { return true } else { return false } } ? nil : .wrongType
         case "questionContinueIn":
             guard let names = strings() else { return .wrongType }
             return names.contains(where: { ChatHandoff.Destination(rawValue: $0) != nil }) || names.isEmpty ? nil : .unknownValue
@@ -1137,13 +1142,6 @@ public enum ICloudSync {
                   var next = try? JSONDecoder().decode(Config.self, from: data) else {
                 rejected[key] = .wrongType
                 continue
-            }
-            // Style names a newer version added are left out here (iCloud keeps them for the Macs that know them), as
-            // the config leaves out a language it doesn't know.
-            if key == "rewriteStyles" { next.rewriteStyles = next.rewriteStyles.filter { RewriteStyle.named($0) != nil } }
-            if key.hasPrefix(appPrefix), let app = next.profileKey(for: String(key.dropFirst(appPrefix.count))),
-               let styles = next.appProfiles[app]?.rewriteStyles {
-                next.appProfiles[app]?.rewriteStyles = styles.filter { RewriteStyle.named($0) != nil }
             }
             if key == commandsKey { next.unconfirmedCommands = next.unconfirmed(after: current) }
             current = next

@@ -355,12 +355,6 @@ public final class SettingsStore {
         save()
     }
 
-    /// The styles in this order (dragged in a window): the candidates follow it.
-    public func setStyleOrder(_ names: [String]) {
-        config.rewriteStyles = names
-        save()
-    }
-
     // MARK: Languages
 
     // Not saved here: a window saves on each change of the lists, as for any switch.

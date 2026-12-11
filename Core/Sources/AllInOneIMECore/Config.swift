@@ -23,9 +23,9 @@ public struct Config: Codable, Equatable, Sendable {
     public var temperature: Double?
     /// Network idle timeout for one conversion request.
     public var timeoutSeconds: Double
-    /// Rewrite presets offered after the three main versions, in this order (names from
-    /// `RewriteStyle.catalog`, e.g. "润色" polish, "简洁" concise, "正式" formal); empty = main versions only.
-    /// Rewrites are in the language the sentence was typed in.
+    /// The rewrite styles a file from before 0.7.8 has (names from `RewriteStyle.catalog`): no setting any more, only
+    /// read, for the improve prompt they stand for until the file is moved on (`migratedImprovePrompt`,
+    /// `writeRewriteStyleMigration`); never written.
     public var rewriteStyles: [String]
     /// Language of the three main versions (1–3): a sentence in another language is translated,
     /// one already in this language is polished. Always the first of `outputLanguages`.
@@ -95,6 +95,9 @@ public struct Config: Codable, Equatable, Sendable {
     public var uiLanguage: String?
     /// The user's own @ commands, after the built-in ones (see `CustomCommand`).
     public var customCommands: [CustomCommand]
+    /// What of the preset AI commands (`PresetCommand`: `improve`, `translate`) differs from their defaults, by id
+    /// (`PresetOverride`); no entry: the default. An entry this version doesn't know is kept.
+    public var presetCommands: [String: PresetOverride] = [:]
     /// The entries of `customCommands` in the file this version can't read (a later one's type): kept as they are and
     /// written back after the others, never offered. Their names are taken (`unreadCustomCommandNames`).
     public var unreadCustomCommands: [AIConfig.JSONValue] = []
@@ -322,7 +325,6 @@ public struct Config: Codable, Equatable, Sendable {
     public init(
         awsProfile: String, region: String?, modelId: String,
         maxTokens: Int, temperature: Double?, timeoutSeconds: Double,
-        rewriteStyles: [String] = RewriteStyle.defaultNames,
         outputLanguage: OutputLanguage = .english, outputLanguages: [OutputLanguage]? = nil,
         inputLanguages: [Language] = [.english], defaultInput: Language = .english,
         voiceInput: Bool = false, jargonFile: String? = nil,
@@ -340,7 +342,7 @@ public struct Config: Codable, Equatable, Sendable {
         self.maxTokens = maxTokens
         self.temperature = temperature
         self.timeoutSeconds = timeoutSeconds
-        self.rewriteStyles = rewriteStyles
+        self.rewriteStyles = RewriteStyle.defaultNames
         self.outputLanguage = outputLanguage
         self.outputLanguages = outputLanguages ?? [outputLanguage]
         self.inputLanguages = inputLanguages
@@ -396,8 +398,7 @@ public struct Config: Codable, Equatable, Sendable {
         // Three main versions plus the rewrites; only generated tokens are billed.
         maxTokens: 2000,
         temperature: 0.3,
-        timeoutSeconds: 15,
-        rewriteStyles: RewriteStyle.defaultNames
+        timeoutSeconds: 15
     )
 
     /// The default `maxTokens` before 0.6.7, which a config file of then holds: read as `Config.default`'s.
@@ -406,7 +407,7 @@ public struct Config: Codable, Equatable, Sendable {
     /// Every key a config file may hold (`allKeys`: what the Assistant's checks and changes know as the config's own).
     enum CodingKeys: String, CodingKey, CaseIterable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
-        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
+        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey
@@ -468,6 +469,7 @@ public struct Config: Codable, Equatable, Sendable {
         // read otherwise (a value of the wrong kind) is refused alone (decision 25); neither is an error for the file.
         let entries = try c.decodeIfPresent([CustomCommand.Entry].self, forKey: .customCommands)
         customCommands = entries?.compactMap(\.command) ?? d.customCommands
+        presetCommands = Self.decodePresets(c)
         let unread = entries?.compactMap(\.unread) ?? []
         unreadCustomCommands = unread
         if !unread.isEmpty {
@@ -669,7 +671,6 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(maxTokens, forKey: .maxTokens)
         try c.encode(temperature, forKey: .temperature)
         try c.encode(timeoutSeconds, forKey: .timeoutSeconds)
-        try c.encode(rewriteStyles, forKey: .rewriteStyles)
         try c.encode(outputLanguage, forKey: .outputLanguage)
         try c.encode(outputLanguages, forKey: .outputLanguages)
         try c.encode(inputLanguages, forKey: .inputLanguages)
@@ -685,6 +686,7 @@ public struct Config: Codable, Equatable, Sendable {
         for command in customCommands { try commands.encode(command) }
         for entry in refusedCustomCommands { try commands.encode(entry.json) }
         for entry in unreadCustomCommands { try commands.encode(entry) }
+        try encodePresets(into: &c)  // and an earlier version's rewrite styles, until they are moved into it
         try c.encode(extensionFolders, forKey: .extensionFolders)
         try c.encode(findRaycastScripts, forKey: .findRaycastScripts)
         try c.encode(hiddenExtensionFolders, forKey: .hiddenExtensionFolders)

@@ -620,8 +620,8 @@ public final class InputSession {
         }
         (typeOutRate, typeOutVaries, typeOutMistakes) = (config.typeOutRate, config.typeOutVaries, config.typeOutMistakes)
         applyAgent(config)  // before the program check: it's the agent's program `@agent` needs
-        setCommandList(catalog.catalog(config.customCommands, plugins: pluginsRescanned(), index: services.loadExtensions(config, true),
-                                       disabled: config.disabledExtensions, hidden: config.hiddenFromCommandList).commands, recheck: true)
+        setCommandList(catalog.catalog(config, plugins: pluginsRescanned(), index: services.loadExtensions(config, true)).commands,
+                       recheck: true)
         // The interface language (config `uiLanguage`, else the system's) for the panel, notices and menu.
         UIText.choice = config.uiLanguage
         composer.messages = .make(language: UIText.language, terms: terms)
@@ -800,9 +800,7 @@ public final class InputSession {
         let listOpen = composer.oneAt != nil || composer.paletteQuery != nil
         guard !composer.isComposing || listOpen else { return }
         let config = services.loadSettings()
-        let (commands, changed) = catalog.catalog(config.customCommands, plugins: services.plugins(false),
-                                                  index: services.loadExtensions(config, false),
-                                                  disabled: config.disabledExtensions, hidden: config.hiddenFromCommandList)
+        let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
         guard changed else { return }
         setCommandList(commands, recheck: false)
         if listOpen { showPanel() }
@@ -958,9 +956,7 @@ public final class InputSession {
             let config = services.loadSettings()
             composer.commandTrigger = config.commandTrigger
             UIText.commandTrigger = config.commandTrigger
-            let (commands, changed) = catalog.catalog(config.customCommands, plugins: services.plugins(false),
-                                                      index: services.loadExtensions(config, false), disabled: config.disabledExtensions,
-                                                      hidden: config.hiddenFromCommandList)
+            let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
             applyAgent(config)
             // Another agent picked in the settings: its program is checked (`setCommands` sees it changed).
             if changed || agentChanged && !checkedCommands.isEmpty {
@@ -1452,7 +1448,7 @@ public final class InputSession {
         // (`Composer.failureFixedIn`). Not opened at once: a window taking the focus from a key ends the field's text,
         // the notice gone with it and the draft put in as typed ("@translate …"); one the system keeps the focus from
         // comes up unfocused, unexplained.
-        if command == .translate, !SessionText.hasTranslationTarget(for: input, config: services.loadSettings()) {
+        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: input, config: services.loadSettings()) {
             log.notice("conversion \(id): no language to translate into")
             perform(composer.fail(noTranslationTargetText, id: id, fixedIn: .translationLanguages))
             return
@@ -1483,7 +1479,7 @@ public final class InputSession {
         lastShortened = false
         lastNote = nil
         lastAnswer = nil
-        let step = composer.isQuestionChat ? "@question round \(refinement.turns.count + 1)" : "refine, step \(refinement.turns.count)"
+        let step = composer.isQuestionChat ? "conversation round \(refinement.turns.count + 1)" : "refine, step \(refinement.turns.count)"
         log.notice("conversion \(id) started (\(step))")
         var sent: String?
         var generates = false
@@ -1496,9 +1492,10 @@ public final class InputSession {
                      conversation: composer.isQuestionChat ? composer.questionConversation : nil)
     }
 
-    /// `@question`'s conversation in the panel (`Composer.questionConversation`) for a request of `command`.
+    /// The conversation in the panel (`Composer.questionConversation`: `@question`'s, an AI command's) for a request of
+    /// `command`.
     private func conversation(of command: Command) -> QuestionConversation? {
-        command == .question ? composer.questionConversation : nil
+        command == .question || command.isAICommand ? composer.questionConversation : nil
     }
 
     /// What the session's work answered, while it still counts.

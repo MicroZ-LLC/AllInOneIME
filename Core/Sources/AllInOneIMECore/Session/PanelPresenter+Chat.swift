@@ -16,7 +16,7 @@ extension PanelPresenter {
         let picks = composer.chatPicks
         let answering: Bool
         if case .translating = composer.phase { answering = true } else { answering = false }
-        let (rows, rowOf, current) = chatRows(rounds, picks: picks)
+        let (rows, rowOf, current) = chatRows(rounds, picks: picks, ai: composer.isAIChat ? aiRows(composer) : nil)
         model.rows = rows
         // None while the next question's line is selected (`Composer.chatHighlight`).
         model.highlighted = composer.chatHighlight.flatMap { rowOf[$0] }
@@ -46,7 +46,9 @@ extension PanelPresenter {
         }
         model.header = [SessionText.selectionHeader(composer, language: language)].compactMap { $0 } + SessionText.followUpHeader(composer, language: language)
         if let error = composer.refineError { model.status = .error(error) }
-        if answering, rounds.last?.answer.isEmpty ?? true { model.status = .loading(t.tr("AI 回答中…", "Answering…")) }
+        if answering, rounds.last?.answer.isEmpty ?? true, rounds.last?.versions.isEmpty ?? true || !composer.isAIChat {
+            model.status = .loading(composer.isAIChat ? aiLoading(composer) : t.tr("AI 回答中…", "Answering…"))
+        }
         chatFooter(composer, answering: answering, into: &model)
         chatDetail(composer, answering: answering, into: &model)
         candidatesLine(composer, into: &model)
@@ -59,6 +61,7 @@ extension PanelPresenter {
     /// The header of a conversation: who answers it, the input method's session's CLI ("Claude", "Codex") or the model
     /// ("Claude Haiku 4.5", "AI"), and the round of the latest answer.
     func chatTitle(_ composer: Composer) -> String {
+        if composer.isAIChat { return aiChatTitle(composer) }
         let session = composer.questionSession && (answer.map { $0.by != .provider } ?? true)
         return (session ? composer.questionSessionAgent.shortName : modelName) + " · " + roundName(composer.chatRound)
     }
@@ -71,7 +74,10 @@ extension PanelPresenter {
     /// and "答：" ("Q: ", "A: ") in the row's text, as before 0.7.8; the badges are drawn in their place (`Row.said`).
     /// `rowOf`: the row of each of `picks` (`Composer.chatPicks`, `QuestionChat.picks`: one per version, or per answer
     /// without any), by its index, which a click on the row picks; `current`: the first row of the latest round.
-    func chatRows(_ rounds: [QuestionChat.Round], picks: [Composer.Choice]) -> (rows: [PanelModel.Row], rowOf: [Int: Int], current: Int) {
+    /// An AI command's (`ai`: `aiRows`): each version without its label line, the label beside it, an earlier round that
+    /// said nothing but its versions "给了 3 种说法", and in round 1 the original (`0`) after its versions.
+    func chatRows(_ rounds: [QuestionChat.Round], picks: [Composer.Choice],
+                  ai aiCommand: AIRows? = nil) -> (rows: [PanelModel.Row], rowOf: [Int: Int], current: Int) {
         func line(_ text: String) -> String { text.split(whereSeparator: \.isNewline).joined(separator: " ↵ ") }
         let you = t.tr("你", "You"), ai = "AI", asked = t.tr("问：", "Q: "), said = t.tr("答：", "A: ")
         var rows: [PanelModel.Row] = [], rowOf: [Int: Int] = [:], current = 0
@@ -94,19 +100,27 @@ extension PanelPresenter {
                                        pickable: false, chatLine: .question(badge: you, prefix: asked, round: name)))
             let answer = PanelModel.Row(label: "", text: said + SessionText.preview(round.answer, limit: Self.latestLimit), kind: kind,
                                         chatLine: .answer(badge: ai, prefix: said))
-            guard !round.versions.isEmpty else {
+            // An AI command's round has only versions (an answer without a block is one), none while it is asked.
+            guard !round.versions.isEmpty || aiCommand != nil else {
                 add(answer)
                 continue
             }
-            if !round.answer.isEmpty {
-                var said = answer
-                said.pickable = false
-                rows.append(said)
+            if !round.answer.isEmpty || aiCommand != nil && !latest {
+                var aiLine = answer
+                if round.answer.isEmpty { aiLine.text = said + aiSaid(round.versions.count) }
+                aiLine.pickable = false
+                rows.append(aiLine)
             }
-            for version in round.versions {
-                add(PanelModel.Row(label: "", text: latest ? SessionText.preview(version, limit: Self.latestLimit)
-                                       : SessionText.preview(line(version), limit: Self.earlierLimit),
+            for (number, version) in round.versions.enumerated() {
+                let shown = aiCommand == nil ? version : AICommand.labelled(version).text
+                add(PanelModel.Row(label: "", text: latest ? SessionText.preview(shown, limit: Self.latestLimit)
+                                       : SessionText.preview(line(shown), limit: Self.earlierLimit),
+                                   comment: aiCommand?.label(round: place, version: number, of: version) ?? "",
                                    kind: kind, chatLine: .version, compact: !latest))
+            }
+            if latest, let original = aiCommand?.original {
+                add(PanelModel.Row(label: "", text: SessionText.preview(original, limit: Self.latestLimit), comment: t.tr("原文", "Original"),
+                                   kind: kind, chatLine: .version))
             }
         }
         return (rows, rowOf, current)
@@ -123,7 +137,7 @@ extension PanelPresenter {
     /// The footer of a conversation: what the keys do now (`chatFooters`).
     private func chatFooter(_ composer: Composer, answering: Bool, into model: inout PanelModel) {
         let copy = terms.copy, again = terms.again, enter = terms.enter, shiftEnter = terms.shiftEnter
-        let pick = chatPickDigits(composer.chatRounds)
+        let pick = composer.isAIChat ? aiPickDigits(composer.chatPicks) : chatPickDigits(composer.chatRounds)
         let footers = chatFooters(savedAnswer: composer.showsSavedAnswer, pick: pick)
         if composer.refineIsComposing, !composer.showsHandoff {
             // The next question's pinyin: the conversation stays, its candidates on a line of their own (⏎ converts it and

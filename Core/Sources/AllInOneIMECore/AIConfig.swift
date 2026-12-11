@@ -21,7 +21,7 @@ public enum AIConfig {
 
     /// A setting the AI may change, by its path in the config file.
     public enum Setting: String, CaseIterable, Sendable {
-        case outputLanguages, inputLanguages, defaultInput, rewriteStyles, candidateLayout
+        case outputLanguages, inputLanguages, defaultInput, candidateLayout
         /// The magic key (`Config.commandTrigger`): only one of the symbols Settings offers (`checkCommandTrigger`).
         case commandTrigger
         case typeOut, typeOutRate, typeOutVaries, typeOutMistakes
