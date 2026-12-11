@@ -6,7 +6,8 @@ import AllInOneIMETestSupport
 /// Owner decisions 2026-11-14 (0.7.5), part 1: Japanese is its own language. A text with at least one hiragana or
 /// katakana letter is Japanese ("ja"), with or without kanji, Latin letters or digits; the long-vowel mark ー and the
 /// middle dot ・ alone don't make it so; kanji alone stays Chinese. `@translate` of it goes into every output language but
-/// Japanese, `@improve` keeps it Japanese, one @ puts Translate first, the action line names what happens, Translate as You
+/// Japanese, `@improve` keeps it Japanese, one @ puts Translate first (for typed text right after Ask AI since 0.7.8's
+/// "pickable drafts" point 0, the owner's: free text has Ask AI first), the action line names what happens, Translate as You
 /// Type translates it. `Language` (the input languages) gets no Japanese. Written from the spec by a separate agent; the
 /// implementer doesn't edit it (AGENTS.md rule 11).
 ///
@@ -399,20 +400,23 @@ struct OwnerDecisions075JapaneseTests {
     }
 
     /// One @ with Japanese typed as its text, or its start typed and the rest pasted (a paste right after the magic key
-    /// alone is the app's, as before): Translate first.
-    @Test func oneAtWithJapaneseTypedOrPastedPutsTranslateFirst() async {
+    /// alone is the app's, as before): free text, so Ask AI first (0.7.8, point 0: this replaces Translate first), then
+    /// Translate, before Improve: Japanese is another language.
+    @Test func oneAtWithJapaneseTypedOrPastedPutsAskAIFirstThenTranslate() async {
         await withInterfaceLanguage("en") {
             for text in ["東京駅で待ってます", "日本語の勉強"] {
                 let typed = Field(english: true)
                 typed.host.type("@" + text)
                 #expect(typed.host.composer.draft == "@" + text, "typed \(text): \(typed.host.composer.draft)")
-                #expect(typed.kinds.first == "translate", "typed \(text): \(typed.kinds) \(typed.panelText)")
+                #expect(typed.kinds.first == "question" && Array(typed.kinds.dropFirst().prefix(1)) == ["translate"],
+                        "typed \(text): \(typed.kinds) \(typed.panelText)")
 
                 let pasted = Field(english: true)
                 pasted.host.type("@" + String(text.prefix(2)))
                 pasted.paste(String(text.dropFirst(2)))
                 #expect(pasted.host.composer.draft == "@" + text, "pasted \(text): \(pasted.host.composer.draft)")
-                #expect(pasted.kinds.first == "translate", "pasted \(text): \(pasted.kinds) \(pasted.panelText)")
+                #expect(pasted.kinds.first == "question" && Array(pasted.kinds.dropFirst().prefix(1)) == ["translate"],
+                        "pasted \(text): \(pasted.kinds) \(pasted.panelText)")
             }
         }
     }

@@ -233,7 +233,7 @@ func leakCollect(_ stream: AsyncThrowingStream<ConversionUpdate, Error>) async t
 /// and the body bytes.
 func leakDigest(_ request: LeakRecorder.Captured, question: Bool = false) -> String {
     let skipped: Set<String> = ["authorization", "x-amz-date", "user-agent", "accept-language"]
-    // An @question request without 0.6.4's live-data rule (`AcceptanceLiveRule`; any other as it is). Its Content-Length
+    // An @question request without the live-data and drafts rules (`AcceptanceLiveRule`; any other as it is). Its Content-Length
     // then is the stripped body's, but only where the header was the length of the body actually sent: a wrong one is
     // kept, and differs from the golden.
     let stripped = AcceptanceLiveRule.strip(request.body, question: question)

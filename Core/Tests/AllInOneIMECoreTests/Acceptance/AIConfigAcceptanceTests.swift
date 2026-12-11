@@ -903,8 +903,8 @@ struct AIConfigAcceptanceTests {
         #expect(groups.count == AcceptanceGolden.golden063.count)
         for (name, text) in groups {
             let golden = try #require(AcceptanceGolden.golden063[name], "no golden for \(name)")
-            // 0.6.4's live-data rule is in @question's requests only, once each (`AcceptanceLiveRule`); in any other
-            // request it would make it differ.
+            // 0.6.4's live-data rule and 0.7.8's drafts rule are in @question's requests only, once each
+            // (`AcceptanceLiveRule`); in any other request they would make it differ.
             var compared = text
             if name.hasSuffix("/commands") {
                 let questions = AcceptanceGolden.commands().map { $0.1 == .question }

@@ -15,19 +15,33 @@ import AllInOneIMECore
 /// ⇧⏎: inserts an @question conversation's highlighted answer; with other AI results, sends a typed refine.
 public let acceptanceShiftReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
 
-/// 0.6.4 added a rule about live data (the weather, news, prices …) at the end of @question's system prompt, and only
-/// there. The 0.6.3 goldens are what release 0.6.3 sent, without it. For an @question request `strip` takes it out
-/// (it must be there exactly once) so that everything else is still compared byte for byte; any other request is left
-/// as it is, so the rule leaking into another command's prompt makes it differ from its golden.
+/// What @question's system prompt has at its end that 0.6.3's didn't, and only @question's: 0.6.4's rule about live data
+/// (the weather, news, prices …), then 0.7.8's rule about drafts (`Prompt.draftsRule`), in that order, one space before
+/// each. The 0.6.3 goldens are what release 0.6.3 sent, without them. For an @question request `strip` takes the two
+/// out together (they must be there exactly once, the drafts rule right after the live-data rule) so that everything
+/// else is still compared byte for byte; any other request is left as it is, so either rule leaking into another
+/// command's prompt, or the drafts rule anywhere else in @question's, makes it differ from its golden.
 public enum AcceptanceLiveRule {
-    public static let added = " " + Prompt.liveDataRule
+    public static let added = " " + Prompt.liveDataRule + " " + Prompt.draftsRule
+
+    /// `added` as a request carries it: as written, or inside a JSON string (escaped, "/" as it is or as "\/"), so that
+    /// a rule with a quote, a line break or a slash in it is still found in a request's body.
+    static let forms: [String] = {
+        var forms = [added]
+        for options: JSONSerialization.WritingOptions in [[.withoutEscapingSlashes], []] {
+            guard let data = try? JSONSerialization.data(withJSONObject: [added], options: options) else { continue }
+            let escaped = String(String(decoding: data, as: UTF8.self).dropFirst(2).dropLast(2))
+            if !forms.contains(escaped) { forms.append(escaped) }
+        }
+        return forms
+    }()
 
     public static func strip(_ text: String, question: Bool, sourceLocation: SourceLocation = #_sourceLocation) -> String {
         guard question else { return text }
-        let found = text.components(separatedBy: added).count - 1
-        #expect(found == 1, "an @question request should have the live-data rule once, has it \(found) times",
+        let found = forms.reduce(0) { $0 + text.components(separatedBy: $1).count - 1 }
+        #expect(found == 1, "an @question request should have the live-data and drafts rules once, together, has them \(found) times",
                 sourceLocation: sourceLocation)
-        return text.replacingOccurrences(of: added, with: "")
+        return forms.reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
     }
 
     public static func strip(_ data: Data, question: Bool, sourceLocation: SourceLocation = #_sourceLocation) -> Data {
