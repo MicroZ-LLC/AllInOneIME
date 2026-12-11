@@ -307,9 +307,10 @@ struct QuestionChatTests {
                                     turns: [Refinement.Turn(answer: answer("A systems language."), instruction: "who made it")])
         #expect(run == [.startRefine(refinement, id: 2), .showPanel])
         #expect(c.isQuestionChat && c.chatRound == 2 && c.refineText.isEmpty)
-        // While it comes in: the earlier answer and the one coming, which can't be picked yet (and is selected).
+        // While it comes in: the earlier answer and the one coming, which can't be picked yet; no digit picks either
+        // (review of 0.7.8).
         _ = c.receive(ConversionResult(versions: [CandidateLine("Graydon", isComplete: false)]), isFinal: false, id: 2)
-        #expect(c.choices.map(\.isComplete) == [true, false] && c.highlighted == 1)
+        #expect(c.chatPicks.map(\.isComplete) == [true, false] && c.choices.isEmpty)
         #expect(commits(c.handleKeyDown(shiftEnterKey)).isEmpty && commits(c.handleKeyDown(enterKey)).isEmpty)
         _ = c.receive(answer("Graydon Hoare."), isFinal: true, id: 2)
         #expect(c.chatRounds.map(\.question) == ["what is rust", "who made it"])

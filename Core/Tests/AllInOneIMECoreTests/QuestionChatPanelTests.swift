@@ -175,6 +175,25 @@ struct QuestionChatPanelTests {
         #expect(d.chatHighlight == nil)
     }
 
+    /// Review of 0.7.8: while the latest answer comes in, no row has a digit and a digit picks nothing (round 1's answer
+    /// was "1" while round 3's block hadn't closed): with nothing typed it starts the next question, as a letter does.
+    /// Once the answer is in, the digits pick its versions again.
+    @Test func aDigitWhileAnAnswerComesInIsTypedNotPicked() throws {
+        let c = asked("Rust is a systems language.")
+        #expect(followUp(c, "and go", reply: "Go is simpler."))
+        type("which is faster", c)
+        let id = try #require(c.handleKeyDown(enterKey).effects.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("Rust, mostly.\n```dra", isComplete: false)]), isFinal: false, id: id)
+        #expect(c.choices.isEmpty && en.model(for: c).rows.allSatisfy(\.label.isEmpty))
+        #expect(commits(c.handleKeyDown(k("1"))).isEmpty && c.refineText == "1" && c.isQuestionChat)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("Rust, mostly.\n" + "```drafts\nRust.\n---\nRust, mostly.\n```")]),
+                      isFinal: true, id: id)
+        #expect(c.choices.map(\.label) == ["1", "2"] && c.refineText == "1")
+        let d = asked("Rust is a systems language.")
+        #expect(followUp(d, "and go", reply: "Go is simpler."))
+        #expect(commits(d.handleKeyDown(k("1"))) == ["Rust is a systems language."], "answered: 1 picks round 1's answer, as before")
+    }
+
     // MARK: - Every AI, no limit
 
     /// The input method's session offers versions the same way (one behaviour with every AI): each question carries the

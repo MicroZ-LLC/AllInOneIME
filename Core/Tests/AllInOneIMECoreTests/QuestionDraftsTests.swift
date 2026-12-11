@@ -278,7 +278,7 @@ struct QuestionDraftsTests {
         _ = c.receive(ConversionResult(versions: [CandidateLine(half, isComplete: false)]), isFinal: false, id: 1)
         #expect(c.chatRounds.last?.versions == [] && c.chatRounds.last?.answer == "Here are three versions of your note.")
         _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written, isComplete: false)]), isFinal: false, id: 1)
-        #expect(c.choices.map(\.text) == Self.versions && !c.choices.contains(where: Composer.picks))
+        #expect(c.chatPicks.map(\.text) == Self.versions && !c.chatPicks.contains(where: Composer.picks) && c.choices.isEmpty)
         _ = c.handleKeyDown(downKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written)]), isFinal: true, id: 1)
         #expect(c.choices.allSatisfy(Composer.picks) && c.chatHighlight == nil)

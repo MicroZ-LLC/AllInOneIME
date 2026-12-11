@@ -2935,9 +2935,10 @@ public final class Composer {
         }
         if refineText.isEmpty {
             // Only a letter starts one, or in Zhuyin a key that starts a syllable (its digits and punctuation too, as
-            // in level one): other digits pick, Space inserts, other keys are as they were (⇧⏎ as typed).
+            // in level one): other digits pick, Space inserts, other keys are as they were (⇧⏎ as typed). While a
+            // conversation's answer comes in no digit picks (`chatPicks`): one starts the next question as a letter does.
             guard let text = event.printableText, text.count == 1, let c = text.first,
-                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) else { return nil }
+                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber else { return nil }
             return .consumed(typeIntoRefine(event))
         }
         switch event.key {

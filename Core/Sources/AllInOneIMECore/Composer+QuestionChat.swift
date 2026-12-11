@@ -102,12 +102,14 @@ extension Composer {
     /// (`QuestionChat.picks`): each round's versions, or its answer where it offered none (the latest round's can't be
     /// picked while it's coming in). Numbered (`label`): the latest round's versions where it offered some, else each
     /// round's first by its number (round 1's answer is 1, as before 0.7.8); the others are reached with ↑↓ and clicks.
+    /// None is numbered while the latest answer comes in (review of 0.7.8): what the digits will pick isn't known yet (its
+    /// versions, or every round's answer), and a digit typed then starts the next question (`handleRefineKey`).
     var chatPicks: [Choice] {
         guard isQuestionChat else { return [] }
         let rounds = chatRounds
         let latestComplete = result.versions.first?.isComplete ?? false
         return QuestionChat.picks(rounds).map { pick in
-            Choice(label: pick.label, kind: pick.version == nil ? .answer : .version, text: pick.text,
+            Choice(label: chatIsAnswering ? "" : pick.label, kind: pick.version == nil ? .answer : .version, text: pick.text,
                    isComplete: pick.round < rounds.count - 1 || latestComplete)
         }
     }
