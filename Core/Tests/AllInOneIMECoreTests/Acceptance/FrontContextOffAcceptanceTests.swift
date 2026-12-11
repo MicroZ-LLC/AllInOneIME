@@ -5,11 +5,15 @@ import Testing
 import AllInOneIMETestSupport
 
 // Acceptance tests for "the window in front is out of 0.7.7" (owner, 2026-12-07), written from the task's text by a
-// separate agent (AGENTS.md rule 11), not from FrontContextOffTests. The feature stays in the code behind
-// `Features.frontContext`, shipped false: these tests run with the switch as shipped (no `FrontContextOn`). What 0.7.6
-// did is read back from the same keys in a field where the privacy switch (`agentPageContext`) is off and the shell has
-// nothing: there neither the feature nor the Chrome page can act, which is what a request typed after @ did in 0.7.6
-// outside Chrome. Stand-ins are those of FrontContextAcceptanceTests.
+// separate agent (AGENTS.md rule 11), not from FrontContextOffTests. These tests run with the switch as shipped (no
+// `FrontContextOn`). What 0.7.6 did is read back from the same keys in a field where the privacy switch
+// (`agentPageContext`) is off and the shell has nothing: there neither the feature nor the Chrome page can act, which is
+// what a request typed after @ did in 0.7.6 outside Chrome. Stand-ins are those of FrontContextAcceptanceTests.
+//
+// Rewritten for 0.7.8 (spec revision 10: "The switch ships ON in 0.7.8"): (a) is now the privacy switch off, which must
+// still be 0.7.6 with the shell able to read the window (R10.5: nothing read, no second row); (b) and (d) say what ships:
+// One @'s two ask rows (FrontContextAskRowsRig.swift's readings) and the privacy switch's wider name. (c), `@agent` and
+// `@reply` in Chrome, is unchanged.
 
 struct FrontContextOffAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
@@ -51,8 +55,10 @@ struct FrontContextOffAcceptanceTests {
         field.headersShown + field.noticesSaid + [field.host.panel.map { Suite.text(of: $0) } ?? ""]
     }
 
-    // MARK: - (a) No read, no chip, no "Reading…", no hint; one action key sends what was typed
+    // MARK: - (a) The privacy switch off: no read, no chip, no "Reading…", no hint; one action key sends what was typed
 
+    /// Rewritten (0.7.8: the feature ships on). The privacy switch off, the shell able to read the window: it is never
+    /// asked, and the keys do what they did in 0.7.6.
     @Test(arguments: cases)
     func a_noReadNoChipNoHintAndTheKeySendsWhatWasTyped(item: Case) async {
         let today = Self.zeroSevenSix(item.request, app: item.app)
@@ -60,7 +66,7 @@ struct FrontContextOffAcceptanceTests {
         await today.wait(0.8)
         let todaySent = await today.returnSends()?.prompt
 
-        let field = Field(Shell(Suite.window), app: item.app, english: item.request.english)
+        let field = Field(Shell(Suite.window), config: Suite.config(switchOn: false), app: item.app, english: item.request.english)
         item.request.write(field)
         #expect(field.host.composer.draft == item.request.draft, "\(field.host.composer.draft)")
         await field.wait(0.8)  // longer than the typing pause the feature used
@@ -77,6 +83,7 @@ struct FrontContextOffAcceptanceTests {
         // No hint of its own (about a screenshot or anything else): what is said is what 0.7.6 said.
         #expect(field.noticesSaid == today.noticesSaid, "notices now: \(field.noticesSaid); in 0.7.6: \(today.noticesSaid)")
         #expect(field.headersShown == today.headersShown, "headers now: \(field.headersShown); in 0.7.6: \(today.headersShown)")
+        #expect(!AskRowsRig.everShownSecond(field), "a second ask row with the switch off: \(AskRowsRig.shown(field))")
     }
 
     /// A selection is what the request is about, as in 0.7.6, and the window isn't asked for.
@@ -126,13 +133,18 @@ struct FrontContextOffAcceptanceTests {
         #expect(!field.headersShown.contains { $0.hasPrefix("Notes:") }, "a window chip beside the screenshot: \(field.headersShown)")
     }
 
-    // MARK: - (b) One @'s rows keep the order of 0.7.6
+    // MARK: - (b) One @'s rows: as shipped, the two ask rows; the switch off, 0.7.6's
 
-    /// The rows and the row chosen are those of a field where the feature can't act. 0.7.8 ("pickable drafts", point 0,
-    /// the owner's) puts Ask AI first for any free text such as "总结这个", in both: what this checked before ("Ask AI was
-    /// moved first" by the window) is now the general rule, so the check is that the window adds nothing to it.
+    /// Rewritten (0.7.8: "The switch ships ON"; was: the rows of 0.7.6 as shipped). With the switch as shipped and the
+    /// privacy switch on, "@总结这个" (it points) lists the second row first and highlighted, the plain row second, the
+    /// rest in 0.7.6's order; with the privacy switch off, 0.7.6's rows exactly.
+    /// Merged with release-0.7.8: the rows and the row chosen with the switch off are those of a field where the feature
+    /// can't act. 0.7.8 ("pickable drafts", point 0, the owner's) puts Ask AI first for any free text such as "总结这个",
+    /// in both: what this checked before ("Ask AI was moved first" by the window) is now the general rule, so the check
+    /// is that the window adds nothing to it where the feature can't act.
     @Test(arguments: apps)
-    func b_oneAtsRowsForSummarizeThisAreTheOnesOf076(app: String) async {
+    func b_asShippedOneAtListsTheTwoAskRowsAndTheSwitchOffIs076(app: String) async throws {
+        typealias Rig = AskRowsRig
         let request = Request("", "总结这个", pinyin: "zongjiezhege")
         let today = Self.zeroSevenSix(request, app: app)
         request.write(today)
@@ -140,15 +152,24 @@ struct FrontContextOffAcceptanceTests {
         let todayRows = Follows.rows(today)
         #expect(!todayRows.isEmpty, "the premise: 0.7.6 listed rows")
 
+        let off = Field(Shell(Suite.window), config: Suite.config(switchOn: false), app: app)
+        request.write(off)
+        await off.wait(0.8)
+        #expect(Follows.rows(off) == todayRows, "the switch off: \(Follows.rows(off)); in 0.7.6: \(todayRows)")
+        #expect(off.host.panel?.highlighted == today.host.panel?.highlighted, "the switch off: \(Rig.shown(off))")
+        #expect(Follows.rows(off).first?.contains("Ask AI") == true, "0.7.8: free text has Ask AI first: \(Follows.rows(off))")
+        #expect(Follows.rows(off).filter { $0.contains("Ask AI") }.count == 1, "the switch off: \(Follows.rows(off))")
+        #expect(off.shell.asks == 0, "the switch off: asked \(off.shell.asks) times")
+
         let field = Field(Shell(Suite.window), app: app)
         request.write(field)
         await field.wait(0.8)
-        #expect(Follows.rows(field) == todayRows, "now: \(Follows.rows(field)); in 0.7.6: \(todayRows)")
-        #expect(field.host.panel?.highlighted == today.host.panel?.highlighted,
-                "chosen now: \(String(describing: field.host.panel?.highlighted)); in 0.7.6: \(String(describing: today.host.panel?.highlighted))")
+        try #require(Rig.secondIndex(field) != nil, "as shipped, no \"\(Rig.second)\" row: \(Rig.shown(field))")
+        #expect(Rig.secondIndex(field) == 0 && Rig.plainIndex(field) == 1, "\(Rig.shown(field))")
+        #expect(Rig.highlighted(field) == Rig.second, "\(Rig.shown(field))")
+        let usual = Rig.texts(today).filter { $0 != Rig.plain }
+        #expect(Array(Rig.texts(field).dropFirst(2)) == usual, "the rest: \(Rig.texts(field)); in 0.7.6: \(Rig.texts(today))")
         #expect(Follows.rows(field).first?.contains("Ask AI") == true, "0.7.8: free text has Ask AI first: \(Follows.rows(field))")
-        #expect(Follows.rows(field).filter { $0.contains("Ask AI") }.count == 1, "\(Follows.rows(field))")
-        #expect(field.shell.asks == 0, "asked \(field.shell.asks) times")
     }
 
     // MARK: - (c) @agent and @reply in Chrome take the page; with the caret in a reply box, only its thread
@@ -254,8 +275,11 @@ struct FrontContextOffAcceptanceTests {
 
     // MARK: - (d) The Settings document's privacy switch
 
+    /// Rewritten (0.7.8: the feature ships on, and revision 2 gives the switch its new name everywhere; revision 8 words
+    /// it "@ 读眼前的窗口和 Chrome 的网页"). The English name isn't in the spec: it is checked to be no longer 0.7.6's and to
+    /// speak of the window.
     @Test(arguments: [("en", "@agent and @reply take the Chrome page along"), ("zh", "@agent 和 @reply 带上 Chrome 里的网页")])
-    func d_thePrivacySwitchReadsAsIn076(language: String, label: String) throws {
+    func d_thePrivacySwitchHasItsNewNameAsShipped(language: String, label: String) throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("front-off-settings-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -264,6 +288,11 @@ struct FrontContextOffAcceptanceTests {
         let library = PluginLibrary(directory: folder.appendingPathComponent("plugins"))
         let service = SettingsService(store: SettingsStore(configURL: url), platform: .mac, library: library, secrets: .inMemory())
         let field = try #require(service.document().field("agentPageContext"))
-        #expect(field.label == label, "\(field.label)")
+        #expect(field.label != label, "0.7.6's name as shipped in 0.7.8: \(field.label)")
+        if language == "zh" {
+            #expect(field.label == "@ 读眼前的窗口和 Chrome 的网页", "\(field.label)")
+        } else {
+            #expect(field.label.localizedCaseInsensitiveContains("window"), "\(field.label)")
+        }
     }
 }

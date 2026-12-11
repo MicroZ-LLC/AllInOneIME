@@ -16,15 +16,15 @@ public enum Features {
     /// the session. Internal: no shell can turn it on.
     @TaskLocal static var voiceInputInTests: Bool?
 
-    /// The window in front (0.7.7), kept in the code for 0.7.8. With this off, a request typed after @ is never checked for
-    /// a word that points at the window ("这个", "this page", "上面"), nothing of the window is read, no chip, "Reading…" or
-    /// hint is shown, one @'s rows keep the order they had in 0.7.6 and the action key sends what is typed; Settings
-    /// words the privacy switch (`agentPageContext`) as it was, for the Chrome page `@agent` and `@reply` take. Those two
-    /// keep taking the page, its reply box's thread or pane only. Turning it on brings the whole feature back.
+    /// The window in front (0.7.7's, back in 0.7.8 with Ask AI's two rows). With this off, a request typed after @ is never
+    /// checked for a word that points at the window ("这个", "this page", "上面"), nothing of the window is read, no row,
+    /// chip, "Reading…" or hint is shown, one @'s rows keep the order they had in 0.7.6 and the action key sends what is
+    /// typed; Settings words the privacy switch (`agentPageContext`) as it was, for the Chrome page `@agent` and `@reply`
+    /// take. Those two keep taking the page, its reply box's thread or pane only.
     public static var frontContext: Bool { frontContextInTests ?? frontContextShipped }
 
-    /// The switch itself: false, the window in front is not in what ships.
-    static let frontContextShipped = false
+    /// The switch itself: true, the window in front is in what ships (0.7.8).
+    static let frontContextShipped = true
 
     /// `frontContext` for one task (and the tasks it starts), the shipped switch left as it is: the tests of the window in
     /// front (`Features.$frontContextInTests.withValue(true) { … }`) and of what ships with it off (`FrontContextOffTests`).

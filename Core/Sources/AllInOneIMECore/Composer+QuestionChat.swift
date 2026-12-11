@@ -372,17 +372,39 @@ extension Composer {
     /// Goes on where the choice `digit` (one-based: ⌥1, ⌥2 …) of those shown is: what its ⌥digit does, and a click on it
     /// in the panel (`SessionEvent.handoff`). Nothing while they aren't shown, or past them.
     public func handOff(digit: Int) -> [Effect] {
-        guard showsHandoff, handoffChoices.indices.contains(digit - 1) else { return [] }
-        return handOff(to: handoffChoices[digit - 1])
+        let choices = handoffShown
+        guard showsHandoff, choices.indices.contains(digit - 1) else { return [] }
+        return handOff(to: choices[digit - 1])
+    }
+
+    /// Where the conversation can go on, as ⌘⏎ shows them (`handoffChoices`). Asked with the window in front, never the
+    /// input method's session, whose history holds the window's text (R10.11): in its place its agent started afresh with
+    /// the conversation as shown, where it has a Terminal hand-off of its own (Claude Code, Kiro CLI).
+    public var handoffShown: [ChatHandoff.Destination] {
+        guard askedWithFront, let place = handoffChoices.firstIndex(of: .claudeSession) else { return handoffChoices }
+        var choices = handoffChoices
+        if let own = questionSessionAgent.agentKind.map(ChatHandoff.Destination.init(agent:)), !choices.contains(own) {
+            choices[place] = own
+        } else {
+            choices.remove(at: place)
+        }
+        return choices
+    }
+
+    /// Whether the conversation's first question went with the window in front (Ask AI with what's in front).
+    var askedWithFront: Bool {
+        if case .front? = attachment { return true }
+        return false
     }
 
     /// Goes on with the conversation in `destination`: the selected text and the screenshot's text the first question was
     /// about (if any), the rounds so far as they were shown, "Let's continue this discussion." and the next question
-    /// typed, if any (`ChatHandoff`). The panel closes and nothing is inserted (a selection stays as it is). Only copying
-    /// works during secure input or in an app with no AI. `.atAgent` is the agent `@agent` hands to (`pickedAgent`); with
-    /// none installed, nothing happens.
+    /// typed, if any (`ChatHandoff`); nothing of the window in front a question went with, the question as shown
+    /// (R10.11). The panel closes and nothing is inserted (a selection stays as it is). Only copying works during secure
+    /// input or in an app with no AI. `.atAgent` is the agent `@agent` hands to (`pickedAgent`); with none installed,
+    /// nothing happens.
     public func handOff(to destination: ChatHandoff.Destination) -> [Effect] {
-        guard isQuestionChat, phase == .choosing else { return [] }
+        guard isQuestionChat, phase == .choosing, destination != .claudeSession || !askedWithFront else { return [] }
         // Pinyin still being typed goes in the follow-up first.
         if let engine, engine.snapshot().isComposing { _ = convertComposition(engine) }
         if destination != .copy {
@@ -401,14 +423,17 @@ extension Composer {
                                                                  .notice(chatMessages.opened(questionSessionAgent))]
         }
         // A question about the selection or a screenshot: the selected text and the screenshot's text as blocks of their
-        // own, the question as the panel shows it (not the prompt it was sent in: `Prompt.withScreenshot`).
+        // own, the question as the panel shows it (not the prompt it was sent in: `Prompt.withScreenshot`). One asked with
+        // the window in front: the question as shown, nothing of the window (`Prompt.withFrontContext`).
         var rounds = sentRounds
         let selected = selectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
         // The screenshot attached, if the first question went with it (a saved one shown while it's attached didn't).
-        let screenshot = screenshotText(for: .question).flatMap { text in
+        let screenshot = askedWithFront ? nil : screenshotText(for: .question).flatMap { text in
             rounds.first?.question.hasSuffix(Prompt.withScreenshot("", text)) == true ? text : nil
         }
-        if selected != nil || screenshot != nil, let shown = chatRounds.first, !rounds.isEmpty { rounds[0].question = shown.question }
+        if selected != nil || screenshot != nil || askedWithFront, let shown = chatRounds.first, !rounds.isEmpty {
+            rounds[0].question = shown.question
+        }
         let followUp = refineText
         func handoffPrompt(guide: String? = nil) -> String {
             ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, guide: guide)

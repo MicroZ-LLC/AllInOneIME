@@ -146,8 +146,17 @@ public struct FrontContext: Equatable, Sendable {
     /// The panel's line while it is read.
     public static func reading(_ t: InterfaceWords) -> String { t.tr("读取中…", "Reading…") }
 
-    /// The notice when nothing could be read (an app that shows Accessibility nothing, as WeChat 4): the existing way,
-    /// a screenshot pasted, with the paste key as `terms` names it.
+    /// The panel's line where Ask AI with what's in front can't take the window (nothing readable: an app that shows
+    /// Accessibility nothing, as WeChat 4; a read past `timeout`), while the text points at it or after a key on the dimmed
+    /// row (0.7.8, revision 10): "Can't read this app", and the existing way, a screenshot pasted, with the paste key as
+    /// `terms` names it.
+    public static func cantRead(_ t: InterfaceWords, terms: PlatformTerms = Platform.current.terms) -> String {
+        let paste = terms.paste
+        return t.tr("读不到当前应用：截图后按 \(paste) 粘贴", "Can't read this app: take a screenshot and press \(paste) to paste it")
+    }
+
+    /// The notice when nothing could be read for a command that works on the text (an app that shows Accessibility
+    /// nothing, as WeChat 4): the existing way, a screenshot pasted, with the paste key as `terms` names it.
     public static func nothingReadable(_ t: InterfaceWords, terms: PlatformTerms = Platform.current.terms) -> String {
         let paste = terms.paste
         return t.tr("这个窗口里没有读得到的文字；可以截图后按 \(paste) 贴进来",

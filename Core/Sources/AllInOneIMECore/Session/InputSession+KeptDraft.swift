@@ -45,6 +45,7 @@ extension InputSession {
     /// `SessionEvent.blur`: what is being typed is kept where it can wait (`Composer.waitsForField`), else it leaves as
     /// the composer has it (`Composer.leaveField`).
     func blurred() {
+        composer.dropAheadPending()  // the window in front isn't read for a field left, nor sent from it (R10.8)
         autocompleteLeft(.ignored)
         clipboardLeft()
         suggestionsLeft()

@@ -4,9 +4,10 @@ import Foundation
 /// first, each row what ⏎ does with it: the commands its letters start (a power user's `@tr`), what is known at once
 /// (a sum's value, a web address, an app or folder, a reminder for a time in it), else Ask AI (the `@question`
 /// conversation, 0.7.8), the writing actions (Translate, Improve, the user's own AI instructions once used), and Ask AI
-/// always, so that nothing is a dead end. Nothing is sent, run or read before ⏎. The same on every platform: the
-/// sources are the session's services (an app index, a reminder's reading of a time); where a platform has none, those
-/// rows don't appear.
+/// always, so that nothing is a dead end; where the window in front may go with it, Ask AI with what's in front right
+/// after Ask AI (0.7.8, revision 10: `Composer+AskRows.swift`). Nothing is sent or run before ⏎; only the window in front
+/// is read, on the device, for the row that would take it. The same on every platform: the sources are the session's
+/// services (an app index, a reminder's reading of a time); where a platform has none, those rows don't appear.
 public enum OneAt {
     /// What a row does with ⏎.
     public enum Action: Equatable, Sendable {
@@ -23,6 +24,9 @@ public enum OneAt {
         case write(Command)
         /// The selection rewritten as the text typed says (`Command.edit`, what `@improve text` does on a selection).
         case edit
+        /// Ask AI with what is in front: the text typed, and the window the field is in, read on the device as it is typed
+        /// (`Composer+AskRows.swift`). Next to Ask AI's own row (`.write(.question)`), which sends only what was typed.
+        case askFront
 
         /// What tells two rows apart while the list changes: a highlight stays on its row.
         public var id: String {
@@ -33,6 +37,7 @@ public enum OneAt {
             case let .reminder(reminder): return "reminder:" + reminder.title
             case let .write(command): return "write:" + command.name
             case .edit: return "edit"
+            case .askFront: return "askFront"
             }
         }
 
@@ -44,24 +49,29 @@ public enum OneAt {
             case .open: return .open
             case .reminder: return .reminder
             case .edit: return .improve
+            case .askFront: return .question
             }
         }
     }
 
     /// Why a row listed can't be done where the text is typed (`Composer.oneAtUnavailable`): an AI command typed by its
-    /// name in an app with No AI or in a password field. It is listed, so that its name still finds it, dimmed with the
-    /// reason; picking it only says why.
+    /// name in an app with No AI or in a password field; Ask AI with what's in front where nothing can be read. It is
+    /// listed, so that its name still finds it (and the rows keep their places), dimmed with the reason; picking it only
+    /// says why.
     public enum Unavailable: Equatable, Sendable {
         /// The app has No AI (Settings → Privacy's apps without AI).
         case noAI
         /// A password field: secure input on, or a field known as one.
         case passwordField
+        /// Ask AI with what's in front, where nothing in the window could be read (`Composer.aheadUnreadable`).
+        case frontUnreadable
 
         /// What its row says in place of what the command does.
         public func reason(_ t: InterfaceWords) -> String {
             switch self {
             case .noAI: return t.tr("这个 App 里不用 AI", "No AI in this app")
             case .passwordField: return t.tr("密码框里不用 AI", "No AI in a password field")
+            case .frontUnreadable: return t.tr("读不到当前应用", "Can't read this app")
             }
         }
     }
@@ -95,6 +105,10 @@ public enum OneAt {
         /// The words of the user's commands (summary, title, keywords), split and folded as `OneAt.words` does: what a
         /// text finds them by besides their names.
         public var words: (Command) -> [String]
+        /// Whether Ask AI with what's in front is offered beside Ask AI (`Composer.offersAhead`), and whether the text
+        /// points at what is in front (`FrontPointer`: that row first then).
+        public var front = false
+        public var pointed = false
 
         public init(text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
                     usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,
@@ -128,10 +142,11 @@ public enum OneAt {
     /// folder or file, 5 a reminder for a time. 6 Free text that none of these match (a question, a sentence, one in
     /// another language) has Ask AI first, the `@question` conversation (owner, 0.7.8), then the writing actions by use
     /// in this app (then overall; unused, Translate then Improve). 7 After a row of 1–5: Ask AI for a question, Translate
-    /// for another language, the writing actions by use, Ask AI last. With a selection and nothing typed: Reply first in a
-    /// chat app, Translate or Improve by the selected text, the writing actions, Ask AI about it last; text typed with a
-    /// selection is an instruction for it. AI rows aren't offered in an app with No AI, nor Reply outside chat apps, nor a
-    /// command that is off.
+    /// for another language, the writing actions by use, Ask AI last. Ask AI with what's in front right after Ask AI where
+    /// it is offered, both first where the text points at what is in front (`withAskFront`). With a selection and nothing
+    /// typed: Reply first in a chat app, Translate or Improve by the selected text, the writing actions, Ask AI about it
+    /// last; text typed with a selection is an instruction for it. AI rows aren't offered in an app with No AI, nor Reply
+    /// outside chat apps, nor a command that is off.
     public static func actions(_ input: Input) -> [Action] {
         let text = input.text.trimmingCharacters(in: .whitespaces)
         let ai = !input.noAI
@@ -218,12 +233,33 @@ public enum OneAt {
         writingActions(input, other: other || free).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
         if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
         let files = input.files.filter { file in !instant.contains { $0.path == file.path } }.prefix(openLimit)
-        return withFiles(rows, files.map(Action.open))
+        return withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed)
+    }
+
+    /// `rows` with Ask AI with what's in front where it is offered (`front`): right after Ask AI, wherever that is (0.7.8,
+    /// revision 10); where the text points at what is in front (`pointed`), the two first, that one leading. None where
+    /// Ask AI isn't listed (No AI, its name typed).
+    static func withAskFront(_ rows: [Action], front: Bool, pointed: Bool) -> [Action] {
+        guard front, let ask = rows.firstIndex(of: .write(.question)) else { return rows }
+        var rows = rows
+        guard pointed else {
+            rows.insert(.askFront, at: ask + 1)
+            return rows
+        }
+        rows.remove(at: ask)
+        return [.askFront, .write(.question)] + rows
+    }
+
+    /// Ask AI's two rows, in their order: Ask AI, then with what's in front; where the text points at what is in front
+    /// (`pointed`), the other way round.
+    static func askRows(pointed: Bool) -> [Action] {
+        pointed ? [.askFront, .write(.question)] : [.write(.question), .askFront]
     }
 
     /// `rows` with Spotlight's files: they come after the rows are shown, so they never take the first row nor move the
     /// highlight (⏎ does the same whether Spotlight answered yet or not): below the rows, above Ask AI when it is the
-    /// last; none where there is no row of the rules (nothing to keep first).
+    /// last (and above Ask AI with what's in front, which `withAskFront` puts after it); none where there is no row of
+    /// the rules (nothing to keep first).
     static func withFiles(_ rows: [Action], _ files: [Action]) -> [Action] {
         let files = files.filter { !rows.contains($0) }
         guard !rows.isEmpty, !files.isEmpty else { return rows }
