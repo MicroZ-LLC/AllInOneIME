@@ -8,8 +8,7 @@ import Testing
 // (rule 12): no provider is called; the model's text is handed to the composer as the converter hands it
 // (`Composer.receive`, streamed as `CandidateLine`s not complete, then final).
 //
-// The new names these tests use: the first agreed with the implementer, the two panel fields (round 2, points 8 and 10,
-// the owner's) assumed here, as stored properties with these defaults in `PanelModel`'s and `Row`'s initializers:
+// The new names these tests use: the first agreed with the implementer, the others the implementer's (round 3):
 //
 //   extension QuestionChat {
 //       public enum Drafts {
@@ -17,24 +16,28 @@ import Testing
 //           /// for insertion (`versions`: empty when there is no valid block).
 //           public static func parse(_ text: String) -> (answer: String, versions: [String])
 //       }
+//       /// A request fitted to the context: Apple's on-device model's of `appleContextSize`, or the provider's.
+//       public static func fit(_ request: ConverseRequest, provider: Provider, appleContextSize: Int, maxTokens: Int)
+//           -> (request: ConverseRequest, shortened: Bool)
 //   }
 //   struct PanelModel {
-//       /// The line of input (`input`) drawn at the bottom of the panel, the last line above the footer (under the rows
-//       /// and the status), not on top: an @question conversation's 「继续说…」 line (point 10). False (the default): on
-//       /// top, as before.
-//       public var inputAtBottom: Bool = false
+//       /// Set for an @question conversation (point 10): the panel drawn as the conversation, `title` (the AI's name
+//       /// and the round) above it, its continue line (`placeholder`, what is typed in `input`) the last line above the
+//       /// footer; `inserts` the row ⇧⏎ would insert, the one row with the tag `insertKey`.
+//       public var chat: Chat?
 //   }
 //   struct PanelModel.Row {
-//       /// The faint tag on the one row ⇧⏎ would insert (point 10): the key as the panel's terms name it ("⇧⏎" with
-//       /// the Mac's); nil (the default) on every other row.
-//       public var insertTag: String? = nil
+//       /// An earlier round's version, drawn on one line (point 10).
+//       public var compact: Bool
 //   }
 //
+// Their types are read loosely where they weren't given: `title`, `placeholder` and `insertKey` by their text
+// (`String(describing:)`), `inserts` as a row of `rows` (an `Int`, optional or not), `compact` compared with `true`.
 // Everything else goes through what exists today: the composer's keys, `receive`, effects, `choices`, `highlighted`,
-// `chatRounds`, `chatRound`, `showsHandoff`, `oneAtRows`; the panel presenter's rows, highlight, header, input line and
-// footer; `QuestionHistory`'s file; `Config`'s decoding and `Config.load`; `QuestionChat.request` and `QuestionChat.fit`;
-// `OneAt.actions` (the spec's "OneAt.rows": the function behind one @'s rows). Nothing here sets a round limit: there
-// is none (point 8), so `Config.questionRounds`, `Composer.questionRounds` and `chatAtLimit` aren't used.
+// `chatRounds`, `chatRound`, `showsHandoff`, `oneAtRows`; the panel presenter's rows, highlight, input line and footer;
+// `QuestionHistory`'s file; `Config`'s decoding and `Config.load`; `QuestionChat.request`; `OneAt.actions` (the spec's
+// "OneAt.rows": the function behind one @'s rows). Nothing here sets a round limit: there is none (point 8), so
+// `Config.questionRounds`, `Composer.questionRounds` and `chatAtLimit` aren't used.
 //
 // Assumptions, where the spec leaves a choice or a test needs a convention:
 // 1. The block (spec point 1, "for example a fenced block tagged drafts with one version per item"): a line "```drafts",
@@ -56,25 +59,28 @@ import Testing
 //    require that a version is then highlighted and that ⇧⏎ inserts exactly that row.
 // 9. Footer (point 6): with three versions offered the English footer is exactly "⏎ send · ⇧⏎ insert · 1–3 pick · Esc
 //    close" (n = the rows offered); the Chinese one is short and names the same keys, its words not pinned.
-// 10. The round label (points 8 and 10, "Claude · 第 N 轮") is a line of `PanelModel.header` (the lines above the rows):
+// 10. The round label (points 8 and 10, "Claude · 第 N 轮") is the conversation's title (`PanelModel.Chat.title`):
 //    the AI's name as Settings name its model (the default config's is "Claude Haiku 4.5", so it says "Claude"; Gemini's
 //    "Gemini …") and, in Chinese, "第 N 轮" (spaces around N or not), in English N; N the round of the latest answer.
-//    Never "N/M", there or on the input line.
-// 11. A conversation too long for the context (point 8) is fitted by `QuestionChat.fit(_:contextSize:maxTokens:)`, the
-//    on-device model's today: the one public seam that shows a request's messages for a given context size. It keeps
+//    Never "N/M", there, in the header or on the input line.
+// 11. A conversation too long for the context (point 8) is fitted by `QuestionChat.fit(_:provider:appleContextSize:
+//    maxTokens:)` for the on-device model (`.apple`), whose context size it is given: the seam that shows a request's
+//    messages for a given context size, as `QuestionChat.fit(_:contextSize:maxTokens:)` was before 0.7.8. It keeps
 //    today's estimate (`AppleModel.estimatedTokens`) and room for the answer (`min(maxTokens, AppleModel.answerRoom,
 //    contextSize / 3)`), and shortens answers' middles first as today; then whole rounds go from the second on, never the
 //    first question (nor its answer, shortened or not: the turns still alternate user, assistant, as Bedrock's API
 //    requires, "rather than failing"); the latest rounds that fit stay, in order, and the last question goes whole.
 // 12. Earlier rounds stay in the panel model (point 10, the owner's final "按照这个做": nothing folds): each earlier
 //    question, answer and version a row of its own; an earlier round's versions dimmed as earlier rounds' rows are today
-//    (`Row.Kind.original`) and compact (one line: no line break in the row's text); the latest round's versions not
-//    dimmed. A row is told by its text's start (a version's first line, its first 20 characters), as a compact row may
-//    shorten the rest. Only the current round is in view: the shell's, not tested here (`transcript` stays true).
-// 13. The continue line's prompt or text says 「继续说」 in Chinese (`PanelModel.Input.line`), its English not pinned.
+//    (`Row.Kind.original`: no new name says dimmed) and compact (one line: the row's `compact`); the latest round's
+//    versions not dimmed. A row is told by its text's start (a version's first line, its first 20 characters), as a
+//    compact row may shorten the rest. Only the current round is in view: the shell's, not tested here (`transcript`
+//    stays true).
+// 13. The continue line's placeholder says 「继续说」 in Chinese (`PanelModel.Chat.placeholder`), its English not pinned.
 // 14. Only the latest round's versions carry a number ("1"…"n": digits pick only them). ↑ from its version 1 highlights an
 //    earlier round's version (the nearest above, not pinned which) and ↑ again reaches each of them; ↓ comes back. The
-//    ⇧⏎ tag is on the row highlighted, or with none, on the row ⇧⏎ on the line inserts (assumption 7 with text typed).
+//    ⇧⏎ tag (`Chat.inserts`, its text `Chat.insertKey` naming "⇧⏎") is on the row highlighted, or with none, on the
+//    row ⇧⏎ on the line inserts (assumption 7 with text typed).
 struct QuestionDraftsAcceptanceTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
@@ -709,7 +715,7 @@ struct QuestionDraftsAcceptanceTests {
         #expect(request.messages.count == 23)
         var kept: [Int: Int] = [:]
         for contextSize in [8192, 16384] {
-            let (fitted, shortened) = QuestionChat.fit(request, contextSize: contextSize, maxTokens: 1000)
+            let (fitted, shortened) = QuestionChat.fit(request, provider: .apple, appleContextSize: contextSize, maxTokens: 1000)
             let messages = fitted.messages
             #expect(shortened, "\(contextSize)")
             // It fits, with room for the answer.
@@ -761,13 +767,15 @@ struct QuestionDraftsAcceptanceTests {
         return texts.first { model.rows[row].text.contains(start($0)) }
     }
 
-    /// The rows with the ⇧⏎ tag, and which of `texts` the first shows.
+    /// The rows with the ⇧⏎ tag (`Chat.inserts`: one or none), and which of `texts` it shows.
     func tagged(_ c: Composer, among texts: [String]) -> (count: Int, text: String?) {
         let model = panel(c)
-        let marked = model.rows.indices.filter { model.rows[$0].insertTag != nil }
-        let tags = marked.compactMap { model.rows[$0].insertTag }
-        #expect(tags.allSatisfy { $0.contains("⇧⏎") }, "\(tags)")
-        return (marked.count, marked.first.flatMap { row in texts.first { model.rows[row].text.contains(start($0)) } })
+        guard let chat = model.chat else { return (0, nil) }
+        let key = String(describing: chat.insertKey)
+        #expect(key.contains("⇧⏎"), "\(key)")
+        let inserts: Int? = chat.inserts
+        guard let row = inserts, model.rows.indices.contains(row) else { return (0, nil) }
+        return (1, texts.first { model.rows[row].text.contains(start($0)) })
     }
 
     /// Round 1 with versions, round 2 a plain answer, round 3 with versions.
@@ -782,15 +790,15 @@ struct QuestionDraftsAcceptanceTests {
         for c in [asked(), asked(Self.plain), threeRounds()] {
             for language in ["en", "zh-Hans"] {
                 let model = panel(c, language)
-                #expect(model.input != nil && model.inputAtBottom && model.handoff == nil, "\(language): \(String(describing: model.input))")
+                #expect(model.input != nil && model.chat != nil && model.handoff == nil, "\(language): \(String(describing: model.input))")
                 #expect(!model.footer.isEmpty && model.highlighted == nil, "\(language)")
             }
-            let chinese = panel(c, "zh-Hans").input?.line ?? ""
+            let chinese = panel(c, "zh-Hans").chat.map { String(describing: $0.placeholder) } ?? ""
             #expect(chinese.contains("继续说"), "\(chinese)")
             // What is typed goes on it, there.
             type("make it", c)
             let typing = panel(c)
-            #expect(typing.input?.text == "make it" && typing.inputAtBottom && typing.highlighted == nil)
+            #expect(typing.input?.text == "make it" && typing.chat != nil && typing.highlighted == nil)
         }
     }
 
@@ -831,7 +839,7 @@ struct QuestionDraftsAcceptanceTests {
         let earlier = Self.versions.map { rows(showing: $0, in: model) }
         #expect(earlier.allSatisfy { $0.count == 1 } && Set(earlier.joined()).count == 3, "\(texts)")
         for row in earlier.joined() {
-            #expect(model.rows[row].kind == .original && !model.rows[row].text.contains(where: \.isNewline), "\(model.rows[row])")
+            #expect(model.rows[row].kind == .original && model.rows[row].compact == true, "\(model.rows[row])")
         }
         let latest = Self.formal.map { rows(showing: $0, in: model) }
         #expect(latest.allSatisfy { $0.count == 1 } && Set(latest.joined()).count == 2, "\(texts)")
@@ -896,30 +904,34 @@ struct QuestionDraftsAcceptanceTests {
         #expect(commits(d.handleKeyDown(k("1"))) == [Self.formal[0]])
     }
 
-    /// A header line of `model` with `name` and round `n`: "第 n 轮" in Chinese, n in English; never "n/m".
-    func header(_ model: PanelModel, names name: String, round n: Int, chinese: Bool) -> Bool {
+    /// The conversation's title (`Chat.title`), "" without one.
+    func title(_ model: PanelModel) -> String { model.chat.map { String(describing: $0.title) } ?? "" }
+
+    /// The title of `model` with `name` and round `n`: "第 n 轮" in Chinese, n in English; never "n/m".
+    func titled(_ model: PanelModel, names name: String, round n: Int, chinese: Bool) -> Bool {
         let round = chinese ? #"第\s*\#(n)\s*轮"# : #"(^|\D)\#(n)(\D|$)"#
-        return model.header.contains { $0.contains(name) && $0.range(of: round, options: .regularExpression) != nil }
+        return title(model).contains(name) && title(model).range(of: round, options: .regularExpression) != nil
     }
 
     func noMaximum(_ model: PanelModel) -> Bool {
-        !(model.header + [model.input?.prompt ?? ""]).contains { $0.range(of: #"\d\s*/\s*\d"#, options: .regularExpression) != nil }
+        let placeholder = model.chat.map { String(describing: $0.placeholder) } ?? ""
+        return !([title(model), placeholder, model.input?.prompt ?? ""] + model.header)
+            .contains { $0.range(of: #"\d\s*/\s*\d"#, options: .regularExpression) != nil }
     }
 
-    @Test func theHeaderReadsTheAIsNameAndTheRoundWithNoMaximum() {
+    @Test func theTitleReadsTheAIsNameAndTheRoundWithNoMaximum() {
         let c = asked()
-        #expect(header(panel(c, "zh-Hans"), names: "Claude", round: 1, chinese: true), "\(panel(c, "zh-Hans").header)")
+        #expect(titled(panel(c, "zh-Hans"), names: "Claude", round: 1, chinese: true), "\(title(panel(c, "zh-Hans")))")
         converse(c, to: 12)
         let zh = panel(c, "zh-Hans"), en = panel(c, "en")
-        #expect(header(zh, names: "Claude", round: 12, chinese: true) && noMaximum(zh), "\(zh.header) \(String(describing: zh.input))")
-        #expect(header(en, names: "Claude", round: 12, chinese: false) && noMaximum(en), "\(en.header) \(String(describing: en.input))")
+        #expect(titled(zh, names: "Claude", round: 12, chinese: true) && noMaximum(zh), "\(title(zh)) \(String(describing: zh.input))")
+        #expect(titled(en, names: "Claude", round: 12, chinese: false) && noMaximum(en), "\(title(en)) \(String(describing: en.input))")
         // Another AI: its name.
         var gemini = Config.default
         gemini.provider = .gemini
         gemini.modelId = "gemini-3.8-flash"
         gemini.gemini = ProviderSettings(model: "gemini-3.8-flash")
         let other = panel(c, "zh-Hans", config: gemini)
-        #expect(header(other, names: "Gemini", round: 12, chinese: true) && !other.header.contains { $0.contains("Claude") },
-                "\(other.header)")
+        #expect(titled(other, names: "Gemini", round: 12, chinese: true) && !title(other).contains("Claude"), "\(title(other))")
     }
 }

@@ -423,8 +423,8 @@ let qcSystem063 = "The user is typing in a text field on a Mac, and your reply i
 let qcGolden063Anthropic = #"{"max_tokens":6096,"messages":[{"content":"What is Rust?","role":"user"}],"model":"claude-haiku-5-5","output_config":{"effort":"low"},"stream":true,"system":"The user is typing in a text field on a Mac, and your reply is inserted at their cursor as is. Reply in the language of their message unless they ask for another. Write plain text: line breaks only where they help (code, steps, a short list), and code as plain lines with its indentation, exactly as it would be pasted into a file. No Markdown (no headings, bold, tables or code fences), no preamble such as \"Sure\" or \"Here is\", and no closing remarks. Answer the user's question accurately and concisely: two or three sentences, unless the question asks for more. If you are not sure, say so briefly."}"#
 let qcGolden063OpenAI = #"{"max_tokens":2000,"messages":[{"content":"The user is typing in a text field on a Mac, and your reply is inserted at their cursor as is. Reply in the language of their message unless they ask for another. Write plain text: line breaks only where they help (code, steps, a short list), and code as plain lines with its indentation, exactly as it would be pasted into a file. No Markdown (no headings, bold, tables or code fences), no preamble such as \"Sure\" or \"Here is\", and no closing remarks. Answer the user's question accurately and concisely: two or three sentences, unless the question asks for more. If you are not sure, say so briefly.","role":"system"},{"content":"What is Rust?","role":"user"}],"model":"test-model","stream":true}"#
 
-/// What 0.6.4 adds after 0.6.3's @question system prompt (the live-data rule), read from a system prompt sent: nil when
-/// that prompt isn't 0.6.3's followed by " " and more.
+/// What 0.6.4 adds after 0.6.3's @question system prompt (the live-data rule; since 0.7.8 the drafts rule after it), read
+/// from a system prompt sent: nil when that prompt isn't 0.6.3's followed by " " and more.
 func qcLiveRule(in system: String) -> String? {
     guard system.hasPrefix(qcSystem063 + " "), system.count > qcSystem063.count + 1 else { return nil }
     return String(system.dropFirst(qcSystem063.count + 1))
@@ -707,24 +707,23 @@ struct QuestionChatAcceptanceTests {
         #expect(try others(sent[2]) == others(sent[0]))
     }
 
-    /// req: round 1 is byte for byte 0.6.3's @question request, apart from the live-data rule at the end of its system
-    /// prompt (Claude API, through the panel; OpenAI-compatible, through the converter).
-    @Test func req_roundOneIsByteIdenticalTo063ApartFromTheLiveDataRule() async throws {
+    /// req: round 1 is byte for byte 0.6.3's @question request, apart from the rules added at the end of its system
+    /// prompt: the live-data rule and, since 0.7.8, the drafts rule right after it (`AcceptanceLiveRule.added`), nothing
+    /// else (Claude API, through the panel; OpenAI-compatible, through the converter).
+    @Test func req_roundOneIsByteIdenticalTo063ApartFromTheLiveDataAndDraftsRules() async throws {
         let rig = QCRig()
         await rig.ask("What is Rust?")
         let first = try #require(rig.requests.first)
         let rule = try #require(qcLiveRule(in: first.system), "system: \(first.system)")
         #expect(qcLooksLikeTheLiveRule(rule), "rule: \(rule)")
-        #expect(!rule.contains("\"") && !rule.contains("\\") && !rule.contains("/"))
-        let want = qcGolden063Anthropic.replacingOccurrences(of: "say so briefly.\"}", with: "say so briefly. \(rule)\"}")
-        #expect(first.body == want, "sent \(first.body)")
+        #expect(" " + rule == AcceptanceLiveRule.added, "added: \(rule)")
+        #expect(AcceptanceLiveRule.strip(first.body, question: true) == qcGolden063Anthropic, "sent \(first.body)")
 
         // OpenAI-compatible.
         let openai = QCRig { $0.provider = .openai }
         do { for try await _ in openai.converter.generate(.question, input: "What is Rust?") {} } catch {}
         let body = String(decoding: try #require(openai.rawBodies.first), as: UTF8.self)
-        let wantOpenAI = qcGolden063OpenAI.replacingOccurrences(of: "say so briefly.\",\"role\"", with: "say so briefly. \(rule)\",\"role\"")
-        #expect(body == wantOpenAI, "sent \(body)")
+        #expect(AcceptanceLiveRule.strip(body, question: true) == qcGolden063OpenAI, "sent \(body)")
     }
 
     /// req: values hidden from the AI are hidden in every round's turns (the questions and the answers sent back), each
@@ -1863,7 +1862,7 @@ struct QuestionChatAcceptanceTests {
     // MARK: The live-data rule
 
     /// live: the rule is in @question's system prompt only (every round, and a question about a selection); @improve,
-    /// @translate, a prompt command and a command on a selection don't have it.
+    /// @translate, a prompt command and a command on a selection don't have it, nor 0.7.8's drafts rule after it.
     @Test func live_theRuleIsInQuestionOnly() async throws {
         let question = QCRig()
         await question.converse(2)
@@ -1901,7 +1900,8 @@ struct QuestionChatAcceptanceTests {
         others += edit.requests.map { ("edit on a selection", $0) }
         #expect(others.count == 4)
         for (name, sent) in others {
-            #expect(!sent.body.contains(rule) && !sent.system.lowercased().contains("live information"), "\(name): \(sent.system)")
+            #expect(!sent.body.contains(rule) && !sent.system.lowercased().contains("live information")
+                    && !sent.system.contains(Prompt.draftsRule), "\(name): \(sent.system)")
         }
     }
 }

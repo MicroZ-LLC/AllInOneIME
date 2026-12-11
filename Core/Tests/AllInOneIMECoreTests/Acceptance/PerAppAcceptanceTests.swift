@@ -838,7 +838,7 @@ struct PerAppAcceptanceTests {
     @Test func thePromptStructureIsByteIdenticalToBefore() throws {
         for c in PerAppAccGolden.cases {
             let row = try #require(perAppAccGoldens[c.name])
-            // An @question case without 0.6.4's live-data rule; the others as they are.
+            // An @question case without the live-data and drafts rules (`AcceptanceLiveRule`); the others as they are.
             let question = c.name.split(separator: "/").last?.hasPrefix("question") == true
             #expect(PerAppAccGolden.sha256(AcceptanceLiveRule.strip(try PerAppAccGolden.structure(c), question: question)) == row.structure, "\(c.name)")
             // With profiles in the config (for other apps), the same.
