@@ -13,9 +13,27 @@ import Testing
 @Suite(.serialized)
 struct ChatPanelLayoutTests {
     @Test func theChatIsSizedToItsCurrentRoundWithTheEarlierOnesAbove() throws {
+        try Self.run("sizes")
+    }
+
+    /// Review of 0.7.8: a long conversation (40 rounds) draws only the rows in view, and lays its rows out again (a key
+    /// typed on the line, a piece of an answer) from their sizes measured once.
+    @Test func onlyTheRowsInViewAreDrawnTheirSizesMeasuredOnce() throws {
+        try Self.run("drawn")
+    }
+
+    /// Review of 0.7.8: every row a digit picks shows its digit: an answer's (each round's, while the latest offered no
+    /// versions) on a keycap in its badge's place, as a version's; one no digit picks keeps its badge.
+    @Test func everyRowADigitPicksShowsItsDigit() throws {
+        try Self.run("digits")
+    }
+
+    static let compiled: Result<URL, Error> = Result { try compile() }
+
+    static func run(_ scenario: String) throws {
         let render = ProcessInfo.processInfo.environment["ALLINONEIME_RENDER_CHAT"] ?? ""
-        let result = try PinyinLineRender.command(try Self.compile(), [render], timeout: 60)
-        #expect(result.status == 0 && result.output.contains("CHAT PASS"), "\(result.output)")
+        let result = try PinyinLineRender.command(try compiled.get(), [render, scenario], timeout: 60)
+        #expect(result.status == 0 && result.output.contains("CHAT PASS \(scenario)"), "\(result.output)")
         print(result.output)
     }
 
@@ -38,6 +56,33 @@ struct ChatPanelLayoutTests {
     import AllInOneIMECore
     import AppKit
     import Foundation
+
+    /// The rows drawn (`CandidateChatLook.drawRow`), in order, since last emptied.
+    @MainActor enum Drawn { static var rows: [Int] = [] }
+
+    /// The chat's own look, the rows it draws recorded (`Drawn`).
+    struct RecordingLook: CandidateChatLook {
+        let base = ChatPanelLook()
+        var labelColumn: CGFloat { base.labelColumn }
+        func header(_ view: CandidateView, _ chat: PanelModel.Chat) -> NSAttributedString { base.header(view, chat) }
+        func layoutRow(_ view: CandidateView, _ row: PanelModel.Row, top: CGFloat, inset: CGFloat) -> (layout: CandidateView.RowLayout, width: CGFloat) {
+            base.layoutRow(view, row, top: top, inset: inset)
+        }
+        func layoutInput(_ view: CandidateView, top: CGFloat, inset: CGFloat) -> (bottom: CGFloat, width: CGFloat)? {
+            base.layoutInput(view, top: top, inset: inset)
+        }
+        func fit(_ view: CandidateView, height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {
+            base.fit(view, height: height, rowsTop: rowsTop, rowsBottom: rowsBottom, width: width)
+        }
+        func drawRow(_ view: CandidateView, _ row: PanelModel.Row, index: Int, layout: CandidateView.RowLayout, dark: Bool) {
+            Drawn.rows.append(index)
+            base.drawRow(view, row, index: index, layout: layout, dark: dark)
+        }
+        func drawField(_ view: CandidateView, dark: Bool) { base.drawField(view, dark: dark) }
+        func beginFade(_ view: CandidateView) -> Bool { base.beginFade(view) }
+        func endFade(_ view: CandidateView, _ begun: Bool) { base.endFade(view, begun) }
+        func drawMarks(_ view: CandidateView, dark: Bool) { base.drawMarks(view, dark: dark) }
+    }
 
     @main struct ChatMain {
         typealias Row = PanelModel.Row
@@ -82,11 +127,87 @@ struct ChatPanelLayoutTests {
             return model
         }
 
+        /// A conversation of `count` rounds without versions, each answer picked by its round's number (the latest's
+        /// `latestLabel`, "" while it comes in), as the presenter makes it.
+        static func answers(rounds count: Int, latestLabel: String? = nil) -> PanelModel {
+            var rows: [Row] = []
+            for number in 1...count {
+                let kind: Row.Kind = number == count ? .translation : .original
+                let asked = PanelModel.ChatLine.question(badge: "You", prefix: "Q: ", round: count > 1 ? "Round \(number)" : nil)
+                rows.append(Row(label: "", text: "Q: question \(number)", kind: kind, pickable: false, chatLine: asked))
+                rows.append(Row(label: number == count ? latestLabel ?? "\(number)" : "\(number)", text: "A: answer \(number)", kind: kind,
+                                chatLine: .answer(badge: "AI", prefix: "A: ")))
+            }
+            var model = PanelModel(rows: rows, input: PanelModel.Input(text: "", caret: 0), footer: "⏎ send · ⇧⏎ insert · 1–\(count) pick · Esc close",
+                                   transcript: true)
+            model.chat = PanelModel.Chat(title: "Claude · Round \(count)", current: rows.count - 2, inserts: rows.count - 1, placeholder: "Continue…")
+            return model
+        }
+
         @MainActor static func main() {
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.accessory)
-            CandidateView.chatLook = ChatPanelLook()
-            let output = CommandLine.arguments.dropFirst().first.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            CandidateView.chatLook = RecordingLook()
+            let arguments = Array(CommandLine.arguments.dropFirst())
+            let output = arguments.first.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            let scenario = arguments.count > 1 ? arguments[1] : "sizes"
+            switch scenario {
+            case "drawn": drawn()
+            case "digits": digits()
+            default: sizes(output)
+            }
+            print(failures == 0 ? "CHAT PASS \(scenario)" : "CHAT FAIL: \(failures)")
+            exit(failures == 0 ? 0 : 1)
+        }
+
+        /// 40 rounds: only the rows in view are drawn; laid out again (a key typed), from the sizes kept.
+        @MainActor static func drawn() {
+            let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+            let anchor = NSRect(x: screen.midX - 200, y: screen.maxY - 120, width: 1, height: 20)
+            let panel = CandidatePanel()
+            let view = panel.view
+            panel.show(chat(rounds: 40), anchor: anchor)
+            Drawn.rows = []
+            if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) { view.cacheDisplay(in: view.bounds, to: rep) }
+            let clip = view.rowsClip ?? .zero
+            let inView = view.model.rows.indices.filter { view.rowFrame($0)?.intersects(clip) ?? false }
+            expect(clip.height > 0 && !Drawn.rows.isEmpty && Set(Drawn.rows) == Set(inView),
+                   "only the rows in view drawn: \(Drawn.rows) of \(view.model.rows.count), in view \(inView)")
+            // The current round's answer: its size kept; laid out again with a key typed, from that size.
+            let index = (view.model.chat?.current ?? 0) + 1
+            let row = view.model.rows[index]
+            let key = CandidateView.ChatMeasure(text: row.said, comment: row.comment, complete: row.isComplete, compact: row.compact,
+                                                heavy: row.pickable)
+            expect(CandidateView.chatMeasured[key] != nil, "the answer's size kept")
+            CandidateView.chatMeasured[key] = NSSize(width: 50, height: 333)
+            panel.show(chat(rounds: 40, typed: "x"), anchor: anchor)
+            expect((view.rowFrame(index)?.height ?? 0) > 333, "laid out again from the size kept: \(String(describing: view.rowFrame(index)))")
+            CandidateView.chatMeasured.removeAll()
+            panel.hide()
+        }
+
+        /// The answers a digit picks show it on a keycap; one no digit picks (the latest coming in) its badge.
+        @MainActor static func digits() {
+            let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+            let anchor = NSRect(x: screen.midX - 200, y: screen.maxY - 120, width: 1, height: 20)
+            let panel = CandidatePanel()
+            let view = panel.view
+            panel.show(answers(rounds: 3), anchor: anchor)
+            let rows = view.model.rows
+            expect(rows.map(CandidateView.chatMark) == [.badge("You"), .key("1"), .badge("You"), .key("2"), .badge("You"), .key("3")],
+                   "\(rows.map(CandidateView.chatMark))")
+            for index in [1, 3, 5] {
+                let label = view.rowLayouts[index].labelFrame
+                expect(label.width >= CandidateView.Metrics.keycapSize && label.height == CandidateView.Metrics.keycapSize,
+                       "answer \(index): its digit on a keycap: \(label)")
+            }
+            panel.show(answers(rounds: 3, latestLabel: ""), anchor: anchor)
+            expect(CandidateView.chatMark(view.model.rows[5]) == .badge("AI"), "an answer no digit picks: its badge")
+            panel.hide()
+        }
+
+        /// The panel sized to the current round, the earlier ones above it.
+        @MainActor static func sizes(_ output: URL?) {
             let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
             let anchor = NSRect(x: screen.midX - 200, y: screen.maxY - 120, width: 1, height: 20)
             let panel = CandidatePanel()
@@ -137,8 +258,6 @@ struct ChatPanelLayoutTests {
             expect(end.maxY <= (view.rowsClip?.maxY ?? 0) + 0.5, "its end in view: \(end) in \(String(describing: view.rowsClip))")
             render(view, "chat-long", to: output)
             panel.hide()
-            print(failures == 0 ? "CHAT PASS" : "CHAT FAIL: \(failures)")
-            exit(failures == 0 ? 0 : 1)
         }
 
         /// The view as PNGs, light and dark, when a folder is given.

@@ -61,29 +61,26 @@ extension CandidateView {
 
     /// Row `row` of a conversation laid out from `top`, its text at `inset`: a round's name one small line above its
     /// question (`chatRoundBand`); what was said as it wraps, an earlier version on one line; room on the right of what can
-    /// be picked for ⇧⏎'s mark. The width it needs right of `inset`.
+    /// be picked for ⇧⏎'s mark. The width it needs right of `inset`. Its text's size measured once (`chatSize`).
     func layoutChatRow(_ row: PanelModel.Row, top: CGFloat, inset: CGFloat) -> (layout: RowLayout, width: CGFloat) {
         let p = Metrics.padding
         let band = chatRoundBand(row), y = top + band
-        // Measured as drawn highlighted (heavier) where it can be, as any row: it wraps there either way.
-        let text = chatText(row, selected: row.pickable)
         let font = chatFont(row, selected: false)
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
         let trailing = row.pickable ? Metrics.trailingGap + Self.smallKeycapWidth(model.chat?.insertKey ?? "") : 0
-        let measured = Self.measure(text, minHeight: lineHeight)
-        // An earlier round's version: one line, as long as fits (`drawChatRow` cuts it with "…").
-        let size = row.compact ? NSSize(width: min(ceil(text.size().width), Metrics.maxTextWidth), height: lineHeight) : measured
+        let size = chatSize(row, lineHeight: lineHeight)
         let insetY = row.compact ? ChatMetrics.compactInsetY : Metrics.rowInsetY
-        let beside = row.compact ? 0 : row.chatLine == .version ? Metrics.keycapSize : ChatMetrics.badgeHeight
+        let mark = Self.chatMark(row)
+        let beside = row.compact ? 0 : mark.isBadge ? ChatMetrics.badgeHeight : Metrics.keycapSize
         let textY = y + insetY + (beside > lineHeight && size.height <= beside ? (beside - lineHeight) / 2 : 0)
         let midY = textY + lineHeight / 2
         let labelX = p + Metrics.rowInsetX
         let label: NSRect
-        switch row.chatLine {
-        case .question?, .answer?:
+        switch mark {
+        case .badge:
             label = NSRect(x: labelX, y: (midY - ChatMetrics.badgeHeight / 2).rounded(), width: ChatMetrics.badgeWidth,
                            height: ChatMetrics.badgeHeight)
-        default:
+        case .key, .dot:
             let side = row.compact ? ChatMetrics.badgeHeight - 2 : Metrics.keycapSize
             let width = row.label.isEmpty ? side : max(Self.keycapWidth(row.label), side)
             label = NSRect(x: labelX + (ChatMetrics.badgeWidth - width) / 2, y: (midY - side / 2).rounded(), width: width, height: side)
@@ -92,6 +89,58 @@ extension CandidateView {
         return (RowLayout(frame: NSRect(x: p, y: top, width: 0, height: height),
                           textFrame: NSRect(x: inset, y: textY, width: size.width + 1, height: size.height),
                           labelFrame: label, lineMidY: midY), size.width + trailing)
+    }
+
+    /// What is before a conversation's row (`drawChatRow`): who said it on a badge ("你", "AI"), the digit that picks it on
+    /// a keycap (a version's, and an answer's where a digit picks it: review of 0.7.8, the panel shows every digit that
+    /// picks), or a dot (a version no digit picks).
+    enum ChatMark: Equatable {
+        case badge(String)
+        case key(String)
+        case dot
+
+        var isBadge: Bool {
+            if case .badge = self { return true }
+            return false
+        }
+    }
+
+    /// The mark before `row` (`ChatMark`).
+    static func chatMark(_ row: PanelModel.Row) -> ChatMark {
+        switch row.chatLine {
+        case let .question(badge, _, _)?: return .badge(badge)
+        case let .answer(badge, _)?: return row.label.isEmpty ? .badge(badge) : .key(row.label)
+        case .version?, nil: return row.label.isEmpty ? .dot : .key(row.label)
+        }
+    }
+
+    /// What decides the size of a conversation's row's text (`chatSize`): what it says, its comment, whether it is all in
+    /// (its caret), on one line (`compact`), measured heavier (`heavy`: as drawn highlighted, where it can be picked).
+    struct ChatMeasure: Hashable {
+        var text: String
+        var comment: String
+        var complete: Bool
+        var compact: Bool
+        var heavy: Bool
+    }
+
+    /// The rows' text sizes measured (`chatSize`), a few thousand at most: laid out again with each key typed on the line
+    /// and each piece of an answer coming in, a long conversation's rows are measured once (review of 0.7.8), not each time.
+    static var chatMeasured: [ChatMeasure: NSSize] = [:]
+
+    /// The size of `row`'s text as drawn (`chatText`), `lineHeight` at least: as it wraps, or one line for an earlier
+    /// round's version (as long as fits: `drawChatRow` cuts it with "…"). Kept in `chatMeasured` once all in.
+    func chatSize(_ row: PanelModel.Row, lineHeight: CGFloat) -> NSSize {
+        let key = ChatMeasure(text: row.said, comment: row.comment, complete: row.isComplete, compact: row.compact, heavy: row.pickable)
+        if let size = Self.chatMeasured[key] { return size }
+        // Measured as drawn highlighted (heavier) where it can be, as any row: it wraps there either way.
+        let text = chatText(row, selected: row.pickable)
+        let size = row.compact ? NSSize(width: min(ceil(text.size().width), Metrics.maxTextWidth), height: lineHeight)
+            : Self.measure(text, minHeight: lineHeight)
+        guard row.isComplete else { return size }
+        if Self.chatMeasured.count > 3000 { Self.chatMeasured.removeAll(keepingCapacity: true) }
+        Self.chatMeasured[key] = size
+        return size
     }
 
     /// The line of input of a conversation laid out from `top`, at the bottom (under the rows and the status), in its
@@ -204,11 +253,18 @@ extension CandidateView {
     }
 
     /// The room above row `row` for the name of the round it starts (its question's, once there is more than one round):
-    /// none for another row.
+    /// none for another row. Measured once (`width`'s cache, as the words in keys are).
     private func chatRoundBand(_ row: PanelModel.Row) -> CGFloat {
         guard let name = row.roundName else { return 0 }
-        return ceil(chatRoundText(name).size().height) + 2 * ChatMetrics.roundInsetY
+        if let band = Self.roundBands[name] { return band }
+        let band = ceil(chatRoundText(name).size().height) + 2 * ChatMetrics.roundInsetY
+        if Self.roundBands.count > 400 { Self.roundBands.removeAll(keepingCapacity: true) }
+        Self.roundBands[name] = band
+        return band
     }
+
+    /// The room above a round's start, by its name (`chatRoundBand`).
+    private static var roundBands: [String: CGFloat] = [:]
 
     /// The line of input as drawn in its field: what is typed with its caret (`CandidateView.inputLine`), and while
     /// nothing is, the placeholder after the caret, faint ("继续说…").
@@ -238,24 +294,22 @@ extension CandidateView {
             Self.hairline(y: frame.midY, from: frame.maxX + gap, to: right)
         }
         let quiet = row.kind == .original ? ChatMetrics.earlierAlpha : 1
-        switch row.chatLine {
-        case let .question(badge, _, _)?:
+        switch (Self.chatMark(row), row.chatLine) {
+        case let (.badge(badge), .question?):
             drawBadge(badge, in: layout.labelFrame, fill: NSColor.labelColor.withAlphaComponent((dark ? 0.12 : 0.07) * quiet),
                       ink: NSColor.secondaryLabelColor.withAlphaComponent(quiet))
-        case let .answer(badge, _)?:
+        case let (.badge(badge), _):
             drawBadge(badge, in: layout.labelFrame, fill: accent.withAlphaComponent((dark ? 0.24 : 0.12) * quiet),
                       ink: Self.accentInk(dark: dark).withAlphaComponent(quiet))
-        default:
-            if row.label.isEmpty {
-                // No number (an earlier round's version once the latest offered some): a dot in its place.
-                let dot = NSRect(x: layout.labelFrame.midX - 2.5, y: layout.labelFrame.midY - 2.5, width: 5, height: 5)
-                NSColor.tertiaryLabelColor.setFill()
-                NSBezierPath(ovalIn: dot).fill()
-            } else {
-                let fill = highlighted ? accent : NSColor.labelColor.withAlphaComponent((dark ? 0.1 : 0.06) * quiet)
-                Self.drawKeycap(row.label, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
-                                textColor: highlighted ? .white : NSColor.secondaryLabelColor.withAlphaComponent(quiet))
-            }
+        case let (.key(digit), _):
+            let fill = highlighted ? accent : NSColor.labelColor.withAlphaComponent((dark ? 0.1 : 0.06) * quiet)
+            Self.drawKeycap(digit, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
+                            textColor: highlighted ? .white : NSColor.secondaryLabelColor.withAlphaComponent(quiet))
+        case (.dot, _):
+            // No number (an earlier round's version once the latest offered some): a dot in its place.
+            let dot = NSRect(x: layout.labelFrame.midX - 2.5, y: layout.labelFrame.midY - 2.5, width: 5, height: 5)
+            NSColor.tertiaryLabelColor.setFill()
+            NSBezierPath(ovalIn: dot).fill()
         }
         let right = layout.frame.maxX - Metrics.rowInsetX
         let mark = index == model.chat?.inserts ? model.chat?.insertKey : nil

@@ -1304,7 +1304,8 @@ final class CandidateView: NSView {
             let frame = slidingFrame(to: rowLayouts[index].frame)
             drawSelection(frame, radius: radius(frame))
         }
-        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count {
+        // Only those in view: a long conversation's rows scrolled out of it aren't drawn (review of 0.7.8).
+        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false {
             drawRow(model.rows[index], index: index, layout: layout, dark: dark)
         }
         for skeleton in skeletons {

@@ -45,8 +45,9 @@ extension PanelModel {
         /// once there is more than one, drawn above it, small between two thin lines.
         case question(badge: String, prefix: String, round: String?)
         /// The AI's answer, its text after `prefix` ("答：", "A: "), drawn after its badge ("AI"). It is what a round
-        /// without versions picks: the digit that does (`Row.label`, the round's number) isn't drawn, the badge is (the
-        /// round's name says its number).
+        /// without versions picks: the digit that does (`Row.label`, the round's number, while the latest round offered
+        /// none) is drawn in the badge's place, on a keycap as a version's (review of 0.7.8: every row a digit picks
+        /// shows it).
         case answer(badge: String, prefix: String)
         /// A version offered to insert, with its number (`Row.label`; once the latest round offered versions, only its own
         /// have one) or a dot in its place; an earlier round's on one line (`Row.compact`).
