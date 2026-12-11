@@ -188,12 +188,13 @@ final class QCRig {
 
     init(actionKey: ActionKey = .enter, english: Bool = true, selection: Composer.Selection? = nil,
          commands: [Command] = Command.builtins, programs: Set<String> = ["claude"], history: QuestionHistory? = nil,
-         historyJSON: String? = nil, configure: (inout Config) -> Void = { _ in }) {
+         historyJSON: String? = nil, configured: Config? = nil, jargon: [JargonEntry] = [],
+         configure: (inout Config) -> Void = { _ in }) {
         host = "qchat-\(UUID().uuidString.lowercased()).test"
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("qchat-acceptance-\(UUID().uuidString)")
         historyURL = directory.appendingPathComponent("recent-questions.json")
         precondition(historyURL.path != QuestionHistory.defaultURL.path)
-        var config = Config.default
+        var config = configured ?? Config.default
         config.provider = .anthropic
         config.anthropic = ProviderSettings(baseURL: "https://\(host)")
         config.openai = ProviderSettings(model: "test-model", baseURL: "https://\(host)/v1")
@@ -202,7 +203,7 @@ final class QCRig {
         let fixed = config
         converter = Converter(client: BedrockClient(session: QCStubProtocol.session()), loadConfig: { fixed },
                               loadCredentials: { _ in throw CocoaError(.userCancelled) },
-                              loadKey: { _, _ in "sk-test" }, loadJargon: { _ in [] })
+                              loadKey: { _, _ in "sk-test" }, loadJargon: { _ in jargon })
         self.actionKey = actionKey
         self.commands = commands
         self.selection = selection
@@ -1741,167 +1742,12 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.requests.last?.messages.map(\.text) == ["what is rust", "A language.", "rust history"])
     }
 
-    // MARK: CHANGE 2: one rule for the result panel
-
-    let improveLines = "EN: I have an apple.\nEN: I've got an apple.\nEN: I own an apple."
-
-    func improveShown(_ rig: QCRig) async {
-        QCStubProtocol.enqueue(rig.host, .answer(improveLines))
-        await rig.pick("i")
-        #expect(rig.c.draft == "@improve ")
-        await rig.type("i has a apple")
-        await rig.key(enterKey)
-        #expect(rig.rows == ["I have an apple.", "I've got an apple.", "I own an apple."])
-    }
-
-    /// CHANGE 2 @improve: ⇧⏎ sends the refine (0.6.3's `<refine>` request), ⏎ inserts the selected version dropping a
-    /// half-typed instruction, ⇧⏎ with nothing typed inserts as typed, Esc steps back.
-    @Test func c2_improveRefinesWithShiftReturnAndReturnInserts() async throws {
-        let configure: (inout Config) -> Void = { $0.outputLanguages = [.english]; $0.rewriteStyles = [] }
-        // ⏎ with an instruction typed: the selected version goes in, nothing is sent.
-        let insert = QCRig(configure: configure)
-        await improveShown(insert)
-        await insert.type("shorter")
-        #expect(insert.c.refineLine == "shorter")
-        let out = await insert.key(enterKey)
-        #expect(!QCRig.asks(out) && insert.requestCount == 1 && insert.committed == ["I have an apple."])
-
-        // ⇧⏎: the refine, as 0.6.3 sent it.
-        let refine = QCRig(configure: configure)
-        await improveShown(refine)
-        await refine.type("shorter")
-        QCStubProtocol.enqueue(refine.host, .answer("EN: An apple.\nEN: Got an apple.\nEN: Apple here."))
-        let run = await refine.key(qcShiftReturn)
-        #expect(run.contains { if case .startRefine = $0 { return true } else { return false } })
-        let sent = try #require(refine.requests.last)
-        #expect(refine.requestCount == 2 && sent.lastUser.contains("<refine>") && sent.lastUser.contains("shorter"), "\(sent.lastUser)")
-        #expect(refine.rows == ["An apple.", "Got an apple.", "Apple here."])
-        #expect(refine.c.refineHistory == ["shorter"])
-        // Esc steps back to the versions before it.
-        await refine.key(escKey)
-        #expect(refine.rows == ["I have an apple.", "I've got an apple.", "I own an apple."])
-
-        // ⇧⏎ with nothing typed: as typed.
-        let typed = QCRig(configure: configure)
-        await improveShown(typed)
-        let draft = typed.c.draft
-        let asTyped = await typed.key(qcShiftReturn)
-        #expect(!QCRig.asks(asTyped) && typed.committed == [draft] && typed.requestCount == 1)
-    }
-
-    /// CHANGE 2 prompt commands: the same keys.
-    @Test func c2_promptCommandsRefineWithShiftReturnAndReturnInserts() async throws {
-        let catalog = Command.catalog([CustomCommand(name: "respond", type: .prompt, prompt: "Write a polite reply.")])
-        for shift in [false, true] {
-            let rig = QCRig(commands: catalog)
-            QCStubProtocol.enqueue(rig.host, .answer("Thank you, I'd be glad to come."), .answer("Thanks, I'll come."))
-            await rig.pick("resp")
-            #expect(rig.c.draft == "@respond ")
-            await rig.type("thanks for the invite")
-            await rig.key(enterKey)
-            #expect(rig.requestCount == 1 && rig.c.canRefine)
-            await rig.type("shorter")
-            await rig.key(shift ? qcShiftReturn : enterKey)
-            if shift {
-                #expect(rig.requestCount == 2 && rig.requests.last?.lastUser.contains("<refine>") == true)
-                #expect(rig.rows.last == "Thanks, I'll come." && rig.committed.isEmpty)
-                #expect(!rig.c.isQuestionChat)
-            } else {
-                #expect(rig.requestCount == 1 && rig.committed == ["Thank you, I'd be glad to come."])
-            }
-        }
-    }
-
-    /// CHANGE 2 selection commands: on a selection, ⏎ replaces it with the selected version (an instruction typed is
-    /// dropped); ⇧⏎ refines.
-    @Test func c2_selectionCommandsFollowTheSameKeys() async throws {
-        let selection = Composer.Selection(text: "i has a apple", range: 4..<17)
-        let configure: (inout Config) -> Void = { $0.outputLanguages = [.english]; $0.rewriteStyles = [] }
-        for shift in [false, true] {
-            let rig = QCRig(selection: selection, configure: configure)
-            QCStubProtocol.enqueue(rig.host, .answer(improveLines), .answer("EN: An apple.\nEN: Got an apple.\nEN: Apple here."))
-            await rig.pick("i")
-            #expect(rig.c.selectionInUse == "i has a apple")
-            await rig.key(enterKey)
-            #expect(rig.rows == ["I have an apple.", "I've got an apple.", "I own an apple."])
-            await rig.type("shorter")
-            await rig.key(shift ? qcShiftReturn : enterKey)
-            if shift {
-                #expect(rig.requestCount == 2 && rig.requests.last?.lastUser.contains("<refine>") == true)
-                #expect(rig.rows == ["An apple.", "Got an apple.", "Apple here."] && rig.replaced.isEmpty && rig.committed.isEmpty)
-            } else {
-                #expect(rig.requestCount == 1 && rig.replaced == ["I have an apple."] && rig.committed.isEmpty)
-            }
-        }
-    }
-
-    /// CHANGE 2 @translate: no refine. Typing after its results goes back to its text (the results dropped, the letters
-    /// continuing it), and ⏎ translates the edited text again as a normal request.
-    @Test func c2_translateHasNoRefineTypingGoesBackToItsText() async throws {
-        let rig = QCRig { $0.outputLanguages = [.english] }
-        QCStubProtocol.enqueue(rig.host, .answer("EN: Hello."), .answer("EN: Hello there."))
-        await rig.pick("t")
-        #expect(rig.c.draft == "@translate ")
-        await rig.type("hello")
-        await rig.key(enterKey)
-        #expect(rig.requestCount == 1 && rig.c.isLevelTwo && !rig.c.canRefine)
-        await rig.type("s")
-        #expect(!rig.c.isLevelTwo && rig.c.refineLine == nil && rig.c.draft == "@translate hellos", "\(rig.c.draft)")
-        let again = await rig.key(enterKey)
-        #expect(again.contains(.startConversion(input: "hellos", id: 2)), "\(again)")
-        #expect(rig.requestCount == 2 && rig.c.isLevelTwo && !rig.c.canRefine)
-        let sent = try #require(rig.requests.last)
-        #expect(!sent.lastUser.contains("<refine>") && sent.lastUser == "hellos")
-        #expect(sent.messages.count == rig.requests[0].messages.count)
-        // ⇧⏎ on its results with nothing typed: as typed.
-        let draft = rig.c.draft
-        await rig.key(qcShiftReturn)
-        #expect(rig.committed == [draft] && rig.requestCount == 2)
-    }
-
-    // MARK: The live-data rule
-
-    /// live: the rule is in @question's system prompt only (every round, and a question about a selection); @improve,
-    /// @translate, a prompt command and a command on a selection don't have it, nor 0.7.8's drafts rule after it.
-    @Test func live_theRuleIsInQuestionOnly() async throws {
+    // @question keeps its live-data rule; AI command conversations have their own request tests.
+    @Test func live_questionStillCarriesItsLiveDataRule() async throws {
         let question = QCRig()
         await question.converse(2)
         let rule = try #require(qcLiveRule(in: question.requests[0].system))
         #expect(qcLooksLikeTheLiveRule(rule))
-        #expect(question.requests.allSatisfy { $0.system == qcSystem063 + " " + rule })
-
-        let about = QCRig(selection: Composer.Selection(text: "Error 404 at the users page", range: 0..<27))
-        await about.pick("q")
-        await about.type("what does this mean")
-        await about.key(enterKey)
-        #expect(about.requests.first.map { $0.system.hasSuffix(rule) } == true)
-
-        var others: [(String, QCSent)] = []
-        let configure: (inout Config) -> Void = { $0.outputLanguages = [.english] }
-        let improve = QCRig(configure: configure)
-        await improve.pick("i")
-        await improve.type("i has a apple")
-        await improve.key(enterKey)
-        others += improve.requests.map { ("@improve", $0) }
-        let translate = QCRig(configure: configure)
-        await translate.pick("t")
-        await translate.type("hello")
-        await translate.key(enterKey)
-        others += translate.requests.map { ("@translate", $0) }
-        let reply = QCRig(commands: Command.catalog([CustomCommand(name: "respond", type: .prompt, prompt: "Write a polite reply.")]))
-        await reply.pick("resp")
-        await reply.type("thanks")
-        await reply.key(enterKey)
-        others += reply.requests.map { ("prompt command", $0) }
-        let edit = QCRig(selection: Composer.Selection(text: "this sentance have a error", range: 0..<26), configure: configure)
-        await edit.pick("i")
-        await edit.type("more formal")
-        await edit.key(enterKey)
-        others += edit.requests.map { ("edit on a selection", $0) }
-        #expect(others.count == 4)
-        for (name, sent) in others {
-            #expect(!sent.body.contains(rule) && !sent.system.lowercased().contains("live information")
-                    && !sent.system.contains(Prompt.draftsRule), "\(name): \(sent.system)")
-        }
+        #expect(question.requests.allSatisfy { $0.system.contains(rule) })
     }
 }

@@ -77,7 +77,7 @@ struct Settings120MacTests {
     /// today's Commands page, unchanged", About.
     static let unchangedRows: [String: [String]] = [
         "ai": ["provider", "model", "apiKey", "awsProfile", "baseURL", "testConnection",
-               "rewriteStyles", "improveTranslates", "jargonList", "questionContinueIn", "rememberQuestions"],
+               "improveTranslates", "jargonList", "questionContinueIn", "rememberQuestions"],
         "commands": ["customCommands", "agent", "notes", "plugins", "scriptExtensions", "extensionSources"],
         "about": ["updates", "troubleshoot", "reportIssue"],
     ]

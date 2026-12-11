@@ -402,43 +402,14 @@ struct PerAppAcceptanceTests {
         #expect(withKorean.startingInput(in: Self.mail, among: [.chinese, .english, .korean]) == .korean)
     }
 
-    // MARK: 3. Rewrite styles
+    // MARK: 3. Legacy per-app styles
 
-    @Test func improveInTheAppUsesItsStylesElsewhereTheGlobalOnes() async throws {
-        // The app's styles are the "styles" golden config's; its prompt must be that config's, byte for byte.
-        let base = PerAppAccGolden.configs.first { $0.0 == "default" }!.1
-        let stylesNames = PerAppAccGolden.configs.first { $0.0 == "styles" }!.1.rewriteStyles
-        var config = base
-        config.appProfiles = [Self.slack: AppProfile(rewriteStyles: stylesNames), Self.bank: AppProfile(rewriteStyles: [])]
-        for (runName, run) in PerAppAccGolden.runs {
-            for provider in [Provider.anthropic, .openai] {
-                func check(_ app: String?, _ golden: String) async throws {
-                    let sent = await send(run, config: config, app: app, provider: provider)
-                    #expect(sent.error == nil, "\(golden) \(app ?? "nil")")
-                    let body = AcceptanceLiveRule.strip(try #require(sent.bodies.first, "\(golden) \(app ?? "nil")"),
-                                                        question: runName.hasPrefix("question"))
-                    let row = try #require(perAppAccGoldens[golden])
-                    let want = provider == .anthropic ? row.anthropic : row.openai
-                    #expect(PerAppAccGolden.sha256(body) == want.sha && body.count == want.length,
-                            "\(golden) via \(provider.rawValue) for \(app ?? "nil")")
-                }
-                try await check(Self.slack, "styles/" + runName)
-                try await check(Self.bank, "noStyles/" + runName)
-                try await check(Self.mail, "default/" + runName)
-                try await check(nil, "default/" + runName)
-            }
-        }
-    }
-
-    @Test func theAppsStylesShowInWhatImproveAsksFor() async throws {
-        var config = base([Self.slack: AppProfile(rewriteStyles: ["口语"])])
-        config.rewriteStyles = ["正式", "简洁"]
-        let run = PerAppAccGolden.Run.convert("this sentance have a error", .improve)
+    @Test func legacyPerAppStylesDoNotChangeImproveRequest() async throws {
+        let config = try decode(#"{"appProfiles":{"com.tinyspeck.slackmacgap":{"rewriteStyles":["口语"]}}}"#)
+        let run = PerAppAccGolden.Run.convert("this sentence has an error", .improve)
         let slack = try #require(await send(run, config: config, app: Self.slack).bodies.first)
         let mail = try #require(await send(run, config: config, app: Self.mail).bodies.first)
-        let slackText = String(decoding: slack, as: UTF8.self), mailText = String(decoding: mail, as: UTF8.self)
-        #expect(slackText.contains("CASUAL") && !slackText.contains("FORMAL") && !slackText.contains("CONCISE"))
-        #expect(mailText.contains("FORMAL") && mailText.contains("CONCISE") && !mailText.contains("CASUAL"))
+        #expect(slack == mail)
     }
 
     // MARK: 4. Typing out
@@ -1001,21 +972,6 @@ struct PerAppAcceptanceTests {
         }
         #expect(again.applying(app: "com.example.nostyles").rewriteStyles == [])
         #expect(again.applying(app: "com.example.typer").typeOut && !again.applying(app: Self.mail).typeOut)
-    }
-
-    @Test func noRewriteStylesSurvivesASaveAndAsksForNone() async throws {
-        let golden = PerAppAccGolden.configs.first { $0.0 == "default" }!.1
-        var config = golden
-        config.appProfiles = [Self.slack: AppProfile(rewriteStyles: [])]
-        let loaded = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
-        #expect(loaded.appProfiles[Self.slack] == AppProfile(rewriteStyles: []))
-        // What @improve sends there is the golden "no styles" request; elsewhere the default one.
-        for (runName, run) in PerAppAccGolden.runs where runName.hasPrefix("improve") || runName.hasPrefix("both") {
-            let slack = try #require(await send(run, config: loaded, app: Self.slack).bodies.first)
-            let mail = try #require(await send(run, config: loaded, app: Self.mail).bodies.first)
-            #expect(PerAppAccGolden.sha256(slack) == perAppAccGoldens["noStyles/" + runName]!.anthropic.sha, "\(runName)")
-            #expect(PerAppAccGolden.sha256(mail) == perAppAccGoldens["default/" + runName]!.anthropic.sha, "\(runName)")
-        }
     }
 
     @Test func bundleIDsMatchIgnoringCase() async throws {

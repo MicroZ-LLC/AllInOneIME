@@ -112,10 +112,7 @@ struct ConfigTests {
         #expect(try decode(text).maxTokens == 2000)
     }
 
-    @Test func rewriteStyles() throws {
-        #expect(try decode("{}").rewriteStyles == ["润色", "简洁", "正式"])
-        #expect(try decode(#"{"rewriteStyles": ["简洁", "委婉"]}"#).rewriteStyles == ["简洁", "委婉"])
-        #expect(try decode(#"{"rewriteStyles": []}"#).rewriteStyles.isEmpty)
+    @Test func knownLegacyStyleNamesResolveForMigration() {
         #expect(RewriteStyle.resolve(["委婉", "nope", "CONCISE", "简洁"]).map(\.name) == ["委婉", "简洁"])
     }
 
@@ -241,7 +238,6 @@ struct ConfigTests {
         var c = Config.default
         c.awsProfile = "work"
         c.temperature = nil
-        c.rewriteStyles = ["口语", "正式"]
         c.setOrder([OutputLanguage.chinese, .english, OutputLanguage("ja")])
         c.setOrder([Language.english, .chinese])
         c.voiceInput = false
@@ -250,7 +246,6 @@ struct ConfigTests {
         try c.write(to: url)
         #expect(try Config.load(from: url) == c)
         let text = try String(contentsOf: url, encoding: .utf8)
-        #expect(text.contains("\"口语\""))  // stays readable, not \u escapes
         #expect(text.contains("\"outputLanguage\" : \"zh\""))
         #expect(text.contains("\"actionKey\" : \"optionSpace\""))
 

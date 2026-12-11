@@ -219,7 +219,7 @@ extension ComposerTests {
 
     @Test func longInputGetsRoomForTheWholeAnswer() {
         var config = Config.default
-        let lines = 3 + RewriteStyle.resolve(config.rewriteStyles).count
+        let lines = 3
         #expect(Prompt.request(for: "你好", config: config).inferenceConfig.maxTokens == config.maxTokens)
         let paragraph = String(repeating: "这个方案还需要再讨论一下。", count: 30)  // 390 characters
         let tokens = Prompt.request(for: paragraph, config: config).inferenceConfig.maxTokens ?? 0

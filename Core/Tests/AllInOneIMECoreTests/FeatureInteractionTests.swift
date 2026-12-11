@@ -2,19 +2,18 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The 0.6.3 features together: refining the results in an app with its own settings (its rewrite styles, no AI),
+/// The 0.6.3 features together: refining the results in an app with its own settings (No AI),
 /// refining with Apple's on-device model (its context, its language check, its revised answers), and the recent
 /// @questions in an app with no AI.
 struct FeatureInteractionTests {
-    let quiet = "com.example.quiet", casual = "com.example.casual"
+    let quiet = "com.example.quiet"
     let shown = ConversionResult(versions: [CandidateLine("Hello there, nice to meet you.")])
 
     var config: Config {
         var config = Config.default
         config.provider = .apple
         config.setOrder([OutputLanguage.english])
-        config.rewriteStyles = ["润色", "简洁"]
-        config.appProfiles = [quiet: AppProfile(noAI: true), casual: AppProfile(rewriteStyles: ["口语"])]
+        config.appProfiles = [quiet: AppProfile(noAI: true)]
         return config
     }
 
@@ -45,18 +44,6 @@ struct FeatureInteractionTests {
             _ = try await updates(converter(stub).generate(.question, input: "why", app: quiet, turns: turns()))
         }
         #expect(stub.requests.isEmpty)
-    }
-
-    @Test func aRefineHasTheAppsRewriteStyles() async throws {
-        let casualTag = try #require(RewriteStyle.named("口语")).lineTag
-        let polishTag = try #require(RewriteStyle.named("润色")).lineTag
-        let inApp = StubAppleModel(answer: ["EN: Hi."])
-        _ = try await updates(converter(inApp).convert("hello", mode: .improve, app: casual, turns: turns()))
-        let instructions = try #require(inApp.requests.first?.instructions)
-        #expect(instructions.contains(casualTag) && !instructions.contains(polishTag))
-        let elsewhere = StubAppleModel(answer: ["EN: Hi."])
-        _ = try await updates(converter(elsewhere).convert("hello", mode: .improve, turns: turns()))
-        #expect(elsewhere.requests.first?.instructions.contains(polishTag) == true)
     }
 
     // MARK: Refine × Apple's on-device model
@@ -112,19 +99,6 @@ struct FeatureInteractionTests {
         let answer = StubAppleModel(answer: ["It is a long answer", "Short."])
         let command = try await updates(converter(answer).generate(.question, input: "why", turns: turns()))
         #expect(command.last?.rawText == "Short." && command.last?.result.versions.map(\.text) == ["Short."])
-    }
-}
-
-/// Refining in the composer when the app has no AI (turned on while the results are up): refused, the results and the
-/// instruction stay.
-extension RefineTests {
-    @Test func aRefineIsRefusedInAnAppWithNoAI() {
-        let (c, _) = results()
-        c.aiRefusal = { "No AI in this app" }
-        _ = type("shorter", c)
-        #expect(c.handleKeyDown(shiftEnterKey).effects == [.showPanel])
-        #expect(!c.isRefining && c.phase == .choosing && c.refineError == "No AI in this app" && c.refineText == "shorter")
-        #expect(c.result == first && c.refineHistory.isEmpty)
     }
 }
 

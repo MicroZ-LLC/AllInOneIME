@@ -1068,24 +1068,13 @@ struct TranslateModeAcceptanceToneTests {
         for app in Self.others { #expect(TranslateMode.tone(app: app, config: config) == .natural, "\(app ?? "nil")") }
     }
 
-    @Test func tone_theAppsOwnRewriteStyleComesFirst() {
-        var config = Config.default
-        config.appProfiles = [
-            tmSlack: AppProfile(rewriteStyles: ["正式"]),
-            tmMail: AppProfile(rewriteStyles: ["口语"]),
-            tmTextEdit: AppProfile(rewriteStyles: ["简洁"]),
-            "com.apple.Notes": AppProfile(rewriteStyles: []),
-            "com.tencent.xinWeChat": AppProfile(typeOut: true),
-        ]
-        #expect(TranslateMode.tone(app: tmSlack, config: config) == .formal)
-        #expect(TranslateMode.tone(app: tmMail, config: config) == .casual)
-        #expect(TranslateMode.tone(app: tmTextEdit, config: config) == .concise)
-        // A profile without a style of its own: by the kind of app.
+    @Test func tone_legacyPerAppStylesAreIgnoredForTheAppsClass() throws {
+        let json = #"{"appProfiles":{"com.tinyspeck.slackmacgap":{"rewriteStyles":["正式"]},"com.apple.mail":{"rewriteStyles":["口语"]},"com.apple.TextEdit":{"rewriteStyles":["简洁"]}}}"#
+        let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+        #expect(TranslateMode.tone(app: tmSlack, config: config) == .casual)
+        #expect(TranslateMode.tone(app: tmMail, config: config) == .formal)
+        #expect(TranslateMode.tone(app: tmTextEdit, config: config) == .natural)
         #expect(TranslateMode.tone(app: "com.apple.Notes", config: config) == .natural)
-        #expect(TranslateMode.tone(app: "com.tencent.xinWeChat", config: config) == .casual)
-        // The style written by its tag, and the bundle id in another case.
-        config.appProfiles = ["COM.TINYSPECK.SLACKMACGAP": AppProfile(rewriteStyles: ["FORMAL"])]
-        #expect(TranslateMode.tone(app: tmSlack, config: config) == .formal)
     }
 
     /// The tone reaches what is sent: the same instructions for apps of one tone, others for another.
@@ -1102,9 +1091,7 @@ struct TranslateModeAcceptanceToneTests {
         #expect(try await system(nil) == natural)
         #expect(casual.lowercased().contains("casual"), "\(casual)")
         #expect(formal.lowercased().contains("formal"), "\(formal)")
-        // Slack with a formal style of its own is written as for mail.
-        let styled = try await system(tmSlack) { $0.appProfiles = [tmSlack: AppProfile(rewriteStyles: ["正式"])] }
-        #expect(styled == formal)
+        #expect(try await system(tmSlack) == casual)
     }
 }
 

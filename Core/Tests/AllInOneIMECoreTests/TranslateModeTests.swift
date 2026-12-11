@@ -572,20 +572,12 @@ struct TranslateModeToneTests {
         return config
     }
 
-    @Test func theAppsFirstRewriteStyle() {
-        let app = "com.example.notes"
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["正式", "口语"])])) == .formal)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["口语"])])) == .casual)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["CONCISE"])])) == .concise)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["委婉"])])) == .tactful)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["黑话"])])) == .jargon)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["润色"])])) == .natural)
-        // Its bundle id in any case; an unknown name passed over.
-        #expect(TranslateMode.tone(app: "COM.EXAMPLE.NOTES", config: config([app: AppProfile(rewriteStyles: ["nope", "正式"])])) == .formal)
-        // No styles there: by the kind of app.
-        #expect(TranslateMode.tone(app: "com.apple.mail", config: config(["com.apple.mail": AppProfile(rewriteStyles: [])])) == .formal)
-        // A chat app's own style beats its kind.
-        #expect(TranslateMode.tone(app: "com.tencent.xinWeChat", config: config(["com.tencent.xinWeChat": AppProfile(rewriteStyles: ["正式"])])) == .formal)
+    @Test func legacyPerAppStylesCannotOverrideTheAppClass() throws {
+        let source = #"{"appProfiles":{"com.example.notes":{"rewriteStyles":["正式"]},"com.apple.mail":{"rewriteStyles":["口语"]},"com.tencent.xinWeChat":{"rewriteStyles":["正式"]}}}"#
+        let legacy = try JSONDecoder().decode(Config.self, from: Data(source.utf8))
+        #expect(TranslateMode.tone(app: "com.example.notes", config: legacy) == .natural)
+        #expect(TranslateMode.tone(app: "com.apple.mail", config: legacy) == .formal)
+        #expect(TranslateMode.tone(app: "com.tencent.xinWeChat", config: legacy) == .casual)
     }
 
     @Test func byTheKindOfApp() {
@@ -767,7 +759,7 @@ struct TranslateModeStateTests {
 
     @Test func aProfileThatDoesntSaySoIsAnyApp() {
         var config = config
-        config.appProfiles = [wechat: AppProfile(rewriteStyles: ["口语"], translateAlways: false)]
+        config.appProfiles = [wechat: AppProfile(translateAlways: false)]
         let s = StateProbe(config)
         _ = s.activated(notes)
         s.enter()

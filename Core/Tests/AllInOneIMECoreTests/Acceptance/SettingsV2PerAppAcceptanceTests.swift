@@ -37,7 +37,7 @@ extension SuggestionsInsert {
 extension AppProfile {
     /// The fields no Settings UI sets any more (Settings v2 §2), still honored while set, in the order a row lists them.
     public enum PreviousField: String, CaseIterable, Sendable {
-        case startingInput, translateAlways, autocomplete, typeOut, rewriteStyles
+        case startingInput, translateAlways, autocomplete, typeOut
     }
 }
 
@@ -259,11 +259,11 @@ struct SettingsV2PerAppAcceptanceTests {
         let config = try Config.load(from: url)
         let slack = config.profile(for: Apps.slack), xcode = config.profile(for: Apps.xcode), notes = config.profile(for: Apps.notes)
         #expect(slack?.inputLanguage == .english && slack?.translateAlways == true && slack?.noAI == true && slack?.suggestionsInsert == .titleAndLink)
-        #expect(config.profile(for: Apps.mail)?.rewriteStyles == ["委婉", "正式"] && config.profile(for: Apps.mail)?.typeOut == false)
+        #expect(config.profile(for: Apps.mail)?.typeOut == false)
         #expect(xcode?.startingInput == .code && xcode?.autocomplete == true && xcode?.suggestions == false)
         #expect(config.profile(for: Self.bank)?.noAI == true)
         #expect(config.profile(for: Apps.terminal)?.suggestionsInsert == .source && config.profile(for: Apps.terminal)?.typeOut == true)
-        #expect(notes?.suggestionsInsert == .id && notes?.autocomplete == false && notes?.rewriteStyles == [])
+        #expect(notes?.suggestionsInsert == .id && notes?.autocomplete == false)
         #expect(config.suggestionsInsert == .id)
 
         let values = synced(config)
@@ -271,6 +271,7 @@ struct SettingsV2PerAppAcceptanceTests {
         for (app, profile) in written {
             guard case var .object(fields) = profile else { Issue.record("\(app)"); continue }
             for own in ICloudSync.thisMacsOwnAppFields { fields[own] = nil }
+            fields["rewriteStyles"] = nil
             #expect(values[ICloudSync.appPrefix + app] == (fields.isEmpty ? nil : .object(fields)), "\(app)")
         }
 
@@ -339,13 +340,13 @@ struct SettingsV2PerAppAcceptanceTests {
         #expect(rows.map(\.app) == [Apps.mail] && rows.first?.fields == [.typeOut], "\(rows)")
     }
 
-    /// The fields "above": `startingInput`, `translateAlways`, `autocomplete`, `typeOut`, `rewriteStyles`, each with any
+    /// The fields "above": `startingInput`, `translateAlways`, `autocomplete`, `typeOut`, each with any
     /// value it can have; a row lists each that is set, and only those. `suggestions` is no longer one of them (the
     /// owner's decision of 2026-10-24: Off in "In these apps" sets it): an app that only turns them off makes no row.
     @Test func eachPreviousFieldMakesARow() {
         var code = AppProfile()
         code.startingInput = .code
-        var all = AppProfile(inputLanguage: .english, rewriteStyles: ["口语"], typeOut: true, noAI: true, translateAlways: true,
+        var all = AppProfile(inputLanguage: .english, typeOut: true, noAI: true, translateAlways: true,
                              autocomplete: false, suggestions: false, suggestionsInsert: .title)
         all.startingInput = .language(.french)
         let cases: [(String, AppProfile, [AppProfile.PreviousField])] = [
@@ -356,8 +357,6 @@ struct SettingsV2PerAppAcceptanceTests {
             ("com.example.never", AppProfile(autocomplete: false), [.autocomplete]),
             ("com.example.typed", AppProfile(typeOut: true), [.typeOut]),
             ("com.example.nottyped", AppProfile(typeOut: false), [.typeOut]),
-            ("com.example.nostyles", AppProfile(rewriteStyles: []), [.rewriteStyles]),
-            ("com.example.styles", AppProfile(rewriteStyles: ["口语"]), [.rewriteStyles]),
             ("com.example.all", all, AppProfile.PreviousField.allCases),
         ]
         var config = Config.default
@@ -394,7 +393,7 @@ struct SettingsV2PerAppAcceptanceTests {
     @Test func removeClearsThoseFieldsOfThatAppAlone() {
         var config = Config.default
         config.appProfiles = [
-            Apps.slack: AppProfile(inputLanguage: .english, rewriteStyles: ["口语"], typeOut: true, noAI: true, translateAlways: true,
+            Apps.slack: AppProfile(inputLanguage: .english, typeOut: true, noAI: true, translateAlways: true,
                                    autocomplete: true, suggestions: false, suggestionsInsert: .title),
             "com.apple.Mail": AppProfile(typeOut: false),
             Self.bank: AppProfile(noAI: true),
@@ -432,7 +431,7 @@ struct SettingsV2PerAppAcceptanceTests {
     }
 
     /// "`startingInput`: still honored as the app's starting input until the user removes it or the app learns another
-    /// (§3). `translateAlways`, `autocomplete`, `typeOut`, `rewriteStyles`: still honored while they are set; no UI sets
+    /// (§3). `translateAlways`, `autocomplete`, `typeOut`: still honored while they are set; no UI sets
     /// them any more." And once removed, the app follows the settings for every app. Its suggestions off (Off in "In these
     /// apps", no longer one of them) stay.
     @Test func thePreviousFieldsAreHonoredUntilRemoved() {
@@ -441,11 +440,10 @@ struct SettingsV2PerAppAcceptanceTests {
         config.setOrder([OutputLanguage.english, .chinese])
         config.typeOut = false
         config.autocomplete = false
-        config.rewriteStyles = ["润色"]
         var xcode = AppProfile(autocomplete: true, suggestions: false)
         xcode.startingInput = .code
         config.appProfiles = [Apps.slack: AppProfile(inputLanguage: .english, translateAlways: true),
-                              Apps.mail: AppProfile(rewriteStyles: ["委婉"], typeOut: true), Apps.xcode: xcode]
+                              Apps.mail: AppProfile(typeOut: true), Apps.xcode: xcode]
         func translatesAlways(_ app: String) -> Bool {
             var mode = TranslateMode.State()
             if case .entered = mode.activated(app: app, last: nil, config: config) { return true }
@@ -454,14 +452,14 @@ struct SettingsV2PerAppAcceptanceTests {
         #expect(config.startingInput(in: Apps.slack, among: [.chinese, .english], code: true) == .language(.english))
         #expect(config.startingInput(in: Apps.xcode, among: [.chinese, .english], code: true) == .code)
         #expect(translatesAlways(Apps.slack) && !translatesAlways(Apps.mail))
-        #expect(config.applying(app: Apps.mail).typeOut && config.applying(app: Apps.mail).rewriteStyles == ["委婉"])
+        #expect(config.applying(app: Apps.mail).typeOut)
         #expect(Autocomplete.isOn(in: Apps.xcode, config: config, stopped: false), "always, even in a code editor with the switch off")
         #expect(config.suggestionsSettings().apps.first { $0.key.caseInsensitiveCompare(Apps.xcode) == .orderedSame }?.value == false)
         for app in [Apps.slack, Apps.mail, Apps.xcode] { config.removePreviousAppSettings(for: app) }
         #expect(config.startingInput(in: Apps.slack, among: [.chinese, .english], code: true) == .language(.chinese))
         #expect(config.startingInput(in: Apps.xcode, among: [.chinese, .english], code: true) == .language(.chinese))
         #expect(!translatesAlways(Apps.slack))
-        #expect(!config.applying(app: Apps.mail).typeOut && config.applying(app: Apps.mail).rewriteStyles == ["润色"])
+        #expect(!config.applying(app: Apps.mail).typeOut)
         #expect(!Autocomplete.isOn(in: Apps.xcode, config: config, stopped: false))
         #expect(config.suggestionsSettings().apps.first { $0.key.caseInsensitiveCompare(Apps.xcode) == .orderedSame }?.value == false)
     }
