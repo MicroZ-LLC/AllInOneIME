@@ -50,7 +50,7 @@ extension Composer {
         var choice: (id: String, draft: String)?
         /// The row with what's in front picked before its read was in: the draft it was picked on (it is sent only on it).
         var picked: HeldDraft?
-        /// `@question`'s row the action key acts on, as the panel showed it before the key (`convertAndStart`).
+        /// `@question`'s row the action key acts on, as the panel showed it before the key (`onShownRow`).
         var keyRow: OneAt.Action?
         /// The rows as the panel last showed them (`panelShown`); nil: no panel shown for the draft by a session.
         var shown: ShownRows?
@@ -358,11 +358,33 @@ extension Composer {
     /// pick it, then the command started; `@question` on the row of its own the panel showed highlighted, worked out
     /// before the key does anything (`keyRow`: none of the rows shows while pinyin is composed).
     func convertAndStart(_ engine: PinyinEngine) -> [Effect] {
+        onShownRow {
+            let effects = engine.snapshot().isComposing ? convertComposition(engine) : []
+            setLevelOnePhase()
+            return effects + startAction().effects
+        }
+    }
+
+    /// Space as the action key on a command's draft with nothing composed (`handleDraftKey`): the command started as the
+    /// other action keys start it (`convertAndStart`), `@question` on the row of its own the panel showed highlighted.
+    func startOnShownRow() -> Response {
+        onShownRow { startAction() }
+    }
+
+    /// The space typed by the first of the two Spaces that act in English (`handleDraftKey`): `@question`'s row moved to
+    /// with ↑↓ stays highlighted over it, so the second acts on the row chosen (the draft changed: `questionAskHighlighted`).
+    func insertSpaceKeepingRow() {
+        let chosen = replyState.ahead.choice.flatMap { $0.draft == draft ? $0.id : nil }
+        insertIntoDraft(" ")
+        if let chosen { replyState.ahead.choice = (chosen, draft) }
+    }
+
+    /// `body` with `@question`'s row the panel showed highlighted as the one the action key acts on (`keyRow`), worked
+    /// out before the key does anything.
+    private func onShownRow<T>(_ body: () -> T) -> T {
         replyState.ahead.keyRow = keyedRow(questionAskHighlighted.map { questionAskRows[$0] })
         defer { replyState.ahead.keyRow = nil }
-        let effects = engine.snapshot().isComposing ? convertComposition(engine) : []
-        setLevelOnePhase()
-        return effects + startAction().effects
+        return body()
     }
 
     /// The action key on `@question` (`startAction`): the row with what's in front as shown highlighted (`keyRow`), with a

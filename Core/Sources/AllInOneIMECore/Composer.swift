@@ -2606,12 +2606,13 @@ public final class Composer {
         case .space where plain && actionKey == .space:
             // In English (Latin) mode Space separates words; a second Space in a row runs the command.
             // Right after dictation the sentence is finished, so one Space does. (With the other
-            // action keys, Space in a draft is just a space: it goes on below.)
+            // action keys, Space in a draft is just a space: it goes on below.) `@question` acts on the row the panel
+            // showed highlighted, as the other action keys do (Composer+AskRows.swift).
             if engineState.isAsciiMode, !beforeCursor.hasSuffix(" "), !afterVoice {
-                insertIntoDraft(" ")
+                insertSpaceKeepingRow()
                 return .consumed([.updateMarkedText, .showPanel])
             }
-            return startAction()
+            return startOnShownRow()
         case .enter, .keypadEnter:
             // ⇧⏎ (⏎ alone runs the command): as typed, except a note with line breaks (`finishAsTyped`).
             return .consumed(finishAsTyped(draft))

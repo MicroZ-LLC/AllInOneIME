@@ -6,8 +6,9 @@ import Testing
 /// Ask AI's two rows after the review of the merged build (B1, S1, S2, N3): a key acts on the rows as the panel last
 /// showed them, whatever changed since, and a late answer from the session redraws the panel at once (R10.6 as
 /// clarified); no hand-off of a conversation asked with the window carries any of it (R10.11); a pause, a read or a key
-/// held for it, dropped as the field is left, stays dropped (R10.8); the row never names a read older than its bound, nor
-/// says "Reading…" while nothing is read.
+/// held for it, dropped as the field is left, stays dropped (R10.8); the row never names a read older than its bound: past
+/// it the row says "Reading…" though nothing is read until the text is edited (after a pause) or a key picks the row,
+/// which reads again first; a kept draft whose read was dropped is read again on its return.
 extension FrontContextAskRowsTests {
     static let window = FrontContext(app: "Slack", source: .conversation(name: "general", messages: ["Alice: lunch at 12?", "Bob: ok"]))
     /// Words of `window` that no question or answer below has.
@@ -204,7 +205,7 @@ extension FrontContextAskRowsTests {
         #expect(host.composer.attachment == nil && !host.composer.isLevelTwo, "sent after the focus came back")
     }
 
-    // MARK: - N3: never a stale name, never "Reading…" with nothing read
+    // MARK: - N3: never a stale name; "Reading…" past the bound, a kept draft read again
 
     /// A read named in the row, then older than its bound (`aheadFor`): by the clock, or told by the session, the row says
     /// "Reading…", and a pick reads again first and sends the new read.
