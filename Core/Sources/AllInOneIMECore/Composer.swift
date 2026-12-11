@@ -3183,7 +3183,8 @@ public final class Composer {
         phase = .translating(id: requestCounter)
         result = .empty
         searchResults = []
-        pendingReminder = nil
+        // A paste still on its way was for the draft now sent: dropped (`pasted`), never put on a conversation's line.
+        (pendingReminder, pendingPaste) = (nil, nil)
         highlightOverride = nil
         activeCommand = command
         return requestCounter
