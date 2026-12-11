@@ -74,7 +74,7 @@ struct FollowUpPinyinTests {
         try #require(c.refineIsComposing)
         for (presenter, shown) in [(en, shown.en), (zh, shown.zh)] {
             let model = presenter.model(for: c)
-            #expect(model.transcript && !model.horizontal && model.rows == shown.rows && model.highlighted == 3)
+            #expect(model.transcript && !model.horizontal && model.rows == shown.rows && model.highlighted == nil)
             #expect(model.candidates == "1 你好   2 拟好" && model.status == .none && model.handoff == nil)
         }
         let before = shown.en
@@ -90,7 +90,7 @@ struct FollowUpPinyinTests {
         #expect(c.refineText == "拟好" && !c.refineIsComposing && c.isLevelTwo)
         let picked = en.model(for: c)
         #expect(picked.rows == before.rows && picked.candidates == nil && picked.candidatesHint == nil)
-        #expect(picked.footer == "⏎ ask · ⇧⏎ insert · 1–5 pick · ⌘C copy · Esc close")
+        #expect(picked.footer == "⏎ send · ⇧⏎ insert · 1–5 pick · Esc close")
     }
 
     /// Before any answer, pinyin in the question is the draft's: its candidates are the rows, as in any command's text.
@@ -111,7 +111,8 @@ struct FollowUpPinyinTests {
     @Test func shiftReturnWhileComposingInsertsTheAnswerSelectedAndDropsThePinyin() throws {
         let c = try conversation()
         type("nihao", c)
-        // ↑ selects the first answer; the pinyin stays.
+        // ↑ moves onto the latest answer, ↑ again the first; the pinyin stays.
+        _ = c.handleKeyDown(upKey)
         _ = c.handleKeyDown(upKey)
         #expect(c.refineIsComposing && c.refineLine == "nihao" && en.model(for: c).highlighted == 1)
         let effects = c.handleKeyDown(shiftEnterKey).effects
@@ -145,7 +146,8 @@ struct FollowUpPinyinTests {
     }
 
     /// The candidates' layout (in a row or a column) is that of plain typing's candidates: here they are a line of their
-    /// own either way, the conversation a column, ↑↓ moving among its answers and Space picking the first candidate.
+    /// own either way, the conversation a column, ↑↓ moving among its answers (the first ↑ onto the latest) and Space
+    /// picking the first candidate.
     @Test(arguments: [false, true])
     func theCandidatesAreALineInEitherLayout(horizontal: Bool) throws {
         let c = try conversation(horizontal: horizontal)
@@ -153,6 +155,8 @@ struct FollowUpPinyinTests {
         type("nihao", c)
         let model = en.model(for: c)
         #expect(!model.horizontal && model.rows == before.rows && model.candidates == "1 你好   2 拟好")
+        _ = c.handleKeyDown(upKey)
+        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 3 && c.refineLine == "nihao")
         _ = c.handleKeyDown(upKey)
         #expect(c.highlighted == 0 && en.model(for: c).highlighted == 1 && c.refineLine == "nihao")
         _ = c.handleKeyDown(downKey)

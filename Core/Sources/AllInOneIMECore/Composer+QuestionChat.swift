@@ -5,10 +5,11 @@ import Foundation
 /// `@question` answered, what is typed is the next question, not a refine: the panel grows into a conversation of up to
 /// `questionRounds` rounds (`QuestionChat`). The rounds are kept in the refine plumbing: `refineRequest` is the first
 /// question, each of `refinements` an answer and the question typed after it, `result` the latest answer. ⏎ (and the
-/// action key) asks the question typed, and with nothing typed does nothing (`continueChat`); every round's answer, or
-/// the versions the latest offered (`chatChoices`), can be picked (digits, ↑↓ then ⇧⏎, a click). Nothing is highlighted
-/// once an answer is in: the next question's line is (`chatHighlight`), and ⇧⏎ there inserts the latest version 1 or
-/// answer, dropping a question half typed. After the last round, or with ⌘⏎ at any round, the panel offers to go on in the
+/// action key) asks the question typed, and with nothing typed does nothing (`continueChat`); the versions the latest
+/// answer offered to insert, or every round's answer (`chatChoices`), can be picked (digits, ↑↓ then ⇧⏎, a click).
+/// Nothing is highlighted once an answer is in: the next question's line is (`chatHighlight`, owner 0.7.8), and ⇧⏎ there
+/// inserts the latest version 1 or answer, dropping a question half typed. After the last round, or with ⌘⏎ at any
+/// round, the panel offers to go on in the
 /// coding agents installed (the one `@agent` hands to first), Claude, ChatGPT or Gemini, or to copy the conversation
 /// (`handoffChoices`, ⌥1–⌥9; `ChatHandoff`).
 extension Composer {
@@ -73,17 +74,22 @@ extension Composer {
     }
 
     /// The conversation's rounds, oldest first, as the panel shows them: the first question as typed (the selection,
-    /// when nothing was), the latest answer as far as it has come (empty while asked). None outside one.
+    /// when nothing was), the latest answer as far as it has come (empty while asked), each answer's versions read out
+    /// (`QuestionChat.shown`). None outside one.
     public var chatRounds: [QuestionChat.Round] {
         guard isQuestionChat else { return [] }
         let typed = sentText, first = typed.isEmpty ? selection?.text ?? "" : typed
-        return QuestionChat.rounds(first: first, turns: refinements, latest: result.versions.first?.text)
+        let latest = result.versions.first
+        return QuestionChat.shown(QuestionChat.rounds(first: first, turns: refinements, latest: latest?.text),
+                                  complete: latest?.isComplete ?? true)
     }
 
     /// The rounds as they were sent: the first question with the selection and the screenshot it was about, if any.
     var sentRounds: [QuestionChat.Round] {
         guard case let .command(_, input)? = refineRequest else { return [] }
-        return QuestionChat.rounds(first: input, turns: refinements, latest: result.versions.first?.text)
+        let latest = result.versions.first
+        return QuestionChat.shown(QuestionChat.rounds(first: input, turns: refinements, latest: latest?.text),
+                                  complete: latest?.isComplete ?? true)
     }
 
     /// The round the latest answer is of (1 for the first question).
@@ -98,35 +104,41 @@ extension Composer {
     /// Where the conversation can go on is shown, in place of the next question's line: after the last round, or ⌘⏎.
     public var showsHandoff: Bool { isQuestionChat && phase == .choosing && (chatAtLimit || handoffRequested) }
 
-    /// What digits, ↑↓ and clicks pick (the latest can't be while it's coming in). The latest answer offered versions
-    /// (`QuestionChat.Drafts`): the earlier rounds' answers, unnumbered (↑ from the first version reaches them), then the
-    /// versions, numbered from 1. Else the answers, numbered from 1, as before 0.7.8. Either way round `i`'s answer is
-    /// choice `i`, and the latest round's first version or answer is choice `rounds.count - 1` (`chatDefaultChoice`).
+    /// What digits, ↑↓ and clicks pick (`QuestionChat.picks`; the latest round's can't be while it's coming in): each
+    /// round's versions, or its answer where it offered none, oldest first. The latest round offered versions: they are
+    /// numbered 1…n, and ↑ past the first reaches the earlier rounds'. Else each round's first is numbered by the round,
+    /// its answer as before 0.7.8.
     var chatChoices: [Choice]? {
         guard isQuestionChat else { return nil }
         let rounds = chatRounds
         let latestComplete = result.versions.first?.isComplete ?? false
-        guard let versions = rounds.last?.versions, !versions.isEmpty else {
-            return rounds.enumerated().map { index, round in
-                Choice(label: String(index + 1), kind: .answer, text: round.answer, isComplete: index < rounds.count - 1 || latestComplete)
-            }
+        return QuestionChat.picks(rounds).map { pick in
+            Choice(label: pick.label, kind: pick.version == nil ? .answer : .version, text: pick.text,
+                   isComplete: pick.round < rounds.count - 1 || latestComplete)
         }
-        return rounds.dropLast().map { Choice(label: "", kind: .answer, text: $0.answer, isComplete: true) }
-            + versions.enumerated().map { Choice(label: String($0.offset + 1), kind: .version, text: $0.element, isComplete: latestComplete) }
     }
 
-    /// The choice ⇧⏎ inserts with nothing highlighted (the next question's line selected, `chatHighlight` nil): the
-    /// latest round's first version, else its answer.
+    /// The choice ⇧⏎ inserts with nothing highlighted (the next question's line selected, `chatHighlight` nil), and the
+    /// one ↑ or ↓ moves onto first: the latest round's first version, else its answer (`all`: `choices`, whose last
+    /// ones are the latest round's).
     func chatDefaultChoice(_ all: [Choice]) -> Int {
-        all.firstIndex { $0.kind == .version } ?? max(all.count - 1, 0)
+        max(all.count - max(chatRounds.last?.versions.count ?? 0, 1), 0)
     }
 
     /// The row highlighted in a conversation, by its index in `choices`; nil: none, the next question's line is selected,
     /// as it is once an answer is in (owner, 0.7.8): typing goes to the line, ⏎ asks it. ↑ or ↓ moves onto the rows
-    /// (first onto the latest version or answer, `chatDefaultChoice`), Esc or a letter typed goes back to the line.
+    /// (first onto the latest version or answer, `chatDefaultChoice`), Esc or anything typed on the line goes back to it
+    /// (`handleChatKey`, `typeIntoRefine`).
     public var chatHighlight: Int? {
         guard isQuestionChat, highlightOverride != nil else { return nil }
         return highlighted
+    }
+
+    /// An answer all in (`receive`): in a conversation the next question's line is selected, no row (`chatHighlight`;
+    /// not one ↓ moved onto while it came in either), and an `@question`'s answer is kept (`rememberAnswer`).
+    func answerIn() -> [Effect] {
+        if isQuestionChat { highlightOverride = nil }
+        return rememberAnswer()
     }
 
     /// An `@question` answered (`receive`, final): kept with its question, newest first (`questionHistory`), unless the
@@ -139,7 +151,8 @@ extension Composer {
         let question = sentText
         guard !question.isEmpty else { return [] }
         // A conversation is kept whole, by its first question.
-        let entry = QuestionHistory.Entry(rounds: QuestionChat.rounds(first: question, turns: refinements, latest: answer.text), date: now())
+        let rounds = QuestionChat.shown(QuestionChat.rounds(first: question, turns: refinements, latest: answer.text))
+        let entry = QuestionHistory.Entry(rounds: rounds, date: now())
         questionHistory.record(entry)
         return [.rememberQuestion(entry)]
     }
@@ -178,7 +191,8 @@ extension Composer {
         questionConversation = QuestionConversation(web: .only([]))
     }
 
-    /// Keys of an @question conversation before the refine line's (`handleRefineKey`). Esc, at any round: the panel
+    /// Keys of an @question conversation before the refine line's (`handleRefineKey`). Esc with a row highlighted goes
+    /// back to the next question's line (`chatHighlight`). Esc else, at any round: the panel
     /// closes and nothing goes into the field, whatever is typed on the line (pinyin too), and while an answer comes in;
     /// it never steps back a round, and the rounds answered stay in the recent questions (`rememberQuestion`), where the
     /// conversation goes on. A saved answer picked from them (`showsSavedAnswer`) isn't one yet: Esc goes back to the
@@ -189,11 +203,10 @@ extension Composer {
         // ⌘V, ⌃V: the clipboard for the follow-up (a screenshot attached to it); ⏎ while it's read, ⌫ to take it away.
         if let response = followUpPasteKey(event) ?? followUpAttachmentKey(event) { return response }
         let modifiers = event.modifiers.subtracting(.capsLock)
-        // A row highlighted: Esc goes back to the next question's line (`chatHighlight`), as a letter typed does.
-        if chatHighlight != nil, !showsHandoff,
-           event.key == .escape || modifiers.isSubset(of: .shift) && event.printableText?.first?.isLetter == true {
+        // A row highlighted: Esc goes back to the next question's line (`chatHighlight`), as typing on it does.
+        if event.key == .escape, chatHighlight != nil {
             highlightOverride = nil
-            if event.key == .escape { return .consumed([.showPanel]) }
+            return .consumed([.showPanel])
         }
         // Esc with any modifier held closes as well (never the round back the line's Esc would take).
         if event.key == .escape {

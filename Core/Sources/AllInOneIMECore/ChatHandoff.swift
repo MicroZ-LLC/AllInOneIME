@@ -130,8 +130,11 @@ public enum ChatHandoff {
         return (blocks + rounds.flatMap { round -> [String] in
             let answer = round.answer.trimmingCharacters(in: .whitespacesAndNewlines)
             // The versions it offered (`QuestionChat.Drafts`), numbered, so that where it goes on knows them too.
-            let versions = round.versions.enumerated().map { "\($0.offset + 1). " + $0.element.replacingOccurrences(of: "\n", with: "\n   ") }
-            return ["**Q:** " + round.question.trimmingCharacters(in: .whitespacesAndNewlines)] + (answer.isEmpty ? [] : ["**A:** " + answer])
+            let versions = round.versions.enumerated().map { place, version in
+                "\(place + 1). " + version.replacingOccurrences(of: "\n", with: "\n   ")
+            }
+            let reply = answer.isEmpty && versions.isEmpty ? [] : ["**A:**" + (answer.isEmpty ? "" : " " + answer)]
+            return ["**Q:** " + round.question.trimmingCharacters(in: .whitespacesAndNewlines)] + reply
                 + (versions.isEmpty ? [] : [versions.joined(separator: "\n")])
         }).joined(separator: "\n\n")
     }

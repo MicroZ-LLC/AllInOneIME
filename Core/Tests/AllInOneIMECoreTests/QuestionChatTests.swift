@@ -244,8 +244,10 @@ struct QuestionChatTests {
         let c = asked()
         followUp(c, "who made it", reply: "Graydon Hoare.")
         followUp(c, "when", reply: "In 2006.")
-        #expect(c.choices.map(\.label) == ["1", "2", "3"] && c.highlighted == 2)
-        // ↑ moves the selection to an earlier answer; ⌘C copies it; ⇧⏎ inserts it.
+        #expect(c.choices.map(\.label) == ["1", "2", "3"] && c.highlighted == 2 && c.chatHighlight == nil)
+        // ↑ moves onto the latest answer, then to an earlier one (0.7.8); ⌘C copies it; ⇧⏎ inserts it.
+        _ = c.handleKeyDown(upKey)
+        #expect(c.chatHighlight == 2)
         _ = c.handleKeyDown(upKey)
         #expect(c.highlighted == 1 && c.copyableText == "Graydon Hoare.")
         #expect(c.handleKeyDown(k("c", mods: .command)).effects.first == .copy("Graydon Hoare."))

@@ -7021,7 +7021,51 @@
       }
     },
     "%@ send · %@ insert · %@ pick · Esc close" : {
-      "comment" : "%@ 发送 · %@ 上屏 · %@ 选 · Esc 关闭"
+      "comment" : "%@ 发送 · %@ 上屏 · %@ 选 · Esc 关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ senden · %2$@ einfügen · %3$@ wählen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ enviar · %2$@ insertar · %3$@ elegir · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envoyer · %2$@ insérer · %3$@ choisir · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 送信 · %2$@ 挿入 · %3$@ 選択 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 보내기 · %2$@ 입력 · %3$@ 선택 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ enviar · %2$@ inserir · %3$@ escolher · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 傳送 · %2$@ 插入 · %3$@ 選取 · Esc 關閉"
+          }
+        }
+      }
     },
     "%@ send · Esc back to editing" : {
       "comment" : "%@ 发送 · Esc 返回修改",

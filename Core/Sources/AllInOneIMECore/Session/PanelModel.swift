@@ -35,7 +35,8 @@ public struct PanelModel: Equatable, Sendable {
         public var pickable: Bool
         /// What a click on it picks: the index `Composer.pickClicked` takes, which the session finds here for the row
         /// a shell says was clicked (`SessionEvent.pick`). The row's own index, but in a conversation, whose rows are its
-        /// questions and answers, an answer's round, and nil for a question; nil for one @'s row that isn't `pickable`.
+        /// questions and answers, an answer's or a version's place among what it picks (`QuestionChat.picks`), and nil for
+        /// a question or an answer that offered versions; nil for one @'s row that isn't `pickable`.
         public var choice: Int?
         /// Nothing picks it, but a click on it says why, as ⏎ on it does (`SessionEvent.pick`): one @'s AI command where
         /// AI isn't used (`Composer.oneAtUnavailable`). The pointer over it doesn't highlight it

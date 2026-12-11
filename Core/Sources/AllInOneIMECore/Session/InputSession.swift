@@ -262,8 +262,8 @@ public final class InputSession {
             case let .pick(row):
                 // Clipboard history's rows and suggestions' put in what a click picks; one @'s row nothing picks says why.
                 if clipboardPick(row) || suggestionsPick(row) || oneAtSaidWhy(row) { lastTyped.forget(); return }
-                // What a click on the row picks (`PanelModel.Row.choice`): its number's, a conversation's answer by its
-                // round, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
+                // What a click on the row picks (`PanelModel.Row.choice`): its number's, a conversation's answer or
+                // version, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
                 let rows = panelModel().rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 pickClicked(choice)

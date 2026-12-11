@@ -6,7 +6,8 @@ import Foundation
 /// answers so far as user and assistant turns, then the new question (`request`). The composer keeps the rounds in the
 /// refine plumbing (`Refinement`): its request is the first question, each turn an answer and the question after it.
 public enum QuestionChat {
-    /// One round: a question and the answer to it, as shown, with the versions it offered to insert (`Drafts`; none for
+    /// One round: a question and the answer to it, either as the model wrote it (`rounds(first:turns:latest:)`) or as
+    /// shown (`shown`): then without the block of versions it offered to insert, those in `versions` (`Drafts`; none for
     /// a question answered, and in a file from before 0.7.8).
     public struct Round: Codable, Equatable, Sendable {
         public var question: String
@@ -19,9 +20,10 @@ public enum QuestionChat {
             self.versions = versions
         }
 
-        /// A round whose answer is `text` as the model wrote it, its block of versions read out (`Drafts.parse`).
-        public init(question: String, written text: String) {
-            let (answer, versions) = Drafts.parse(text)
+        /// A round whose answer is `text` as the model wrote it, its block of versions read out (`Drafts.parse`);
+        /// `complete`: all of it is in (else a block not yet closed is hidden).
+        public init(question: String, written text: String, complete: Bool = true) {
+            let (answer, versions) = Drafts.parse(text, complete: complete)
             self.init(question: question, answer: answer, versions: versions)
         }
 
@@ -56,12 +58,50 @@ public enum QuestionChat {
     public static let maxFollowUpLength = 2000
 
     /// The rounds of a conversation kept as a refinement: `first` the first question (as sent), each turn the answer
-    /// as written (its versions in their block: `Drafts`) and the question typed after it, `latest` the answer to the
-    /// last question as far as it has come (nil: not in yet).
+    /// and the question typed after it, `latest` the answer to the last question (nil: not in yet). Each answer as the
+    /// model wrote it, versions and all (what goes back to the model, and to the Claude session); `shown` reads them out.
     public static func rounds(first: String, turns: [Refinement.Turn], latest: String?) -> [Round] {
         let questions = [first] + turns.map(\.instruction)
         let answers = turns.map { $0.answer.versions.first?.text ?? "" } + [latest ?? ""]
-        return zip(questions, answers).map { Round(question: $0, written: $1) }
+        return zip(questions, answers).map { Round(question: $0, answer: $1) }
+    }
+
+    /// `rounds` (as `rounds(first:turns:latest:)` gives them) as the panel shows them and the recent questions keep them:
+    /// each answer's versions read out of it (`Drafts`). `complete`: the latest answer is all in (the earlier ones are).
+    public static func shown(_ rounds: [Round], complete: Bool = true) -> [Round] {
+        rounds.enumerated().map { index, round in
+            guard round.versions.isEmpty else { return round }
+            return Round(question: round.question, written: round.answer, complete: complete || index < rounds.count - 1)
+        }
+    }
+
+    /// What digits, ↑↓ and a click pick in a conversation (`Composer.chatChoices`; a row each in the panel): oldest first,
+    /// each round's versions (`Drafts`), or its answer where it offered none, so that ↑ past the latest round's first
+    /// reaches the earlier rounds'. Numbered (`label`): the latest round's versions 1…n where it offered some, the rest
+    /// then not; else each round's first by its number (round 1's answer is 1, as before 0.7.8), its other versions not.
+    public struct Pick: Equatable, Sendable {
+        /// The round it is of, from 0.
+        public var round: Int
+        /// Its place among the round's versions; nil: the round's answer.
+        public var version: Int?
+        public var text: String
+        /// The digit that picks it ("" none).
+        public var label: String
+    }
+
+    /// The picks of `rounds` (as `shown` gives them), in order (`Pick`).
+    public static func picks(_ rounds: [Round]) -> [Pick] {
+        let drafted = !(rounds.last?.versions.isEmpty ?? true)
+        return rounds.enumerated().flatMap { index, round -> [Pick] in
+            let latest = index == rounds.count - 1
+            guard !round.versions.isEmpty else {
+                return [Pick(round: index, version: nil, text: round.answer, label: drafted ? "" : String(index + 1))]
+            }
+            return round.versions.enumerated().map { place, text in
+                let label = latest ? String(place + 1) : !drafted && place == 0 ? String(index + 1) : ""
+                return Pick(round: index, version: place, text: text, label: label)
+            }
+        }
     }
 
     /// `rounds` as the refine plumbing keeps them (`rounds(first:turns:latest:)` the other way round): the first

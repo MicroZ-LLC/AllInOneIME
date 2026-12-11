@@ -1924,9 +1924,8 @@ public final class Composer {
             // A refine that brought nothing leaves the results before it.
             if !answered, id == refineID { return refineFailed(messages.noResult) }
             if id == refineID { refineID = nil }
-            if isQuestionChat { highlightOverride = nil }  // the answer in: the next question's line is selected
             phase = answered ? .choosing : failing(activeCommand?.isCode == true ? messages.noOutput : messages.noResult)
-            return [.showPanel] + rememberAnswer()
+            return [.showPanel] + answerIn()
         }
         return [.showPanel]
     }
@@ -2837,8 +2836,7 @@ public final class Composer {
     private func handleLevelTwo(_ event: KeyEvent) -> Response {
         refineError = nil
         if let response = handleModeTranslatingKey(event) { return response }
-        if let response = handleChatKey(event) { return response }
-        if let response = handleRefineKey(event) { return response }
+        if let response = handleChatKey(event) ?? handleRefineKey(event) { return response }
         switch event.key {
         case .space:
             // A message is sent by ⏎ (or the action key), never by a Space typed on the way; nor is an issue opened.
@@ -2961,6 +2959,7 @@ public final class Composer {
     /// A key typed into the refine line: through the engine (pinyin, its punctuation), or as it is. Its candidates are a
     /// line of pills, a row in either layout: ← → move along it (`candidateKey`; ↑↓ are the results').
     private func typeIntoRefine(_ event: KeyEvent) -> [Effect] {
+        if isQuestionChat { highlightOverride = nil }  // typing goes to the next question's line (`chatHighlight`)
         var event = event
         if let engine, engineState.isComposing, !engineState.candidates.isEmpty, event.modifiers.subtracting(.capsLock).isEmpty,
            case let .send(key)? = candidateKey(event.key, engine, inARow: true) {

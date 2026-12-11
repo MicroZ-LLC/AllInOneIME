@@ -95,6 +95,7 @@ extension Composer {
             guard !line.isEmpty else { return [.notice(messages.nothingToPaste)] }
             guard (refineText + line).count <= Self.maxPasteLength else { return [.notice(messages.pasteTooLong)] }
             refineText += line
+            highlightOverride = nil  // on the next question's line, as typing it (`chatHighlight`)
             return [.showPanel]
         case let .image(image):
             guard image.count <= Self.maxImageBytes else { return [.notice(messages.reply.imageTooLarge), .showPanel] }

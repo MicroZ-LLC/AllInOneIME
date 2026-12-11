@@ -352,7 +352,8 @@ struct PanelPresenterTests {
     }
 
     /// Its rounds as question and answer rows, oldest first: a click on an answer picks its round, on a question nothing;
-    /// the highlight is on the answer picked; the line on top is the next question, its caret after what is typed.
+    /// nothing is highlighted once the answer is in (the line on top is: 0.7.8), ↑ moves onto the latest answer, then the
+    /// one before; the line on top is the next question, its caret after what is typed.
     @Test func aConversationIsItsRoundsWithTheNextQuestionOnTop() throws {
         let c = conversation(followUps: [("who made it", "Graydon Hoare.")])
         try #require(c.isQuestionChat && c.phase == .choosing && c.chatRounds.count == 2)
@@ -362,13 +363,15 @@ struct PanelPresenterTests {
         #expect(model.rows.map(\.label) == ["", "1", "", "2"] && model.rows.map(\.choice) == [nil, 0, nil, 1])
         #expect(model.rows.map(\.pickable) == [false, true, false, true])
         #expect(model.rows.map(\.kind) == [.original, .original, .original, .translation])
-        #expect(model.highlighted == 2 * c.highlighted + 1 && model.highlighted == 3)
+        #expect(model.highlighted == nil && c.chatHighlight == nil && c.highlighted == 1, "the next question's line")
+        _ = c.handleKeyDown(upKey)
+        #expect(en.model(for: c).highlighted == 3, "↑: onto the latest answer")
         _ = c.handleKeyDown(upKey)
         #expect(en.model(for: c).highlighted == 1, "↑: the first answer")
         #expect(model.input == PanelModel.Input(prompt: "question 3/5 › ", text: "", caret: 0))
         #expect(model.handoff == nil && model.header.isEmpty)
-        #expect(model.footer == "⏎ ask · ⇧⏎ insert · 1–5 pick · ⌘C copy · Esc close")
-        #expect(zh.model(for: c).footer == "⏎ 追问 · ⇧⏎ 上屏 · 1–5 选 · ⌘C 复制 · Esc 关闭")
+        #expect(model.footer == "⏎ send · ⇧⏎ insert · 1–5 pick · Esc close")
+        #expect(zh.model(for: c).footer == "⏎ 发送 · ⇧⏎ 上屏 · 1–5 选 · Esc 关闭")
         for ch in "when" { _ = c.handleKeyDown(k(String(ch))) }
         #expect(en.model(for: c).input == PanelModel.Input(prompt: "question 3/5 › ", text: "when", caret: 4))
         #expect(zh.model(for: c).input?.prompt == "追问 3/5 › ")

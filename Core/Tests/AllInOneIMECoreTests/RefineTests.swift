@@ -347,13 +347,14 @@ struct RefineTests {
     // MARK: - Prompts
 
     /// The requests @improve, @translate and prompt commands send are byte for byte those of 0.6.3: only a refine adds
-    /// anything. @question's are too, but for the rule about live data 0.6.4 added at the end of its system prompt.
+    /// anything. @question's are too, but for the rules 0.6.4 (live data) and 0.7.8 (versions to insert) added at the end
+    /// of its system prompt (`Prompt.liveDataRule`), which changed its version (the cache key's).
     @Test func normalRequestsAreUnchangedSinceRelease063() throws {
         let url = try #require(Bundle.module.url(forResource: "prompts-release-0.6.3", withExtension: "json", subdirectory: "Fixtures"))
         let golden = try Data(contentsOf: url)
         #expect(try PromptGolden.json(withoutLiveDataRule: true) == golden)
         #expect(try PromptGolden.json() != golden)
-        #expect(Prompt.version == 9 && Prompt.commandVersion == 4)
+        #expect(Prompt.version == 9 && Prompt.commandVersion == 5)
     }
 
     /// @question says it can't check live data (the weather, news, prices, scores, "today's" anything) instead of
