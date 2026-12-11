@@ -190,10 +190,10 @@ struct QuestionChatTests {
         #expect(fitted.messages.filter { $0.role == "user" }.map { $0.content.map(\.text).joined() }
                 == request.messages.filter { $0.role == "user" }.map { $0.content.map(\.text).joined() })
         // A context so small that shortened answers aren't enough: rounds go too, the first kept (`fitting`).
-        let (tiny, cut) = QuestionChat.fit(request, contextSize: 800, maxTokens: 1000)
+        let (tiny, cut) = QuestionChat.fit(request, contextSize: 900, maxTokens: 1000)
         #expect(cut && tiny.messages.count < request.messages.count && tiny.messages.count % 2 == 1)
         #expect(tiny.messages.last?.content.first?.text == "the last question" && tiny.messages.first?.role == "user")
-        #expect(size(tiny) + min(1000, AppleModel.answerRoom, 800 / 3) <= 800)
+        #expect(size(tiny) + min(1000, AppleModel.answerRoom, 900 / 3) <= 900)
         // 8K (macOS 27) keeps more than 4K.
         let (wide, _) = QuestionChat.fit(request, contextSize: 8192, maxTokens: 1000)
         let kept = { (r: ConverseRequest) in r.messages.filter { !$0.content.map(\.text).joined().contains(QuestionChat.cut) }.count }

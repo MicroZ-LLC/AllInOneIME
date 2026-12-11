@@ -285,7 +285,7 @@ public enum Prompt {
     }
 
     /// Bump when the wording of `commandSystem` changes (it is part of the cache key).
-    public static let commandVersion = 5
+    public static let commandVersion = 6
 
     /// What `@question` adds about live data (0.6.4): the model can't look anything up, so it must not make up today's
     /// weather, news, prices or scores. (`package`: the acceptance helpers in AllInOneIMETestSupport compare requests
@@ -294,16 +294,18 @@ public enum Prompt {
         + "exchange rates or anything else about today or right now. If the question needs it, say plainly that you "
         + "can't check live information, then give what general guidance you can."
 
-    /// What `@question` adds after `liveDataRule` (0.7.8), and every question session's instructions too
-    /// (`ClaudeSession.instructions`: one behaviour with every AI): for text the user is writing to send, 2–3 finished
-    /// versions in a block the panel offers to insert (`QuestionChat.Drafts`), the facts and the language theirs; none for
-    /// a question. One line with no quotes, slashes or backslashes, the same in a request's JSON. (`package`: as
-    /// `liveDataRule`, the acceptance helpers compare 0.6.3's requests without it.)
+    /// What `@question` adds after `liveDataRule` (0.7.8), and what goes with each question to a CLI's session
+    /// (`ClaudeSession.message(_:guide:)`: one behaviour with every AI; never in its instructions, which every request
+    /// there has): for text the user is writing to send, 2–3 finished versions in a block the panel offers to insert
+    /// (`QuestionChat.Drafts`), the facts and the language theirs; none for a question. One line with no quotes, slashes or
+    /// backslashes, the same in a request's JSON. (`package`: as `liveDataRule`, the acceptance helpers compare 0.6.3's
+    /// requests without it.)
     package static let draftsRule = "When the user is writing something to send or post, such as an email, a reply, a "
         + "message or a post, or asks you to change what you wrote for them, say in one short sentence what you did, then "
         + "end your reply with 2 or 3 complete versions they can insert as they are, in one block: a line ```"
         + QuestionChat.Drafts.tag + ", each version, a line " + QuestionChat.Drafts.separator + " between two versions, "
-        + "and a line ``` at the end. That block is the only code fence you may write. Each version keeps the language "
+        + "and a line ``` at the end. No line inside a version is only " + QuestionChat.Drafts.separator + ". "
+        + "That block is the only code fence you may write. Each version keeps the language "
         + "the user is writing in unless they ask for another, and adds no facts, names, dates or numbers they didn't "
         + "give: put a placeholder such as [date] there instead. When the user asks a question, answer it as above and "
         + "add no block."

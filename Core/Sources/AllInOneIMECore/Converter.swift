@@ -443,18 +443,29 @@ public final class Converter: Sendable {
     /// of blank lines are trimmed; indentation stays. A terminal still gets it on one line (the controller).
     /// `drafts`: an @question's answer, whose block of versions to insert keeps its fences (`QuestionChat.Drafts`: the
     /// panel reads it out of the answer shown); once it is all in (`complete`), a block never closed is no block, and its
-    /// fence goes as any other.
+    /// fence goes as any other. A code block in one of its versions keeps its fences there too (`QuestionChat.Drafts`
+    /// tells them from the block's: `isNested`), and they go with the block's when it is no block.
     static func lines(_ text: String, drafts: Bool = false, complete: Bool = true) -> String {
-        var inBlock = false
-        var kept = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-            .components(separatedBy: "\n")
-            .filter { line in
-                guard line.trimmingCharacters(in: .whitespaces).hasPrefix("```") else { return true }
-                let fence = drafts && (inBlock ? QuestionChat.Drafts.isClosing(line) : QuestionChat.Drafts.isOpening(line))
-                if fence { inBlock.toggle() }
-                return fence
+        let text = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        var kept: [String] = [], inBlock = false, nested = false
+        // The fences kept of the block open, its own first.
+        var fences: [Int] = []
+        for line in text.components(separatedBy: "\n") {
+            guard line.trimmingCharacters(in: .whitespaces).hasPrefix("```") else {
+                kept.append(line)
+                continue
             }
-        if inBlock, complete, let open = kept.lastIndex(where: QuestionChat.Drafts.isOpening) { kept.remove(at: open) }
+            if inBlock, QuestionChat.Drafts.isNested(line, nested: &nested) {
+                fences.append(kept.count)
+            } else if drafts, inBlock ? QuestionChat.Drafts.isClosing(line) : QuestionChat.Drafts.isOpening(line) {
+                inBlock.toggle()
+                fences = inBlock ? [kept.count] : []
+            } else {
+                continue
+            }
+            kept.append(line)
+        }
+        if inBlock, complete { for index in fences.reversed() { kept.remove(at: index) } }
         let all = kept
             .map { line -> String in
                 let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))

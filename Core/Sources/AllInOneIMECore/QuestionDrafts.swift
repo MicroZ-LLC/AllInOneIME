@@ -24,7 +24,7 @@ extension QuestionChat {
         public static let limit = 5
 
         /// `text` (an answer all in) as the answer to show and the versions it offers (none: no valid block, and then
-        /// the answer is `text`). The last block tagged `drafts` is the one read.
+        /// the answer is `text`). Every block is taken out of the answer; the versions are the last one's that has any.
         public static func parse(_ text: String) -> (answer: String, versions: [String]) {
             parse(text, complete: true)
         }
@@ -33,25 +33,41 @@ extension QuestionChat {
         /// and gives none. All in, a block never closed (the model forgot the fence, or ran out) gives no versions, and
         /// the answer is shown whole, as any other: no half block stays hidden for good. A block closed with no version in
         /// it is no block: its fence lines go, as the converter drops every other code fence (`Converter.lines`), and the
-        /// answer reads as before 0.7.8.
+        /// answer reads as before 0.7.8. A model that wrote two blocks (review of 0.7.8) has neither shown raw: both go,
+        /// the last one's versions offered.
         public static func parse(_ text: String, complete: Bool) -> (answer: String, versions: [String]) {
             var lines = text.components(separatedBy: "\n")
             if !complete, let last = lines.last, mayOpen(last, after: lines.dropLast()) {
                 lines.removeLast()
                 while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { lines.removeLast() }
             }
-            guard let start = lines.lastIndex(where: isOpening) else { return (lines.joined(separator: "\n"), []) }
-            // Still coming in: nothing of it yet. All in and never closed: the answer as it is.
-            guard let end = lines[(start + 1)...].firstIndex(where: isClosing) else {
-                return complete ? (text, []) : (trimmed(lines[..<start]), [])
+            let blocks = scan(lines)
+            guard !blocks.isEmpty else { return (lines.joined(separator: "\n"), []) }
+            // The answer around the blocks: a block of versions splits it (each part trimmed, an empty line between
+            // them), an empty one's fences go; one not closed (the last) is hidden while it comes in, else kept whole.
+            var parts: [[String]] = [[]], next = 0
+            for block in blocks {
+                parts[parts.count - 1] += lines[next..<block.start]
+                guard let end = block.end else {
+                    if complete { parts[parts.count - 1] += lines[block.start...] }
+                    next = lines.count
+                    break
+                }
+                if block.versions.isEmpty { parts[parts.count - 1] += lines[(block.start + 1)..<end] } else { parts.append([]) }
+                next = end + 1
             }
-            let versions = items(lines[(start + 1)..<end])
-            guard !versions.isEmpty else {
-                lines.remove(at: end)
-                lines.remove(at: start)
-                return (lines.joined(separator: "\n"), [])
-            }
-            return ([trimmed(lines[..<start]), trimmed(lines[(end + 1)...])].filter { !$0.isEmpty }.joined(separator: "\n\n"), versions)
+            if next < lines.count { parts[parts.count - 1] += lines[next...] }
+            let versions = blocks.last { $0.end != nil && !$0.versions.isEmpty }?.versions ?? []
+            guard parts.count > 1 || !complete && blocks.last?.end == nil else { return (parts[0].joined(separator: "\n"), []) }
+            return (parts.map { trimmed($0[...]) }.filter { !$0.isEmpty }.joined(separator: "\n\n"), versions)
+        }
+
+        /// `text` with no block of versions in it, for what isn't an @question's answer (a writing task the CLI's session
+        /// answers: `Converter.sessionStream`), where nothing reads one: the block's first version where it offers any
+        /// (what the drafts rule has the model write around one is a sentence about it), else the answer around it.
+        public static func writing(_ text: String, complete: Bool) -> String {
+            let (answer, versions) = parse(text, complete: complete)
+            return versions.first ?? answer
         }
 
         /// `answer` and `versions` as the model wrote them (`parse` the other way round): what an earlier round is in the
@@ -72,6 +88,64 @@ extension QuestionChat {
         /// Whether `line` closes it: "```" alone.
         static func isClosing(_ line: String) -> Bool { line.trimmingCharacters(in: .whitespacesAndNewlines) == "```" }
 
+        /// Whether `line` is a fence inside a block: one opening a code block in a version ("```swift"), or, with one
+        /// open (`nested`), the "```" closing it. Not the block's: the line its versions go on to after it (review of
+        /// 0.7.8: the bare fence closing a version's code closed the block early). Dropped, as every code fence is.
+        static func isNested(_ line: String, nested: inout Bool) -> Bool {
+            let line = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard line.hasPrefix("```") else { return false }
+            if nested {
+                if line == "```" { nested = false }
+                return true
+            }
+            guard line != "```" else { return false }
+            nested = true
+            return true
+        }
+
+        /// A block of `lines` (`scan`): its opening fence's line, its closing one's (nil: not closed), its versions.
+        struct Block {
+            var start: Int
+            var end: Int?
+            var versions: [String]
+        }
+
+        /// The blocks in `lines`, in order: each split at the `separator` lines into its versions, each trimmed, the empty
+        /// ones left out, at most `limit`; a code block in a version (`isNested`) neither closes it nor splits it.
+        static func scan(_ lines: [String]) -> [Block] {
+            var blocks: [Block] = [], index = 0
+            while index < lines.count {
+                guard isOpening(lines[index]) else {
+                    index += 1
+                    continue
+                }
+                var block = Block(start: index, end: nil, versions: []), nested = false, current: [String] = []
+                func endVersion() {
+                    let version = trimmed(current[...])
+                    if !version.isEmpty { block.versions.append(version) }
+                    current = []
+                }
+                index += 1
+                while index < lines.count, block.end == nil {
+                    let line = lines[index], inCode = nested
+                    if isNested(line, nested: &nested) {
+                        // a code block's fence: not part of the version
+                    } else if !inCode, isClosing(line) {
+                        block.end = index
+                    } else if !inCode, line.trimmingCharacters(in: .whitespacesAndNewlines) == separator {
+                        endVersion()
+                    } else {
+                        current.append(line)
+                    }
+                    index += 1
+                }
+                endVersion()
+                block.versions = Array(block.versions.prefix(limit))
+                blocks.append(block)
+            }
+            return blocks
+        }
+
         /// Whether the last line so far (`line`, `before` it the others) may be the start of the opening fence, still
         /// coming in: "`", "``", "```d" … "```draft", or "```" where it would open a fence (not close one: an even
         /// number of fences before it).
@@ -80,22 +154,6 @@ extension QuestionChat {
             guard !line.isEmpty, ("```" + tag).hasPrefix(line), line != "```" + tag else { return false }
             guard line == "```" else { return true }
             return before.filter { $0.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("```") }.count % 2 == 0
-        }
-
-        /// The block's lines as its versions: split at `separator` lines, each trimmed, the empty ones left out, at
-        /// most `limit`.
-        private static func items(_ lines: ArraySlice<String>) -> [String] {
-            var out: [String] = [], current: [String] = []
-            for line in lines + [separator] {
-                guard line.trimmingCharacters(in: .whitespacesAndNewlines) == separator else {
-                    current.append(line)
-                    continue
-                }
-                let item = trimmed(current[...])
-                if !item.isEmpty { out.append(item) }
-                current = []
-            }
-            return Array(out.prefix(limit))
         }
 
         private static func trimmed(_ lines: ArraySlice<String>) -> String {

@@ -95,6 +95,22 @@ struct QuestionDraftsTests {
         #expect(QuestionChat.Drafts.parse("Use this:\n```swift\nlet x = 1\n```\n```drafts\nA\n```").versions == ["A"])
     }
 
+    /// Review of 0.7.8: two blocks show neither raw (both go, the last one's versions offered); a code block in a
+    /// version (its closing fence bare) neither closes the block nor splits it at a "---" of its own, its fences dropped
+    /// as every code fence is; the converter keeps them for the panel to tell apart, and drops them with the block's
+    /// when it never closed. Read as it streams, the block is hidden until its own fence closes it.
+    @Test func everyBlockGoesAndACodeBlockInAVersionStaysInIt() {
+        let two = "First try:\n```drafts\nOld one\n---\nOld two\n```\nBetter:\n```drafts\nNew one\n---\nNew two\n```"
+        #expect(QuestionChat.Drafts.parse(two) == ("First try:\n\nBetter:", ["New one", "New two"]))
+        let code = "Here:\n```drafts\nRun this:\n```swift\nlet a = 1\n---\nlet b = 2\n```\nThen ship.\n---\nSecond\n```"
+        #expect(QuestionChat.Drafts.parse(code) == ("Here:", ["Run this:\nlet a = 1\n---\nlet b = 2\nThen ship.", "Second"]))
+        #expect(Converter.lines(code, drafts: true) == code)
+        #expect(QuestionChat.Drafts.parse("Here:\n```drafts\nRun this:\n```swift\nlet a = 1\n```", complete: false) == ("Here:", []))
+        #expect(Converter.lines("Here:\n```drafts\nA\n```swift\nx\n```", drafts: true) == "Here:\nA\nx")
+        // The rule says so: no line of only "---" inside a version (its wording changed: the cache key's version too).
+        #expect(Prompt.draftsRule.contains("No line inside a version is only ---.") && Prompt.commandVersion == 6)
+    }
+
     /// `text` writes a round back as the model wrote it: read again, the same answer and versions.
     @Test func aRoundIsWrittenBackAsTheModelWroteIt() {
         let (answer, versions) = QuestionChat.Drafts.parse(Self.written)
