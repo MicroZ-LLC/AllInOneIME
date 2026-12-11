@@ -681,7 +681,7 @@ final class CandidateView: NSView {
     }
     private static var tints: [TintKey: (color: NSColor, alpha: CGFloat)] = [:]
 
-    private struct RowLayout {
+    struct RowLayout {
         var frame: NSRect
         var textFrame: NSRect
         /// Its number's keycap (or a mark's place); empty without one.
@@ -723,7 +723,8 @@ final class CandidateView: NSView {
     /// to the bottom, it follows the end again.
     private func keepsScroll(from old: PanelModel) -> Bool {
         guard let scrolled, scrolled < overflow - 0.5, model.transcript, old.transcript else { return false }
-        return model.rows.count == old.rows.count && model.highlighted == old.highlighted
+        // A conversation's comes back to its current round when something is typed (`PanelModel.Chat`).
+        return model.rows.count == old.rows.count && model.highlighted == old.highlighted && (chatLook == nil || model.input == old.input)
     }
 
     /// The side of the caret the panel is on (`CandidatePanel.placement`): the pinyin candidates shown with the rows
@@ -752,9 +753,9 @@ final class CandidateView: NSView {
     private var naturalWidth: CGFloat = 0
     /// Rows taller than fit: how far they are moved up (`rowsShift`), where they're shown (`rowsClip`), and how far the
     /// wheel moved a conversation's from where they'd be (nil: not moved).
-    private(set) var rowsShift: CGFloat = 0
-    private var rowsClip: NSRect?
-    private var scrolled: CGFloat?
+    var rowsShift: CGFloat = 0
+    var rowsClip: NSRect?
+    var scrolled: CGFloat?
 
     /// What a click on a row (its index in `model.rows`), a right-click, the wheel and a click on the chip do, and whose
     /// they are (`CandidatePanel.take`).
@@ -785,16 +786,16 @@ final class CandidateView: NSView {
     private(set) var contentSize = NSSize(width: Metrics.minWidth, height: 40)
     /// Where the first candidate's text starts, from the left edge: under the caret (`CandidatePanel.origin`).
     private(set) var textInset = Metrics.textInsetX
-    private var rowLayouts: [RowLayout] = []
+    var rowLayouts: [RowLayout] = []
     /// The rows' icons as the Mac draws them (`Icon(_:)`: a symbol looked up, an image file's date read), once per model,
     /// not on each draw.
     private var icons: [Icon?] = []
-    private var statusFrame: NSRect?
+    var statusFrame: NSRect?
     private(set) var headerFrame: NSRect?
     /// Where the pinyin candidates shown with the rows are (`PanelModel.candidates`): on the side nearest the caret
     /// (`side`). Their pills, and what Space does at the line's end.
-    private(set) var candidatesFrame: NSRect?
-    private var pills: [(frame: NSRect, label: String, text: String)] = []
+    var candidatesFrame: NSRect?
+    var pills: [(frame: NSRect, label: String, text: String)] = []
     /// Where a conversation can go on (`PanelModel.handoff`), on top: its title, then each choice as a click takes it.
     struct HandoffTarget {
         var shortcut: String
@@ -806,15 +807,15 @@ final class CandidateView: NSView {
     }
     private var handoffTitleFrame: NSRect?
     private(set) var handoffTargets: [HandoffTarget] = []
-    private var inputFrame: NSRect?
+    var inputFrame: NSRect?
     /// The hairline under what is on top (where a conversation can go on, the line of input): its y; nil: neither.
-    private var topRuleY: CGFloat?
+    var topRuleY: CGFloat?
     /// The rows on their way (`PanelModel.pending`): each one's place, its keycap's and its bar's.
-    private var skeletons: [(frame: NSRect, keycap: NSRect?, bar: NSRect)] = []
+    var skeletons: [(frame: NSRect, keycap: NSRect?, bar: NSRect)] = []
     /// A light passing over the bars while they wait (none with Reduce Motion).
     private var shimmer: ShimmerView?
     /// Where the footer's line is, from the top.
-    private(set) var footerY: CGFloat = 0
+    var footerY: CGFloat = 0
 
     /// The icon of the app, folder or file a row opens (`Icon.item`), from memory; nil: not in yet (it is asked for, and
     /// `itemIconsCameIn` says when it is), or none. The input method's reads `ItemIcons`; without it, the symbol.
@@ -844,7 +845,7 @@ final class CandidateView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     /// Whether it is drawn dark (Dark Mode, or a dark appearance given to it).
-    private var isDark: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+    var isDark: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
     // MARK: - Layout
 
@@ -863,7 +864,7 @@ final class CandidateView: NSView {
         // Rows one under another: their text starts after the widest keycap ("Tab", autocomplete's line), a digit's at
         // least, so a label never runs into its text; a list without numbers (one @'s) has no room for them.
         let labels = horizontal ? [] : model.rows.map { $0.label.isEmpty ? 0 : Self.keycapWidth($0.label) }
-        let labelColumn = (labels.max() ?? 0) > 0 ? max(labels.max() ?? 0, Metrics.keycapSize) + Metrics.labelGap : 0
+        let labelColumn = chatLook?.labelColumn ?? ((labels.max() ?? 0) > 0 ? max(labels.max() ?? 0, Metrics.keycapSize) + Metrics.labelGap : 0)
         let inset = p + Metrics.rowInsetX + labelColumn
         chipFrames = nil
         if let chip = model.chip {
@@ -882,7 +883,8 @@ final class CandidateView: NSView {
             y = laidOut.bottom
         }
         inputFrame = nil
-        if let input = inputString() {
+        // A conversation's is at the bottom (`layoutChatInput`).
+        if chatLook == nil, let input = inputString() {
             let size = Self.measure(input, minHeight: 0)
             widest = max(widest, size.width + p + Metrics.rowInsetX - inset)
             inputFrame = NSRect(x: p + Metrics.rowInsetX, y: y + Metrics.rowInsetY, width: Metrics.maxTextWidth, height: size.height)
@@ -903,7 +905,7 @@ final class CandidateView: NSView {
             return top + Metrics.pillHeight + Metrics.stripGap + 2 * Metrics.rowInsetY
         }
         // Below the caret: at the top, under the input line.
-        if side == .below, let strip { y = layoutCandidates(strip, top: y) }
+        if side == .below, chatLook == nil, let strip { y = layoutCandidates(strip, top: y) }
         headerFrame = nil
         if let header = headerString() {
             let size = Self.measure(header, minHeight: 0)
@@ -918,33 +920,11 @@ final class CandidateView: NSView {
         // A column for the icons when any row has one: the text moves right by it.
         let iconColumn = model.rows.contains { $0.icon != nil } ? Metrics.iconSize + Metrics.iconGap : 0
         for (index, row) in model.rows.enumerated() where !horizontal {
-            let header = isHeader(index)
-            let text = rowText(row, header: header, selected: true)
-            let font = row.lead != nil ? Fonts.value : Fonts.text(for: row.kind)
-            let lineHeight = ceil(font.ascender - font.descender + font.leading)
-            // What is on its right (a tag, what ⏎ does) has its room beside the text: the panel is wider by it.
-            let trailing = trailingWidth(row, header: header)
-            let size = Self.measure(text, minHeight: max(lineHeight, iconColumn > 0 ? Metrics.iconSize : 0, labelColumn > 0 ? Metrics.keycapSize : 0))
-            // An arithmetic result without an icon starts where the icons are: its sum under them.
-            let indent = row.lead != nil && row.icon == nil ? 0 : iconColumn
-            widest = max(widest, size.width + indent + (trailing > 0 ? Metrics.trailingGap + trailing : 0))
-            // Drawn as wide as the highlighted one measured (the heavier text): it wraps there, and the lighter as soon
-            // or later, never further right. (A point more: laid out exactly as wide as its longest line, the text can
-            // wrap once more and lose its last line.)
-            // One line next to an icon or a keycap is centered on it.
-            let beside = max(iconColumn > 0 ? Metrics.iconSize : 0, labelColumn > 0 ? Metrics.keycapSize : 0)
-            let textY = y + Metrics.rowInsetY + (beside > lineHeight && size.height <= beside ? (beside - lineHeight) / 2 : 0)
-            let textFrame = NSRect(x: inset + indent, y: textY, width: size.width + 1, height: size.height)
-            let midY = textY + lineHeight / 2
-            let labelFrame = row.label.isEmpty ? NSRect.zero
-                : NSRect(x: p + Metrics.rowInsetX, y: (midY - Metrics.keycapSize / 2).rounded(), width: labels[index], height: Metrics.keycapSize)
-            let iconFrame = row.icon.map { _ in
-                NSRect(x: inset, y: (midY - Metrics.iconSize / 2).rounded(), width: Metrics.iconSize, height: Metrics.iconSize)
-            }
-            rowLayouts.append(RowLayout(
-                frame: NSRect(x: p, y: y, width: 0, height: size.height + 2 * Metrics.rowInsetY),
-                textFrame: textFrame, labelFrame: labelFrame, iconFrame: iconFrame, lineMidY: midY, header: header))
-            y += size.height + 2 * Metrics.rowInsetY + (header ? Metrics.headerRowGap : 0)
+            let laidOut = chatLook?.layoutRow(self, row, top: y, inset: inset)
+                ?? layoutRow(row, index: index, top: y, inset: inset, labelWidth: labels[index], columns: (labelColumn, iconColumn))
+            rowLayouts.append(laidOut.layout)
+            widest = max(widest, laidOut.width)
+            y = laidOut.layout.frame.maxY + (laidOut.layout.header ? Metrics.headerRowGap : 0)
         }
         // The rows on their way, under those in: a row of the results' height each.
         skeletons = []
@@ -967,8 +947,9 @@ final class CandidateView: NSView {
             statusFrame = NSRect(x: statusX, y: y + Metrics.rowInsetY, width: Metrics.maxTextWidth, height: size.height)
             y += size.height + 2 * Metrics.rowInsetY
         }
-        // Above the caret: under the rows and the status, just above the footer.
-        if side == .above, let strip { y = layoutCandidates(strip, top: y) }
+        // A conversation's line of input, under them; above the caret, or with that line: just above the footer.
+        if let field = chatLook?.layoutInput(self, top: y, inset: inset) { (y, widest) = (field.bottom, max(widest, field.width)) }
+        if side == .above || chatLook != nil, let strip { y = layoutCandidates(strip, top: y) }
 
         // In a row, as wide as the candidates need (and the status, the footer); in a column, at least `minWidth`.
         var width = horizontal ? max(cellsWidth, widest > 0 ? inset + widest + Metrics.rowInsetX + p : 0)
@@ -1068,7 +1049,7 @@ final class CandidateView: NSView {
     }
 
     /// How much taller than `maxHeight` the panel would be (its rows scroll instead).
-    private var overflow: CGFloat = 0
+    var overflow: CGFloat = 0
 
     /// The candidates side by side (`PanelModel.horizontal`), as many to a line as fit in `maxRowWidth`
     /// (`CandidateLayout.flow`): each a cell with its number's keycap and its word, one line, a long one cut short with
@@ -1108,7 +1089,7 @@ final class CandidateView: NSView {
         return (top + (frames.map(\.maxY).max() ?? 0), (frames.map(\.maxX).max() ?? 0) + 2 * p)
     }
 
-    private static func measure(_ text: NSAttributedString, minHeight: CGFloat) -> NSSize {
+    static func measure(_ text: NSAttributedString, minHeight: CGFloat) -> NSSize {
         let rect = text.boundingRect(
             with: NSSize(width: Metrics.maxTextWidth, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading])
@@ -1117,7 +1098,7 @@ final class CandidateView: NSView {
 
     /// How wide `text` is in `font` (one of `Fonts`): the small words measured again and again with each key (keys,
     /// numbers, what ⏎ does, tags, pills) kept, a few hundred at most.
-    private static func width(_ text: String, _ font: NSFont) -> CGFloat {
+    static func width(_ text: String, _ font: NSFont) -> CGFloat {
         let key = MeasuredText(text: text, font: ObjectIdentifier(font))
         if let width = measured[key] { return width }
         if measured.count > 400 { measured.removeAll(keepingCapacity: true) }
@@ -1153,19 +1134,19 @@ final class CandidateView: NSView {
     }
 
     /// Whether a row's label is a key ("1", "0", "⏎", "Tab"), drawn on a keycap, rather than a mark ("✓", "›").
-    private static func isKey(_ label: String) -> Bool {
+    static func isKey(_ label: String) -> Bool {
         guard let first = label.first else { return false }
         return first.isNumber || first.isLetter || "⏎↩⌘⌥⇧⌃".contains(first)
     }
 
     /// The width a row's label takes: a keycap at least square, a mark as wide as it is.
-    private static func keycapWidth(_ label: String) -> CGFloat {
+    static func keycapWidth(_ label: String) -> CGFloat {
         let text = ceil(width(label, Fonts.label))
         return isKey(label) ? max(Metrics.keycapSize, text + 10) : max(Metrics.keycapSize, text)
     }
 
     /// A small keycap's width for `key` (the footer's, a row's right side's).
-    private static func smallKeycapWidth(_ key: String) -> CGFloat {
+    static func smallKeycapWidth(_ key: String) -> CGFloat {
         max(Metrics.smallKeycapHeight, ceil(width(key, Fonts.key)) + 10)
     }
 
@@ -1248,7 +1229,8 @@ final class CandidateView: NSView {
     }
 
     private func headerString() -> NSAttributedString? {
-        model.headerText.map {
+        if let chat = model.chat, let chatLook { return chatLook.header(self, chat) }
+        return model.headerText.map {
             NSAttributedString(string: $0, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
         }
     }
@@ -1273,9 +1255,9 @@ final class CandidateView: NSView {
     // MARK: - Drawing
 
     /// The colors for the drawing under way (`palette`): as the appearance has them, and Increase contrast.
-    private lazy var palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
+    lazy var palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
     /// The accent color as text on the highlighted row (`Palette.selectedInk`), for the drawing under way.
-    private var ink: NSColor { palette.selectedInk }
+    var ink: NSColor { palette.selectedInk }
 
     override func draw(_ dirtyRect: NSRect) {
         let dark = isDark
@@ -1288,21 +1270,7 @@ final class CandidateView: NSView {
             shape.fill()
         }
 
-        if let chip = model.chip, let frames = chipFrames {
-            // A pill, as the system's tokens; the part under the pointer a little stronger: each is a button.
-            let radius = frames.whole.height / 2
-            accent.withAlphaComponent(dark ? 0.24 : 0.12).setFill()
-            NSBezierPath(roundedRect: frames.whole, xRadius: radius, yRadius: radius).fill()
-            if let part = hoveredChip {
-                accent.withAlphaComponent(dark ? 0.34 : 0.2).setFill()
-                NSBezierPath(roundedRect: part == .source ? frames.source : frames.target, xRadius: radius, yRadius: radius).fill()
-            }
-            let (source, arrow, target) = chipStrings(chip)
-            for (text, frame) in [(source, frames.source), (arrow, frames.arrow), (target, frames.target)] {
-                let size = text.size()
-                text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
-            }
-        }
+        drawChip(dark: dark)
         let lineInset = Metrics.padding + Metrics.rowInsetX
         if let handoffTitleFrame, let handoff = model.handoff {
             handoffTitle(handoff).draw(with: handoffTitleFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
@@ -1310,7 +1278,9 @@ final class CandidateView: NSView {
         for (index, target) in handoffTargets.enumerated() {
             drawHandoffTarget(target, hovered: index == hoveredHandoff, dark: dark)
         }
-        if let inputFrame, let input = inputString() {
+        if let chatLook {
+            chatLook.drawField(self, dark: dark)
+        } else if let inputFrame, let input = inputString() {
             input.draw(with: inputFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
         }
         // Under them, a line as under a text being typed.
@@ -1321,6 +1291,7 @@ final class CandidateView: NSView {
 
         NSGraphicsContext.saveGraphicsState()
         if let rowsClip { NSBezierPath(rect: rowsClip).addClip() }
+        let fading = chatLook?.beginFade(self) ?? false
         // In a row, the highlight is a pill around the candidate, as in macOS's own panel; in a column a rounded wash.
         func radius(_ frame: NSRect) -> CGFloat { model.horizontal ? frame.height / 2 : Metrics.rowRadius }
         if let index = hovered, index != model.highlighted, rowLayouts.indices.contains(index) {
@@ -1345,7 +1316,9 @@ final class CandidateView: NSView {
             let bar = skeleton.bar
             NSBezierPath(roundedRect: bar, xRadius: bar.height / 2, yRadius: bar.height / 2).fill()
         }
+        chatLook?.endFade(self, fading)
         NSGraphicsContext.restoreGraphicsState()
+        chatLook?.drawMarks(self, dark: dark)
 
         if let statusFrame, let status = statusString() {
             status.draw(with: statusFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
@@ -1362,6 +1335,7 @@ final class CandidateView: NSView {
 
     /// A row: its keycap (or mark), icon and text, and what it has on its right.
     private func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
+        if let chatLook, row.chatLine != nil { return chatLook.drawRow(self, row, index: index, layout: layout, dark: dark) }
         let highlighted = index == model.highlighted
         let accent = NSColor.controlAccentColor
         if layout.header {
@@ -1529,7 +1503,7 @@ final class CandidateView: NSView {
     }
 
     /// `key` centered on a rounded square (`frame`), filled, and outlined with a hairline when `stroke` is given.
-    private static func drawKeycap(_ key: String, in frame: NSRect, font: NSFont, radius: CGFloat, fill: NSColor, textColor: NSColor,
+    static func drawKeycap(_ key: String, in frame: NSRect, font: NSFont, radius: CGFloat, fill: NSColor, textColor: NSColor,
                                    stroke: NSColor? = nil) {
         let shape = NSBezierPath(roundedRect: frame.insetBy(dx: 0.25, dy: 0.25), xRadius: radius, yRadius: radius)
         fill.setFill()
@@ -1545,13 +1519,13 @@ final class CandidateView: NSView {
     }
 
     /// A hairline across, at `y`.
-    private static func hairline(y: CGFloat, from left: CGFloat, to right: CGFloat) {
+    static func hairline(y: CGFloat, from left: CGFloat, to right: CGFloat) {
         NSColor.separatorColor.setFill()
         NSRect(x: left, y: y, width: right - left, height: 0.5).fill()
     }
 
     /// The accent color as text: a little darker on light, lighter on dark, to read on its own tint.
-    private static func accentInk(dark: Bool) -> NSColor {
+    static func accentInk(dark: Bool) -> NSColor {
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
         return dark ? accent.blended(withFraction: 0.25, of: .white) ?? accent : accent.blended(withFraction: 0.2, of: .black) ?? accent
     }
@@ -1813,38 +1787,64 @@ extension CandidateView {
                                       statusFrame: statusFrame, footerFrame: footer)
     }
 
-    /// `text` on one line no wider than `width`: as it is, or its longest start that fits with "…" after it (whole
-    /// characters, so an emoji or a Hangul syllable isn't split).
-    static func fitted(_ text: NSAttributedString, width: CGFloat) -> NSAttributedString {
-        guard text.length > 0, ceil(text.size().width) > width else { return text }
-        let string = text.string as NSString
-        var ends: [Int] = [0]  // where each character ends, in UTF-16
-        string.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: .byComposedCharacterSequences) {
-            _, range, _, _ in ends.append(range.upperBound)
+    /// Translate as You Type's chip: a pill, as the system's tokens; the part under the pointer a little stronger: each is
+    /// a button.
+    private func drawChip(dark: Bool) {
+        guard let chip = model.chip, let frames = chipFrames else { return }
+        let accent = NSColor.controlAccentColor, radius = frames.whole.height / 2
+        accent.withAlphaComponent(dark ? 0.24 : 0.12).setFill()
+        NSBezierPath(roundedRect: frames.whole, xRadius: radius, yRadius: radius).fill()
+        if let part = hoveredChip {
+            accent.withAlphaComponent(dark ? 0.34 : 0.2).setFill()
+            NSBezierPath(roundedRect: part == .source ? frames.source : frames.target, xRadius: radius, yRadius: radius).fill()
         }
-        func cut(_ end: Int) -> NSAttributedString {
-            // Not "word …": the space before the "…" goes.
-            var end = end
-            while end > 0, let scalar = Unicode.Scalar(string.character(at: end - 1)), CharacterSet.whitespaces.contains(scalar) { end -= 1 }
-            let out = NSMutableAttributedString(attributedString: text.attributedSubstring(from: NSRange(location: 0, length: end)))
-            out.append(NSAttributedString(string: "…", attributes: text.attributes(at: max(end - 1, 0), effectiveRange: nil)))
-            return out
+        let (source, arrow, target) = chipStrings(chip)
+        for (text, frame) in [(source, frames.source), (arrow, frames.arrow), (target, frames.target)] {
+            let size = text.size()
+            text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
         }
-        // The most characters that fit with the "…" (none at least).
-        var low = 0, high = ends.count - 1
-        while low < high {
-            let mid = (low + high + 1) / 2
-            if ceil(cut(ends[mid]).size().width) <= width { low = mid } else { high = mid - 1 }
+    }
+
+    /// Row `index` laid out from `top` (`relayout`), its text at `inset`, after its label's column and its icon's
+    /// (`columns`; `labelWidth`: its own label's): the width it needs right of `inset`.
+    private func layoutRow(_ row: PanelModel.Row, index: Int, top y: CGFloat, inset: CGFloat, labelWidth: CGFloat,
+                           columns: (label: CGFloat, icon: CGFloat)) -> (layout: RowLayout, width: CGFloat) {
+        let p = Metrics.padding, (labelColumn, iconColumn) = columns
+        let header = isHeader(index)
+        let text = rowText(row, header: header, selected: true)
+        let font = row.lead != nil ? Fonts.value : Fonts.text(for: row.kind)
+        let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        // What is on its right (a tag, what ⏎ does) has its room beside the text: the panel is wider by it.
+        let trailing = trailingWidth(row, header: header)
+        let size = Self.measure(text, minHeight: max(lineHeight, iconColumn > 0 ? Metrics.iconSize : 0, labelColumn > 0 ? Metrics.keycapSize : 0))
+        // An arithmetic result without an icon starts where the icons are: its sum under them.
+        let indent = row.lead != nil && row.icon == nil ? 0 : iconColumn
+        // Drawn as wide as the highlighted one measured (the heavier text): it wraps there, and the lighter as soon
+        // or later, never further right. (A point more: laid out exactly as wide as its longest line, the text can
+        // wrap once more and lose its last line.)
+        // One line next to an icon or a keycap is centered on it.
+        let beside = max(iconColumn > 0 ? Metrics.iconSize : 0, labelColumn > 0 ? Metrics.keycapSize : 0)
+        let textY = y + Metrics.rowInsetY + (beside > lineHeight && size.height <= beside ? (beside - lineHeight) / 2 : 0)
+        let textFrame = NSRect(x: inset + indent, y: textY, width: size.width + 1, height: size.height)
+        let midY = textY + lineHeight / 2
+        let labelFrame = row.label.isEmpty ? NSRect.zero
+            : NSRect(x: p + Metrics.rowInsetX, y: (midY - Metrics.keycapSize / 2).rounded(), width: labelWidth, height: Metrics.keycapSize)
+        let iconFrame = row.icon.map { _ in
+            NSRect(x: inset, y: (midY - Metrics.iconSize / 2).rounded(), width: Metrics.iconSize, height: Metrics.iconSize)
         }
-        return cut(ends[low])
+        let layout = RowLayout(frame: NSRect(x: p, y: y, width: 0, height: size.height + 2 * Metrics.rowInsetY),
+                               textFrame: textFrame, labelFrame: labelFrame, iconFrame: iconFrame, lineMidY: midY, header: header)
+        return (layout, size.width + indent + (trailing > 0 ? Metrics.trailingGap + trailing : 0))
     }
 
     /// Rows one under another taller than `maxHeight`: shown between `rowsTop` and what is left above the status and
     /// footer (the title and the line of input stay on top), moved up. A conversation's to show the bottom of the last
     /// one, or the highlighted one when it is above (an earlier answer picked with ↑), or as far as the wheel moved them;
     /// a list's as little as brings the highlighted row into view (↑↓, the wheel) from where they were. The status, the
-    /// candidates' line under them (above the caret) and the footer move up with the bottom of the panel.
+    /// candidates' line under them (above the caret) and the footer move up with the bottom of the panel. A conversation
+    /// drawn as a chat's as its look has them (`CandidateChatLook.fit`).
     private func fitRows(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {
+        if let chatLook { return chatLook.fit(self, height: height, rowsTop: rowsTop, rowsBottom: rowsBottom, width: width) }
         let previous = rowsShift
         rowsShift = 0
         rowsClip = nil
@@ -1882,47 +1882,26 @@ extension CandidateView {
     }
 }
 
-/// A light passing over the bars of rows on their way (`PanelModel.pending`), left to right, again and again: Core
-/// Animation's, so the main thread (the keys) isn't asked for it. Drawn over the bars, which the panel draws; nothing to
-/// click (clicks go to the panel), and nothing in an offscreen image.
-private final class ShimmerView: NSView {
-    private let gradient = CAGradientLayer()
-    private let mask = CAShapeLayer()
+extension CandidateView {
+    /// How a conversation drawn as a chat (`PanelModel.chat`) is laid out and drawn: the input method's
+    /// (CandidatePanel+Chat.swift), set as it starts. Without it (a program of this file alone) such a conversation is
+    /// laid out as rows like any others; `chatLook` is it while the model is one.
+    static var chatLook: CandidateChatLook?
+    var chatLook: CandidateChatLook? { model.chat == nil ? nil : Self.chatLook }
+}
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        wantsLayer = true
-        gradient.startPoint = CGPoint(x: 0, y: 0.5)
-        gradient.endPoint = CGPoint(x: 1, y: 0.5)
-        gradient.mask = mask
-        layer?.addSublayer(gradient)
-        let sweep = CABasicAnimation(keyPath: "locations")
-        sweep.fromValue = [-0.6, -0.3, 0]
-        sweep.toValue = [1, 1.3, 1.6]
-        sweep.duration = 1.4
-        sweep.repeatCount = .infinity
-        gradient.add(sweep, forKey: "sweep")
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    /// The bars, in its own coordinates from its top left, and the light's color for the appearance.
-    func update(bars: [NSRect], dark: Bool) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        gradient.frame = bounds
-        let light = NSColor.white.withAlphaComponent(dark ? 0.1 : 0.55).cgColor, clear = NSColor.white.withAlphaComponent(0).cgColor
-        gradient.colors = [clear, light, clear]
-        let path = CGMutablePath()
-        let flipped = gradient.contentsAreFlipped()
-        for bar in bars {
-            // Unless the layers are flipped, their y goes up: the bar's from the bottom.
-            let rect = CGRect(x: bar.minX, y: flipped ? bar.minY : bounds.height - bar.maxY, width: bar.width, height: bar.height)
-            path.addRoundedRect(in: rect, cornerWidth: bar.height / 2, cornerHeight: bar.height / 2)
-        }
-        mask.path = path
-        CATransaction.commit()
-    }
+/// What lays out and draws a conversation drawn as a chat on the panel (`CandidateView.chatLook`): its header, a row,
+/// the line of input at the bottom, how the rows scroll, and what goes over them.
+@MainActor
+protocol CandidateChatLook {
+    var labelColumn: CGFloat { get }
+    func header(_ view: CandidateView, _ chat: PanelModel.Chat) -> NSAttributedString
+    func layoutRow(_ view: CandidateView, _ row: PanelModel.Row, top: CGFloat, inset: CGFloat) -> (layout: CandidateView.RowLayout, width: CGFloat)
+    func layoutInput(_ view: CandidateView, top: CGFloat, inset: CGFloat) -> (bottom: CGFloat, width: CGFloat)?
+    func fit(_ view: CandidateView, height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat)
+    func drawRow(_ view: CandidateView, _ row: PanelModel.Row, index: Int, layout: CandidateView.RowLayout, dark: Bool)
+    func drawField(_ view: CandidateView, dark: Bool)
+    func beginFade(_ view: CandidateView) -> Bool
+    func endFade(_ view: CandidateView, _ begun: Bool)
+    func drawMarks(_ view: CandidateView, dark: Bool)
 }
