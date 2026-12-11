@@ -8,8 +8,9 @@ import InputMethodKit
 /// shows on ⌃V, and ⏎ puts a two-line row in through IMK, into an NSTextView and into Slack's composer in the Electron
 /// harness (where `ALLINONEIME_ELECTRON_HARNESS` names it), nothing sent; over a selection there it takes the selection's
 /// place, and with an emoji before the caret the keys the panel takes leave the text as it was; where the page tells no
-/// caret, ⌃V is the app's. A kept image chosen shows its larger picture beside the panel (`ImagePreview`), gone with it. The history is the self-test's own, and so is what ⌃V reads of the clipboard: the user's
-/// clipboard and history file are never read or written.
+/// caret, ⌃V is the app's. A kept image chosen shows its larger picture beside the panel (`ImagePreview`), gone with it; a
+/// text's preview is ClipboardTextPreviewSelfTest.swift's. The history is the self-test's own, and so is what ⌃V reads of
+/// the clipboard: the user's clipboard and history file are never read or written.
 extension SelfTest {
     /// The run of `--clipboard-only`, from `run` once the controller is made: this step only, the user's config checked
     /// as it was (`userConfig`).
@@ -22,6 +23,7 @@ extension SelfTest {
         controller.ensureEngine()
         controller.applySettings()
         testClipboardHistory(controller, client, snapshotDirectory: snapshotDirectory)
+        testClipboardTextPreview(controller, client, snapshotDirectory: snapshotDirectory)
         controller.deactivateServer(client)
         check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
         return summary()
