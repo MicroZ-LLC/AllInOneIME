@@ -220,7 +220,8 @@ struct FrontPointerWhoDoesItAcceptanceTests {
 
 // Through a field's session, typed as pinyin, with FrontContextAcceptanceTests' stand-ins (its readings A-F hold, and
 // FrontContextFollowsTextAcceptanceTests' G-I, FrontContextRevision5AcceptanceTests' J-M, FrontContextRevision6's N-P),
-// as FrontContextXiaAcceptanceTests reads them.
+// as FrontContextXiaAcceptanceTests reads them. Rewritten to revision 10 (0.7.8: One @'s two ask rows), with
+// FrontContextAskRowsRig.swift's readings R1-R9.
 
 @Suite(.serialized, FrontContextOn())
 struct FrontContextWhoDoesItAcceptanceTests {
@@ -231,29 +232,18 @@ struct FrontContextWhoDoesItAcceptanceTests {
     typealias Revision5 = FrontContextRevision5AcceptanceTests
     typealias Request = FrontContextRevision5AcceptanceTests.Request
 
-    /// Point 1: "@我看下这个" and "@这个我看下" are as before the feature: the window never asked, the same request.
+    /// Rewritten (revision 10; was: never asked). Point 1: "@我看下这个" and "@这个我看下" don't point: One @'s rows keep
+    /// their usual order (the window read on the device after the pause, never sent), ⏎ sends the same request.
     @Test(arguments: [Request("", "我看下这个", pinyin: "wokanxiazhege"), Request("", "这个我看下", pinyin: "zhegewokanxia")])
     func point1_theSpeakerDoingItIsAsBefore(request: Request) async {
-        await Revision5.expectAsBeforeTheFeature(request)
+        await AskRowsRig.expectUsualOrder(request)
     }
 
-    /// Point 3 (and 6): "@这个帮我总结下" reads the window while typing, Ask AI first and chosen, ⏎ sends it with the window.
+    /// Rewritten (revision 10; was: the chip, then Ask AI first). Point 3 (and 6): "@这个帮我总结下" points while typing:
+    /// the second row first and highlighted, naming the window; one ⏎ sends the request with it.
     @Test func point3_thisHelpMeSummarizeReadsTheWindowAndAskAISendsIt() async {
-        let field = Field(Shell(Suite.window))
-        field.type("@")
-        field.write(pinyin: "zhegebangwozongjiexia")
-        #expect(field.host.composer.draft == "@这个帮我总结下", "\(field.host.composer.draft)")
-        #expect(await field.settle { field.header.contains(Follows.windowChip) }, "the window wasn't read: \(field.header)")
-        #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
-        #expect(field.model.requests.isEmpty, "sent before the action key: \(field.model.requests.map(\.prompt))")
-        let rows = Follows.rows(field)
-        #expect(rows.first?.contains("Ask AI") == true, "Ask AI isn't the first row: \(rows)")
-        #expect(field.host.panel?.highlighted == 0, "the first row isn't chosen: \(String(describing: field.host.panel?.highlighted))")
-        let sent = await field.returnSends()?.prompt
-        #expect(sent != nil, "⏎ sent nothing; rows: \(rows)")
-        #expect(Follows.sentTheWindow(field), "the window's text isn't in the request: \(sent ?? "nil")")
-        #expect(sent?.contains("总结") == true, "the request itself isn't in what was sent: \(sent ?? "nil")")
-        #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
-        #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
+        guard let sent = await AskRowsRig.expectSecondFirstAndSent(Request("", "这个帮我总结下", pinyin: "zhegebangwozongjiexia"))
+        else { return }
+        #expect(sent.contains("总结"), "the request itself isn't in what was sent: \(sent)")
     }
 }

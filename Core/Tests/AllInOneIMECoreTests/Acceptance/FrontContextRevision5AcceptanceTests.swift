@@ -17,6 +17,9 @@ import AllInOneIMETestSupport
 //  M. "Sends only after the named chip was shown": when a request first reaches the model, a panel has already shown the
 //     chip that names what was read ("Slack: conversation, 3 messages"), not only "Reading…". Revision 6 settles what
 //     Revision 5 left open: the held key never sends by itself; the next key does.
+// Revision 10 (0.7.8): One @ and `@question` read the window on the device after a typing pause whatever the words, show
+// no chip, and let the words choose only which of the two ask rows is first; one key sends. Their cases here were
+// rewritten to it (FrontContextAskRowsRig.swift's readings R1-R9); `@translate` and `@improve` keep revisions 1-7.
 
 @Suite(.serialized, FrontContextOn())
 struct FrontContextRevision5AcceptanceTests {
@@ -162,13 +165,19 @@ struct FrontContextRevision5AcceptanceTests {
 
     static let places: [Request] = [
         Request("translate", "书在桌子上面", pinyin: "shuzaizhuozishangmian"),
-        Request("", "the temperature is above 30 degrees"),
         Request("translate", "需要三个月以上", pinyin: "xuyaosangeyueyishang"),
     ]
 
+    /// `@translate` (revisions 1-7); One @'s case is `point21_aLocationWordAsAPlaceKeepsOneAtsUsualOrder`.
     @Test(arguments: places)
     func point21_aLocationWordAsAPlaceNeverAsks(request: Request) async {
         await Self.expectAsBeforeTheFeature(request)
+    }
+
+    /// Rewritten (revision 10) from One @'s case of the test above (was: never asked): "the temperature is above 30
+    /// degrees" doesn't point: the usual order, the window read on the device but never sent, ⏎ as without the feature.
+    @Test func point21_aLocationWordAsAPlaceKeepsOneAtsUsualOrder() async {
+        await AskRowsRig.expectUsualOrder(Request("", "the temperature is above 30 degrees"))
     }
 
     static let above: [Request] = [
@@ -176,19 +185,16 @@ struct FrontContextRevision5AcceptanceTests {
         Request("", "summarize the message above"),
     ]
 
+    /// Rewritten (revision 10; was: the chip in the header, then ⏎): what is above points: the second row first and
+    /// highlighted, naming the window; one ⏎ sends it.
     @Test(arguments: above)
-    func point21_aLocationWordForWhatIsAboveAsks(request: Request) async {
-        let field = Field(Shell(Suite.window), english: request.english)
-        request.write(field)
-        #expect(field.host.composer.draft == request.draft, "\(field.host.composer.draft)")
-        #expect(await field.settle { field.header.contains(Follows.windowChip) }, "the chip: \(field.header)")
-        #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
-        let sent = await field.returnSends()?.prompt
-        #expect(Follows.sentTheWindow(field), "the window didn't go: \(sent ?? "nil")")
+    func point21_aLocationWordForWhatIsAbovePutsTheSecondRowFirst(request: Request) async {
+        await AskRowsRig.expectSecondFirstAndSent(request)
     }
 
-    /// Revision 5 (from this agent's round 2): "他说的" as the whole request (@translate: the window is what is worked on)
-    /// and after a request verb (One @: asked); the 的 that belongs to the pointer isn't stripped.
+    /// Revision 5 (from this agent's round 2): "他说的" as the whole request (@translate: the window is what is worked on,
+    /// revisions 1-7) and after a request verb (One @, rewritten to revision 10: the second row first, one ⏎ sends the
+    /// window); the 的 that belongs to the pointer isn't stripped.
     @Test func revision5_heSaidAsTheWholeRequestAndAfterAVerb() async {
         let translate = Field(Shell(Suite.window))
         translate.pick("translate")
@@ -199,14 +205,7 @@ struct FrontContextRevision5AcceptanceTests {
         #expect(prompt.contains("Bread \(Suite.marker)"), "the window's text isn't what is translated: \(prompt)")
         #expect(!prompt.contains("他说的"), "the pointer was sent as text: \(prompt)")
 
-        let oneAt = Field(Shell(Suite.window))
-        oneAt.type("@")
-        oneAt.write(pinyin: "zongjietashuode")
-        #expect(oneAt.host.composer.draft == "@总结他说的", "\(oneAt.host.composer.draft)")
-        #expect(await oneAt.settle { oneAt.header.contains(Follows.windowChip) }, "the chip: \(oneAt.header)")
-        #expect(oneAt.shell.asks == 1, "asked \(oneAt.shell.asks) times")
-        _ = await oneAt.returnSends()
-        #expect(Follows.sentTheWindow(oneAt), "the window didn't go")
+        await AskRowsRig.expectSecondFirstAndSent(Request("", "总结他说的", pinyin: "zongjietashuode"))
     }
 
     // MARK: - 23. ⌘R on a saved question with a pointer: never asked
@@ -239,8 +238,10 @@ struct FrontContextRevision5AcceptanceTests {
 
     /// Point 6's way: the window is being read when the action key comes, the key is held. Nothing reaches the model
     /// before the chip that names what was read has shown (reading M), nor by the held key at all (Revision 6); the next
-    /// key sends the request with the window, once.
-    @Test(arguments: [Request("question", "这个是什么意思", pinyin: "zhegeshishenmeyisi"), Request("translate", "这个", pinyin: "zhege")])
+    /// key sends the request with the window, once. `@translate` (revisions 1-7); `@question`'s case, rewritten to
+    /// revision 10 (the held key sends once read, no second key), is FrontContextRevision6AcceptanceTests'
+    /// `point27_questionReturnWhileReadingSendsOnceRead`.
+    @Test(arguments: [Request("translate", "这个", pinyin: "zhege")])
     func revision5_heldActionKeySendsOnlyAfterTheNamedChipWasShown(request: Request) async {
         let field = Field(Shell(Suite.conversation, held: true))
         defer { field.shell.letGo(2) }
@@ -261,26 +262,28 @@ struct FrontContextRevision5AcceptanceTests {
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
     }
 
-    /// The hold path of Revision 3: the action key that first made the text point only brings the window; another action
-    /// key while "Reading…" shows sends nothing, neither then nor once the window is read; the key after the chip sends.
+    /// Rewritten (revision 10; was revision 3's hold path: the key that made the text point brought the window, another
+    /// key while "Reading…" showed sent nothing, the key after the chip sent). Now one key: "summarize this", a pause (the
+    /// second row first), ⏎ while "Reading…" shows is held, and a second ⏎ meanwhile sends nothing more: once read,
+    /// exactly one request goes, with the window. One @ and `@question`.
     @Test(arguments: ["", "question"])
-    func revision5_actionKeyDuringReadingInTheHoldPathDoesNotSend(command: String) async {
+    func revision5_actionKeyDuringReadingInTheHoldPathDoesNotSend(command: String) async throws {
+        typealias Rig = AskRowsRig
         let field = Field(Shell(Suite.window, held: true), english: true)
         defer { field.shell.letGo(2) }
-        if command.isEmpty { field.type("@") } else { field.pick(command) }
-        field.type("summarize this")
+        Request(command, "summarize this").write(field)
+        try #require(Rig.secondIndex(field) != nil, "no \"\(Rig.second)\" row: \(Rig.shown(field))")
+        #expect(await field.settle { field.shell.reads == 1 && Rig.secondIndex(field) == 0 && Rig.comment(field).contains(Suite.reading) },
+                "not read: \(Rig.shown(field))")
         field.press(FakeHost.enter)
-        #expect(await field.settle { field.shell.reads == 1 && field.header.contains(Suite.reading) }, "not read: \(field.header)")
+        await field.wait(0.3)
         field.press(FakeHost.enter)
         await field.wait(0.5)
-        #expect(field.model.requests.isEmpty, "the key during \"Reading…\" sent: \(field.model.requests.map(\.prompt))")
+        #expect(field.model.requests.isEmpty, "a key during \"Reading…\" sent: \(Rig.prompts(field))")
         field.shell.letGo()
-        #expect(await field.settle { field.header.contains(Follows.windowChip) }, "the chip: \(field.header)")
+        #expect(await field.settle { !field.model.requests.isEmpty }, "the held key sent nothing once read")
         await field.wait(0.5)
-        #expect(field.model.requests.isEmpty, "the key during \"Reading…\" sent once read: \(field.model.requests.map(\.prompt))")
-        field.press(FakeHost.enter)
-        #expect(await field.settle { !field.model.requests.isEmpty }, "the key after the chip sent nothing")
-        #expect(Follows.sentTheWindow(field), "sent without the window: \(field.model.requests.map(\.prompt))")
+        #expect(Follows.sentTheWindow(field), "sent without the window: \(Rig.prompts(field))")
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
     }
 }

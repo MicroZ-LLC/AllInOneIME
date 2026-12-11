@@ -315,8 +315,8 @@ extension SettingsSpot {
             return UIText.triggered(tr("网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
                                        "The address and what's on screen go along, never a password field; needs Accessibility."))
         }
-        return UIText.triggered(tr("在 @ 后说“这个”“上面”“他说的”（如“@ 总结这个”），就读眼前窗口里看得到的文字：聊天的对话、网页、访达里选中的文件，或别的 App 的窗口，发送前先显示出来；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
-                            "Say “this”, “above” or “what he said” after @ (as in “@ summarize this”) and the text you can see in the window in front goes along: a chat's conversation, a web page, Finder's selected files or another app's window, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility."))
+        return UIText.triggered(tr("在 @ 或 @question 后面打字时，这台 Mac 会读你打字的那个窗口里看得到的文字（聊天的对话、网页、访达里选中的文件，或别的 App 的窗口），列表里多一行「问 AI · 带上眼前的内容」，写明会带什么；只有选这一行才发出去。@translate、@improve、@reply 和你的提示词命令在你说“这个”“上面”时带上它，发送前先显示；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+                            "While you type after @ or @question, this Mac reads the text you can see in the window you type in (a chat's conversation, a web page, Finder's selected files or another app's window), so the list can offer “Ask AI · with what's in front” and say what it would send; it leaves the Mac only if you pick that row. @translate, @improve, @reply and your prompt commands take it when you say “this” or “above”, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility."))
     }
 
     static var learnEnglishWordsNote: String {

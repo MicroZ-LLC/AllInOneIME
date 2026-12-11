@@ -41,6 +41,8 @@ extension PanelPresenter {
         }
         // ⌥ and a row's number picks it: said once in the keys at the bottom (owner, 0.7.5).
         if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("直接选", "pick", key: "oneAt.pickByPlace"))) }
+        // Nothing readable in front, where the text points at it or a key was used on its dimmed row: how to give it.
+        if composer.aheadSaysUnreadable { model.status = .hint(FrontContext.cantRead(t, terms: terms)) }
     }
 
     /// A row of the one @ list: what ⏎ does, in the interface language, and the command's name with the magic key.
@@ -87,6 +89,8 @@ extension PanelPresenter {
             return Row(label: "", text: t.tr("提醒：\(when) \(reminder.title)", "Reminder: \(when) \(reminder.title)"),
                        comment: named(.reminder), kind: .candidate, icon: IconToken.command(.reminder),
                        action: t.tr("加到提醒事项", "add to Reminders"))
+        case .askFront, .write(.question):
+            return askRow(action, composer)  // PanelPresenter+Question.swift
         case let .write(command):
             return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
