@@ -36,7 +36,7 @@ extension QuestionChat {
         /// answer reads as before 0.7.8. A model that wrote two blocks (review of 0.7.8) has neither shown raw: both go,
         /// the last one's versions offered.
         public static func parse(_ text: String, complete: Bool) -> (answer: String, versions: [String]) {
-            var lines = text.components(separatedBy: "\n")
+            var lines = Self.lines(text)
             if !complete, let last = lines.last, mayOpen(last, after: lines.dropLast()) {
                 lines.removeLast()
                 while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { lines.removeLast() }
@@ -76,6 +76,13 @@ extension QuestionChat {
             guard !versions.isEmpty else { return answer }
             let block = "```\(tag)\n" + versions.joined(separator: "\n\(separator)\n") + "\n```"
             return answer.isEmpty ? block : answer + "\n\n" + block
+        }
+
+        /// `text`'s lines, without their ends: "\n", "\r\n" or "\r" (none of them kept in a line, so none in the answer
+        /// shown or a version). Split by Character, the standard library's, the same everywhere: "\r\n" is one, which
+        /// `components(separatedBy: "\n")` splits on Apple's Foundation but not on Linux's (core-test (Linux), 0.7.8).
+        static func lines(_ text: String) -> [String] {
+            text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }.map(String.init)
         }
 
         /// Whether `line` opens the block: "```drafts", in any case, spaces around it or after the backticks.
