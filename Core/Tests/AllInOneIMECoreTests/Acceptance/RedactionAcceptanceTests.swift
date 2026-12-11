@@ -282,7 +282,7 @@ struct GoldenScenario: Sendable {
         GoldenScenario(name: "openai-both-jargon", wire: .openai,
                        jargon: [JargonEntry(term: "对齐", meaning: "align"), JargonEntry(term: "抓手", meaning: "lever")], base: {
             var c = Config.default
-            c.rewriteStyles = ["黑话", "润色"]
+            c.presetCommands["improve"] = PresetOverride(prompt: jargonImprovePrompt)
             return c
         }, run: { $0.convert("我们需要先统一一下目标再开始做", mode: .both) }),
         GoldenScenario(name: "ollama-question", wire: .ollama, jargon: [], base: { Config.default },
@@ -312,7 +312,16 @@ struct GoldenScenario: Sendable {
     }
 
     enum GoldenError: Error { case requests(Int) }
+
+    /// 0.7.8: `@improve`, `@translate` and prompt commands are AI commands, whose requests changed on purpose (spec rule
+    /// 9): their release-0.6.3 digests no longer apply. What hiding must not change in them is checked against the same
+    /// request with hiding off and no words instead. `@question` and `@edit` are unchanged (rule 17): still 0.6.3's.
+    static let aiCommands: Set<String> = ["bedrock-convert-zh", "anthropic-improve-en", "gemini-translate-zh",
+                                          "openai-both-jargon", "hosted-custom-prompt"]
 }
+
+/// An `@improve` prompt that asks for jargon (0.7.8, spec rule 20: the jargon list goes with it only then).
+let jargonImprovePrompt = "Polish the text and give 2 versions: 1. in the team's jargon (黑话); 2. plain and fluent."
 
 // MARK: - Tests
 
@@ -394,6 +403,12 @@ func echoLines(_ tags: [String]) -> LeakRecorder.Reply {
     { sent in tags.map { "\($0): \(sent)\n" } }
 }
 
+/// An AI command's reply (0.7.8: `@improve`, `@translate`, a prompt command): a `drafts` block of `count` versions, each the
+/// text as it was sent (version `index` as `alter` makes it), a line at a time.
+func echoDrafts(_ count: Int = 3, alter: @escaping @Sendable (_ index: Int, _ sent: String) -> String = { $1 }) -> LeakRecorder.Reply {
+    { sent in ["```drafts\n"] + (0..<count).map { ($0 > 0 ? "---\n" : "") + alter($0, sent) + "\n" } + ["```"] }
+}
+
 /// A command's reply: the text as it was sent, in a few pieces.
 let echoAnswer: LeakRecorder.Reply = { sent in
     let chars = Array("Re: " + sent)
@@ -459,17 +474,17 @@ struct RedactionAcceptanceTests {
         #expect(final.hidden == Secret.all.count)
     }
 
-    /// The improve conversion (versions and rewrites) on every provider.
+    /// The improve conversion (its versions, 0.7.8: an AI command's `drafts` block) on every provider.
     @Test(arguments: LeakWire.allCases)
     func conversionOnEveryProviderHidesEveryKind(_ wire: LeakWire) async throws {
         let rig = LeakRig(wire: wire, tag: "conv")
         let config = onConfig()
-        rig.reply(echoLines(WritingPlan.make(.both, text: Secret.sentence, config: config).lineTags))
+        rig.reply(echoDrafts())
         let updates = try await leakCollect(rig.converter(config).convert(Secret.sentence))
         #expect(rig.requests.count == 1)
         #expect(leaked(rig.requests, Secret.forms, anyCase: [Secret.word]).isEmpty, "\(leaked(rig.requests, Secret.forms, anyCase: [Secret.word]))")
         let final = try #require(updates.last)
-        let rows = leakRows(final.result)
+        let rows = AIDrafts.versions(final.result)
         #expect(rows.count >= 3)
         #expect(rows.allSatisfy { $0 == Secret.sentence }, "\(rows)")
         #expect(final.hidden == Secret.all.count)
@@ -481,10 +496,10 @@ struct RedactionAcceptanceTests {
         let rig = LeakRig(wire: .anthropic, tag: "mode\(mode == .improve ? "i" : mode == .translate ? "t" : "b")")
         let input = "请把合同发到 \(Secret.email)，有问题打 \(Secret.phone)，Phoenix 项目"
         let config = onConfig { $0.setOrder([OutputLanguage.english, .chinese, OutputLanguage("ja")]) }
-        rig.reply(echoLines(WritingPlan.make(mode, text: input, config: config).lineTags))
+        rig.reply(echoDrafts())
         let updates = try await leakCollect(rig.converter(config).convert(input, mode: mode))
         #expect(leaked(rig.requests, Secret.forms, anyCase: [Secret.word]).isEmpty, "\(leaked(rig.requests, Secret.forms, anyCase: [Secret.word]))")
-        let rows = leakRows(try #require(updates.last).result)
+        let rows = AIDrafts.versions(try #require(updates.last).result)
         #expect(!rows.isEmpty)
         #expect(rows.allSatisfy { $0 == input }, "\(rows)")
     }
@@ -777,23 +792,20 @@ struct RedactionAcceptanceTests {
         #expect(updates.last?.result.versions.first?.text == "Re: " + input, "\(updates.last?.result.versions.first?.text ?? "")")
     }
 
-    /// Every row (versions, translations, rewrites) gets its values back; a row with a placeholder changed past telling
-    /// is the only one marked.
+    /// Every row (0.7.8: every version of the answer's `drafts` block, translations and rewrites alike) gets its values
+    /// back; a row with a placeholder changed past telling is the only one marked.
     @Test func everyRowIsRestored() async throws {
         let rig = LeakRig(wire: .openai, tag: "rows")
         let input = "请联系 \(Secret.email) 或 Phoenix 团队"
         let config = onConfig { $0.setOrder([OutputLanguage.english, .chinese, OutputLanguage("ja")]) }
-        let tags = WritingPlan.make(.both, text: input, config: config).lineTags
-        #expect(tags.count >= 5)
-        rig.reply { sent in
-            tags.enumerated().map { index, tag in
-                index == 1 ? "\(tag): \(sent.replacingOccurrences(of: "[EMAIL_1]", with: "[EMAIL_5]"))\n"
-                    : index == 2 ? "\(tag): \(sent.replacingOccurrences(of: "[EMAIL_1]", with: "【邮箱 1】"))\n" : "\(tag): \(sent)\n"
-            }
-        }
+        let count = 5
+        rig.reply(echoDrafts(count) { index, sent in
+            index == 1 ? sent.replacingOccurrences(of: "[EMAIL_1]", with: "[EMAIL_5]")
+                : index == 2 ? sent.replacingOccurrences(of: "[EMAIL_1]", with: "【邮箱 1】") : sent
+        })
         let final = try #require(try await leakCollect(rig.converter(config).convert(input)).last)
-        let rows = leakRows(final.result)
-        #expect(rows.count == tags.count)
+        let rows = AIDrafts.versions(final.result)
+        #expect(rows.count == count)
         for (index, row) in rows.enumerated() {
             if index == 1 {
                 #expect(Redaction.isAltered(row) && !row.contains(Secret.email), "row 1: \(row)")
@@ -858,17 +870,36 @@ struct RedactionAcceptanceTests {
 
     // MARK: 6. No change when nothing is hidden
 
+    /// The request with hiding off and no words: what an AI command's request is compared with (`GoldenScenario.aiCommands`).
+    func plainDigest(_ scenario: GoldenScenario, tag: String) async throws -> String {
+        try await scenario.digest(tag: tag) { $0.redaction = RedactionSettings(enabled: false) }
+    }
+
     @Test func requestsUnchangedWhenOff() async throws {
-        for (index, scenario) in GoldenScenario.all.enumerated() {
-            let digest = try await scenario.digest(tag: "gold\(index)") { $0.redaction = RedactionSettings(enabled: false, customWords: ["Phoenix"]) }
-            #expect(digest == goldenDigests[scenario.name], "\(scenario.name) differs from release-0.6.3 with hiding off")
+        // An AI command's labels are asked in the interface language: pinned, as tests running alongside change it.
+        try await UIText.$scopedLanguage.withValue("en") {
+            for (index, scenario) in GoldenScenario.all.enumerated() {
+                let digest = try await scenario.digest(tag: "gold\(index)") { $0.redaction = RedactionSettings(enabled: false, customWords: ["Phoenix"]) }
+                if GoldenScenario.aiCommands.contains(scenario.name) {
+                    #expect(digest == (try await plainDigest(scenario, tag: "gold\(index)")), "\(scenario.name) changed by hiding off")
+                } else {
+                    #expect(digest == goldenDigests[scenario.name], "\(scenario.name) differs from release-0.6.3 with hiding off")
+                }
+            }
         }
     }
 
     @Test func requestsUnchangedWhenOnAndNothingFound() async throws {
-        for (index, scenario) in GoldenScenario.all.enumerated() {
-            let digest = try await scenario.digest(tag: "gold\(index)") { $0.redaction = RedactionSettings(enabled: true, customWords: ["Zanzibar"]) }
-            #expect(digest == goldenDigests[scenario.name], "\(scenario.name) differs from release-0.6.3 with hiding on, nothing found")
+        // An AI command's labels are asked in the interface language: pinned, as tests running alongside change it.
+        try await UIText.$scopedLanguage.withValue("en") {
+            for (index, scenario) in GoldenScenario.all.enumerated() {
+                let digest = try await scenario.digest(tag: "gold\(index)") { $0.redaction = RedactionSettings(enabled: true, customWords: ["Zanzibar"]) }
+                if GoldenScenario.aiCommands.contains(scenario.name) {
+                    #expect(digest == (try await plainDigest(scenario, tag: "gold\(index)")), "\(scenario.name) changed by hiding on, nothing found")
+                } else {
+                    #expect(digest == goldenDigests[scenario.name], "\(scenario.name) differs from release-0.6.3 with hiding on, nothing found")
+                }
+            }
         }
     }
 
@@ -956,13 +987,14 @@ struct RedactionAcceptanceTests {
                       JargonEntry(term: "ping ops", meaning: "mail ops@corp-secret.com or call 555-123-4567"),
                       JargonEntry(term: "对齐", meaning: "align")]
         let input = "Phoenix 上线前要先和 \(Secret.email) 对齐"
-        let config = onConfig { $0.rewriteStyles = ["黑话", "润色"] }
-        rig.reply(echoLines(WritingPlan.make(.both, text: input, config: config).lineTags))
+        let config = onConfig { $0.presetCommands["improve"] = PresetOverride(prompt: jargonImprovePrompt) }
+        rig.reply(echoDrafts(2))
         let updates = try await leakCollect(rig.converter(config, jargon: jargon).convert(input))
         let found = leaked(rig.requests, [Secret.email, "ops@corp-secret.com", "555-123-4567"], anyCase: ["phoenix"])
         #expect(found.isEmpty, "\(found)")
         #expect(systemText(try #require(rig.requests.first)).contains("对齐"))  // the harmless entry still goes
-        #expect(leakRows(try #require(updates.last).result).allSatisfy { $0 == input })
+        let rows = AIDrafts.versions(try #require(updates.last).result)
+        #expect(!rows.isEmpty && rows.allSatisfy { $0 == input }, "\(rows)")
     }
 
     /// Full-width characters typed in a Chinese input mode, and look-alike letters.
@@ -1038,14 +1070,18 @@ struct RedactionAcceptanceTests {
 
         let commandRequests = rig.requests
         let config = onConfig()
-        rig.reply(echoLines(WritingPlan.make(.both, text: "mail \(Secret.email)", config: config).lineTags))  // starts a new log
-        let c1 = try await leakCollect(converter.convert("mail \(Secret.email)"))
-        let c2 = try await leakCollect(converter.convert("mail \(Secret.email)"))
-        let c3 = try await leakCollect(converter.convert("mail li.si@example-corp.com"))
+        rig.reply(echoDrafts())  // starts a new log
+        // 0.7.8: an AI command's labels are asked in the interface language, part of its cache key: pinned, as tests
+        // running alongside change it.
+        let (c1, c2, c3) = try await UIText.$scopedLanguage.withValue("en") {
+            (try await leakCollect(converter.convert("mail \(Secret.email)")), try await leakCollect(converter.convert("mail \(Secret.email)")),
+             try await leakCollect(converter.convert("mail li.si@example-corp.com")))
+        }
         #expect(rig.requests.count == 2)
         #expect(c2.count == 1 && c2.first?.fromCache == true && c2.first?.result == c1.last?.result)
-        #expect(leakRows(try #require(c1.last).result).allSatisfy { $0 == "mail \(Secret.email)" })
-        #expect(leakRows(try #require(c3.last).result).allSatisfy { $0 == "mail li.si@example-corp.com" })
+        let rows1 = AIDrafts.versions(try #require(c1.last).result), rows3 = AIDrafts.versions(try #require(c3.last).result)
+        #expect(!rows1.isEmpty && rows1.allSatisfy { $0 == "mail \(Secret.email)" }, "\(rows1)")
+        #expect(!rows3.isEmpty && rows3.allSatisfy { $0 == "mail li.si@example-corp.com" }, "\(rows3)")
         #expect(leaked(commandRequests + rig.requests, [Secret.email, "li.si@example-corp.com"]).isEmpty)
     }
 
@@ -1064,16 +1100,17 @@ struct RedactionAcceptanceTests {
             #expect(final.hasPrefix(shown), "shown mid-stream: \(shown)")
         }
 
+        // 0.7.8: the conversion is an AI command, its rows the versions of its `drafts` block as they come in.
         let rigC = LeakRig(wire: wire, tag: "streamc")
         let config = onConfig()
-        let tags = WritingPlan.make(.both, text: input, config: config).lineTags
-        rigC.reply { sent in tags.map { "\($0): \(sent)\n" }.joined().map(String.init) }
+        rigC.reply { sent in AIDrafts.block([sent, sent, sent]).map(String.init) }
         let rows = try await leakCollect(rigC.converter(config).convert(input))
-        let finalRows = leakRows(try #require(rows.last).result)
-        #expect(finalRows.allSatisfy { $0 == input })
+        let finalRows = AIDrafts.versions(try #require(rows.last).result)
+        #expect(finalRows.count == 3 && finalRows.allSatisfy { $0 == input }, "\(finalRows)")
         for update in rows.dropLast() {
-            for (index, row) in leakRows(update.result).enumerated() where index < finalRows.count {
-                #expect(finalRows[index].hasPrefix(row), "row \(index) mid-stream: \(row)")
+            for (index, row) in AIDrafts.versions(update.result, complete: false).enumerated() where index < finalRows.count {
+                let shown = row.trimmingCharacters(in: .whitespacesAndNewlines)
+                #expect(finalRows[index].hasPrefix(shown), "row \(index) mid-stream: \(shown)")
             }
         }
     }
@@ -1178,12 +1215,12 @@ struct RedactionAcceptanceTests {
             #expect(expected.hasPrefix(update.result.versions.first?.text ?? ""), "mid-stream: \(update.result.versions.first?.text ?? "")")
         }
 
+        // 0.7.8: the conversion is an AI command; an answer without a `drafts` block is one version (spec rule 10), which
+        // ends where the stream does.
         let rigC = LeakRig(wire: .openai, tag: "endc\(Self.endings.firstIndex(of: ending)!)")
-        let config = onConfig { $0.rewriteStyles = [] }
-        rigC.reply { sent in ("EN: \(sent) \(ending)\nEN: \(sent) \(ending)\nEN: \(sent) \(ending)").map(String.init) }
-        let rows = leakRows(try #require(try await leakCollect(rigC.converter(config).convert(input)).last).result)
-        // (Identical versions are shown once.)
-        #expect(!rows.isEmpty && Set(rows) == [input + " " + ending.replacingOccurrences(of: "EMAIL_1", with: Secret.email)], "\(rows)")
+        rigC.reply { sent in "\(sent) \(ending)".map(String.init) }
+        let rows = AIDrafts.versions(try #require(try await leakCollect(rigC.converter(onConfig()).convert(input)).last).result)
+        #expect(rows == [input + " " + ending.replacingOccurrences(of: "EMAIL_1", with: Secret.email)], "\(rows)")
     }
 
     /// A placeholder whose closing bracket the model dropped, at the end of the answer: restored, or else marked.

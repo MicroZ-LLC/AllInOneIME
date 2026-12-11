@@ -11,7 +11,10 @@ import AllInOneIMETestSupport
 /// Type translates it. `Language` (the input languages) gets no Japanese. Written from the spec by a separate agent; the
 /// implementer doesn't edit it (AGENTS.md rule 11).
 ///
-/// The AI is a stand-in for the on-device model that keeps each request (never a real call).
+/// The AI is a stand-in for the on-device model that keeps each request (never a real call). 0.7.8 (AI commands, the
+/// owner's, 2026-12-11): `@improve` and `@translate` are AI commands, whose request names the text's language and the
+/// languages it translates into instead of asking for tagged lines ("EN:", "STYLE_…:"), and the rewrite styles are gone
+/// (folded into `@improve`'s prompt): the tests that read those lines read the languages the request names now.
 @Suite(.serialized)
 struct OwnerDecisions075JapaneseTests {
     typealias Suite = OwnerDecisions075JapaneseTests
@@ -34,13 +37,12 @@ struct OwnerDecisions075JapaneseTests {
     static let kanjiOnly = ["東京", "東京大学", "日本語", "会社"]
 
     /// Chinese the main input language, then English; `outputs` the output languages; Chinese typed in Simplified
-    /// characters; `@improve` alone doesn't translate.
+    /// characters; `@improve` alone doesn't translate (its prompt the default one).
     static func config(outputs: [OutputLanguage] = [.english, .chinese], inputs: [Language] = [.chinese, .english]) -> Config {
         var config = Config.default
         config.uiLanguage = "en"
         config.setOrder(inputs)
         config.setOrder(outputs)
-        config.rewriteStyles = ["润色", "简洁"]
         config.chineseCharacters = .simplified
         config.improveTranslates = false
         config.provider = .apple
@@ -48,16 +50,19 @@ struct OwnerDecisions075JapaneseTests {
         return config
     }
 
-    /// The tags of the lines a request's system prompt asks for, in order ("EN", "ZH", "STYLE_POLISH" …).
-    static func formatLines(_ system: String) -> [String] {
-        guard let start = system.range(of: "Reply in exactly this format and nothing else:\n"),
-              let end = system.range(of: "\n\nRules:", range: start.upperBound..<system.endIndex) else { return [] }
-        return system[start.upperBound..<end.lowerBound].components(separatedBy: "\n")
+    /// The languages a request's instructions name (Japanese, English, Chinese), in the order they first come: the
+    /// text's own language for `@improve`, then the languages `@translate` translates into, in the setting's order (spec
+    /// rules 9 and 13). In English, the labels asked for are in English too: that one comes after the targets.
+    static func languagesNamed(_ system: String) -> [String] {
+        ["Japanese", "English", "Chinese"].compactMap { name in system.range(of: name).map { (name, $0.lowerBound) } }
+            .sorted { $0.1 < $1.1 }.map(\.0)
     }
 
-    static func formatTags(_ system: String) -> [String] { formatLines(system).map { String($0.prefix { $0 != ":" }) } }
-
-    static func system(_ request: ConverseRequest) -> String { request.system.map(\.text).joined(separator: "\n\n") }
+    /// `@improve`, `@translate` or both on `text`: what the request is made of, and its instructions, in English.
+    static func aiRequest(_ text: String, mode: WritingMode, config: Config) -> (spec: AICommand.Spec, system: String) {
+        let spec = AICommand.spec(mode, text: text, config: config, language: "en")
+        return (spec, AICommand.request(spec, input: text, config: config).system.map(\.text).joined(separator: "\n\n"))
+    }
 
     // MARK: - 1. What is Japanese; 2. the written language
 
@@ -136,11 +141,13 @@ struct OwnerDecisions075JapaneseTests {
         }
     }
 
-    /// What reaches the AI for `@translate` of a Japanese text with `[en, zh]`: an EN line and a ZH line.
+    /// What reaches the AI for `@translate` of a Japanese text with `[en, zh]`: a version in English and one in Chinese,
+    /// in that order (0.7.8: one row per target, the request naming them), never Japanese.
     @Test func theTranslateRequestAsksForEnglishAndChinese() {
         for text in ["東京駅で待ってます", "ありがとう"] {
-            let request = Prompt.request(for: text, mode: .translate, config: Suite.config(outputs: [.english, .chinese]))
-            #expect(Suite.formatTags(Suite.system(request)) == ["EN", "ZH"], "\(text): \(Suite.formatTags(Suite.system(request)))")
+            let (spec, system) = Suite.aiRequest(text, mode: .translate, config: Suite.config(outputs: [.english, .chinese]))
+            #expect(spec.targets == [.english, .chinese], "\(text): \(spec.targets)")
+            #expect(Suite.languagesNamed(system) == ["English", "Chinese"], "\(text): \(system)")
         }
     }
 
@@ -157,30 +164,23 @@ struct OwnerDecisions075JapaneseTests {
         for text in ["東京駅で待ってます", "ありがとう"] {
             let config = Suite.config(outputs: [.english, .chinese])
             let plan = WritingPlan.make(.improve, text: text, config: config)
-            #expect(plan.input == Suite.ja && plan.versions == Suite.ja && plan.translations.isEmpty && !plan.styles.isEmpty,
-                    "\(text): \(plan)")
-            let system = Suite.system(Prompt.request(for: text, mode: .improve, config: config))
-            let tags = Suite.formatTags(system)
-            #expect(Array(tags.prefix(3)) == ["JA", "JA", "JA"] && tags.dropFirst(3).allSatisfy { $0.hasPrefix("STYLE_") } && tags.count > 3,
-                    "\(text): \(tags)")
-            let styleLines = Suite.formatLines(system).filter { $0.hasPrefix("STYLE_") }
-            #expect(!styleLines.isEmpty && styleLines.allSatisfy { $0.contains("Japanese") && !$0.contains("Chinese") }, "\(styleLines)")
-            #expect(system.contains("Japanese") && !system.contains("Simplified Chinese"), "\(text): \(system)")
+            #expect(plan.input == Suite.ja && plan.versions == Suite.ja && plan.translations.isEmpty, "\(text): \(plan)")
+            // 0.7.8: every version (the default prompt's three) in the text's own language, said once for all of them.
+            let (spec, system) = Suite.aiRequest(text, mode: .improve, config: config)
+            #expect(spec.input == Suite.ja && spec.targets.isEmpty && spec.prompts.count == 1, "\(text): \(spec)")
+            #expect(Suite.languagesNamed(system).first == "Japanese" && !system.contains("Chinese"), "\(text): \(system)")
         }
     }
 
     /// The default action (`@improve` + `@translate`): the translations as `@translate`'s, then the rewrites in Japanese.
+    /// 0.7.8: one request with both commands' prompts (spec rule 14), the text's language kept for `@improve`'s versions.
     @Test func improveAndTranslateTogetherOnJapanese() {
         let text = "東京駅で待ってます", config = Suite.config(outputs: [.english, .chinese])
         let plan = WritingPlan.make(.both, text: text, config: config)
-        #expect(plan.input == Suite.ja && plan.versions == nil && plan.translations == [.english, .chinese] && !plan.styles.isEmpty,
-                "\(plan)")
-        let system = Suite.system(Prompt.request(for: text, mode: .both, config: config))
-        let tags = Suite.formatTags(system)
-        #expect(Array(tags.prefix(2)) == ["EN", "ZH"] && tags.dropFirst(2).allSatisfy { $0.hasPrefix("STYLE_") } && tags.count > 2,
-                "\(tags)")
-        let styleLines = Suite.formatLines(system).filter { $0.hasPrefix("STYLE_") }
-        #expect(!styleLines.isEmpty && styleLines.allSatisfy { $0.contains("Japanese") && !$0.contains("Chinese") }, "\(styleLines)")
+        #expect(plan.input == Suite.ja && plan.versions == nil && plan.translations == [.english, .chinese], "\(plan)")
+        let (spec, system) = Suite.aiRequest(text, mode: .both, config: config)
+        #expect(spec.input == Suite.ja && spec.targets == [.english, .chinese] && spec.prompts.count == 2, "\(spec)")
+        #expect(Suite.languagesNamed(system) == ["Japanese", "English", "Chinese"], "\(system)")
     }
 
     // MARK: - 5. One @ (the rule)
@@ -218,11 +218,12 @@ struct OwnerDecisions075JapaneseTests {
                     "\(text): \(zh.action(.translate, input: input, config: config, text: text))")
             #expect(en.action(Command.translate, input: input, config: config, text: text) == "translate to English, Chinese",
                     "\(text): \(en.action(Command.translate, input: input, config: config, text: text))")
-            #expect(en.action(.improve, input: input, config: config, text: text) == "polish / rewrite",
+            // 0.7.8: no rewrite styles any more (they are in `@improve`'s prompt): polished, in Japanese.
+            #expect(en.action(.improve, input: input, config: config, text: text) == "polish",
                     "\(text): \(en.action(.improve, input: input, config: config, text: text))")
-            #expect(zh.action(.improve, input: input, config: config, text: text) == "润色 / 改写",
+            #expect(zh.action(.improve, input: input, config: config, text: text) == "润色",
                     "\(text): \(zh.action(.improve, input: input, config: config, text: text))")
-            #expect(en.action(Command.improve, input: input, config: config, text: text) == "polish / rewrite",
+            #expect(en.action(Command.improve, input: input, config: config, text: text) == "polish",
                     "\(text): \(en.action(Command.improve, input: input, config: config, text: text))")
         }
     }
@@ -357,7 +358,9 @@ struct OwnerDecisions075JapaneseTests {
             field.pick("translate")
             #expect(field.panelText.contains("translate to English, Chinese"), "\(field.panelText)")
             let sent = field.returnSends()
-            #expect(Suite.formatTags(sent?.instructions ?? "") == ["EN", "ZH"], "\(String(describing: sent?.instructions))")
+            let instructions = sent?.instructions ?? ""
+            #expect(Suite.languagesNamed(instructions).prefix(2) == ["English", "Chinese"] && !instructions.contains("Japanese"),
+                    "\(instructions)")
         }
     }
 
@@ -366,11 +369,10 @@ struct OwnerDecisions075JapaneseTests {
         await withInterfaceLanguage("en") {
             let field = Field(selected: "東京駅で待ってます")
             field.pick("improve")
-            #expect(field.panelText.contains("polish / rewrite") && !field.panelText.contains("translate to"), "\(field.panelText)")
+            #expect(field.panelText.contains("polish") && !field.panelText.contains("translate to"), "\(field.panelText)")
             let sent = field.returnSends()
             let instructions = sent?.instructions ?? ""
-            #expect(Array(Suite.formatTags(instructions).prefix(3)) == ["JA", "JA", "JA"] && !instructions.contains("Simplified Chinese"),
-                    "\(instructions)")
+            #expect(Suite.languagesNamed(instructions).first == "Japanese" && !instructions.contains("Chinese"), "\(instructions)")
         }
     }
 
@@ -382,7 +384,9 @@ struct OwnerDecisions075JapaneseTests {
             field.paste("東京駅で待ってます")
             #expect(field.host.composer.draft == "@translate 東京駅で待ってます", "\(field.host.composer.draft)")
             let sent = field.returnSends()
-            #expect(Suite.formatTags(sent?.instructions ?? "") == ["EN", "ZH"], "\(String(describing: sent?.instructions))")
+            let instructions = sent?.instructions ?? ""
+            #expect(Suite.languagesNamed(instructions).prefix(2) == ["English", "Chinese"] && !instructions.contains("Japanese"),
+                    "\(instructions)")
         }
     }
 
@@ -394,7 +398,9 @@ struct OwnerDecisions075JapaneseTests {
                 field.host.type("@")
                 #expect(field.kinds.first == "translate", "\(text): \(field.kinds) \(field.panelText)")
                 let sent = field.returnSends()
-                #expect(Suite.formatTags(sent?.instructions ?? "") == ["EN", "ZH"], "\(text): \(String(describing: sent?.instructions))")
+                let instructions = sent?.instructions ?? ""
+                #expect(Suite.languagesNamed(instructions).prefix(2) == ["English", "Chinese"] && !instructions.contains("Japanese"),
+                        "\(text): \(instructions)")
             }
         }
     }
