@@ -406,8 +406,8 @@ struct SettingsSchema {
         add(toggle("improveTranslates", UIText.triggered(tr("@improve 同时翻译", "@improve also translates")), nil, config.improveTranslates),
             to: &fields) { store.config.improveTranslates = Self.bool($0) }
         var jargon = text("jargonFile", tr("黑话库", "Jargon list"),
-                          tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
-                             "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning."),
+                          UIText.triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
+                                              "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")),
                           value: config.jargonFile, placeholder: defaultJargonFile)
         jargon.picker = .file
         add(jargon, to: &fields) { value in
