@@ -46,6 +46,22 @@ struct QuestionDraftsTests {
         #expect(QuestionChat.Drafts.parse("```drafts\nOld\n```\nThen:\n```drafts\nNew\n```").versions == ["New"])
     }
 
+    /// Windows' "\r\n" and the old Mac's "\r" read as "\n": the same answer and versions, no "\r" left in either, all in
+    /// and while it comes in, and the same text inserted. "\r\n" is one Character, which Linux's Foundation doesn't split
+    /// at "\n" as Apple's does: there no block was read (core-test (Linux), 0.7.8).
+    @Test(arguments: ["\r\n", "\r"])
+    func otherLineEndsReadAsNewlines(_ end: String) {
+        let text = Self.written.split(separator: "\n", omittingEmptySubsequences: false).joined(separator: end)
+        let answer = "Here are three versions of your note."
+        #expect(QuestionChat.Drafts.parse(text) == (answer, Self.versions))
+        #expect(QuestionChat.Drafts.parse(text, complete: false) == (answer, Self.versions))
+        #expect(QuestionChat.Drafts.parse("Done." + end + "```drafts" + end + "One", complete: false) == ("Done.", []))
+        #expect(Converter.lines(text, drafts: true) == Converter.lines(Self.written, drafts: true))
+        // A "\r" before a "\r\n": two line ends, as Apple's Foundation reads them.
+        #expect(QuestionChat.Drafts.parse("Line one\r\r\nLine two") == ("Line one\n\nLine two", []))
+        #expect(QuestionChat.Drafts.lines("a\r\r\nb\rc\nd\r\n") == ["a", "", "b", "c", "d", ""])
+    }
+
     /// Streamed in a character at a time: no half block is ever shown, no half version ever offered; once closed, the
     /// versions are all there; the answer shown only grows.
     @Test func aBlockSplitAcrossStreamedChunks() {
