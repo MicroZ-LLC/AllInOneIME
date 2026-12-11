@@ -425,6 +425,8 @@ public final class Composer {
     public var userGuidePath: String?
     /// ⌘⏎ showed where the conversation can go on (⌫ hides it again).
     var handoffRequested = false
+    /// The conversation's rounds and picks as last worked out (`chatWorkedOut`).
+    var chatMemo: ChatMemo?
 
     /// Whether the results shown can be refined now: they are an AI request's, and all in.
     public var canRefine: Bool { phase == .choosing && refineRequest != nil }
@@ -3846,11 +3848,7 @@ extension Composer {
     /// Nothing is typed after "@question": the digits 1–5 pick from the list (with text, they're part of the question).
     public var questionDigitsPick: Bool { commandAtStart(of: draft)?.content == draft.endIndex && !questionMatches.isEmpty }
 
-    /// Level two shows a saved answer (picked from the recent questions), not one just asked for; ⌘R asks again.
-    public var showsSavedAnswer: Bool { phase == .choosing && recalled != nil }
-
-    /// When the saved answer shown was given.
-    public var savedAnswerDate: Date? { showsSavedAnswer ? recalled?.entry.date : nil }
+    // `showsSavedAnswer`, `savedAnswerDate`: Composer+QuestionChat.swift.
 
     /// Keys while the recent questions are listed: ↑↓ highlight one (from none), a digit with nothing typed shows one's
     /// answer, so does Space as the action key on one highlighted. Nil: the key acts as usual.

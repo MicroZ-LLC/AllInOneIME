@@ -8,7 +8,7 @@
 427 Core/Sources/AllInOneIMECore/ClaudeSession.swift
 1128 Core/Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Core/Sources/AllInOneIMECore/Command.swift
-2647 Core/Sources/AllInOneIMECore/Composer.swift
+2646 Core/Sources/AllInOneIMECore/Composer.swift
 608 Core/Sources/AllInOneIMECore/Config.swift
 684 Core/Sources/AllInOneIMECore/Doctor.swift
 483 Core/Sources/AllInOneIMECore/EnglishWords.swift

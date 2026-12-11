@@ -73,15 +73,51 @@ extension Composer {
         return .failed(message)
     }
 
+    /// Level two shows a saved answer (picked from the recent questions), not one just asked for; ⌘R asks again.
+    public var showsSavedAnswer: Bool { phase == .choosing && recalled != nil }
+
+    /// When the saved answer shown was given.
+    public var savedAnswerDate: Date? { showsSavedAnswer ? recalled?.entry.date : nil }
+
     /// The conversation's rounds, oldest first, as the panel shows them: the first question as typed (the selection,
     /// when nothing was), the latest answer as far as it has come (empty while asked), each answer's versions read out
     /// (`QuestionChat.shown`). None outside one.
-    public var chatRounds: [QuestionChat.Round] {
-        guard isQuestionChat else { return [] }
+    public var chatRounds: [QuestionChat.Round] { chatWorkedOut()?.rounds ?? [] }
+
+    /// `chatRounds` and `chatPicks` as last worked out, and what from (`Source`): the panel and the keys ask for them
+    /// several times for each key and each piece of an answer, and each time every round's versions were read out of
+    /// its answer again (review of 0.7.8: a long conversation's typing lagged). Now once for each change of them.
+    struct ChatMemo {
+        struct Source: Equatable {
+            var first: String
+            var turns: [Refinement.Turn]
+            var latest: CandidateLine?
+            var answering: Bool
+        }
+
+        var source: Source
+        var rounds: [QuestionChat.Round]
+        var picks: [Choice]
+    }
+
+    /// The rounds and picks now (`ChatMemo`): those kept while what they come from is the same, else worked out again.
+    /// Nil outside a conversation.
+    private func chatWorkedOut() -> ChatMemo? {
+        guard isQuestionChat else { return nil }
         let typed = sentText, first = typed.isEmpty ? selection?.text ?? "" : typed
         let latest = result.versions.first
-        return QuestionChat.shown(QuestionChat.rounds(first: first, turns: refinements, latest: latest?.text),
-                                  complete: latest?.isComplete ?? true)
+        let source = ChatMemo.Source(first: first, turns: refinements, latest: latest, answering: chatIsAnswering)
+        if let chatMemo, chatMemo.source == source { return chatMemo }
+        let rounds = QuestionChat.shown(QuestionChat.rounds(first: first, turns: refinements, latest: latest?.text),
+                                        complete: latest?.isComplete ?? true)
+        let latestComplete = latest?.isComplete ?? false
+        let picks = QuestionChat.picks(rounds).map { pick in
+            Choice(label: source.answering ? "" : pick.label, kind: pick.version == nil ? .answer : .version, text: pick.text,
+                   isComplete: pick.round < rounds.count - 1 || latestComplete)
+        }
+        let memo = ChatMemo(source: source, rounds: rounds, picks: picks)
+        chatMemo = memo
+        return memo
     }
 
     /// The rounds as they were sent: the first question with the selection and the screenshot it was about, if any.
@@ -104,15 +140,7 @@ extension Composer {
     /// round's first by its number (round 1's answer is 1, as before 0.7.8); the others are reached with ↑↓ and clicks.
     /// None is numbered while the latest answer comes in (review of 0.7.8): what the digits will pick isn't known yet (its
     /// versions, or every round's answer), and a digit typed then starts the next question (`handleRefineKey`).
-    var chatPicks: [Choice] {
-        guard isQuestionChat else { return [] }
-        let rounds = chatRounds
-        let latestComplete = result.versions.first?.isComplete ?? false
-        return QuestionChat.picks(rounds).map { pick in
-            Choice(label: chatIsAnswering ? "" : pick.label, kind: pick.version == nil ? .answer : .version, text: pick.text,
-                   isComplete: pick.round < rounds.count - 1 || latestComplete)
-        }
-    }
+    var chatPicks: [Choice] { chatWorkedOut()?.picks ?? [] }
 
     /// What digits pick (`choices`): the numbered ones of `chatPicks`, the latest round's versions 1…n where it offered
     /// some, else every round's answer (`QuestionChat.picks`).

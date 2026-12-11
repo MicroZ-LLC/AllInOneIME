@@ -194,6 +194,27 @@ struct QuestionChatPanelTests {
         #expect(commits(d.handleKeyDown(k("1"))) == ["Rust is a systems language."], "answered: 1 picks round 1's answer, as before")
     }
 
+    /// Review of 0.7.8: the rounds and their picks are worked out once for each change (`Composer.chatMemo`), not again
+    /// each time the panel or a key asks for them: kept while the conversation is the same (a key typed on the line too),
+    /// worked out again when a piece of an answer comes in.
+    @Test func theRoundsAreWorkedOutOnceForEachChange() throws {
+        let c = asked(Self.written(["Friday works.", "Sure, Friday."]))
+        _ = en.model(for: c)
+        let memo = try #require(c.chatMemo)
+        #expect(memo.rounds == c.chatRounds && memo.picks.map(\.text) == ["Friday works.", "Sure, Friday."])
+        // Marked, to tell what is asked for again comes from it.
+        c.chatMemo?.rounds[0].answer = "kept"
+        type("x", c)
+        #expect(c.chatRounds[0].answer == "kept" && en.model(for: c).rows[1].said == "kept")
+        _ = c.handleKeyDown(backspaceKey)
+        let id = try #require({ () -> Int? in
+            type("more", c)
+            return c.handleKeyDown(enterKey).effects.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first
+        }())
+        _ = c.receive(ConversionResult(versions: [CandidateLine("Dear", isComplete: false)]), isFinal: false, id: id)
+        #expect(c.chatRounds.map(\.answer) == ["Here you are.", "Dear"] && c.chatMemo?.rounds == c.chatRounds)
+    }
+
     // MARK: - Every AI, no limit
 
     /// The input method's session offers versions the same way (one behaviour with every AI): each question carries the
