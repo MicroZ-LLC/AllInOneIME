@@ -275,8 +275,9 @@ CLI included.
 Once an answer is in, no row is highlighted: the next question's line is, so what you type goes on with the
 conversation and never inserts anything. ⇧⏎ inserts the latest: version 1, or the latest answer (a faint ⇧⏎ on the right
 marks the row it inserts); a digit or a click inserts that one: the digits pick the latest round's versions (1–3), or,
-when it offered none, each round's answer by its number. ↓ or ↑ moves onto the rows, version 1 (or the latest answer)
-first, ↑ past it the earlier rounds'; ⇧⏎ then inserts the row highlighted, and Esc, ⌫ or typing goes back to the line. ⌘C
+when it offered none, each round's answer (or its version 1) by its number. ↓ or ↑ moves onto the rows, version 1 (or the
+latest answer) first, ↑ past it the earlier rounds', ↓ past the last back to the line; ⇧⏎ then inserts the row
+highlighted, and Esc, ⌫ or typing goes back to the line. ⌘C
 copies the row highlighted (else what ⇧⏎ would insert). ⇧⏎ inserts even with a question half typed (it's dropped). An
 action key other than ⏎ (a tap of ⌥, ⌥Space, a shortcut) does what ⏎ does here. Esc closes the panel at any round (with
 a row highlighted, the first Esc goes back to the line), leaving nothing in the field, even with a question half typed;

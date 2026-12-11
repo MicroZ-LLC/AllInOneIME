@@ -51,6 +51,7 @@ public extension Config {
     /// user's file still holds them. Known, so the doctor doesn't report them and the Assistant refuses them as the
     /// config's own, not as unreadable; ignored otherwise. `voiceInput`: before 0.7.7 always written as true while voice
     /// input was switched off; it is `voiceInputOn` now, off until the user turns it on (`voiceInput`). `questionRounds`:
-    /// before 0.7.8 the rounds of an @question conversation before it offered to go on elsewhere; there is no limit now.
+    /// before 0.7.8 the rounds of an @question conversation before it offered to go on elsewhere; there is no limit now,
+    /// and the key stays among `allKeys` (a key a file may hold, as the Assistant's checks have it), never synced.
     static let retiredKeys = ["voiceInput", "questionRounds"]
 }

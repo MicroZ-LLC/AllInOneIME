@@ -79,14 +79,14 @@ public enum ICloudSync {
     /// `clipboardHistoryLimit`) are this Mac's, as its history is, and so is whether the update check sends its install ID
     /// (`sendsInstallID`), as the ID is; so is the CLI chosen as the AI (`questionBackend`: whether Claude Code,
     /// Codex, Antigravity or Kiro CLI is installed and signed in on this Mac), and the MCP servers its session may use
-    /// (`sessionMCP`: they are this Mac's agents' own). Apps without typos and the recent apps
-    /// aren't config keys either: named so that no later version adds them.
+    /// (`sessionMCP`: they are this Mac's agents' own). `questionRounds` is read by nothing since 0.7.8. Apps without
+    /// typos and the recent apps aren't config keys either: named so that no later version adds them.
     public static let neverSynced: Set<String> = [
         "extensionSources", "extensionFolders", "hiddenExtensionFolders", "findRaycastScripts", "disabledExtensions",
         "hiddenFromCommandList", "extensionPreferences", "jargonFile", "iCloudSync", "typeOutSpeed", "outputLanguage",
         "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "autocomplete",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
-        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP",
+        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds",
     ]
 
     /// The category `key` (a key of `settings.json`) is synced under; nil for a key this version doesn't sync (one a newer

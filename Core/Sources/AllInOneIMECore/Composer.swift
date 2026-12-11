@@ -1166,6 +1166,9 @@ public final class Composer {
 
     /// `highlighted`, with `all` the `choices` already worked out (each time they are, every row's wording is read).
     func highlighted(in all: [Choice]) -> Int {
+        // A conversation: the latest version 1 or answer (still coming in, it can't be picked yet), what ⇧⏎ inserts, or
+        // the one highlighted where a digit picks it (`chatHighlighted`).
+        if isQuestionChat { return chatHighlighted() }
         if let highlightOverride { return all.isEmpty ? 0 : min(highlightOverride, all.count - 1) }
         // A script's: the first row that can be picked (none for what a `show` prints).
         if activeCommand?.script != nil {
@@ -1176,8 +1179,6 @@ public final class Composer {
         }
         if activeCommand?.kind == .search || activeCommand?.kind == .agents || activeCommand?.kind == .reminder
             || activeCommand?.kind == .message || activeCommand?.kind == .report { return 0 }
-        // A conversation: its latest version 1 or answer (still coming in, it can't be picked yet), what ⇧⏎ inserts.
-        if isQuestionChat { return chatDefaultChoice(all) }
         if let first = replyHighlight(all) { return first }
         if case .translating = phase { return 1 }
         // The first version, answer or translation (`@translate` into several languages has no versions).
@@ -1446,7 +1447,8 @@ public final class Composer {
         if isLevelTwo, activeCommand?.script?.output == .show, let output = scriptOutput, !output.isEmpty { return output.copyText }
         if !isLevelTwo, let item = listItem { return item.copyText }
         if isLevelTwo {
-            let all = choices, index = highlighted(in: all)
+            // A conversation's: the row ⇧⏎ inserts, an earlier round's too.
+            let (all, index) = isQuestionChat ? (chatPicks, chatInsertChoice ?? -1) : (choices, highlighted(in: choices))
             guard all.indices.contains(index), all[index].isComplete, !all[index].text.isEmpty else { return nil }
             if case let .file(path) = all[index].kind {
                 return searchResults.first { $0.path == path }?.detail ?? path  // a task: its reply
@@ -1794,7 +1796,7 @@ public final class Composer {
     /// candidates are on a line of their own): the one clicked is picked as with the line typed, which goes, its pinyin too.
     public func pickClicked(_ choice: Int) -> [Effect] {
         guard refineIsComposing else { return choose(index: choice) }
-        return forField(commitChoice(at: choice))
+        return forField(isQuestionChat ? commitChatPick(choice) : commitChoice(at: choice))
     }
 
     /// A row of the panel right-clicked, by its `PanelModel.Row.choice`: `deleteCandidate(index:)`, but nothing while a
@@ -1832,7 +1834,7 @@ public final class Composer {
             guard engine.selectCandidate(onPage: index) else { return [] }
             return afterEngineChange(engine, effects: [])
         }
-        if isLevelTwo { return commitChoice(at: index) }
+        if isLevelTwo { return isQuestionChat ? commitChatPick(index) : commitChoice(at: index) }
         guard voice == .off else { return [] }  // the panel shows what is heard, no rows
         // One @'s rows (the pinyin's candidates are above them, not rows).
         if oneAt != nil { return chooseOneAt(index) }

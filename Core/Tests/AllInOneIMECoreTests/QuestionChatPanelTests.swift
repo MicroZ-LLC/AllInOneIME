@@ -56,9 +56,10 @@ struct QuestionChatPanelTests {
         #expect(chat?.placeholder == "Continue…" && zh.model(for: c).chat?.placeholder == "继续说…")
         #expect(zh.model(for: c).chat?.title.hasSuffix(" · 第 1 轮") == true)
         // No round's start with one round; the line of input empty (its placeholder is the chat's), no prompt.
-        #expect(!model.rows.contains { $0.chatLine == .round })
+        #expect(!model.rows.contains { $0.roundName != nil })
         #expect(model.input == PanelModel.Input(text: "", caret: 0) && model.highlighted == nil)
-        #expect(zh.model(for: c).rows.prefix(2).map(\.chatLine) == [.question(badge: "你"), .answer(badge: "AI")])
+        #expect(zh.model(for: c).rows.prefix(2).map(\.chatLine) == [.question(badge: "你", prefix: "问：", round: nil),
+                                                                     .answer(badge: "AI", prefix: "答：")])
         #expect(chat?.insertKey == PanelPresenter(config: .default, language: "en").terms.shiftEnter)
         type("shorter", c)
         #expect(en.model(for: c).input == PanelModel.Input(text: "shorter", caret: 7))
@@ -72,12 +73,12 @@ struct QuestionChatPanelTests {
         #expect(followUp(c, "more formal", reply: Self.written(["Dear Bob, Friday suits me.", "Dear Bob, Friday is fine."])))
         #expect(followUp(c, "even shorter", reply: Self.written(["Friday.", "Fri works."])))
         let model = en.model(for: c)
-        let rounds = model.rows.indices.filter { model.rows[$0].chatLine == .round }
-        #expect(rounds.map { model.rows[$0].text } == ["Round 1", "Round 2", "Round 3"])
+        let rounds = model.rows.indices.filter { model.rows[$0].roundName != nil }
+        #expect(rounds.map { model.rows[$0].roundName } == ["Round 1", "Round 2", "Round 3"])
         #expect(model.chat?.current == rounds.last && model.chat?.earlier == "↑ Round 2" && model.chat?.title.hasSuffix(" · Round 3") == true)
         // Round 1's answer whole (not folded), dimmed.
         let answer = model.rows.first { if case .answer? = $0.chatLine { true } else { false } }
-        #expect(answer?.text == long + "\n\nHere you are." && answer?.kind == .original)
+        #expect(answer?.said == long + "\n\nHere you are." && answer?.kind == .original)
         // The earlier rounds' versions: compact, on one line, dimmed, no digit; the latest's numbered, whole.
         let versions = model.rows.filter { $0.chatLine == .version }
         #expect(versions.map(\.compact) == [true, true, true, true, false, false])
@@ -105,11 +106,11 @@ struct QuestionChatPanelTests {
         let plain = asked("Rust is a systems language.")
         #expect(followUp(plain, "who made it", reply: "Graydon Hoare."))
         var model = en.model(for: plain)
-        #expect(model.chat?.inserts.map { model.rows[$0].text } == "Graydon Hoare.")
+        #expect(model.chat?.inserts.map { model.rows[$0].said } == "Graydon Hoare.")
         _ = plain.handleKeyDown(upKey)
         _ = plain.handleKeyDown(upKey)
         model = en.model(for: plain)
-        #expect(model.chat?.inserts.map { model.rows[$0].text } == "Rust is a systems language." && model.chat?.inserts == model.highlighted)
+        #expect(model.chat?.inserts.map { model.rows[$0].said } == "Rust is a systems language." && model.chat?.inserts == model.highlighted)
         // An answer coming in: no mark.
         type("why", plain)
         let id = plain.handleKeyDown(enterKey).effects.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first
@@ -164,15 +165,15 @@ struct QuestionChatPanelTests {
     }
 
     /// The setting is gone; a config file that has it still loads, the rest of it kept, and the key isn't reported as
-    /// unknown (`Config.retiredKeys`).
+    /// unknown (`Config.retiredKeys`): it stays a key a config file may hold (`allKeys`), read by nothing, never synced.
     @Test func anOldConfigWithTheRoundsStillLoads() throws {
         let old = Data(#"{"questionRounds": 3, "rememberQuestions": false, "questionContinueIn": ["chatgpt", "copy"]}"#.utf8)
         let config = try JSONDecoder().decode(Config.self, from: old)
         #expect(!config.rememberQuestions && config.questionContinueIn == [.chatgpt, .copy])
-        #expect(!Config.allKeys.contains("questionRounds") && Config.retiredKeys.contains("questionRounds"))
+        #expect(Config.allKeys.contains("questionRounds") && Config.retiredKeys.contains("questionRounds"))
         #expect(Doctor.knownConfigKeys.contains("questionRounds"))
         let written = String(decoding: try JSONEncoder().encode(config), as: UTF8.self)
         #expect(!written.contains("questionRounds"))
-        #expect(!ICloudSync.settingsKeys.contains("questionRounds"))
+        #expect(!ICloudSync.settingsKeys.contains("questionRounds") && ICloudSync.neverSynced.contains("questionRounds"))
     }
 }

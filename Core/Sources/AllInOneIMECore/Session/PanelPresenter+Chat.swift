@@ -13,10 +13,10 @@ extension PanelPresenter {
         var model = PanelModel()
         model.transcript = true
         let rounds = composer.chatRounds
-        let choices = composer.choices
+        let picks = composer.chatPicks
         let answering: Bool
         if case .translating = composer.phase { answering = true } else { answering = false }
-        let (rows, rowOf, current) = chatRows(rounds, choices: choices)
+        let (rows, rowOf, current) = chatRows(rounds, picks: picks)
         model.rows = rows
         // None while the next question's line is selected (`Composer.chatHighlight`).
         model.highlighted = composer.chatHighlight.flatMap { rowOf[$0] }
@@ -27,7 +27,7 @@ extension PanelPresenter {
         // The values hidden from the AI, and an answer whose placeholder it changed past telling.
         if hidden > 0 {
             let original = rounds.first?.question ?? ""
-            for (index, choice) in choices.enumerated() where choice.isComplete && Redaction.isAltered(choice.text, original: original) {
+            for (index, choice) in picks.enumerated() where choice.isComplete && Redaction.isAltered(choice.text, original: original) {
                 if let row = rowOf[index] { model.rows[row].comment = PanelRedaction.changed(language: language) }
             }
         }
@@ -63,22 +63,23 @@ extension PanelPresenter {
         return (session ? composer.questionSessionAgent.shortName : modelName) + " · " + roundName(composer.chatRound)
     }
 
-    /// An @question conversation's rounds as the panel's rows (`chatModel`), oldest first, none of them folded: each a
-    /// round's start (`PanelModel.ChatLine.round`, when there is more than one round), what the user asked ("你", "You"),
-    /// the AI's answer ("AI"), and the versions it offered to insert (`QuestionChat.Drafts`), a row each: the latest
-    /// round's in full and numbered, an earlier round's on one line, quieter (`PanelModel.Row.compact`). Everything of the
-    /// earlier rounds is dimmed (`.original`). A round that offered versions picks those; one that didn't, its answer.
-    /// `rowOf`: the row of each of `choices` (`Composer.chatChoices`, `QuestionChat.picks`: one per version, or per answer
-    /// without any), by its index; `current`: the first row of the latest round.
-    func chatRows(_ rounds: [QuestionChat.Round], choices: [Composer.Choice]) -> (rows: [PanelModel.Row], rowOf: [Int: Int], current: Int) {
+    /// An @question conversation's rounds as the panel's rows (`chatModel`), oldest first, none of them folded: what the
+    /// user asked ("你", "You"; under the round's name when there is more than one), the AI's answer ("AI"), and the
+    /// versions it offered to insert (`QuestionChat.Drafts`), a row each: the latest round's in full and numbered, an
+    /// earlier round's on one line, quieter (`PanelModel.Row.compact`). Everything of the earlier rounds is dimmed
+    /// (`.original`). A round that offered versions picks those; one that didn't, its answer. What was said reads "问："
+    /// and "答：" ("Q: ", "A: ") in the row's text, as before 0.7.8; the badges are drawn in their place (`Row.said`).
+    /// `rowOf`: the row of each of `picks` (`Composer.chatPicks`, `QuestionChat.picks`: one per version, or per answer
+    /// without any), by its index, which a click on the row picks; `current`: the first row of the latest round.
+    func chatRows(_ rounds: [QuestionChat.Round], picks: [Composer.Choice]) -> (rows: [PanelModel.Row], rowOf: [Int: Int], current: Int) {
         func line(_ text: String) -> String { text.split(whereSeparator: \.isNewline).joined(separator: " ↵ ") }
-        let you = t.tr("你", "You"), ai = "AI"
+        let you = t.tr("你", "You"), ai = "AI", asked = t.tr("问：", "Q: "), said = t.tr("答：", "A: ")
         var rows: [PanelModel.Row] = [], rowOf: [Int: Int] = [:], current = 0
         var index = 0
-        // A row picking the next of `choices`.
+        // A row picking the next of `picks`.
         func add(_ row: PanelModel.Row) {
             var row = row
-            let choice = choices.indices.contains(index) ? choices[index] : nil
+            let choice = picks.indices.contains(index) ? picks[index] : nil
             (row.label, row.isComplete, row.pickable, row.choice) = (choice?.label ?? "", choice?.isComplete ?? true,
                                                                      choice.map(Composer.picks) ?? false, index)
             rowOf[index] = rows.count
@@ -88,13 +89,11 @@ extension PanelPresenter {
         for (place, round) in rounds.enumerated() {
             let latest = place == rounds.count - 1, kind: PanelModel.Row.Kind = latest ? .translation : .original
             if latest { current = rows.count }
-            if rounds.count > 1 {
-                rows.append(PanelModel.Row(label: "", text: roundName(place + 1), kind: kind, pickable: false, chatLine: .round))
-            }
-            rows.append(PanelModel.Row(label: "", text: SessionText.preview(round.question, limit: Self.latestLimit), kind: kind,
-                                       pickable: false, chatLine: .question(badge: you)))
-            let answer = PanelModel.Row(label: "", text: SessionText.preview(round.answer, limit: Self.latestLimit), kind: kind,
-                                        chatLine: .answer(badge: ai))
+            let name = rounds.count > 1 ? roundName(place + 1) : nil
+            rows.append(PanelModel.Row(label: "", text: asked + SessionText.preview(round.question, limit: Self.latestLimit), kind: kind,
+                                       pickable: false, chatLine: .question(badge: you, prefix: asked, round: name)))
+            let answer = PanelModel.Row(label: "", text: said + SessionText.preview(round.answer, limit: Self.latestLimit), kind: kind,
+                                        chatLine: .answer(badge: ai, prefix: said))
             guard !round.versions.isEmpty else {
                 add(answer)
                 continue

@@ -52,7 +52,7 @@ struct QuestionDraftsTests {
         let text = Self.written
         var shown = ""
         for end in text.indices.dropFirst() + [text.endIndex] {
-            let (answer, versions) = QuestionChat.Drafts.parse(String(text[..<end]))
+            let (answer, versions) = QuestionChat.Drafts.parse(String(text[..<end]), complete: false)
             #expect(!answer.contains("`") && !answer.contains("Ann"), "\(text[..<end].count): \(answer)")
             #expect(versions.isEmpty || versions == Self.versions, "\(text[..<end].count): \(versions)")
             #expect(answer.hasPrefix(shown) || shown.hasPrefix(answer), "\(shown) → \(answer)")
@@ -62,25 +62,28 @@ struct QuestionDraftsTests {
         // Chunks that end inside the fence, a separator or a version.
         for partial in ["Done.\n`", "Done.\n``", "Done.\n```", "Done.\n```dr", "Done.\n```drafts", "Done.\n```drafts\nOne\n--",
                         "Done.\n```drafts\nOne\n---\nTw", "Done.\n```drafts\nOne\n---\nTwo\n``"] {
-            #expect(QuestionChat.Drafts.parse(partial) == ("Done.", []), "\(partial)")
+            #expect(QuestionChat.Drafts.parse(partial, complete: false) == ("Done.", []), "\(partial)")
         }
     }
 
     @Test func noBlockIsTheAnswerAsItIs() {
         for text in ["Rust is a systems language.", "", "Line one\nLine two\n", "Use `cargo new`."] {
             #expect(QuestionChat.Drafts.parse(text) == (text, []), "\(text)")
-            #expect(QuestionChat.Drafts.parse(text, complete: true) == (text, []), "\(text)")
+            #expect(QuestionChat.Drafts.parse(text, complete: false) == (text, []), "\(text)")
         }
     }
 
     /// A block closed with nothing in it, one never closed once the answer is all in, or one tagged otherwise: no
-    /// versions, the text as before 0.7.8 (the converter drops code fences).
+    /// versions; the text as before 0.7.8 (an empty block's fences go, as the converter drops code fences), one never
+    /// closed shown whole (the converter drops its fence: `Converter.lines`).
     @Test func aMalformedBlockGivesNoVersions() {
         #expect(QuestionChat.Drafts.parse("Sure.\n```drafts\n---\n```") == ("Sure.\n---", []))
         #expect(QuestionChat.Drafts.parse("Sure.\n```drafts\n\n```\nBye.") == ("Sure.\n\nBye.", []))
         let unclosed = "Sure.\n```drafts\nOne\n---\nTwo"
-        #expect(QuestionChat.Drafts.parse(unclosed) == ("Sure.", []), "still coming in: hidden")
-        #expect(QuestionChat.Drafts.parse(unclosed, complete: true) == ("Sure.\nOne\n---\nTwo", []), "all in: shown")
+        #expect(QuestionChat.Drafts.parse(unclosed, complete: false) == ("Sure.", []), "still coming in: hidden")
+        #expect(QuestionChat.Drafts.parse(unclosed) == (unclosed, []), "all in: shown")
+        #expect(Converter.lines(unclosed, drafts: true, complete: false) == unclosed)
+        #expect(Converter.lines(unclosed, drafts: true) == "Sure.\nOne\n---\nTwo", "all in: its fence goes")
         let other = "Sure.\n```draft\nOne\n```"
         #expect(QuestionChat.Drafts.parse(other) == (other, []))
     }
@@ -157,8 +160,9 @@ struct QuestionDraftsTests {
                                                     versions: Self.versions)])
         #expect(c.choices.map(\.text) == Self.versions && c.choices.map(\.label) == ["1", "2", "3"])
         let model = en.model(for: c)
-        #expect(model.rows.map(\.text) == ["move the meeting", "Here are three versions of your note."] + Self.versions)
-        #expect(model.rows.map(\.chatLine) == [.question(badge: "You"), .answer(badge: "AI"), .version, .version, .version])
+        #expect(model.rows.map(\.text) == ["Q: move the meeting", "A: Here are three versions of your note."] + Self.versions)
+        #expect(model.rows.map(\.chatLine) == [.question(badge: "You", prefix: "Q: ", round: nil), .answer(badge: "AI", prefix: "A: "),
+                                               .version, .version, .version])
         #expect(model.rows.map(\.label) == ["", "", "1", "2", "3"] && model.rows.map(\.choice) == [nil, nil, 0, 1, 2])
         #expect(model.rows.map(\.pickable) == [false, false, true, true, true] && !model.rows.contains(where: \.compact))
         #expect(model.chat?.inserts == 2, "⇧⏎'s mark on version 1 while the line is selected")
@@ -264,32 +268,53 @@ struct QuestionDraftsTests {
         #expect(c.choices.allSatisfy(Composer.picks) && c.chatHighlight == nil)
     }
 
-    /// The next round: the earlier answer stays as history; ↑ past version 1 reaches the earlier rounds' versions or
-    /// answers. Without versions in the latest round, the rows are as before: each round's first by its number.
+    /// The next round: the earlier answer stays as history; the digits pick the latest round's versions (`choices`), and ↑
+    /// past version 1 reaches the earlier rounds' versions or answers (`chatPicks`). Without versions in the latest round,
+    /// the rows are as before: each round's first by its number, the others reached with ↑↓.
     @Test func earlierRoundsAreReachedWithUpPastTheFirstVersion() {
         let c = asked("Rust is a systems language.")
         followUp(c, "write an email about it", reply: Self.written)
-        #expect(c.choices.map(\.text) == ["Rust is a systems language."] + Self.versions)
-        #expect(c.choices.map(\.label) == ["", "1", "2", "3"])
+        #expect(c.choices.map(\.text) == Self.versions && c.choices.map(\.label) == ["1", "2", "3"])
+        #expect(c.chatPicks.map(\.text) == ["Rust is a systems language."] + Self.versions)
+        #expect(c.chatPicks.map(\.label) == ["", "1", "2", "3"])
         let model = en.model(for: c)
-        #expect(model.rows.map(\.chatLine) == [.round, .question(badge: "You"), .answer(badge: "AI"), .round, .question(badge: "You"),
-                                               .answer(badge: "AI"), .version, .version, .version])
-        #expect(model.rows.map(\.label) == ["", "", "", "", "", "", "1", "2", "3"]
-                && model.rows.map(\.choice) == [nil, nil, 0, nil, nil, nil, 1, 2, 3])
-        #expect(model.rows.prefix(3).allSatisfy { $0.kind == .original } && model.rows.suffix(6).allSatisfy { $0.kind == .translation })
+        #expect(model.rows.map(\.chatLine) == [.question(badge: "You", prefix: "Q: ", round: "Round 1"), .answer(badge: "AI", prefix: "A: "),
+                                               .question(badge: "You", prefix: "Q: ", round: "Round 2"), .answer(badge: "AI", prefix: "A: "),
+                                               .version, .version, .version])
+        #expect(model.rows.map(\.label) == ["", "", "", "", "1", "2", "3"] && model.rows.map(\.choice) == [nil, 0, nil, nil, 1, 2, 3])
+        #expect(model.rows.prefix(2).allSatisfy { $0.kind == .original } && model.rows.suffix(5).allSatisfy { $0.kind == .translation })
         #expect(commits(c.handleKeyDown(k("1"))) == [Self.versions[0]])
         let d = asked("Rust is a systems language.")
         followUp(d, "write an email about it", reply: Self.written)
         _ = d.handleKeyDown(upKey)
         _ = d.handleKeyDown(upKey)
-        #expect(d.chatHighlight == 0 && en.model(for: d).highlighted == 2 && en.model(for: d).chat?.inserts == 2)
+        #expect(d.chatHighlight == 0 && en.model(for: d).highlighted == 1 && en.model(for: d).chat?.inserts == 1)
+        #expect(d.highlighted == 0, "no digit picks the earlier answer: the latest version 1 is the digits' highlight")
         #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["Rust is a systems language."])
-        // Then a plain answer: as before 0.7.8, round 2's first version by its number, the others not.
+        // Then a plain answer: as before 0.7.8, each round's first by its number (round 2's version 1), the others not.
         let e = asked("Rust is a systems language.")
         followUp(e, "write an email about it", reply: Self.written)
         followUp(e, "is it fast", reply: "Yes.")
-        #expect(e.choices.map(\.label) == ["1", "2", "", "", "3"] && e.highlighted == 4 && e.chatHighlight == nil)
+        #expect(e.chatPicks.map(\.label) == ["1", "2", "", "", "3"] && e.choices.map(\.text) == ["Rust is a systems language.", Self.versions[0], "Yes."])
+        #expect(e.highlighted == 2 && e.chatHighlight == nil)
         #expect(commits(e.handleKeyDown(k("2"))) == [Self.versions[0]])
+    }
+
+    /// ↓ past the latest round's last row goes back to the next question's line, never round to the oldest; ↑ stops at the
+    /// oldest.
+    @Test func downPastTheLastRowIsTheLineAgain() {
+        let c = asked("Rust is a systems language.")
+        followUp(c, "write an email about it", reply: Self.written)
+        _ = c.handleKeyDown(downKey)
+        #expect(c.chatHighlight == 1, "onto version 1")
+        _ = c.handleKeyDown(downKey)
+        _ = c.handleKeyDown(downKey)
+        #expect(c.chatHighlight == 3)
+        _ = c.handleKeyDown(downKey)
+        #expect(c.chatHighlight == nil && en.model(for: c).highlighted == nil && c.isQuestionChat, "the line, not round 1's answer")
+        for _ in 0..<6 { _ = c.handleKeyDown(upKey) }
+        #expect(c.chatHighlight == 0, "the oldest")
+        #expect(c.copyableText == "Rust is a systems language.", "⌘C: the row highlighted, an earlier round's too")
     }
 
     /// Where the conversation goes on, the versions go with it, numbered.

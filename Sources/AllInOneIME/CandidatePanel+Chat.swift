@@ -3,7 +3,8 @@ import AppKit
 
 /// An `@question` conversation drawn as a chat (`PanelModel.chat`, owner 0.7.8), in the panel's own friendly look: a
 /// light header, "你" and "AI" on small badges before what each said, the versions to insert as rows with their number
-/// (an earlier round's on one line, quieter, a dot for a number), each round's start between two thin lines, the row ⇧⏎
+/// (an earlier round's on one line, quieter, a dot for a number), each round's name above its question between two thin
+/// lines, the row ⇧⏎
 /// inserts marked faintly on its right, and the next question's line at the bottom in a field, ringed while it is
 /// selected. The panel is sized to the current round; the earlier rounds sit above it (`fitChat`), a fade at the top with
 /// the round above named on it and a thin scroll indicator saying so. The panel's own drawing parts (keycaps, hairlines,
@@ -36,7 +37,7 @@ extension CandidateView {
         static let badgeWidth: CGFloat = 26
         static let badgeHeight: CGFloat = 18
         static let badgeRadius: CGFloat = 5
-        /// A round's start: the room above and below its name.
+        /// A round's name above its question: the room above and below it.
         static let roundInsetY: CGFloat = 4
         /// An earlier round's version on one line: less room above and below it.
         static let compactInsetY: CGFloat = 3
@@ -58,18 +59,12 @@ extension CandidateView {
 
     // MARK: - Layout
 
-    /// Row `row` of a conversation laid out from `top`, its text at `inset`: a round's start one small line; what was said
-    /// as it wraps, an earlier version on one line; room on the right of what can be picked for ⇧⏎'s mark. The width it
-    /// needs right of `inset`.
-    func layoutChatRow(_ row: PanelModel.Row, top y: CGFloat, inset: CGFloat) -> (layout: RowLayout, width: CGFloat) {
+    /// Row `row` of a conversation laid out from `top`, its text at `inset`: a round's name one small line above its
+    /// question (`chatRoundBand`); what was said as it wraps, an earlier version on one line; room on the right of what can
+    /// be picked for ⇧⏎'s mark. The width it needs right of `inset`.
+    func layoutChatRow(_ row: PanelModel.Row, top: CGFloat, inset: CGFloat) -> (layout: RowLayout, width: CGFloat) {
         let p = Metrics.padding
-        if row.chatLine == .round {
-            let size = chatRoundText(row).size()
-            let height = ceil(size.height) + 2 * ChatMetrics.roundInsetY
-            let text = NSRect(x: inset, y: y + ChatMetrics.roundInsetY, width: ceil(size.width) + 1, height: ceil(size.height))
-            return (RowLayout(frame: NSRect(x: p, y: y, width: 0, height: height), textFrame: text, labelFrame: .zero,
-                              lineMidY: text.midY), 0)
-        }
+        let band = chatRoundBand(row), y = top + band
         // Measured as drawn highlighted (heavier) where it can be, as any row: it wraps there either way.
         let text = chatText(row, selected: row.pickable)
         let font = chatFont(row, selected: false)
@@ -93,8 +88,8 @@ extension CandidateView {
             let width = row.label.isEmpty ? side : max(Self.keycapWidth(row.label), side)
             label = NSRect(x: labelX + (ChatMetrics.badgeWidth - width) / 2, y: (midY - side / 2).rounded(), width: width, height: side)
         }
-        let height = max(size.height, beside) + 2 * insetY
-        return (RowLayout(frame: NSRect(x: p, y: y, width: 0, height: height),
+        let height = max(size.height, beside) + 2 * insetY + band
+        return (RowLayout(frame: NSRect(x: p, y: top, width: 0, height: height),
                           textFrame: NSRect(x: inset, y: textY, width: size.width + 1, height: size.height),
                           labelFrame: label, lineMidY: midY), size.width + trailing)
     }
@@ -191,10 +186,10 @@ extension CandidateView {
         let font = chatFont(row, selected: selected)
         let quiet: Bool
         if case .question? = row.chatLine { quiet = true } else { quiet = row.kind == .original }
-        let text = NSMutableAttributedString(string: row.text, attributes: [
+        let text = NSMutableAttributedString(string: row.said, attributes: [
             .font: font, .foregroundColor: quiet ? NSColor.secondaryLabelColor : NSColor.labelColor])
         if !row.isComplete {
-            text.append(NSAttributedString(string: row.text.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
+            text.append(NSAttributedString(string: row.said.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
         }
         if !row.comment.isEmpty {
             text.append(NSAttributedString(string: "\u{00A0}\u{00A0}" + row.comment,
@@ -203,9 +198,16 @@ extension CandidateView {
         return text
     }
 
-    /// A round's start: its name, small and faint.
-    private func chatRoundText(_ row: PanelModel.Row) -> NSAttributedString {
-        NSAttributedString(string: row.text, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.tertiaryLabelColor])
+    /// A round's name (`PanelModel.Row.roundName`), small and faint.
+    private func chatRoundText(_ name: String) -> NSAttributedString {
+        NSAttributedString(string: name, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.tertiaryLabelColor])
+    }
+
+    /// The room above row `row` for the name of the round it starts (its question's, once there is more than one round):
+    /// none for another row.
+    private func chatRoundBand(_ row: PanelModel.Row) -> CGFloat {
+        guard let name = row.roundName else { return 0 }
+        return ceil(chatRoundText(name).size().height) + 2 * ChatMetrics.roundInsetY
     }
 
     /// The line of input as drawn in its field: what is typed with its caret (`CandidateView.inputLine`), and while
@@ -221,24 +223,26 @@ extension CandidateView {
 
     // MARK: - Drawing
 
-    /// Row `row` of a conversation (`drawRow`): a round's start, or a badge or number before the text, and ⇧⏎'s mark.
+    /// Row `row` of a conversation (`drawRow`): the round's name above it if it starts one, a badge or number before the
+    /// text, and ⇧⏎'s mark.
     func drawChatRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
         let highlighted = index == model.highlighted, accent = NSColor.controlAccentColor
-        if row.chatLine == .round {
-            let text = chatRoundText(row)
-            let frame = layout.textFrame.offsetBy(dx: layout.frame.midX - layout.textFrame.midX, dy: 0)
+        if let name = row.roundName {
+            // Centered at the top of the row, between two thin lines.
+            let text = chatRoundText(name), size = text.size()
+            let frame = NSRect(x: (layout.frame.midX - ceil(size.width) / 2).rounded(), y: layout.frame.minY + ChatMetrics.roundInsetY,
+                               width: ceil(size.width) + 1, height: ceil(size.height))
             text.draw(with: frame, options: [.usesLineFragmentOrigin, .usesFontLeading])
             let gap: CGFloat = 8, left = layout.frame.minX + Metrics.rowInsetX, right = layout.frame.maxX - Metrics.rowInsetX
             Self.hairline(y: frame.midY, from: left, to: frame.minX - gap)
             Self.hairline(y: frame.midY, from: frame.maxX + gap, to: right)
-            return
         }
         let quiet = row.kind == .original ? ChatMetrics.earlierAlpha : 1
         switch row.chatLine {
-        case let .question(badge)?:
+        case let .question(badge, _, _)?:
             drawBadge(badge, in: layout.labelFrame, fill: NSColor.labelColor.withAlphaComponent((dark ? 0.12 : 0.07) * quiet),
                       ink: NSColor.secondaryLabelColor.withAlphaComponent(quiet))
-        case let .answer(badge)?:
+        case let .answer(badge, _)?:
             drawBadge(badge, in: layout.labelFrame, fill: accent.withAlphaComponent((dark ? 0.24 : 0.12) * quiet),
                       ink: Self.accentInk(dark: dark).withAlphaComponent(quiet))
         default:
@@ -341,8 +345,8 @@ extension CandidateView {
         }
         guard let clip = rowsClip, overflow > 0 else { return }
         if rowsShift > 0.5 {
-            let above = model.rows.indices.last { $0 < rowLayouts.count && model.rows[$0].chatLine == .round && rowLayouts[$0].frame.minY < clip.minY - 0.5 }
-            if let hint = above.map({ "↑ " + model.rows[$0].text }) ?? chat.earlier {
+            let above = model.rows.indices.last { $0 < rowLayouts.count && model.rows[$0].roundName != nil && rowLayouts[$0].frame.minY < clip.minY - 0.5 }
+            if let hint = above.flatMap({ model.rows[$0].roundName.map { "↑ " + $0 } }) ?? chat.earlier {
                 let text = NSAttributedString(string: hint, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.secondaryLabelColor])
                 let size = text.size()
                 let pill = NSRect(x: (bounds.width - ceil(size.width) - 18) / 2, y: clip.minY + 2, width: ceil(size.width) + 18, height: 17)

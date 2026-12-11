@@ -350,27 +350,29 @@ struct PanelPresenterTests {
         return c
     }
 
-    /// Its rounds as a chat, oldest first (0.7.8): each round's start, what was asked ("You") and answered ("AI"); a click
-    /// on an answer picks its round, on a question nothing; nothing is highlighted once the answer is in (the line is),
-    /// ↑ moves onto the latest answer, then the one before; the line of input is the next question, at the bottom, its
-    /// caret after what is typed, and the header says the round, with no maximum.
+    /// Its rounds as a chat, oldest first (0.7.8): what was asked ("You", under the round's name) and answered ("AI"), their
+    /// text read "Q: " and "A: " as before; a click on an answer picks its round, on a question nothing; nothing is
+    /// highlighted once the answer is in (the line is), ↑ moves onto the latest answer, then the one before; the line of
+    /// input is the next question, at the bottom, its caret after what is typed, and the header says the round, with no
+    /// maximum.
     @Test func aConversationIsItsRoundsAsAChat() throws {
         let c = conversation(followUps: [("who made it", "Graydon Hoare.")])
         try #require(c.isQuestionChat && c.phase == .choosing && c.chatRounds.count == 2)
         let model = en.model(for: c)
         #expect(model.transcript)
-        #expect(model.rows.map(\.text) == ["Round 1", "what is rust", "A systems language.", "Round 2", "who made it", "Graydon Hoare."])
-        #expect(model.rows.map(\.chatLine) == [.round, .question(badge: "You"), .answer(badge: "AI"), .round, .question(badge: "You"),
-                                               .answer(badge: "AI")])
-        #expect(model.rows.map(\.label) == ["", "", "1", "", "", "2"] && model.rows.map(\.choice) == [nil, nil, 0, nil, nil, 1])
-        #expect(model.rows.map(\.pickable) == [false, false, true, false, false, true])
-        #expect(model.rows.map(\.kind) == [.original, .original, .original, .translation, .translation, .translation])
-        #expect(model.chat?.current == 3 && model.chat?.earlier == "↑ Round 1" && model.chat?.inserts == 5)
+        #expect(model.rows.map(\.text) == ["Q: what is rust", "A: A systems language.", "Q: who made it", "A: Graydon Hoare."])
+        #expect(model.rows.map(\.said) == ["what is rust", "A systems language.", "who made it", "Graydon Hoare."])
+        #expect(model.rows.map(\.chatLine) == [.question(badge: "You", prefix: "Q: ", round: "Round 1"), .answer(badge: "AI", prefix: "A: "),
+                                               .question(badge: "You", prefix: "Q: ", round: "Round 2"), .answer(badge: "AI", prefix: "A: ")])
+        #expect(model.rows.map(\.label) == ["", "1", "", "2"] && model.rows.map(\.choice) == [nil, 0, nil, 1])
+        #expect(model.rows.map(\.pickable) == [false, true, false, true])
+        #expect(model.rows.map(\.kind) == [.original, .original, .translation, .translation])
+        #expect(model.chat?.current == 2 && model.chat?.earlier == "↑ Round 1" && model.chat?.inserts == 3)
         #expect(model.highlighted == nil && c.chatHighlight == nil && c.highlighted == 1, "the next question's line")
         _ = c.handleKeyDown(upKey)
-        #expect(en.model(for: c).highlighted == 5, "↑: onto the latest answer")
+        #expect(en.model(for: c).highlighted == 3, "↑: onto the latest answer")
         _ = c.handleKeyDown(upKey)
-        #expect(en.model(for: c).highlighted == 2 && en.model(for: c).chat?.inserts == 2, "↑: the first answer, ⇧⏎'s mark on it")
+        #expect(en.model(for: c).highlighted == 1 && en.model(for: c).chat?.inserts == 1, "↑: the first answer, ⇧⏎'s mark on it")
         #expect(model.input == PanelModel.Input(text: "", caret: 0) && model.chat?.placeholder == "Continue…")
         #expect(model.handoff == nil && model.header.isEmpty)
         #expect(model.footer == "⏎ send · ⇧⏎ insert · 1–2 pick · Esc close")
@@ -418,7 +420,7 @@ struct PanelPresenterTests {
         let c = conversation(followUps: [("and its email", "Write to EMAIL_1.")])
         try #require(c.chatRounds.count == 2)
         let model = PanelPresenter(config: .default, language: "en", elapsed: 1, hidden: 1).model(for: c)
-        #expect(model.rows.map(\.comment) == ["", "", "", "", "", "⚠ placeholder changed"])
+        #expect(model.rows.map(\.comment) == ["", "", "", "⚠ placeholder changed"])
         #expect(model.detail == "1 item hidden from the AI · 1.0s")
         #expect(PanelPresenter(config: .default, language: "en", elapsed: 1).model(for: c).rows.allSatisfy { $0.comment.isEmpty })
     }

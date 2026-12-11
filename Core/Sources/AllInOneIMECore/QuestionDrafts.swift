@@ -23,16 +23,17 @@ extension QuestionChat {
         /// The most versions taken from a block.
         public static let limit = 5
 
-        /// `text` (an answer as far as it has come) as the answer to show and the versions it offers (none: no valid
-        /// block). The last block tagged `drafts` is the one read; one not yet closed is hidden and gives none.
+        /// `text` (an answer all in) as the answer to show and the versions it offers (none: no valid block, and then
+        /// the answer is `text`). The last block tagged `drafts` is the one read.
         public static func parse(_ text: String) -> (answer: String, versions: [String]) {
-            parse(text, complete: false)
+            parse(text, complete: true)
         }
 
-        /// `parse`, `complete`: the answer is all in. A block then never closed (the model forgot the fence, or ran out)
-        /// gives no versions either, but its text is shown as any other answer's: no half block stays hidden for good.
-        /// A block closed with no version in it is no block. Without a valid block the fence lines of one go, as the
-        /// converter drops every other code fence (`Converter.lines`): the answer reads as before 0.7.8.
+        /// `parse`, `complete`: the answer is all in; else it is still coming in, and a block not yet closed is hidden
+        /// and gives none. All in, a block never closed (the model forgot the fence, or ran out) gives no versions, and
+        /// the answer is shown whole, as any other: no half block stays hidden for good. A block closed with no version in
+        /// it is no block: its fence lines go, as the converter drops every other code fence (`Converter.lines`), and the
+        /// answer reads as before 0.7.8.
         public static func parse(_ text: String, complete: Bool) -> (answer: String, versions: [String]) {
             var lines = text.components(separatedBy: "\n")
             if !complete, let last = lines.last, mayOpen(last, after: lines.dropLast()) {
@@ -40,17 +41,17 @@ extension QuestionChat {
                 while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { lines.removeLast() }
             }
             guard let start = lines.lastIndex(where: isOpening) else { return (lines.joined(separator: "\n"), []) }
-            let end = lines[(start + 1)...].firstIndex(where: isClosing)
-            // Still coming in: nothing of it yet.
-            if end == nil, !complete { return (trimmed(lines[..<start]), []) }
-            let versions = end.map { items(lines[(start + 1)..<$0]) } ?? []
+            // Still coming in: nothing of it yet. All in and never closed: the answer as it is.
+            guard let end = lines[(start + 1)...].firstIndex(where: isClosing) else {
+                return complete ? (text, []) : (trimmed(lines[..<start]), [])
+            }
+            let versions = items(lines[(start + 1)..<end])
             guard !versions.isEmpty else {
-                if let end { lines.remove(at: end) }
+                lines.remove(at: end)
                 lines.remove(at: start)
                 return (lines.joined(separator: "\n"), [])
             }
-            let after = end.map { lines[($0 + 1)...] } ?? []
-            return ([trimmed(lines[..<start]), trimmed(after)].filter { !$0.isEmpty }.joined(separator: "\n\n"), versions)
+            return ([trimmed(lines[..<start]), trimmed(lines[(end + 1)...])].filter { !$0.isEmpty }.joined(separator: "\n\n"), versions)
         }
 
         /// `answer` and `versions` as the model wrote them (`parse` the other way round): what an earlier round is in the

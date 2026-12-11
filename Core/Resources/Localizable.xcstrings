@@ -10791,7 +10791,6 @@
     },
     "A: " : {
       "comment" : "答：",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42640,7 +42639,6 @@
     },
     "Q: " : {
       "comment" : "问：",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52167,6 +52165,53 @@
         }
       }
     },
+    "Space picks · %@ ask · %@ insert · Esc close" : {
+      "comment" : "空格 选词 · %@ 追问 · %@ 上屏 · Esc 关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leertaste wählt · %1$@ nachfragen · %2$@ einfügen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio elige · %1$@ preguntar · %2$@ insertar · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace choisir · %1$@ demander · %2$@ insérer · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スペース 選択 · %1$@ 質問 · %2$@ 挿入 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 단어 선택 · %1$@ 질문 · %2$@ 입력 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaço escolhe · %1$@ perguntar · %2$@ inserir · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空白鍵 選字 · %1$@ 追問 · %2$@ 插入 · Esc 關閉"
+          }
+        }
+      }
+    },
     "Space picks · %@ ask · %@ insert the answer · Esc back" : {
       "comment" : "空格 选词 · %@ 追问 · %@ 上屏答案 · Esc 返回",
       "localizations" : {
@@ -52264,6 +52309,7 @@
     },
     "Space picks · %@ ask · %@ insert the answer · Esc close" : {
       "comment" : "空格 选词 · %@ 追问 · %@ 上屏答案 · Esc 关闭",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

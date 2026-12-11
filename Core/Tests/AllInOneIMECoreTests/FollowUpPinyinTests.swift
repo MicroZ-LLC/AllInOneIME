@@ -81,9 +81,9 @@ struct FollowUpPinyinTests {
         #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.chat?.title.hasSuffix(" · Round 2") == true)
         #expect(model.candidatesHint == PanelModel.Hint("Space", "picks a word"))
         // The footer says it all; its keys leave Space to the candidates' line.
-        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert the answer · Esc close")
-        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert the answer")])
-        #expect(zh.model(for: c).footerHints.hints == [PanelModel.Hint("⏎", "追问"), PanelModel.Hint("⇧⏎", "上屏答案")])
+        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc close")
+        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
+        #expect(zh.model(for: c).footerHints.hints == [PanelModel.Hint("⏎", "追问"), PanelModel.Hint("⇧⏎", "上屏")])
         // A digit picks a candidate into the line, not an answer; the line goes on.
         _ = c.handleKeyDown(k("2"))
         #expect(c.refineText == "拟好" && !c.refineIsComposing && c.isLevelTwo)
@@ -113,7 +113,7 @@ struct FollowUpPinyinTests {
         // ↑ moves onto the latest answer, ↑ again the first; the pinyin stays.
         _ = c.handleKeyDown(upKey)
         _ = c.handleKeyDown(upKey)
-        #expect(c.refineIsComposing && c.refineLine == "nihao" && en.model(for: c).highlighted == 2)
+        #expect(c.refineIsComposing && c.refineLine == "nihao" && en.model(for: c).highlighted == 1)
         let effects = c.handleKeyDown(shiftEnterKey).effects
         #expect(commits(effects) == ["A language."] && started(effects) == nil)
         #expect(!c.engineState.isComposing && c.phase == .idle)
@@ -155,11 +155,11 @@ struct FollowUpPinyinTests {
         let model = en.model(for: c)
         #expect(!model.horizontal && model.rows == before.rows && model.candidates == "1 你好   2 拟好")
         _ = c.handleKeyDown(upKey)
-        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 5 && c.refineLine == "nihao")
+        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 3 && c.refineLine == "nihao")
         _ = c.handleKeyDown(upKey)
-        #expect(c.highlighted == 0 && en.model(for: c).highlighted == 2 && c.refineLine == "nihao")
+        #expect(c.highlighted == 0 && en.model(for: c).highlighted == 1 && c.refineLine == "nihao")
         _ = c.handleKeyDown(downKey)
-        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 5 && c.refineLine == "nihao")
+        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 3 && c.refineLine == "nihao")
         _ = c.handleKeyDown(spaceKey)
         #expect(c.refineText == "你好" && !c.refineIsComposing)
     }

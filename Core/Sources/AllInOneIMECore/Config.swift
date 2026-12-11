@@ -412,7 +412,9 @@ public struct Config: Codable, Equatable, Sendable {
         case switchKey
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
-        case rememberQuestions, questionContinueIn, questionBackend, sessionMCP
+        // `questionRounds`: before 0.7.8 the rounds of an @question conversation; an upgraded user's file may still hold
+        // it, and nothing reads or writes it now (`retiredKeys`).
+        case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
         case redaction
         case autocomplete
         case iCloudSync

@@ -88,4 +88,38 @@ extension InputSession {
               Converter.warmTarget(config.provider, config: config) == target else { return }
         head.start()
     }
+
+    // MARK: - The question's session
+
+    /// How long one @'s Ask AI row stays highlighted before the session's process starts for it (`prewarmQuestionSession`):
+    /// not for a row passed over while typing (free text, 0.7.8, has it first: "3*7+" on the way to a sum's value).
+    static let questionPrewarmPause: TimeInterval = 0.3
+
+    /// An `@question` about to be asked (`modelAhead`: typed or picked, or one @'s Ask AI row highlighted) while the
+    /// questions go to a session (a CLI is the AI chosen, `Converter.questionSession`): the session's process starts
+    /// (off this thread), so that the answer doesn't wait for the agent to start, once the question has stayed ahead
+    /// for `questionPrewarmPause`; it doesn't when it went before that. Once while the question stays ahead; never during
+    /// secure input nor in an app with No AI, and not for the command trigger alone or any other row.
+    func prewarmQuestionSession() {
+        guard modelAhead == Command.question.name else {
+            if questionSessionWarmed { tasks.cancel(.questionPrewarm) }  // still in its pause: it doesn't start
+            questionSessionWarmed = false
+            return
+        }
+        guard !questionSessionWarmed else { return }
+        questionSessionWarmed = true
+        // The settings are read here, on the session's thread, never in the task: the Mac's are the main thread's
+        // (`LiveConfig`).
+        let config = services.loadSettings()
+        let converter = services.converter
+        guard let session = converter.questionSession(config), !secureInputActive(), config.allowsAI(in: app) else { return }
+        let secureInput = SessionSendableBox(value: services.secureInputActive)
+        tasks.start(.questionPrewarm) { _ in
+            try? await Task.sleep(nanoseconds: UInt64(Self.questionPrewarmPause * 1_000_000_000))
+            guard !Task.isCancelled, !secureInput.value() else { return }
+            converter.questionSessionsFollow(config)  // another CLI chosen since: the old one's process ends
+            guard !Task.isCancelled, !secureInput.value() else { return }
+            session.prewarm()
+        }
+    }
 }

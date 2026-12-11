@@ -3,7 +3,7 @@ import Foundation
 extension PanelModel {
     /// An `@question` conversation drawn as a chat (owner, 0.7.8; `PanelPresenter.chatModel`), in the friendly native
     /// look of the panel: a light header (`title`), the whole conversation as the rows, oldest first, none of it folded
-    /// (`ChatLine`: a round's start, "你" and what the user asked, "AI" and the answer, the versions to insert), and the
+    /// (`ChatLine`: "你" and what the user asked, under the round's name, "AI" and the answer, the versions to insert), and the
     /// line of input at the bottom, above the footer (`input`; `placeholder` while nothing is typed), drawn as the field
     /// it is, ringed while it is selected (no row highlighted). The panel is sized to the current round, from `current`
     /// on (its question, the answer, its versions; at most as tall as the panel gets, then it scrolls): the earlier rounds
@@ -40,16 +40,34 @@ extension PanelModel {
 
     /// What a row of a conversation drawn as a chat is (`Row.chatLine`).
     public enum ChatLine: Equatable, Sendable {
-        /// A round's start, its name the row's text ("第 2 轮"), small between two thin lines: every round has one once
-        /// there is more than one.
-        case round
-        /// What the user asked, after a small badge saying who: `badge` ("你", "You").
-        case question(badge: String)
-        /// The AI's answer, after its badge ("AI"). It is what a round without versions picks: the digit that does
-        /// (`Row.label`, the round's number) isn't drawn, the badge is (the round's start names its number).
-        case answer(badge: String)
+        /// What the user asked: the row's text after `prefix` ("问：", "Q: ", what a list of rows reads, as before 0.7.8),
+        /// drawn after a small badge saying who (`badge`: "你", "You"; `Row.said`). `round`: the round's name ("第 2 轮")
+        /// once there is more than one, drawn above it, small between two thin lines.
+        case question(badge: String, prefix: String, round: String?)
+        /// The AI's answer, its text after `prefix` ("答：", "A: "), drawn after its badge ("AI"). It is what a round
+        /// without versions picks: the digit that does (`Row.label`, the round's number) isn't drawn, the badge is (the
+        /// round's name says its number).
+        case answer(badge: String, prefix: String)
         /// A version offered to insert, with its number (`Row.label`; once the latest round offered versions, only its own
         /// have one) or a dot in its place; an earlier round's on one line (`Row.compact`).
         case version
+    }
+}
+
+extension PanelModel.Row {
+    /// A conversation's row as drawn after its badge: its text without the prefix its line names (`ChatLine`).
+    public var said: String {
+        switch chatLine {
+        case let .question(_, prefix, _)?, let .answer(_, prefix)?:
+            return text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : text
+        case .version?, nil:
+            return text
+        }
+    }
+
+    /// The round's name a conversation's question row starts with (`ChatLine.question`), if any.
+    public var roundName: String? {
+        if case let .question(_, _, round)? = chatLine { return round }
+        return nil
     }
 }

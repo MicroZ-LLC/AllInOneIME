@@ -333,7 +333,7 @@ public final class Converter: Sendable {
         }
         let stream = self.stream(protected, route)
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: command == .question)
+            let lines = Self.lines(text, drafts: command == .question, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""
@@ -371,7 +371,7 @@ public final class Converter: Sendable {
                               continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: true)
+            let lines = Self.lines(text, drafts: true, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""
@@ -442,10 +442,11 @@ public final class Converter: Sendable {
     /// become 4 spaces, a Markdown code fence line the model wrote anyway goes, trailing spaces and runs
     /// of blank lines are trimmed; indentation stays. A terminal still gets it on one line (the controller).
     /// `drafts`: an @question's answer, whose block of versions to insert keeps its fences (`QuestionChat.Drafts`: the
-    /// panel reads it out of the answer shown).
-    static func lines(_ text: String, drafts: Bool = false) -> String {
+    /// panel reads it out of the answer shown); once it is all in (`complete`), a block never closed is no block, and its
+    /// fence goes as any other.
+    static func lines(_ text: String, drafts: Bool = false, complete: Bool = true) -> String {
         var inBlock = false
-        let all = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        var kept = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
             .filter { line in
                 guard line.trimmingCharacters(in: .whitespaces).hasPrefix("```") else { return true }
@@ -453,6 +454,8 @@ public final class Converter: Sendable {
                 if fence { inBlock.toggle() }
                 return fence
             }
+        if inBlock, complete, let open = kept.lastIndex(where: QuestionChat.Drafts.isOpening) { kept.remove(at: open) }
+        let all = kept
             .map { line -> String in
                 let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))
                 return String(cleaned.reversed().drop(while: { $0 == " " }).reversed())

@@ -54,7 +54,7 @@ extension SelfTest {
 
     /// An @question conversation through the controller, with canned answers (`CannedChatModel`): typing after the
     /// answer is the next question, ⏎ asks it as user and assistant turns, the panel grows into a chat ("你" and "AI",
-    /// each round's start, the header with the round, no maximum) with the next question's line at the bottom, sized to
+    /// each round's name, the header with the round, no maximum) with the next question's line at the bottom, sized to
     /// the current round with the earlier ones above it, every answer can be picked (↑, which brings it into view, ⌘C),
     /// ⌫ goes back a round, there is no last round: ⌘⏎ offers where to go on (⌥1 the agent `@agent` hands to, then the
     /// other agents "installed", the web and copying; nothing is started or opened here), a long conversation is
@@ -282,13 +282,15 @@ extension SelfTest {
               "at the bottom, it follows the answer's end (\(Int(bottom)) → \(Int(panel.view.rowsShift)))")
     }
 
-    /// The chat's rows after round 1 (`answer` its answer) or round 2: 你 and AI, each round's start once there are two,
-    /// the earlier dimmed, no row highlighted (the next question's line is, 继续说… while empty), ⇧⏎'s mark on the latest
-    /// answer, the header with the round.
+    /// The chat's rows after round 1 (`answer` its answer) or round 2: 你 and AI, each round's name over its question
+    /// once there are two, the earlier dimmed, no row highlighted (the next question's line is, 继续说… while empty), ⇧⏎'s
+    /// mark on the latest answer, the header with the round.
     static func checkChatRows(_ panel: PanelModel, round: Int, answer: String) {
-        let pair: [PanelModel.ChatLine?] = [.question(badge: "你"), .answer(badge: "AI")]
+        func pair(_ round: String?) -> [PanelModel.ChatLine?] {
+            [.question(badge: "你", prefix: "问：", round: round), .answer(badge: "AI", prefix: "答：")]
+        }
         guard round == 2 else {
-            check(panel.transcript && panel.rows.map(\.text) == ["what is rust", answer] && panel.rows.map(\.chatLine) == pair
+            check(panel.transcript && panel.rows.map(\.said) == ["what is rust", answer] && panel.rows.map(\.chatLine) == pair(nil)
                   && panel.highlighted == nil && panel.chat?.title == "Apple Intelligence · 第 1 轮" && panel.chat?.inserts == 1,
                   "round 1: 你 and the question, AI and its answer, no row highlighted (the next question's line is), ⇧⏎'s mark "
                   + "on the answer (\(panel.rows.map(\.text)) | \(panel.chat?.title ?? "-"))")
@@ -296,11 +298,11 @@ extension SelfTest {
                   "the next question's line, 继续说… while empty; the footer's keys (\(panel.inputText ?? "-") | \(panel.footer))")
             return
         }
-        check(panel.rows.map(\.chatLine) == [.round] + pair + [.round] + pair && panel.rows.count == 6
-              && panel.rows[1].kind == .original && panel.rows[2].kind == .original && panel.rows[5].kind == .translation
-              && panel.highlighted == nil && panel.rows[1].pickable == false && panel.chat?.current == 3 && panel.chat?.inserts == 5
+        check(panel.rows.map(\.chatLine) == pair("第 1 轮") + pair("第 2 轮") && panel.rows.count == 4
+              && panel.rows[0].kind == .original && panel.rows[1].kind == .original && panel.rows[3].kind == .translation
+              && panel.highlighted == nil && panel.rows[0].pickable == false && panel.chat?.current == 2 && panel.chat?.inserts == 3
               && panel.chat?.earlier == "↑ 第 1 轮" && panel.chat?.title == "Apple Intelligence · 第 2 轮",
-              "round 2: the whole conversation, each round's start, the earlier one dimmed, no row highlighted; questions aren't picked")
+              "round 2: the whole conversation, each round's name, the earlier one dimmed, no row highlighted; questions aren't picked")
     }
 
     /// Round 1's answer highlighted (↑↑ in round 2) is scrolled into view on the panel.

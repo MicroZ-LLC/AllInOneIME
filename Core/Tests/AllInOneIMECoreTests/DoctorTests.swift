@@ -324,10 +324,10 @@ struct DoctorTests {
 
     @Test func everyConfigKeyIsKnown() {
         // Built from `Config.CodingKeys`: a key added there (questionContinueIn …) is never "unknown"; nor is one retired
-        // since (questionRounds).
+        // since (questionRounds, which stays among them: a key a file may hold).
         #expect(Set(Config.allKeys).isSubset(of: Doctor.knownConfigKeys))
         for key in Config.allKeys { #expect(AIConfig.Key.parse(key) != nil, "\(key)") }
-        #expect(!Config.allKeys.contains("questionRounds") && Config.allKeys.contains("questionContinueIn"))
+        #expect(Config.allKeys.contains("questionRounds") && Config.allKeys.contains("questionContinueIn"))
         let raw = #"{"questionRounds": 5, "questionContinueIn": "claude", "fontSize": 3}"#
         let findings = Doctor.configFindings(data: Data(raw.utf8), error: nil, config: .default, chinese: false)
         #expect(findings.first { $0.title.hasPrefix("config.json has keys") }?.detail == "fontSize (ignored)")

@@ -24,14 +24,15 @@ public final class PanelAccessibility {
     /// The list's name.
     public static var listLabel: String { tr("候选", "Candidates") }
 
-    /// A row as said: its number (a key), who says it in a conversation ("你", "AI"), its text and its comment.
+    /// A row as said: its number (a key), in a conversation the round it starts ("第 2 轮") and who says it ("你", "AI",
+    /// for the prefix of its text: `PanelModel.Row.said`), its text and its comment.
     public static func label(_ row: PanelModel.Row) -> String {
         let who: String
         switch row.chatLine {
-        case let .question(badge)?, let .answer(badge)?: who = badge
-        case .round?, .version?, nil: who = ""
+        case let .question(badge, _, _)?, let .answer(badge, _)?: who = badge
+        case .version?, nil: who = ""
         }
-        return [row.label, who, row.text, row.comment].filter { !$0.isEmpty }.joined(separator: " ")
+        return [row.label, row.roundName ?? "", who, row.said, row.comment].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// The model changed: the elements are made again when next asked for, and what it shows now said once the changes

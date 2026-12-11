@@ -50,13 +50,13 @@ struct ChatPanelLayoutTests {
             }
         }
 
-        /// A round as the presenter makes it: its start (with more than one round), "You" and the question, "AI" and
-        /// the answer, the versions: the latest round's numbered, an earlier one's on one line.
+        /// A round as the presenter makes it: "You" and the question (under the round's name with more than one round),
+        /// "AI" and the answer, the versions: the latest round's numbered, an earlier one's on one line.
         static func round(_ number: Int, of count: Int, versions: [String], answer: String) -> [Row] {
             let latest = number == count, kind: Row.Kind = latest ? .translation : .original
-            var rows = count > 1 ? [Row(label: "", text: "Round \(number)", kind: kind, pickable: false, chatLine: .round)] : []
-            rows.append(Row(label: "", text: "reply to Mike, Tuesday works, more formal", kind: kind, pickable: false, chatLine: .question(badge: "You")))
-            rows.append(Row(label: "", text: answer, kind: kind, pickable: false, chatLine: .answer(badge: "AI")))
+            let asked = PanelModel.ChatLine.question(badge: "You", prefix: "Q: ", round: count > 1 ? "Round \(number)" : nil)
+            var rows = [Row(label: "", text: "Q: reply to Mike, Tuesday works, more formal", kind: kind, pickable: false, chatLine: asked)]
+            rows.append(Row(label: "", text: "A: " + answer, kind: kind, pickable: false, chatLine: .answer(badge: "AI", prefix: "A: ")))
             for (place, version) in versions.enumerated() {
                 rows.append(Row(label: latest ? "\(place + 1)" : "", text: version, kind: kind, chatLine: .version, compact: !latest))
             }

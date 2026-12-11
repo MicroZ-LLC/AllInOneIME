@@ -58,8 +58,8 @@ public struct PanelModel: Equatable, Sendable {
         /// The end of `comment` on a line of its own, under the text (`@stats`'s row: where the week's commands came
         /// from). A shell that draws it leaves it out of the comment after the text. Nil: none.
         public var secondLine: String?
-        /// What the row is in an `@question` conversation drawn as a chat (`PanelModel.chat`): a round's start, what the
-        /// user asked, the AI's answer, a version to insert. Nil: an ordinary row.
+        /// What the row is in an `@question` conversation drawn as a chat (`PanelModel.chat`): what the user asked (under
+        /// the round's name), the AI's answer, a version to insert. Nil: an ordinary row.
         public var chatLine: ChatLine?
         /// Drawn on one line, cut short with "…", and quieter: an earlier round's version in a conversation (its
         /// `kind` is `.original`, dimmed, as is everything of the earlier rounds).

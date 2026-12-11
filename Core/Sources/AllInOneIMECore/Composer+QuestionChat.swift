@@ -6,11 +6,12 @@ import Foundation
 /// rounds as the user wants, with every AI (`QuestionChat`; owner, 0.7.8: no round limit). The rounds are kept in the
 /// refine plumbing: `refineRequest` is the first question, each of `refinements` an answer and the question typed after
 /// it, `result` the latest answer. ⏎ (and the action key) asks the question typed, and with nothing typed does nothing
-/// (`continueChat`); the versions the latest answer offered to insert, or every round's answer (`chatChoices`), can be
-/// picked (digits, ↑↓ then ⇧⏎, a click). Nothing is highlighted once an answer is in: the next question's line is
-/// (`chatHighlight`, owner 0.7.8), and ⇧⏎ there inserts the latest version 1 or answer, dropping a question half typed
-/// (`chatInsertChoice`). With ⌘⏎ at any round the panel offers to go on in the coding agents installed (the one `@agent`
-/// hands to first), Claude, ChatGPT or Gemini, or to copy the conversation (`handoffChoices`, ⌥1–⌥9; `ChatHandoff`).
+/// (`continueChat`); the versions the latest answer offered to insert, or every round's answer, are picked by their digit
+/// (`chatChoices`), and those and the earlier rounds' with ↑↓ then ⇧⏎, or a click (`chatPicks`). Nothing is highlighted
+/// once an answer is in: the next question's line is (`chatHighlight`, owner 0.7.8), and ⇧⏎ there inserts the latest
+/// version 1 or answer, dropping a question half typed (`chatInsertChoice`). With ⌘⏎ at any round the panel offers to go
+/// on in the coding agents installed (the one `@agent` hands to first), Claude, ChatGPT or Gemini, or to copy the
+/// conversation (`handoffChoices`, ⌥1–⌥9; `ChatHandoff`).
 extension Composer {
     /// What a hand-off says near the caret, in the interface language.
     public struct ChatMessages: Equatable, Sendable {
@@ -97,12 +98,12 @@ extension Composer {
     /// Where the conversation can go on is shown: ⌘⏎ asked for it (the conversation itself has no last round).
     public var showsHandoff: Bool { isQuestionChat && phase == .choosing && handoffRequested }
 
-    /// What digits, ↑↓ and clicks pick (`QuestionChat.picks`; the latest round's can't be while it's coming in): each
-    /// round's versions, or its answer where it offered none, oldest first. The latest round offered versions: they are
-    /// numbered 1…n, and ↑ past the first reaches the earlier rounds'. Else each round's first is numbered by the round,
-    /// its answer as before 0.7.8.
-    var chatChoices: [Choice]? {
-        guard isQuestionChat else { return nil }
+    /// Every row of the conversation the highlight can rest on, oldest first, as the panel shows them
+    /// (`QuestionChat.picks`): each round's versions, or its answer where it offered none (the latest round's can't be
+    /// picked while it's coming in). Numbered (`label`): the latest round's versions where it offered some, else each
+    /// round's first by its number (round 1's answer is 1, as before 0.7.8); the others are reached with ↑↓ and clicks.
+    var chatPicks: [Choice] {
+        guard isQuestionChat else { return [] }
         let rounds = chatRounds
         let latestComplete = result.versions.first?.isComplete ?? false
         return QuestionChat.picks(rounds).map { pick in
@@ -111,30 +112,68 @@ extension Composer {
         }
     }
 
-    /// The choice ⇧⏎ inserts with nothing highlighted (the next question's line selected, `chatHighlight` nil), and the
-    /// one ↑ or ↓ moves onto first: the latest round's first version, else its answer (`all`: `choices`, whose last
-    /// ones are the latest round's).
-    func chatDefaultChoice(_ all: [Choice]) -> Int {
-        max(all.count - max(chatRounds.last?.versions.count ?? 0, 1), 0)
+    /// What digits pick (`choices`): the numbered ones of `chatPicks`, the latest round's versions 1…n where it offered
+    /// some, else every round's answer (`QuestionChat.picks`).
+    var chatChoices: [Choice]? {
+        guard isQuestionChat else { return nil }
+        return chatPicks.filter { !$0.label.isEmpty }
     }
 
-    /// The choice ⇧⏎ inserts now (`handleChatReturn`), by its index in `choices`: the one highlighted (`chatHighlight`),
-    /// else the latest round's version 1 or answer (`chatDefaultChoice`); nil while that is still coming in, outside a
+    /// The pick ⇧⏎ inserts with nothing highlighted (the next question's line selected, `chatHighlight` nil), and the
+    /// one ↑ or ↓ moves onto first, by its index in `picks` (`chatPicks`, whose last ones are the latest round's): the
+    /// latest round's version 1, else its answer.
+    func chatDefaultPick(_ picks: [Choice]) -> Int {
+        max(picks.count - max(chatRounds.last?.versions.count ?? 0, 1), 0)
+    }
+
+    /// The pick ⇧⏎ inserts now (`handleChatReturn`), by its index in `chatPicks`: the one highlighted (`chatHighlight`),
+    /// else the latest round's version 1 or answer (`chatDefaultPick`); nil while that is still coming in, outside a
     /// conversation, or with nothing to insert. The panel marks its row (`PanelModel.Chat.inserts`).
     public var chatInsertChoice: Int? {
         guard isQuestionChat else { return nil }
-        let all = choices, index = highlighted(in: all)
-        guard all.indices.contains(index), all[index].isComplete, !all[index].text.isEmpty else { return nil }
+        let picks = chatPicks, index = chatHighlight ?? chatDefaultPick(picks)
+        guard picks.indices.contains(index), Self.picks(picks[index]) else { return nil }
         return index
     }
 
-    /// The row highlighted in a conversation, by its index in `choices`; nil: none, the next question's line is selected,
-    /// as it is once an answer is in (owner, 0.7.8): typing goes to the line, ⏎ asks it. ↑ or ↓ moves onto the rows
-    /// (first onto the latest version or answer, `chatDefaultChoice`); Esc, ⌫ or anything typed on the line goes back to
-    /// it (`handleChatKey`, `typeIntoRefine`).
+    /// The row highlighted in a conversation, by its index in `chatPicks`; nil: none, the next question's line is
+    /// selected, as it is once an answer is in (owner, 0.7.8): typing goes to the line, ⏎ asks it. ↑ or ↓ moves onto the
+    /// rows (`moveChatHighlight`); Esc, ⌫ or anything typed on the line goes back to it (`handleChatKey`, `typeIntoRefine`).
     public var chatHighlight: Int? {
-        guard isQuestionChat, highlightOverride != nil else { return nil }
-        return highlighted
+        guard isQuestionChat, let index = highlightOverride else { return nil }
+        return min(max(index, 0), max(chatPicks.count - 1, 0))
+    }
+
+    /// `highlighted` in a conversation: the place among `choices` (the numbered picks) of the row ⇧⏎ inserts; with an
+    /// earlier round's highlighted, which no digit picks, the latest round's first.
+    func chatHighlighted() -> Int {
+        let picks = chatPicks, numbered = picks.indices.filter { !picks[$0].label.isEmpty }
+        let fallback = numbered.firstIndex(of: chatDefaultPick(picks)) ?? 0
+        return chatHighlight.flatMap { numbered.firstIndex(of: $0) } ?? fallback
+    }
+
+    /// ↑ (-1) or ↓ (1) in a conversation, among `chatPicks` in the panel's order (`moveHighlight`). From the next
+    /// question's line either moves onto the latest round's first (version 1, else its answer: `chatDefaultPick`, what ⇧⏎
+    /// inserts there); ↑ goes on into the earlier rounds' versions and answers, up to the oldest, and ↓ down to the latest
+    /// round's last, then back to the line (spec point 3: the line is the default).
+    func moveChatHighlight(by delta: Int) -> [Effect] {
+        let picks = chatPicks
+        guard !picks.isEmpty else { return [] }
+        guard let index = chatHighlight else {
+            highlightOverride = chatDefaultPick(picks)
+            return [.showPanel]
+        }
+        highlightOverride = index + delta >= picks.count ? nil : max(index + delta, 0)
+        return [.showPanel]
+    }
+
+    /// Inserts pick `index` of `chatPicks` (⇧⏎, a click) as any answer picked is (`commitChoice`): typed out where results
+    /// are. Nothing for nil, past them, or one still coming in.
+    func commitChatPick(_ index: Int?) -> [Effect] {
+        let picks = chatPicks
+        guard let index, picks.indices.contains(index), Self.picks(picks[index]) else { return [] }
+        if typesResults { return finish(committing: "", selection: .replaced) + [.typeOut(picks[index].text)] }
+        return finish(committing: picks[index].text)
     }
 
     /// An answer all in (`receive`): in a conversation the next question's line is selected, no row (`chatHighlight`;
@@ -234,7 +273,7 @@ extension Composer {
         guard isQuestionChat, event.key == .enter || event.key == .keypadEnter else { return nil }
         switch event.modifiers.subtracting(.capsLock) {
         case []: return .consumed(continueChat())
-        case .shift: return .consumed(commitChoice(at: highlighted))
+        case .shift: return .consumed(commitChatPick(chatInsertChoice))
         default: return nil
         }
     }
