@@ -280,8 +280,9 @@ public final class Converter: Sendable {
                 answeredBy: answeredBy))
         }
         try Task.checkCancellation()
-        // Cut off at the token limit, the text still reads as an answer: keep it, but don't cache it.
-        let final = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .empty : answer(text, complete: true)
+        // Cut off at the token limit, the text still reads as an answer: keep it (an AI command's without the version it
+        // was writing then: `whole`), but don't cache it.
+        let final = Self.whole(text, ai: ai, stopReason: stopReason).map { answer($0, complete: true) } ?? .empty
         if !final.isEmpty, stopReason != "max_tokens" { cache.withLock { $0.set(key, final) } }
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,

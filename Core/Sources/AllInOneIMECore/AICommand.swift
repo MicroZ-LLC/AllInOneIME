@@ -172,6 +172,18 @@ public enum AICommand {
         return label.count > 40 || text.isEmpty ? Version(label: "", text: version) : Version(label: label, text: text)
     }
 
+    /// An answer cut off at the token limit (`max_tokens`) without the version it was writing then, so that none cut off
+    /// mid-sentence is offered as finished (as before 0.7.8: #38): what is before the last line between two versions of a
+    /// block never closed (or of versions with no fence), the block closed. A closed block, or a version alone, stays as
+    /// it is, as an `@question` answer cut off does.
+    static func droppingCutOff(_ text: String) -> String {
+        guard QuestionChat.Drafts.parse(text, complete: true, limit: limit).versions.isEmpty else { return text }
+        let lines = QuestionChat.Drafts.lines(text), open = lines.firstIndex(where: QuestionChat.Drafts.isOpening)
+        guard let last = lines.indices.last(where: { $0 > (open ?? -1)
+            && lines[$0].trimmingCharacters(in: .whitespaces) == QuestionChat.Drafts.separator }) else { return text }
+        return (lines[..<last] + (open == nil ? [] : ["```"])).joined(separator: "\n")
+    }
+
     /// One round of an AI command's conversation from `text`, the answer as the model wrote it (`complete`: all of it in):
     /// the versions of its block, at most `limit` (`QuestionChat.Drafts`), the last one shown while it comes in (versions
     /// appear as the answer streams); the rest of the answer, if any, as what the AI said. Should the model not follow the
