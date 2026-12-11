@@ -11,6 +11,7 @@ section: Changed
 - Every AI command runs in the conversation of `@question`, with its keys: ⏎ gives versions `1`…`n` as before, as fast,
   then `0` the original (there from the start, and if the request fails); type what to change and ⏎ for the next round,
   with no round limit; a digit or ⇧⏎ inserts, Esc closes and leaves nothing, ⌘⏎ continues it in Claude or another AI.
+  With nothing typed on the line, ⏎ inserts as ⇧⏎ does, so a chat app never gets that ⏎ and sends the message.
   `@improve` gives three versions: natural, more formal, shorter. `@translate` into two or more languages gives a row in
   each, labelled with the language; into one, three versions. On a selection, the version picked in any round replaces
   it, several lines too.
@@ -27,6 +28,7 @@ section: Changed
   删掉的预设能在同一个列表里加回来。`config.json` 里的 `presetCommands` 只存和默认不同的部分。
 - 每个 AI 命令都在 `@question` 的对话里运行，按键也一样：⏎ 照旧给出版本 `1`…`n`，一样快，然后是 `0` 原文（从一开始就在，请求失败也在）；
   接着打想怎么改再按 ⏎ 就是下一轮，轮数不限；按数字或 ⇧⏎ 上屏，Esc 关掉、什么都不放进去，⌘⏎ 到 Claude 或别的 AI 接着聊。
+  那一行什么都没打时，⏎ 和 ⇧⏎ 一样上屏，聊天 App 不会收到这个 ⏎、把消息发出去。
   `@improve` 给三种说法：自然、更正式、更简短。`@translate` 翻译成两种以上语言时每种一行，标着语言名；只有一种时给三种说法。
   对选中的文字用时，哪一轮选好的版本都替换选中的文字，多行也一样。
 - 「改写风格」不再是一项设置：它们写进了 `@improve` 的提示词。升级时，不是默认的改写风格会变成 `@improve` 的提示词（每种风格一行编号），

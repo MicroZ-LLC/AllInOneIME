@@ -137,6 +137,12 @@ public enum OneAt {
     /// The most of the user's own writing actions listed for a sentence or a selection.
     public static let ownLimit = 3
 
+    /// `command` among `builtins`, the built-in writing actions offered (`actions`): a preset by what it is, whatever it
+    /// is called now (`Config.presetCommands`); deleted, it isn't offered.
+    static func builtin(_ command: Command, in builtins: ArraySlice<Command>) -> Command? {
+        builtins.first { offered in command.preset.map { offered.preset == $0 } ?? (offered.name == command.name) }
+    }
+
     /// The rows for `input`, in order ("The order, exactly"): 1 the commands the letters start (and the user's own found
     /// by their words), then the instant rules that apply, in this order: 2 a sum's value, 3 a web address, 4 an app,
     /// folder or file, 5 a reminder for a time. 6 Free text that none of these match (a question, a sentence, one in
@@ -152,10 +158,7 @@ public enum OneAt {
         let ai = !input.noAI
         // The built-in writing actions, where they are offered (not off): the catalog has them first.
         let builtins = input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
-        // A preset by what it is, whatever it is called now (`Config.presetCommands`); deleted, it isn't offered.
-        func offered(_ command: Command) -> Command? {
-            builtins.first { offered in command.preset.map { offered.preset == $0 } ?? (offered.name == command.name) }
-        }
+        func offered(_ command: Command) -> Command? { builtin(command, in: builtins) }
         var rows: [Action] = []
         var listed = Set<String>()
         func add(_ action: Action) { if listed.insert(action.id).inserted { rows.append(action) } }

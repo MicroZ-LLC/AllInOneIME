@@ -1006,9 +1006,7 @@ public enum ICloudSync {
             return CodingLanguagePack.isLanguage(language) ? nil : .unknownValue
         case "fuzzyPinyin":
             return strings() == nil ? .wrongType : nil
-        case "presetCommands":
-            guard case let .object(presets) = value else { return .wrongType }
-            return presets.values.allSatisfy { if case .object = $0 { return true } else { return false } } ? nil : .wrongType
+        case "presetCommands": return Config.isPresetCommands(value) ? nil : .wrongType
         case "questionContinueIn":
             guard let names = strings() else { return .wrongType }
             return names.contains(where: { ChatHandoff.Destination(rawValue: $0) != nil }) || names.isEmpty ? nil : .unknownValue

@@ -173,13 +173,7 @@ public final class Converter: Sendable {
         // The CLI chosen as the AI (`Config.questionSessionAgent`) answers a question, and an AI command's later rounds
         // (its round 1 goes the fast way), unless it can't (below); another one chosen since the last look, the old one's
         // process ends (`questionSessionsFollow`). No sign-in is looked at here.
-        let session: ClaudeSessionManager?
-        if command == .question || chat {
-            questionSessionsFollow(config)
-            session = questionSession(config)
-        } else {
-            session = nil
-        }
+        let session = command == .question || chat ? followedQuestionSession(config) : nil
         // Given up (Esc) before it is asked: nothing goes to the agent (or the fast fallback).
         try Task.checkCancellation()
         // The panel's conversation in one conversation of the agent, a new one for each, with the web tools it may have:
@@ -242,13 +236,7 @@ public final class Converter: Sendable {
                 note = error.fallbackNote(for: session.backend.agent)
             }
         }
-        let request = spec.map { spec in
-            chat ? AICommand.request(spec, rounds: Array(QuestionChat.rounds(first: input, turns: turns, latest: nil).dropLast()),
-                                     instruction: turns.last?.instruction ?? "", config: config)
-                : AICommand.request(spec, input: input, config: config)
-        } ?? (chat ? QuestionChat.request(first: input, turns: turns, config: config, guide: guide)
-            : turns.isEmpty ? Prompt.commandRequest(command, input: input, config: config, guide: guide)
-            : Prompt.commandRefineRequest(command, input: input, config: config, turns: turns))
+        let request = Self.commandRequest(command, spec: spec, input: input, turns: turns, chat: chat, guide: guide, config: config)
         var protected = Self.attaching(images, to: redaction?.protect(request, sent: lastMessage) ?? request, config: config)
         // A conversation too long for the model's context is fitted into it (`fitted`), said for an answer from the cache too.
         var shortened = false

@@ -171,16 +171,18 @@ struct ComposerTests {
     }
 
     /// An AI command's conversation (0.7.8), with `@question`'s keys: the versions 1…n then `0` the original; digits pick,
-    /// ⇧⏎ inserts version 1, and Space or ⏎ with nothing typed on the line insert nothing.
+    /// ⇧⏎ inserts version 1, and so does ⏎ with nothing typed on the line (Space then inserts nothing).
     @Test func levelTwoChoices() {
         let (c, _) = translating()
         _ = c.receive(final, isFinal: true, id: 1)
         #expect(c.phase == .choosing && c.isAIChat)
         #expect(c.choices.map(\.label) == ["1", "2", "3", "0"])
         #expect(c.choices.map(\.kind) == [.version, .version, .version, .original])
-        #expect(c.handleKeyDown(spaceKey).effects.isEmpty && commits(c.handleKeyDown(enterKey)).isEmpty && c.phase == .choosing)
-        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["Hi there."])
-        #expect(c.phase == .idle)
+        #expect(c.handleKeyDown(spaceKey).effects.isEmpty && c.phase == .choosing)
+        #expect(commits(c.handleKeyDown(enterKey)) == ["Hi there."] && c.phase == .idle)
+        let (s, _) = translating()
+        _ = s.receive(final, isFinal: true, id: 1)
+        #expect(commits(s.handleKeyDown(shiftEnterKey)) == ["Hi there."] && s.phase == .idle)
 
         for (digit, expected) in [("2", "Hello."), ("3", "Hey."), ("0", "你好")] {
             let (d, _) = translating()
@@ -975,10 +977,10 @@ struct ComposerTests {
         let (c, _) = improveDraft(key: .enter)
         type("nihao", c)
         #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 1))
-        // In the conversation it sends what is typed on the line (with nothing typed, nothing is inserted); after a
-        // failure it asks again.
+        // In the conversation it sends what is typed on the line (with nothing typed, it inserts version 1, as ⇧⏎
+        // does); after a failure it asks again.
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(commits(c.handleKeyDown(enterKey)).isEmpty && c.phase == .choosing)
+        #expect(commits(c.handleKeyDown(enterKey)) == ["Hi there."] && c.phase == .idle)
         let (d, _) = improveDraft(key: .enter)
         type("nihao", d)
         _ = d.handleKeyDown(spaceKey)
@@ -1087,19 +1089,23 @@ struct ComposerTests {
         #expect(c.handleKeyDown(optionSpace) == .passThrough)
     }
 
-    /// In the conversation the action key is ⏎: it sends what is typed on the line (nothing typed: nothing inserted), and
-    /// after a failure asks again.
+    /// In the conversation the action key is ⏎: it sends what is typed on the line (nothing typed: it inserts version 1,
+    /// as ⇧⏎ does), and after a failure asks again.
     @Test func optionSpaceInTheConversationIsReturn() {
         let (c, _) = improveDraft(key: .optionSpace)
         type("nihao", c)
         _ = c.handleKeyDown(optionSpace)
         #expect(commits(c.handleKeyDown(optionSpace)).isEmpty && c.phase == .translating(id: 1))  // the answer goes on
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(commits(c.handleKeyDown(optionSpace)).isEmpty && c.phase == .choosing)
         type("wo", c)
         _ = c.handleKeyDown(spaceKey)
         let sent = c.handleKeyDown(optionSpace).effects
         #expect(sent.contains { if case .startRefine(_, 2) = $0 { return true } else { return false } }, "\(sent)")
+        let (e, _) = improveDraft(key: .optionSpace)
+        type("nihao", e)
+        _ = e.handleKeyDown(optionSpace)
+        _ = e.receive(final, isFinal: true, id: 1)
+        #expect(commits(e.handleKeyDown(optionSpace)) == ["Hi there."] && e.phase == .idle)
         let (d, _) = improveDraft(key: .optionSpace)
         type("nihao", d)
         _ = d.handleKeyDown(optionSpace)
@@ -1135,8 +1141,8 @@ struct ComposerTests {
         type("nihao", c)  // pending pinyin is converted first
         #expect(tapOption(c).first == .startConversion(input: "你好", id: 1))
         _ = c.receive(final, isFinal: true, id: 1)
-        // In the conversation a tap is ⏎: nothing typed on the line, nothing inserted.
-        #expect(commits(tapOption(c, at: 5)).isEmpty && c.phase == .choosing)
+        // In the conversation a tap is ⏎: with nothing typed on the line it inserts version 1, as ⇧⏎ does.
+        #expect(commits(tapOption(c, at: 5)) == ["Hi there."] && c.phase == .idle)
         // Space in the draft is a space, ⌥Space is not special; a tap of right ⌥ also sends (it never dictates).
         let (d, _) = improveDraft(key: .optionTap)
         type("nihao", d)

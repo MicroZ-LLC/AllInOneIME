@@ -470,11 +470,10 @@ public struct Config: Codable, Equatable, Sendable {
         let entries = try c.decodeIfPresent([CustomCommand.Entry].self, forKey: .customCommands)
         customCommands = entries?.compactMap(\.command) ?? d.customCommands
         presetCommands = Self.decodePresets(c)
-        let unread = entries?.compactMap(\.unread) ?? []
-        unreadCustomCommands = unread
-        if !unread.isEmpty {
-            Self.log.notice("kept \(unread.count) custom command(s) of a type this version doesn't know, to write back as "
-                            + "they are: " + unread.compactMap(CustomCommand.Entry.name).map { "@" + $0 }.joined(separator: ", "))
+        unreadCustomCommands = entries?.compactMap(\.unread) ?? []
+        if !unreadCustomCommands.isEmpty {
+            let names = unreadCustomCommands.compactMap(CustomCommand.Entry.name).map { "@" + $0 }.joined(separator: ", ")
+            Self.log.notice("kept \(unreadCustomCommands.count) custom command(s) of a type this version doesn't know, to write back as they are: " + names)
         }
         refusedCustomCommands = entries?.compactMap(\.refused) ?? []
         if !refusedCustomCommands.isEmpty {

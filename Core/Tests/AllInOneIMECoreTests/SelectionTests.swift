@@ -113,12 +113,17 @@ struct SelectionTests {
         #expect(leavesTheField(shown) && c.isAIChat)
         // Row 0, after the versions, is the selection as it is.
         #expect(c.choices.last?.label == "0" && c.choices.last?.kind == .original && c.choices.last?.text == selected)
-        // ⏎ with nothing typed on the line sends nothing; ⇧⏎ puts version 1 in the selection's place.
-        #expect(leavesTheField(c.handleKeyDown(enterKey).effects) && c.isAIChat)
-        let chosen = c.handleKeyDown(shiftEnter).effects
+        // ⏎ with nothing typed on the line puts version 1 in the selection's place, as ⇧⏎ does (owner, 0.7.8: a ⏎ the
+        // panel takes never reaches the app).
+        let chosen = c.handleKeyDown(enterKey).effects
         #expect(chosen.contains(.replaceSelection("This sentence has an error.", selection)) && commits(chosen).isEmpty)
         #expect(!chosen.contains(.updateMarkedText) && c.selection == nil && c.phase == .idle)
-        // A digit or a click picks the same way.
+        // ⇧⏎, a digit or a click picks the same way.
+        let s = composer()
+        pick("i", s)
+        _ = s.handleKeyDown(enterKey)
+        _ = s.receive(drafts(["One.", "Two."]), isFinal: true, id: 1)
+        #expect(replaced(s.handleKeyDown(shiftEnter).effects) == ["One."])
         let d = composer()
         pick("i", d)
         _ = d.handleKeyDown(enterKey)

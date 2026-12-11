@@ -136,7 +136,72 @@ struct AICommandsTests {
         #expect(rig.committed == ["Done: A and B."])
     }
 
-    // MARK: Translate's rows
+    // MARK: ⏎ with nothing on the line
+
+    /// ⏎ with nothing on the continue line inserts what ⇧⏎ would (owner, 0.7.8: a ⏎ the panel takes never reaches the
+    /// app): round 1's version 1, on a selection in its place; the row ↓ moved onto; a later round's version 1. Whether ⏎
+    /// is the action key (`.enter`) or not (`.optionSpace`).
+    @Test(arguments: [ActionKey.enter, .optionSpace])
+    func returnOnAnEmptyLineInsertsWhatShiftReturnWould(_ actionKey: ActionKey) async throws {
+        let optionSpace = KeyEvent(keyCode: VirtualKey.space, characters: "\u{A0}", charactersIgnoringModifiers: " ",
+                                   modifiers: .option)
+        let start = actionKey == .enter ? enterKey : optionSpace
+        let first = QCRig(actionKey: actionKey)
+        QCStubProtocol.enqueue(first.host, .answer(block(["First version.", "Second version."])))
+        await first.pick("improve")
+        await first.type("rough words")
+        await first.key(start)
+        #expect(first.c.isAIChat && first.panel.highlighted == nil)
+        await first.key(enterKey)
+        #expect(first.committed == ["First version."] && first.requestCount == 1 && !first.c.isLevelTwo)
+
+        let selected = QCRig(actionKey: actionKey, selection: Composer.Selection(text: "rough selection", range: 2..<17))
+        QCStubProtocol.enqueue(selected.host, .answer(block(["Clean selection."])))
+        await selected.pick("improve")
+        await selected.key(start)
+        await selected.key(enterKey)
+        #expect(selected.replaced == ["Clean selection."] && selected.committed.isEmpty)
+
+        let moved = QCRig(actionKey: actionKey)
+        QCStubProtocol.enqueue(moved.host, .answer(block(["First version.", "Second version."])))
+        await moved.pick("improve")
+        await moved.type("rough words")
+        await moved.key(start)
+        await moved.key(downKey)
+        await moved.key(downKey)
+        await moved.key(enterKey)
+        #expect(moved.committed == ["Second version."])
+
+        let later = QCRig(actionKey: actionKey)
+        QCStubProtocol.enqueue(later.host, .answer(block(["First version."])), .answer(block(["Short version.", "Tiny."])))
+        await later.pick("improve")
+        await later.type("rough words")
+        await later.key(start)
+        await later.type("shorter")
+        await later.key(enterKey)
+        #expect(later.requestCount == 2 && later.committed.isEmpty)
+        await later.key(enterKey)
+        #expect(later.committed == ["Short version."] && later.requestCount == 2)
+    }
+
+    /// ⏎ with nothing on the line where it doesn't insert: after round 1 failed it asks again; in `@question`'s
+    /// conversation it does nothing.
+    @Test func returnElsewhereInTheConversationIsAsBefore() async throws {
+        let failed = QCRig()
+        QCStubProtocol.enqueue(failed.host, .status(500), .answer(block(["Second try."])))
+        await failed.pick("improve")
+        await failed.type("rough words")
+        await failed.key(enterKey)
+        #expect(failed.requestCount == 1 && failed.c.isAIChat)
+        await failed.key(enterKey)
+        #expect(failed.requestCount == 2 && failed.committed.isEmpty)
+
+        let question = QCRig()
+        QCStubProtocol.enqueue(question.host, .answer("An answer."))
+        await question.ask("what is it")
+        await question.key(enterKey)
+        #expect(question.committed.isEmpty && question.c.isQuestionChat && question.requestCount == 1)
+    }
 
     @Test func translateIntoTwoLanguagesLabelsEachRowByItsLanguage() async throws {
         let rig = QCRig { $0.setOrder([.english, OutputLanguage("ja")]) }

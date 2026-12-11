@@ -2,11 +2,24 @@ import AllInOneIMECore
 import AppKit
 
 extension SelfTest {
+    /// One section alone, once `run` has set up what every section shares: clipboard history's (`--clipboard-only`), or
+    /// the AI commands' images (`--ai-commands-only`). Nil: neither, the whole run goes on.
+    static func sectionOnly(clipboard: Bool, aiCommands: Bool, _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+                            snapshotDirectory: URL, userConfig: Data?) -> Int32? {
+        if clipboard { return clipboardOnly(controller, client, snapshotDirectory: snapshotDirectory, userConfig: userConfig) }
+        guard aiCommands else { return nil }
+        controller.ensureEngine()
+        testAICommandImages(controller, client, snapshotDirectory: snapshotDirectory)
+        controller.deactivateServer(client)
+        check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
+        return summary()
+    }
+
     /// The AI commands' images (0.7.8; `--ai-commands-only`): the conversation of `@improve` (round 1 and 2), of
     /// `@translate` into English and Japanese (round 1 and 2) and of a prompt command (`@weekly`, round 1), each light and
-    /// dark, and Settings → AI with the AI commands' list and `@improve`'s editor open. No AI is asked: canned answers
-    /// behind the on-device model's interface (`CannedChatModel`), by the text each round sends. Made-up text only. The
-    /// panel and the window are drawn offscreen: the screen may be locked.
+    /// dark, and Settings → AI with the AI commands' list, then with `@improve`'s editor open. No AI is asked: canned
+    /// answers behind the on-device model's interface (`CannedChatModel`), by the text each round sends. Made-up text
+    /// only. The panel and the window are drawn offscreen: the screen may be locked.
     static func testAICommandImages(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("AI commands: the conversation and Settings → AI commands (canned answers, no AI asked)")
         let saved = (converter: controller.services.converter, settings: settings, load: controller.services.loadSettings,
@@ -114,17 +127,29 @@ extension SelfTest {
         return finishConversion(controller, "round \(controller.composer.chatRound)")
     }
 
-    /// Settings → AI: the AI commands' list, the presets first, @improve's editor open; light and dark.
+    /// Settings → AI, light and dark: the AI commands' list, the presets first (`a-settings-ai-commands`); then
+    /// `@improve`'s editor open, its prompt edited (a version added), so that Restore Default shows
+    /// (`g-settings-improve-editor`). Each from a config file of its own in `snapshotDirectory`.
     private static func aiCommandsSettingsImages(_ config: Config, snapshotDirectory: URL) {
-        let url = snapshotDirectory.appendingPathComponent("ai-commands-config.json")
-        try? config.write(to: url)
-        let settingsModel = SettingsModel(configURL: url)
-        AICommandsList.openedForImage = SettingsView.presetRow + PresetCommand.improve.rawValue
-        defer { AICommandsList.openedForImage = nil }
         UIText.choice = "zh"
-        for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-            SettingsImage.render(settingsModel, page: .ai, to: snapshotDirectory.appendingPathComponent("a-settings-ai-commands-\(suffix).png"),
-                                 appearance: appearance) { _ = pump(timeout: $0) { false } }
+        var edited = config
+        let prompt = config.preset(.improve).prompt.replacingOccurrences(of: "给 3 种说法", with: "给 4 种说法") + "\n4. 更口语、轻松"
+        edited.presetCommands[PresetCommand.improve.rawValue] = PresetOverride(prompt: prompt)
+        check(edited.preset(.improve).edited && edited.preset(.improve).prompt.hasSuffix("4. 更口语、轻松"),
+              "@improve's prompt edited for the editor's image")
+        let images = [("a-settings-ai-commands", "ai-commands-config.json", config, nil as String?),
+                      ("g-settings-improve-editor", "ai-commands-edited-config.json", edited,
+                       SettingsView.presetRow + PresetCommand.improve.rawValue)]
+        defer { AICommandsList.openedForImage = nil }
+        for (name, file, config, opened) in images {
+            let url = snapshotDirectory.appendingPathComponent(file)
+            try? config.write(to: url)
+            let settingsModel = SettingsModel(configURL: url)
+            AICommandsList.openedForImage = opened
+            for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                SettingsImage.render(settingsModel, page: .ai, to: snapshotDirectory.appendingPathComponent("\(name)-\(suffix).png"),
+                                     appearance: appearance) { _ = pump(timeout: $0) { false } }
+            }
         }
     }
 }

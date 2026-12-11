@@ -341,10 +341,11 @@ extension Composer {
 
     /// ⏎ in the conversation, and the action key: it goes on. The question typed (its pinyin converted first) is asked
     /// as the next round (`runRefine`: with where it can go on shown, these stay and it waits for the hand-off); with
-    /// nothing typed nothing is inserted and the panel stays. While an answer comes in, the
-    /// question typed meanwhile waits for it (only its pinyin is converted).
+    /// nothing typed nothing is inserted and the panel stays (an AI command's inserts what ⇧⏎ does:
+    /// `aiChatEmptyReturn`). While an answer comes in, the question typed meanwhile waits for it (only its pinyin is
+    /// converted).
     func continueChat() -> [Effect] {
-        if let retry = retryAICommand() { return retry }
+        if let effects = retryAICommand() ?? aiChatEmptyReturn() { return effects }
         return typesRefine ? runRefine() : []
     }
 

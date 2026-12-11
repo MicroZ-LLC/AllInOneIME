@@ -2601,7 +2601,8 @@ enum SelfTest {
                     suggestionsOnly: Bool = false, clipboardOnly: Bool = false, aiCommandsOnly: Bool = false) -> Int32 {
         waitForOtherSelfTests()
         // The AI commands' images are drawn offscreen, with secure input stood in for: a locked screen doesn't stop them.
-        if !aiCommandsOnly { endIfScreenLocked() }
+        drawsOffscreen = aiCommandsOnly
+        endIfScreenLocked()
         _ = NSApplication.shared
         KeyGuard.shared.disabled = true  // the user's real keys meanwhile are never the fake fields'
         // The recent @questions in a file of the self-test's own: the user's are neither listed nor changed.
@@ -2642,7 +2643,7 @@ enum SelfTest {
         // The candidate panel too, wherever a section makes it invisible and click-through (its alpha 0): kept so as it
         // comes up, and the window server isn't asked whether it can be seen (`CandidatePanel.checkPresence`).
         CandidatePanel.invisible = true
-        if !aiCommandsOnly { _ = secureInputGoes() }  // held elsewhere just now (a password field): a while for it to go
+        _ = secureInputGoes()  // held elsewhere just now (a password field): a while for it to go
 
         let className = Bundle.main.object(forInfoDictionaryKey: "InputMethodServerControllerClass") as? String ?? ""
         check(NSClassFromString(className) == AllInOneIMEInputController.self,
@@ -2722,14 +2723,8 @@ enum SelfTest {
         // (the Chromium section says which of them is).
         (controller.chromiumApp, controller.electronApp) = ({ _ in false }, { _ in false })
         giveUp = { for _ in 0..<4 where controller.composer.isComposing { _ = escape(controller, client) } }
-        if clipboardOnly { return SelfTest.clipboardOnly(controller, client, snapshotDirectory: snapshotDirectory, userConfig: userConfig) }
-        if aiCommandsOnly {
-            controller.ensureEngine()
-            testAICommandImages(controller, client, snapshotDirectory: snapshotDirectory)
-            controller.deactivateServer(client)
-            check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
-            return summary()
-        }
+        if let status = sectionOnly(clipboard: clipboardOnly, aiCommands: aiCommandsOnly, controller, client,
+                                    snapshotDirectory: snapshotDirectory, userConfig: userConfig) { return status }
         testTypingLag(controller, client)
         if typingLagOnly {
             needing([])  // read whatever the last section needed

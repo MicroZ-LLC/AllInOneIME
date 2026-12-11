@@ -3156,16 +3156,7 @@ public final class Composer {
         case .reminder: start = .previewReminder(input: input, id: id)
         default: start = .startConversion(input: input, id: id)
         }
-        // What the results can be refined from: the AI's answers (not a program's output, nor a text with commands
-        // inside it, whose outputs the model saw but the composer doesn't have). An AI command's are a conversation
-        // (`isAIChat`), with commands inside its text too: its later rounds have the text as typed.
-        switch start {
-        case .startPlan where command.isAICommand:
-            refineRequest = command.preset != nil ? .writing(command, input: input) : .command(command, input: input)
-        case let .startConversion(input, _): refineRequest = .writing(command, input: input)
-        case let .startCommand(command, input, _) where command.kind == .generate: refineRequest = .command(command, input: input)
-        default: refineRequest = nil
-        }
+        refineRequest = refinable(start, command: command, input: input)
         // Text the user didn't type in the question (the selection, a screenshot's text, the output of a command inside
         // it): the session's web tools may reach only the addresses typed (`SessionWeb`). A saved
         // question asked again (`saved`) may hold text the user didn't type, and doesn't say which: it reaches no

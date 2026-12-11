@@ -22,6 +22,27 @@ extension Converter {
         }
     }
 
+    /// The CLI chosen as the AI's session for a question or a conversation's later round (`runCommand`), another one chosen
+    /// since the last look ending the old one's process first (`questionSessionsFollow`).
+    func followedQuestionSession(_ config: Config) -> ClaudeSessionManager? {
+        questionSessionsFollow(config)
+        return questionSession(config)
+    }
+
+    /// The request `runCommand` sends to a provider: an AI command's (`spec`: round 1, or a later round with the rounds
+    /// before it), a conversation's next question (`chat`), a command's, or a command's refine (`turns`).
+    static func commandRequest(_ command: Command, spec: AICommand.Spec?, input: String, turns: [Refinement.Turn], chat: Bool,
+                               guide: String?, config: Config) -> ConverseRequest {
+        if let spec {
+            guard chat else { return AICommand.request(spec, input: input, config: config) }
+            let rounds = Array(QuestionChat.rounds(first: input, turns: turns, latest: nil).dropLast())
+            return AICommand.request(spec, rounds: rounds, instruction: turns.last?.instruction ?? "", config: config)
+        }
+        if chat { return QuestionChat.request(first: input, turns: turns, config: config, guide: guide) }
+        return turns.isEmpty ? Prompt.commandRequest(command, input: input, config: config, guide: guide)
+            : Prompt.commandRefineRequest(command, input: input, config: config, turns: turns)
+    }
+
     /// A command's own prompt, hidden as the text is (`runCommand`'s `hide`): a prompt command's, or the presets' a preset
     /// in `mode` runs, as the user wrote them (`AICommand.prompts`); none for any other command.
     static func ownPrompts(_ command: Command, mode: WritingMode?, config: Config) -> [String] {

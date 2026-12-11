@@ -50,6 +50,9 @@ extension SelfTest {
     static var checkedWithNeeds = 0
     /// Secure input was still on when a section stopped waiting for it: the next ones don't wait again while it stays.
     static var secureInputStayed = false
+    /// The run only draws offscreen, with secure input stood in for (`run`'s `aiCommandsOnly`: the AI commands' images): a
+    /// locked screen doesn't end it, and secure input held elsewhere isn't waited for.
+    static var drawsOffscreen = false
     /// Gives up what a skipped part left composing (a request refused, or failed for want of credentials) before checks
     /// that count again (`run` sets it: Esc until nothing is composing).
     static var giveUp: () -> Void = {}
@@ -114,7 +117,7 @@ extension SelfTest {
     /// Whether secure input is off, or goes within `secureInputWait` seconds; while it stays on after a wait, the next
     /// sections don't wait again. A locked screen (or one locked while waiting) ends the run instead.
     static func secureInputGoes() -> Bool {
-        guard SecureInput.isOn else {
+        guard SecureInput.isOn, !drawsOffscreen else {
             secureInputStayed = false
             return true
         }
@@ -137,7 +140,7 @@ extension SelfTest {
     /// types can run until it's unlocked, so the run can't be complete, and going on would only wait on secure input
     /// section after section. What wasn't run counts as one skipped check; the summary ends it (2, or 1 after a failure).
     static func endIfScreenLocked() {
-        guard isScreenLocked else { return }
+        guard isScreenLocked, !drawsOffscreen else { return }
         print("  the screen is locked: the run ends here (unlock it and run again)")
         skip("everything from here on", screenLocked)
         exit(summary())

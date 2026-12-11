@@ -48,6 +48,12 @@ extension Config {
         if rewriteStyles != RewriteStyle.defaultNames { try c.encode(rewriteStyles, forKey: .rewriteStyles) }
     }
 
+    /// Whether `value` can be `presetCommands` (iCloud's, `ICloudSync.problem`): an object of an object per preset.
+    static func isPresetCommands(_ value: AIConfig.JSONValue) -> Bool {
+        guard case let .object(presets) = value else { return false }
+        return presets.values.allSatisfy { if case .object = $0 { return true } else { return false } }
+    }
+
     /// `presetCommands` as the file has it; an entry that isn't an object is no override.
     static func decodePresets(_ c: KeyedDecodingContainer<CodingKeys>) -> [String: PresetOverride] {
         (try? c.decodeIfPresent([String: AIConfig.JSONValue].self, forKey: .presetCommands))?.compactMapValues { value in

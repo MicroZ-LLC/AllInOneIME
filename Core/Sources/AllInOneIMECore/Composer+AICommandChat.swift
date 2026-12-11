@@ -4,7 +4,8 @@ import Foundation
 
 /// Every AI command (`Command.isAICommand`: `@improve`, `@translate`, a prompt command or plugin) runs in the conversation
 /// of `@question` (owner, 0.7.8), with its keys: digits pick, ⇧⏎ inserts, Esc closes and leaves nothing, what is typed on
-/// the line then ⏎ is the next round's instruction, with no round limit, the earlier rounds kept as history. Round 1 is
+/// the line then ⏎ is the next round's instruction (⏎ with nothing typed inserts, as ⇧⏎: `aiChatEmptyReturn`), with no
+/// round limit, the earlier rounds kept as history. Round 1 is
 /// the command on the text (or the selection), as fast as before (`Converter`'s fast route); its rows are its versions
 /// 1…n, then `0` the original, there from the start and when the request fails, so the text typed is never lost
 /// (`aiChatMemo`). A later round's rows are its versions (no `0`).
@@ -46,6 +47,19 @@ extension Composer {
         return ChatMemo(source: source, rounds: rounds, picks: picks, latestStart: latestStart, defaultPick: defaultPick)
     }
 
+    /// What the results of `start` (`startAction`) can be refined from: the AI's answers (not a program's output, nor a
+    /// text with commands inside it, whose outputs the model saw but the composer doesn't have). An AI command's are a
+    /// conversation (`isAIChat`), with commands inside its text too: its later rounds have the text as typed.
+    func refinable(_ start: Effect, command: Command, input: String) -> Refinement.Request? {
+        switch start {
+        case .startPlan where command.isAICommand:
+            return command.preset != nil ? .writing(command, input: input) : .command(command, input: input)
+        case let .startConversion(input, _): return .writing(command, input: input)
+        case let .startCommand(command, input, _) where command.kind == .generate: return .command(command, input: input)
+        default: return nil
+        }
+    }
+
     /// Round 1 of an AI command failed (`fail`, or an empty answer: `receive`): the conversation stays up with what went
     /// wrong (`refineError`) and the original to insert (`0`, ⇧⏎); ⏎ asks again (`retryAICommand`). Nil: not that.
     func aiFirstRoundFailed(_ message: String) -> [Effect]? {
@@ -74,7 +88,25 @@ extension Composer {
     /// ⏎ after round 1 failed (`aiFirstRoundFailed`): it is asked again, as the action key did (a later round's failure
     /// keeps its instruction on the line instead: `refineFailed`). Nil: not that.
     func retryAICommand() -> [Effect]? {
-        guard isAIChat, phase == .choosing, refinements.isEmpty, result.versions.isEmpty else { return nil }
+        guard aiFirstRoundFailedShown else { return nil }
         return startAction().effects
+    }
+
+    /// Round 1 failed and the conversation shows only the original (`aiFirstRoundFailed`).
+    private var aiFirstRoundFailedShown: Bool {
+        isAIChat && phase == .choosing && refinements.isEmpty && result.versions.isEmpty
+    }
+
+    /// ⏎ with nothing on the continue line (no text, no pinyin, nothing attached) once the answer is in: it inserts what
+    /// ⇧⏎ does (`chatInsertChoice`: the row highlighted, else version 1, else in round 1 the original). Owner, 0.7.8: a ⏎
+    /// the panel takes never reaches the app, and one that did nothing would: in a Chromium page with a selection and no
+    /// Accessibility nothing can be marked during it (it would replace the selection), so the page acts on it (Slack sends
+    /// the message); an insert is never seen as a bare ⏎. Nil: not that (something typed or attached is the next round;
+    /// after round 1 failed ⏎ asks again, `retryAICommand`; while the answer comes in ⏎ waits, as in `@question`).
+    func aiChatEmptyReturn() -> [Effect]? {
+        guard isAIChat, phase == .choosing, !aiFirstRoundFailedShown, replyState.followUp == nil,
+              refineText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !(engine?.snapshot().isComposing ?? false) else { return nil }
+        return commitChatPick(chatInsertChoice)
     }
 }
