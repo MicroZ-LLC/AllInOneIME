@@ -215,6 +215,29 @@ struct QuestionChatPanelTests {
         #expect(c.chatRounds.map(\.answer) == ["Here you are.", "Dear"] && c.chatMemo?.rounds == c.chatRounds)
     }
 
+    #if canImport(AppKit)
+    /// Review of 0.7.8: with the next question's line selected (no row highlighted), VoiceOver says the latest answer, the
+    /// version ⇧⏎ inserts, and that the line is selected; not round 1's question. Before any of the answer is in, its
+    /// status ("Answering…"); a row highlighted, that row, as ever.
+    @MainActor @Test(TaskLanguage("en")) func voiceOverSaysTheLatestAnswerAndThatTheLineIsSelected() throws {
+        let c = asked("Rust is a systems language.")
+        #expect(followUp(c, "write it to bob", reply: "Here you are.\n\n```drafts\nHi Bob.\n---\nHello Bob.\n```"))
+        let model = en.model(for: c)
+        #expect(PanelAccessibility.spoken(model) == "AI Here you are.\n1 Hi Bob.\nContinue… selected")
+        _ = c.handleKeyDown(downKey)
+        #expect(PanelAccessibility.spoken(en.model(for: c)) == "1 Hi Bob.")
+        _ = c.handleKeyDown(escKey)
+        type("shorter", c)
+        let id = try #require(c.handleKeyDown(enterKey).effects.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first)
+        #expect(PanelAccessibility.spoken(en.model(for: c)) == "Answering…")
+        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi", isComplete: false)]), isFinal: false, id: id)
+        #expect(PanelAccessibility.spoken(en.model(for: c)) == "AI Hi\nContinue… selected")
+        // A plain answer: it is what ⇧⏎ inserts, said once.
+        let d = asked("Rust is a systems language.")
+        #expect(PanelAccessibility.spoken(en.model(for: d)) == "1 AI Rust is a systems language.\nContinue… selected")
+    }
+    #endif
+
     // MARK: - Every AI, no limit
 
     /// The input method's session offers versions the same way (one behaviour with every AI): each question carries the
