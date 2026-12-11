@@ -11,8 +11,8 @@ public struct ConversionUpdate: Equatable, Sendable {
     public var fromCache: Bool
     /// How many values were hidden from the AI in the request (`Redaction`); 0 when none or hiding is off.
     public var hidden: Int = 0
-    /// An `@question` conversation was too long for the model's context (the on-device model): earlier rounds were
-    /// shortened to fit (`QuestionChat.fit`).
+    /// An `@question` conversation was too long for the model's context: earlier rounds were shortened or left out to
+    /// fit (`QuestionChat.fit`; those told a CLI's session with the question, `QuestionChat.fitting(_:question:contextSize:)`).
     public var shortened = false
     /// Said in the panel with the answer: why the dedicated Claude session didn't answer and the provider did
     /// (`ClaudeSessionError.fallbackNote`).
@@ -297,14 +297,16 @@ public final class Converter: Sendable {
         // limit, open in Terminal), the fast fallback does, and the panel says why; with none, the question fails so.
         var note: String?
         if let session, let sessionRequest {
-            // The question typed last (`lastMessage` is the first one when nothing is hidden).
-            let question = ClaudeSession.message(turns.last.map { redaction == nil ? $0.instruction : lastMessage } ?? sent,
-                                                 after: texts.missing)
+            // The question typed last (`lastMessage` is the first one when nothing is hidden), after the rounds the session
+            // didn't see that fit beside it in what its agent's model holds (the first and the latest, as for a provider).
+            let typed = turns.last.map { redaction == nil ? $0.instruction : lastMessage } ?? sent
+            let told = QuestionChat.fitting(texts.missing, question: typed, contextSize: QuestionChat.contextSize(session.backend.agent))
+            let question = ClaudeSession.message(typed, after: told.rounds)
             let message = ClaudeSession.message(hidden > 0 ? question + "\n\n(" + Redaction.note + ")" : question, guide: guide)
             do {
                 try await runInSession(session, sessionRequest, message: message, images: images[turns.count].map { [$0] } ?? [],
-                                       redaction: redaction, hidden: hidden, started: started, told: missing,
-                                       question: turns.last?.instruction ?? input, continuation: continuation)
+                                       redaction: redaction, hidden: hidden, shortened: told.shortened, started: started,
+                                       told: missing, question: turns.last?.instruction ?? input, continuation: continuation)
                 return
             } catch let error as ClaudeSessionError {
                 guard !route.slow else { throw ClaudeSessionError.failed(error.description(for: session.backend.agent)) }
@@ -317,10 +319,12 @@ public final class Converter: Sendable {
         var protected = Self.attaching(images, to: redaction?.protect(request, sent: lastMessage) ?? request, config: config)
         // A conversation too long for the model's context is fitted into it, the first round and the latest kept (said
         // for an answer from the cache too): the on-device model's is small, its older answers shortened first; a
-        // provider's is taken to be `QuestionChat.defaultContextSize`.
+        // provider's is its model family's (`QuestionChat.contextSize`), `QuestionChat.defaultContextSize` for another.
         var shortened = false
         if chat {
-            (protected, shortened) = QuestionChat.fit(protected, provider: config.provider, appleContextSize: client.apple.contextSize,
+            let model = config.settings(for: config.provider)
+            (protected, shortened) = QuestionChat.fit(protected, provider: config.provider, model: model.model ?? config.modelId,
+                                                      baseURL: model.baseURL, appleContextSize: client.apple.contextSize,
                                                       maxTokens: protected.inferenceConfig.maxTokens ?? config.maxTokens)
         }
         // An @question's answer says it's the provider's.
@@ -363,11 +367,11 @@ public final class Converter: Sendable {
     /// back, with which session it is, whether its conversation is new and the tokens it used (the panel's footer).
     /// Throws what the session failed with: a `ClaudeSessionError` (the provider answers) only before any of the answer
     /// came; after some of it, a `DescribedError` saying it (no other answer then).
-    /// Answered, the answer and `told` (the earlier rounds' answers sent with the question) are in the session
-    /// (`ClaudeSessionManager.remember`).
+    /// Answered, the answer and `told` (the earlier rounds' answers sent with the question, or left out of it as too many:
+    /// `shortened`, said in the footer) are in the session (`ClaudeSessionManager.remember`).
     private func runInSession(_ session: ClaudeSessionManager, _ request: ClaudeSessionManager.Request, message: String,
-                              images: [PromptImage], redaction: Redaction?, hidden: Int, started: ContinuousClock.Instant,
-                              told: [QuestionChat.Round], question: String,
+                              images: [PromptImage], redaction: Redaction?, hidden: Int, shortened: Bool,
+                              started: ContinuousClock.Instant, told: [QuestionChat.Round], question: String,
                               continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         func answer(_ text: String, complete: Bool) -> ConversionResult {
@@ -386,7 +390,7 @@ public final class Converter: Sendable {
                 if text.utf8.count > Self.maxOutputBytes { break }
                 continuation.yield(ConversionUpdate(
                     result: answer(text, complete: false), rawText: text, isFinal: false, elapsed: elapsed(),
-                    firstTokenLatency: firstToken, fromCache: false, hidden: hidden, answeredBy: answeredBy,
+                    firstTokenLatency: firstToken, fromCache: false, hidden: hidden, shortened: shortened, answeredBy: answeredBy,
                     newConversation: reply.newConversation, tokens: reply.tokens))
             }
         } catch let error as ClaudeSessionError where !text.isEmpty {
@@ -397,7 +401,7 @@ public final class Converter: Sendable {
         session.remember(rounds: told + [.init(question: question, answer: final.versions.first?.text ?? "")], for: request)
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
-            hidden: hidden, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens))
+            hidden: hidden, shortened: shortened, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens))
     }
 
     /// The excerpts of the user guide for an @question conversation's `questions` (`UserGuide.excerpts`): nil when none

@@ -161,6 +161,29 @@ struct QuestionChatTests {
         #expect(questions(fitted).first == "question 1" && questions(fitted).suffix(2) == ["question 60", "next"])
     }
 
+    /// Review of 0.7.8: a provider's model holds what its family does where the code knows it by the model's ID (Claude's,
+    /// Gemini's, OpenAI's own GPT models'), `defaultContextSize` for any other (a server of one's own): a conversation a
+    /// Claude model holds whole is no longer cut to 32,000 tokens; an unknown model's still is. A CLI's session by its
+    /// agent's family.
+    @Test func aProvidersModelHoldsWhatItsFamilyDoes() {
+        #expect(QuestionChat.contextSize(.anthropic, model: "claude-haiku-5-5", baseURL: nil) == 200_000)
+        #expect(QuestionChat.contextSize(.bedrock, model: "us.anthropic.claude-haiku-4-5-20251001-v1:0", baseURL: nil) == 200_000)
+        #expect(QuestionChat.contextSize(.gemini, model: "gemini-3.8-flash", baseURL: nil) == 1_000_000)
+        #expect(QuestionChat.contextSize(.openai, model: "gpt-6-luna", baseURL: "https://api.openai.com/v1") == 128_000)
+        let unknown: [(Provider, String, String?)] = [(.openai, "gpt-6-luna", "http://localhost:11434/v1"), (.openai, "qwen3", nil),
+                                                      (.bedrock, "amazon.nova-pro-v1:0", nil), (.hosted, "", nil)]
+        for (provider, model, base) in unknown {
+            #expect(QuestionChat.contextSize(provider, model: model, baseURL: base) == QuestionChat.defaultContextSize, "\(model)")
+        }
+        #expect(QuestionChat.contextSize(SessionAgent.claude) == 200_000 && QuestionChat.contextSize(SessionAgent.kiro) == 200_000)
+        #expect(QuestionChat.contextSize(SessionAgent.codex) == 128_000 && QuestionChat.contextSize(SessionAgent.antigravity) == 1_000_000)
+        let rounds = (1...40).map { QuestionChat.Round(question: "question \($0)", answer: String(repeating: "word ", count: 600)) }
+        let request = QuestionChat.request(rounds, question: "next", config: .default)
+        #expect(!QuestionChat.fit(request, provider: .anthropic, model: "claude-haiku-5-5", appleContextSize: 0, maxTokens: 1000).shortened)
+        #expect(QuestionChat.fit(request, provider: .openai, model: "llama3", baseURL: "http://localhost:11434/v1", appleContextSize: 0,
+                                 maxTokens: 1000).shortened)
+    }
+
     func size(_ request: ConverseRequest) -> Int {
         AppleModel.estimatedTokens(request.system.map(\.text).joined(separator: "\n\n"))
             + request.messages.reduce(0) { $0 + AppleModel.estimatedTokens($1.content.map(\.text).joined()) }

@@ -408,6 +408,28 @@ struct ClaudeSessionProviderTests {
         _ = try await final(two)
     }
 
+    /// Review of 0.7.8: the rounds the session didn't see are fitted to its agent's model as a provider's request is
+    /// (`QuestionChat.fitting`: the first round and the latest that fit), not all put in one message that overflows it;
+    /// the footer says earlier rounds were shortened.
+    @Test func roundsTheSessionDidntSeeAreFittedToItsContext() async throws {
+        let long = String(repeating: "word ", count: 20_000)
+        let answers = (1...6).map { "answer \($0) " + long }
+        let rounds = answers.enumerated().map { QuestionChat.Round(question: "question \($0.offset + 1)", answer: $0.element) }
+        let (kept, cut) = QuestionChat.fitting(rounds, question: "next", contextSize: 200_000)
+        #expect(cut && kept == [rounds[0], rounds[5]])
+        #expect(QuestionChat.fitting(Array(rounds.prefix(2)), question: "next", contextSize: 200_000) == (Array(rounds.prefix(2)), false))
+        let fake = FakeClaude()
+        let (converter, _) = converter(manager(fake))
+        let turns = answers.enumerated().map { turn($0.element, $0.offset == 5 ? "next" : "question \($0.offset + 2)") }
+        let asked = converter.generate(.question, input: "question 1", turns: turns)
+        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
+        let message = try #require(fake.last?.messages.first)
+        #expect(message == ClaudeSessionTests.asked(ClaudeSession.message("next", after: kept)))
+        #expect(!message.contains("answer 3 ") && message.contains("answer 1 ") && message.contains("answer 6 "))
+        answer(try #require(fake.last), "Sure.")
+        #expect(try await final(asked)?.shortened == true)
+    }
+
     @Test func toldRoundsAreHiddenToo() async throws {
         let fake = FakeClaude()
         let session = manager(fake)

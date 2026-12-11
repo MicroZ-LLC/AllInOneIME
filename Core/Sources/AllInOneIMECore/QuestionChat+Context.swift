@@ -3,11 +3,39 @@ import Foundation
 // MARK: - Fitting the model's context
 
 extension QuestionChat {
-    /// The context assumed for a model whose size the code doesn't know (every provider's but the on-device model's,
+    /// The context assumed for a model whose size the code doesn't know (`contextSize`; the on-device model's is
     /// `AppleModelBackend.contextSize`), in tokens: within what any model a provider serves today takes (a server of
     /// one's own behind the OpenAI-compatible API may take less), and far more than a conversation typed in the panel
     /// usually needs.
     public static let defaultContextSize = 32_000
+
+    /// The context of `model` at `provider` (`baseURL`: an OpenAI-compatible provider's address), in tokens, where the
+    /// code knows its family by its ID (review of 0.7.8): a Claude model's 200,000 (from Anthropic, Bedrock or any
+    /// provider that serves one), Gemini's 1,000,000 at Google, OpenAI's own GPT models' 128,000 at OpenAI's address
+    /// (their smallest today); any other `defaultContextSize`.
+    public static func contextSize(_ provider: Provider, model: String, baseURL: String?) -> Int {
+        let model = model.lowercased()
+        if model.contains("claude") { return 200_000 }
+        switch provider {
+        case .gemini where model.hasPrefix("gemini"):
+            return 1_000_000
+        case .openai where model.hasPrefix("gpt-"):
+            let host = baseURL.flatMap { URL(string: $0.trimmingCharacters(in: .whitespaces))?.host?.lowercased() }
+            return host == "api.openai.com" ? 128_000 : defaultContextSize
+        default:
+            return defaultContextSize
+        }
+    }
+
+    /// The context of the model a CLI's session answers with (`ClaudeSession`), by the family its agent uses: Claude's
+    /// for Claude Code and Kiro CLI, OpenAI's GPT models' for Codex, Gemini's for Antigravity (`contextSize`).
+    public static func contextSize(_ agent: SessionAgent) -> Int {
+        switch agent {
+        case .claude, .kiro: return contextSize(.anthropic, model: "claude", baseURL: nil)
+        case .codex: return contextSize(.openai, model: "gpt-", baseURL: "https://api.openai.com/v1")
+        case .antigravity: return contextSize(.gemini, model: "gemini", baseURL: nil)
+        }
+    }
 
     /// How much of an older answer is kept when it is shortened (`fit`, `fitting`): its start and its end, in Characters.
     static let keptHead = 120
@@ -66,17 +94,34 @@ extension QuestionChat {
         return (out, true)
     }
 
-    /// The tokens a provider's model is taken to hold (`defaultContextSize`: the code knows the on-device model's only),
+    /// The tokens a provider's model holds (`contextSize`: `defaultContextSize` where the code doesn't know its family),
     /// and the room left in them for the answer: the answer's limit (`maxTokens`), a quarter of the context at most.
-    public static func providerFit(_ request: ConverseRequest, maxTokens: Int) -> (request: ConverseRequest, shortened: Bool) {
-        fitting(request, contextSize: defaultContextSize, answerRoom: min(maxTokens, defaultContextSize / 4))
+    public static func providerFit(_ request: ConverseRequest, contextSize: Int = defaultContextSize,
+                                   maxTokens: Int) -> (request: ConverseRequest, shortened: Bool) {
+        fitting(request, contextSize: contextSize, answerRoom: min(maxTokens, contextSize / 4))
     }
 
     /// `request` made to fit the context of `provider`'s model: the on-device model's (`appleContextSize`, read only for
-    /// it: `fit(_:contextSize:maxTokens:)`), or a provider's (`providerFit`).
-    public static func fit(_ request: ConverseRequest, provider: Provider, appleContextSize: @autoclosure () -> Int,
-                           maxTokens: Int) -> (request: ConverseRequest, shortened: Bool) {
-        provider == .apple ? fit(request, contextSize: appleContextSize(), maxTokens: maxTokens) : providerFit(request, maxTokens: maxTokens)
+    /// it: `fit(_:contextSize:maxTokens:)`), or a provider's, `model` at `baseURL` (`providerFit`, `contextSize`).
+    public static func fit(_ request: ConverseRequest, provider: Provider, model: String = "", baseURL: String? = nil,
+                           appleContextSize: @autoclosure () -> Int, maxTokens: Int) -> (request: ConverseRequest, shortened: Bool) {
+        guard provider != .apple else { return fit(request, contextSize: appleContextSize(), maxTokens: maxTokens) }
+        return providerFit(request, contextSize: contextSize(provider, model: model, baseURL: baseURL), maxTokens: maxTokens)
+    }
+
+    /// `missing`, the rounds a CLI's session didn't see, told it with `question` (`ClaudeSession.message(_:after:)`), as
+    /// many as fit in `contextSize` tokens (its agent's: `contextSize(_:)`) as a provider's request is fitted (`fitting`:
+    /// the first round and the latest), half of them left for the agent's own instructions, tools and conversation and
+    /// for the answer (review of 0.7.8: a long conversation answered elsewhere no longer overflows it). `shortened`: some
+    /// of them were left out.
+    public static func fitting(_ missing: [Round], question: String, contextSize: Int) -> (rounds: [Round], shortened: Bool) {
+        let messages = missing.flatMap { [ConverseRequest.Message(role: "user", text: $0.question), .init(role: "assistant", text: $0.answer)] }
+        let request = ConverseRequest(system: [], messages: messages + [.init(role: "user", text: question)],
+                                      inferenceConfig: .init(maxTokens: nil, temperature: nil), additionalModelRequestFields: nil)
+        let (fitted, shortened) = fitting(request, contextSize: contextSize, answerRoom: contextSize / 2)
+        let kept = fitted.messages.dropLast().map { $0.content.map(\.text).joined() }
+        let rounds = stride(from: 0, to: kept.count - 1, by: 2).map { Round(question: kept[$0], answer: kept[$0 + 1]) }
+        return (rounds, shortened)
     }
 
     /// `request` made to fit a small context (Apple's on-device model: 4K tokens, 8K on macOS 27) by the same estimate
