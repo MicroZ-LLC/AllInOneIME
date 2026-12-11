@@ -25,13 +25,19 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         }
 
         /// A conversation (`rounds`); one round without versions is kept as a question and an answer, as before. An
-        /// answer that is only versions is kept as its first, for the list (`answer`).
+        /// answer that is only versions is kept as its first, for the list (`answer`). A long one is kept as its first
+        /// round and the latest `keptRounds` (review of 0.7.8: with no round limit, each entry grew without one, and the
+        /// file is written after every round and synced): what a request sends of it anyway (`QuestionChat.fitting`).
         public init(rounds: [QuestionChat.Round], date: Date) {
+            let rounds = rounds.count > Self.keptRounds + 1 ? [rounds[0]] + rounds.suffix(Self.keptRounds) : rounds
             let last = rounds.last
             self.init(question: rounds.first?.question ?? "", answer: last.map { $0.answer.isEmpty ? $0.versions.first ?? "" : $0.answer } ?? "",
                       date: date)
             self.rounds = rounds.count > 1 || rounds.contains { !$0.versions.isEmpty } ? rounds : nil
         }
+
+        /// The most rounds of a conversation kept after its first (`init(rounds:date:)`).
+        public static let keptRounds = 20
 
         /// Every round, oldest first: one for a single question.
         public var thread: [QuestionChat.Round] {

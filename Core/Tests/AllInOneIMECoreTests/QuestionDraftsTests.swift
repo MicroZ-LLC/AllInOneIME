@@ -372,6 +372,16 @@ struct QuestionDraftsTests {
         #expect(!rewritten.contains("versions"), "no versions written where there are none: \(rewritten)")
     }
 
+    /// Review of 0.7.8 (nit): with no round limit, a saved conversation keeps its first round and the latest 20, not
+    /// every round (the file is written after each and synced); one of 21 rounds or fewer whole.
+    @Test func aLongConversationIsSavedAsItsFirstRoundAndTheLatestTwenty() {
+        let rounds = (1...30).map { QuestionChat.Round(question: "q\($0)", answer: "a\($0)") }
+        let entry = QuestionHistory.Entry(rounds: rounds, date: Date(timeIntervalSince1970: 7))
+        #expect(entry.thread.map(\.question) == ["q1"] + (11...30).map { "q\($0)" })
+        #expect(entry.question == "q1" && entry.answer == "a30")
+        #expect(QuestionHistory.Entry(rounds: Array(rounds.prefix(21)), date: Date()).thread == Array(rounds.prefix(21)))
+    }
+
     // MARK: - One @: the conversation first for free text
 
     func rows(_ text: String, selection: String? = nil, language: Language = .chinese) -> [OneAt.Action] {
