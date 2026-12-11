@@ -41,7 +41,9 @@ public struct CodexBackend: SessionBackend {
 
     public var agent: SessionAgent { .codex }
     public var directory: URL { (base ?? CorePaths.dataDir).appendingPathComponent("codex-session", isDirectory: true) }
-    public var files: [SessionFile] { [SessionFile(path: "AGENTS.md", content: ClaudeSession.instructions)] }
+    public var files: [SessionFile] {
+        [SessionFile(path: "AGENTS.md", content: ClaudeSession.instructions, earlier: ClaudeSession.earlierInstructions)]
+    }
     public var usesProviderSettings: Bool { false }
     public var retryTogglesResume: Bool { false }
 

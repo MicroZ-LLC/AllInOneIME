@@ -117,8 +117,10 @@ struct QuestionDraftsTests {
         for words in ["```drafts", "---", "2 or 3", "email", "language", "no facts", "question", "add no block"] {
             #expect(Prompt.draftsRule.contains(words), "\(words)")
         }
-        #expect(!Prompt.liveDataRule.contains { "\n\"\\/".contains($0) })
+        #expect(!(Prompt.liveDataRule + Prompt.draftsRule).contains { "\n\"\\/".contains($0) })
         for command in [Command.improve, .translate, .edit, .agent] { #expect(!Prompt.commandSystem(command).contains("drafts")) }
+        // A rule of its own, not in the live-data rule's (coordinator, 0.7.8).
+        #expect(!Prompt.liveDataRule.contains("drafts") && system.hasSuffix(Prompt.liveDataRule + " " + Prompt.draftsRule))
     }
 
     // MARK: - Rows and selection
