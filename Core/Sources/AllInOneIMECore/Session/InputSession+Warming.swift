@@ -96,12 +96,12 @@ extension InputSession {
     static let questionPrewarmPause: TimeInterval = 0.3
 
     /// Whether one @'s free text `text`, its Ask AI row first (nil: not one @, an @question typed or picked, the row
-    /// moved onto) is long enough to start the session for: two words or more, or 6 characters (review of 0.7.8: free
+    /// moved onto) is long enough to start the session for: two words or more, or 5 characters (review of 0.7.8: free
     /// text has Ask AI first, and "@john", a mention, started a process or a new agent conversation). With text
     /// selected, any: the question is about it.
     static func questionAhead(_ text: String?, selected: Bool) -> Bool {
         guard let text = text?.trimmingCharacters(in: .whitespaces), !selected else { return true }
-        return text.count >= 6 || text.split(whereSeparator: \.isWhitespace).count >= 2
+        return text.count >= 5 || text.split(whereSeparator: \.isWhitespace).count >= 2
     }
 
     /// An `@question` about to be asked (`modelAhead`: typed or picked, or one @'s Ask AI row highlighted) while the
