@@ -115,8 +115,7 @@ public struct ACPBackend: SessionBackend {
     /// Kiro CLI on ACP.
     public static let kiro = ACPBackend(
         agent: .kiro, folderName: "kiro-session", launch: ["acp"], mode: kiroMode, offlineMode: kiroOfflineMode,
-        files: [SessionFile(path: ".kiro/steering/allinoneime.md", content: ClaudeSession.instructions,
-                            earlier: ClaudeSession.earlierInstructions),
+        files: [SessionFile(path: ".kiro/steering/allinoneime.md", content: ClaudeSession.instructions),
                 SessionFile(path: ".kiro/agents/allinoneime.json", content: kiroAgent, enforced: true),
                 SessionFile(path: ".kiro/agents/allinoneime-offline.json", content: kiroOfflineAgent, enforced: true)],
         availability: ["whoami", "-f", "json"], resume: ["chat", "--resume-id"], start: ["chat"])

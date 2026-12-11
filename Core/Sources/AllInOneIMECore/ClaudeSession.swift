@@ -270,9 +270,11 @@ public enum ClaudeSession {
 
     /// `message` with the excerpts of AllInOneIME's user guide for a conversation about it (`UserGuide.excerpts`), as
     /// the provider gets them (`Prompt.userGuide`): after the question, since the session's instructions are its
-    /// CLAUDE.md. Its tools read the web, not files: excerpts, not the guide's path (`ChatHandoff.guideNote`).
+    /// CLAUDE.md. Its tools read the web, not files: excerpts, not the guide's path (`ChatHandoff.guideNote`). Then, as
+    /// the provider has it in @question's system prompt, the rule about versions to insert (`Prompt.draftsRule`): with
+    /// each question, never in the CLAUDE.md, which the writing tasks sent to the session have too (review of 0.7.8).
     public static func message(_ message: String, guide: String?) -> String {
-        guide.map { message + "\n\n" + Prompt.userGuide($0) } ?? message
+        (guide.map { message + "\n\n" + Prompt.userGuide($0) } ?? message) + "\n\n(" + Prompt.draftsRule + ")"
     }
 
     /// What stands for an answer the session gave or was told (`ClaudeSessionStore.Memory.answered`): a short hash of

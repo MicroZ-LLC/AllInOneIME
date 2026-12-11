@@ -152,11 +152,12 @@ struct QuestionChatPanelTests {
 
     // MARK: - Every AI, no limit
 
-    /// The input method's session offers versions the same way (one behaviour with every AI): its instructions carry
-    /// the rule, its answer's block is read as the provider's, and its conversation has no last round either.
+    /// The input method's session offers versions the same way (one behaviour with every AI): each question carries the
+    /// rule (`ClaudeSession.message(_:guide:)`; its instructions don't, review of 0.7.8), its answer's block is read as
+    /// the provider's, and its conversation has no last round either.
     @Test func theSessionOffersVersionsAndHasNoLimit() {
-        #expect(ClaudeSession.instructions.contains(Prompt.draftsRule))
-        #expect(ClaudeSession.earlierInstructions.allSatisfy { !$0.contains("drafts") })
+        #expect(ClaudeSession.message("q", guide: nil).hasSuffix(Prompt.draftsRule + ")"))
+        #expect(!ClaudeSession.instructions.contains("drafts") && ClaudeSession.earlierInstructions.allSatisfy { !$0.contains("drafts") })
         let c = asked(Self.written(["Friday works.", "Sure, Friday."]), session: true)
         #expect(c.choices.map(\.text) == ["Friday works.", "Sure, Friday."])
         #expect(en.model(for: c).chat?.title == "Claude · Round 1")
