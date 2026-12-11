@@ -65,8 +65,11 @@ extension SettingsSchema {
         case let (SettingsAction.delete, preset?): store.setPresetDeleted(preset, true)
         case let (SettingsAction.add, preset?): store.setPresetDeleted(preset, false)
         case (SettingsAction.add, nil), (SettingsAction.save, nil):
-            let command = CustomCommand(name: name.trimmingCharacters(in: .whitespaces), type: .prompt,
-                                        summary: summary.isEmpty ? nil : summary, prompt: prompt)
+            // The command edited, with what the form doesn't show kept (its icon, color …: #53), or a new one.
+            let editing = action.name == SettingsAction.save ? action.item?.lowercased() : nil
+            var command = store.config.customCommands.first { $0.type == .prompt && $0.name.lowercased() == editing }?.kept(as: .prompt)
+                ?? CustomCommand(name: "", type: .prompt)
+            (command.name, command.summary, command.prompt) = (name.trimmingCharacters(in: .whitespaces), summary.isEmpty ? nil : summary, prompt)
             guard command.isValid, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   store.saveCommand(command, editing: action.name == SettingsAction.save ? action.item : nil) else { return bad() }
         case (SettingsAction.delete, nil):

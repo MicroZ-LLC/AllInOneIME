@@ -111,8 +111,12 @@ struct AICommandsList: View {
             model.store.savePreset(preset.preset, name: name, summary: summary, prompt: prompt)
             return open = nil
         }
-        let command = CustomCommand(name: name.trimmingCharacters(in: .whitespaces), type: .prompt,
-                                    summary: summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : summary, prompt: prompt)
+        // The command edited, with what the form doesn't show kept (its icon, color …: #53), or a new one.
+        var command = model.config.customCommands.first { $0.type == .prompt && $0.name == row.id && !row.id.isEmpty }?.kept(as: .prompt)
+            ?? CustomCommand(name: "", type: .prompt)
+        command.name = name.trimmingCharacters(in: .whitespaces)
+        command.summary = summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : summary
+        command.prompt = prompt
         guard command.isValid, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               model.saveCommand(command, editing: row.id.isEmpty ? nil : row.id) else {
             problem = tr("名字只用英文字母，不能和别的命令重名；提示词不能空着。",

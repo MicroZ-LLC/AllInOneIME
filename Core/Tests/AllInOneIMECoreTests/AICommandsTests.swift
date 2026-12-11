@@ -49,6 +49,25 @@ struct AICommandsTests {
         #expect(items[0].detail?.contains("Preset") == true && items[1].detail?.contains("Deleted") == true)
     }
 
+    /// Editing a prompt command in the AI commands list keeps what the form doesn't show (its icon, color, `ascii`), as the
+    /// Commands page's editor did (#53).
+    @Test func editingAPromptCommandKeepsWhatTheFormDoesntShow() throws {
+        let url = try file(##"{"customCommands":[{"name":"polite","type":"prompt","summary":"Reply politely","prompt":"Be polite.","icon":"bubble.left","color":"#FF8800","ascii":true}]}"##)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let service = SettingsService(store: SettingsStore(configURL: url), platform: .mac,
+                                      library: PluginLibrary(directory: url.deletingLastPathComponent().appendingPathComponent("plugins")))
+        let value: AIConfig.JSONValue = .object(["name": .string("polite"), "summary": .string("Edited description"),
+                                                 "prompt": .string("Be polite.")])
+        let saved = service.performNow(SettingsAction(field: SettingsSchema.aiCommandsField, name: SettingsAction.save, item: "polite",
+                                                      value: value))
+        #expect((try? saved.get()) != nil, "\(saved)")
+        let commands = try #require(try object(url)["customCommands"] as? [[String: Any]])
+        let polite = try #require(commands.first)
+        #expect(polite["summary"] as? String == "Edited description")
+        #expect(polite["icon"] as? String == "bubble.left" && polite["color"] as? String == "#FF8800" && polite["ascii"] as? Bool == true,
+                "\(polite)")
+    }
+
     // MARK: Restore default, delete, add back
 
     @Test func editsKeepOnlyWhatDiffersAndRestoreRemovesTheEntry() throws {
