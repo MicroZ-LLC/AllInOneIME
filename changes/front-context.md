@@ -11,9 +11,12 @@ section: Added
   browsers and Safari (with the caret in a message or reply box, only that box's thread or pane), the files selected in
   Finder (a plain-text file's first characters too, which the row says), any other app's visible window text. The row's
   comment says what would go ("Slack: conversation, 12 messages", "Page: …", "Page: … · this thread", "Finder: 2 files",
-  "Notes: window text, 8 lines"), "Reading…" until it has been read. To say that, the window is read once you pause
+  "Notes: window text, 8 lines"), "Reading…" until it has been read and again once that read is 10 seconds old
+  (picked then, the window is read again first). To say that, the window is read once you pause
   typing, whatever you typed, then not again for 10 seconds while you edit that request in the same app; nothing of it
-  leaves your Mac unless you pick that row.
+  leaves your Mac unless you pick that row. Continuing such a conversation elsewhere with ⌘⏎ (copying it, claude.ai,
+  ChatGPT, Gemini, a coding agent in Terminal) sends your question as the panel shows it and the answers, never the
+  window's text; the input method's own session, whose history holds it, isn't offered then.
 - Your words only choose which of the two rows comes first: a request that points at what is in front ("@ 总结这个",
   "@ 总结下这个", "@ 这个怎么回", "@ what does this page say", "@ summarize the message above") puts "with what's in
   front" first and highlighted, "Ask AI" right after it; any other keeps the list's order (free text has "Ask AI"
@@ -46,9 +49,11 @@ section: Added
   「问 AI · 带上眼前的内容」连同你正在打字的那个窗口里的文字一起发送，在这台 Mac 上用「辅助功能」读，从不截屏：聊天 App 的对话
   （只有你打字的那一栏）、Chrome、Edge、Arc、Brave 等 Chromium 浏览器和 Safari 里网页看得到的部分（光标在回复框、消息框里时只带这个框
   所在的那段对话或那一栏）、访达里选中的文件（纯文本文件连开头的内容，这一行会写明）、别的 App 窗口里看得到的文字。这一行的备注写明会带什么
-  （「Slack：对话，12 条消息」「网页：…」「网页：… · 这段对话」「访达：2 个文件」「备忘录：窗口文字，8 行」），读好之前显示「读取中…」。
+  （「Slack：对话，12 条消息」「网页：…」「网页：… · 这段对话」「访达：2 个文件」「备忘录：窗口文字，8 行」），读好之前显示「读取中…」，
+  读到的超过 10 秒也又显示「读取中…」（这时选它，先重新读一遍）。
   为了写明这一点，你停顿打字时窗口就读一下，不管你打的是什么，之后同一个 App 里改这条请求的 10 秒内不再读；不选这一行，
-  读到的东西一点都不离开你的 Mac。
+  读到的东西一点都不离开你的 Mac。这样的对话用 ⌘⏎ 换个地方接着聊（复制对话、claude.ai、ChatGPT、Gemini、终端里的编程 agent）时，
+  发过去的是候选框里显示的问题和回答，从不带窗口的文字；输入法自己的会话记录里有它，这时不提供在那个会话里接着聊。
 - 你的话只决定这两行哪一行排第一：指着眼前内容的请求（「@ 总结这个」「@ 总结下这个」「@ 这个怎么回」「@ what does this page say」
   「@ summarize the message above」）把「带上眼前的内容」排第一并选中，「问 AI」紧跟其后；别的请求列表顺序不变（一般的文字「问 AI」排第一，
   然后是翻译和改写；你的命令、算式、网址、App、提醒照旧排第一，「问 AI」在它们后面），「带上眼前的内容」紧跟在「问 AI」后面。
