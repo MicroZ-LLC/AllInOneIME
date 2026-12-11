@@ -268,14 +268,15 @@ When you're writing something to send (an email, a reply, a message, a post) rat
 sentence what it did and ends with 2–3 finished versions, numbered, as the rows to insert (a coding agent offers options
 the same way); each keeps your language and adds no facts you didn't give (a placeholder such as [date] instead). Ask for
 changes ("more formal") and the next round offers new ones; the earlier rounds stay above as the conversation, their
-versions on one line each, a little dimmed, without numbers. A plain question gets its answer as before, and every answer
+versions on one line each, a little dimmed. A plain question gets its answer as before, and every answer
 can be inserted. This is the same with every AI, the input method's own session on Claude Code, Codex, Antigravity or Kiro
 CLI included.
 
 Once an answer is in, no row is highlighted: the next question's line is, so what you type goes on with the
 conversation and never inserts anything. ⇧⏎ inserts the latest: version 1, or the latest answer (a faint ⇧⏎ on the right
 marks the row it inserts); a digit or a click inserts that one: the digits pick the latest round's versions (1–3), or,
-when it offered none, each round's answer (or its version 1) by its number. ↓ or ↑ moves onto the rows, version 1 (or the
+when it offered none, each round's answer (or its version 1) by its number, and every row a digit picks shows it. While
+an answer is still coming in no digit picks: one typed starts the next question. ↓ or ↑ moves onto the rows, version 1 (or the
 latest answer) first, ↑ past it the earlier rounds', ↓ past the last back to the line; ⇧⏎ then inserts the row
 highlighted, and Esc, ⌫ or typing goes back to the line. ⌘C
 copies the row highlighted (else what ⇧⏎ would insert). ⇧⏎ inserts even with a question half typed (it's dropped). An
@@ -308,9 +309,10 @@ Which ones, and in which order (the first is the default): Settings → AI → A
 agent Settings → Commands → Agent picks, by its name; an agent that isn't installed right now keeps its place in the list when you
 edit it. A conversation too long for the model's context still gets its answer: the first round and the latest rounds that
 fit are sent, those between left out, and the panel says "earlier rounds shortened". Apple Intelligence on this Mac has a
-small context (its oldest answers are shortened first); for the other providers about 32,000 tokens are assumed. A
-conversation is saved
-under its first question in the recent questions, versions and all, and picking it shows the same rows to go on with.
+small context (its oldest answers are shortened first); a Claude model is taken to hold 200,000 tokens, Gemini
+1,000,000, OpenAI's own GPT models 128,000, and any other model about 32,000. The input method's own session is told the
+rounds it didn't see (answered elsewhere, or saved) the same way. A conversation is saved under its first question in the
+recent questions, versions and all (its first round and the latest 20), and picking it shows the same rows to go on with.
 
 ### @question in a session of its own (new)
 
