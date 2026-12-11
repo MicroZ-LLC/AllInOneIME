@@ -473,6 +473,29 @@ struct WarmingTests {
     }
 
     /// The HEAD goes to the origin alone: no user or password, path or query of the base URL.
+    /// Review of 0.7.8 (nit): one @'s free text has Ask AI first, and the CLI's session started for any of it ("@john", a
+    /// mention, too). It starts once the text is two words or 6 characters, after the same pause; an @question typed or
+    /// picked as ever, and the length rule (`InputSession.questionAhead`) none with text selected.
+    @Test func oneAtsFreeTextStartsTheSessionOnlyAtAQuestionsLength() throws {
+        let fake = FakeClaude()
+        let folder = TestScratch.temporary("warm-session-\(UUID().uuidString)")
+        let session = ClaudeSessionManager(launcher: fake, store: ClaudeSessionStore(directory: folder), userSettings: { nil })
+        defer { session.stop() }
+        let settings = Settings(.apple)
+        settings.config.questionBackend = .claudeSession
+        let converter = Converter(loadConfig: { settings.config }, appleModel: StubAppleModel(answer: ["x"]), claudeSession: session)
+        let host = host(settings, converter: converter)
+        host.press(FakeHost.at)
+        host.type("john")
+        #expect(host.composer.oneAtRows.first == .write(.question), "\(host.composer.oneAtRows.map(\.id))")
+        answer(host, for: InputSession.questionPrewarmPause + 0.4)
+        #expect(fake.processes.isEmpty, "a mention")
+        host.type(" smith")
+        #expect(settled { fake.processes.count == 1 })
+        #expect(InputSession.questionAhead("hello!", selected: false) && !InputSession.questionAhead("hello", selected: false))
+        #expect(InputSession.questionAhead("", selected: true) && InputSession.questionAhead(nil, selected: false))
+    }
+
     @Test func aHEADGoesToTheOriginAlone() throws {
         let url = try #require(URL(string: "https://user:pass@api.openai.com/v1/chat?key=secret"))
         #expect(ConnectionWarmth.headURL(url)?.absoluteString == "https://api.openai.com/")

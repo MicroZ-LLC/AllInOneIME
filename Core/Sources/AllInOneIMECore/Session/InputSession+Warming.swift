@@ -95,13 +95,24 @@ extension InputSession {
     /// not for a row passed over while typing (free text, 0.7.8, has it first: "3*7+" on the way to a sum's value).
     static let questionPrewarmPause: TimeInterval = 0.3
 
+    /// Whether one @'s free text `text`, its Ask AI row first (nil: not one @, an @question typed or picked, the row
+    /// moved onto) is long enough to start the session for: two words or more, or 6 characters (review of 0.7.8: free
+    /// text has Ask AI first, and "@john", a mention, started a process or a new agent conversation). With text
+    /// selected, any: the question is about it.
+    static func questionAhead(_ text: String?, selected: Bool) -> Bool {
+        guard let text = text?.trimmingCharacters(in: .whitespaces), !selected else { return true }
+        return text.count >= 6 || text.split(whereSeparator: \.isWhitespace).count >= 2
+    }
+
     /// An `@question` about to be asked (`modelAhead`: typed or picked, or one @'s Ask AI row highlighted) while the
     /// questions go to a session (a CLI is the AI chosen, `Converter.questionSession`): the session's process starts
     /// (off this thread), so that the answer doesn't wait for the agent to start, once the question has stayed ahead
     /// for `questionPrewarmPause`; it doesn't when it went before that. Once while the question stays ahead; never during
-    /// secure input nor in an app with No AI, and not for the command trigger alone or any other row.
+    /// secure input nor in an app with No AI, and not for the command trigger alone or any other row; for one @'s free
+    /// text, Ask AI its first row, only once it is a question's length (`questionAhead`; ↓ onto Ask AI asks for it).
     func prewarmQuestionSession() {
-        guard modelAhead == Command.question.name else {
+        let typed = composer.oneAtHighlighted == 0 ? composer.oneAt?.text : nil
+        guard modelAhead == Command.question.name, Self.questionAhead(typed, selected: composer.selection != nil) else {
             if questionSessionWarmed { tasks.cancel(.questionPrewarm) }  // still in its pause: it doesn't start
             questionSessionWarmed = false
             return
