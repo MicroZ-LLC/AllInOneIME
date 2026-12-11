@@ -6,8 +6,11 @@ import AllInOneIMETestSupport
 /// One @ (0.7.0): the magic key, then whatever the user wants; the panel lists what can be done with it, the likeliest
 /// first, each row saying what ⏎ does, its command's name dimmed. The order ("The order, exactly"): 1 the commands whose
 /// name the letters start, 2 an arithmetic text's value, 3 a web address, 4 an app named so (a word's start, the pinyin or
-/// initials of its Chinese name), 5 a reminder for a time in the text, 6 Ask AI for a question, 7 Translate for another
-/// language than the main input language, 8 otherwise Improve; Ask AI last unless a question put it first. No AI rows in
+/// initials of its Chinese name), 5 a reminder for a time in the text, 6 Ask AI for a question; Ask AI last after one of
+/// these (the instant rules). 0.7.8 ("@question conversation: pickable drafts", point 0, the owner's, 2026-12-10, which
+/// replaces 0.7.0's 7 Translate for another language and 8 otherwise Improve): free text that none of them matches, a
+/// sentence in another language included, puts Ask AI first (it opens the @question conversation), then Translate and
+/// Improve; for another language Translate before Improve, as before (both readings of the spec agree there). No AI rows in
 /// an app with No AI, no Reply outside chat apps. With a selection and the magic key alone: Reply first in a chat app, else
 /// Translate or Improve by the text, Ask AI about it last; text typed then is an instruction for it. What is picked rises,
 /// in its app first. Pinyin right after the magic key is composed while names are searched. Nothing is sent, run or read
@@ -291,6 +294,14 @@ struct OneAtAcceptanceTests {
             host.settle(timeout: 5) { !model.requests.isEmpty }
             return model.requests.first
         }
+
+        /// ↓ from the row highlighted to the first one of `kind`: whether it is highlighted (false: there's none).
+        @discardableResult
+        func highlight(_ kind: String) -> Bool {
+            guard let index = host.panel?.rows.firstIndex(where: { Suite.kind(of: $0) == kind }) else { return false }
+            for _ in 0..<20 where host.panel?.highlighted != index { host.press(FakeHost.down) }
+            return host.panel?.highlighted == index
+        }
     }
 
     /// The names a row can show: the built-in commands', `@edit`'s and the custom one's.
@@ -559,14 +570,15 @@ struct OneAtAcceptanceTests {
     }
 
     /// Never a script engine on the text: anything but numbers and the operators, or not all of it a sum, has no value
-    /// row (the list is there: Ask AI last).
+    /// row (the list is there: free text, so Ask AI first, once: 0.7.8).
     @Test func theEvaluatorRefusesAnythingButNumbersAndTheOperators() async {
         await inEnglish {
             let world = World()
             for text in ["3*x", "sqrt(9)", "Math.max(2,3)", "1+1;2", "2+2)", "3*7+", "0x10+1"] {
                 let field = world.field(english: true)
                 field.type("@" + text)
-                #expect(!field.kinds.contains("=") && field.kinds.last == "question", "\(text): \(field.texts)")
+                #expect(!field.kinds.contains("=") && field.kinds.first == "question", "\(text): \(field.texts)")
+                #expect(field.kinds.filter { $0 == "question" }.count == 1, "\(text): \(field.texts)")
             }
             #expect(world.programs.withLock { $0 }.isEmpty && world.outside.withLock { $0 }.isEmpty)
         }
@@ -672,64 +684,88 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - 7. Another language
+    // MARK: - 7. Another language (0.7.8: after Ask AI)
 
-    /// English, the main input language Chinese: Translate first, named by the language `@translate` would translate it
-    /// into (Chinese); ⏎ sends what `@translate` sends.
-    @Test func anotherLanguagePutsTranslateFirst() async {
+    /// English, the main input language Chinese: free text, so Ask AI first, highlighted (0.7.8, point 0: this replaces
+    /// 0.7.0's Translate first); Translate right after it, named by the language `@translate` would translate it into
+    /// (Chinese); ↓ to it and ⏎ sends what `@translate` sends.
+    @Test func anotherLanguagePutsAskAIFirstThenTranslate() async {
         await inEnglish {
             let world = World()
             let field = world.field(english: true)
             field.type("@thank you for the gift")
-            #expect(field.kinds.first == "translate" && field.firstIsHighlighted, "\(field.texts)")
-            #expect(field.rows.first.map { $0.text.contains("Chinese") || $0.text.contains("中文") } == true, "\(field.texts)")
+            #expect(field.kinds.first == "question" && field.firstIsHighlighted, "\(field.texts)")
+            #expect(Array(field.kinds.dropFirst().prefix(1)) == ["translate"], "\(field.texts)")
+            #expect(field.rows.dropFirst().first.map { $0.text.contains("Chinese") || $0.text.contains("中文") } == true, "\(field.texts)")
+            #expect(field.highlight("translate"), "\(field.texts)")
             let sent = field.returnSends()
             let translated = world.sent(english: true) { $0.pick("translate"); $0.type("thank you for the gift") }
             #expect(translated != nil && sent == translated, "\(String(describing: sent?.prompt)) / \(String(describing: translated?.prompt))")
         }
     }
 
-    // MARK: - 8. Otherwise Improve
+    // MARK: - 8. Otherwise Improve (0.7.8: after Ask AI)
 
-    @Test func otherwiseImproveIsFirst() async {
+    /// A statement in the main input language: free text, so Ask AI first, highlighted (0.7.8, point 0: this replaces
+    /// 0.7.0's Improve first), Translate and Improve the next two (their order there isn't pinned); ↓ to Improve and ⏎
+    /// sends what `@improve` sends.
+    @Test func aStatementPutsAskAIFirstThenTranslateAndImprove() async {
         await inEnglish {
             let world = World()
             let field = world.field()
             field.type("@")
             field.write(pinyin: "zhejiadiandecaihenhaochi")
-            #expect(field.kinds.first == "improve" && field.firstIsHighlighted, "\(field.texts)")
+            #expect(field.kinds.first == "question" && field.firstIsHighlighted, "\(field.texts)")
+            #expect(Set(field.kinds.dropFirst().prefix(2)) == ["translate", "improve"], "\(field.texts)")
+            #expect(field.highlight("improve"), "\(field.texts)")
             let sent = field.returnSends()
             let improved = world.sent { $0.pick("improve"); $0.write(pinyin: "zhejiadiandecaihenhaochi") }
             #expect(improved != nil && sent == improved, "\(String(describing: sent?.prompt)) / \(String(describing: improved?.prompt))")
         }
     }
 
-    // MARK: - Ask AI last
+    // MARK: - Ask AI first for free text, last after an instant rule
 
-    /// Whatever the first row, Ask AI is the last, once: nothing is a dead end. ⏎ on it asks what `@question` asks.
-    @Test func askAIIsTheLastRowWhenNoQuestionPutItFirst() async {
+    /// Ask AI is always there, once: nothing is a dead end. Free text (a statement, another language) has it first (0.7.8,
+    /// point 0: this replaces 0.7.0's Ask AI last there), and ⏎ asks what `@question` asks; after an instant rule's row
+    /// (a reminder, a sum, an app: their first row as before) it is the last, and ↓ to it then ⏎ asks the same.
+    @Test func askAIIsFirstForFreeTextAndLastAfterAnInstantRow() async {
         await inEnglish {
             let world = World()
-            let typed: [(String, Bool, (Field) -> Void)] = [
+            let free: [(String, Bool, (Field) -> Void)] = [
                 ("a statement", false, { $0.type("@"); $0.write(pinyin: "zhejiadiandecaihenhaochi") }),
                 ("English", true, { $0.type("@thank you for the gift") }),
-                ("a reminder", false, { $0.type("@"); $0.write(pinyin: "mingtianxiawusandiankaihui") }),
-                ("a sum", false, { $0.type("@3*7+2") }),
-                ("an app", true, { $0.type("@saf") }),
             ]
-            for (what, english, keys) in typed {
+            for (what, english, keys) in free {
                 let field = world.field(english: english)
                 keys(field)
+                #expect(field.kinds.first == "question" && field.kinds.filter { $0 == "question" }.count == 1, "\(what): \(field.texts)")
+            }
+            let instant: [(String, Bool, (Field) -> Bool, (Field) -> Void)] = [
+                ("a reminder", false, { $0.kinds.first == "reminder" }, { $0.type("@"); $0.write(pinyin: "mingtianxiawusandiankaihui") }),
+                ("a sum", false, { $0.kinds.first == "=" }, { $0.type("@3*7+2") }),
+                ("an app", true, { $0.rows.first?.text.contains("Safari") == true }, { $0.type("@saf") }),
+            ]
+            for (what, english, firstAsBefore, keys) in instant {
+                let field = world.field(english: english)
+                keys(field)
+                #expect(firstAsBefore(field), "\(what): \(field.texts)")
                 #expect(field.kinds.last == "question" && field.kinds.filter { $0 == "question" }.count == 1, "\(what): \(field.texts)")
             }
             let field = world.field()
             field.type("@")
             field.write(pinyin: "zhejiadiandecaihenhaochi")
-            for _ in 1..<max(field.rows.count, 1) { field.press(FakeHost.down) }
-            #expect(field.host.panel?.highlighted == (field.host.panel?.rows.count ?? 0) - 1, "↓ to the last row")
             let sent = field.returnSends()
             let asked = world.sent { $0.pick("question"); $0.write(pinyin: "zhejiadiandecaihenhaochi") }
             #expect(asked != nil && sent == asked, "\(String(describing: sent?.prompt)) / \(String(describing: asked?.prompt))")
+            let reminder = world.field()
+            reminder.type("@")
+            reminder.write(pinyin: "mingtianxiawusandiankaihui")
+            for _ in 1..<max(reminder.rows.count, 1) { reminder.press(FakeHost.down) }
+            #expect(reminder.host.panel?.highlighted == (reminder.host.panel?.rows.count ?? 0) - 1, "↓ to the last row")
+            let last = reminder.returnSends()
+            let question = world.sent { $0.pick("question"); $0.write(pinyin: "mingtianxiawusandiankaihui") }
+            #expect(question != nil && last == question, "\(String(describing: last?.prompt)) / \(String(describing: question?.prompt))")
         }
     }
 
@@ -850,7 +886,8 @@ struct OneAtAcceptanceTests {
     // MARK: - It learns
 
     /// Improve picked in Slack rises there; Translate picked in the editor rises there; elsewhere, use overall (the
-    /// writing actions after a question's Ask AI).
+    /// writing actions after a question's Ask AI). Picked as a user picks them now that free text has Ask AI first
+    /// (0.7.8): ↓ to the row, ⏎.
     @Test func thePickedWritingActionRisesInItsAppFirst() async {
         await inEnglish {
             let world = World()
@@ -858,13 +895,13 @@ struct OneAtAcceptanceTests {
                 let improved = world.field(app: Suite.slackApp)
                 improved.type("@")
                 improved.write(pinyin: "zhejiadiandecaihenhaochi")
-                #expect(improved.kinds.first == "improve", "\(improved.texts)")
+                #expect(improved.kinds.first == "question" && improved.highlight("improve"), "\(improved.texts)")
                 let sent = improved.returnSends()
                 #expect(sent != nil)
             }
             let translated = world.field(english: true)
             translated.type("@thank you for the gift")
-            #expect(translated.kinds.first == "translate", "\(translated.texts)")
+            #expect(translated.kinds.first == "question" && translated.highlight("translate"), "\(translated.texts)")
             let sent = translated.returnSends()
             #expect(sent != nil)
             func order(in app: String) -> [String] {
@@ -950,7 +987,7 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// A digit picks a candidate while composing: "@nihao" 2 → 拟好.
+    /// A digit picks a candidate while composing: "@nihao" 2 → 拟好 (free text: Ask AI first, 0.7.8).
     @Test func aDigitPicksACandidateWhileComposing() async {
         await inEnglish {
             let field = World().field()
@@ -958,7 +995,7 @@ struct OneAtAcceptanceTests {
             field.type("2")
             #expect(!field.host.composer.engineState.isComposing && field.host.composer.draft.contains("拟好"),
                     "\(field.host.composer.draft)")
-            #expect(field.kinds.first == "improve", "\(field.texts)")
+            #expect(field.kinds.first == "question", "\(field.texts)")
         }
     }
 
@@ -1047,7 +1084,7 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// `~` the magic key: the same list (a value, Translate, a command), and "@" is text.
+    /// `~` the magic key: the same list (a value; for free text Ask AI then Translate, 0.7.8; a command), and "@" is text.
     @Test func anotherMagicKeyWorksTheSameWay() async {
         await inEnglish {
             let world = World(trigger: "~")
@@ -1058,7 +1095,8 @@ struct OneAtAcceptanceTests {
             #expect(sum.host.document == "23", "\(sum.host.document)")
             let english = world.field(english: true)
             english.type("~thank you for the gift")
-            #expect(english.kinds.first == "translate" && english.kinds.last == "question", "\(english.texts)")
+            #expect(english.kinds.first == "question" && Array(english.kinds.dropFirst().prefix(1)) == ["translate"], "\(english.texts)")
+            #expect(english.kinds.filter { $0 == "question" }.count == 1, "\(english.texts)")
             let note = world.field()
             note.type("~no")
             #expect(note.kinds.first == "note", "\(note.texts)")

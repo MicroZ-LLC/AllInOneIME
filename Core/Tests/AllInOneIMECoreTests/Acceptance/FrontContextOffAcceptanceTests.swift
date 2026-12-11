@@ -128,6 +128,9 @@ struct FrontContextOffAcceptanceTests {
 
     // MARK: - (b) One @'s rows keep the order of 0.7.6
 
+    /// The rows and the row chosen are those of a field where the feature can't act. 0.7.8 ("pickable drafts", point 0,
+    /// the owner's) puts Ask AI first for any free text such as "总结这个", in both: what this checked before ("Ask AI was
+    /// moved first" by the window) is now the general rule, so the check is that the window adds nothing to it.
     @Test(arguments: apps)
     func b_oneAtsRowsForSummarizeThisAreTheOnesOf076(app: String) async {
         let request = Request("", "总结这个", pinyin: "zongjiezhege")
@@ -143,7 +146,8 @@ struct FrontContextOffAcceptanceTests {
         #expect(Follows.rows(field) == todayRows, "now: \(Follows.rows(field)); in 0.7.6: \(todayRows)")
         #expect(field.host.panel?.highlighted == today.host.panel?.highlighted,
                 "chosen now: \(String(describing: field.host.panel?.highlighted)); in 0.7.6: \(String(describing: today.host.panel?.highlighted))")
-        #expect(Follows.rows(field).first?.contains("Ask AI") != true, "Ask AI was moved first: \(Follows.rows(field))")
+        #expect(Follows.rows(field).first?.contains("Ask AI") == true, "0.7.8: free text has Ask AI first: \(Follows.rows(field))")
+        #expect(Follows.rows(field).filter { $0.contains("Ask AI") }.count == 1, "\(Follows.rows(field))")
         #expect(field.shell.asks == 0, "asked \(field.shell.asks) times")
     }
 

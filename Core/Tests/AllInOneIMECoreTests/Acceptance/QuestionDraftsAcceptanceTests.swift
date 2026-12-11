@@ -8,7 +8,8 @@ import Testing
 // (rule 12): no provider is called; the model's text is handed to the composer as the converter hands it
 // (`Composer.receive`, streamed as `CandidateLine`s not complete, then final).
 //
-// The one new name these tests use, agreed with the implementer:
+// The new names these tests use: the first agreed with the implementer, the two panel fields (round 2, points 8 and 10,
+// the owner's) assumed here, as stored properties with these defaults in `PanelModel`'s and `Row`'s initializers:
 //
 //   extension QuestionChat {
 //       public enum Drafts {
@@ -17,10 +18,23 @@ import Testing
 //           public static func parse(_ text: String) -> (answer: String, versions: [String])
 //       }
 //   }
+//   struct PanelModel {
+//       /// The line of input (`input`) drawn at the bottom of the panel, the last line above the footer (under the rows
+//       /// and the status), not on top: an @question conversation's 「继续说…」 line (point 10). False (the default): on
+//       /// top, as before.
+//       public var inputAtBottom: Bool = false
+//   }
+//   struct PanelModel.Row {
+//       /// The faint tag on the one row ⇧⏎ would insert (point 10): the key as the panel's terms name it ("⇧⏎" with
+//       /// the Mac's); nil (the default) on every other row.
+//       public var insertTag: String? = nil
+//   }
 //
 // Everything else goes through what exists today: the composer's keys, `receive`, effects, `choices`, `highlighted`,
-// `chatRounds`, `oneAtRows`; the panel presenter's rows, highlight and footer; `QuestionHistory`'s file; `OneAt.actions`
-// (the spec's "OneAt.rows": the function behind one @'s rows).
+// `chatRounds`, `chatRound`, `showsHandoff`, `oneAtRows`; the panel presenter's rows, highlight, header, input line and
+// footer; `QuestionHistory`'s file; `Config`'s decoding and `Config.load`; `QuestionChat.request` and `QuestionChat.fit`;
+// `OneAt.actions` (the spec's "OneAt.rows": the function behind one @'s rows). Nothing here sets a round limit: there
+// is none (point 8), so `Config.questionRounds`, `Composer.questionRounds` and `chatAtLimit` aren't used.
 //
 // Assumptions, where the spec leaves a choice or a test needs a convention:
 // 1. The block (spec point 1, "for example a fenced block tagged drafts with one version per item"): a line "```drafts",
@@ -42,6 +56,25 @@ import Testing
 //    require that a version is then highlighted and that ⇧⏎ inserts exactly that row.
 // 9. Footer (point 6): with three versions offered the English footer is exactly "⏎ send · ⇧⏎ insert · 1–3 pick · Esc
 //    close" (n = the rows offered); the Chinese one is short and names the same keys, its words not pinned.
+// 10. The round label (points 8 and 10, "Claude · 第 N 轮") is a line of `PanelModel.header` (the lines above the rows):
+//    the AI's name as Settings name its model (the default config's is "Claude Haiku 4.5", so it says "Claude"; Gemini's
+//    "Gemini …") and, in Chinese, "第 N 轮" (spaces around N or not), in English N; N the round of the latest answer.
+//    Never "N/M", there or on the input line.
+// 11. A conversation too long for the context (point 8) is fitted by `QuestionChat.fit(_:contextSize:maxTokens:)`, the
+//    on-device model's today: the one public seam that shows a request's messages for a given context size. It keeps
+//    today's estimate (`AppleModel.estimatedTokens`) and room for the answer (`min(maxTokens, AppleModel.answerRoom,
+//    contextSize / 3)`), and shortens answers' middles first as today; then whole rounds go from the second on, never the
+//    first question (nor its answer, shortened or not: the turns still alternate user, assistant, as Bedrock's API
+//    requires, "rather than failing"); the latest rounds that fit stay, in order, and the last question goes whole.
+// 12. Earlier rounds stay in the panel model (point 10, the owner's final "按照这个做": nothing folds): each earlier
+//    question, answer and version a row of its own; an earlier round's versions dimmed as earlier rounds' rows are today
+//    (`Row.Kind.original`) and compact (one line: no line break in the row's text); the latest round's versions not
+//    dimmed. A row is told by its text's start (a version's first line, its first 20 characters), as a compact row may
+//    shorten the rest. Only the current round is in view: the shell's, not tested here (`transcript` stays true).
+// 13. The continue line's prompt or text says 「继续说」 in Chinese (`PanelModel.Input.line`), its English not pinned.
+// 14. Only the latest round's versions carry a number ("1"…"n": digits pick only them). ↑ from its version 1 highlights an
+//    earlier round's version (the nearest above, not pinned which) and ↑ again reaches each of them; ↓ comes back. The
+//    ⇧⏎ tag is on the row highlighted, or with none, on the row ⇧⏎ on the line inserts (assumption 7 with text typed).
 struct QuestionDraftsAcceptanceTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
@@ -105,8 +138,8 @@ struct QuestionDraftsAcceptanceTests {
 
     func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    func panel(_ c: Composer, _ language: String = "en") -> PanelModel {
-        PanelPresenter(config: .default, language: language).model(for: c)
+    func panel(_ c: Composer, _ language: String = "en", config: Config = .default) -> PanelModel {
+        PanelPresenter(config: config, language: language, terms: .mac).model(for: c)
     }
 
     /// The "continue" line is selected: the panel highlights no row.
@@ -124,10 +157,8 @@ struct QuestionDraftsAcceptanceTests {
     }
 
     /// "@question <question>" ⏎ in English, not answered yet (request 1).
-    func asking(rounds: Int = 5, remember: Bool = false,
-                handoff: [ChatHandoff.Destination] = [.claudeCode, .claudeWeb, .chatgpt, .copy]) -> Composer {
+    func asking(remember: Bool = false, handoff: [ChatHandoff.Destination] = [.claudeCode, .claudeWeb, .chatgpt, .copy]) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = rounds
         c.handoffChoices = handoff
         c.remembersQuestions = remember
         c.now = { Date(timeIntervalSince1970: 7) }
@@ -141,8 +172,8 @@ struct QuestionDraftsAcceptanceTests {
     }
 
     /// Asked and answered with `text` (the model's raw text).
-    func asked(_ text: String = drafted, rounds: Int = 5) -> Composer {
-        let c = asking(rounds: rounds)
+    func asked(_ text: String = drafted) -> Composer {
+        let c = asking()
         _ = c.receive(answer(text), isFinal: true, id: 1)
         #expect(c.isQuestionChat && c.phase == .choosing)
         return c
@@ -173,7 +204,6 @@ struct QuestionDraftsAcceptanceTests {
     /// "@question " with nothing after it, `history` the recent questions (kept: the setting on); the first picked with 1.
     func savedPicked(_ history: QuestionHistory) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = 5
         c.remembersQuestions = true
         c.questionHistory = history
         c.setInputMode(.english)
@@ -512,32 +542,29 @@ struct QuestionDraftsAcceptanceTests {
         #expect(commits(d.handleKeyDown(shiftReturn)) == ["c"])
     }
 
-    // MARK: - Unchanged: handoff and the round limit (point 8)
+    // MARK: - Unchanged: handoff, on ⌘⏎ only (points 8 and 9)
 
-    @Test func handoffAndTheRoundLimitAreUnchanged() {
+    @Test func handoffIsUnchangedAndComesOnlyWithCommandReturn() {
         // ⌘⏎ at round 1, versions offered: where it can go on is shown; ⌥4 copies the conversation, inserting nothing.
         let c = asked()
-        #expect(c.handleKeyDown(commandReturn).effects == [.showPanel] && c.showsHandoff && !c.chatAtLimit)
+        #expect(!c.showsHandoff && panel(c).handoff == nil)
+        #expect(c.handleKeyDown(commandReturn).effects == [.showPanel] && c.showsHandoff && panel(c).handoff != nil)
         let copied = c.handleKeyDown(option(4)).effects
         #expect(copied.contains(.notice(c.chatMessages.copiedConversation)) && commits(copied).isEmpty && c.phase == .idle)
-        // Two rounds allowed: the second answer (versions offered) is the last. A question typed then isn't asked; it
-        // goes with the hand-off, ⌥1 (Claude Code) going on there.
-        let d = asked(rounds: 2)
+        // Round 2 (versions offered): no offer by itself. A question typed, then ⌘⏎: it goes with the hand-off, ⌥1
+        // (Claude Code) going on there.
+        let d = asked()
         followUp(d, "more formal", answer: Self.draftedFormal)
-        #expect(d.chatAtLimit && d.showsHandoff && d.chatRound == 2)
+        #expect(!d.showsHandoff && d.chatRound == 2)
         type("go deeper", d)
-        #expect(d.handleKeyDown(enterKey).effects == [.showPanel] && d.showsHandoff && d.chatRound == 2)
+        #expect(!d.showsHandoff)
+        #expect(d.handleKeyDown(commandReturn).effects == [.showPanel] && d.showsHandoff && d.chatRound == 2)
         #expect(d.refineText == "go deeper")
         let effects = d.handleKeyDown(option(1)).effects
         let prompt = effects.compactMap { if case let .continueInClaudeCode(p) = $0 { return p } else { return nil } }.first ?? ""
         #expect(prompt.hasPrefix("**Q:** " + Self.question) && prompt.contains("**Q:** more formal"), "\(prompt)")
         #expect(prompt.hasSuffix("Let's continue this discussion.\n\ngo deeper"), "\(prompt)")
         #expect(started(effects) == nil && commits(effects).isEmpty && effects.contains(.hidePanel) && d.phase == .idle)
-        // Through the Claude session there is no last round.
-        let e = asked(rounds: 2)
-        followUp(e, "more formal", answer: Self.draftedFormal)
-        e.questionSession = true
-        #expect(!e.chatAtLimit)
     }
 
     // MARK: - Ask AI first for free text (point 0)
@@ -620,5 +647,279 @@ struct QuestionDraftsAcceptanceTests {
                 == ["write:improve", "write:translate", "write:question"])
         // An instruction typed: Edit first.
         #expect(OneAt.actions(input("改正式一点", selection: "明天见")).first == .edit)
+    }
+
+    // MARK: - No round limit (point 8)
+
+    /// Rounds `2…count` asked after `c`'s first, answered in turn with versions and without.
+    func converse(_ c: Composer, to count: Int) {
+        for n in stride(from: 2, through: count, by: 1) {
+            let effects = followUp(c, "question \(n)", answer: n.isMultiple(of: 2) ? Self.draftedFormal : Self.plain)
+            #expect(commits(effects).isEmpty && c.chatRound == n && c.phase == .choosing, "round \(n)")
+            #expect(!c.showsHandoff && panel(c).handoff == nil, "round \(n): offered to go on elsewhere")
+        }
+    }
+
+    @Test func manyRoundsWithAPlainProviderNeverOfferToGoOnElsewhere() {
+        let c = asked()
+        #expect(!c.questionSession)
+        converse(c, to: 12)
+        #expect(c.chatRounds.count == 12 && onTheLine(c))
+        // A 13th question is asked as any other, with the 12 rounds before it.
+        type("one more", c)
+        let run = started(c.handleKeyDown(enterKey).effects)
+        #expect(run?.0.turns.count == 12 && run?.0.turns.last?.instruction == "one more")
+        _ = c.receive(answer(Self.drafted), isFinal: true, id: run?.1 ?? 0)
+        #expect(c.chatRound == 13 && !c.showsHandoff && c.choices.map(\.text) == Self.versions && onTheLine(c))
+        // Where it can go on: ⌘⏎, and only then.
+        #expect(c.handleKeyDown(commandReturn).effects == [.showPanel] && c.showsHandoff && panel(c).handoff != nil)
+    }
+
+    @Test func anOldConfigWithQuestionRoundsStillLoads() throws {
+        let folder = TestScratch.temporary("question-drafts-config-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("config.json")
+        for rounds in [2, 3, 5, 10] {
+            let json = #"{"questionRounds": \#(rounds), "rememberQuestions": false, "maxTokens": 1234, "questionContinueIn": ["chatgpt", "copy"]}"#
+            try Data(json.utf8).write(to: url)
+            let config = try Config.load(from: url)
+            #expect(!config.rememberQuestions && config.maxTokens == 1234 && config.questionContinueIn == [.chatgpt, .copy],
+                    "questionRounds \(rounds)")
+        }
+    }
+
+    // MARK: - The request when the conversation is too long (point 8)
+
+    /// The text of a request's message.
+    func messageText(_ message: ConverseRequest.Message) -> String { message.content.map(\.text).joined() }
+
+    /// 12 rounds whose later questions are long (questions are never shortened) and whose answers are long.
+    static let longRounds: [QuestionChat.Round] = (1...12).map { n in
+        let question = n == 1 ? "Question 1: help me write to Bob about Friday."
+            : "Question \(n): " + String(repeating: "Please also take this detail into account. ", count: 70) + "End \(n)?"
+        let answer = "Start of answer \(n). " + String(repeating: "Some words of the answer. ", count: 160) + "End of answer \(n)."
+        return QuestionChat.Round(question: question, answer: answer)
+    }
+
+    @Test func aConversationTooLongForTheContextSendsTheFirstQuestionAndTheLatestRoundsThatFit() throws {
+        let rounds = Self.longRounds
+        let earlier = Array(rounds.dropLast())
+        let request = QuestionChat.request(earlier, question: rounds[11].question, config: .default)
+        #expect(request.messages.count == 23)
+        var kept: [Int: Int] = [:]
+        for contextSize in [8192, 16384] {
+            let (fitted, shortened) = QuestionChat.fit(request, contextSize: contextSize, maxTokens: 1000)
+            let messages = fitted.messages
+            #expect(shortened, "\(contextSize)")
+            // It fits, with room for the answer.
+            let room = min(1000, AppleModel.answerRoom, contextSize / 3)
+            let size = AppleModel.estimatedTokens(fitted.system.map(\.text).joined(separator: "\n\n"))
+                + messages.reduce(0) { $0 + AppleModel.estimatedTokens(messageText($1)) }
+            #expect(size + room <= contextSize, "\(contextSize): \(size) + \(room)")
+            // User, assistant, … user: the first question first, the last question last, whole.
+            #expect(messages.count % 2 == 1 && messages.enumerated().allSatisfy { $0.element.role == ($0.offset.isMultiple(of: 2) ? "user" : "assistant") },
+                    "\(contextSize): \(messages.map(\.role))")
+            #expect(messages.first.map(messageText) == rounds[0].question, "\(contextSize): the first question went")
+            #expect(messages.last.map(messageText) == rounds[11].question, "\(contextSize): the last question isn't whole")
+            // The questions after the first: the latest, in order, none skipped.
+            let questions = stride(from: 2, to: messages.count, by: 2).map { messageText(messages[$0]) }
+            let from = 12 - questions.count
+            #expect(from >= 1 && questions == rounds[from...].map(\.question), "\(contextSize): \(questions.map { $0.prefix(12) })")
+            // Each answer kept is its own question's, whole or its start or end kept.
+            let answered = [0] + Array(min(from, 11)..<11)
+            let answers = stride(from: 1, to: messages.count, by: 2).map { messageText(messages[$0]) }
+            #expect(answers.count == answered.count, "\(contextSize)")
+            for (answer, round) in zip(answers, answered) {
+                let whole = rounds[round].answer
+                #expect(answer == whole || (answer.count < whole.count && (answer.hasPrefix("Start of answer \(round + 1).")
+                                                                            || answer.hasSuffix("End of answer \(round + 1)."))),
+                        "\(contextSize): answer \(round + 1)")
+            }
+            kept[contextSize] = questions.count
+        }
+        // 8K can't hold them all: rounds went from the middle, the latest kept; more context keeps at least as many.
+        let small = try #require(kept[8192]), large = try #require(kept[16384])
+        #expect(small >= 2 && small < 11, "8K kept \(small) of the 11 questions after the first")
+        #expect(large >= small)
+    }
+
+    // MARK: - The panel (point 10)
+
+    /// The start a row shows of `text` (a version's first line, its first 20 characters).
+    func start(_ text: String) -> String { String(text.prefix { !$0.isNewline }.prefix(20)) }
+
+    /// The rows of `model` that show `text`.
+    func rows(showing text: String, in model: PanelModel) -> [Int] {
+        model.rows.indices.filter { model.rows[$0].text.contains(start(text)) }
+    }
+
+    /// Which of `texts` the panel's highlighted row shows; nil: none highlighted, or another row.
+    func highlighted(_ c: Composer, among texts: [String]) -> String? {
+        let model = panel(c)
+        guard let row = model.highlighted, model.rows.indices.contains(row) else { return nil }
+        return texts.first { model.rows[row].text.contains(start($0)) }
+    }
+
+    /// The rows with the ⇧⏎ tag, and which of `texts` the first shows.
+    func tagged(_ c: Composer, among texts: [String]) -> (count: Int, text: String?) {
+        let model = panel(c)
+        let marked = model.rows.indices.filter { model.rows[$0].insertTag != nil }
+        let tags = marked.compactMap { model.rows[$0].insertTag }
+        #expect(tags.allSatisfy { $0.contains("⇧⏎") }, "\(tags)")
+        return (marked.count, marked.first.flatMap { row in texts.first { model.rows[row].text.contains(start($0)) } })
+    }
+
+    /// Round 1 with versions, round 2 a plain answer, round 3 with versions.
+    func threeRounds() -> Composer {
+        let c = asked()
+        followUp(c, "what day is it", answer: "Thursday.")
+        followUp(c, "more formal", answer: Self.draftedFormal)
+        return c
+    }
+
+    @Test func theContinueLineIsTheLastLineAboveTheFooter() {
+        for c in [asked(), asked(Self.plain), threeRounds()] {
+            for language in ["en", "zh-Hans"] {
+                let model = panel(c, language)
+                #expect(model.input != nil && model.inputAtBottom && model.handoff == nil, "\(language): \(String(describing: model.input))")
+                #expect(!model.footer.isEmpty && model.highlighted == nil, "\(language)")
+            }
+            let chinese = panel(c, "zh-Hans").input?.line ?? ""
+            #expect(chinese.contains("继续说"), "\(chinese)")
+            // What is typed goes on it, there.
+            type("make it", c)
+            let typing = panel(c)
+            #expect(typing.input?.text == "make it" && typing.inputAtBottom && typing.highlighted == nil)
+        }
+    }
+
+    @Test func exactlyOneRowHasTheShiftReturnTagTheRowShiftReturnInserts() {
+        let all = Self.versions + Self.formal + [Self.plain, "Thursday."]
+        // On the empty line: version 1; without versions, the latest answer; with a follow-up half typed, the same.
+        for (c, inserted) in [(asked(), Self.versions[0]), (asked(Self.plain), Self.plain), (threeRounds(), Self.formal[0])] {
+            #expect(tagged(c, among: all).count == 1 && tagged(c, among: all).text == inserted, "\(tagged(c, among: all))")
+            type("and th", c)
+            #expect(tagged(c, among: all).count == 1 && tagged(c, among: all).text == inserted, "typed: \(tagged(c, among: all))")
+            #expect(commits(c.handleKeyDown(shiftReturn)) == [inserted])
+        }
+        // A row highlighted: that row.
+        for arrow in [downKey, upKey] {
+            let c = asked()
+            _ = c.handleKeyDown(arrow)
+            let row = highlighted(c, among: Self.versions)
+            #expect(row != nil && tagged(c, among: all).count == 1 && tagged(c, among: all).text == row, "\(String(describing: row))")
+            #expect(commits(c.handleKeyDown(shiftReturn)) == [row].compactMap { $0 })
+        }
+        // Esc back to the line: version 1 again.
+        let c = asked()
+        _ = c.handleKeyDown(downKey)
+        _ = c.handleKeyDown(escKey)
+        #expect(onTheLine(c) && tagged(c, among: all).count == 1 && tagged(c, among: all).text == Self.versions[0])
+    }
+
+    @Test func earlierRoundsStayVisibleAsChatHistory() {
+        let c = threeRounds()
+        let model = panel(c)
+        #expect(model.transcript)
+        let texts = model.rows.map(\.text)
+        // Every round's question and answer.
+        for text in [Self.question, "what day is it", "more formal", Self.reply, "Thursday.", Self.formalAnswer] {
+            #expect(!rows(showing: text, in: model).isEmpty, "\(text) isn't shown: \(texts)")
+        }
+        // Every version, each a row of its own: round 1's compact (one line) and dimmed, round 3's not dimmed.
+        let earlier = Self.versions.map { rows(showing: $0, in: model) }
+        #expect(earlier.allSatisfy { $0.count == 1 } && Set(earlier.joined()).count == 3, "\(texts)")
+        for row in earlier.joined() {
+            #expect(model.rows[row].kind == .original && !model.rows[row].text.contains(where: \.isNewline), "\(model.rows[row])")
+        }
+        let latest = Self.formal.map { rows(showing: $0, in: model) }
+        #expect(latest.allSatisfy { $0.count == 1 } && Set(latest.joined()).count == 2, "\(texts)")
+        #expect(latest.joined().allSatisfy { model.rows[$0].kind != .original }, "\(texts)")
+        // In order: round 1's versions above round 3's; never the block.
+        #expect((earlier.joined().max() ?? .max) < (latest.joined().min() ?? .min), "\(texts)")
+        #expect(!texts.contains { $0.contains("```") }, "\(texts)")
+    }
+
+    @Test func upFromVersionOneMovesIntoTheEarlierRoundsVersions() {
+        let all = Self.formal + Self.versions
+        func atVersionOne() -> Composer {
+            let c = asked()
+            followUp(c, "more formal", answer: Self.draftedFormal)
+            #expect(onTheLine(c))
+            // ↑ from the line until the latest round's version 1 (where ↑ lands first is the implementer's).
+            for _ in 0..<6 where highlighted(c, among: all) != Self.formal[0] { _ = c.handleKeyDown(upKey) }
+            #expect(highlighted(c, among: all) == Self.formal[0])
+            return c
+        }
+        let c = atVersionOne()
+        _ = c.handleKeyDown(upKey)
+        let earlier = highlighted(c, among: all)
+        #expect(earlier.map(Self.versions.contains) == true, "\(String(describing: earlier))")
+        #expect(tagged(c, among: all).count == 1 && tagged(c, among: all).text == earlier)
+        // ↓ back to version 1, ↑ to the same earlier one; ⇧⏎ inserts it.
+        _ = c.handleKeyDown(downKey)
+        #expect(highlighted(c, among: all) == Self.formal[0])
+        _ = c.handleKeyDown(upKey)
+        #expect(highlighted(c, among: all) == earlier)
+        #expect(commits(c.handleKeyDown(shiftReturn)) == [earlier].compactMap { $0 } && c.phase == .idle)
+        // ↑ on reaches each of the earlier round's versions; Esc goes back to the line, the conversation kept.
+        let d = atVersionOne()
+        var reached: Set<String> = []
+        for _ in 0..<8 {
+            _ = d.handleKeyDown(upKey)
+            if let version = highlighted(d, among: Self.versions) { reached.insert(version) }
+        }
+        #expect(reached == Set(Self.versions), "\(reached)")
+        _ = d.handleKeyDown(escKey)
+        #expect(onTheLine(d) && d.isQuestionChat)
+    }
+
+    @Test func digitsPickOnlyTheLatestRoundsVersions() {
+        let c = asked()
+        followUp(c, "more formal", answer: Self.draftedFormal)
+        let model = panel(c)
+        let numbered = model.rows.indices.filter { row in
+            let label = model.rows[row].label
+            return !label.isEmpty && label.allSatisfy(\.isNumber)
+        }
+        #expect(numbered.map { model.rows[$0].label } == ["1", "2"], "\(model.rows.map(\.label))")
+        #expect(numbered == Self.formal.compactMap { rows(showing: $0, in: model).first }, "\(model.rows.map(\.text))")
+        // 3: the latest round has two; nothing of round 1's is inserted.
+        let three = c.handleKeyDown(k("3")).effects
+        #expect(!commits(three).contains(where: Self.versions.contains) && c.isQuestionChat, "\(commits(three))")
+        // An earlier version highlighted: 1 is still the latest round's version 1.
+        let d = asked()
+        followUp(d, "more formal", answer: Self.draftedFormal)
+        for _ in 0..<8 where highlighted(d, among: Self.versions) == nil { _ = d.handleKeyDown(upKey) }
+        #expect(highlighted(d, among: Self.versions) != nil)
+        #expect(commits(d.handleKeyDown(k("1"))) == [Self.formal[0]])
+    }
+
+    /// A header line of `model` with `name` and round `n`: "第 n 轮" in Chinese, n in English; never "n/m".
+    func header(_ model: PanelModel, names name: String, round n: Int, chinese: Bool) -> Bool {
+        let round = chinese ? #"第\s*\#(n)\s*轮"# : #"(^|\D)\#(n)(\D|$)"#
+        return model.header.contains { $0.contains(name) && $0.range(of: round, options: .regularExpression) != nil }
+    }
+
+    func noMaximum(_ model: PanelModel) -> Bool {
+        !(model.header + [model.input?.prompt ?? ""]).contains { $0.range(of: #"\d\s*/\s*\d"#, options: .regularExpression) != nil }
+    }
+
+    @Test func theHeaderReadsTheAIsNameAndTheRoundWithNoMaximum() {
+        let c = asked()
+        #expect(header(panel(c, "zh-Hans"), names: "Claude", round: 1, chinese: true), "\(panel(c, "zh-Hans").header)")
+        converse(c, to: 12)
+        let zh = panel(c, "zh-Hans"), en = panel(c, "en")
+        #expect(header(zh, names: "Claude", round: 12, chinese: true) && noMaximum(zh), "\(zh.header) \(String(describing: zh.input))")
+        #expect(header(en, names: "Claude", round: 12, chinese: false) && noMaximum(en), "\(en.header) \(String(describing: en.input))")
+        // Another AI: its name.
+        var gemini = Config.default
+        gemini.provider = .gemini
+        gemini.modelId = "gemini-3.8-flash"
+        gemini.gemini = ProviderSettings(model: "gemini-3.8-flash")
+        let other = panel(c, "zh-Hans", config: gemini)
+        #expect(header(other, names: "Gemini", round: 12, chinese: true) && !other.header.contains { $0.contains("Claude") },
+                "\(other.header)")
     }
 }
