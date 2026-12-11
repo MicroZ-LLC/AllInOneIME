@@ -1114,8 +1114,8 @@ public final class Composer {
         case .convert?, .terminal?, .settings?, .note?, .snippet?, nil:
             break
         }
-        // An AI command's conversation (`isAIChat`); else, a failure, the text as typed.
-        return chatChoices ?? [Choice(label: "0", kind: .original, text: originalText, isComplete: true)]
+        // An AI command's conversation (`isAIChat`); else `@edit`'s rewrite on a selection, or a failure (`editChoices`).
+        return chatChoices ?? editChoices
     }
 
     /// Index into `choices`. Defaults to the first main version, even before it has streamed in,

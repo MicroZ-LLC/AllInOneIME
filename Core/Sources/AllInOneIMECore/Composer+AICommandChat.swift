@@ -57,6 +57,20 @@ extension Composer {
         return [.showPanel]
     }
 
+    /// The rows of `@improve`/`@translate` outside a conversation: `@edit` on a selection with an instruction typed before
+    /// the command (spec rule 16: unchanged in 0.7.8), or a failure: "0" the text as typed, then the rewrite, if any (one
+    /// that only re-punctuates the original adds nothing).
+    var editChoices: [Choice] {
+        let original = originalText
+        var out = [Choice(label: "0", kind: .original, text: original, isComplete: true)]
+        var shownWordings: Set<String> = [original.wordingKey]
+        for line in result.versions {
+            if line.isComplete, !shownWordings.insert(line.text.wordingKey).inserted { continue }
+            out.append(Choice(label: String(out.count), kind: .version, text: line.text, isComplete: line.isComplete))
+        }
+        return out
+    }
+
     /// ⏎ after round 1 failed (`aiFirstRoundFailed`): it is asked again, as the action key did (a later round's failure
     /// keeps its instruction on the line instead: `refineFailed`). Nil: not that.
     func retryAICommand() -> [Effect]? {
