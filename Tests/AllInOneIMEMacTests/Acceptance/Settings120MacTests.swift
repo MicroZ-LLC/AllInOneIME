@@ -74,10 +74,11 @@ struct Settings120MacTests {
         "advanced": ["typeOut", "configFile", "rimeFolder", "useSelection", "previousAppSettings"],
     ]
     /// The pages that stay as they are: AI (its own rows and the AI commands' but Translate to, now Common's), "命令库 is
-    /// today's Commands page, unchanged", About.
+    /// today's Commands page, unchanged", About. 0.7.8 (AI commands, spec rules 6 and 18): AI's rewrite styles row is gone
+    /// and its one list "AI 命令 / AI commands" (`aiCommands`) is new, on AI.
     static let unchangedRows: [String: [String]] = [
         "ai": ["provider", "model", "apiKey", "awsProfile", "baseURL", "testConnection",
-               "improveTranslates", "jargonList", "questionContinueIn", "rememberQuestions"],
+               "aiCommands", "improveTranslates", "jargonList", "questionContinueIn", "rememberQuestions"],
         "commands": ["customCommands", "agent", "notes", "plugins", "scriptExtensions", "extensionSources"],
         "about": ["updates", "troubleshoot", "reportIssue"],
     ]

@@ -43,26 +43,30 @@ struct AICommandsMigrationAcceptanceTests {
         #expect(!request.system.contains("STYLE_"))
     }
 
+    /// The styles' lines are written in the interface language (spec rule 19): pinned to English here, which other
+    /// tests running alongside may change.
     @Test func rule19_migrationPatchesOnlyStylesAndIsIdempotent() throws {
-        let source = #"{"rewriteStyles":["正式","简洁"],"appProfiles":{"com.example.editor":{"rewriteStyles":["黑话"],"noAI":true}},"futureTop":{"keep":true},"presetCommands":{"futurePreset":{"prompt":"later"},"improve":{"summary":"My preset","futureField":7}}}"#
-        let url = try temporary(source)
-        defer { try? FileManager.default.removeItem(at: url) }
-        #expect(try Config.writeRewriteStyleMigration(at: url))
-        let once = try Data(contentsOf: url)
-        let prompt = try #require(try presetPrompt(url))
-        #expect(prompt.localizedCaseInsensitiveContains("formal"))
-        #expect(prompt.localizedCaseInsensitiveContains("concise"))
-        let contents = try object(url)
-        #expect(contents["rewriteStyles"] == nil)
-        #expect((contents["futureTop"] as? [String: Bool])?["keep"] == true)
-        let presets = try #require(contents["presetCommands"] as? [String: [String: Any]])
-        #expect(presets["futurePreset"]?["prompt"] as? String == "later")
-        #expect(presets["improve"]?["summary"] as? String == "My preset")
-        #expect(presets["improve"]?["futureField"] as? Int == 7)
-        let profile = try #require((contents["appProfiles"] as? [String: [String: Any]])?["com.example.editor"])
-        #expect(profile["rewriteStyles"] as? [String] == ["黑话"])
-        #expect(try !Config.writeRewriteStyleMigration(at: url))
-        #expect(try Data(contentsOf: url) == once)
+        try UIText.$scopedLanguage.withValue("en") {
+            let source = #"{"rewriteStyles":["正式","简洁"],"appProfiles":{"com.example.editor":{"rewriteStyles":["黑话"],"noAI":true}},"futureTop":{"keep":true},"presetCommands":{"futurePreset":{"prompt":"later"},"improve":{"summary":"My preset","futureField":7}}}"#
+            let url = try temporary(source)
+            defer { try? FileManager.default.removeItem(at: url) }
+            #expect(try Config.writeRewriteStyleMigration(at: url))
+            let once = try Data(contentsOf: url)
+            let prompt = try #require(try presetPrompt(url))
+            #expect(prompt.localizedCaseInsensitiveContains("formal"))
+            #expect(prompt.localizedCaseInsensitiveContains("concise"))
+            let contents = try object(url)
+            #expect(contents["rewriteStyles"] == nil)
+            #expect((contents["futureTop"] as? [String: Bool])?["keep"] == true)
+            let presets = try #require(contents["presetCommands"] as? [String: [String: Any]])
+            #expect(presets["futurePreset"]?["prompt"] as? String == "later")
+            #expect(presets["improve"]?["summary"] as? String == "My preset")
+            #expect(presets["improve"]?["futureField"] as? Int == 7)
+            let profile = try #require((contents["appProfiles"] as? [String: [String: Any]])?["com.example.editor"])
+            #expect(profile["rewriteStyles"] as? [String] == ["黑话"])
+            #expect(try !Config.writeRewriteStyleMigration(at: url))
+            #expect(try Data(contentsOf: url) == once)
+        }
     }
 
     @Test func rule19_defaultAndExplicitPromptDoNotGetAStyleOverride() throws {

@@ -914,7 +914,9 @@ struct ICloudSyncAcceptanceTests {
             #expect(mac.config.appProfiles["com.apple.mail"]?.inputLanguage == .chinese, "Mac \(mac.name)")
             #expect(mac.config.appProfiles["com.tinyspeck.slackmacgap"]?.typeOut == true, "Mac \(mac.name)")
         }
-        a.edit(at: 300) { $0.appProfiles["com.apple.mail"]?.autocomplete = true }
+        // (0.7.8: the app's rewrite styles this used are gone; another field that syncs. Autocomplete's switch is each
+        // Mac's own, never synced, so it can't show the older edit giving way.)
+        a.edit(at: 300) { $0.appProfiles["com.apple.mail"]?.translateAlways = true }
         b.edit(at: 310) { $0.appProfiles["com.apple.mail"]?.noAI = true }
         b.sync(at: 400)
         a.sync(at: 410)
@@ -922,7 +924,7 @@ struct ICloudSyncAcceptanceTests {
         for mac in [a, b] {
             let mail = mac.config.appProfiles["com.apple.mail"]
             #expect(mail?.noAI == true, "Mac \(mac.name)")
-            #expect(mail?.autocomplete == nil, "Mac \(mac.name): the older edit of the app survived")
+            #expect(mail?.translateAlways == nil, "Mac \(mac.name): the older edit of the app survived")
             #expect(mac.config.appProfiles["com.tinyspeck.slackmacgap"]?.typeOut == true, "Mac \(mac.name)")
         }
     }
