@@ -328,10 +328,9 @@ struct PanelPresenterTests {
     let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
 
     /// "@question what is rust" ⏎ in English, answered (request 1); then `followUps`, each asked with ⇧⏎ and answered.
-    func conversation(rounds: Int = 5, handoff: [ChatHandoff.Destination] = [.claudeCode, .claudeWeb, .chatgpt, .copy],
+    func conversation(handoff: [ChatHandoff.Destination] = [.claudeCode, .claudeWeb, .chatgpt, .copy],
                       followUps: [(String, String)] = []) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = rounds
         c.handoffChoices = handoff
         c.remembersQuestions = false
         c.setInputMode(.english)
@@ -351,37 +350,49 @@ struct PanelPresenterTests {
         return c
     }
 
-    /// Its rounds as question and answer rows, oldest first: a click on an answer picks its round, on a question nothing;
-    /// the highlight is on the answer picked; the line on top is the next question, its caret after what is typed.
-    @Test func aConversationIsItsRoundsWithTheNextQuestionOnTop() throws {
+    /// Its rounds as a chat, oldest first (0.7.8): what was asked ("You", under the round's name) and answered ("AI"), their
+    /// text read "Q: " and "A: " as before; a click on an answer picks its round, on a question nothing; nothing is
+    /// highlighted once the answer is in (the line is), ↑ moves onto the latest answer, then the one before; the line of
+    /// input is the next question, at the bottom, its caret after what is typed, and the header says the round, with no
+    /// maximum.
+    @Test func aConversationIsItsRoundsAsAChat() throws {
         let c = conversation(followUps: [("who made it", "Graydon Hoare.")])
         try #require(c.isQuestionChat && c.phase == .choosing && c.chatRounds.count == 2)
         let model = en.model(for: c)
         #expect(model.transcript)
         #expect(model.rows.map(\.text) == ["Q: what is rust", "A: A systems language.", "Q: who made it", "A: Graydon Hoare."])
+        #expect(model.rows.map(\.said) == ["what is rust", "A systems language.", "who made it", "Graydon Hoare."])
+        #expect(model.rows.map(\.chatLine) == [.question(badge: "You", prefix: "Q: ", round: "Round 1"), .answer(badge: "AI", prefix: "A: "),
+                                               .question(badge: "You", prefix: "Q: ", round: "Round 2"), .answer(badge: "AI", prefix: "A: ")])
         #expect(model.rows.map(\.label) == ["", "1", "", "2"] && model.rows.map(\.choice) == [nil, 0, nil, 1])
         #expect(model.rows.map(\.pickable) == [false, true, false, true])
-        #expect(model.rows.map(\.kind) == [.original, .original, .original, .translation])
-        #expect(model.highlighted == 2 * c.highlighted + 1 && model.highlighted == 3)
+        #expect(model.rows.map(\.kind) == [.original, .original, .translation, .translation])
+        #expect(model.chat?.current == 2 && model.chat?.earlier == "↑ Round 1" && model.chat?.inserts == 3)
+        #expect(model.highlighted == nil && c.chatHighlight == nil && c.highlighted == 1, "the next question's line")
         _ = c.handleKeyDown(upKey)
-        #expect(en.model(for: c).highlighted == 1, "↑: the first answer")
-        #expect(model.input == PanelModel.Input(prompt: "question 3/5 › ", text: "", caret: 0))
+        #expect(en.model(for: c).highlighted == 3, "↑: onto the latest answer")
+        _ = c.handleKeyDown(upKey)
+        #expect(en.model(for: c).highlighted == 1 && en.model(for: c).chat?.inserts == 1, "↑: the first answer, ⇧⏎'s mark on it")
+        #expect(model.input == PanelModel.Input(text: "", caret: 0) && model.chat?.placeholder == "Continue…")
         #expect(model.handoff == nil && model.header.isEmpty)
-        #expect(model.footer == "⏎ ask · ⇧⏎ insert · 1–5 pick · ⌘C copy · Esc close")
-        #expect(zh.model(for: c).footer == "⏎ 追问 · ⇧⏎ 上屏 · 1–5 选 · ⌘C 复制 · Esc 关闭")
+        #expect(model.footer == "⏎ send · ⇧⏎ insert · 1–2 pick · Esc close")
+        #expect(zh.model(for: c).footer == "⏎ 发送 · ⇧⏎ 上屏 · 1–2 选 · Esc 关闭")
+        #expect(zh.model(for: c).chat?.title.hasSuffix(" · 第 2 轮") == true && model.chat?.title.hasSuffix(" · Round 2") == true)
         for ch in "when" { _ = c.handleKeyDown(k(String(ch))) }
-        #expect(en.model(for: c).input == PanelModel.Input(prompt: "question 3/5 › ", text: "when", caret: 4))
-        #expect(zh.model(for: c).input?.prompt == "追问 3/5 › ")
+        #expect(en.model(for: c).input == PanelModel.Input(text: "when", caret: 4))
     }
 
-    /// After the last round (or ⌘⏎), where it can go on: a title, and the destinations with the shortcuts that pick them.
+    /// With ⌘⏎ (at any round: there is no last one), where it can go on: a title, and the destinations with the
+    /// shortcuts that pick them.
     @Test func whereAConversationCanGoOn() throws {
-        let c = conversation(rounds: 2, handoff: [.claudeCode, .claudeWeb, .chatgpt, .gemini, .copy],
+        let c = conversation(handoff: [.claudeCode, .claudeWeb, .chatgpt, .gemini, .copy],
                              followUps: [("who made it", "Graydon Hoare.")])
+        try #require(!c.showsHandoff)
+        _ = c.handleKeyDown(commandReturn)
         try #require(c.showsHandoff)
         let model = en.model(for: c)
         let handoff = try #require(model.handoff)
-        #expect(handoff.title == "2 rounds in: continue in Claude or another AI")
+        #expect(handoff.title == "Continue in Claude or another AI")
         #expect(handoff.choices.map(\.shortcut) == ["1", "2", "3", "4", "5"])  // ⌥ said in the footer (owner, 0.7.5)
         #expect(handoff.choices.map(\.name) == ["Claude Code", "Claude", "ChatGPT", "Gemini", "Copy"])
         #expect(model.input == nil, "nothing typed to take along")
@@ -389,13 +400,13 @@ struct PanelPresenterTests {
         // What is typed goes along: its line under the choices.
         for ch in "and" { _ = c.handleKeyDown(k(String(ch))) }
         let typed = en.model(for: c)
-        #expect(typed.input == PanelModel.Input(prompt: "then › ", text: "and", caret: 3))
+        #expect(typed.input == PanelModel.Input(text: "and", caret: 3))
         #expect(typed.footer == "⌥+number continue, with what you typed · ⇧⏎ insert · 1–2 pick · ⌘C copy · Esc close")
         // On Windows, picked with Ctrl.
         let onWindows = windows(c)
         #expect(onWindows.handoff?.choices.map(\.shortcut) == ["1", "2", "3", "4", "5"])
         #expect(onWindows.footer == "Alt+number continue, with what you typed · Shift+Enter insert · 1–2 pick · Ctrl+C copy · Esc close")
-        // Before the last round, ⌘⏎ shows them.
+        // At the first round too.
         let early = conversation(handoff: [.copy])
         #expect(en.model(for: early).handoff == nil)
         _ = early.handleKeyDown(commandReturn)

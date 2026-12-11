@@ -103,7 +103,7 @@ extension FrontContextAskRowsTests {
         let id = try pause(after: write(pinyin: "zongjiexia", plain), plain)
         let before = plain.oneAtRows
         _ = plain.frontContextRead(nil, id: id)
-        #expect(plain.oneAtRows == before && before == [improve, translate, ask, withFront], "\(plain.oneAtRows)")
+        #expect(plain.oneAtRows == before && before == [ask, withFront, translate, improve], "\(plain.oneAtRows)")
         #expect(plain.oneAtHighlighted == 0)
         var model = panel(plain)
         let dimmed = try #require(row(Self.dimmedText, in: model))

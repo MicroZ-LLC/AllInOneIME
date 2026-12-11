@@ -99,14 +99,20 @@ extension Converter {
     /// Each request is a conversation of its own (`QuestionConversation.oneOff`), never one of the `@question`
     /// conversations, with no web tools: what it rewrites, translates or replies to is often text the user didn't type (a
     /// selection, a message), which could tell the agent to send it somewhere. Both go with the request as it is made
-    /// (`ClaudeSessionManager.ask(_:in:)`), however long it waits behind a question being answered.
+    /// (`ClaudeSessionManager.ask(_:in:)`), however long it waits behind a question being answered. A block of versions
+    /// the agent wrote anyway (`QuestionChat.Drafts`: an @question's, which nothing reads here) never shows: the text is
+    /// its first version (`Drafts.writing`).
     static func sessionStream(_ request: ConverseRequest, session: ClaudeSessionManager) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    for try await text in session.ask(sessionMessage(request), in: .oneOff) {
-                        continuation.yield(.textReplaced(text))
+                    var text = "", sent = ""
+                    for try await more in session.ask(sessionMessage(request), in: .oneOff) {
+                        (text, sent) = (more, QuestionChat.Drafts.writing(more, complete: false))
+                        continuation.yield(.textReplaced(sent))
                     }
+                    let all = QuestionChat.Drafts.writing(text, complete: true)
+                    if all != sent { continuation.yield(.textReplaced(all)) }
                     continuation.yield(.messageStop(reason: "end_turn"))
                     continuation.finish()
                 } catch let error as ClaudeSessionError {

@@ -80,7 +80,7 @@ struct WarmingTests {
 
     // MARK: - The on-device model
 
-    /// "@" alone loads nothing (a mention, a sum, an app); "@hello" with Improve highlighted loads it once, and typing on,
+    /// "@" alone loads nothing (a mention, a sum, an app); "@hello" with Ask AI highlighted loads it once, and typing on,
     /// the command picked, doesn't again; a minute later, in another field, the next AI command loads it again. The
     /// commands that ask no model (`@note`, `@agent`: the agent has its own) don't.
     @Test func anAICommandLoadsTheOnDeviceModel() async {
@@ -92,10 +92,10 @@ struct WarmingTests {
             Thread.sleep(forTimeInterval: 0.05)
             #expect(model.prewarms == 0, "\"@\" alone asks nothing")
             first.type("hello")
-            #expect(first.composer.oneAtRows.first == .write(.improve), "\(first.composer.oneAtRows.map(\.id))")
+            #expect(first.composer.oneAtRows.first == .write(.question), "\(first.composer.oneAtRows.map(\.id))")
             #expect(settled { model.prewarms == 1 }, "the highlighted row asks the model")
             first.press(FakeHost.enter)
-            #expect(first.composer.isLevelTwo || first.composer.draftCommand == .improve)
+            #expect(first.composer.isLevelTwo || first.composer.draftCommand == .question)
             Thread.sleep(forTimeInterval: 0.05)
             #expect(model.prewarms == 1, "once a minute at most")
             clock.advance(61)
@@ -470,6 +470,29 @@ struct WarmingTests {
                                 ("https://bedrock-runtime.us-east-1.amazonaws.com", "https://bedrock-runtime.us-east-1.amazonaws.com/")] {
             #expect(ConnectionWarmth.headURL(try #require(URL(string: address)))?.absoluteString == head, "\(address)")
         }
+    }
+
+    /// Review of 0.7.8 (nit): one @'s free text has Ask AI first, and the CLI's session started for any of it ("@john", a
+    /// mention, too). It starts once the text is two words or 5 characters, after the same pause; an @question typed or
+    /// picked as ever, and the length rule (`InputSession.questionAhead`) none with text selected.
+    @Test func oneAtsFreeTextStartsTheSessionOnlyAtAQuestionsLength() throws {
+        let fake = FakeClaude()
+        let folder = TestScratch.temporary("warm-session-\(UUID().uuidString)")
+        let session = ClaudeSessionManager(launcher: fake, store: ClaudeSessionStore(directory: folder), userSettings: { nil })
+        defer { session.stop() }
+        let settings = Settings(.apple)
+        settings.config.questionBackend = .claudeSession
+        let converter = Converter(loadConfig: { settings.config }, appleModel: StubAppleModel(answer: ["x"]), claudeSession: session)
+        let host = host(settings, converter: converter)
+        host.press(FakeHost.at)
+        host.type("john")
+        #expect(host.composer.oneAtRows.first == .write(.question), "\(host.composer.oneAtRows.map(\.id))")
+        answer(host, for: InputSession.questionPrewarmPause + 0.4)
+        #expect(fake.processes.isEmpty, "a mention")
+        host.type(" smith")
+        #expect(settled { fake.processes.count == 1 })
+        #expect(InputSession.questionAhead("hello", selected: false) && !InputSession.questionAhead("hell", selected: false))
+        #expect(InputSession.questionAhead("", selected: true) && InputSession.questionAhead(nil, selected: false))
     }
 
     /// The HEAD goes to the origin alone: no user or password, path or query of the base URL.

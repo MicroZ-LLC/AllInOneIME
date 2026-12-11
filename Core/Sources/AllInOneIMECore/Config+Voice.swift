@@ -36,7 +36,7 @@ extension Config {
     }
 
     /// The switch always written (as `voiceInput` was); the limit as it counts, only once set otherwise than 10: a file
-    /// from before the setting doesn't gain the key (as `questionRounds`).
+    /// from before the setting doesn't gain the key.
     func encodeVoice(into c: inout KeyedEncodingContainer<CodingKeys>) throws {
         try c.encode(voiceInput, forKey: .voiceInput)
         let minutes = Self.clampedVoiceLimit(voiceLimitMinutes)

@@ -383,14 +383,18 @@ struct GPLOutOfAppRepositoryAcceptanceTests {
         #expect(!names, "Resources/DMG-ReadMe.txt still names rime-ice's Lua scripts or their licence file")
     }
 
-    /// A changelog fragment (changes/<slug>.md, rule 15; once released, the changelog's newest section) says rime-ice's Lua moved to the pack, and one that the Chinese
-    /// pack now updates itself.
+    /// A changelog fragment (changes/<slug>.md, rule 15; once released, 0.7.7's dated section of the changelog) says
+    /// rime-ice's Lua moved to the pack, and one that the Chinese pack now updates itself.
     @Test func aChangelogFragmentSaysSo() throws {
         let folder = Self.root.appendingPathComponent("changes", isDirectory: true)
-        var fragments = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".md") && $0 != "README.md" }
+        let pending = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".md") && $0 != "README.md" }
             .compactMap { try? String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8) }
-        // Released: the fragments are in the changelog's newest section.
-        if fragments.isEmpty { fragments = [try ReleaseNotes.text(fragment: "", changelog: "CHANGELOG.md", root: Self.root)] }
+        // Released: the fragments are in the dated section of the release that shipped them (0.7.7, this contract's), not
+        // always the newest. Read both, not one or the other: other changes' fragments (rule 15) are in changes/ whenever
+        // one is on its way.
+        let released = try read("CHANGELOG.md").components(separatedBy: "\n## ").dropFirst()
+            .filter { $0.hasPrefix("0.7.7 ") && $0.prefix { $0 != "\n" }.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil }
+        let fragments = pending + released
         #expect(fragments.contains { $0.contains("Lua") }, "no changelog fragment says where rime-ice's Lua went")
         let updates = fragments.contains { text in
             text.contains("pack") && ["automatic", "itself", "in the background", "on its own", "unasked", "silently"].contains { text.contains($0) }

@@ -1628,8 +1628,9 @@ struct ComposerTests {
         _ = c.handleKeyDown(tab)
         type("nihao", c)
         _ = tapOption(c)
-        // An @question conversation (0.6.4): one row per round's answer, the latest selected; no row 0.
-        #expect(c.choices.map(\.kind) == [.answer] && c.highlighted == 0)
+        // An @question conversation (0.6.4): one row per round's answer; no row 0. While it comes in no digit picks it
+        // (review of 0.7.8).
+        #expect(c.chatPicks.map(\.kind) == [.answer] && c.choices.isEmpty)
         _ = c.receive(ConversionResult(versions: [CandidateLine("你好的意思", isComplete: false)]), isFinal: false, id: 1)
         // Still streaming: nothing inserted, the answer goes on (as at any round).
         #expect(commits(c.handleKeyDown(enterKey)).isEmpty && c.phase == .translating(id: 1))

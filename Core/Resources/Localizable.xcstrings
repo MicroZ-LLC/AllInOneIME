@@ -3443,6 +3443,7 @@
     },
     "%@ ask · %@ insert · %@ pick · %@ copy · Esc close" : {
       "comment" : "%@ 追问 · %@ 上屏 · %@ 选 · %@ 复制 · Esc 关闭",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6786,6 +6787,7 @@
     },
     "%@ rounds in: continue in Claude or another AI" : {
       "comment" : "已经聊了 %@ 轮：在 Claude 或别的 AI 里接着聊",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7015,6 +7017,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每個字 %@ 秒"
+          }
+        }
+      }
+    },
+    "%@ selected" : {
+      "comment" : "%@，已选中",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ausgewählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ seleccionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sélectionné"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、選択中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, 선택됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ selecionado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，已選取"
+          }
+        }
+      }
+    },
+    "%@ send · %@ insert · %@ pick · Esc close" : {
+      "comment" : "%@ 发送 · %@ 上屏 · %@ 选 · Esc 关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ senden · %2$@ einfügen · %3$@ wählen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ enviar · %2$@ insertar · %3$@ elegir · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ envoyer · %2$@ insérer · %3$@ choisir · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 送信 · %2$@ 挿入 · %3$@ 選択 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 보내기 · %2$@ 입력 · %3$@ 선택 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ enviar · %2$@ inserir · %3$@ escolher · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 傳送 · %2$@ 插入 · %3$@ 選取 · Esc 關閉"
           }
         }
       }
@@ -20899,6 +20995,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Kiro CLI 裡接著聊（同一個工作階段）"
+          }
+        }
+      }
+    },
+    "Continue…" : {
+      "comment" : "继续说…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続ける…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계속 말하기…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續說⋯"
           }
         }
       }
@@ -42826,6 +42969,7 @@
     },
     "question %@ › " : {
       "comment" : "追问 %@ › ",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42873,6 +43017,7 @@
     },
     "question %@/%@ › " : {
       "comment" : "追问 %@/%@ › ",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45935,6 +46080,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "透過 %@ 的角色"
+          }
+        }
+      }
+    },
+    "Round %@" : {
+      "comment" : "第 %@ 轮",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runde %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ronda %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tour %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@回目"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@회차"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rodada %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %@ 輪"
           }
         }
       }
@@ -52208,6 +52400,53 @@
         }
       }
     },
+    "Space picks · %@ ask · %@ insert · Esc close" : {
+      "comment" : "空格 选词 · %@ 追问 · %@ 上屏 · Esc 关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leertaste wählt · %1$@ nachfragen · %2$@ einfügen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio elige · %1$@ preguntar · %2$@ insertar · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace choisir · %1$@ demander · %2$@ insérer · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スペース 選択 · %1$@ 質問 · %2$@ 挿入 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 단어 선택 · %1$@ 질문 · %2$@ 입력 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaço escolhe · %1$@ perguntar · %2$@ inserir · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空白鍵 選字 · %1$@ 追問 · %2$@ 插入 · Esc 關閉"
+          }
+        }
+      }
+    },
     "Space picks · %@ ask · %@ insert the answer · Esc back" : {
       "comment" : "空格 选词 · %@ 追问 · %@ 上屏答案 · Esc 返回",
       "localizations" : {
@@ -52305,6 +52544,7 @@
     },
     "Space picks · %@ ask · %@ insert the answer · Esc close" : {
       "comment" : "空格 选词 · %@ 追问 · %@ 上屏答案 · Esc 关闭",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60894,6 +61134,7 @@
     },
     "then › " : {
       "comment" : "接着说 › ",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -66841,6 +67082,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "昨天"
+          }
+        }
+      }
+    },
+    "You" : {
+      "comment" : "你",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tú"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなた"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你"
           }
         }
       }

@@ -408,10 +408,8 @@ public final class Composer {
 
     // MARK: An @question conversation (`QuestionChat`; Composer+QuestionChat.swift)
 
-    /// Rounds in the panel before it offers to go on elsewhere (`Config.questionRounds`, set by the controller).
-    public var questionRounds = QuestionChat.defaultRounds
-    /// The questions go to the input method's Claude session (`ClaudeSessionManager`, set by the controller): no round
-    /// limit, and the hand-off offers going on in that session first (`ChatHandoff.withSession`).
+    /// The questions go to the input method's Claude session (`ClaudeSessionManager`, set by the controller): the
+    /// hand-off offers going on in that session first (`ChatHandoff.withSession`).
     public var questionSession = false
     /// Whose session that is (`Config.questionSessionAgent`): Claude Code's, Codex's, Antigravity's or Kiro CLI's.
     public var questionSessionAgent = SessionAgent.claude
@@ -425,15 +423,15 @@ public final class Composer {
     /// AllInOneIME's user guide as a file (`Converter.userGuideFile`, set by the controller; nil: none): a coding agent a
     /// conversation about AllInOneIME goes on in is told where it is (`ChatHandoff.guideNote`).
     public var userGuidePath: String?
-    /// ⌘⏎ showed where the conversation can go on before its last round (Esc hides it again).
+    /// ⌘⏎ showed where the conversation can go on (⌫ hides it again).
     var handoffRequested = false
+    /// The conversation's rounds and picks as last worked out (`chatWorkedOut`).
+    var chatMemo: ChatMemo?
 
     /// Whether the results shown can be refined now: they are an AI request's, and all in.
     public var canRefine: Bool { phase == .choosing && refineRequest != nil }
 
-    /// Whether keys go into the refine line: while results can be refined, a refine runs or an @question answer comes in,
-    /// the first too (what is typed is the next step, run with ⏎ once its results are in; the running one goes on).
-    public var typesRefine: Bool { canRefine || isRefining || chatIsAnswering }
+    // `typesRefine`: Composer+QuestionChat.swift.
 
     /// A refine is running (`refinements.last` is its instruction).
     public var isRefining: Bool {
@@ -1168,6 +1166,9 @@ public final class Composer {
 
     /// `highlighted`, with `all` the `choices` already worked out (each time they are, every row's wording is read).
     func highlighted(in all: [Choice]) -> Int {
+        // A conversation: the latest version 1 or answer (still coming in, it can't be picked yet), what ⇧⏎ inserts, or
+        // the one highlighted where a digit picks it (`chatHighlighted`).
+        if isQuestionChat { return chatHighlighted() }
         if let highlightOverride { return all.isEmpty ? 0 : min(highlightOverride, all.count - 1) }
         // A script's: the first row that can be picked (none for what a `show` prints).
         if activeCommand?.script != nil {
@@ -1178,8 +1179,6 @@ public final class Composer {
         }
         if activeCommand?.kind == .search || activeCommand?.kind == .agents || activeCommand?.kind == .reminder
             || activeCommand?.kind == .message || activeCommand?.kind == .report { return 0 }
-        // A conversation: its latest answer (still coming in, it can't be picked yet).
-        if isQuestionChat { return max(all.count - 1, 0) }
         if let first = replyHighlight(all) { return first }
         if case .translating = phase { return 1 }
         // The first version, answer or translation (`@translate` into several languages has no versions).
@@ -1448,7 +1447,8 @@ public final class Composer {
         if isLevelTwo, activeCommand?.script?.output == .show, let output = scriptOutput, !output.isEmpty { return output.copyText }
         if !isLevelTwo, let item = listItem { return item.copyText }
         if isLevelTwo {
-            let all = choices, index = highlighted(in: all)
+            // A conversation's: the row ⇧⏎ inserts, an earlier round's too.
+            let (all, index) = isQuestionChat ? (chatPicks, chatInsertChoice ?? -1) : (choices, highlighted(in: choices))
             guard all.indices.contains(index), all[index].isComplete, !all[index].text.isEmpty else { return nil }
             if case let .file(path) = all[index].kind {
                 return searchResults.first { $0.path == path }?.detail ?? path  // a task: its reply
@@ -1796,7 +1796,7 @@ public final class Composer {
     /// candidates are on a line of their own): the one clicked is picked as with the line typed, which goes, its pinyin too.
     public func pickClicked(_ choice: Int) -> [Effect] {
         guard refineIsComposing else { return choose(index: choice) }
-        return forField(commitChoice(at: choice))
+        return forField(isQuestionChat ? commitChatPick(choice) : commitChoice(at: choice))
     }
 
     /// A row of the panel right-clicked, by its `PanelModel.Row.choice`: `deleteCandidate(index:)`, but nothing while a
@@ -1834,7 +1834,7 @@ public final class Composer {
             guard engine.selectCandidate(onPage: index) else { return [] }
             return afterEngineChange(engine, effects: [])
         }
-        if isLevelTwo { return commitChoice(at: index) }
+        if isLevelTwo { return isQuestionChat ? commitChatPick(index) : commitChoice(at: index) }
         guard voice == .off else { return [] }  // the panel shows what is heard, no rows
         // One @'s rows (the pinyin's candidates are above them, not rows).
         if oneAt != nil { return chooseOneAt(index) }
@@ -1925,7 +1925,7 @@ public final class Composer {
             if !answered, id == refineID { return refineFailed(messages.noResult) }
             if id == refineID { refineID = nil }
             phase = answered ? .choosing : failing(activeCommand?.isCode == true ? messages.noOutput : messages.noResult)
-            return [.showPanel] + rememberAnswer()
+            return [.showPanel] + answerIn()
         }
         return [.showPanel]
     }
@@ -2836,8 +2836,7 @@ public final class Composer {
     private func handleLevelTwo(_ event: KeyEvent) -> Response {
         refineError = nil
         if let response = handleModeTranslatingKey(event) { return response }
-        if let response = handleChatKey(event) { return response }
-        if let response = handleRefineKey(event) { return response }
+        if let response = handleChatKey(event) ?? handleRefineKey(event) { return response }
         switch event.key {
         case .space:
             // A message is sent by ⏎ (or the action key), never by a Space typed on the way; nor is an issue opened.
@@ -2866,9 +2865,9 @@ public final class Composer {
             }
             return .consumed(commitChoice(at: highlighted))
         case .escape, .backspace:
-            // Where a conversation can go on, shown with ⌘⏎ before its last round: ⌫ hides it again (at the last
-            // round it stays, and ⌫ goes back a round). Esc never gets here in a conversation: it closes (`handleChatKey`).
-            if handoffRequested, !chatAtLimit, phase == .choosing {
+            // Where a conversation can go on, shown with ⌘⏎: ⌫ hides it again. Esc never gets here in a conversation: it
+            // closes (`handleChatKey`).
+            if handoffRequested, phase == .choosing {
                 handoffRequested = false
                 return .consumed([.showPanel])
             }
@@ -2936,9 +2935,10 @@ public final class Composer {
         }
         if refineText.isEmpty {
             // Only a letter starts one, or in Zhuyin a key that starts a syllable (its digits and punctuation too, as
-            // in level one): other digits pick, Space inserts, other keys are as they were (⇧⏎ as typed).
+            // in level one): other digits pick, Space inserts, other keys are as they were (⇧⏎ as typed). While a
+            // conversation's answer comes in no digit picks (`chatPicks`): one starts the next question as a letter does.
             guard let text = event.printableText, text.count == 1, let c = text.first,
-                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) else { return nil }
+                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber else { return nil }
             return .consumed(typeIntoRefine(event))
         }
         switch event.key {
@@ -2960,6 +2960,7 @@ public final class Composer {
     /// A key typed into the refine line: through the engine (pinyin, its punctuation), or as it is. Its candidates are a
     /// line of pills, a row in either layout: ← → move along it (`candidateKey`; ↑↓ are the results').
     private func typeIntoRefine(_ event: KeyEvent) -> [Effect] {
+        if isQuestionChat { highlightOverride = nil }  // typing goes to the next question's line (`chatHighlight`)
         var event = event
         if let engine, engineState.isComposing, !engineState.candidates.isEmpty, event.modifiers.subtracting(.capsLock).isEmpty,
            case let .send(key)? = candidateKey(event.key, engine, inARow: true) {
@@ -2984,9 +2985,9 @@ public final class Composer {
 
     /// ⇧⏎ on the refine line: pinyin still being typed is converted, then the results shown go to the model again with
     /// the instruction (`Effect.startRefine`). The rows stream in in their place; the selection, if any, stays as it is.
-    /// In an @question conversation the line is the next question (`QuestionChat`), asked the same way by ⏎; at its last
-    /// round, or with where it can go on shown (⌘⏎), nothing is asked: the choices are shown (`showsHandoff`), the line
-    /// stays as the hand-off's first message, and only ⌥1–⌥5 send it.
+    /// In an @question conversation the line is the next question (`QuestionChat`), asked the same way by ⏎; with where
+    /// it can go on shown (⌘⏎), nothing is asked: the choices are shown (`showsHandoff`), the line stays as the
+    /// hand-off's first message, and only ⌥1–⌥5 send it.
     /// `fresh`: asked again past the cache (⌘R on a saved conversation: its latest question, `reaskSaved`).
     func runRefine(fresh: Bool = false) -> [Effect] {
         if let engine, engine.snapshot().isComposing {

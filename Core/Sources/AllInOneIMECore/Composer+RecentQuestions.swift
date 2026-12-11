@@ -27,11 +27,7 @@ extension Composer {
     /// Nothing is typed after "@question": the digits 1–5 pick from the list (with text, they're part of the question).
     public var questionDigitsPick: Bool { commandAtStart(of: draft)?.content == draft.endIndex && !questionMatches.isEmpty }
 
-    /// Level two shows a saved answer (picked from the recent questions), not one just asked for; ⌘R asks again.
-    public var showsSavedAnswer: Bool { phase == .choosing && recalled != nil }
-
-    /// When the saved answer shown was given.
-    public var savedAnswerDate: Date? { showsSavedAnswer ? recalled?.entry.date : nil }
+    // `showsSavedAnswer`, `savedAnswerDate`: Composer+QuestionChat.swift.
 
     /// Keys while the recent questions are listed: ↑↓ highlight one (from none), a digit with nothing typed shows one's
     /// answer, so does Space as the action key on one highlighted. With Ask AI's rows above them (Composer+AskRows.swift),
@@ -103,20 +99,5 @@ extension Composer {
             if case let .startCommand(command, input, id) = $0, command == .question { return .reask(command, input: input, id: id) }
             return $0
         }
-    }
-
-    /// An `@question` answered (`receive`, final): kept with its question, newest first (`questionHistory`), unless the
-    /// setting is off, secure input is on, it was asked on selected text or with something attached (a screenshot's text,
-    /// someone else's, isn't kept, nor synced; asked again later, it wouldn't be there), or it's a saved answer shown again.
-    func rememberAnswer() -> [Effect] {
-        guard remembersQuestions, phase == .choosing, recalled == nil, activeCommand == .question, selection == nil,
-              attachment == nil, !hasQuestionScreenshot, !secureInputActive(), let answer = result.versions.first, answer.isComplete,
-              !answer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-        let question = sentText
-        guard !question.isEmpty else { return [] }
-        // A conversation is kept whole, by its first question.
-        let entry = QuestionHistory.Entry(rounds: QuestionChat.rounds(first: question, turns: refinements, latest: answer.text), date: now())
-        questionHistory.record(entry)
-        return [.rememberQuestion(entry)]
     }
 }

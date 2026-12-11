@@ -16,9 +16,9 @@ section: Added
   leaves your Mac unless you pick that row.
 - Your words only choose which of the two rows comes first: a request that points at what is in front ("@ 总结这个",
   "@ 总结下这个", "@ 这个怎么回", "@ what does this page say", "@ summarize the message above") puts "with what's in
-  front" first and highlighted, "Ask AI" right after it; any other keeps the list's order (Improve first for a sentence,
-  Translate for another language, Ask AI for a question; your commands, a sum, an address, an app or a reminder where
-  they were), "with what's in front" right after "Ask AI". What the read finds never moves a row, and a key acts on the
+  front" first and highlighted, "Ask AI" right after it; any other keeps the list's order (free text has "Ask AI"
+  first, then Translate and Improve; your commands, a sum, an address, an app or a reminder keep their first row, "Ask
+  AI" after them), "with what's in front" right after "Ask AI". What the read finds never moves a row, and a key acts on the
   rows as the panel shows them. One key sends either row: ⏎, Tab, the action key, ⌥ and the row's number, or a click;
   picked while "Reading…" shows, it waits for the read and sends then (edit the text, move with ↑↓, end the draft or
   switch to another app while it waits, and nothing is sent).
@@ -30,8 +30,9 @@ section: Added
 - There is no second row, and nothing is read, with text selected or a screenshot or text pasted with ⌃V (that is what
   goes, as before); while what you typed is a single word of Latin letters, digits and punctuation (a mention such as
   `@john`, a command's name, `@3*7`; a space, or Chinese, Japanese or Korean text, makes it a request); during secure
-  input, in a password field (or one the Mac can't tell apart), a terminal, a password manager or an app with No AI.
-  Leaving the field, or the Mac locking or going to sleep, drops a read that hasn't started or finished.
+  input, in a password field (or one the Mac can't tell apart), a terminal, a password manager or an app with No AI; in
+  an `@question` conversation once an answer is in (the next question goes on from what its first round sent, the window
+  not read again). Leaving the field, or the Mac locking or going to sleep, drops a read that hasn't started or finished.
 - `@translate`, `@improve`, `@reply` and your prompt commands have no second row: they take the window when the request
   points at it ("@translate 这个", "@translate 上面的，翻成日语", "@reply 这个怎么回"), named in the panel before
   anything is sent ("Reading…" meanwhile); the action key that makes the request point, or comes while "Reading…"
@@ -49,8 +50,8 @@ section: Added
   为了写明这一点，你停顿打字时窗口就读一下，不管你打的是什么，之后同一个 App 里改这条请求的 10 秒内不再读；不选这一行，
   读到的东西一点都不离开你的 Mac。
 - 你的话只决定这两行哪一行排第一：指着眼前内容的请求（「@ 总结这个」「@ 总结下这个」「@ 这个怎么回」「@ what does this page say」
-  「@ summarize the message above」）把「带上眼前的内容」排第一并选中，「问 AI」紧跟其后；别的请求列表顺序不变（一句话改写排第一，
-  别的语言翻译排第一，问句问 AI 排第一；你的命令、算式、网址、App、提醒都在原来的位置），「带上眼前的内容」紧跟在「问 AI」后面。
+  「@ summarize the message above」）把「带上眼前的内容」排第一并选中，「问 AI」紧跟其后；别的请求列表顺序不变（一般的文字「问 AI」排第一，
+  然后是翻译和改写；你的命令、算式、网址、App、提醒照旧排第一，「问 AI」在它们后面），「带上眼前的内容」紧跟在「问 AI」后面。
   读到什么都不会挪动哪一行，按键作用在候选框显示的那几行上。一个键就发送任一行：⏎、Tab、执行键、⌥ 加这一行的数字，或用鼠标点；
   在「读取中…」时选它，读完就发送（等待时改了字、用 ↑↓ 移开、结束草稿或换到别的 App，就不发送）。
 - 读不到时（微信 4 对「辅助功能」什么都不显示、窗口里没有文字、读得太久），这一行留在原位，变灰，写着「读不到当前应用」（旁白会说它变灰了）：
@@ -58,7 +59,7 @@ section: Added
   「问 AI」照样发送你打的字。
 - 有选中的文字、或用 ⌃V 贴了截图或文字时（和以前一样，带的就是它们）；打的只是一个由拉丁字母、数字和标点组成的词时（`@john` 这样的提及、
   命令名、`@3*7`；加个空格，或打中文、日文、韩文，就是一句请求）；系统安全输入时、密码框（或 Mac 分不清是不是密码框的输入框）、终端、
-  密码管理器和设了「不用 AI」的 App 里：没有第二行，什么都不读。离开这个输入框、Mac 锁屏或睡眠时，还没开始或还没读完的都作废。
+  密码管理器和设了「不用 AI」的 App 里，`@question` 对话里答案出来以后（下一个问题接着第一轮发过的内容问，不再读窗口）：没有第二行，什么都不读。离开这个输入框、Mac 锁屏或睡眠时，还没开始或还没读完的都作废。
 - `@translate`、`@improve`、`@reply` 和你的提示词命令没有第二行：请求指着眼前的内容时带上窗口（「@translate 这个」
   「@translate 上面的，翻成日语」「@reply 这个怎么回」），发送之前候选框先写明（读的时候显示「读取中…」）；按执行键才让请求指着窗口时、
   或在「读取中…」时按执行键，这一下不发送，再按 ⏎ 才发送。

@@ -522,7 +522,8 @@ struct AIConfigTests {
         // `RefineTests` checks every normal request against release 0.6.3's; the Assistant's own is none of them.
         let url = try #require(Bundle.module.url(forResource: "prompts-release-0.6.3", withExtension: "json", subdirectory: "Fixtures"))
         let golden = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-        // @question's gained the live-data rule since (`RefineTests`); without it, every request is as 0.6.3 built it.
+        // @question's gained the live-data and versions rules since (`RefineTests`); without them, every request is as 0.6.3
+        // built it.
         let now = try JSONSerialization.jsonObject(with: PromptGolden.json(withoutLiveDataRule: true)) as? [String: Any]
         #expect(golden.map { NSDictionary(dictionary: $0) } == now.map { NSDictionary(dictionary: $0) })
         let all = String(decoding: try PromptGolden.json(), as: UTF8.self)

@@ -481,8 +481,8 @@ struct AppleModelAcceptanceTests {
         #expect(groups.count == AcceptanceGolden.golden063.count)
         for (name, text) in groups {
             let golden = try #require(AcceptanceGolden.golden063[name], "no golden for \(name)")
-            // @question's requests (in a group of commands, `commands()` in order) without 0.6.4's live-data rule; every
-            // other request as it is, so the rule leaking into it shows.
+            // @question's requests (in a group of commands, `commands()` in order) without the live-data and drafts rules
+            // (`AcceptanceLiveRule`); every other request as it is, so either rule leaking into it shows.
             var compared = text
             if name.hasSuffix("/commands") {
                 let questions = AcceptanceGolden.commands().map { $0.1 == .question }

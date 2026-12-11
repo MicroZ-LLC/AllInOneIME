@@ -92,15 +92,16 @@ private enum LayoutChild {
         #expect(result.status == 0 && result.output.contains("LAYOUT PASS \(scenario)"), "\(result.output)")
     }
 
-    /// The panel's own sources (CandidatePanel.swift, and the two it uses: CommandIcons.swift, LiveSettings.swift) and
-    /// `program`, against the core as `swift build` built it (.build/debug).
+    /// The panel's own sources (CandidatePanel.swift, its conversation's look CandidatePanel+Chat.swift, as the input
+    /// method sets it, and the two it uses: CommandIcons.swift, LiveSettings.swift) and `program`, against the core as
+    /// `swift build` built it (.build/debug).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("candidate-panel-layout-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
-        let sources = ["CandidatePanel.swift", "CommandIcons.swift", "LiveSettings.swift"]
+        let sources = ["CandidatePanel.swift", "CandidatePanel+Chat.swift", "CommandIcons.swift", "LiveSettings.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("layout")
         let swiftc = try SourceCompiler.compile(repository: repository, sources: sources + [main.path],
@@ -551,23 +552,29 @@ private enum LayoutChild {
             panel.hide()
         }
 
-        /// An @question conversation (`PanelModel.transcript`) as the presenter makes it: the next question's line on top,
-        /// `rounds` rounds as Q and A rows (the answers picked by their numbers), the latest selected.
+        /// An @question conversation as the presenter makes it (0.7.8: drawn as a chat, `PanelModel.chat`): `rounds` rounds,
+        /// "You" and the question (under the round's name), "AI" and the answer (picked by its round's number), the panel
+        /// sized to the latest round, the next question's line at the bottom, selected (no row highlighted).
         static func chat(rounds: Int) -> PanelModel {
             var rows: [Row] = []
             for round in 1...rounds {
-                rows.append(Row(label: "", text: "Q: question \(round)", kind: .original, pickable: false))
-                rows.append(Row(label: "\(round)", text: "A: the answer to question \(round), a line long",
-                                kind: round == rounds ? .translation : .original, choice: round - 1))
+                let kind: Row.Kind = round == rounds ? .translation : .original
+                let asked = PanelModel.ChatLine.question(badge: "You", prefix: "Q: ", round: rounds > 1 ? "Round \(round)" : nil)
+                rows.append(Row(label: "", text: "Q: question \(round)", kind: kind, pickable: false, chatLine: asked))
+                rows.append(Row(label: "\(round)", text: "A: the answer to question \(round), a line long", kind: kind, choice: round - 1,
+                                chatLine: .answer(badge: "AI", prefix: "A: ")))
             }
-            return PanelModel(rows: rows, highlighted: 2 * rounds - 1, input: PanelModel.Input(prompt: "question \(rounds + 1)/5 › ", text: "", caret: 0),
-                              footer: "⏎ ask · ⇧⏎ insert · 1–5 pick · ⌘C copy · Esc back", transcript: true)
+            var model = PanelModel(rows: rows, input: PanelModel.Input(text: "", caret: 0),
+                                   footer: "⏎ send · ⇧⏎ insert · 1–\(min(rounds, 9)) pick · Esc close", transcript: true)
+            model.chat = PanelModel.Chat(title: "Claude · Round \(rounds)", current: rows.count - 2,
+                                         earlier: rounds > 1 ? "↑ Round \(rounds - 1)" : nil, inserts: rows.count - 1, placeholder: "Continue…")
+            return model
         }
 
         /// The same while its next question's pinyin is composed: the rows as they were, the candidates on a line of their own.
         static func asking(_ chat: PanelModel) -> PanelModel {
             var model = chat
-            model.input = PanelModel.Input(prompt: chat.input?.prompt ?? "", text: "nihao", caret: 5)
+            model.input = PanelModel.Input(text: "nihao", caret: 5)
             model.candidates = "1 你好   2 拟好   3 你   4 泥   5 尼"
             model.candidatesHint = PanelModel.Hint("Space", "picks a word")
             model.footer = "Space picks · ⏎ ask · ⇧⏎ insert the answer · Esc clear the pinyin"
@@ -575,12 +582,11 @@ private enum LayoutChild {
             return model
         }
 
-        /// A conversation while its next question's pinyin is composed, on either side of the caret: its rows stay, the
-        /// candidates' line on the side nearest the caret (under the question's line below it, under the rows and just
-        /// above the footer above it); the panel keeps its side, its edge at the caret and its left, never narrower. One
-        /// taller than the panel can be stays as tall, its latest answer in view.
+        /// A conversation (drawn as a chat, as it ships) while its next question's pinyin is composed, on either side of
+        /// the caret: its rows stay where they are, the candidates' line under its next question's line, just above the
+        /// footer, on either side (the owner's mock-up, 0.7.8); the panel keeps its side, its edge at the caret and its
+        /// left, never narrower. One much longer than the panel is tall is as tall as its latest round, which is in view.
         static func conversation() {
-            let top = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY + 0.5
             for side in [CandidatePanel.Side.below, .above] {
                 let anchor = side == .above ? low : high
                 let panel = CandidatePanel()
@@ -588,43 +594,42 @@ private enum LayoutChild {
                 let plain = chat(rounds: 2)
                 panel.show(plain, anchor: anchor)
                 let frame = panel.frame, rows = spans(panel)
-                expect(view.side == side && rows.keys.sorted() == [1, 3], "\(side): the answers under the pointer: \(rows.keys.sorted())")
+                expect(view.side == side && rows[3] != nil && Set(rows.keys).isSubset(of: [1, 3]),
+                       "\(side): the answers under the pointer, the latest in view: \(rows.keys.sorted())")
                 panel.show(asking(plain), anchor: anchor)
-                guard let line = view.candidatesFrame, let first = rows[1], let last = rows[3] else {
-                    expect(false, "\(side): the answers and the candidates' line are drawn")
+                guard let line = view.candidatesFrame, let field = view.inputFrame, let last = rows[3] else {
+                    expect(false, "\(side): the latest answer, the next question's line and the candidates' line are drawn")
                     continue
                 }
                 expect(view.side == side, "\(side): on the same side (\(view.side))")
                 expect(panel.frame.minX == frame.minX && panel.frame.width >= frame.width, "\(side): no sideways jump, no narrower: \(panel.frame) / \(frame)")
-                if side == .below {
-                    expect(line.minY > top && line.maxY < first.lowerBound + room(line), "below the caret, the line under the question's line, above the rows: \(line)")
-                    expect(panel.frame.maxY == frame.maxY, "below the caret, its top stays under the caret: \(panel.frame) / \(frame)")
-                    expect(spans(panel) == moved(rows, by: room(line)), "below the caret, the rows down by the line, together: \(spans(panel)) / \(rows)")
-                } else {
-                    expect(line.minY > last.upperBound && line.maxY <= view.footerY, "above the caret, the line under the rows, above the footer: \(line)")
-                    expect(panel.frame.minY == frame.minY, "above the caret, its bottom stays at the caret: \(panel.frame) / \(frame)")
-                    expect(spans(panel) == rows, "above the caret, the rows where they were: \(spans(panel)) / \(rows)")
-                }
+                expect(line.minY > last.upperBound && line.minY >= field.maxY && line.maxY <= view.footerY,
+                       "\(side): the line under the rows and the next question's line, above the footer: \(line), field \(field)")
+                expect(side == .below ? panel.frame.maxY == frame.maxY : panel.frame.minY == frame.minY,
+                       "\(side): its edge stays at the caret: \(panel.frame) / \(frame)")
+                expect(spans(panel) == rows, "\(side): the rows where they were: \(spans(panel)) / \(rows)")
                 // The pinyin picked: the line goes, the rows as at first.
                 panel.show(plain, anchor: anchor)
                 expect(view.candidatesFrame == nil && spans(panel) == rows && panel.frame.minX == frame.minX, "\(side): the rows as at first")
                 panel.hide()
 
-                // A long conversation, as tall as the panel gets: as tall with the line, the latest answer in view.
+                // A long conversation: as tall as its latest round, no taller than the panel gets; with the line too, its
+                // latest answer in view.
                 let long = chat(rounds: 40)
                 panel.show(long, anchor: anchor)
                 let tall = panel.frame
-                expect(view.maxHeight.map { tall.height <= $0 + 1 } ?? false, "\(side): no taller than the panel gets: \(tall)")
+                expect(view.maxHeight.map { tall.height <= $0 + 1 } ?? false && tall.height < frame.height + 60,
+                       "\(side): as tall as its latest round: \(tall) / two rounds \(frame)")
                 panel.show(asking(long), anchor: anchor)
                 // (Wider only if the candidates' line needs it: a panel that shows only widens.)
-                expect(panel.frame.origin == tall.origin && panel.frame.height == tall.height && panel.frame.width >= tall.width,
-                       "\(side): a long conversation keeps its place and height: \(panel.frame) / \(tall)")
+                expect(panel.frame.minX == tall.minX && panel.frame.width >= tall.width
+                       && (side == .below ? panel.frame.maxY == tall.maxY : panel.frame.minY == tall.minY),
+                       "\(side): a long conversation keeps its place: \(panel.frame) / \(tall)")
                 let shown = spans(panel)
                 expect(shown[79] != nil, "\(side): the latest answer in view: \(shown.keys.sorted())")
                 if let line = view.candidatesFrame, let latest = shown[79] {
-                    expect(line.minY >= 0 && line.maxY <= view.footerY, "\(side): the candidates' line in the panel: \(line)")
-                    expect(side == .below ? line.maxY < latest.lowerBound : line.minY > latest.upperBound,
-                           "\(side): the line on the caret's side of the latest answer: \(line), \(latest)")
+                    expect(line.minY >= 0 && line.maxY <= view.footerY && line.minY > latest.upperBound,
+                           "\(side): the candidates' line in the panel, under the latest answer: \(line), \(latest)")
                 } else {
                     expect(false, "\(side): the candidates' line is drawn")
                 }
@@ -647,8 +652,8 @@ private enum LayoutChild {
             panel.show(model, anchor: high)
             let targets = view.handoffTargets, rows = spans(panel)
             expect(targets.map(\.shortcut) == ["⌥1", "⌥2", "⌥3", "⌥4", "⌥5"], "every choice, in order: \(targets.map(\.shortcut))")
-            expect(rows.keys.sorted() == [1, 3], "the answers under the pointer: \(rows.keys.sorted())")
-            guard targets.count == 5, let first = rows[1] else { return }
+            expect(rows[3] != nil && Set(rows.keys).isSubset(of: [1, 3]), "the answers under the pointer: \(rows.keys.sorted())")
+            guard targets.count == 5, let first = rows[rows.keys.min() ?? 3] else { return }
             let lines = targets.map(\.targetFrame.minY)
             expect(Set(lines.prefix(3)).count == 1 && Set(lines.suffix(2)).count == 1 && lines[3] > lines[0],
                    "three on the first line, two on the next: \(targets.map(\.targetFrame))")
@@ -670,7 +675,7 @@ private enum LayoutChild {
             }
             // Gone again (Esc): nothing of them left to click, the answers still are.
             panel.show(chat(rounds: 2), anchor: high)
-            expect(view.handoffTargets.isEmpty && spans(panel).keys.sorted() == [1, 3], "without them, the answers as before")
+            expect(view.handoffTargets.isEmpty && spans(panel)[3] != nil, "without them, the answers as before")
             panel.hide()
         }
     }
@@ -975,6 +980,8 @@ private enum LayoutChild {
             let scenario = CommandLine.arguments.dropFirst().first ?? ""
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.prohibited)
+            // A conversation as it ships (review of 0.7.8): drawn as a chat, as the input method sets it.
+            CandidateView.chatLook = ChatPanelLook()
             switch scenario {
             case "below": Layout.run(above: false)
             case "above": Layout.run(above: true)

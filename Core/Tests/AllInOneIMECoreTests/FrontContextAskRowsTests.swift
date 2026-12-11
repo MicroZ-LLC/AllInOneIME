@@ -3,13 +3,15 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Ask AI's two rows (0.7.8, revision 10; built for 0.7.7's revision 8): wherever a typed request offers Ask AI (one @ with text, `@question`), the window
-/// in front is read on the device once typing pauses, and the list offers "Ask AI" (what was typed) and "Ask AI · with
-/// what's in front" (its comment the chip's text), next to each other. In one @ Ask AI keeps the place it had before (the
-/// rows' order as in release-0.7.7) and the second row comes right after it; where the text points at what is in front,
-/// the second row leads and is highlighted, Ask AI right after it. A row picked sends at once; one whose read isn't in
-/// waits for it. A read stands for the window for 10 seconds in the same app, whatever is typed meanwhile. Nothing
-/// readable dims the row in its place (FrontContextAskRowsRevision10Tests.swift has revision 10's own cases).
+/// Ask AI's two rows (0.7.8, revision 10; built for 0.7.7's revision 8): wherever a typed request offers Ask AI (one @
+/// with text, `@question`), the window in front is read on the device once typing pauses, and the list offers "Ask AI"
+/// (what was typed) and "Ask AI · with what's in front" (its comment the chip's text), next to each other. In one @ Ask
+/// AI keeps its place (first for free text since release-0.7.8's #290, after an instant rule's row) and the second row
+/// comes right after it; where the text points at what is in front, the second row leads and is highlighted, Ask AI
+/// right after it. A row picked sends at once; one whose read isn't in waits for it. A read stands for the window for 10
+/// seconds in the same app, whatever is typed meanwhile. Nothing readable dims the row in its place
+/// (FrontContextAskRowsRevision10Tests.swift has revision 10's own cases; FrontContextQuestionChatTests.swift, the two
+/// rows with #290's conversation).
 struct FrontContextAskRowsTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -111,25 +113,25 @@ struct FrontContextAskRowsTests {
 
     // MARK: - The two rows and their order
 
-    /// "@ 总结下" in a readable window (no pointer): the rows in release-0.7.7's order, Improve first and highlighted, Ask AI
-    /// last, "Ask AI · with what's in front" right after it; once read, its comment names what would go, as the chip did;
-    /// the plain row's says only what was typed goes.
+    /// "@ 总结下" in a readable window (no pointer): free text has Ask AI first and highlighted (release-0.7.8, #290),
+    /// "Ask AI · with what's in front" right after it, then Translate and Improve; once read, its comment names what would
+    /// go, as the chip did; the plain row's says only what was typed goes.
     @Test func noPointerTheRowsKeepTheirOrderTheSecondRightAfterAskAI() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
         let effects = write(pinyin: "zongjiexia", c)
-        #expect(c.draft == "@总结下" && c.oneAtRows == [improve, translate, ask, withFront], "\(c.oneAtRows)")
+        #expect(c.draft == "@总结下" && c.oneAtRows == [ask, withFront, translate, improve], "\(c.oneAtRows)")
         #expect(c.oneAtHighlighted == 0)
         #expect(row("Ask AI · with what's in front", in: panel(c))?.comment == "Reading…")
         let id = try pause(after: effects, c)
         _ = c.frontContextRead(slack, id: id)
-        #expect(c.oneAtRows == [improve, translate, ask, withFront] && c.oneAtHighlighted == 0, "\(c.oneAtRows)")
+        #expect(c.oneAtRows == [ask, withFront, translate, improve] && c.oneAtHighlighted == 0, "\(c.oneAtRows)")
         let model = panel(c)
         #expect(row("Ask AI · with what's in front", in: model)?.comment == "Slack: conversation, 2 messages", "\(model.rows)")
         #expect(row("Ask AI", in: model)?.comment == "Only what you typed · @question", "\(model.rows)")
         let zh = panel(c, "zh-Hans")
         #expect(row("问 AI · 带上眼前的内容", in: zh)?.comment == "Slack：对话，2 条消息", "\(zh.rows)")
-        #expect(zh.highlighted == 0 && zh.rows.map(\.text).suffix(2) == ["问 AI", "问 AI · 带上眼前的内容"], "\(zh.rows)")
+        #expect(zh.highlighted == 0 && zh.rows.map(\.text).prefix(2) == ["问 AI", "问 AI · 带上眼前的内容"], "\(zh.rows)")
         // Nothing of the window is in the header: the row's comment says it.
         #expect(model.header.isEmpty && c.attachment == nil)
     }
@@ -140,9 +142,9 @@ struct FrontContextAskRowsTests {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
         let effects = write(pinyin: "zongjiezhege", c)
-        #expect(c.oneAtRows == [withFront, ask, improve, translate] && c.oneAtHighlighted == 0, "\(c.oneAtRows)")
+        #expect(c.oneAtRows == [withFront, ask, translate, improve] && c.oneAtHighlighted == 0, "\(c.oneAtRows)")
         _ = c.frontContextRead(slack, id: try pause(after: effects, c))
-        #expect(c.oneAtRows == [withFront, ask, improve, translate] && c.oneAtHighlighted == 0, "\(c.oneAtRows)")
+        #expect(c.oneAtRows == [withFront, ask, translate, improve] && c.oneAtHighlighted == 0, "\(c.oneAtRows)")
         #expect(panel(c).rows.first?.text == "Ask AI · with what's in front" && panel(c).highlighted == 0)
     }
 
@@ -153,7 +155,7 @@ struct FrontContextAskRowsTests {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
         let effects = write(pinyin: "zongjiexiazhege", c)
-        #expect(c.draft == "@总结下这个" && c.oneAtRows == [withFront, ask, improve, translate], "\(c.oneAtRows)")
+        #expect(c.draft == "@总结下这个" && c.oneAtRows == [withFront, ask, translate, improve], "\(c.oneAtRows)")
         #expect(c.oneAtHighlighted == 0 && panel(c, "zh-Hans").rows.prefix(2).map(\.text) == ["问 AI · 带上眼前的内容", "问 AI"])
         _ = c.frontContextRead(slack, id: try pause(after: effects, c))
         let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
@@ -161,12 +163,12 @@ struct FrontContextAskRowsTests {
     }
 
     /// A spaced pointer that ends the text ("summarize this") counts once typing pauses on it, or at the action key:
-    /// until then Ask AI is where it was (Translate first: English, the main language Chinese), the second row after it.
+    /// until then Ask AI is where free text has it (first: release-0.7.8, #290), the second row after it.
     @Test func aSpacedPointerCountsAfterThePause() throws {
         let c = composer()
         _ = c.handleKeyDown(at)
         let effects = type("summarize this", c)
-        #expect(c.oneAtRows == [translate, improve, ask, withFront], "still being typed: \(c.oneAtRows)")
+        #expect(c.oneAtRows == [ask, withFront, translate, improve], "still being typed: \(c.oneAtRows)")
         _ = try pause(after: effects, c)
         #expect(c.oneAtRows == [withFront, ask, translate, improve], "after the pause: \(c.oneAtRows)")
     }
@@ -184,23 +186,23 @@ struct FrontContextAskRowsTests {
         #expect(pointed.oneAtRows.prefix(2) == [withFront, ask], "\(pointed.oneAtRows)")
     }
 
-    /// Text in another language (Japanese) puts Translate first, as before (OwnerDecisions075JapaneseTests); Ask AI last,
-    /// the second row after it.
-    @Test func japaneseTextPutsTranslateFirst() {
+    /// Text in another language (Japanese) is free text: Ask AI first (release-0.7.8, #290), the second row after it, then
+    /// Translate before Improve.
+    @Test func japaneseTextPutsAskAIFirstThenTranslate() {
         let c = composer()
         _ = c.handleKeyDown(at)
         type("東京駅で待ってます", c)
-        #expect(c.draft == "@東京駅で待ってます" && c.oneAtRows == [translate, improve, ask, withFront], "\(c.oneAtRows)")
+        #expect(c.draft == "@東京駅で待ってます" && c.oneAtRows == [ask, withFront, translate, improve], "\(c.oneAtRows)")
         #expect(c.oneAtHighlighted == 0)
     }
 
-    /// An ordinary sentence puts Improve first, as before; the user's own writing action learned in this app comes before
-    /// Translate (learned use orders the writing actions), Ask AI after them all, the second row right after it.
-    @Test func anOrdinarySentencePutsImproveFirst() {
+    /// An ordinary sentence is free text: Ask AI first (release-0.7.8, #290), the second row right after it, then the
+    /// writing actions, the user's own learned in this app before Translate and Improve (learned use orders them).
+    @Test func anOrdinarySentencePutsAskAIFirstThenTheWritingActions() {
         let statement = composer(mode: .chinese)
         _ = statement.handleKeyDown(at)
         write(pinyin: "zhejiadiandecaihenhaochi", statement)
-        #expect(statement.oneAtRows == [improve, translate, ask, withFront], "\(statement.oneAtRows)")
+        #expect(statement.oneAtRows == [ask, withFront, translate, improve], "\(statement.oneAtRows)")
         #expect(statement.oneAtHighlighted == 0)
         let polish = CustomCommand(name: "polish", type: .prompt, summary: "Polish", prompt: "Polish it.")
         let learned = composer(mode: .chinese)
@@ -209,7 +211,7 @@ struct FrontContextAskRowsTests {
         learned.commandUsage.record("polish", in: "com.example.notes")
         _ = learned.handleKeyDown(at)
         write(pinyin: "zhejiadiandecaihenhaochi", learned)
-        #expect(learned.oneAtRows.map(\.id) == ["write:improve", "write:polish", "write:translate", "write:question", "askFront"],
+        #expect(learned.oneAtRows.map(\.id) == ["write:question", "askFront", "write:polish", "write:translate", "write:improve"],
                 "\(learned.oneAtRows.map(\.id))")
     }
 
@@ -275,7 +277,7 @@ struct FrontContextAskRowsTests {
         #expect(sent.contains(.commandUsed("question")))
     }
 
-    /// Its digit (⌥ and its place: 4 after Improve, Translate and Ask AI) and a click pick it as the action key does.
+    /// Its digit (⌥ and its place: 2, right after Ask AI) and a click pick it as the action key does.
     @Test func theRowsDigitAndAClickPickIt() throws {
         for click in [false, true] {
             let c = composer(mode: .chinese)
@@ -283,7 +285,7 @@ struct FrontContextAskRowsTests {
             let effects = write(pinyin: "zongjiexia", c)
             _ = c.frontContextRead(slack, id: try pause(after: effects, c))
             let index = try #require(c.oneAtRows.firstIndex(of: withFront))
-            #expect(index == 3, "\(c.oneAtRows)")
+            #expect(index == 1, "\(c.oneAtRows)")
             let sent = click ? c.choose(index: index) : c.handleKeyDown(optionDigit(index + 1)).effects
             let (command, input) = try #require(started(sent), "click: \(click): \(sent)")
             #expect(command == .question && input == withContext("总结下", slack, c))
@@ -432,7 +434,7 @@ struct FrontContextAskRowsTests {
         _ = quiet.handleKeyDown(at)
         let read = try pause(after: write(pinyin: "zongjiexia", quiet), quiet)
         _ = quiet.frontContextFailed("too long", id: read)
-        #expect(quiet.oneAtRows == [improve, translate, ask, withFront] && quiet.aheadUnreadable, "\(quiet.oneAtRows)")
+        #expect(quiet.oneAtRows == [ask, withFront, translate, improve] && quiet.aheadUnreadable, "\(quiet.oneAtRows)")
     }
 
     // MARK: - Nothing readable
@@ -654,7 +656,7 @@ struct FrontContextAskRowsTests {
         host.focus()
         host.composer.setInputMode(.english)
         host.type("@summarize this")
-        #expect(!host.composer.oneAtRows.contains(withFront) && host.composer.oneAtRows.last == ask, "\(host.composer.oneAtRows)")
+        #expect(!host.composer.oneAtRows.contains(withFront) && host.composer.oneAtRows.first == ask, "\(host.composer.oneAtRows)")
         #expect(!(host.panel?.rows.contains { $0.text == "Ask AI · with what's in front" } ?? true))
     }
 

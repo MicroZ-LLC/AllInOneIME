@@ -11,8 +11,8 @@ public struct ConversionUpdate: Equatable, Sendable {
     public var fromCache: Bool
     /// How many values were hidden from the AI in the request (`Redaction`); 0 when none or hiding is off.
     public var hidden: Int = 0
-    /// An `@question` conversation was too long for the model's context (the on-device model): earlier rounds were
-    /// shortened to fit (`QuestionChat.fit`).
+    /// An `@question` conversation was too long for the model's context: earlier rounds were shortened or left out to
+    /// fit (`QuestionChat.fit`; those told a CLI's session with the question, `QuestionChat.fitting(_:question:contextSize:)`).
     public var shortened = false
     /// Said in the panel with the answer: why the dedicated Claude session didn't answer and the provider did
     /// (`ClaudeSessionError.fallbackNote`).
@@ -297,14 +297,16 @@ public final class Converter: Sendable {
         // limit, open in Terminal), the fast fallback does, and the panel says why; with none, the question fails so.
         var note: String?
         if let session, let sessionRequest {
-            // The question typed last (`lastMessage` is the first one when nothing is hidden).
-            let question = ClaudeSession.message(turns.last.map { redaction == nil ? $0.instruction : lastMessage } ?? sent,
-                                                 after: texts.missing)
+            // The question typed last (`lastMessage` is the first one when nothing is hidden), after the rounds the session
+            // didn't see that fit beside it in what its agent's model holds (the first and the latest, as for a provider).
+            let typed = turns.last.map { redaction == nil ? $0.instruction : lastMessage } ?? sent
+            let told = QuestionChat.fitting(texts.missing, question: typed, contextSize: QuestionChat.contextSize(session.backend.agent))
+            let question = ClaudeSession.message(typed, after: told.rounds)
             let message = ClaudeSession.message(hidden > 0 ? question + "\n\n(" + Redaction.note + ")" : question, guide: guide)
             do {
                 try await runInSession(session, sessionRequest, message: message, images: images[turns.count].map { [$0] } ?? [],
-                                       redaction: redaction, hidden: hidden, started: started, told: missing,
-                                       question: turns.last?.instruction ?? input, continuation: continuation)
+                                       redaction: redaction, hidden: hidden, shortened: told.shortened, started: started,
+                                       told: missing, question: turns.last?.instruction ?? input, continuation: continuation)
                 return
             } catch let error as ClaudeSessionError {
                 guard !route.slow else { throw ClaudeSessionError.failed(error.description(for: session.backend.agent)) }
@@ -315,13 +317,9 @@ public final class Converter: Sendable {
             : turns.isEmpty ? Prompt.commandRequest(command, input: input, config: config, guide: guide)
             : Prompt.commandRefineRequest(command, input: input, config: config, turns: turns)
         var protected = Self.attaching(images, to: redaction?.protect(request, sent: lastMessage) ?? request, config: config)
-        // The on-device model's context is small: a long conversation is fitted into it, older rounds shortened first
-        // (said for an answer from the cache too).
+        // A conversation too long for the model's context is fitted into it (`fitted`), said for an answer from the cache too.
         var shortened = false
-        if chat, config.provider == .apple {
-            (protected, shortened) = QuestionChat.fit(protected, contextSize: client.apple.contextSize,
-                                                      maxTokens: protected.inferenceConfig.maxTokens ?? config.maxTokens)
-        }
+        if chat { (protected, shortened) = fitted(protected, config) }
         // An @question's answer says it's the provider's.
         let answeredBy: QuestionBackend? = command == .question ? .provider : nil
         if !fresh, let hit = cache.withLock({ $0.get(key) }) {
@@ -332,7 +330,7 @@ public final class Converter: Sendable {
         }
         let stream = self.stream(protected, route)
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text)
+            let lines = Self.lines(text, drafts: command == .question, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""
@@ -362,15 +360,15 @@ public final class Converter: Sendable {
     /// back, with which session it is, whether its conversation is new and the tokens it used (the panel's footer).
     /// Throws what the session failed with: a `ClaudeSessionError` (the provider answers) only before any of the answer
     /// came; after some of it, a `DescribedError` saying it (no other answer then).
-    /// Answered, the answer and `told` (the earlier rounds' answers sent with the question) are in the session
-    /// (`ClaudeSessionManager.remember`).
+    /// Answered, the answer and `told` (the earlier rounds' answers sent with the question, or left out of it as too many:
+    /// `shortened`, said in the footer) are in the session (`ClaudeSessionManager.remember`).
     private func runInSession(_ session: ClaudeSessionManager, _ request: ClaudeSessionManager.Request, message: String,
-                              images: [PromptImage], redaction: Redaction?, hidden: Int, started: ContinuousClock.Instant,
-                              told: [QuestionChat.Round], question: String,
+                              images: [PromptImage], redaction: Redaction?, hidden: Int, shortened: Bool,
+                              started: ContinuousClock.Instant, told: [QuestionChat.Round], question: String,
                               continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text)
+            let lines = Self.lines(text, drafts: true, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""
@@ -385,7 +383,7 @@ public final class Converter: Sendable {
                 if text.utf8.count > Self.maxOutputBytes { break }
                 continuation.yield(ConversionUpdate(
                     result: answer(text, complete: false), rawText: text, isFinal: false, elapsed: elapsed(),
-                    firstTokenLatency: firstToken, fromCache: false, hidden: hidden, answeredBy: answeredBy,
+                    firstTokenLatency: firstToken, fromCache: false, hidden: hidden, shortened: shortened, answeredBy: answeredBy,
                     newConversation: reply.newConversation, tokens: reply.tokens))
             }
         } catch let error as ClaudeSessionError where !text.isEmpty {
@@ -396,7 +394,16 @@ public final class Converter: Sendable {
         session.remember(rounds: told + [.init(question: question, answer: final.versions.first?.text ?? "")], for: request)
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
-            hidden: hidden, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens))
+            hidden: hidden, shortened: shortened, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens))
+    }
+
+    /// An @question conversation's `request` fitted into the context of the model `config` picks, the first round and the
+    /// latest kept: the on-device model's is small, its older answers shortened first; a provider's is its model family's
+    /// (`QuestionChat.contextSize`), `QuestionChat.defaultContextSize` for another. `shortened`: something was left out.
+    private func fitted(_ request: ConverseRequest, _ config: Config) -> (request: ConverseRequest, shortened: Bool) {
+        let model = config.settings(for: config.provider)
+        return QuestionChat.fit(request, provider: config.provider, model: model.model ?? config.modelId, baseURL: model.baseURL,
+                                appleContextSize: client.apple.contextSize, maxTokens: request.inferenceConfig.maxTokens ?? config.maxTokens)
     }
 
     /// The excerpts of the user guide for an @question conversation's `questions` (`UserGuide.excerpts`): nil when none
@@ -440,10 +447,32 @@ public final class Converter: Sendable {
     /// A command's answer as text safe to insert, its line breaks kept (code, steps): controls go, tabs
     /// become 4 spaces, a Markdown code fence line the model wrote anyway goes, trailing spaces and runs
     /// of blank lines are trimmed; indentation stays. A terminal still gets it on one line (the controller).
-    static func lines(_ text: String) -> String {
-        let all = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-            .components(separatedBy: "\n")
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
+    /// `drafts`: an @question's answer, whose block of versions to insert keeps its fences (`QuestionChat.Drafts`: the
+    /// panel reads it out of the answer shown); once it is all in (`complete`), a block never closed is no block, and its
+    /// fence goes as any other. A code block in one of its versions keeps its fences there too (`QuestionChat.Drafts`
+    /// tells them from the block's: `isNested`), and they go with the block's when it is no block.
+    static func lines(_ text: String, drafts: Bool = false, complete: Bool = true) -> String {
+        let text = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        var kept: [String] = [], inBlock = false, nested = false
+        // The fences kept of the block open, its own first.
+        var fences: [Int] = []
+        for line in text.components(separatedBy: "\n") {
+            guard line.trimmingCharacters(in: .whitespaces).hasPrefix("```") else {
+                kept.append(line)
+                continue
+            }
+            if inBlock, QuestionChat.Drafts.isNested(line, nested: &nested) {
+                fences.append(kept.count)
+            } else if drafts, inBlock ? QuestionChat.Drafts.isClosing(line) : QuestionChat.Drafts.isOpening(line) {
+                inBlock.toggle()
+                fences = inBlock ? [kept.count] : []
+            } else {
+                continue
+            }
+            kept.append(line)
+        }
+        if inBlock, complete { for index in fences.reversed() { kept.remove(at: index) } }
+        let all = kept
             .map { line -> String in
                 let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))
                 return String(cleaned.reversed().drop(while: { $0 == " " }).reversed())

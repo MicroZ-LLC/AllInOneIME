@@ -143,12 +143,14 @@ struct FrontContextOffTests {
         }
     }
 
-    /// The premise of the revision-6 tests, as 0.7.6 had it: "summarize this" in one @ has Ask AI after its other rows.
-    @Test func oneAtDoesNotPutAskAIFirstForAPointer() {
+    /// The premise of the revision-6 tests, as 0.7.6 had it, changed in 0.7.8: "summarize this" in one @ has the rows
+    /// of any free text, Ask AI first (owner, 2026-12-10), once; the pointer adds nothing.
+    @Test func oneAtPutsAskAIFirstForAPointerAsForAnyFreeText() {
         let c = composer()
         _ = c.handleKeyDown(at)
         type("summarize this.", c)
-        #expect(c.oneAtRows.first != OneAt.Action.write(.question) && c.oneAtRows.contains(OneAt.Action.write(.question)), "\(c.oneAtRows)")
+        #expect(c.oneAtRows.first == OneAt.Action.write(.question) && c.oneAtRows.filter { $0 == .write(.question) }.count == 1,
+                "\(c.oneAtRows)")
     }
 
     /// One action key sends what is typed, as it did: no window with it, no first key that only reads and shows, nothing

@@ -1,6 +1,6 @@
 import Foundation
 
-private struct SessionSendableBox<Value>: @unchecked Sendable { let value: Value }
+struct SessionSendableBox<Value>: @unchecked Sendable { let value: Value }
 
 /// One text field's input session, the same on every platform: the `Composer`, and what goes on around it. Before a key:
 /// secure input (nothing composed, keys go straight in), the settings and the commands read again, dead keys, a selection moved under a command. Then what the composer asks for (`Composer.Effect`)
@@ -39,7 +39,7 @@ public final class InputSession {
     /// (`ConversionUpdate.answeredBy`, `newConversation`, `tokens`): the panel's footer.
     public private(set) var lastAnswer: PanelPresenter.Answer?
     /// The session `@question` goes to was asked to start for the question about to be asked (`prewarmQuestionSession`).
-    private var questionSessionWarmed = false
+    var questionSessionWarmed = false
     /// The coding agent `@agent` hands the text to, and a custom one's command (`Config.agent`).
     public private(set) var agent = AgentKind.claude
     public private(set) var agentCommand: [String] = []
@@ -262,8 +262,8 @@ public final class InputSession {
             case let .pick(row):
                 // Clipboard history's rows and suggestions' put in what a click picks; one @'s row nothing picks says why.
                 if clipboardPick(row) || suggestionsPick(row) || oneAtSaidWhy(row) { lastTyped.forget(); return }
-                // What a click on the row picks (`PanelModel.Row.choice`): its number's, a conversation's answer by its
-                // round, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
+                // What a click on the row picks (`PanelModel.Row.choice`): its number's, a conversation's answer or
+                // version, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
                 let rows = panelModel().rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 pickClicked(choice)
@@ -739,13 +739,12 @@ public final class InputSession {
         return (base.openedTerminal, base.secureInputTerminal)
     }
 
-    /// An `@question` conversation's settings: the rounds, and where it can go on (`ChatHandoff`): the agents installed,
-    /// the one `@agent` hands to first; what the hand-off says in the interface language.
+    /// An `@question` conversation's settings: where it can go on (`ChatHandoff`): the agents installed, the one `@agent`
+    /// hands to first; what the hand-off says in the interface language.
     private func applyChatSettings(_ config: Config) {
-        composer.questionRounds = config.questionRounds
         let installed = services.agentInstalled
         let choices = ChatHandoff.choices(config.questionContinueIn, picked: config.agent, installed: { installed($0, config.agentCommand) })
-        // The questions go to the input method's session: no round limit, going on in it offered first.
+        // The questions go to the input method's session: going on in it offered first.
         let sessionAgent = config.questionSessionAgent
         composer.questionSession = sessionAgent.flatMap { services.converter.questionSessions[$0] } != nil
         composer.questionSessionAgent = sessionAgent ?? .claude
@@ -1735,31 +1734,6 @@ public final class InputSession {
     }
 
     // MARK: - The web page
-
-    /// An `@question` about to be asked (`modelAhead`: typed or picked, or one @'s Ask AI row highlighted) while the
-    /// questions go to a session (a CLI is the AI chosen, `Converter.questionSession`): the session's process starts now
-    /// (off this thread), so that the answer doesn't wait for the agent to start. Once while the question stays ahead;
-    /// never during secure input nor in an app with No AI, and not for the command trigger alone or any other row.
-    private func prewarmQuestionSession() {
-        guard modelAhead == Command.question.name else {
-            questionSessionWarmed = false
-            return
-        }
-        guard !questionSessionWarmed else { return }
-        questionSessionWarmed = true
-        // The settings are read here, on the session's thread, never in the task: the Mac's are the main thread's
-        // (`LiveConfig`).
-        let config = services.loadSettings()
-        let converter = services.converter
-        guard let session = converter.questionSession(config), !secureInputActive(), config.allowsAI(in: app) else { return }
-        let secureInput = SessionSendableBox(value: services.secureInputActive)
-        tasks.start(.questionPrewarm) { _ in
-            guard !Task.isCancelled, !secureInput.value() else { return }
-            converter.questionSessionsFollow(config)  // another CLI chosen since: the old one's process ends
-            guard !Task.isCancelled, !secureInput.value() else { return }
-            session.prewarm()
-        }
-    }
 
     deinit {
         wokenPage?.release()  // let go while it asked for a page

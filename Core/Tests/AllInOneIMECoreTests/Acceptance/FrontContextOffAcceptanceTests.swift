@@ -138,6 +138,10 @@ struct FrontContextOffAcceptanceTests {
     /// Rewritten (0.7.8: "The switch ships ON"; was: the rows of 0.7.6 as shipped). With the switch as shipped and the
     /// privacy switch on, "@总结这个" (it points) lists the second row first and highlighted, the plain row second, the
     /// rest in 0.7.6's order; with the privacy switch off, 0.7.6's rows exactly.
+    /// Merged with release-0.7.8: the rows and the row chosen with the switch off are those of a field where the feature
+    /// can't act. 0.7.8 ("pickable drafts", point 0, the owner's) puts Ask AI first for any free text such as "总结这个",
+    /// in both: what this checked before ("Ask AI was moved first" by the window) is now the general rule, so the check
+    /// is that the window adds nothing to it where the feature can't act.
     @Test(arguments: apps)
     func b_asShippedOneAtListsTheTwoAskRowsAndTheSwitchOffIs076(app: String) async throws {
         typealias Rig = AskRowsRig
@@ -153,6 +157,8 @@ struct FrontContextOffAcceptanceTests {
         await off.wait(0.8)
         #expect(Follows.rows(off) == todayRows, "the switch off: \(Follows.rows(off)); in 0.7.6: \(todayRows)")
         #expect(off.host.panel?.highlighted == today.host.panel?.highlighted, "the switch off: \(Rig.shown(off))")
+        #expect(Follows.rows(off).first?.contains("Ask AI") == true, "0.7.8: free text has Ask AI first: \(Follows.rows(off))")
+        #expect(Follows.rows(off).filter { $0.contains("Ask AI") }.count == 1, "the switch off: \(Follows.rows(off))")
         #expect(off.shell.asks == 0, "the switch off: asked \(off.shell.asks) times")
 
         let field = Field(Shell(Suite.window), app: app)
@@ -163,6 +169,7 @@ struct FrontContextOffAcceptanceTests {
         #expect(Rig.highlighted(field) == Rig.second, "\(Rig.shown(field))")
         let usual = Rig.texts(today).filter { $0 != Rig.plain }
         #expect(Array(Rig.texts(field).dropFirst(2)) == usual, "the rest: \(Rig.texts(field)); in 0.7.6: \(Rig.texts(today))")
+        #expect(Follows.rows(field).first?.contains("Ask AI") == true, "0.7.8: free text has Ask AI first: \(Follows.rows(field))")
     }
 
     // MARK: - (c) @agent and @reply in Chrome take the page; with the caret in a reply box, only its thread
