@@ -360,6 +360,8 @@ struct QuestionDraftsTests {
         _ = d.handleKeyDown(k("1"))
         #expect(d.showsSavedAnswer && d.chatRounds == c.chatRounds && d.choices == c.choices)
         #expect(en.model(for: d).rows.map(\.text) == en.model(for: c).rows.map(\.text))
+        // Review of 0.7.8: one round, but its versions are picked by digit: the footer says so.
+        #expect(en.model(for: d).footer == "⏎ ask · ⇧⏎ insert · 1–3 pick · ⌘R re-ask · ⌘C copy · Esc back")
         // What the model is sent for the next round: the round as it was written, block and all.
         #expect(QuestionChat.turns(entry.thread).latest == QuestionChat.Drafts.text(entry.thread[0].answer, versions: Self.versions))
         // A file from before 0.7.8.

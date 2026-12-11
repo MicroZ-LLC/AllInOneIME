@@ -136,8 +136,9 @@ extension PanelPresenter {
                 + (composer.refineLine == nil ? "" : t.tr("，打的字一起带过去", ", with what you typed"))
                 + footers.handoff
         } else if composer.showsSavedAnswer, composer.refineLine == nil {
-            // A saved answer: ⌘R asks it again for a fresh one (a conversation's latest question).
-            model.footer = composer.refinements.isEmpty
+            // A saved answer: ⌘R asks it again for a fresh one (a conversation's latest question). The digits said where
+            // they pick more than its one answer: a conversation's, or a round's versions (review of 0.7.8).
+            model.footer = composer.refinements.isEmpty && composer.chatRounds.last?.versions.isEmpty != false
                 ? t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(again) 重新问 · \(copy) 复制 · Esc 返回",
                        "\(enter) ask · \(shiftEnter) insert · \(again) re-ask · \(copy) copy · Esc back")
                 : t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · \(again) 重新问 · \(copy) 复制 · Esc 返回",
