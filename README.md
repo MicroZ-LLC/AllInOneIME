@@ -1327,7 +1327,10 @@ suggestions use, and puts in the one you choose.
 - **The rows:** newest first, the first chosen: it's what's on the clipboard now, so ⌃V ⏎ is the ⌃V you had. Each row
   is the text's first line, with "+3 lines" or its length and how long ago you copied it. 5 show at a time; with more,
   ← → turn the page and the footer says which show (`Clipboard · 1–5 / 20`). The same text copied again moves to the
-  top, once.
+  top, once. Point at a row, or choose it with ↓ ↑, and more of it shows beside the panel: an image larger, and a text
+  that its row shows only the start of (more than one line, or a line cut short with "…") as you copied it, up to 12
+  lines, indentation and blank lines inside kept, with a line under it saying how long it is or what didn't fit ("8 more
+  lines not shown · 20 in all").
 - **Keys:** the same in every app and input, as in a command's list: ↓ ↑ choose (the wheel or the trackpad too), ⏎ or
   Tab puts the chosen one in, ← → turn the page (the first row of the new one chosen), Esc hides the panel, and so does
   → when the rows fit on one page. With a filter typed, → puts the filter in as you typed it and hides the panel, the

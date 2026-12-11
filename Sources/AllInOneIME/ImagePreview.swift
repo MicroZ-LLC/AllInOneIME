@@ -17,6 +17,8 @@ import QuartzCore
 /// turn of the run loop later (`update`), the row's thumbnail drawn larger until the image is decoded off the main thread
 /// at the size drawn (`ImagePreviewImages`; a few kept while the panel shows, dropped as it hides). It looks as the panel
 /// does (the system's glass, its corners and hairline edge, its shadow) and comes up as it does. Mac only; main thread only.
+/// A clipboard text's row that shows only the start of its text has a preview too (0.7.8, TextPreview.swift): the same
+/// window, by the same rule over the rows with either (the row pointed at, else the chosen one), one at a time.
 @MainActor
 final class ImagePreview {
     static let shared = ImagePreview()
@@ -30,7 +32,9 @@ final class ImagePreview {
     let images = ImagePreviewImages()
     private(set) weak var panel: CandidatePanel?
     /// What it shows (nil: nothing), and its image's file.
-    private(set) var shown: (layout: ImagePreviewLayout.Shown, file: URL)?
+    var shown: (layout: ImagePreviewLayout.Shown, file: URL)?
+    /// What it shows of a text instead (TextPreview.swift): the row, and where.
+    var textShown: (row: Int, frame: CGRect)?
     /// An update asked for and not made yet (`update`).
     private var updating = false
     /// What the log said last (`tell`).
@@ -53,7 +57,7 @@ final class ImagePreview {
     /// Something that can take it off the screen with AppKit none the wiser (`ScreenEvents`): ordered in again while it
     /// shows, the app shown again first if it was hidden (never activated).
     private func resurface() {
-        guard shown != nil, panel?.isShowing == true else { return }
+        guard shown != nil || textShown != nil, panel?.isShowing == true else { return }
         CandidatePanel.unhideAppIfHidden()
         window.orderFrontRegardless()
     }
@@ -63,9 +67,10 @@ final class ImagePreview {
     /// key changes is one update.
     func update() {
         guard let panel, panel.isShowing else { return hide() }
-        // Nothing shown and no image row (pinyin's candidates, a command's rows): nothing to do on the key.
+        // Nothing shown and no image or text row (pinyin's candidates, a command's rows): nothing to do on the key.
         let model = panel.view.model
-        guard shown != nil || model.rows.indices.contains(where: { Self.thumbnail(of: model, $0) != nil }) else { return }
+        guard shown != nil || textShown != nil
+              || model.rows.indices.contains(where: { Self.thumbnail(of: model, $0) != nil || model.rows[$0].fullText != nil }) else { return }
         guard !updating else { return }
         updating = true
         DispatchQueue.main.async { [weak self] in
@@ -77,15 +82,24 @@ final class ImagePreview {
         }
     }
 
-    /// What shows as the panel is now: which row's image, how large, where; the image as decoded, or the row's thumbnail
-    /// until it is.
+    /// What shows as the panel is now: which row's image or text (`ImagePreviewLayout.row` over the rows with either), how
+    /// large, where; the image as decoded, or the row's thumbnail until it is; a text as `applyText` shows it.
     func apply() {
         guard let panel, panel.isShowing, let screen = panel.screen ?? NSScreen.main else { return hide() }
         let model = panel.view.model
         // The row under the pointer while the pointer is on it (not one a panel kept as it came up elsewhere).
         let pointer = NSEvent.mouseLocation
         let hovered = panel.view.hovered.flatMap { index in rowFrame(index, in: panel).map { $0.contains(pointer) } == true ? index : nil }
-        let state = ImagePreviewLayout.Panel(frame: panel.frame, hovered: hovered, chosen: model.highlighted, visible: screen.visibleFrame,
+        // One rule over both kinds: a kept image's row, or a text's that shows only the start of it.
+        var texts: [Int: String] = [:]
+        let index = ImagePreviewLayout.row(hovered: hovered, chosen: model.highlighted) { index in
+            if Self.thumbnail(of: model, index) != nil { return true }
+            texts[index] = Self.previewedText(of: panel.view, index)
+            return texts[index] != nil
+        }
+        if let index, let text = texts[index] { return applyText(text, row: index, panel: panel, screen: screen) }
+        // An image's row, or none: the image preview's own, for that row.
+        let state = ImagePreviewLayout.Panel(frame: panel.frame, hovered: index, chosen: nil, visible: screen.visibleFrame,
                                              scale: screen.backingScaleFactor)
         var files: [Int: (file: URL, thumbnail: String)] = [:]
         let next = ImagePreviewLayout.shown(state, inset: CandidateView.Metrics.padding) { index in
@@ -95,13 +109,12 @@ final class ImagePreview {
         }
         guard let next, let found = files[next.row] else {
             // An image row pointed at or chosen, and why none shows for it.
-            let index = ImagePreviewLayout.row(hovered: state.hovered, chosen: state.chosen) { Self.thumbnail(of: model, $0) != nil }
             tell(index.map { "row \($0 + 1) of \(model.rows.count): \(files[$0] == nil ? "no kept image found" : "no room beside the panel")" })
             return hide()
         }
         let (file, thumbnail) = found
-        let appearing = shown == nil
-        shown = (next, file)
+        let appearing = shown == nil && textShown == nil
+        (shown, textShown) = ((next, file), nil)
         let side = max(next.imageSize.width, next.imageSize.height) * screen.backingScaleFactor
         let key = ImagePreviewImages.Key(file: file, pixels: Int(side.rounded(.up)))
         tell("row \(next.row + 1) of \(model.rows.count): kept image found, on the panel's "
@@ -121,34 +134,41 @@ final class ImagePreview {
                 view.show(thumbnail: CommandIcons.image(thumbnail))
             }
         }
+        place(next.frame, beside: panel, appearing: appearing)
+    }
+
+    /// The window at `frame` beside `panel`, as the panel looks; coming up (`appearing`), as the panel does.
+    func place(_ frame: CGRect, beside panel: CandidatePanel, appearing: Bool) {
         window.appearance = panel.appearance
         window.alphaValue = panel.alphaValue
-        if window.frame != next.frame {
-            window.setFrame(next.frame, display: true)
+        if window.frame != frame {
+            window.setFrame(frame, display: true)
             window.invalidateShadow()
         }
         // Coming up: the app shown again first if Hide Others hid it, never activated, as for the panel (GitHub #61).
         if appearing { CandidatePanel.unhideAppIfHidden() }
         if !window.isVisible { window.orderFrontRegardless() }
-        if appearing, window.alphaValue > 0 { animateAppearance(onTheRight: next.frame.minX >= panel.frame.maxX) }
+        if appearing, window.alphaValue > 0 { animateAppearance(onTheRight: frame.minX >= panel.frame.maxX) }
     }
 
-    /// Gone (the panel hidden, no image row pointed at or chosen, or no room): at once, unseen and drawing nothing; its
-    /// window put away after the key (ordering a window out during one can hold the app up on the window server, as the
-    /// panel's comment says). The images decoded are dropped once the panel is hidden.
+    /// Gone (the panel hidden, no image or text row pointed at or chosen, or no room): at once, unseen and drawing
+    /// nothing; its window put away after the key (ordering a window out during one can hold the app up on the window
+    /// server, as the panel's comment says). The images decoded, and the text laid out last, are dropped once the panel
+    /// is hidden.
     func hide() {
         if panel?.isShowing != true {
             images.clear()
+            Self.made = nil
             told = nil
         }
-        guard shown != nil else { return }
-        shown = nil
+        guard shown != nil || textShown != nil else { return }
+        (shown, textShown) = (nil, nil)
         window.contentView?.layer?.removeAnimation(forKey: "appear")
         window.alphaValue = 0
         view.clear()
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.shown == nil else { return }
+                guard let self, self.shown == nil, self.textShown == nil else { return }
                 self.window.orderOut(nil)
             }
         }
@@ -156,7 +176,7 @@ final class ImagePreview {
 
     /// `line` in the log (nil: nothing to say), once each time what it says changes: which row, whether its kept image was
     /// found, where and how large it shows, or why it doesn't; never the image, its file or the row's text.
-    private func tell(_ line: String?) {
+    func tell(_ line: String?) {
         guard line != told else { return }
         told = line
         if let line { log.notice("image preview: \(line, privacy: .public)") }
@@ -169,7 +189,7 @@ final class ImagePreview {
     }
 
     /// Row `index`'s frame on screen; nil: no such row.
-    private func rowFrame(_ index: Int, in panel: CandidatePanel) -> NSRect? {
+    func rowFrame(_ index: Int, in panel: CandidatePanel) -> NSRect? {
         guard let frame = panel.view.rowFrame(index) else { return nil }
         return panel.convertToScreen(panel.view.convert(frame, to: nil))
     }
@@ -199,10 +219,10 @@ final class ImagePreview {
     /// The panel and the preview beside it as one offscreen image, where they are on screen, a margin around them (their
     /// own solid backgrounds and a drawn shadow: an offscreen image has nothing behind it to blur); nil: no preview.
     func snapshot(appearance name: NSAppearance.Name = .aqua) -> NSBitmapImageRep? {
-        guard let panel, let shown else { return nil }
+        guard let panel, let shownFrame = shown?.layout.frame ?? textShown?.frame else { return nil }
         let margin: CGFloat = 24, scale: CGFloat = 2
-        let area = panel.frame.union(shown.layout.frame).insetBy(dx: -margin, dy: -margin)
-        let parts = [(panel.view as NSView, panel.frame), (view as NSView, shown.layout.frame)].compactMap { part, frame in
+        let area = panel.frame.union(shownFrame).insetBy(dx: -margin, dy: -margin)
+        let parts = [(panel.view as NSView, panel.frame), (view as NSView, shownFrame)].compactMap { part, frame in
             Self.render(part, appearance: NSAppearance(named: name)).map { ($0, frame.offsetBy(dx: -area.minX, dy: -area.minY)) }
         }
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(area.width * scale), pixelsHigh: Int(area.height * scale),
@@ -280,26 +300,35 @@ final class ImagePreviewWindow: NSPanel {
 /// row's highlight, a faint line around it (a white image on light glass keeps its edge), and the panel's hairline edge
 /// around the whole; its own solid background only for an offscreen image (`drawsBackground`), as the panel's.
 final class ImagePreviewView: NSView {
-    /// What it draws: the image decoded for `decoded`, or (`decoded` nil) the row's thumbnail until it is.
+    /// What it draws: the image decoded for `decoded`, or (`decoded` nil) the row's thumbnail until it is; or a text
+    /// (TextPreview.swift).
     private(set) var image: NSImage?
     private(set) var decoded: ImagePreviewImages.Key?
+    var text: TextShown?
     var drawsBackground = true
 
     /// The image decoded for `key`.
     func show(_ image: CGImage, for key: ImagePreviewImages.Key) {
-        self.image = NSImage(cgImage: image, size: .zero)
+        (self.image, text) = (NSImage(cgImage: image, size: .zero), nil)
         decoded = key
         needsDisplay = true
     }
 
     /// The row's thumbnail, drawn larger until the image is decoded.
     func show(thumbnail: NSImage?) {
-        (image, decoded) = (thumbnail, nil)
+        (image, decoded, text) = (thumbnail, nil, nil)
+        needsDisplay = true
+    }
+
+    /// A text's preview.
+    func show(text: TextShown) {
+        guard self.text != text || image != nil else { return }
+        (image, decoded, self.text) = (nil, nil, text)
         needsDisplay = true
     }
 
     func clear() {
-        (image, decoded) = (nil, nil)
+        (image, decoded, text) = (nil, nil, nil)
         needsDisplay = true
     }
 
@@ -325,6 +354,8 @@ final class ImagePreviewView: NSView {
             NSColor.labelColor.withAlphaComponent(dark ? 0.16 : 0.1).setStroke()
             corners.lineWidth = 0.5
             corners.stroke()
+        } else if let text {
+            drawText(text)
         }
         // Its edge: a hairline, over the glass's own, as the panel's.
         (dark ? NSColor.white.withAlphaComponent(0.14) : NSColor.black.withAlphaComponent(0.1)).setStroke()

@@ -64,6 +64,10 @@ public struct PanelModel: Equatable, Sendable {
         /// Drawn on one line, cut short with "…", and quieter: an earlier round's version in a conversation (its
         /// `kind` is `.original`, dimmed, as is everything of the earlier rounds).
         public var compact: Bool
+        /// The whole text the row is the start of (a clipboard history text's: its row shows only its first line, cut
+        /// short), for a shell that shows more of it beside the panel (`ClipboardTextPreview`; the Mac's text preview).
+        /// Nil: the row is all there is to see (an image's row, any other list's).
+        public var fullText: String?
 
         /// A tag on a row: its text, and what it is for a shell that tints it (a rewrite style's `RewriteStyle.tag`:
         /// "POLISH", "CONCISE", "FORMAL" …; "": none, neutral).
@@ -80,7 +84,7 @@ public struct PanelModel: Equatable, Sendable {
         public init(label: String, text: String, comment: String = "", kind: Kind, isComplete: Bool = true,
                     icon: IconToken? = nil, pickable: Bool = true, choice: Int? = nil, action: String? = nil, tag: Tag? = nil,
                     commentDescribes: Bool = false, lead: String? = nil, secondLine: String? = nil, saysWhy: Bool = false,
-                    chatLine: ChatLine? = nil, compact: Bool = false) {
+                    chatLine: ChatLine? = nil, compact: Bool = false, fullText: String? = nil) {
             self.label = label
             self.text = text
             self.comment = comment
@@ -97,6 +101,7 @@ public struct PanelModel: Equatable, Sendable {
             self.saysWhy = saysWhy
             self.chatLine = chatLine
             self.compact = compact
+            self.fullText = fullText
         }
     }
 
