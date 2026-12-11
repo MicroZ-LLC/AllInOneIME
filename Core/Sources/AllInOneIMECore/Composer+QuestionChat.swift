@@ -177,9 +177,13 @@ extension Composer {
     }
 
     /// An answer all in (`receive`): in a conversation the next question's line is selected, no row (`chatHighlight`;
-    /// not one ↓ moved onto while it came in either), and an `@question`'s answer is kept (`rememberAnswer`).
+    /// not the latest round's, which ↓ moved onto while it came in, either); a row of an earlier round ↑ moved onto
+    /// meanwhile stays highlighted (review of 0.7.8: ⇧⏎ inserts what is marked). An `@question`'s answer is kept
+    /// (`rememberAnswer`).
     func answerIn() -> [Effect] {
-        if isQuestionChat { highlightOverride = nil }
+        // The picks of the rounds before the latest come first (`QuestionChat.picks`): a version each, or its answer.
+        let earlier = chatRounds.dropLast().reduce(0) { $0 + max($1.versions.count, 1) }
+        if isQuestionChat, (highlightOverride ?? earlier) >= earlier { highlightOverride = nil }
         return rememberAnswer()
     }
 

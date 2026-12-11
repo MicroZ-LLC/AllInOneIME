@@ -150,6 +150,31 @@ struct QuestionChatPanelTests {
         #expect(d.chatHighlight == nil && d.refineText == "who")
     }
 
+    /// Review of 0.7.8: an answer finishing clears the highlight only from the latest round's rows; one ↑ moved onto an
+    /// earlier round's version while the answer came in stays, and ⇧⏎ inserts that one, as its mark says.
+    @Test func anAnswerFinishingKeepsAnEarlierRoundHighlighted() throws {
+        let c = asked(Self.written(["Friday works.", "Sure, Friday."]))
+        type("more formal", c)
+        let id = try #require(c.handleKeyDown(enterKey).effects.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("Dear Bob", isComplete: false)]), isFinal: false, id: id)
+        _ = c.handleKeyDown(upKey)
+        _ = c.handleKeyDown(upKey)
+        #expect(c.chatHighlight == 1, "round 1's version 2")
+        _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written(["Dear Bob, Friday suits me.", "Dear Bob, Friday is fine."]))]),
+                      isFinal: true, id: id)
+        #expect(c.chatHighlight == 1 && en.model(for: c).chat?.inserts == en.model(for: c).highlighted)
+        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["Sure, Friday."])
+        // On the latest round's row while it came in: the line again once it is in.
+        let d = asked("Friday works.")
+        type("more formal", d)
+        let next = try #require(d.handleKeyDown(enterKey).effects.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first)
+        _ = d.receive(ConversionResult(versions: [CandidateLine("Dear", isComplete: false)]), isFinal: false, id: next)
+        _ = d.handleKeyDown(downKey)
+        #expect(d.chatHighlight == 1)
+        _ = d.receive(ConversionResult(versions: [CandidateLine("Dear Bob.")]), isFinal: true, id: next)
+        #expect(d.chatHighlight == nil)
+    }
+
     // MARK: - Every AI, no limit
 
     /// The input method's session offers versions the same way (one behaviour with every AI): each question carries the
