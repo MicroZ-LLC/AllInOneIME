@@ -533,7 +533,7 @@ extension InputSession {
             let row = clipboard.rows[index]
             let (text, comment) = Self.clipboardRowText(row, now: now, passesPasteKey: passes, in: t)
             return PanelModel.Row(label: selected.contains(index) ? "✓" : "", text: text, comment: comment, kind: .candidate,
-                                  icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index)
+                                  icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index, fullText: row.fullText)
         }
         let footer = clipboardFooter(rows: all, selecting: !selected.isEmpty, in: t)
         var detail = t.tr("剪贴板", "Clipboard")

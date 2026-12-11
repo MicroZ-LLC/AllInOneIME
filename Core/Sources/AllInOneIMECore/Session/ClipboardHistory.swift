@@ -37,7 +37,9 @@ import Foundation
 //   ("+1 line") or its length ("N chars"), then " · " and how long ago it was copied (`RelativeTime`, `.short`, by `now`),
 //   or "on the clipboard" for the clipboard's text the history doesn't have ("5 chars · 5 min ago", "+2 lines · 2 hr
 //   ago", "5 chars · on the clipboard"); `label` "✓" on the rows selected with ⇧↓ ⇧↑ (else ""); no numbers; `choice` its
-//   index among all the rows. The image row: "Image on the clipboard", its comment "" where ⏎ can give ⌃V to the app (in
+//   index among all the rows; `fullText` the text as copied, whole, for the shell's preview of it (0.7.8,
+//   `ClipboardTextPreview`; nil on an image's row and the permission row). The image row: "Image on the clipboard",
+//   its comment "" where ⏎ can give ⌃V to the app (in
 //   a command, or `canPassPasteKey`, asked as the panel opens) and "⌃V again pastes it" where it can't. A kept image's
 //   row (0.6.8.2): "Image 1280 × 720", its comment how large it is and when it was copied ("2.4 MB · 2 min ago"; where
 //   ⏎ can't paste it, " · ⏎ puts it on the clipboard" after), its `icon` the thumbnail (`IconToken.Glyph.image`, else

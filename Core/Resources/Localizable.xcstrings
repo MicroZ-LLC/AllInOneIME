@@ -5607,6 +5607,53 @@
         }
       }
     },
+    "%@ lines" : {
+      "comment" : "共 %@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ líneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lignes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ linhas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %@ 行"
+          }
+        }
+      }
+    },
     "%@ lists the text and images you copied lately and puts in the one you choose; ⇧↓ ⇧↑ choose several texts, and %@ puts them in one per line. Kept on this Mac only, never what a password manager marks as concealed. Off, %@ works as before." : {
       "comment" : "按 %@ 列出最近复制的文字和图片，选一条就放进去；⇧↓ ⇧↑ 多选文字，%@ 一行一条放进去。只存在这台 Mac 上，密码管理器标成隐藏的内容不记。关掉后 %@ 和以前一样。",
       "extractionState" : "stale",
@@ -5887,6 +5934,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 分鐘"
+          }
+        }
+      }
+    },
+    "%@ more lines not shown · %@ in all" : {
+      "comment" : "还有 %@ 行没显示 · 共 %@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ weitere Zeilen nicht angezeigt · %2$@ insgesamt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ líneas más sin mostrar · %2$@ en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ lignes de plus non affichées · %2$@ en tout"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あと%1$@行は表示されていません · 全%2$@行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@줄 더 표시되지 않음 · 총 %2$@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %1$@ linhas não mostradas · %2$@ no total"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %1$@ 行沒顯示 · 共 %2$@ 行"
           }
         }
       }
@@ -9280,6 +9374,53 @@
         }
       }
     },
+    "1 line" : {
+      "comment" : "共 1 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Zeile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 linha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 1 行"
+          }
+        }
+      }
+    },
     "1 minute" : {
       "comment" : "1 分钟",
       "localizations" : {
@@ -9323,6 +9464,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 分鐘"
+          }
+        }
+      }
+    },
+    "1 more line not shown · %@ in all" : {
+      "comment" : "还有 1 行没显示 · 共 %@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 weitere Zeile nicht angezeigt · %@ insgesamt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 línea más sin mostrar · %@ en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ligne de plus non affichée · %@ en tout"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あと1行は表示されていません · 全%@行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1줄 더 표시되지 않음 · 총 %@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais 1 linha não mostrada · %@ no total"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 1 行沒顯示 · 共 %@ 行"
           }
         }
       }
@@ -35836,6 +36024,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有加入：已經有了，或者不是英文詞（英文字母開頭，可以帶數字和 - . + & ' _ /）。"
+          }
+        }
+      }
+    },
+    "Not all shown · %@ chars" : {
+      "comment" : "没有显示完 · 共 %@ 字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht alles angezeigt · %@ Zeichen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra todo · %@ caracteres"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas tout affiché · %@ caractères"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべては表示されていません · 全%@文字"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 표시되지 않음 · 총 %@자"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nem tudo é mostrado · %@ caracteres"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有顯示完 · 共 %@ 字"
+          }
+        }
+      }
+    },
+    "Not all shown · 1 char" : {
+      "comment" : "没有显示完 · 共 1 字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht alles angezeigt · 1 Zeichen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra todo · 1 carácter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas tout affiché · 1 caractère"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべては表示されていません · 全1文字"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 표시되지 않음 · 총 1자"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nem tudo é mostrado · 1 caractere"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有顯示完 · 共 1 字"
           }
         }
       }
