@@ -526,7 +526,6 @@ struct ClaudeSessionTests {
 
     @Test func inTheSessionThereIsNoLastRoundAndTheHandOffResumesIt() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = 2
         c.questionSession = true
         c.handoffChoices = ChatHandoff.withSession([.claudeCode, .claudeWeb, .copy])
         #expect(c.handoffChoices == [.claudeSession, .claudeWeb, .copy])
@@ -553,7 +552,7 @@ struct ClaudeSessionTests {
             }
             _ = c.receive(ConversionResult(versions: [CandidateLine(question)]), isFinal: true, id: id)
         }
-        #expect(c.chatRound == 3 && !c.chatAtLimit && !c.showsHandoff)  // past `questionRounds` (2)
+        #expect(c.chatRound == 3 && !c.showsHandoff)  // no last round, as with every AI
         let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
         _ = c.handleKeyDown(commandReturn)
         #expect(c.showsHandoff)

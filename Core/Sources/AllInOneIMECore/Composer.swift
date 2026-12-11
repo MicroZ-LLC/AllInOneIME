@@ -408,10 +408,8 @@ public final class Composer {
 
     // MARK: An @question conversation (`QuestionChat`; Composer+QuestionChat.swift)
 
-    /// Rounds in the panel before it offers to go on elsewhere (`Config.questionRounds`, set by the controller).
-    public var questionRounds = QuestionChat.defaultRounds
-    /// The questions go to the input method's Claude session (`ClaudeSessionManager`, set by the controller): no round
-    /// limit, and the hand-off offers going on in that session first (`ChatHandoff.withSession`).
+    /// The questions go to the input method's Claude session (`ClaudeSessionManager`, set by the controller): the
+    /// hand-off offers going on in that session first (`ChatHandoff.withSession`).
     public var questionSession = false
     /// Whose session that is (`Config.questionSessionAgent`): Claude Code's, Codex's, Antigravity's or Kiro CLI's.
     public var questionSessionAgent = SessionAgent.claude
@@ -425,7 +423,7 @@ public final class Composer {
     /// AllInOneIME's user guide as a file (`Converter.userGuideFile`, set by the controller; nil: none): a coding agent a
     /// conversation about AllInOneIME goes on in is told where it is (`ChatHandoff.guideNote`).
     public var userGuidePath: String?
-    /// ⌘⏎ showed where the conversation can go on before its last round (Esc hides it again).
+    /// ⌘⏎ showed where the conversation can go on (⌫ hides it again).
     var handoffRequested = false
 
     /// Whether the results shown can be refined now: they are an AI request's, and all in.
@@ -2865,9 +2863,9 @@ public final class Composer {
             }
             return .consumed(commitChoice(at: highlighted))
         case .escape, .backspace:
-            // Where a conversation can go on, shown with ⌘⏎ before its last round: ⌫ hides it again (at the last
-            // round it stays, and ⌫ goes back a round). Esc never gets here in a conversation: it closes (`handleChatKey`).
-            if handoffRequested, !chatAtLimit, phase == .choosing {
+            // Where a conversation can go on, shown with ⌘⏎: ⌫ hides it again. Esc never gets here in a conversation: it
+            // closes (`handleChatKey`).
+            if handoffRequested, phase == .choosing {
                 handoffRequested = false
                 return .consumed([.showPanel])
             }
@@ -2984,9 +2982,9 @@ public final class Composer {
 
     /// ⇧⏎ on the refine line: pinyin still being typed is converted, then the results shown go to the model again with
     /// the instruction (`Effect.startRefine`). The rows stream in in their place; the selection, if any, stays as it is.
-    /// In an @question conversation the line is the next question (`QuestionChat`), asked the same way by ⏎; at its last
-    /// round, or with where it can go on shown (⌘⏎), nothing is asked: the choices are shown (`showsHandoff`), the line
-    /// stays as the hand-off's first message, and only ⌥1–⌥5 send it.
+    /// In an @question conversation the line is the next question (`QuestionChat`), asked the same way by ⏎; with where
+    /// it can go on shown (⌘⏎), nothing is asked: the choices are shown (`showsHandoff`), the line stays as the
+    /// hand-off's first message, and only ⌥1–⌥5 send it.
     /// `fresh`: asked again past the cache (⌘R on a saved conversation: its latest question, `reaskSaved`).
     func runRefine(fresh: Bool = false) -> [Effect] {
         if let engine, engine.snapshot().isComposing {

@@ -78,7 +78,6 @@ extension SelfTest {
             controller.composer.setInputMode(settings.defaultInput)
         }
         settings.provider = .apple
-        settings.questionRounds = 3
         settings.rememberQuestions = true
         let fixed = settings
         controller.services.converter = Converter(loadConfig: { fixed }, appleModel: model)
@@ -233,7 +232,6 @@ extension SelfTest {
         let long = String(repeating: "This answer goes on and on to fill the model's small context. ", count: 30)
         let small = CannedChatModel(contextSize: 1800, answers: ["one": long, "two": long, "three": long])
         controller.services.converter = Converter(loadConfig: { fixed }, appleModel: small)
-        settings.questionRounds = 5
         controller.applySettings()
         ask("one")
         guard finishConversion(controller, "a long answer, round 1") else { return }

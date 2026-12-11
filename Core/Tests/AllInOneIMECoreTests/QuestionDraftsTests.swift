@@ -157,9 +157,11 @@ struct QuestionDraftsTests {
                                                     versions: Self.versions)])
         #expect(c.choices.map(\.text) == Self.versions && c.choices.map(\.label) == ["1", "2", "3"])
         let model = en.model(for: c)
-        #expect(model.rows.map(\.text) == ["Q: move the meeting", "A: Here are three versions of your note."] + Self.versions)
+        #expect(model.rows.map(\.text) == ["move the meeting", "Here are three versions of your note."] + Self.versions)
+        #expect(model.rows.map(\.chatLine) == [.question(badge: "You"), .answer(badge: "AI"), .version, .version, .version])
         #expect(model.rows.map(\.label) == ["", "", "1", "2", "3"] && model.rows.map(\.choice) == [nil, nil, 0, 1, 2])
-        #expect(model.rows.map(\.pickable) == [false, false, true, true, true])
+        #expect(model.rows.map(\.pickable) == [false, false, true, true, true] && !model.rows.contains(where: \.compact))
+        #expect(model.chat?.inserts == 2, "⇧⏎'s mark on version 1 while the line is selected")
         #expect(model.footer == "⏎ send · ⇧⏎ insert · 1–3 pick · Esc close")
         #expect(PanelPresenter(config: .default, language: "zh-Hans").model(for: c).footer == "⏎ 发送 · ⇧⏎ 上屏 · 1–3 选 · Esc 关闭")
     }
@@ -188,7 +190,7 @@ struct QuestionDraftsTests {
         let c = asked()
         _ = c.handleKeyDown(downKey)
         _ = c.handleKeyDown(downKey)
-        #expect(c.chatHighlight == 1 && en.model(for: c).highlighted == 3)
+        #expect(c.chatHighlight == 1 && en.model(for: c).highlighted == 3 && en.model(for: c).chat?.inserts == 3, "the mark follows")
         _ = c.handleKeyDown(upKey)
         #expect(c.chatHighlight == 0)
         let back = c.handleKeyDown(escKey).effects
@@ -270,13 +272,17 @@ struct QuestionDraftsTests {
         #expect(c.choices.map(\.text) == ["Rust is a systems language."] + Self.versions)
         #expect(c.choices.map(\.label) == ["", "1", "2", "3"])
         let model = en.model(for: c)
-        #expect(model.rows.map(\.label) == ["", "", "", "", "1", "2", "3"] && model.rows.map(\.choice) == [nil, 0, nil, nil, 1, 2, 3])
+        #expect(model.rows.map(\.chatLine) == [.round, .question(badge: "You"), .answer(badge: "AI"), .round, .question(badge: "You"),
+                                               .answer(badge: "AI"), .version, .version, .version])
+        #expect(model.rows.map(\.label) == ["", "", "", "", "", "", "1", "2", "3"]
+                && model.rows.map(\.choice) == [nil, nil, 0, nil, nil, nil, 1, 2, 3])
+        #expect(model.rows.prefix(3).allSatisfy { $0.kind == .original } && model.rows.suffix(6).allSatisfy { $0.kind == .translation })
         #expect(commits(c.handleKeyDown(k("1"))) == [Self.versions[0]])
         let d = asked("Rust is a systems language.")
         followUp(d, "write an email about it", reply: Self.written)
         _ = d.handleKeyDown(upKey)
         _ = d.handleKeyDown(upKey)
-        #expect(d.chatHighlight == 0 && en.model(for: d).highlighted == 1)
+        #expect(d.chatHighlight == 0 && en.model(for: d).highlighted == 2 && en.model(for: d).chat?.inserts == 2)
         #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["Rust is a systems language."])
         // Then a plain answer: as before 0.7.8, round 2's first version by its number, the others not.
         let e = asked("Rust is a systems language.")

@@ -1,8 +1,8 @@
 import Foundation
 
-/// Going on with an `@question` conversation elsewhere (`QuestionChat`): after the last round the panel allows
-/// (`Config.questionRounds`), or at any round with ⌘⏎, it offers the coding agents installed here (the one `@agent` hands
-/// to first, then the others), Claude, ChatGPT or Gemini on the web, or copying the conversation, picked with ⌥1–⌥9
+/// Going on with an `@question` conversation elsewhere (`QuestionChat`): at any round, with ⌘⏎ (the conversation has no
+/// last round), the panel offers the coding agents installed here (the one `@agent` hands to first, then the others),
+/// Claude, ChatGPT or Gemini on the web, or copying the conversation, picked with ⌥1–⌥9
 /// (`Config.questionContinueIn` says which, in which order). The text goes to the service the user picks, as it was
 /// shown: values hidden from our own requests (`Redaction`) are in it as they are, since the user chooses to send it
 /// there.

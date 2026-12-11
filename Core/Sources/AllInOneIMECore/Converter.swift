@@ -315,11 +315,12 @@ public final class Converter: Sendable {
             : turns.isEmpty ? Prompt.commandRequest(command, input: input, config: config, guide: guide)
             : Prompt.commandRefineRequest(command, input: input, config: config, turns: turns)
         var protected = Self.attaching(images, to: redaction?.protect(request, sent: lastMessage) ?? request, config: config)
-        // The on-device model's context is small: a long conversation is fitted into it, older rounds shortened first
-        // (said for an answer from the cache too).
+        // A conversation too long for the model's context is fitted into it, the first round and the latest kept (said
+        // for an answer from the cache too): the on-device model's is small, its older answers shortened first; a
+        // provider's is taken to be `QuestionChat.defaultContextSize`.
         var shortened = false
-        if chat, config.provider == .apple {
-            (protected, shortened) = QuestionChat.fit(protected, contextSize: client.apple.contextSize,
+        if chat {
+            (protected, shortened) = QuestionChat.fit(protected, provider: config.provider, appleContextSize: client.apple.contextSize,
                                                       maxTokens: protected.inferenceConfig.maxTokens ?? config.maxTokens)
         }
         // An @question's answer says it's the provider's.

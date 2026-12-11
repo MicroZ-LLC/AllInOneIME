@@ -58,6 +58,12 @@ public struct PanelModel: Equatable, Sendable {
         /// The end of `comment` on a line of its own, under the text (`@stats`'s row: where the week's commands came
         /// from). A shell that draws it leaves it out of the comment after the text. Nil: none.
         public var secondLine: String?
+        /// What the row is in an `@question` conversation drawn as a chat (`PanelModel.chat`): a round's start, what the
+        /// user asked, the AI's answer, a version to insert. Nil: an ordinary row.
+        public var chatLine: ChatLine?
+        /// Drawn on one line, cut short with "…", and quieter: an earlier round's version in a conversation (its
+        /// `kind` is `.original`, dimmed, as is everything of the earlier rounds).
+        public var compact: Bool
 
         /// A tag on a row: its text, and what it is for a shell that tints it (a rewrite style's `RewriteStyle.tag`:
         /// "POLISH", "CONCISE", "FORMAL" …; "": none, neutral).
@@ -73,7 +79,8 @@ public struct PanelModel: Equatable, Sendable {
 
         public init(label: String, text: String, comment: String = "", kind: Kind, isComplete: Bool = true,
                     icon: IconToken? = nil, pickable: Bool = true, choice: Int? = nil, action: String? = nil, tag: Tag? = nil,
-                    commentDescribes: Bool = false, lead: String? = nil, secondLine: String? = nil, saysWhy: Bool = false) {
+                    commentDescribes: Bool = false, lead: String? = nil, secondLine: String? = nil, saysWhy: Bool = false,
+                    chatLine: ChatLine? = nil, compact: Bool = false) {
             self.label = label
             self.text = text
             self.comment = comment
@@ -88,6 +95,8 @@ public struct PanelModel: Equatable, Sendable {
             self.lead = lead
             self.secondLine = secondLine
             self.saysWhy = saysWhy
+            self.chatLine = chatLine
+            self.compact = compact
         }
     }
 
@@ -141,7 +150,7 @@ public struct PanelModel: Equatable, Sendable {
         }
     }
 
-    /// Where an `@question` conversation can go on (after its last round, or ⌘⏎): a title, and the destinations, each
+    /// Where an `@question` conversation can go on (⌘⏎): a title, and the destinations, each
     /// with the shortcut that picks it ("⌥1", "Alt+1").
     public struct Handoff: Equatable, Sendable {
         public struct Choice: Equatable, Sendable {
@@ -228,6 +237,9 @@ public struct PanelModel: Equatable, Sendable {
     /// The rows are a conversation (`@question`): the panel is no taller than about half the screen, the rows scrolled
     /// to show the last one (or the highlighted one, when it's above).
     public var transcript: Bool
+    /// The conversation drawn as a chat (0.7.8, with `transcript`): its header, the line of input at the bottom, the
+    /// panel sized to the current round with the earlier ones above it (`Chat`). Nil: not a conversation.
+    public var chat: Chat?
     /// Translate as You Type's chip on top; with it the panel is only as wide as it needs, unless a footer is there.
     public var chip: Chip?
 

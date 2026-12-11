@@ -2,15 +2,15 @@ import Foundation
 
 // MARK: - An @question conversation
 
-/// `@question` answered, what is typed is the next question, not a refine: the panel grows into a conversation of up to
-/// `questionRounds` rounds (`QuestionChat`). The rounds are kept in the refine plumbing: `refineRequest` is the first
-/// question, each of `refinements` an answer and the question typed after it, `result` the latest answer. ⏎ (and the
-/// action key) asks the question typed, and with nothing typed does nothing (`continueChat`); the versions the latest
-/// answer offered to insert, or every round's answer (`chatChoices`), can be picked (digits, ↑↓ then ⇧⏎, a click).
-/// Nothing is highlighted once an answer is in: the next question's line is (`chatHighlight`, owner 0.7.8), and ⇧⏎ there
-/// inserts the latest version 1 or answer, dropping a question half typed. After the last round, or with ⌘⏎ at any
-/// round, the panel offers to go on in the coding agents installed (the one `@agent` hands to first), Claude, ChatGPT
-/// or Gemini, or to copy the conversation (`handoffChoices`, ⌥1–⌥9; `ChatHandoff`).
+/// `@question` answered, what is typed is the next question, not a refine: the panel grows into a conversation of as many
+/// rounds as the user wants, with every AI (`QuestionChat`; owner, 0.7.8: no round limit). The rounds are kept in the
+/// refine plumbing: `refineRequest` is the first question, each of `refinements` an answer and the question typed after
+/// it, `result` the latest answer. ⏎ (and the action key) asks the question typed, and with nothing typed does nothing
+/// (`continueChat`); the versions the latest answer offered to insert, or every round's answer (`chatChoices`), can be
+/// picked (digits, ↑↓ then ⇧⏎, a click). Nothing is highlighted once an answer is in: the next question's line is
+/// (`chatHighlight`, owner 0.7.8), and ⇧⏎ there inserts the latest version 1 or answer, dropping a question half typed
+/// (`chatInsertChoice`). With ⌘⏎ at any round the panel offers to go on in the coding agents installed (the one `@agent`
+/// hands to first), Claude, ChatGPT or Gemini, or to copy the conversation (`handoffChoices`, ⌥1–⌥9; `ChatHandoff`).
 extension Composer {
     /// What a hand-off says near the caret, in the interface language.
     public struct ChatMessages: Equatable, Sendable {
@@ -94,14 +94,8 @@ extension Composer {
     /// The round the latest answer is of (1 for the first question).
     public var chatRound: Int { refinements.count + 1 }
 
-    /// The last round `questionRounds` allows is answered: no more questions in the panel (no limit when the questions go
-    /// to the Claude session, `questionSession`).
-    public var chatAtLimit: Bool {
-        isQuestionChat && phase == .choosing && !questionSession && chatRound >= QuestionChat.rounds(questionRounds)
-    }
-
-    /// Where the conversation can go on is shown, in place of the next question's line: after the last round, or ⌘⏎.
-    public var showsHandoff: Bool { isQuestionChat && phase == .choosing && (chatAtLimit || handoffRequested) }
+    /// Where the conversation can go on is shown: ⌘⏎ asked for it (the conversation itself has no last round).
+    public var showsHandoff: Bool { isQuestionChat && phase == .choosing && handoffRequested }
 
     /// What digits, ↑↓ and clicks pick (`QuestionChat.picks`; the latest round's can't be while it's coming in): each
     /// round's versions, or its answer where it offered none, oldest first. The latest round offered versions: they are
@@ -124,10 +118,20 @@ extension Composer {
         max(all.count - max(chatRounds.last?.versions.count ?? 0, 1), 0)
     }
 
+    /// The choice ⇧⏎ inserts now (`handleChatReturn`), by its index in `choices`: the one highlighted (`chatHighlight`),
+    /// else the latest round's version 1 or answer (`chatDefaultChoice`); nil while that is still coming in, outside a
+    /// conversation, or with nothing to insert. The panel marks its row (`PanelModel.Chat.inserts`).
+    public var chatInsertChoice: Int? {
+        guard isQuestionChat else { return nil }
+        let all = choices, index = highlighted(in: all)
+        guard all.indices.contains(index), all[index].isComplete, !all[index].text.isEmpty else { return nil }
+        return index
+    }
+
     /// The row highlighted in a conversation, by its index in `choices`; nil: none, the next question's line is selected,
     /// as it is once an answer is in (owner, 0.7.8): typing goes to the line, ⏎ asks it. ↑ or ↓ moves onto the rows
-    /// (first onto the latest version or answer, `chatDefaultChoice`), Esc or anything typed on the line goes back to it
-    /// (`handleChatKey`, `typeIntoRefine`).
+    /// (first onto the latest version or answer, `chatDefaultChoice`); Esc, ⌫ or anything typed on the line goes back to
+    /// it (`handleChatKey`, `typeIntoRefine`).
     public var chatHighlight: Int? {
         guard isQuestionChat, highlightOverride != nil else { return nil }
         return highlighted
@@ -202,10 +206,16 @@ extension Composer {
         // ⌘V, ⌃V: the clipboard for the follow-up (a screenshot attached to it); ⏎ while it's read, ⌫ to take it away.
         if let response = followUpPasteKey(event) ?? followUpAttachmentKey(event) { return response }
         let modifiers = event.modifiers.subtracting(.capsLock)
-        // A row highlighted: Esc goes back to the next question's line (`chatHighlight`), as typing on it does.
+        // A row highlighted: Esc goes back to the next question's line (`chatHighlight`), as typing on it does; so does
+        // ⌫, deleting there what is typed, if anything (never a round back from a row).
         if event.key == .escape, chatHighlight != nil {
             highlightOverride = nil
             return .consumed([.showPanel])
+        }
+        if event.key == .backspace, modifiers.isEmpty, chatHighlight != nil {
+            highlightOverride = nil
+            let typing = !refineText.isEmpty || (engine?.snapshot().isComposing ?? false)
+            return typing ? nil : .consumed([.showPanel])
         }
         // Esc with any modifier held closes as well (never the round back the line's Esc would take).
         if event.key == .escape {
@@ -230,8 +240,8 @@ extension Composer {
     }
 
     /// ⏎ in the conversation, and the action key: it goes on. The question typed (its pinyin converted first) is asked
-    /// as the next round (`runRefine`: at the last round, or with where it can go on shown, these are shown and it stays
-    /// for the hand-off); with nothing typed nothing is inserted and the panel stays. While an answer comes in, the
+    /// as the next round (`runRefine`: with where it can go on shown, these stay and it waits for the hand-off); with
+    /// nothing typed nothing is inserted and the panel stays. While an answer comes in, the
     /// question typed meanwhile waits for it (only its pinyin is converted).
     func continueChat() -> [Effect] {
         typesRefine ? runRefine() : []
@@ -253,8 +263,7 @@ extension Composer {
             return .consumed()
         }
         guard isQuestionChat, phase == .choosing, modifiers == primary, isReturn else { return nil }
-        // At the last round they're up anyway: nothing to hide later with Esc.
-        if !chatAtLimit { handoffRequested = true }
+        handoffRequested = true
         return .consumed([.showPanel])
     }
 

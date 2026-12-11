@@ -147,9 +147,6 @@ public struct Config: Codable, Equatable, Sendable {
     /// `@question` keeps the last few questions and answers on this Mac (`QuestionHistory`) and lists them when nothing
     /// is typed after it. On by default.
     public var rememberQuestions: Bool
-    /// Rounds of an `@question` conversation in the panel before it suggests going on elsewhere (`QuestionChat`):
-    /// 5 by default, 2–10. Only in the file.
-    public var questionRounds: Int
     /// Where an `@question` conversation can go on (`ChatHandoff`), in this order, the first the default; nil: the
     /// default list (`ChatHandoff.defaultList`). `agent` (`.atAgent`) in it is whatever `@agent` hands to.
     public var questionContinueIn: [ChatHandoff.Destination]?
@@ -365,7 +362,6 @@ public struct Config: Codable, Equatable, Sendable {
         self.agentPageContext = true
         self.claudeInBackground = true
         self.rememberQuestions = true
-        self.questionRounds = QuestionChat.defaultRounds
         self.questionContinueIn = nil
         self.questionBackend = nil
         self.menuBarIcon = true
@@ -416,7 +412,7 @@ public struct Config: Codable, Equatable, Sendable {
         case switchKey
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
-        case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
+        case rememberQuestions, questionContinueIn, questionBackend, sessionMCP
         case redaction
         case autocomplete
         case iCloudSync
@@ -495,7 +491,6 @@ public struct Config: Codable, Equatable, Sendable {
         agentPageContext = try c.decodeIfPresent(Bool.self, forKey: .agentPageContext) ?? d.agentPageContext
         claudeInBackground = try c.decodeIfPresent(Bool.self, forKey: .claudeInBackground) ?? d.claudeInBackground
         rememberQuestions = try c.decodeIfPresent(Bool.self, forKey: .rememberQuestions) ?? d.rememberQuestions
-        questionRounds = QuestionChat.rounds((try? c.decodeIfPresent(Int.self, forKey: .questionRounds)).flatMap { $0 } ?? d.questionRounds)
         questionContinueIn = Self.questionContinueIn(in: c)
         questionBackend = Self.questionBackend(in: c)
         sessionMCP = (try? c.decodeIfPresent([String: [String: [String]]].self, forKey: .sessionMCP)).flatMap { $0 } ?? [:]

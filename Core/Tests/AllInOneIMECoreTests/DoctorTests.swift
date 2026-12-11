@@ -100,12 +100,14 @@ struct DoctorTests {
             .map(\.status) == [.ok])
     }
 
-    /// An upgraded user's file still holds `"voiceInput": true` (saving keeps the keys this version doesn't read): a
-    /// retired key, not one the doctor reports as unknown, every time. The Assistant knows it too.
+    /// An upgraded user's file still holds `"voiceInput": true`, and `questionRounds` once set before 0.7.8 (saving keeps
+    /// the keys this version doesn't read): retired keys, not ones the doctor reports as unknown, every time. The
+    /// Assistant knows them too.
     @Test func aRetiredKeyIsNotReportedAsUnknown() throws {
-        #expect(Config.retiredKeys == ["voiceInput"])
+        #expect(Config.retiredKeys == ["voiceInput", "questionRounds"])
         var file = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Config.default)) as? [String: Any])
         file["voiceInput"] = true
+        file["questionRounds"] = 3
         let data = try JSONSerialization.data(withJSONObject: file)
         #expect(Doctor.configFindings(data: data, error: nil, config: .default, chinese: false).map(\.status) == [.ok])
         #expect(Config.retiredKeys.allSatisfy(AIConfig.Key.knownRoots.contains))
@@ -321,10 +323,11 @@ struct DoctorTests {
     }
 
     @Test func everyConfigKeyIsKnown() {
-        // Built from `Config.CodingKeys`: a key added there (questionRounds, questionContinueIn …) is never "unknown".
+        // Built from `Config.CodingKeys`: a key added there (questionContinueIn …) is never "unknown"; nor is one retired
+        // since (questionRounds).
         #expect(Set(Config.allKeys).isSubset(of: Doctor.knownConfigKeys))
         for key in Config.allKeys { #expect(AIConfig.Key.parse(key) != nil, "\(key)") }
-        #expect(Config.allKeys.contains("questionRounds") && Config.allKeys.contains("questionContinueIn"))
+        #expect(!Config.allKeys.contains("questionRounds") && Config.allKeys.contains("questionContinueIn"))
         let raw = #"{"questionRounds": 5, "questionContinueIn": "claude", "fontSize": 3}"#
         let findings = Doctor.configFindings(data: Data(raw.utf8), error: nil, config: .default, chinese: false)
         #expect(findings.first { $0.title.hasPrefix("config.json has keys") }?.detail == "fontSize (ignored)")

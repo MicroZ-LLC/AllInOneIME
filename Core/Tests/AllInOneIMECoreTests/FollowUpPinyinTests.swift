@@ -30,10 +30,9 @@ struct FollowUpPinyinTests {
     func answer(_ text: String) -> ConversionResult { ConversionResult(versions: [CandidateLine(text)]) }
 
     /// "@question what is rust" ⏎ and "who made it" ⏎, both answered: two rounds, the latest selected; Chinese input on.
-    func conversation(rounds: Int = 5, horizontal: Bool = false) throws -> Composer {
+    func conversation(horizontal: Bool = false) throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.remembersQuestions = false
-        c.questionRounds = rounds
         c.horizontalCandidates = horizontal
         c.setInputMode(.english)
         _ = c.handleKeyDown(at)
@@ -79,7 +78,7 @@ struct FollowUpPinyinTests {
         }
         let before = shown.en
         let model = en.model(for: c)
-        #expect(model.input == PanelModel.Input(prompt: "question 3/5 › ", text: "nihao", caret: 5))
+        #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.chat?.title.hasSuffix(" · Round 2") == true)
         #expect(model.candidatesHint == PanelModel.Hint("Space", "picks a word"))
         // The footer says it all; its keys leave Space to the candidates' line.
         #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert the answer · Esc close")
@@ -90,7 +89,7 @@ struct FollowUpPinyinTests {
         #expect(c.refineText == "拟好" && !c.refineIsComposing && c.isLevelTwo)
         let picked = en.model(for: c)
         #expect(picked.rows == before.rows && picked.candidates == nil && picked.candidatesHint == nil)
-        #expect(picked.footer == "⏎ send · ⇧⏎ insert · 1–5 pick · Esc close")
+        #expect(picked.footer == "⏎ send · ⇧⏎ insert · 1–2 pick · Esc close")
     }
 
     /// Before any answer, pinyin in the question is the draft's: its candidates are the rows, as in any command's text.
@@ -114,7 +113,7 @@ struct FollowUpPinyinTests {
         // ↑ moves onto the latest answer, ↑ again the first; the pinyin stays.
         _ = c.handleKeyDown(upKey)
         _ = c.handleKeyDown(upKey)
-        #expect(c.refineIsComposing && c.refineLine == "nihao" && en.model(for: c).highlighted == 1)
+        #expect(c.refineIsComposing && c.refineLine == "nihao" && en.model(for: c).highlighted == 2)
         let effects = c.handleKeyDown(shiftEnterKey).effects
         #expect(commits(effects) == ["A language."] && started(effects) == nil)
         #expect(!c.engineState.isComposing && c.phase == .idle)
@@ -156,11 +155,11 @@ struct FollowUpPinyinTests {
         let model = en.model(for: c)
         #expect(!model.horizontal && model.rows == before.rows && model.candidates == "1 你好   2 拟好")
         _ = c.handleKeyDown(upKey)
-        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 3 && c.refineLine == "nihao")
+        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 5 && c.refineLine == "nihao")
         _ = c.handleKeyDown(upKey)
-        #expect(c.highlighted == 0 && en.model(for: c).highlighted == 1 && c.refineLine == "nihao")
+        #expect(c.highlighted == 0 && en.model(for: c).highlighted == 2 && c.refineLine == "nihao")
         _ = c.handleKeyDown(downKey)
-        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 3 && c.refineLine == "nihao")
+        #expect(c.highlighted == 1 && en.model(for: c).highlighted == 5 && c.refineLine == "nihao")
         _ = c.handleKeyDown(spaceKey)
         #expect(c.refineText == "你好" && !c.refineIsComposing)
     }
@@ -175,12 +174,13 @@ struct FollowUpPinyinTests {
         #expect(commits(effects) == ["A language."] && !c.engineState.isComposing && c.phase == .idle)
     }
 
-    @Test func atTheLastRoundTheHandoffStaysWithThePinyin() throws {
-        let c = try conversation(rounds: 2)
+    @Test func withTheHandoffShownItStaysWithThePinyin() throws {
+        let c = try conversation()
+        _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command))
         try #require(c.showsHandoff)
         type("nihao", c)
         let model = en.model(for: c)
-        #expect(model.handoff != nil && model.input == PanelModel.Input(prompt: "then › ", text: "nihao", caret: 5))
+        #expect(model.handoff != nil && model.input == PanelModel.Input(text: "nihao", caret: 5))
         #expect(model.candidates == "1 你好   2 拟好" && model.footer.contains("continue, with what you typed"))
         #expect(!model.footer.contains("ask"))
     }

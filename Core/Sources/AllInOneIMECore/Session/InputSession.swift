@@ -739,13 +739,12 @@ public final class InputSession {
         return (base.openedTerminal, base.secureInputTerminal)
     }
 
-    /// An `@question` conversation's settings: the rounds, and where it can go on (`ChatHandoff`): the agents installed,
-    /// the one `@agent` hands to first; what the hand-off says in the interface language.
+    /// An `@question` conversation's settings: where it can go on (`ChatHandoff`): the agents installed, the one `@agent`
+    /// hands to first; what the hand-off says in the interface language.
     private func applyChatSettings(_ config: Config) {
-        composer.questionRounds = config.questionRounds
         let installed = services.agentInstalled
         let choices = ChatHandoff.choices(config.questionContinueIn, picked: config.agent, installed: { installed($0, config.agentCommand) })
-        // The questions go to the input method's session: no round limit, going on in it offered first.
+        // The questions go to the input method's session: going on in it offered first.
         let sessionAgent = config.questionSessionAgent
         composer.questionSession = sessionAgent.flatMap { services.converter.questionSessions[$0] } != nil
         composer.questionSessionAgent = sessionAgent ?? .claude
