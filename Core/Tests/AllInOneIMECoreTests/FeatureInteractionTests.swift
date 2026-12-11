@@ -86,16 +86,19 @@ struct FeatureInteractionTests {
                                                              turns: turns("сделай это покороче, пожалуйста")))
         }
         #expect(russian.requests.isEmpty)
-        let chinese = StubAppleModel(answer: ["EN: Hi."])
+        // @improve's next round (0.7.8: its conversation's, no refine): the instruction goes as typed.
+        let chinese = StubAppleModel(answer: ["```drafts\nHi.\n```"])
         let done = try await updates(converter(chinese).convert("hello", mode: .improve, turns: turns("用更口语的说法再短一点")))
-        #expect(done.last?.result.versions.map(\.text) == ["Hi."])
+        #expect(chinese.requests.first?.prompt == "用更口语的说法再短一点")
+        #expect(done.last?.result.aiCommandVersions() == ["Hi."])
     }
 
     @Test func aRevisedAnswerReplacesWhatARefineShowed() async throws {
-        let stub = StubAppleModel(answer: ["EN: Hello", "EN: Hi.", "EN: Hi!"])
+        let snapshots = ["```drafts\nHello", "```drafts\nHi.", "```drafts\nHi!\n```"]
+        let stub = StubAppleModel(answer: snapshots)
         let all = try await updates(converter(stub).convert("hello", mode: .improve, turns: turns()))
-        #expect(all.allSatisfy { ["EN: Hello", "EN: Hi.", "EN: Hi!"].contains($0.rawText) })
-        #expect(all.last?.isFinal == true && all.last?.result.versions.map(\.text) == ["Hi!"])
+        #expect(all.allSatisfy { snapshots.contains($0.rawText) })
+        #expect(all.last?.isFinal == true && all.last?.result.aiCommandVersions() == ["Hi!"])
         let answer = StubAppleModel(answer: ["It is a long answer", "Short."])
         let command = try await updates(converter(answer).generate(.question, input: "why", turns: turns()))
         #expect(command.last?.rawText == "Short." && command.last?.result.versions.map(\.text) == ["Short."])
@@ -143,23 +146,25 @@ extension FeatureInteractionTests {
 
     @Test func aRefineIsHiddenWithTheMappingOfItsRequest() async throws {
         let input = "please email bob@example.com and call me"
-        let first = StubAppleModel(answer: ["EN: Please email [EMAIL_1] and call me."])
+        let block = "```drafts\nlabel: Polished\nPlease email [EMAIL_1] and call me.\n```"
+        let first = StubAppleModel(answer: [block])
         let shown = try #require(try await updates(hidingConverter(first).convert(input, mode: .improve)).last)
-        #expect(shown.result.versions.map(\.text) == ["Please email bob@example.com and call me."])
+        #expect(shown.result.aiCommandVersions() == ["Please email bob@example.com and call me."])
         #expect(first.requests.first?.prompt == "please email [EMAIL_1] and call me")
 
-        // The answer shown, and an instruction with a value of its own: the first keeps [EMAIL_1], the new one is next.
+        // @improve's next round (0.7.8: its conversation's, no refine): the answer shown, and an instruction with a value of
+        // its own: the first keeps [EMAIL_1], the new one is next.
         let turns = [Refinement.Turn(answer: shown.result, instruction: "also cc alice@corp.example")]
-        let refine = StubAppleModel(answer: ["EN: Please email [EMAIL_1], cc [EMAIL_2]."])
+        let refine = StubAppleModel(answer: ["```drafts\nPlease email [EMAIL_1], cc [EMAIL_2].\n```"])
         let refined = try #require(try await updates(hidingConverter(refine).convert(input, mode: .improve, turns: turns)).last)
         let request = try #require(refine.requests.first)
         let sent = body(request)
         #expect(!sent.contains("bob@example.com") && !sent.contains("alice@corp.example"))
-        #expect(request.prompt == Prompt.refineMessage("also cc [EMAIL_2]"))
+        #expect(request.prompt == "also cc [EMAIL_2]")
         let conversation = Array(request.examples.suffix(1))
         #expect(conversation.map(\.prompt) == ["please email [EMAIL_1] and call me"])
-        #expect(conversation.map(\.response) == ["EN: Please email [EMAIL_1] and call me."])
-        #expect(refined.result.versions.map(\.text) == ["Please email bob@example.com, cc alice@corp.example."])
+        #expect(conversation.map(\.response) == [block])
+        #expect(refined.result.aiCommandVersions() == ["Please email bob@example.com, cc alice@corp.example."])
         #expect(refined.hidden == 2)
 
         // An @question conversation's next question the same way (sent as it is: 0.6.4's conversations aren't refines).
@@ -174,13 +179,16 @@ extension FeatureInteractionTests {
     }
 
     @Test func aRevisedAnswerIsRestoredAndHeldBackLikeAnyOther() async throws {
-        let snapshots = ["EN: Mail [EMAIL_1] now", "EN: Write to [EM", "EN: Write to [EMAIL_1", "EN: Write to [EMAIL_1]."]
+        let snapshots = ["```drafts\nMail [EMAIL_1] now", "```drafts\nWrite to [EM", "```drafts\nWrite to [EMAIL_1",
+                         "```drafts\nWrite to [EMAIL_1].\n```"]
         let stub = StubAppleModel(answer: snapshots)
         let all = try await updates(hidingConverter(stub).convert("write to bob@example.com", mode: .improve))
-        let shown = all.flatMap { $0.result.versions.map(\.text) }
-        #expect(!shown.isEmpty && shown.allSatisfy { !$0.contains("[") && !$0.uppercased().contains("EMAIL") }, "\(shown)")
+        // The answer as it came in and the versions the conversation shows of it.
+        let texts = all.flatMap { $0.result.versions.map(\.text) }
+        let shown = all.flatMap { $0.result.aiCommandVersions(complete: $0.isFinal) }
+        #expect(!texts.isEmpty && (texts + shown).allSatisfy { !$0.contains("[") && !$0.uppercased().contains("EMAIL") }, "\(texts)")
         #expect(shown.contains("Mail bob@example.com now"))
-        #expect(all.last?.result.versions.map(\.text) == ["Write to bob@example.com."])
+        #expect(all.last?.result.aiCommandVersions() == ["Write to bob@example.com."])
         let answer = StubAppleModel(answer: ["Mail [EMAIL_1] now", "Write [EMAIL", "Write [EMAIL_1] today."])
         let lines = try await updates(hidingConverter(answer).generate(.question, input: "how to reach bob@example.com"))
             .flatMap { $0.result.versions.map(\.text) }

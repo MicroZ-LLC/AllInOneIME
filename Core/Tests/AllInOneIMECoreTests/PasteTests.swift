@@ -177,11 +177,13 @@ extension ComposerTests {
         _ = m.handleKeyDown(at)
         let mention = m.handleKeyDown(controlV)
         #expect(commits(mention) == ["@"] && !mention.handled && !readsClipboard(mention.effects))
-        // Results showing: not read either; ⌃⇧V is not ⌃V.
+        // Results showing: an AI command's conversation (0.7.8), whose next instruction's line takes it as @question's
+        // does, never the draft sent; ⌃⇧V is not ⌃V.
         let (l, _) = improveDraft(key: .enter)
         type("nihao", l)
         _ = l.handleKeyDown(enterKey)
-        #expect(l.isLevelTwo && !readsClipboard(l.handleKeyDown(controlV).effects))
+        #expect(l.isAIChat && l.handleKeyDown(controlV).effects.last == .readClipboard(id: 1))
+        #expect(l.pasted(.text("more formal"), id: 1) == [.showPanel] && l.refineText == "more formal" && l.sentText == "你好")
         let (s, _) = improveDraft(key: .enter)
         let shifted = KeyEvent(keyCode: 0x09, characters: "\u{16}", charactersIgnoringModifiers: "V", modifiers: [.control, .shift])
         #expect(!readsClipboard(s.handleKeyDown(shifted).effects) && s.draft == "@improve ")

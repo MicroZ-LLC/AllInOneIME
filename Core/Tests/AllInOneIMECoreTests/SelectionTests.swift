@@ -35,6 +35,11 @@ struct SelectionTests {
         c.handleKeyDown(at).effects + type(letters, c) + c.handleKeyDown(tab).effects
     }
 
+    /// An AI command's answer (0.7.8): `versions` in the drafts block (`AICommand.round`).
+    func drafts(_ versions: [String]) -> ConversionResult {
+        ConversionResult(versions: [CandidateLine("```drafts\n" + versions.joined(separator: "\n---\n") + "\n```")])
+    }
+
     func replaced(_ effects: [Composer.Effect]) -> [String] {
         effects.compactMap { if case let .replaceSelection(s, _) = $0 { return s } else { return nil } }
     }
@@ -104,20 +109,26 @@ struct SelectionTests {
         pick("i", c)
         let run = c.handleKeyDown(enterKey).effects
         #expect(run.first == .startConversion(input: selected, id: 1) && leavesTheField(run))
-        let shown = c.receive(ConversionResult(versions: [CandidateLine("This sentence has an error."), CandidateLine("This sentence has a mistake.")]),
-                              isFinal: true, id: 1)
-        #expect(leavesTheField(shown))
-        // Row 0 is the selection as it is.
-        #expect(c.choices.first?.kind == .original && c.choices.first?.text == selected)
-        let chosen = c.handleKeyDown(enterKey).effects
+        let shown = c.receive(drafts(["This sentence has an error.", "This sentence has a mistake."]), isFinal: true, id: 1)
+        #expect(leavesTheField(shown) && c.isAIChat)
+        // Row 0, after the versions, is the selection as it is.
+        #expect(c.choices.last?.label == "0" && c.choices.last?.kind == .original && c.choices.last?.text == selected)
+        // ⏎ with nothing typed on the line sends nothing; ⇧⏎ puts version 1 in the selection's place.
+        #expect(leavesTheField(c.handleKeyDown(enterKey).effects) && c.isAIChat)
+        let chosen = c.handleKeyDown(shiftEnter).effects
         #expect(chosen.contains(.replaceSelection("This sentence has an error.", selection)) && commits(chosen).isEmpty)
         #expect(!chosen.contains(.updateMarkedText) && c.selection == nil && c.phase == .idle)
         // A digit or a click picks the same way.
         let d = composer()
         pick("i", d)
         _ = d.handleKeyDown(enterKey)
-        _ = d.receive(ConversionResult(versions: [CandidateLine("One."), CandidateLine("Two.")]), isFinal: true, id: 1)
-        #expect(replaced(d.choose(index: 2)) == ["Two."])
+        _ = d.receive(drafts(["One.", "Two."]), isFinal: true, id: 1)
+        #expect(replaced(d.handleKeyDown(k("2")).effects) == ["Two."])
+        let e = composer()
+        pick("i", e)
+        _ = e.handleKeyDown(enterKey)
+        _ = e.receive(drafts(["One.", "Two."]), isFinal: true, id: 1)
+        #expect(replaced(e.choose(index: 1)) == ["Two."])
     }
 
     @Test func rowZeroLeavesTheSelectionAsItIs() {
@@ -150,13 +161,14 @@ struct SelectionTests {
         #expect(leavesTheField(effects) && f.phase == .idle)
     }
 
-    @Test func escInLevelTwoGoesBackToTheCommandThenLeavesIt() {
+    @Test func escWhileItIsAskedClosesAndLeavesTheField() {
+        // An AI command's conversation (0.7.8): Esc closes it, the request stopped, never back to the draft.
         let c = composer()
         pick("i", c)
         _ = c.handleKeyDown(enterKey)
-        let back = c.handleKeyDown(escKey).effects
-        #expect(back.contains(.cancelConversion) && leavesTheField(back) && c.draft == "@improve " && c.draftInPanel)
-        #expect(leavesTheField(c.handleKeyDown(escKey).effects) && c.phase == .idle)
+        let esc = c.handleKeyDown(escKey).effects
+        #expect(esc.contains(.cancelConversion) && esc.contains(.hidePanel) && leavesTheField(esc))
+        #expect(c.phase == .idle && c.draft.isEmpty && c.selection == nil && !c.draftInPanel)
     }
 
     @Test func asTypedLeavingTheFieldAndSecureInputInsertNothing() {
@@ -229,19 +241,19 @@ struct SelectionTests {
                 == .startCommand(.edit, input: Prompt.editRequest(instruction: "improve: more formal", text: selected), id: 1))
     }
 
-    @Test func aSelectionOfSeveralLinesIsRewrittenAsOneText() {
+    @Test func aSelectionOfSeveralLinesIsWorkedOnAsOneText() {
+        // As one line is (0.7.8): the AI command's conversation on all of it, a version keeping its lines.
         let text = "First paragraph here.\n\nsecond one, it have errors"
         let c = composer(selection: text)
         pick("i", c)
-        #expect(c.handleKeyDown(enterKey).effects.first
-                == .startCommand(.edit, input: Prompt.editRequest(instruction: "improve", text: text), id: 1))
-        // @translate into the output languages, the first unless the text is in it already.
+        #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: text, id: 1) && c.isAIChat)
+        _ = c.receive(drafts(["First paragraph here.\n\nThe second one has errors."]), isFinal: true, id: 1)
+        #expect(replaced(c.handleKeyDown(shiftEnter).effects) == ["First paragraph here.\n\nThe second one has errors."])
+        // @translate too.
         let d = composer(selection: text)
         d.outputLanguages = [.english, .chinese]
         pick("tr", d)
-        let instruction = "translate into English (if it is already in English: into Simplified Chinese)"
-        #expect(d.handleKeyDown(enterKey).effects.first
-                == .startCommand(.edit, input: Prompt.editRequest(instruction: instruction, text: text), id: 1))
+        #expect(d.handleKeyDown(enterKey).effects.first == .startConversion(input: text, id: 1) && d.isAIChat)
     }
 
     @Test func theOtherWritingCommandTypedAfterItGoesAlong() {
@@ -333,7 +345,7 @@ struct SelectionTests {
         pick("i", c)
         _ = c.handleKeyDown(enterKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine("Fixed.")]), isFinal: true, id: 1)
-        let effects = c.handleKeyDown(enterKey).effects
+        let effects = c.handleKeyDown(shiftEnter).effects
         // The selection goes first (by its range), then the line is typed where it was.
         let cleared = effects.firstIndex(of: .replaceSelection("", selection)), typed = effects.firstIndex(of: .typeOut("Fixed."))
         #expect(cleared != nil && typed != nil && cleared! < typed!)

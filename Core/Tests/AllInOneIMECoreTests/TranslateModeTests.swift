@@ -857,10 +857,15 @@ struct TranslateModeRequestTests {
         #expect(request.system.count == 1 && request.system[0].text == Prompt.system(plan) + "\n- " + AppTone.natural.rule)
         #expect(request.system[0].text.contains("EN: <the sentence in English, as a native speaker would most naturally say it>"))
         #expect(request.messages.count == 1 && request.messages[0].role == "user" && request.messages[0].content.first?.text == input)
-        // @translate's own request is still what it was, and so is every request the fixture holds, byte for byte.
+        // @translate's own request is what it was, and @question's and @edit's are still release 0.6.3's (the writing and
+        // custom prompt requests changed in 0.7.8, as AI commands: `RefineTests`).
         #expect(Prompt.request(for: input, mode: .translate, config: english) == golden["en-zh-translate"])
         let url = try #require(Bundle.module.url(forResource: "prompts-release-0.6.3", withExtension: "json", subdirectory: "Fixtures"))
-        #expect(try PromptGolden.json(withoutLiveDataRule: true) == Data(contentsOf: url))
+        let fixture = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let now = try #require(try JSONSerialization.jsonObject(with: PromptGolden.json(withoutLiveDataRule: true)) as? [String: Any])
+        for name in ["question", "question-about-selection", "edit"] {
+            #expect((now[name] as? NSDictionary) == (fixture[name] as? NSDictionary), "\(name) changed")
+        }
     }
 
     @Test func throughTheConverterWithHiddenValues() async throws {

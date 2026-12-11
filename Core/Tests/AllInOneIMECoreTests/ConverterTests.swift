@@ -89,12 +89,22 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
+/// What an AI command's conversation reads out of a result of `@improve`, `@translate` or another AI command (0.7.8): its
+/// one line is the whole answer, restored; the rows are the versions of its block (`AICommand.round`), labels read off.
+extension ConversionResult {
+    func aiCommandVersions(complete: Bool = true) -> [String] {
+        AICommand.round(question: "", written: versions.first?.text ?? "", complete: complete).versions.map { AICommand.labelled($0).text }
+    }
+}
+
 struct ConverterTests {
-    let expectedEnglish = [
-        "I'm feeling a bit under the weather today.",
-        "I'm not feeling great today.",
-        "I'm a little off today.",
-    ]
+    /// What the captured answer (`bedrock-converse-stream`) says, from before the block of versions of 0.7.8.
+    let captured = """
+        ZH: 我今天有点不舒服
+        EN: I'm feeling a bit under the weather today.
+        EN: I'm not feeling great today.
+        EN: I'm a little off today.
+        """
 
     func host(_ region: String) -> String { "bedrock-runtime.\(region).amazonaws.com" }
 
@@ -135,9 +145,11 @@ struct ConverterTests {
         #expect(final.isFinal)
         #expect(!final.fromCache)
         #expect(final.firstTokenLatency != nil)
-        // The capture predates the rewrite lines; its old "ZH:" line is ignored.
-        #expect(final.result.rewrites.isEmpty)
-        #expect(final.result.versions.map(\.text) == expectedEnglish)
+        // The capture predates the block of versions: an answer without one is one version, the whole of it (spec rule 10),
+        // and no line of it is read as a translation or a rewrite.
+        #expect(final.result.rewrites.isEmpty && final.result.translations.isEmpty)
+        #expect(final.rawText == captured && final.result.versions.map(\.text) == [captured])
+        #expect(final.result.aiCommandVersions() == [captured])
         #expect(updates.count > 3)  // progressive updates while streaming
         #expect(updates.dropLast().allSatisfy { !$0.isFinal })
 
@@ -221,36 +233,20 @@ struct ConverterTests {
         #expect(last.first?["text"] as? String == "你好")
         let system = try #require(json["system"] as? [[String: Any]])
         let systemText = system.first?["text"] as? String ?? ""
-        #expect(systemText.contains("EN:"))
-        // Default presets: the format asks for exactly those lines, in that order.
-        let tags = RewriteStyle.resolve(Config.default.rewriteStyles).map(\.tag)
-        #expect(tags == ["POLISH", "CONCISE", "FORMAL"])
-        let positions = tags.compactMap { systemText.range(of: "\nSTYLE_\($0): ")?.lowerBound }
-        #expect(positions.count == 3 && positions == positions.sorted())
-        #expect(!systemText.contains("CASUAL") && !systemText.contains("TACTFUL"))
+        // The presets as the AI commands they are (0.7.8): their prompts, the versions asked for in the block of #290, no
+        // tagged lines and no rewrite styles.
+        let improve = PresetCommand.improve.defaultPrompt(language: AICommand.promptLanguage)
+        #expect(systemText.contains(PresetCommand.translate.defaultPrompt(language: AICommand.promptLanguage)) && systemText.contains(improve))
+        #expect(systemText.contains("```" + QuestionChat.Drafts.tag) && !systemText.contains("EN:") && !systemText.contains("STYLE_"))
         // Answers tag rewrites STYLE_…; the bare tags of before still read.
         #expect(RewriteStyle.forTag("STYLE_POLISH")?.tag == "POLISH" && RewriteStyle.forTag("POLISH")?.tag == "POLISH"
                 && RewriteStyle.forTag("STYLE_JARGON")?.tag == "JARGON" && RewriteStyle.forTag("STYLE_NOPE") == nil)
-        // Few-shot answers carry exactly the configured rewrite lines.
+        // Few-shot answers are blocks of versions: the translations first, then @improve's three as its default prompt
+        // asks (natural, more formal, shorter: the Polish, Formal and Concise example rewrites).
         let firstAnswer = try #require((messages[1]["content"] as? [[String: Any]])?.first?["text"] as? String)
-        #expect(CandidateParser.parse(firstAnswer, isFinal: true).rewrites.map(\.style) == ["润色", "简洁", "正式"])
-    }
-
-    @Test func promptFollowsConfiguredStyles() {
-        var config = Config.default
-        config.rewriteStyles = ["正式", "简洁", "不存在", "正式"]
-        let request = Prompt.request(for: "你好", config: config)
-        let system = request.system.first?.text ?? ""
-        #expect(system.contains("\nSTYLE_FORMAL: ") && system.contains("\nSTYLE_CONCISE: ") && !system.contains("\nSTYLE_POLISH: "))
-        let answer = request.messages[1].content.first?.text ?? ""
-        #expect(CandidateParser.parse(answer, isFinal: true).rewrites.map(\.style) == ["正式", "简洁"])
-
-        config.rewriteStyles = []
-        let plain = Prompt.request(for: "你好", config: config)
-        let plainAnswer = plain.messages[1].content.first?.text ?? ""
-        #expect(CandidateParser.parse(plainAnswer, isFinal: true).rewrites.isEmpty)
-        let plainSystem = plain.system.first?.text ?? ""
-        #expect(!plainSystem.contains("CONCISE"), "\(plainSystem)")
+        let versions = ConversionResult(versions: [CandidateLine(firstAnswer)]).aiCommandVersions()
+        let rewrites = ["润色", "正式", "简洁"].compactMap { RewriteStyle.named($0)?.exampleRewrites[0] }
+        #expect(versions.count == 6 && Array(versions.suffix(3)) == rewrites, "\(versions)")
     }
 
     /// The hand-written example rewrites teach the model what each preset means: each must really
@@ -299,7 +295,7 @@ struct ConverterTests {
         config.setOrder([OutputLanguage("ja")])
         let request = Prompt.request(for: "辛苦了", config: config)
         let system = request.system.first?.text ?? ""
-        #expect(system.contains("\nJA: <how a native Japanese speaker") && system.contains("always in Japanese"))
+        #expect(system.contains("Target language: Japanese. Give 3 versions in Japanese."))
         // The examples are in English and Chinese: none are sent for Japanese, just the sentence.
         #expect(request.messages.count == 1 && request.messages.first?.content.first?.text == "辛苦了")
         // The answer's JA lines are the versions; lines in another language are ignored.
@@ -338,13 +334,14 @@ struct ConverterTests {
                 AWSSharedConfig.Resolved(credentials: AWSCredentials(accessKeyId: "AKIDTEST", secretAccessKey: "s"), region: nil)
             })
         let first = try await collect(converter.convert("我今天有点不舒服"))
-        #expect(first.last?.result.versions.count == 3)
+        #expect(first.last?.fromCache == false && first.last?.result.versions.count == 1)
         output.withLock { $0 = chinese }
         let second = try await collect(converter.convert("我今天有点不舒服"))
         #expect(second.last?.fromCache == false)
-        // The capture's EN lines don't count for Chinese output; its old "ZH:" line does.
-        let versions = second.last?.result.versions ?? []
-        #expect(versions.count == 1 && versions.allSatisfy { $0.text.containsHan })
+        // Asked again, for what Chinese output asks: the sentence polished, nothing to translate it into.
+        let bodies = StubURLProtocol.requests(host: host(region)).map { String(decoding: $0.httpBody ?? Data(), as: UTF8.self) }
+        #expect(bodies.count == 2 && bodies.first?.contains("Target language: English") == true
+                && bodies.last?.contains("Target language") == false)
     }
 
     @Test func jargonListIsReadOnlyWithTheStyleAndPartOfTheCacheKey() async throws {

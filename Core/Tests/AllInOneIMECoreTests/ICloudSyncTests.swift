@@ -105,16 +105,17 @@ struct ICloudSyncTests {
         let a = try rig.mac("A"), b = try rig.mac("B")
         a.sync(at: t(0))
         b.sync(at: t(1))
-        // Both change the styles before either syncs: B's is the newer.
-        try a.edit(at: t(2)) { $0.rewriteStyles = ["简洁"] }
-        try b.edit(at: t(3)) { $0.rewriteStyles = ["正式", "润色"] }
+        // Both change @improve's prompt before either syncs: B's is the newer.
+        try a.edit(at: t(2)) { $0.presetCommands["improve"] = PresetOverride(prompt: "Shorter.") }
+        try b.edit(at: t(3)) { $0.presetCommands["improve"] = PresetOverride(prompt: "More formal, then polished.") }
         let first = a.sync(at: t(4))
-        #expect(first.uploaded == ["rewriteStyles"])
+        #expect(first.uploaded == ["presetCommands"])
         let second = b.sync(at: t(5))
-        #expect(second.uploaded == ["rewriteStyles"] && second.applied.isEmpty)
+        #expect(second.uploaded == ["presetCommands"] && second.applied.isEmpty)
         let third = a.sync(at: t(6))
-        #expect(third.applied == ["rewriteStyles"])
-        #expect(try a.config().rewriteStyles == ["正式", "润色"] && b.config().rewriteStyles == ["正式", "润色"])
+        #expect(third.applied == ["presetCommands"])
+        let newer = ["improve": PresetOverride(prompt: "More formal, then polished.")]
+        #expect(try a.config().presetCommands == newer && b.config().presetCommands == newer)
         // Synced again, nothing moves.
         #expect(a.sync(at: t(7)).applied.isEmpty && b.sync(at: t(8)).uploaded.isEmpty)
     }
@@ -150,14 +151,14 @@ struct ICloudSyncTests {
         let a = try rig.mac("A"), b = try rig.mac("B")
         a.sync(at: t(0))
         b.sync(at: t(1))
-        try a.edit(at: t(2)) { $0.changeProfile(for: "com.apple.mail") { $0.rewriteStyles = ["正式"] } }
+        try a.edit(at: t(2)) { $0.changeProfile(for: "com.apple.mail") { $0.noAI = true } }
         try b.edit(at: t(3)) { $0.changeProfile(for: "com.tencent.xinWeChat") { $0.inputLanguage = .chinese } }
         a.sync(at: t(4))
         b.sync(at: t(5))
         a.sync(at: t(6))
         for mac in [a, b] {
             let config = try mac.config()
-            #expect(config.profile(for: "com.apple.mail")?.rewriteStyles == ["正式"])
+            #expect(config.profile(for: "com.apple.mail")?.noAI == true)
             #expect(config.profile(for: "com.tencent.xinWeChat")?.inputLanguage == .chinese)
         }
     }
@@ -1020,18 +1021,22 @@ struct ICloudSyncJoinTests {
         #expect(stamp > future && stamp.timeIntervalSince(future) < 0.01)
     }
 
-    @Test func aStyleANewerVersionAddedStaysInICloudOnly() throws {
+    /// Rewrite styles in iCloud (an older version's, or a version's that knows more styles), for every app or for one,
+    /// are no setting since 0.7.8: never taken into this Mac's config, and left in iCloud for the versions that read them.
+    @Test func rewriteStylesStayInICloudOnly() throws {
         let rig = try SyncRig()
         let (a, b) = try pair(rig)
-        var file = try JSONSerialization.jsonObject(with: Data(contentsOf: rig.folder.url.appendingPathComponent(ICloudSync.settingsFile))) as! [String: Any]
+        let settings = rig.folder.url.appendingPathComponent(ICloudSync.settingsFile)
+        var file = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: settings)) as? [String: Any])
         file["rewriteStyles"] = ["value": ["正式", "Future"], "modified": ICloudSync.dateText(t(5)), "by": "NEWER"]
         file["appProfiles.com.apple.mail"] = ["value": ["rewriteStyles": ["Future", "简洁"]], "modified": ICloudSync.dateText(t(5)), "by": "NEWER"]
-        try JSONSerialization.data(withJSONObject: file).write(to: rig.folder.url.appendingPathComponent(ICloudSync.settingsFile))
+        try JSONSerialization.data(withJSONObject: file).write(to: settings)
         b.sync(at: t(10))
         b.sync(at: t(11))
-        #expect(try b.config().rewriteStyles == ["正式"] && b.config().appProfiles["com.apple.mail"]?.rewriteStyles == ["简洁"])
-        #expect(try !String(contentsOf: b.configURL, encoding: .utf8).contains("Future"))
-        #expect(try entry(rig, "rewriteStyles")?.value == .array([.string("正式"), .string("Future")]), "kept for the newer Macs")
+        #expect(try b.config().rewriteStyles == RewriteStyle.defaultNames && b.config().appProfiles["com.apple.mail"]?.rewriteStyles == nil)
+        let text = try String(contentsOf: b.configURL, encoding: .utf8)
+        #expect(!text.contains("Future") && !text.contains("rewriteStyles"), "\(text)")
+        #expect(try entry(rig, "rewriteStyles")?.value == .array([.string("正式"), .string("Future")]), "kept for the other versions")
         _ = a
     }
 

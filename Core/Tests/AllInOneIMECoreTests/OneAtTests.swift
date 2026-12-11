@@ -1123,9 +1123,10 @@ struct OneAtTests {
     }
 
     /// Secure input on: an AI command typed by its name is still listed, first, and run it gets the notice it gets under
-    /// secure input; nothing is sent.
+    /// secure input, in its conversation with the text as typed to insert (0.7.8); nothing is sent, nor when ⏎ asks again.
     @Test func secureInputListsAnAICommandByNameAndRefusesIt() async {
         await withInterfaceLanguage("en") {
+            let refused = "Secure input is on (a password field or the lock screen): nothing was sent to the AI"
             let host = field(secureInput: true)
             host.type("@tr")
             #expect(host.composer.oneAtRows.first == .command(.translate), "\(names(host.composer.oneAtRows))")
@@ -1134,9 +1135,10 @@ struct OneAtTests {
             host.type("hello")
             #expect(host.composer.draft == "@translate hello")
             host.press(FakeHost.enter)
-            #expect(host.composer.phase == .failed("Secure input is on (a password field or the lock screen): nothing was sent to the AI"),
-                    "\(host.composer.phase)")
-            #expect(host.document.isEmpty)
+            #expect(host.composer.isAIChat && host.composer.refineError == refused, "\(host.composer.phase)")
+            #expect(host.panel?.status == .error(refused) && host.composer.chatPicks.map(\.text) == ["hello"] && host.document.isEmpty)
+            host.press(FakeHost.enter)
+            #expect(host.composer.isAIChat && host.composer.refineError == refused && host.document.isEmpty, "\(host.composer.phase)")
         }
     }
 }

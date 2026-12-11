@@ -51,10 +51,11 @@ struct AppProfileTests {
         // Not an object at all: none, and the rest of the file is read.
         let other = try decode(#"{"appProfiles": ["com.apple.mail"], "typeOut": true}"#)
         #expect(other.appProfiles.isEmpty && other.typeOut)
-        // A style name this version doesn't know is kept (a later one may), and does nothing.
+        // An app's rewrite styles of before 0.7.8 are kept as the file has them, a name this version doesn't know too, and
+        // do nothing: in the app the settings are the global ones.
         let later = try decode(#"{"appProfiles": {"com.apple.mail": {"rewriteStyles": ["正式", "Pirate"]}}}"#)
         #expect(later.appProfiles[mail]?.rewriteStyles == ["正式", "Pirate"])
-        #expect(RewriteStyle.resolve(later.applying(app: mail).rewriteStyles).map(\.tag) == ["FORMAL"])
+        #expect(later.applying(app: mail) == later)
     }
 
     @Test func savesAndReadsBack() throws {
@@ -202,13 +203,13 @@ struct AppProfileTests {
     @Test func aProfileOverridesWhatItSets() {
         let config = configured
         let inSlack = config.applying(app: slack)
-        #expect(inSlack.rewriteStyles == ["口语"] && inSlack.typeOut)
-        // The rest as it is.
+        #expect(inSlack.typeOut)
+        // The rest as it is, the app's rewrite styles of before 0.7.8 ignored.
         #expect(inSlack.defaultInput == config.defaultInput && inSlack.outputLanguages == config.outputLanguages
-                && inSlack.appProfiles == config.appProfiles)
-        // An empty list: no rewrites there; typing out not set: the global one.
+                && inSlack.appProfiles == config.appProfiles && inSlack.rewriteStyles == config.rewriteStyles)
+        // Typing out not set: the global one; its empty list of styles changes nothing either.
         let inMail = config.applying(app: mail)
-        #expect(inMail.rewriteStyles.isEmpty && !inMail.typeOut)
+        #expect(inMail == config && !inMail.typeOut)
         #expect(config.allowsAI(in: slack) && config.allowsAI(in: mail) && !config.allowsAI(in: "com.example.quiet"))
     }
 
@@ -222,16 +223,16 @@ struct AppProfileTests {
         #expect(config.startingInput(in: "com.example.french", among: [.english, .korean]) == .english)
     }
 
-    @Test func theStylesReachThePromptAndNothingElseChanges() throws {
+    /// An app's rewrite styles of before 0.7.8 never reach the request (no STYLE_ lines, no other wording): in the app
+    /// @improve asks as it does everywhere, and without a profile the request is the very same.
+    @Test func anAppsOldStylesNeverReachThePrompt() throws {
         let config = configured
         func system(_ config: Config) -> String { Prompt.request(for: "我今天有点不舒服", config: config).system.first?.text ?? "" }
-        #expect(system(config.applying(app: slack)).contains("STYLE_CASUAL: "))
-        #expect(!system(config.applying(app: slack)).contains("STYLE_POLISH: "))
-        #expect(!system(config.applying(app: mail)).contains("STYLE_"))
-        // Without a profile the request is the very same.
+        #expect(!system(config.applying(app: slack)).contains("STYLE_") && !system(config.applying(app: mail)).contains("STYLE_"))
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         func json(_ config: Config) throws -> Data { try encoder.encode(Prompt.request(for: "hi", config: config)) }
+        #expect(try json(config.applying(app: slack)) == json(config) && json(config.applying(app: mail)) == json(config))
         #expect(try json(config.applying(app: "com.example.other")) == json(config))
         let plain = try json(Config.default)
         #expect(try json(Config.default.applying(app: slack)) == plain)

@@ -471,7 +471,8 @@ struct SettingsServiceTests {
 
     // MARK: Commands
 
-    /// Custom commands with the editor's rules: a name taken, an empty prompt, saved and deleted by name.
+    /// Custom commands with the editor's rules: a name taken, an empty prompt, saved and deleted by name. A prompt command
+    /// is an AI command (0.7.8): listed, and deleted, in AI → AI commands (`ai.commands`), not on the Commands page.
     @Test func customCommands() async throws {
         let (service, url) = try service()
         func save(_ definition: [String: AIConfig.JSONValue], as original: String? = nil) async -> SettingsProblem? {
@@ -491,9 +492,10 @@ struct SettingsServiceTests {
         #expect(await save(["nonsense": .bool(true)])?.code == .badValue)
         // Renamed in place.
         #expect(await save(["name": .string("courteous"), "type": .string("prompt"), "prompt": .string("Make it polite")], as: "polite") == nil)
-        let item = try #require(service.document().field("commands.custom")?.items?.first)
-        #expect(item.id == "courteous" && item.actions == ["save", "delete"] && item.value != nil)
-        let deleted = await service.perform(SettingsAction(field: "commands.custom", name: "delete", item: "courteous"))
+        #expect(service.document().field("commands.custom")?.items?.isEmpty == true)
+        let item = try #require(service.document().field("ai.commands")?.items?.first { $0.id == "courteous" })
+        #expect(item.actions == ["save", "delete"] && item.value != nil)
+        let deleted = await service.perform(SettingsAction(field: "ai.commands", name: "delete", item: "courteous"))
         #expect((try? deleted.get()) != nil)
         #expect(try Config.load(from: url).customCommands.isEmpty)
         // An action a field doesn't have.

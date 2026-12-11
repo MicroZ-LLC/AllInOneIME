@@ -63,8 +63,8 @@ struct PanelPresenterTests {
         #expect(model.rows.map(\.label) == model.rows.indices.map { String($0 + 1) })  // plain numbers; ⌥ in the hints
         let improve = try #require(model.rows.first { $0.text == "improve" })
         #expect(improve.icon == IconToken(.improve, color: .purple))
-        #expect(improve.comment == "Polish in the same language, plus rewrites")
-        #expect(zh.model(for: c).rows.first { $0.text == "improve" }?.comment == "润色，再给几种改写（不翻译）")
+        #expect(improve.comment == "Polish: a few ways to say it in the same language")
+        #expect(zh.model(for: c).rows.first { $0.text == "improve" }?.comment == "润色：同一种语言的几种说法")
         #expect(model.footer == "Type a command's name, or what you want · ⏎ / Tab picks · ↑↓ · Esc cancel")
         // More commands than rows: where the list is.
         try #require(c.oneAtRows.count > Composer.oneAtRowsShown)
@@ -161,7 +161,7 @@ struct PanelPresenterTests {
         #expect(english == englishInEnglish)
         #expect(chinese == chineseInEnglish)
         #expect(english.footer == "⌃V paste · ⌫ delete · Esc clear" && chinese.footer == "⌃V 粘贴 · ⌫ 删字 · Esc 清除")
-        #expect(english.status == .hint("Space twice → polish / rewrite"))
+        #expect(english.status == .hint("Space twice → polish"))
     }
 
     /// The panel on Windows: its terms, the composer acting on its keys (`Composer.modifierRoles`), as a shell there sets
@@ -182,26 +182,31 @@ struct PanelPresenterTests {
         #expect(windows(c).status == .hint("Write something, or Ctrl+V to paste"))
         #expect(windows(c, language: "zh-Hans").footer == "Ctrl+V 粘贴 · Backspace 删字 · Esc 清除")
         #expect(PanelPresenter(config: .default, language: "en", terms: .mac).model(for: c).footer == "⌃V paste · ⌫ delete · Esc clear")
-        // Results: copied with Ctrl+C.
+        // Results (an AI command's conversation): sent with Enter, inserted with Shift+Enter; copied with Ctrl+C once
+        // ⌘⏎ shows where it can go on.
         let sent = translating()
         _ = sent.receive(result, isFinal: true, id: 1)
         try #require(sent.phase == .choosing)
-        #expect(windows(sent).footer == "Type, Shift+Enter refine · Space / Enter insert · digits pick · 0 original · Ctrl+C copy · Esc back")
-        #expect(en.model(for: sent).footer == "Type, ⇧⏎ refine · Space / ⏎ insert · digits pick · 0 original · ⌘C copy · Esc back")
+        #expect(windows(sent).footer == "Enter send · Shift+Enter insert · 0–2 pick · Esc close")
+        #expect(en.model(for: sent).footer == "⏎ send · ⇧⏎ insert · 0–2 pick · Esc close")
+        _ = sent.handleKeyDown(commandReturn)
+        try #require(sent.showsHandoff)
+        #expect(windows(sent).footer == "Alt+number continue · Shift+Enter insert · 0–2 pick · Ctrl+C copy · Esc close")
+        #expect(en.model(for: sent).footer == "⌥+number continue · ⇧⏎ insert · 0–2 pick · ⌘C copy · Esc close")
         // The action key a tap of Ctrl, in the palette's footer and a draft's hint.
         let tap = composer(key: .optionTap)
         tap.setInputMode(.english)
         improveDraft(tap)
         type("hello", tap)
-        #expect(windows(tap).status == .hint("Tap Ctrl → polish / rewrite"))
-        #expect(en.model(for: tap).status == .hint("Tap ⌥ → polish / rewrite"))
+        #expect(windows(tap).status == .hint("Tap Ctrl → polish"))
+        #expect(en.model(for: tap).status == .hint("Tap ⌥ → polish"))
         // A shortcut recorded on the Mac: pressed with Ctrl on Windows.
         let recorded = composer(key: .shortcut(KeyShortcut(keyCode: 0x26, modifiers: .command, name: "⌘J")))
         recorded.setInputMode(.english)
         improveDraft(recorded)
         type("hello", recorded)
-        #expect(windows(recorded).status == .hint("Ctrl+J → polish / rewrite"))
-        #expect(en.model(for: recorded).status == .hint("⌘J → polish / rewrite"))
+        #expect(windows(recorded).status == .hint("Ctrl+J → polish"))
+        #expect(en.model(for: recorded).status == .hint("⌘J → polish"))
     }
 
     /// Which key does what is the composer's (`Composer.modifierRoles`), whatever roles the terms came with: the panel
@@ -210,6 +215,9 @@ struct PanelPresenterTests {
         let sent = translating()
         _ = sent.receive(result, isFinal: true, id: 1)
         try #require(sent.phase == .choosing)
+        // The copy key is said once ⌘⏎ shows where the conversation can go on.
+        _ = sent.handleKeyDown(commandReturn)
+        try #require(sent.showsHandoff)
         var macRoles = PlatformTerms.windows
         macRoles.roles = .mac
         sent.modifierRoles = .windows
@@ -223,7 +231,7 @@ struct PanelPresenterTests {
         improveDraft(tap)
         type("hello", tap)
         tap.modifierRoles = .windows
-        #expect(PanelPresenter(config: .default, language: "en", terms: macRoles).model(for: tap).status == .hint("Tap Ctrl → polish / rewrite"))
+        #expect(PanelPresenter(config: .default, language: "en", terms: macRoles).model(for: tap).status == .hint("Tap Ctrl → polish"))
     }
 
     @Test func appsAndThisDeviceAsThePlatformCallsThem() {
@@ -246,19 +254,21 @@ struct PanelPresenterTests {
 
     // MARK: - Results
 
-    /// "@improve 你好" sent (Space picks 你好, Space again sends it): request 1 in flight.
-    func translating() -> Composer {
+    /// "@improve 你好" sent (Space picks 你好, Space again sends it): request 1 in flight. `letters`: the command picked
+    /// ("t": "@translate 你好").
+    func translating(_ letters: String = "i") -> Composer {
         let c = composer()
-        improveDraft(c)
+        _ = c.handleKeyDown(at)
+        type(letters, c)
+        _ = c.handleKeyDown(tab)
         type("nihao", c)
         _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(spaceKey)
         return c
     }
 
-    let result = ConversionResult(
-        versions: [CandidateLine("Hi there."), CandidateLine("Hello.")],
-        rewrites: [Rewrite(style: "简洁", line: CandidateLine("嗨！"))])
+    /// An AI command's answer (0.7.8): its versions in the drafts block, each with the label the AI gave it.
+    let result = ConversionResult(versions: [CandidateLine("```drafts\nlabel: Casual\nHi there.\n---\nlabel: Plain\nHello.\n```")])
 
     @Test func whileTheAIWritesThePanelSaysSo() throws {
         let c = translating()
@@ -266,25 +276,30 @@ struct PanelPresenterTests {
             Issue.record("not translating: \(c.phase)")
             return
         }
-        // Only the sentence as typed so far: the line under it says the AI is at work.
-        try #require(c.choices.count == 1)
+        // Only the sentence as typed so far, the original, which no digit picks yet; the status says the AI is at work.
+        #expect(c.choices.isEmpty && c.chatPicks.map(\.kind) == [.original])
         let model = zh.model(for: c)
-        #expect(model.footer == "生成中… · 0 原文 · Esc 返回")
-        #expect(model.status == .loading("AI 翻译中…"))
-        #expect(en.model(for: c).status == .loading("Translating…"))
+        #expect(model.footer == "回答中… · 可以接着打下一个问题 · Esc 关闭")
+        #expect(model.status == .loading("AI 润色中…"))
+        #expect(en.model(for: c).status == .loading("Polishing…"))
+        // @translate's says it translates.
+        let translate = translating("t")
+        #expect(zh.model(for: translate).status == .loading("AI 翻译中…"))
+        #expect(en.model(for: translate).status == .loading("Translating…"))
     }
 
-    @Test func resultsAreRowsByKindWithTheTimeTheyTook() throws {
+    @Test func resultsAreTheConversationsRowsWithTheTimeTheyTook() throws {
         let c = translating()
         _ = c.receive(result, isFinal: true, id: 1)
         try #require(c.phase == .choosing)
         let timed = PanelPresenter(config: .default, language: "zh-Hans", elapsed: 1.24)
         let model = timed.model(for: c)
-        try #require(model.rows.count == c.choices.count)
-        #expect(model.rows.first?.kind == .original && model.rows.first?.comment == "原文")
-        #expect(model.rows.dropFirst().allSatisfy { $0.kind == .translation })
-        #expect(model.rows.contains { $0.text == "嗨！" && $0.comment == "简洁" })
-        #expect(model.highlighted == c.highlighted)
+        // The text sent, its versions with their labels, then the original (`0`); the next instruction's line selected,
+        // ⇧⏎'s mark on version 1.
+        #expect(model.transcript && model.rows.map(\.label) == ["", "1", "2", "0"])
+        #expect(model.rows.map(\.text) == ["问：你好", "Hi there.", "Hello.", "你好"])
+        #expect(model.rows.map(\.comment) == ["", "Casual", "Plain", "原文"])
+        #expect(model.highlighted == nil && model.chat?.inserts == 1)
         #expect(model.detail == "1.2s")
         // From the cache it says so; a notice is over either.
         #expect(PanelPresenter(config: .default, language: "en", elapsed: 1.24, fromCache: true).model(for: c).detail == "cached")

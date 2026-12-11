@@ -15,11 +15,10 @@ struct ChineseCharactersTests {
         try Platform.$override.withValue(Platform(userLanguages: Languages(preferred: languages)), operation: body)
     }
 
-    func config(_ characters: ChineseCharacters?, outputs: [OutputLanguage] = [.english], styles: [String] = ["润色"]) -> Config {
+    func config(_ characters: ChineseCharacters?, outputs: [OutputLanguage] = [.english]) -> Config {
         var config = Config.default
         config.inputLanguages = [.chinese, .english]
         config.setOrder(outputs)
-        config.rewriteStyles = styles
         config.chineseCharacters = characters
         return config
     }
@@ -318,24 +317,24 @@ struct ChineseCharactersTests {
     // MARK: Writing
 
     /// @improve and polishing keep the characters typed: Traditional is never written in Simplified, and the examples are
-    /// typed and answered in Traditional characters too.
+    /// typed and answered in Traditional characters too (0.7.8: said in the AI command's request, the versions in its block).
     @Test func improveKeepsTraditional() {
         let request = Prompt.request(for: "這個方案還不夠好", mode: .improve, config: config(.taiwan))
         let system = request.system.first?.text ?? ""
-        #expect(system.contains("\nZHHANTTW: <how a native Traditional Chinese (Taiwan) speaker"))
-        #expect(system.contains("rewritten in Traditional Chinese (Taiwan)") && !system.contains("Simplified"))
-        #expect(system.contains("typing a sentence: Chinese, English, or a mix of both."))
+        #expect(system.contains("It is written in Traditional Chinese (Taiwan); keep that language and its characters"))
+        #expect(!system.contains("Simplified") && !system.contains("Target language"))
         let examples = request.messages.dropLast().compactMap(\.content.first?.text).joined(separator: "\n")
-        #expect(request.messages.count > 1 && examples.contains("這個功能太難用了") && examples.contains("ZHHANTTW: 辛苦你了！"))
-        #expect(examples.contains("STYLE_POLISH: 這個功能用起來太彆扭了。"))
+        // @improve's versions of them (natural, more formal, shorter) in Traditional characters, Taiwan's words.
+        #expect(request.messages.count > 1 && examples.contains("這個功能太難用了") && examples.contains("這個功能用起來太彆扭了。"))
+        #expect(examples.contains("明天的會議我可能無法參加") && examples.contains("主管認為該方案仍有待完善"))
         // Not one character only Simplified Chinese writes.
         #expect(!examples.contains { "这个说会们团么对时发" .contains($0) }, "\(examples)")
         #expect(Prompt.version == 9)
         // Hong Kong's, named so; Simplified as before.
         let hongKong = Prompt.request(for: "這個方案還不夠好", mode: .improve, config: config(.hongkong)).system.first?.text ?? ""
-        #expect(hongKong.contains("\nZHHANTHK: <how a native Traditional Chinese (Hong Kong) speaker"))
+        #expect(hongKong.contains("It is written in Traditional Chinese (Hong Kong); keep that language and its characters"))
         let simplified = Prompt.request(for: "这个方案还不够好", mode: .improve, config: config(.simplified))
-        #expect((simplified.system.first?.text ?? "").contains("\nZH: <how a native Simplified Chinese speaker"))
+        #expect((simplified.system.first?.text ?? "").contains("It is written in Simplified Chinese; keep that language and its characters"))
         #expect(simplified.messages.compactMap(\.content.first?.text).contains("这个功能太难用了"))
     }
 
@@ -349,11 +348,14 @@ struct ChineseCharactersTests {
         let simplified = WritingPlan.make(.translate, text: "这个方案", config: config(.simplified, outputs: [hant]))
         #expect(simplified.input == .chinese && simplified.versions == hant)
         // English typed into Traditional Chinese: the Chinese examples are typed in Traditional characters and polished in
-        // them (the examples have no lines in "zh-Hant" itself, as before).
-        let texts = Prompt.request(for: "this plan isn't good enough", mode: .translate, config: config(.taiwan, outputs: [hant]))
-            .messages.compactMap(\.content.first?.text)
-        #expect(texts.contains("這個功能太難用了") && texts.contains { $0.hasPrefix("ZHHANTTW: 這個功能") }
-                && !texts.contains { $0.hasPrefix("ZHHANT: ") }, "\(texts)")
+        // them (the examples have no versions in "zh-Hant" itself, as before).
+        let request = Prompt.request(for: "this plan isn't good enough", mode: .translate, config: config(.taiwan, outputs: [hant]))
+        let texts = request.messages.compactMap(\.content.first?.text)
+        let answered = request.messages.filter { $0.role == "assistant" }.compactMap(\.content.first?.text)
+            .flatMap { ConversionResult(versions: [CandidateLine($0)]).aiCommandVersions() }
+        #expect(texts.contains("這個功能太難用了") && answered.contains { $0.hasPrefix("這個功能") }, "\(texts)")
+        #expect(!answered.contains { text in text.contains { "这个说会们团么对时发".contains($0) } }, "\(answered)")
+        #expect((request.system.first?.text ?? "").contains("Target language: Traditional Chinese. Give 3 versions in Traditional Chinese."))
         // What the action key will do says so.
         let words = InterfaceWords(language: "en")
         let polish = words.action(.translate, input: .chinese, config: config(.taiwan, outputs: [hant]))
