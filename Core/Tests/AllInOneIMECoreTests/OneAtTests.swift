@@ -76,7 +76,7 @@ struct OneAtTests {
         }
         #expect(own.count == OneAt.ownLimit && own.first == "pd" && !own.contains("pe"), "used ones, at most three: \(names(rows)) \(commands.map(\.name))")
         #expect(!rows.contains { $0.command?.name == "shout" }, "a run command is never guessed: \(names(rows))")
-        #expect(rows.first == .write(.improve) && rows.last == .write(.question))
+        #expect(rows.first == .write(.question) && rows.dropFirst().first == .write(.translate), "free text: Ask AI first (0.7.8)")
         // Found by its summary's words, in any language.
         let found = OneAt.actions(OneAt.Input(text: "upper", commands: commands, words: { Composer.words(of: $0).flatMap(OneAt.words) }))
         #expect(found.first == .command(commands.first { $0.name == "shout" }!), "\(names(found))")
@@ -599,7 +599,7 @@ struct OneAtTests {
         }
     }
 
-    /// A field (English its main language: `@hello`'s first row is Improve) that reads the selection after the "@" key,
+    /// A field (English its main language: `@hello`'s first row is Ask AI) that reads the selection after the "@" key,
     /// nothing selected, the read in flight until the test lands it, secure input on once `secure` says
     /// (`SessionServices.secureInputActive`): "@", then `text`. A sum is put in the draft as it would be typed: its mark,
     /// typed, would settle the read.
@@ -623,10 +623,10 @@ struct OneAtTests {
         return host
     }
 
-    /// `readingAfterTheKey`, then ⏎: taken and parked on the row highlighted (Improve for "hello", the value for a sum).
+    /// `readingAfterTheKey`, then ⏎: taken and parked on the row highlighted (Ask AI for "hello", the value for a sum).
     func parkedReturn(after text: String, secure: Locked<Bool>) -> FakeHost {
         let host = readingAfterTheKey(text, secure: secure)
-        #expect(host.composer.oneAtRows.first == (text == "hello" ? .write(.improve) : .value("21")), "\(names(host.composer.oneAtRows))")
+        #expect(host.composer.oneAtRows.first == (text == "hello" ? .write(.question) : .value("21")), "\(names(host.composer.oneAtRows))")
         #expect(host.press(FakeHost.enter))
         #expect(host.composer.parkedForSelection == .key(FakeHost.enter) && host.document.isEmpty)
         return host
@@ -635,7 +635,7 @@ struct OneAtTests {
     /// A key parked for the selection read and settled as nothing selected once secure input is on, whichever way settles
     /// it: the next key (secure input in the field's app, as the key tells it, or in another app), the read giving up, the
     /// field leaving. Each does the row highlighted when ⏎ was pressed if it is still listed with secure input on, else
-    /// the text goes in as typed: `@3*7` ⏎ is "21", before the x; `@hello` ⏎ on Improve is "@hello" as typed, nothing
+    /// the text goes in as typed: `@3*7` ⏎ is "21", before the x; `@hello` ⏎ on Ask AI is "@hello" as typed, nothing
     /// sent (no AI row is listed then). A row clicked goes the same way. The read's late answer is dropped.
     @Test func aParkedKeyOnceSecureInputIsOnDoesItsRowIfStillListed() async {
         await withInterfaceLanguage("en") {
@@ -675,12 +675,12 @@ struct OneAtTests {
                 }
             }
 
-            // Improve clicked while the read is in flight, secure input on before it gives up: not listed then, so the
+            // Ask AI clicked while the read is in flight, secure input on before it gives up: not listed then, so the
             // text as typed, as for ⏎.
             let secure = Locked(initialState: false)
             let click = readingAfterTheKey("hello", secure: secure)
             click.send(.pick(0))
-            #expect(click.composer.parkedForSelection == .row(.write(.improve)))
+            #expect(click.composer.parkedForSelection == .row(.write(.question)))
             secure.withLock { $0 = true }
             click.selectionReadsGiveUp()
             #expect(click.document == "@hello" && click.composer.phase == .idle && !click.composer.isLevelTwo,
@@ -735,7 +735,7 @@ struct OneAtTests {
     }
 
     /// Spotlight's files never take the first row nor move the highlight (rule 4 is what is known at once): they join
-    /// below the rows already shown, Ask AI still last, and are never listed alone.
+    /// below the rows already shown (Ask AI first for free text, 0.7.8), and are never listed alone.
     @Test func spotlightsFilesJoinBelowTheRowsShown() {
         let file = SearchResult(name: "Quarterly Report.pdf", path: "/Users/me/Documents/Quarterly Report.pdf")
         func rows(_ noAI: Bool = false, files: [SearchResult]) -> [OneAt.Action] {
@@ -745,7 +745,7 @@ struct OneAtTests {
         let before = rows(files: [])
         let after = rows(files: [file])
         #expect(after.first == before.first && after.first != .open(file), "\(names(after))")
-        #expect(after.last == .write(.question) && after.dropLast().last == .open(file), "\(names(after))")
+        #expect(after.first == .write(.question) && after.last == .open(file) && after.dropLast() == before, "\(names(after))")
         #expect(rows(true, files: [file]).isEmpty, "no row but a file: none")
         // In the composer: the highlight stays on the first row as the files come.
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -1081,7 +1081,7 @@ struct OneAtTests {
         await withInterfaceLanguage("en") {
             let open = field(secureInput: false)
             open.type("@hello")
-            #expect(open.composer.oneAtRows.first == .write(.translate) && open.composer.oneAtRows.contains(.write(.question)),
+            #expect(open.composer.oneAtRows.first == .write(.question) && open.composer.oneAtRows.contains(.write(.translate)),
                     "\(names(open.composer.oneAtRows))")
             let secure = field(secureInput: true)
             secure.type("@hello")
