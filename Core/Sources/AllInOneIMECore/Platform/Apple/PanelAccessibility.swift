@@ -59,7 +59,9 @@ public final class PanelAccessibility {
     }
 
     /// The panel's children: a row element per row shown (`rowFrame`: its place in the view, nil where it isn't laid out),
-    /// then the status and the footer as text.
+    /// then the status and the footer as text. A row nothing picks but that says why (`PanelModel.Row.saysWhy`: drawn
+    /// dimmed, an AI command where AI isn't used, Ask AI with what's in front where the window can't be read) is disabled,
+    /// so VoiceOver says it is dimmed, after its text and why.
     public func children(_ model: PanelModel, rowFrame: (Int) -> NSRect?, statusFrame: NSRect?, footerFrame: NSRect?) -> [Any] {
         guard let view else { return [] }
         let rows = model.rows.indices.compactMap { index in rowFrame(index).map { (index, $0) } }
@@ -67,7 +69,8 @@ public final class PanelAccessibility {
         if let elements, key == madeFor { return elements }
         var made: [NSAccessibilityElement] = []
         for (index, frame) in rows {
-            made.append(element(.row, Self.label(model.rows[index]), frame: frame, in: view, selected: index == model.highlighted))
+            let row = model.rows[index]
+            made.append(element(.row, Self.label(row), frame: frame, in: view, selected: index == model.highlighted, enabled: !row.saysWhy))
         }
         if let status = model.statusText { made.append(element(.staticText, status, frame: statusFrame ?? .zero, in: view)) }
         if !model.footer.isEmpty { made.append(element(.staticText, model.footer, frame: footerFrame ?? .zero, in: view)) }
@@ -76,12 +79,13 @@ public final class PanelAccessibility {
     }
 
     private func element(_ role: NSAccessibility.Role, _ label: String, frame: NSRect, in view: NSView,
-                         selected: Bool = false) -> NSAccessibilityElement {
+                         selected: Bool = false, enabled: Bool = true) -> NSAccessibilityElement {
         let element = NSAccessibilityElement()
         element.setAccessibilityRole(role)
         element.setAccessibilityLabel(label)
         element.setAccessibilityParent(view)
         element.setAccessibilitySelected(selected)
+        element.setAccessibilityEnabled(enabled)
         // Its parent's coordinates, from the bottom left as the accessibility frames are.
         let y = view.isFlipped ? view.bounds.height - frame.maxY : frame.minY
         element.setAccessibilityFrameInParentSpace(NSRect(x: frame.minX, y: y, width: frame.width, height: frame.height))

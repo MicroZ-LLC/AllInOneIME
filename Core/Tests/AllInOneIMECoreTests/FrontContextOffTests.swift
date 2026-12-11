@@ -3,8 +3,9 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// The window in front (0.7.7) stays in the code, switched off (`Features.frontContext`), to come back in 0.7.8: with the
-// switch off every command behaves as in 0.7.6. The tests of the feature itself run with it on (`FrontContextSwitchedOn`).
+// The window in front (0.7.7's) is switched on in 0.7.8 (`Features.frontContext`); with the switch off every command
+// behaves as in 0.7.6. These tests turn it off for their own tasks (`FrontContextSwitchedOff`); the tests of the feature
+// itself say it is on (`FrontContextSwitchedOn`), whatever ships.
 
 /// The window in front on for the suite's tests (`Features.frontContextInTests`), as a build with the switch on has it.
 /// A recursive suite trait is applied to each test function, so it is a test trait too, and it scopes each test case
@@ -21,10 +22,24 @@ struct FrontContextSwitchedOn: SuiteTrait, TestTrait, TestScoping {
     }
 }
 
-/// With the window in front switched off (the shipped state): a request typed after @ is never checked for a pointer, no
+/// The window in front off for the suite's tests (`Features.frontContextInTests`), as a build with the switch off has it.
+struct FrontContextSwitchedOff: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func scopeProvider(for test: Test, testCase: Test.Case?) -> FrontContextSwitchedOff? {
+        testCase == nil ? nil : self
+    }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void) async throws {
+        try await Features.$frontContextInTests.withValue(false) { try await function() }
+    }
+}
+
+/// With the window in front switched off (`FrontContextSwitchedOff`; it ships on in 0.7.8): a request typed after @ is never checked for a pointer, no
 /// read is asked for, no chip, "Reading…" or hint shows, one @'s rows keep the order of release 0.7.6 and one action key
 /// does what it did there; `@agent` and `@reply` in Chrome still take the page (scoped to the reply box's thread or pane),
 /// and Settings words the privacy switch as 0.7.6 did.
+@Suite(FrontContextSwitchedOff())
 struct FrontContextOffTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -79,10 +94,12 @@ struct FrontContextOffTests {
 
     // MARK: - The switch
 
-    @Test func theSwitchIsOffAndATaskCanTurnItOn() {
-        #expect(!Features.frontContextShipped && !Features.frontContext)
-        #expect(Features.$frontContextInTests.withValue(true) { Features.frontContext })
+    /// 0.7.8 ships the switch on; a task (these tests') turns it off for itself, and on again.
+    @Test func theSwitchShipsOnAndATaskCanTurnItOff() {
+        #expect(Features.frontContextShipped)
         #expect(!Features.frontContext)
+        #expect(Features.$frontContextInTests.withValue(nil) { Features.frontContext })
+        #expect(Features.$frontContextInTests.withValue(true) { Features.frontContext })
     }
 
     // MARK: - No pointer check, no read, no chip

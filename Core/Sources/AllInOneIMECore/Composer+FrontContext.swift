@@ -2,22 +2,23 @@ import Foundation
 
 // MARK: - The window in front, read for a request that points at it
 
-/// "@ 这个怎么回", "@ 总结这个", "@translate this": a request that points at what is in front of the user (`FrontPointer`)
-/// takes the text of the window the field is in (`FrontContext`), read by the shell on request, without copy and paste.
-/// It is one more attachment (`Attachment.front`), the third source after the selection and what is pasted (⌃V): the first
-/// that exists wins, never two. It is asked for once a draft, as soon as the text typed points at the window, while the user
-/// types on (`Effect.readFrontContext`, answered by `frontContextRead`); the panel names it before anything is sent
-/// (`SessionText.attachmentHeader`), and the action key waits for it as for a screenshot being read. Only for the AI's
-/// commands (`takesFrontContext`) and one @; never with a selection, an attachment, secure input, No AI, the switch off or a
-/// field that may not be read (`readsFrontContext`, `Config.agentPageContext`).
+/// "@translate 这个", "@reply 这个怎么回", "@improve 上面的": a command that works on a text, typed with a request that points
+/// at what is in front of the user (`FrontPointer`), takes the text of the window the field is in (`FrontContext`), read by
+/// the shell on request, without copy and paste. It is one more attachment (`Attachment.front`), the third source after the
+/// selection and what is pasted (⌃V): the first that exists wins, never two. It is asked for once a draft, as soon as the
+/// text typed points at the window, while the user types on (`Effect.readFrontContext`, answered by `frontContextRead`); the
+/// panel names it before anything is sent (`SessionText.attachmentHeader`), and the action key waits for it as for a
+/// screenshot being read. Only for the AI's commands (`takesFrontContext`) but `@question`; never with a selection, an
+/// attachment, secure input, No AI, the switch off or a field that may not be read (`readsFrontContext`,
+/// `Config.agentPageContext`). A request typed after @ or `@question` offers the window as a row of its own instead, read
+/// before the choice (Composer+AskRows.swift, 0.7.8, revision 10); the reads, pauses and answers of both come through here.
 ///
 /// Nothing of the window is sent before the chip that names what was read was shown (0.7.7, revisions 3 and 6). A word
 /// that ends the text, which may still be being typed ("this" on the way to "thistle"), points once a typing pause follows
 /// it (`Effect.frontPause`, `frontPaused`), so the chip is normally up before the action key; the action key that brings
 /// the window itself (asked for now, or back from aside), or comes while "Reading…" shows, sends nothing: the chip names
-/// what was read, and the next key sends (`waitForFront`; in one @, that key picks no row unless ↑↓ moved the highlight:
-/// `holdOneAtForFront`). A read that took too long isn't asked again in the draft: the next key sends without it (in one
-/// @, Ask AI first).
+/// what was read, and the next key sends (`waitForFront`). A read that took too long isn't asked again in the draft: the
+/// next key sends without it.
 ///
 /// The rule is run again after every change: while the text doesn't point at the window ("这个" on the way to "这个方案",
 /// "esto" to "estoy"), the window is set aside, never sent, and back once it points again (`followFrontUse`); nothing typed
@@ -43,8 +44,11 @@ extension Composer {
     public var readingFrontContext: Bool { attachment == .front(.reading) }
 
     /// Whether the action key was pressed and the request waits for the window being read (or the key asked for it, and
-    /// nothing was sent): what a read that takes too long says (`FrontContext.timedOut`).
-    public var startsWhenFrontRead: Bool { (replyState.startWhenRead || replyState.frontHeld) && readingFrontContext }
+    /// nothing was sent; or Ask AI with what's in front was picked before its read was in, the key held for it): what a
+    /// command's read that takes too long says (`FrontContext.timedOut`).
+    public var startsWhenFrontRead: Bool {
+        (replyState.startWhenRead || replyState.frontHeld) && readingFrontContext || replyState.ahead.picked != nil
+    }
 
     /// Whether `command` takes the window's text: the AI's commands typed through @ (`@question`, `@reply`, `@translate`,
     /// `@improve`, a prompt command, a prompt plugin); not `@agent` (it takes the page itself), `@note`, `@reminder`, a
@@ -57,11 +61,11 @@ extension Composer {
     /// if the text doesn't point at it now). Nil (or nothing in it): nothing readable here, no attachment, a notice once (a
     /// screenshot pasted is the way then). If the action key was pressed for it (`frontHeld`: it asked for it, or came
     /// while "Reading…" showed), nothing is sent now: the chip names what was read, and the next key sends (`heldNotice`
-    /// says so; revision 6); nothing read, the request goes now (in one @, the highlighted row is done, as the key did it),
-    /// as the key meant: nothing of the window goes with it. Only on the draft the key was pressed on, though: one edited
-    /// since (or one @'s highlight moved) was no key's, and only the notice shows (the fourth review's F1). Another read's
-    /// answer does nothing.
+    /// says so; revision 6); nothing read, the request goes now, as the key meant: nothing of the window goes with it. Only
+    /// on the draft the key was pressed on, though: one edited since was no key's, and only the notice shows (the fourth
+    /// review's F1). A read for Ask AI's rows goes to them (`aheadRead`); another read's answer does nothing.
     public func frontContextRead(_ context: FrontContext?, id: Int) -> [Effect] {
+        if let ahead = aheadRead(context, id: id) { return ahead }
         guard replyState.frontID == id, front == .reading else { return [] }
         replyState.frontID = nil
         let held = replyState.frontHeld
@@ -74,34 +78,29 @@ extension Composer {
         }
         setFront(nil, inUse: false)
         effects.insert(.notice(FrontContext.nothingReadable(InterfaceWords(language: messages.language))), at: 0)
-        guard held, replyState.frontHeldOn == heldDraft else { return forField(effects) }
-        if !isLevelTwo, draftCommand != nil {
-            setLevelOnePhase()
-            effects += startAction().effects
-        } else if oneAt != nil {
-            effects += doHighlightedOneAt(run: replyState.frontHeldRuns)
-        }
-        return forField(effects)
+        guard held, replyState.frontHeldOn == heldDraft, !isLevelTwo, draftCommand != nil else { return forField(effects) }
+        setLevelOnePhase()
+        return forField(effects + startAction().effects)
     }
 
     /// The read of request `id` failed (`message` says why: it took longer than `FrontContext.timeout`): the attachment
     /// goes, and a request waiting for it isn't sent, as for a screenshot that couldn't be read. It isn't asked for again
     /// in this draft (the same read would take as long, and its thread may still wait on the app or a disk): the next
-    /// action key sends the request without it (0.7.7, revision 5); in one @, Ask AI stays first for the draft, as with
-    /// the window read, so that the key the notice names asks the AI (revision 6).
+    /// action key sends the request without it (0.7.7, revision 5). Ask AI's rows: nothing readable (`aheadFailed`).
     public func frontContextFailed(_ message: String, id: Int) -> [Effect] {
+        if let ahead = aheadFailed(id: id) { return ahead }
         guard replyState.frontID == id, front == .reading else { return [] }
         replyState.frontID = nil
         (replyState.startWhenRead, replyState.frontHeld) = (false, false)
-        replyState.frontTimedOut = true
         setFront(nil, inUse: false)
         return forField([.notice(message), .updateMarkedText, wantsPanel ? .showPanel : .hidePanel])
     }
 
     /// The pause of `id` (`Effect.frontPause`) is over, the text as it was then: a word that ends it points now, as once a
     /// punctuation mark follows it (the window is asked for, or back on the draft: its chip shows before the action key).
-    /// Another pause's end does nothing.
+    /// Ask AI's rows' pause: `aheadPaused`. Another pause's end does nothing.
     public func frontPaused(id: Int) -> [Effect] {
+        if let ahead = aheadPaused(id: id) { return ahead }
         guard let pause = replyState.frontPause, pause.id == id, pause.text == frontRequest, !isLevelTwo else { return [] }
         replyState.frontPause = nil
         replyState.frontPaused = pause.text
@@ -110,9 +109,9 @@ extension Composer {
 
     /// `effects` for a field the draft isn't in (`draftInPanel`): nothing is marked there, so what would show the
     /// marked text again shows the panel. The window in front is asked for here once the draft points at it
-    /// (`askFrontIfPointed`).
+    /// (`askFrontIfPointed`), or, for Ask AI's rows, once typing pauses (`aheadEffects`).
     func forField(_ effects: [Effect]) -> [Effect] {
-        let effects = effects + askFrontIfPointed(after: effects)
+        let effects = effects + askFrontIfPointed(after: effects) + aheadEffects()
         guard draftInPanel, effects.contains(.updateMarkedText) else { return effects }
         let panel = effects.contains(.showPanel) || effects.contains(.hidePanel)
         return effects.filter { $0 != .updateMarkedText } + (panel ? [] : [.showPanel])
@@ -156,75 +155,59 @@ extension Composer {
     /// goes only once the chip that names what was read was on the draft before the key (`frontShown`): one the key brings
     /// (asked for now, the key having made the text point, or back from aside) is shown, nothing is sent, and the next key
     /// sends (`holdForFront`) once the chip names what was read; a key while the window is read, whoever asked for it,
-    /// sends nothing then nor once it is read (revision 6: `holdWhileReading`). Nil: nothing to wait for (a command that
-    /// doesn't take it doesn't wait for it).
+    /// sends nothing then nor once it is read (revision 6: `holdWhileReading`). `@question` with the row with what's in
+    /// front chosen waits for its read, and sends then (`waitForAhead`). Nil: nothing to wait for (a command that doesn't
+    /// take it doesn't wait for it).
     func waitForFront() -> Response? {
-        if let held = heldForFront(run: true) { return .consumed(held) }
+        if let ahead = waitForAhead() { return .consumed(ahead) }
+        if let held = heldForFront() { return .consumed(held) }
         guard readingFrontContext else { return nil }
-        return .consumed(holdWhileReading(run: true))
+        return .consumed(holdWhileReading())
     }
 
-    /// The action key, ⏎ or Tab (`run` false) on one @ that first makes its text point at the window, or while it is read
-    /// (0.7.7, revisions 5 and 6): no row is picked, the window is asked for (or back from aside) and its chip shows;
-    /// once it is read, Ask AI is first (`attachmentPutsAskFirst`), and the next key does the row first then. So "@
-    /// summarize this" ⏎ ⏎, and ⏎ while "Reading…" shows then ⏎, ask the AI with the window, as a pause and ⏎ do. A row
-    /// the user moved to with ↑↓ is done as chosen (taking the window by its own command's rule). Pinyin still composed is
-    /// put in first where the text it gives would point. Nil: the key does the highlighted row.
-    func holdOneAtForFront(run: Bool) -> [Effect]? {
-        guard draftCommand == nil, let typed = oneAt?.text else { return nil }
-        guard !oneAtHighlightMoved else {
-            replyState.frontHeld = false
-            return nil
-        }
-        if readingFrontContext { return holdWhileReading(run: run) }
-        var effects: [Effect] = []
-        if engineState.isComposing, let engine, frontWanted(final: true, text: typed) { effects = convertComposition(engine) }
-        return heldForFront(run: run).map { effects + $0 }
-    }
-
-    /// What the action key does while the window takes it rather than the request (`waitForFront`, `holdOneAtForFront`):
-    /// the window it brings shown, or "Reading…" again while one it brought is read. Nil: the key goes on.
-    private func heldForFront(run: Bool) -> [Effect]? {
-        if replyState.frontHeld, readingFrontContext { return holdWhileReading(run: run) }
+    /// What the action key does while the window takes it rather than the request (`waitForFront`): the window it brings
+    /// shown, or "Reading…" again while one it brought is read. Nil: the key goes on.
+    private func heldForFront() -> [Effect]? {
+        guard frontTaken else { return nil }
+        if replyState.frontHeld, readingFrontContext { return holdWhileReading() }
         if frontTaken { replyState.frontPaused = frontRequest }
         followFrontUse(final: true)
-        if frontWanted(final: true) { return holdForFront([askFront()], run: run) }
-        if !replyState.frontShown, frontOnDraft { return holdForFront([], run: run) }
+        if frontWanted(final: true) { return holdForFront([askFront()]) }
+        if !replyState.frontShown, frontOnDraft { return holdForFront([]) }
         return nil
     }
 
     /// The action key brought the window (`waitForFront`): nothing is sent; its chip shows. Being read, it waits for the
-    /// read (`frontHeld`: once read, `frontContextRead` says the next key sends it; nothing read, the request goes, `run`
-    /// as the key does the row in one @); read, that is said now (`heldNotice`).
-    private func holdForFront(_ ask: [Effect], run: Bool) -> [Effect] {
+    /// read (`frontHeld`: once read, `frontContextRead` says the next key sends it; nothing read, the request goes); read,
+    /// that is said now (`heldNotice`).
+    private func holdForFront(_ ask: [Effect]) -> [Effect] {
         replyState.startWhenRead = false
-        (replyState.frontHeld, replyState.frontHeldRuns, replyState.frontHeldOn) = (readingFrontContext, run, heldDraft)
+        (replyState.frontHeld, replyState.frontHeldOn) = (readingFrontContext, heldDraft)
         return ask + heldNotice() + [.updateMarkedText, .showPanel]
     }
 
-    /// The action key while "Reading…" shows (revision 6): nothing is sent, no row is picked; once read, the chip names
-    /// the window and the next key sends (`frontContextRead`); nothing read, the request goes then (`run`: as the key does
-    /// one @'s row).
-    private func holdWhileReading(run: Bool) -> [Effect] {
+    /// The action key while "Reading…" shows (revision 6): nothing is sent; once read, the chip names the window and the
+    /// next key sends (`frontContextRead`); nothing read, the request goes then.
+    private func holdWhileReading() -> [Effect] {
         replyState.startWhenRead = false
-        (replyState.frontHeld, replyState.frontHeldRuns, replyState.frontHeldOn) = (true, run, heldDraft)
+        (replyState.frontHeld, replyState.frontHeldOn) = (true, heldDraft)
         return [.notice(FrontContext.reading(InterfaceWords(language: messages.language))), .showPanel]
     }
 
-    /// What a key held for the window is pressed on (`ReplyState.frontHeldOn`): the draft, the pinyin still composed in
-    /// it, one @'s text and highlighted row as they are with it.
+    /// What a key held for the window is pressed on (`ReplyState.frontHeldOn`, `FrontAhead.picked`): the draft, the pinyin
+    /// still composed in it, one @'s text and the row highlighted (one @'s, `@question`'s) as they are with it, and, for
+    /// Ask AI's rows, the app in front (R10.3: another app there drops the key).
     struct HeldDraft: Equatable {
         var draft: String
         var composing: String
         var oneAt: String?
         var row: String?
+        var app: String?
     }
 
     /// The draft as it is now, as a held key would find it (`HeldDraft`).
     private var heldDraft: HeldDraft {
-        let typed = oneAt?.text, rows = typed == nil ? [] : oneAtRows
-        let row = rows.indices.contains(oneAtHighlighted) ? rows[oneAtHighlighted].id : nil
-        return HeldDraft(draft: draft, composing: engineState.isComposing ? engineState.preedit : "", oneAt: typed, row: row)
+        HeldDraft(draft: draft, composing: engineState.isComposing ? engineState.preedit : "", oneAt: nil, row: nil)
     }
 
     /// "⏎ again to send with it", once a draft, when the chip of a window the action key brought names what was read.
@@ -234,7 +217,7 @@ extension Composer {
         return [.notice(FrontContext.sendAgain(InterfaceWords(language: messages.language)))]
     }
 
-    /// Whether the window is to be asked for now: an AI command's draft (or one @) whose text (`text`, else
+    /// Whether the window is to be asked for now: an AI command's draft (not `@question`'s) whose text (`text`, else
     /// `frontRequest`) points at it (`FrontPointer`, `final` at the action key, `paused` as after a typing pause), with no
     /// selection (nor one being read) and nothing attached, not asked for (or taken away, or read too slowly) in this
     /// draft yet; then the switch on, a field that may be read, AI here and no secure input.
@@ -253,13 +236,13 @@ extension Composer {
         FrontPointer.points(at: text, final: final || replyState.frontPaused == text, converts: draftCommand?.kind == .convert)
     }
 
-    /// Whether the draft takes the window at all: one @ (the row picked decides), or a command that does
-    /// (`takesFrontContext`).
+    /// Whether the draft takes the window by the pointer's rule: a command that does (`takesFrontContext`), but `@question`,
+    /// whose request offers it as a row of its own, as one @'s (Composer+AskRows.swift).
     var frontTaken: Bool {
         // The one gate of the window in front (`Features.frontContext`): off, no draft takes it, so no pointer is looked
         // for, no read is asked for or waited for, no chip shows and the keys and one @'s rows are as in 0.7.6.
         guard Features.frontContext else { return false }
-        guard let command = draftCommand else { return oneAt != nil }
+        guard let command = draftCommand, command != .question else { return false }
         return Self.takesFrontContext(command)
     }
 
@@ -301,7 +284,7 @@ extension Composer {
     /// it moved.
     @discardableResult
     func followFrontUse(final: Bool) -> Bool {
-        guard let current = front else { return false }
+        guard frontTaken, let current = front else { return false }
         var attached = false
         if case .front? = attachment { attached = true } else if attachment != nil { return false }
         let use = frontInUse(final: final)
@@ -325,11 +308,13 @@ extension Composer {
     /// is then what is asked about: `FrontPointer.isOnlyPointer`); for `@translate` and `@improve`, whose text the window's
     /// is, what is left once the pointer goes, their instruction (`FrontPointer.remainder`: "上面的，翻成日语" → "翻成日语").
     /// A saved question asked again (`saved`, ⌘R) was typed about another window: it never takes this one (revision 5).
+    /// `@question` with the row with what's in front chosen takes the window read for it (`attachAheadIfChosen`).
     func typedBesideFront(_ typed: String, saved: Bool = false) -> String {
         if saved {
-            replyState.frontDone = true
+            (replyState.frontDone, replyState.ahead.done) = (true, true)
             setFront(nil, inUse: false)
         }
+        attachAheadIfChosen()
         followFrontUse(final: true)
         guard case .front(.ready)? = attachment else { return typed }
         if draftCommand?.kind == .convert { return FrontPointer.remainder(typed) }
@@ -349,14 +334,12 @@ extension Composer {
         return front.text(limit: FrontContext.limit(provider))
     }
 
-    /// One @'s rows put Ask AI first: a screenshot or a message attached, or the window read (never while it is read: the
-    /// first row doesn't change under the user's fingers then), or its read timed out in this draft (revision 6: the
-    /// notice's "⏎ sends without it" asks the AI).
+    /// One @'s rows put Ask AI first: a screenshot or a message attached (one @ takes the window only as Ask AI with what's
+    /// in front picked: Composer+AskRows.swift, whose rows keep their order whatever the read answered).
     var attachmentPutsAskFirst: Bool {
         switch attachment {
-        case nil: return replyState.frontTimedOut
-        case .front(.reading)?: return false
-        case .screenshot?, .copiedText?, .front(.ready)?: return true
+        case nil, .front?: return false
+        case .screenshot?, .copiedText?: return true
         }
     }
 }

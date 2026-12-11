@@ -204,7 +204,7 @@ public final class InputSession {
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
         composer.readFieldText = { [weak self] in self?.readFieldText() }
         composer.pageContextApplies = { [weak self] in self.map { $0.agentPageContext && $0.pageSource() != nil } ?? false }
-        composer.readsFrontContext = { [weak self] in self?.frontMayBeRead() ?? false }
+        connectFrontContext()  // whether the window in front may be read, and is (InputSession+FrontContext.swift)
         composer.finishesSuggestionPrefix = { [weak self] typed in self?.suggestionsPrefixFinished(by: typed) ?? false }
         // This week's stats: the characters typed, as a number (InputSession+WeekStats.swift).
         composer.typedIntoField = { [weak self] typed in self?.countTyped(typed) }

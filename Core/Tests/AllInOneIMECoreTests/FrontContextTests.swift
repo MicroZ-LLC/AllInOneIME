@@ -4,7 +4,10 @@ import Testing
 @testable import AllInOneIMECore
 
 /// The window in front read for a request that points at it (`FrontContext`, Composer+FrontContext.swift): when the
-/// composer asks for it, what the panel calls it, how the request takes it, and the session's seam to the shell.
+/// composer asks for it, what the panel calls it, how the request takes it, and the session's seam to the shell. The
+/// commands that keep the pointer's rule and its chip are those that work on a text (`@translate`, `@improve`, `@reply`, a
+/// prompt command: `@explain` here); `@question` and one @ offer the window as a row of their own
+/// (FrontContextAskRowsTests, 0.7.7, revision 8).
 @Suite(FrontContextSwitchedOn())
 struct FrontContextTests {
     typealias Effect = Composer.Effect
@@ -15,12 +18,18 @@ struct FrontContextTests {
 
     // MARK: - Helpers
 
+    /// A prompt command of the user's: it takes the window by the pointer's rule, as `@question` did before revision 8.
+    static let explain = CustomCommand(name: "explain", type: .prompt, prompt: "Explain it.")
+
     func composer(reads: Bool = true) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
+        c.commands = Command.catalog([Self.explain])
         c.readsFrontContext = { reads }
         return c
     }
+
+    func isExplain(_ command: Command?) -> Bool { command?.name == "explain" }
 
     @discardableResult
     func type(_ text: String, _ c: Composer) -> [Effect] {
@@ -60,7 +69,7 @@ struct FrontContextTests {
 
     @Test func aPointerAsksOnceAndTheChipNamesWhatWasRead() throws {
         let c = composer()
-        let effects = draft(c, "question", "what is this?")
+        let effects = draft(c, "explain", "what is this?")
         let id = try #require(asks(effects).first)
         #expect(asks(effects).count == 1)
         #expect(c.attachment == .front(.reading) && header(c) == ["Reading…"])
@@ -75,40 +84,42 @@ struct FrontContextTests {
     /// or a space follows it, or at the action key.
     @Test func aWordStillBeingTypedAsksOnceItEnds() {
         let c = composer()
-        #expect(asks(draft(c, "question", "summarize this ")).isEmpty && c.attachment == nil)
+        #expect(asks(draft(c, "explain", "summarize this ")).isEmpty && c.attachment == nil)
         #expect(asks(type("?", c)).count == 1)
         let typing = composer()
-        #expect(asks(draft(typing, "question", "esto")).isEmpty)
+        #expect(asks(draft(typing, "explain", "esto")).isEmpty)
         #expect(asks(type("y cansado", typing)).isEmpty && typing.attachment == nil)  // point 13: never asked
     }
 
     @Test func noPointerNeverAsks() {
         let c = composer()
-        #expect(asks(draft(c, "question", "what is the weather today")).isEmpty)
+        #expect(asks(draft(c, "explain", "what is the weather today")).isEmpty)
         #expect(c.attachment == nil)
     }
 
-    /// Point 15: the text to work on, as before the feature: never asked, Improve where it was.
+    /// Point 15: the text to work on, as before the feature: `@improve` never asks for the window; one @'s rows are those
+    /// with the switch off but for Ask AI with what's in front beside Ask AI (revision 8).
     @Test func pleaseImproveThisSentenceIsAsBefore() {
         for text in ["please improve this sentence", "improve this sentence: I has a apple", "I think this is a good idea"] {
+            let improve = composer()
+            let typed = draft(improve, "improve", text)
+            #expect(asks(typed).isEmpty && !typed.contains { if case .frontPause = $0 { true } else { false } }, "\(text)")
             let c = composer()
-            c.commands = Command.catalog([])
             _ = c.handleKeyDown(at)
             #expect(asks(type(text, c)).isEmpty, "\(text)")
             let off = composer(reads: false)
-            off.commands = Command.catalog([])
             _ = off.handleKeyDown(at)
             type(text, off)
-            #expect(c.oneAtRows == off.oneAtRows, "\(text)")
+            #expect(c.oneAtRows.filter { $0 != .askFront } == off.oneAtRows, "\(text)")
         }
     }
 
     @Test func aSelectionOrAnAttachmentComesFirst() {
         let selected = composer()
         selected.readSelection = { .init(text: "hello there") }
-        #expect(asks(draft(selected, "question", "what is this?")).isEmpty)
+        #expect(asks(draft(selected, "explain", "what is this?")).isEmpty)
         let pasted = composer()
-        draft(pasted, "question", "")
+        draft(pasted, "explain", "")
         guard case let .readClipboard(id)? = pasted.handleKeyDown(controlV).effects.last,
               case let .recognizeText(_, recognition)? = pasted.pasted(.image(Data([1, 2, 3])), id: id).last else {
             Issue.record("no screenshot read")
@@ -126,79 +137,42 @@ struct FrontContextTests {
         noAI.aiAllowed = { false }
         let off = composer(reads: false)
         for c in [secure, noAI, off] {
-            #expect(asks(draft(c, "question", "what is this?")).isEmpty)
+            #expect(asks(draft(c, "explain", "what is this?")).isEmpty)
             #expect(c.attachment == nil && header(c).isEmpty)
         }
     }
 
-    @Test func onlyTheAIsCommandsAndOneAtAsk() throws {
-        for command in ["note", "agent", "reminder"] {
+    /// The pointer's rule asks only for the AI's commands that work on a text; `@question` and one @ offer the window as a
+    /// row of their own instead (revision 8: read once typing pauses, never by the pointer at once).
+    @Test func onlyTheAIsCommandsAsk() throws {
+        for command in ["note", "agent", "reminder", "question"] {
             let c = composer()
             #expect(asks(draft(c, command, "this?")).isEmpty, "@\(command)")
         }
-        for command in ["question", "reply", "translate", "improve"] {
+        for command in ["explain", "reply", "translate", "improve"] {
             let c = composer()
             #expect(asks(draft(c, command, "this?")).count == 1, "@\(command)")
         }
         let one = composer()
-        one.commands = Command.catalog([])
-        var effects = one.handleKeyDown(at).effects
-        effects += type("summarize this?", one)
-        let id = try #require(asks(effects).first)
-        #expect(asks(effects).count == 1)
-        _ = one.frontContextRead(slack, id: id)
-        #expect(one.oneAtRows.first == .write(.question))  // read: Ask AI first, as with a screenshot
-    }
-
-    /// Point 14: the first row of one @ doesn't change while "Reading…" shows; Ask AI goes first once the window is read.
-    @Test func oneAtsFirstRowStaysWhileTheWindowIsRead() throws {
-        let one = composer()
-        one.commands = Command.catalog([])
         _ = one.handleKeyDown(at)
-        let id = try #require(asks(type("what is this?", one)).first)
-        let off = composer(reads: false)
-        off.commands = Command.catalog([])
-        _ = off.handleKeyDown(at)
-        type("what is this?", off)
-        #expect(one.attachment == .front(.reading) && one.oneAtRows == off.oneAtRows)
-        _ = one.frontContextRead(slack, id: id)
-        #expect(one.oneAtRows.first == .write(.question))
-        // Nothing readable: the rows as they were.
-        let none = composer()
-        none.commands = Command.catalog([])
-        _ = none.handleKeyDown(at)
-        let nothing = try #require(asks(type("what is this?", none)).first)
-        _ = none.frontContextRead(nil, id: nothing)
-        #expect(none.oneAtRows == off.oneAtRows)
+        let effects = type("summarize this?", one)
+        #expect(asks(effects).isEmpty && one.attachment == nil && one.oneAtRows.first == .askFront)
     }
 
     @Test func takenAwayItDoesNotComeBack() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "this?")).first)
+        let id = try #require(asks(draft(c, "explain", "this?")).first)
         _ = c.frontContextRead(slack, id: id)
         for _ in 0..<5 { _ = c.handleKeyDown(backspaceKey) }
-        #expect(c.draft == "@question " && c.attachment != nil)  // nothing typed: still on, for ⌫ to take off
+        #expect(c.draft == "@explain " && c.attachment != nil)  // nothing typed: still on, for ⌫ to take off
         _ = c.handleKeyDown(backspaceKey)  // nothing typed after the command: the attachment goes
-        #expect(c.draft == "@question " && c.attachment == nil)
+        #expect(c.draft == "@explain " && c.attachment == nil)
         #expect(asks(type("what is this?", c)).isEmpty && c.attachment == nil)
     }
 
-    @Test func oneAtTakesItAwayWithNothingAfterTheMagicKey() throws {
-        let c = composer()
-        c.commands = Command.catalog([])
-        _ = c.handleKeyDown(at)
-        let id = try #require(asks(type("this?", c)).first)
-        _ = c.frontContextRead(slack, id: id)
-        for _ in 0..<5 { _ = c.handleKeyDown(backspaceKey) }
-        #expect(c.draft == "@" && c.attachment != nil)
-        _ = c.handleKeyDown(backspaceKey)
-        #expect(c.draft == "@" && c.attachment == nil)
-        #expect(asks(type("this?", c)).isEmpty)
-    }
-
-    /// ⌫ after the magic key alone takes the window's chip off, the "@" staying; a pasted screenshot goes with the "@" there,
-    /// as before 0.7.7 (revision 5).
-    @Test func oneAtsBackspaceTakesOnlyTheWindowOff() throws {
+    /// ⌫ after the magic key alone: a pasted screenshot goes with the "@" there, as before 0.7.7 (one @ never has the
+    /// window's chip: revision 8).
+    @Test func oneAtsBackspaceTakesTheScreenshotWithTheAt() throws {
         let c = composer()
         c.commands = Command.catalog([])
         _ = c.handleKeyDown(at)
@@ -212,16 +186,6 @@ struct FrontContextTests {
         #expect(c.draft == "@" && c.attachment == .screenshot(.recognizing))
         _ = c.handleKeyDown(backspaceKey)
         #expect(c.draft.isEmpty && c.attachment == nil)
-
-        let window = composer()
-        _ = window.handleKeyDown(at)
-        let read = try #require(asks(type("this?", window)).first)
-        _ = window.frontContextRead(slack, id: read)
-        for _ in 0..<5 { _ = window.handleKeyDown(backspaceKey) }
-        #expect(window.draft == "@" && window.attachment == .front(.ready(slack)))
-        _ = window.handleKeyDown(backspaceKey)
-        #expect(window.draft == "@" && window.attachment == nil)
-        #expect(asks(type("this?", window)).isEmpty)
     }
 
     // MARK: - The text that stops pointing
@@ -229,7 +193,7 @@ struct FrontContextTests {
     /// Point 13: "@ 这个" read, then deleted and something else typed: the window is set aside, and nothing of it goes.
     @Test func textThatStopsPointingSetsTheWindowAside() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "this?")).first)
+        let id = try #require(asks(draft(c, "explain", "this?")).first)
         _ = c.frontContextRead(slack, id: id)
         for _ in 0..<5 { _ = c.handleKeyDown(backspaceKey) }
         type("what is the weather today", c)
@@ -238,7 +202,7 @@ struct FrontContextTests {
         #expect(input == "what is the weather today")
         // Pointing again: back on the draft.
         let back = composer()
-        let again = try #require(asks(draft(back, "question", "this?")).first)
+        let again = try #require(asks(draft(back, "explain", "this?")).first)
         _ = back.frontContextRead(slack, id: again)
         type(" x", back)
         #expect(back.attachment == nil)
@@ -250,7 +214,7 @@ struct FrontContextTests {
     /// Read while it pointed, answered once it didn't: set aside, never sent.
     @Test func aReadAnsweredOnceTheTextStoppedPointingIsSetAside() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "this?")).first)
+        let id = try #require(asks(draft(c, "explain", "this?")).first)
         _ = c.handleKeyDown(backspaceKey)
         type(" sentence", c)
         _ = c.frontContextRead(slack, id: id)
@@ -265,7 +229,7 @@ struct FrontContextTests {
     /// of the window goes before its chip was shown); the next key sends it.
     @Test func theActionKeyAsksForTheLastWordAndTheNextKeySendsIt() throws {
         let c = composer()
-        #expect(asks(draft(c, "question", "how do I answer this")).isEmpty)
+        #expect(asks(draft(c, "explain", "how do I answer this")).isEmpty)
         let waiting = c.handleKeyDown(enterKey).effects
         let id = try #require(asks(waiting).first)
         #expect(started(waiting) == nil && !c.isLevelTwo)
@@ -273,7 +237,7 @@ struct FrontContextTests {
         #expect(started(read) == nil && !c.isLevelTwo && header(c) == ["Slack: conversation, 2 messages"])
         #expect(read.contains(.notice(FrontContext.sendAgain(InterfaceWords(language: c.messages.language)))))
         let (command, input) = try #require(started(c.handleKeyDown(enterKey).effects))
-        #expect(command == .question)
+        #expect(isExplain(command))
         #expect(input == Prompt.withFrontContext("how do I answer this", slack, limit: FrontContext.limit(c.provider)))
     }
 
@@ -281,7 +245,7 @@ struct FrontContextTests {
     /// what was read, the notice says the next key sends, and it does.
     @Test func theActionKeyWhileReadingShowsTheChipThenTheNextKeySends() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "how do I answer this?")).first)
+        let id = try #require(asks(draft(c, "explain", "how do I answer this?")).first)
         let waiting = c.handleKeyDown(enterKey).effects
         #expect(started(waiting) == nil && asks(waiting).isEmpty && !c.isLevelTwo && c.startsWhenFrontRead)
         let read = c.frontContextRead(slack, id: id)
@@ -294,7 +258,7 @@ struct FrontContextTests {
     /// ... and with nothing read, the request goes then, without it.
     @Test func theActionKeyWhileReadingSendsWithoutWhenNothingIsRead() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "how do I answer this?")).first)
+        let id = try #require(asks(draft(c, "explain", "how do I answer this?")).first)
         _ = c.handleKeyDown(enterKey)
         let (_, input) = try #require(started(c.frontContextRead(nil, id: id)))
         #expect(input == "how do I answer this?" && c.attachment == nil)
@@ -304,7 +268,7 @@ struct FrontContextTests {
     /// the request without it (revision 5: a read that hangs isn't waited for again and again).
     @Test func aReadThatTimesOutSendsNothingThenTheNextKeySendsWithout() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "this?")).first)
+        let id = try #require(asks(draft(c, "explain", "this?")).first)
         _ = c.handleKeyDown(enterKey)
         #expect(c.startsWhenFrontRead)
         let effects = c.frontContextFailed("too long", id: id)
@@ -313,10 +277,10 @@ struct FrontContextTests {
         #expect(c.frontContextRead(slack, id: id).isEmpty)  // a late answer does nothing
         let again = c.handleKeyDown(enterKey).effects
         #expect(asks(again).isEmpty)
-        #expect(started(again).map { $0.0 == .question && $0.1 == "this?" } == true)
+        #expect(started(again).map { isExplain($0.0) && $0.1 == "this?" } == true)
         // Timed out while typing: not read again as the text changes; the key sends without it.
         let typing = composer()
-        let first = try #require(asks(draft(typing, "question", "this?")).first)
+        let first = try #require(asks(draft(typing, "explain", "this?")).first)
         #expect(!typing.startsWhenFrontRead)
         _ = typing.frontContextFailed("too long", id: first)
         #expect(asks(type(" What is this?", typing)).isEmpty)
@@ -334,20 +298,20 @@ struct FrontContextTests {
     @Test func thePointerTypedWithTheActionKeyIsReadFirst() throws {
         let c = composer()
         c.readsFrontContext = { false }
-        draft(c, "question", "what is this?")
+        draft(c, "explain", "what is this?")
         c.readsFrontContext = { true }  // as if the key converted the pinyin that points
         let effects = c.handleKeyDown(enterKey).effects
         let id = try #require(asks(effects).first)
         #expect(started(effects) == nil)
         #expect(started(c.frontContextRead(slack, id: id)) == nil && c.attachment == .front(.ready(slack)))
-        #expect(started(c.handleKeyDown(enterKey).effects)?.0 == .question)
+        #expect(isExplain(started(c.handleKeyDown(enterKey).effects)?.0))
     }
 
     // MARK: - Context or the text worked on
 
     @Test func onlyThePointerIsTheTextWorkedOn() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "this?")).first)
+        let id = try #require(asks(draft(c, "explain", "this?")).first)
         _ = c.frontContextRead(slack, id: id)
         let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
         #expect(input == Prompt.withFrontContext("", slack, limit: FrontContext.limit(c.provider)))
@@ -405,7 +369,6 @@ struct FrontContextTests {
     /// Point 15 through one @: "please improve this sentence" never asks, and Improve runs at once on what is typed.
     @Test func oneAtsImproveRowDoesNotWaitForTheWindow() throws {
         let c = composer()
-        c.commands = Command.catalog([])
         _ = c.handleKeyDown(at)
         #expect(asks(type("please improve this sentence", c)).isEmpty)
         guard let improve = c.oneAtRows.firstIndex(of: .write(.improve)) else {
@@ -420,7 +383,7 @@ struct FrontContextTests {
 
     @Test func moreThanThePointerMakesItContext() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "what does this mean, briefly")).first)
+        let id = try #require(asks(draft(c, "explain", "what does this mean, briefly")).first)
         _ = c.frontContextRead(slack, id: id)
         let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
         #expect(input.hasPrefix("what does this mean, briefly\n\n" + Prompt.frontContextRule))
@@ -441,7 +404,7 @@ struct FrontContextTests {
 
     @Test func nothingReadableIsSaidOnceAndTheRequestGoesWithoutIt() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "what is this?")).first)
+        let id = try #require(asks(draft(c, "explain", "what is this?")).first)
         let effects = c.frontContextRead(nil, id: id)
         #expect(c.attachment == nil && header(c).isEmpty)
         #expect(effects.contains(.notice(FrontContext.nothingReadable(InterfaceWords(language: c.messages.language)))))
@@ -452,7 +415,7 @@ struct FrontContextTests {
 
     @Test func aScreenshotPastedTakesItsPlace() throws {
         let c = composer()
-        let id = try #require(asks(draft(c, "question", "this?")).first)
+        let id = try #require(asks(draft(c, "explain", "this?")).first)
         guard case let .readClipboard(paste)? = c.handleKeyDown(controlV).effects.last else {
             Issue.record("no clipboard read")
             return
@@ -539,9 +502,9 @@ struct FrontContextTests {
         }
         let host = FakeHost(services: services)
         host.focus()
-        host.type("@question")
+        host.type("@translate")
         _ = host.press(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
-        host.type("what is this?")
+        host.type("this?")
         #expect(host.settle { host.composer.attachment == .front(.ready(read)) })
         #expect(asked.withLock { $0 } == 1)
         #expect(host.panel?.header.contains("Slack: conversation, 2 messages") == true
@@ -551,11 +514,11 @@ struct FrontContextTests {
     @Test func aShellThatReadsNothingSaysSoAndNoChipShows() {
         let host = FakeHost(services: SessionServices(loadSettings: { Config.default }))
         host.focus()
-        host.type("@question")
+        host.type("@translate")
         _ = host.press(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
-        host.type("what is this?")
+        host.type("this?")
         // Answered at once: nothing waits for a read that won't come.
-        #expect(host.composer.attachment == nil && host.composer.draft == "@question what is this?")
+        #expect(host.composer.attachment == nil && host.composer.draft == "@translate this?")
         let said = [host.noticeAlone, host.panel?.detail].compactMap { $0 }
         let hint = ["en", "zh-Hans"].map { FrontContext.nothingReadable(InterfaceWords(language: $0)) }
         #expect(said.contains { hint.contains($0) }, "\(said)")
@@ -573,9 +536,9 @@ struct FrontContextTests {
         }
         let host = FakeHost(services: services)
         host.focus()
-        host.type("@question")
+        host.type("@translate")
         _ = host.press(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
-        host.type("what is this?")
+        host.type("this?")
         #expect(asked.withLock { $0 } == 0 && host.composer.attachment == nil)
     }
 
@@ -592,9 +555,9 @@ struct FrontContextTests {
             let host = FakeHost(services: services)
             if unknown { host.cannotTellPasswordField = true } else { host.passwordField = true }
             host.focus()
-            host.type("@question")
+            host.type("@translate")
             _ = host.press(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
-            host.type("what is this?")
+            host.type("this?")
             #expect(asked.withLock { $0 } == 0 && host.composer.attachment == nil, "unknown: \(unknown)")
         }
     }

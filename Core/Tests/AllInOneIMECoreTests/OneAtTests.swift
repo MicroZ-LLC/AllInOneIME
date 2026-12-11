@@ -1050,7 +1050,7 @@ struct OneAtTests {
     /// Whether `row` is one the AI does (a writing action, an instruction for the selection, an AI command).
     func asksAI(_ row: OneAt.Action) -> Bool {
         switch row {
-        case .write, .edit: return true
+        case .write, .edit, .askFront: return true
         case let .command(command): return command.usesAI
         case .value, .open, .reminder: return false
         }

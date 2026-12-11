@@ -452,22 +452,8 @@ public struct PanelPresenter {
             pagedFrom = composer.recipientFirstShown
             if let note = composer.recipientNote { model.status = .hint(note) }
             model.footer = t.tr("\(enter) / Tab 选择收件人 · ↑↓ · Esc 取消", "\(enter) / Tab pick the recipient · ↑↓ · Esc cancel")
-        } else if !composer.questionMatches.isEmpty {
-            // "@question " and nothing (or a few words) after it: the recent questions with them, newest first; one picked
-            // shows its saved answer.
-            let digits = composer.questionDigitsPick, key = name(composer.actionKey)
-            model.rows = composer.questionMatches.enumerated().map { index, entry in
-                Row(label: digits ? String(index + 1) : "", text: SessionText.preview(entry.question.replacingOccurrences(of: "\n", with: " ")),
-                    comment: t.ago(entry.date), kind: .candidate)
-            }
-            model.highlighted = composer.questionHighlight
-            model.status = .hint(composer.sentText.isEmpty
-                                 ? t.tr("最近问过的：选一个看当时的答案，或者写新问题", "Recently asked: pick one to see its answer again, or write a new question")
-                                 : SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms))
-            model.footer = composer.questionHighlight != nil
-                ? t.tr("\(key) 看保存的答案 · ↑↓ 选择 · Esc 清除", "\(key) show the saved answer · ↑↓ choose · Esc clear")
-                : digits ? t.tr("数字 / ↑↓ 选一个看答案 · \(paste) 粘贴 · Esc 清除", "Digits / ↑↓ pick one to see its answer · \(paste) paste · Esc clear")
-                : t.tr("\(key) 问这个新问题 · ↑↓ 选一个看答案 · Esc 清除", "\(key) ask it · ↑↓ pick one to see its answer · Esc clear")
+        } else if !composer.questionMatches.isEmpty || !composer.questionAskRows.isEmpty {
+            questionPanel(composer, into: &model)  // PanelPresenter+Question.swift
         } else if !composer.draft.isEmpty {
             // An @ command with what follows it (a command being typed is the palette, above).
             model.status = .hint(SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms))
