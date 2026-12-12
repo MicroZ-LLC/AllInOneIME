@@ -227,7 +227,9 @@ extension Composer {
                                         window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
         if context.isEmpty, !pageContextApplies() { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
-        let input = Prompt.replyMessage(context)
+        let built = Prompt.replyMessageWithLayers(context)
+        replyState.escapedPrompt = built
+        let input = built.text
         replyState.context = context
         let id = beginRequest(command)
         let start: Effect
@@ -246,6 +248,13 @@ extension Composer {
     /// `commands` (it and those inside its text) counts as used, and code in the text that wasn't run (`codeLeft`) is said.
     func requestStarted(_ start: Effect, commands: [Command], codeLeft: Bool) -> Response {
         .consumed([start, .updateMarkedText, .showPanel] + commands.map(used) + (codeLeft ? [.notice(messages.codeNotRun)] : []))
+    }
+
+    /// The UTF-16 ranges of XML-escaped context layers in `input` when `input` was built by `Prompt` with escaped
+    /// layers (`Prompt.replyMessageWithLayers`, `Prompt.withScreenshotWithLayers`, `Prompt.withFrontContextWithLayers`);
+    /// empty for raw user input.
+    public func escapedLayers(for input: String) -> [NSRange] {
+        replyState.escapedPrompt?.text == input ? replyState.escapedPrompt?.escapedLayers ?? [] : []
     }
 
     /// `@reply`'s rows: "0" what was typed (none when nothing was), "1"–"3" the replies.
@@ -413,6 +422,8 @@ struct ReplyState {
     var frontHeldSaid = false
     /// The window read ahead for Ask AI's rows (Composer+AskRows.swift).
     var ahead = Composer.FrontAhead()
+    /// The last prompt constructed with explicit XML-escaped context layers, so `Redaction` unescapes only those spans.
+    var escapedPrompt: PromptText?
 
     /// The draft is done: what it had attached goes (the hooks stay).
     mutating func draftEnded() {
@@ -425,6 +436,7 @@ struct ReplyState {
         startWhenRead = false
         context = nil
         image = nil
+        escapedPrompt = nil
         followUpEnded()
     }
 

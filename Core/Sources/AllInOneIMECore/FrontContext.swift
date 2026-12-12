@@ -236,10 +236,27 @@ extension Prompt {
     /// close the tag), after `frontContextRule`. Nothing typed but the pointer ("@question 这个"): the window's text alone,
     /// the text worked on.
     public static func withFrontContext(_ typed: String, _ front: FrontContext, limit: Int) -> String {
-        let app = escaped(front.app).replacingOccurrences(of: "\"", with: "&quot;")
-        let block = "\(frontContextRule)\n<front_window app=\"\(app)\" kind=\"\(front.kind)\">\n"
-            + escaped(front.text(limit: limit)) + "\n</front_window>"
+        withFrontContextWithLayers(typed, front, limit: limit).text
+    }
+
+    /// `withFrontContext` together with the exact UTF-16 ranges of the XML-escaped `app` attribute and window body.
+    public static func withFrontContextWithLayers(_ typed: String, _ front: FrontContext, limit: Int) -> PromptText {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty ? block : typed + "\n\n" + block
+        var out = typed.isEmpty ? "" : typed + "\n\n"
+        var layers: [NSRange] = []
+        out += "\(frontContextRule)\n<front_window app=\""
+        let appStart = (out as NSString).length
+        let app = escaped(front.app).replacingOccurrences(of: "\"", with: "&quot;")
+        out += app
+        let appLen = (app as NSString).length
+        if appLen > 0 { layers.append(NSRange(location: appStart, length: appLen)) }
+        out += "\" kind=\"\(front.kind)\">\n"
+        let bodyStart = (out as NSString).length
+        let body = escaped(front.text(limit: limit))
+        out += body
+        let bodyLen = (body as NSString).length
+        if bodyLen > 0 { layers.append(NSRange(location: bodyStart, length: bodyLen)) }
+        out += "\n</front_window>"
+        return PromptText(out, escapedLayers: layers)
     }
 }
