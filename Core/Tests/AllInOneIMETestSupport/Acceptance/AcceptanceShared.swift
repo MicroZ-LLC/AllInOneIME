@@ -116,9 +116,20 @@ public enum AcceptanceGolden {
                 body = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
                 headers["Authorization"] = headers["Authorization"].map { String($0.prefix { $0 != "," }) + ", <signature>" }
             }
-            let lines = headers.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+            // FoundationNetworking title-cases names set in lowercase; Apple's Foundation keeps their spelling.
+            // Put only those known names back before sorting, so the release hash still checks every header and byte.
+            let lowercaseNames: Set<String> = ["x-api-key", "x-goog-api-key", "anthropic-version", "anthropic-beta"]
+            let lines = headers.map { name, value in
+                (lowercaseNames.contains(name.lowercased()) ? name.lowercased() : name, value)
+            }.sorted { $0.0 < $1.0 }.map { "\($0.0): \($0.1)" }
+            var bodyText = String(decoding: body, as: UTF8.self)
+            #if os(Linux)
+            // JSONSerialization prints these same Double values with fewer digits on Linux than on Apple.
+            bodyText = bodyText.replacingOccurrences(of: #""temperature":0.3"#, with: #""temperature":0.29999999999999999"#)
+                .replacingOccurrences(of: #""temperature":0.7"#, with: #""temperature":0.69999999999999996"#)
+            #endif
             return ([request.httpMethod ?? "", request.url?.absoluteString ?? "", "timeout \(request.timeoutInterval)"]
-                + lines + [String(decoding: body, as: UTF8.self)]).joined(separator: "\n")
+                + lines + [bodyText]).joined(separator: "\n")
         } catch {
             return "error: \(error)"
         }
