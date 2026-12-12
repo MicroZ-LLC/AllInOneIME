@@ -57,6 +57,9 @@ enum JSONFileText {
         for edit in edits.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
             bytes.replaceSubrange(edit.range, with: edit.text)
         }
+        // Defensive: no known edit leaves the text invalid, but if one ever did, nil has the caller write the file whole
+        // rather than write text nothing can read back.
+        guard (try? JSONSerialization.jsonObject(with: Data(bytes))) is [String: Any] else { return nil }
         return String(decoding: bytes, as: UTF8.self)
     }
 

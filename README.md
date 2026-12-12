@@ -659,7 +659,7 @@ link: `@sig` ⏎ puts it in at once (Tab or Space only complete the name). Its `
 and the English words among pinyin's candidates), when the letters you typed are a shortcut in System Settings >
 Keyboard > Text Replacements (in any case), its full text is a candidate: the second when your letters have candidates
 of their own (the first stays chosen), else the first. Pick it as any candidate: its number (⇧ and its number in
-Zhuyin), a click, ↑↓ then ⏎ or Tab, ↓ then a punctuation mark (the text goes in, then the mark), or Space while it's the chosen one (not in Zhuyin, where Space is a tone). Its line
+Zhuyin; a number past the last candidate stays as that digit, untouched), a click, ↑↓ then ⏎ or Tab, ↓ then a punctuation mark (the text goes in, then the mark), or Space while it's the chosen one (not in Zhuyin, where Space is a tone). Its line
 breaks are kept, and nothing is learned from it. In full pinyin and Shuangpin, `[` and `]` put in the first or last
 character of the highlighted candidate when it is Chinese, this text included (as rime-ice does with its own);
 otherwise (an English word, text in Latin letters) the candidate goes in, then the bracket.
@@ -1041,7 +1041,9 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
   puts it back if key sync is turned on there later (the question says so too). On a Mac with it off, Remove… removes the key and its replaced copy from that Mac only (the
   question says "this Mac"), and the copy in iCloud Keychain stays for your other Macs. A key that macOS wouldn't let
   AllInOneIME read without your login password when it was to move stays in the login keychain until it's next used:
-  if macOS then asks and you allow it, it's used again, even if it was removed on another Mac. Each key still goes only
+  if macOS then asks and you allow it, it's used again, even if it was removed on another Mac. If you remove it or turn
+  key sync off on this Mac while macOS asks for the password, it is neither put back into iCloud Keychain nor left as
+  a replaced copy. Each key still goes only
   to the host it was saved for. While keys sync, `allinoneime-cli` and versions before 0.6.5 don't see them in the
   keychain. A build without the provisioning profile (a development build) keeps keys in the login keychain and can't
   sync them: the row says so.

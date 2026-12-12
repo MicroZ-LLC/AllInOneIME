@@ -19,7 +19,7 @@ import AppKit
 /// Main thread.
 @MainActor
 final class ExtensionSourceController: ObservableObject {
-    static let shared = ExtensionSourceController()
+    static let shared = OffMainPublishLog.watched(ExtensionSourceController())
 
     /// What is known of each source's clone, by address (sources.json).
     @Published private(set) var statuses: [String: ExtensionSourceStatus] = [:]

@@ -329,14 +329,17 @@ public final class ComposerSession: @unchecked Sendable {
 
     // MARK: - Trust (§8)
 
-    /// Why `effect` isn't done, if it isn't: an untrusted client gets no privileged effect, and one from a key needs the
-    /// client in the foreground.
+    /// Why `effect` isn't done, if it isn't: an untrusted client gets no privileged effect, one from a key needs the
+    /// client in the foreground, and a delayed window read (`.readFrontContext` after a typing pause) checks foreground
+    /// ownership again right before it runs.
     private func refusal(of effect: Composer.Effect, from origin: Origin) -> String? {
         guard Self.isPrivileged(effect) else { return nil }
         if !peer.trusted { return Self.untrustedNotice }
         if origin == .key {
             if keyInForeground == nil { keyInForeground = host.ownsForeground(peer) }
             if keyInForeground == false { return Self.backgroundNotice }
+        } else if case .readFrontContext = effect, !host.ownsForeground(peer) {
+            return Self.backgroundNotice
         }
         return nil
     }
@@ -350,6 +353,10 @@ public final class ComposerSession: @unchecked Sendable {
             return map(composer.fail(notice, id: id), from: origin)
         case let .readClipboard(id):
             return map(composer.pasted(nil, id: id), from: origin)
+        case let .readFrontContext(id):
+            return map(composer.frontContextFailed(notice, id: id), from: origin)
+        case let .recognizeText(_, id):
+            return map(composer.recognitionFailed(notice, id: id), from: origin)
         case let .startVoice(id, _):
             return map(composer.voiceFailed(notice, id: id), from: origin)
         default:
@@ -357,16 +364,20 @@ public final class ComposerSession: @unchecked Sendable {
         }
     }
 
-    /// Effects that run, open, search files, read the clipboard or history, send, record or keep (§8): an untrusted
-    /// client gets none. Typing, and AI rewriting and translating its own text, are the rest.
+    /// Effects that run, open, search files, read the clipboard, window context or history, send, record or keep (§8):
+    /// an untrusted client gets none. Typing, and AI rewriting and translating its own text, are the rest. Exhaustive
+    /// so every new effect is classified on purpose.
     static func isPrivileged(_ effect: Composer.Effect) -> Bool {
         switch effect {
         case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueClaudeSession,
              .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
              .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
-             .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .startVoice, .armVoice:
+             .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
+             .recognizeText, .startVoice, .armVoice:
             return true
-        default:
+        case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion, .startRefine,
+             .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
+             .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
             return false
         }
     }
