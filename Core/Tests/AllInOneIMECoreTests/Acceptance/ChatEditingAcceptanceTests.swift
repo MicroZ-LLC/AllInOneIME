@@ -376,4 +376,215 @@ struct ChatEditingAcceptanceTests {
             #expect(composer.chatSelection == nil, "\(key)")
         }
     }
+
+    // MARK: R12 and R13 (added 2026-12-12)
+
+    private func deleteKey(_ modifiers: KeyModifiers) -> KeyEvent {
+        KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: modifiers)
+    }
+
+    private func paste(_ text: String, in composer: Composer) {
+        let response = composer.handleKeyDown(shortcut("v"))
+        if let id = clipboardID(response) { _ = composer.pasted(text, id: id) }
+        else { Issue.record("⌘V did not request the clipboard") }
+    }
+
+    private func caretIsValid(_ composer: Composer) -> Bool {
+        let count = composer.refineText.count
+        guard (0...count).contains(composer.refineCaret) else { return false }
+        guard let selection = composer.refineSelection else { return true }
+        return selection.lowerBound >= 0 && selection.upperBound <= count && !selection.isEmpty
+    }
+
+    private func moveCaretLeft(_ times: Int, in composer: Composer) {
+        for _ in 0..<times { _ = composer.handleKeyDown(arrow(VirtualKey.left)) }
+    }
+
+    @Test func r12_optionBackspaceDeletesWordBeforeCaret() {
+        for name in ["question", "improve", "translate"] {
+            let composer = chat(name)
+            type("one two three", in: composer)
+            moveCaretLeft(6, in: composer)
+            #expect(composer.refineCaret == 7, "\(name)")
+            let response = composer.handleKeyDown(deleteKey(.option))
+            #expect(response.handled && composer.isQuestionChat, "\(name)")
+            #expect(composer.refineText == "one  three" && composer.refineCaret == 4, "\(name)")
+            #expect(panel(composer).input?.caret == 4)
+            _ = composer.handleKeyDown(deleteKey(.option))
+            #expect(composer.refineText == " three" && composer.refineCaret == 0, "\(name)")
+        }
+        let end = chat()
+        type("hello world", in: end)
+        _ = end.handleKeyDown(deleteKey(.option))
+        #expect(end.refineText == "hello " && end.refineCaret == 6)
+    }
+
+    @Test func r12_commandBackspaceDeletesToLineStart() {
+        for name in ["question", "improve", "translate"] {
+            let composer = chat(name)
+            type("one two three", in: composer)
+            moveCaretLeft(6, in: composer)
+            let response = composer.handleKeyDown(deleteKey(.command))
+            #expect(response.handled && composer.isQuestionChat, "\(name)")
+            #expect(composer.refineText == " three" && composer.refineCaret == 0, "\(name)")
+        }
+        let end = chat()
+        type("everything", in: end)
+        #expect(end.handleKeyDown(deleteKey(.command)).handled)
+        #expect(end.refineText.isEmpty && end.refineCaret == 0 && end.isQuestionChat)
+    }
+
+    @Test func r12_withSelectionBothDeleteOnlyTheSelection() {
+        for modifier in [KeyModifiers.option, .command] {
+            let composer = chat()
+            type("one two three", in: composer)
+            _ = composer.handleKeyDown(arrow(VirtualKey.left, [.option, .shift]))
+            #expect(composer.refineSelection == 8..<13)
+            #expect(composer.handleKeyDown(deleteKey(modifier)).handled && composer.isQuestionChat)
+            #expect(composer.refineText == "one two " && composer.refineCaret == 8 && composer.refineSelection == nil)
+        }
+    }
+
+    @Test func r12_eachDeletionIsItsOwnUndoStep() {
+        let composer = chat()
+        type("abc def ghi", in: composer)
+        _ = composer.handleKeyDown(deleteKey(.option))
+        _ = composer.handleKeyDown(deleteKey(.option))
+        #expect(composer.refineText == "abc ")
+        _ = composer.handleKeyDown(shortcut("z"))
+        #expect(composer.refineText == "abc def " && composer.refineCaret == 8)
+        _ = composer.handleKeyDown(shortcut("z"))
+        #expect(composer.refineText == "abc def ghi" && composer.refineCaret == 11)
+        _ = composer.handleKeyDown(shortcut("z", [.command, .shift]))
+        #expect(composer.refineText == "abc def ")
+        _ = composer.handleKeyDown(deleteKey(.command))
+        #expect(composer.refineText.isEmpty)
+        _ = composer.handleKeyDown(shortcut("z"))
+        #expect(composer.refineText == "abc def " && composer.refineCaret == 8)
+        // A plain ⌫ run is not merged with a ⌥⌫ before it.
+        _ = composer.handleKeyDown(deleteKey(.option))
+        _ = composer.handleKeyDown(backspaceKey)
+        _ = composer.handleKeyDown(backspaceKey)
+        #expect(composer.refineText == "a")
+        _ = composer.handleKeyDown(shortcut("z"))
+        #expect(composer.refineText == "abc ")
+    }
+
+    @Test func r12_emptyLineCommandBackspaceDoesNothingButStaysInPanel() {
+        for name in ["question", "improve", "translate"] {
+            let composer = chat(name)
+            let response = composer.handleKeyDown(deleteKey(.command))
+            #expect(response.handled && composer.isQuestionChat && composer.refineText.isEmpty, "\(name)")
+            #expect(response.effects.isEmpty, "\(name)")
+            // Nothing was deleted, so there is nothing to undo.
+            #expect(composer.handleKeyDown(shortcut("z")).handled && composer.refineText.isEmpty, "\(name)")
+        }
+    }
+
+    @Test func r13_pastedJoiningTextLeavesCaretValidAndKeysWork() {
+        let cases: [(name: String, base: String, pasted: String)] = [
+            ("combining accent", "e", "\u{301}"),
+            ("keycap", "1", "\u{FE0F}\u{20E3}"),
+            ("skin tone", "👍", "\u{1F3FD}"),
+            ("regional indicator", "\u{1F1E8}", "\u{1F1E6}"),
+        ]
+        for item in cases {
+            let label = item.name
+            let composer = chat()
+            type("x", in: composer)
+            type(item.base, in: composer)
+            let beforeCount = composer.refineText.count
+            paste(item.pasted, in: composer)
+            let joined = "x" + item.base + item.pasted
+            #expect(composer.refineText == joined, "\(label)")
+            #expect(composer.refineText.count == 2, "\(label)")
+            #expect(composer.refineText.count <= beforeCount + 1, "\(label)")
+            #expect(caretIsValid(composer) && composer.refineCaret == composer.refineText.count, "\(label)")
+            #expect(panel(composer).input?.caret == composer.refineCaret, "\(label)")
+
+            // ⇧← selects the joined character, ⌘C copies it.
+            _ = composer.handleKeyDown(arrow(VirtualKey.left, .shift))
+            #expect(caretIsValid(composer) && composer.refineSelection == 1..<2, "\(label)")
+            let copy = composer.handleKeyDown(shortcut("c"))
+            #expect(copy.handled && copied(copy.effects) == item.base + item.pasted, "\(label)")
+            _ = composer.handleKeyDown(arrow(VirtualKey.right))
+            #expect(caretIsValid(composer) && composer.refineCaret == 2, "\(label)")
+
+            // Typing continues after the joined character.
+            _ = composer.handleKeyDown(k("Z"))
+            #expect(composer.refineText.hasSuffix("Z") && composer.refineText.count == 3, "\(label)")
+            #expect(caretIsValid(composer) && composer.refineCaret == 3, "\(label)")
+            _ = composer.handleKeyDown(backspaceKey)
+            #expect(composer.refineText == joined && composer.refineCaret == 2, "\(label)")
+
+            // ⌫ removes the joined character as one.
+            _ = composer.handleKeyDown(backspaceKey)
+            #expect(composer.refineText == "x" && caretIsValid(composer) && composer.refineCaret == 1, "\(label)")
+
+            // ⌘Z brings it back, then undoes the paste.
+            _ = composer.handleKeyDown(shortcut("z"))
+            #expect(composer.refineText == joined && caretIsValid(composer), "\(label)")
+            _ = composer.handleKeyDown(shortcut("z", [.command, .shift]))
+            #expect(composer.refineText == "x" && caretIsValid(composer), "\(label)")
+            _ = composer.handleKeyDown(shortcut("z"))
+            _ = composer.handleKeyDown(shortcut("z"))
+            #expect(caretIsValid(composer) && composer.isQuestionChat, "\(label)")
+        }
+    }
+
+    @Test func r13_undoOfJoiningPasteRestoresTextAndCaret() {
+        let composer = chat()
+        type("e", in: composer)
+        paste("\u{301}", in: composer)
+        #expect(composer.refineText.count == 1)
+        _ = composer.handleKeyDown(shortcut("z"))
+        #expect(composer.refineText == "e" && composer.refineCaret == 1 && caretIsValid(composer))
+        _ = composer.handleKeyDown(shortcut("z", [.command, .shift]))
+        #expect(composer.refineText == "e\u{301}" && composer.refineCaret == 1 && caretIsValid(composer))
+    }
+
+    @Test func r13_loneCombiningAccentPastedOnEmptyOrBeforeBase() {
+        let composer = chat()
+        paste("\u{301}", in: composer)
+        #expect(caretIsValid(composer) && composer.refineCaret == composer.refineText.count)
+        _ = composer.handleKeyDown(k("e"))
+        #expect(caretIsValid(composer))
+        _ = composer.handleKeyDown(arrow(VirtualKey.left, .shift))
+        #expect(caretIsValid(composer))
+        _ = composer.handleKeyDown(shortcut("c"))
+        _ = composer.handleKeyDown(backspaceKey)
+        #expect(caretIsValid(composer))
+        _ = composer.handleKeyDown(shortcut("z"))
+        #expect(caretIsValid(composer) && composer.isQuestionChat)
+    }
+
+    @Test func r13_pasteJoiningTheCharacterAfterTheCaret() {
+        let composer = chat()
+        type("\u{1F1E6}", in: composer)
+        _ = composer.handleKeyDown(arrow(VirtualKey.left))
+        #expect(composer.refineCaret == 0)
+        paste("\u{1F1E8}", in: composer)
+        #expect(composer.refineText.count == 1 && caretIsValid(composer))
+        _ = composer.handleKeyDown(k("Z"))
+        #expect(caretIsValid(composer) && composer.refineText.contains("Z"))
+        _ = composer.handleKeyDown(arrow(VirtualKey.left, .shift))
+        #expect(caretIsValid(composer))
+        _ = composer.handleKeyDown(shortcut("c"))
+        _ = composer.handleKeyDown(backspaceKey)
+        #expect(caretIsValid(composer))
+        _ = composer.handleKeyDown(shortcut("z"))
+        #expect(caretIsValid(composer))
+    }
+
+    @Test func r13_typedScalarsJoinThePreviousCharacter() {
+        let composer = chat()
+        for scalar in "e\u{301}".unicodeScalars { _ = composer.handleKeyDown(k(String(scalar))) }
+        #expect(caretIsValid(composer))
+        #expect(composer.refineCaret == composer.refineText.count)
+        _ = composer.handleKeyDown(arrow(VirtualKey.left, .shift))
+        #expect(caretIsValid(composer))
+        _ = composer.handleKeyDown(shortcut("c"))
+        _ = composer.handleKeyDown(shortcut("z"))
+        #expect(caretIsValid(composer) && composer.isQuestionChat)
+    }
 }
