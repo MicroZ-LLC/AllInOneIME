@@ -2832,7 +2832,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另外 %@ 個檔案夾沒有新指令"
+            "value" : "另外 %@ 個資料夾沒有新指令"
           }
         }
       }
@@ -3775,7 +3775,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@：它的檔案夾（%2$@）會移到垃圾桶，還可以從那裡放回來。"
+            "value" : "%1$@：它的資料夾（%2$@）會移到垃圾桶，還可以從那裡放回來。"
           }
         }
       }
@@ -4292,7 +4292,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另外 1 個檔案夾沒有新指令"
+            "value" : "另外 1 個資料夾沒有新指令"
           }
         }
       }
@@ -5618,7 +5618,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加入檔案夾⋯"
+            "value" : "加入資料夾⋯"
           }
         }
       }
@@ -6895,7 +6895,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME 現在有了自己的系統身分，所以 macOS 會重新詢問你給過它的權限：輔助使用（讀取選取的文字、自動完成）、從其他 App 貼上（剪貼簿歷史）、自動化（@agent、@note 和 @imessage 用到的終端機、備忘錄和訊息）、聯絡人（@imessage）、提醒事項（@reminder）和通知（新版本）。macOS 詢問時選允許，或在 系統設定 → 隱私權與安全性 裡打開；「疑難排解⋯」會列出還沒允許的。在輸入方式列表裡，它在「英文」底下。"
+            "value" : "AllInOneIME 現在有了自己的系統身分，所以 macOS 會重新詢問你給過它的權限：輔助使用（讀取選取的文字、續寫）、從其他 App 貼上（剪貼簿歷史）、自動化（@agent、@note 和 @imessage 用到的終端機、備忘錄和訊息）、聯絡人（@imessage）、提醒事項（@reminder）和通知（新版本）。macOS 詢問時選允許，或在 系統設定 → 隱私權與安全性 裡打開；「疑難排解⋯」會列出還沒允許的。在輸入方式列表裡，它在「英文」底下。"
           }
         }
       }
@@ -9617,11 +9617,27 @@
     },
     "Automatic (now: the AI provider; kiro-cli isn't installed)" : {
       "comment" : "自动（现在：AI 服务，没装 kiro-cli）",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動（現在：AI 服務，未安裝 kiro-cli）"
+          }
+        }
+      }
     },
     "Automatic (now: the AI provider; kiro-cli isn't signed in)" : {
       "comment" : "自动（现在：AI 服务，kiro-cli 没登录）",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動（現在：AI 服務，kiro-cli 尚未登入）"
+          }
+        }
+      }
     },
     "Automatic (now: the Claude session)" : {
       "comment" : "自动（现在：Claude 会话）",
@@ -9673,7 +9689,15 @@
     },
     "Automatic (now: the Kiro session)" : {
       "comment" : "自动（现在：Kiro 会话）",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動（現在：Kiro 工作階段）"
+          }
+        }
+      }
     },
     "Available" : {
       "comment" : "可下载",
@@ -10093,7 +10117,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擴充套件檔案夾"
+            "value" : "擴充套件資料夾"
           }
         }
       }
@@ -10234,7 +10258,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "脫字符"
+            "value" : "脫字號"
           }
         }
       }
@@ -11317,7 +11341,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選擇檔案夾⋯"
+            "value" : "選擇資料夾⋯"
           }
         }
       }
@@ -15092,7 +15116,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "詞庫副本已保存在這台 Mac 上。"
+            "value" : "詞庫副本已儲存在這台 Mac 上。"
           }
         }
       }
@@ -17549,7 +17573,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "檔案夾和來源⋯"
+            "value" : "資料夾和來源⋯"
           }
         }
       }
@@ -21154,11 +21178,27 @@
     },
     "Kiro session" : {
       "comment" : "Kiro 会话",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 工作階段"
+          }
+        }
+      }
     },
     "Kiro session: the input method's own Kiro CLI session (@agent's agent is Kiro CLI), on your Kiro account, which remembers earlier questions; ⌘⏎ continues it in Terminal. Rewriting, translating and autocomplete always use the provider above." : {
       "comment" : "Kiro 会话：输入法自己的一个 Kiro CLI 会话（@agent 选的是 Kiro CLI），用你的 Kiro 账号，记得以前问过的问题；⌘⏎ 可以在终端里接着聊。改写、翻译、补全总是用上面的 AI 服务。",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 工作階段：輸入法自己的一個 Kiro CLI 工作階段（@agent 選的是 Kiro CLI），使用你的 Kiro 帳號，記得以前問過的問題；⌘⏎ 可以在終端機中繼續。改寫、翻譯、續寫一律使用上面的 AI 服務。"
+          }
+        }
+      }
     },
     "Language pack" : {
       "comment" : "语言包",
@@ -23564,7 +23604,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還沒有擴充功能。把腳本、擴充套件或 Raycast 腳本指令放進「檔案夾和來源⋯」裡的檔案夾即可。"
+            "value" : "還沒有擴充功能。把腳本、擴充套件或 Raycast 腳本指令放進「資料夾和來源⋯」裡的資料夾即可。"
           }
         }
       }
@@ -25870,7 +25910,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不會自動更新：每天檢查一次，新提交在這裡提示；「更新」只做快轉，不執行鉤子。"
+            "value" : "不會自動更新：每天檢查一次，新提交在這裡提示；「更新」只做快轉，不執行 hook。"
           }
         }
       }
@@ -26860,7 +26900,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開外掛檔案夾"
+            "value" : "打開外掛資料夾"
           }
         }
       }
@@ -27001,7 +27041,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開 Rime 使用者檔案夾"
+            "value" : "打開 Rime 使用者資料夾"
           }
         }
       }
@@ -27898,7 +27938,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "語言包來自語言庫，下載後逐個核對簽名的索引；只有你點了才會連網（%@）。"
+            "value" : "語言包來自語言庫，下載後逐個核對簽署過的索引；只有你點了才會連網（%@）。"
           }
         }
       }
@@ -29711,7 +29751,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框裡先打 @，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME 雲（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
+            "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框裡先打 @，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME Cloud（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
           }
         }
       }
@@ -32553,7 +32593,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些會從 iCloud 雲碟移除：設定、自訂指令和黑話庫、學到的詞、隱藏的詞和最近的問題（AllInOneIME 檔案夾移到垃圾桶），這台 Mac 也不再同步；這台 Mac 上的都保留。還在同步的 Mac 會把它們的再放回去：先在那些 Mac 上關掉。"
+            "value" : "這些會從 iCloud 雲碟移除：設定、自訂指令和行話詞庫、學到的詞、隱藏的詞和最近的問題（AllInOneIME 資料夾移到垃圾桶），這台 Mac 也不再同步；這台 Mac 上的都保留。還在同步的 Mac 會把它們的再放回去：先在那些 Mac 上關掉。"
           }
         }
       }
@@ -33213,7 +33253,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rime 使用者檔案夾"
+            "value" : "Rime 使用者資料夾"
           }
         }
       }
@@ -34392,7 +34432,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "會話：%@"
+            "value" : "工作階段：%@"
           }
         }
       }
@@ -36051,7 +36091,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spotlight 會找出帶有 @raycast 中繼資料的腳本；它們所在的檔案夾列在下方，不需要的可以隱藏。"
+            "value" : "Spotlight 會找出帶有 @raycast 中繼資料的腳本；它們所在的資料夾列在下方，不需要的可以隱藏。"
           }
         }
       }
@@ -38187,7 +38227,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "詞庫副本已保存在這台 Mac 上，但 Rime 部署失敗。請查看 Rime 日誌，處理後從輸入法選單選擇「重新部署詞庫」。"
+            "value" : "詞庫副本已儲存在這台 Mac 上，但 Rime 部署失敗。請查看 Rime 日誌，處理後從輸入法選單選擇「重新部署詞庫」。"
           }
         }
       }
@@ -38234,7 +38274,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "詞庫副本已保存在這台 Mac 上，部署仍在等待或進行。稍後可從輸入法選單選擇「重新部署詞庫」。"
+            "value" : "詞庫副本已儲存在這台 Mac 上，部署仍在等待或進行。稍後可從輸入法選單選擇「重新部署詞庫」。"
           }
         }
       }
@@ -38986,7 +39026,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rime 使用者檔案夾中有你自己的 %@：未做更改，因此模糊音和字形沒有生效。"
+            "value" : "Rime 使用者資料夾中有你自己的 %@：未做更改，因此模糊音和字形沒有生效。"
           }
         }
       }
@@ -41204,7 +41244,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打幾個字母，以它們開頭的英文詞（你的、黑話庫裡的和 %@ 個常用詞）就出現在拼音的候選裡：bedr → Bedrock。"
+            "value" : "打幾個字母，以它們開頭的英文詞（你的、行話詞庫裡的和 %@ 個常用詞）就出現在拼音的候選裡：bedr → Bedrock。"
           }
         }
       }
@@ -41299,7 +41339,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用拉丁字母按發音打出天城文（namaste → नमस्ते）：空格上屏第一種寫法，數字選別的。"
+            "value" : "用拉丁字母按發音打出天城文（namaste → नमस्ते）：空白鍵插入第一種寫法，數字選別的。"
           }
         }
       }

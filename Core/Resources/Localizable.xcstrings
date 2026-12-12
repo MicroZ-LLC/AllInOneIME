@@ -11919,7 +11919,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拼音後按 ` 或單擊右 ⌥，再打形碼，篩出想要的字"
+            "value" : "拼音後按 ` 或單按右 ⌥，再打形碼，篩出想要的字"
           }
         }
       }
@@ -15587,7 +15587,15 @@
     },
     "Automatic: the Kiro session when kiro-cli is installed and signed in" : {
       "comment" : "自动：装了 kiro-cli 并已登录就用 Kiro 会话",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動：裝了 kiro-cli 並已登入就用 Kiro 工作階段"
+          }
+        }
+      }
     },
     "AWS credentials: the last refresh failed" : {
       "comment" : "AWS 凭证上次刷新失败",
@@ -17985,7 +17993,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在設定 → AI中更改（輸出 token 上限、逾時、temperature）"
+            "value" : "請在設定 → AI 中更改（輸出 token 上限、逾時、temperature）"
           }
         }
       }
@@ -19120,7 +19128,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選擇存放腳本或擴充套件的檔案夾"
+            "value" : "選擇存放腳本或擴充套件的資料夾"
           }
         }
       }
@@ -19923,7 +19931,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "程式語言包經過簽名和校驗；打開時才會連網（languages.allinoneime.com）。"
+            "value" : "程式語言包經過簽署和驗證；打開時才會連網（languages.allinoneime.com）。"
           }
         }
       }
@@ -23772,7 +23780,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "是從網路下載的：Spotlight 找到的檔案夾中不載入這樣的腳本（要使用就加入這個檔案夾）"
+            "value" : "是從網路下載的：Spotlight 找到的資料夾中不載入這樣的腳本（要使用就加入這個資料夾）"
           }
         }
       }
@@ -25567,7 +25575,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尋找檔案、檔案夾或 App 並打開"
+            "value" : "尋找檔案、資料夾或 App 並打開"
           }
         }
       }
@@ -25773,7 +25781,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "檔案夾（Obsidian 或其他）"
+            "value" : "資料夾（Obsidian 或其他）"
           }
         }
       }
@@ -25820,7 +25828,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "檔案夾"
+            "value" : "資料夾"
           }
         }
       }
@@ -30691,11 +30699,27 @@
     },
     "Kiro session (your Kiro account)" : {
       "comment" : "Kiro 会话（你的 Kiro 账号）",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 工作階段（你的 Kiro 帳號）"
+          }
+        }
+      }
     },
     "Kiro session: the input method's own Kiro CLI session (@agent's agent is Kiro CLI), on your Kiro account, which remembers earlier questions. Rewriting, translating and autocomplete always use the provider above." : {
       "comment" : "Kiro 会话：输入法自己的一个 Kiro CLI 会话（@agent 选的是 Kiro CLI），用你的 Kiro 账号，记得以前问过的问题。改写、翻译、补全总是用上面的 AI 服务。",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 工作階段：輸入法自己的一個 Kiro CLI 工作階段（@agent 選的是 Kiro CLI），使用你的 Kiro 帳號，記得以前問過的問題。改寫、翻譯、續寫一律使用上面的 AI 服務。"
+          }
+        }
+      }
     },
     "Korean" : {
       "comment" : "韩",
@@ -34231,7 +34255,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還沒有擴充功能。把腳本、擴充套件或 Raycast 腳本指令放進上方的檔案夾即可。"
+            "value" : "還沒有擴充功能。把腳本、擴充套件或 Raycast 腳本指令放進上方的資料夾即可。"
           }
         }
       }
@@ -34325,7 +34349,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未選擇檔案夾：選擇前，筆記會先儲存到「備忘錄」"
+            "value" : "尚未選擇資料夾：選擇前，筆記會先儲存到「備忘錄」"
           }
         }
       }
@@ -36258,7 +36282,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有執行權限：Spotlight 找到的檔案夾中只載入可執行的腳本（chmod +x，或加入這個檔案夾）"
+            "value" : "沒有執行權限：Spotlight 找到的資料夾中只載入可執行的腳本（chmod +x，或加入這個資料夾）"
           }
         }
       }
@@ -53102,7 +53126,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "空白鍵 選字 · %@ 執行選中的一行 · ↑↓ 選擇"
+            "value" : "空白鍵 選字 · %@ 執行選取的一行 · ↑↓ 選擇"
           }
         }
       }
@@ -58717,7 +58741,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "候選框底部的按鍵說明（%@ 上屏、Esc 取消……）。熟悉以後可以關掉，候選框更小。"
+            "value" : "候選框底部的按鍵說明（%@ 插入、Esc 取消……）。熟悉以後可以關掉，候選框更小。"
           }
         }
       }
@@ -59473,7 +59497,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "筆記檔案夾已不存在：請在設定中重新選擇"
+            "value" : "筆記資料夾已不存在：請在設定中重新選擇"
           }
         }
       }
@@ -63301,7 +63325,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "翻譯中… · %@ 原樣上屏 · Esc 停止，草稿保留"
+            "value" : "翻譯中… · %@ 原樣插入 · Esc 停止，草稿保留"
           }
         }
       }
@@ -66516,7 +66540,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選字（拼音、印地語）的候選字由上往下排：↑↓ 選字，← → 或 - = 翻頁。"
+            "value" : "選字（拼音、印地文）的候選字由上往下排：↑↓ 選字，← → 或 - = 翻頁。"
           }
         }
       }
@@ -66563,7 +66587,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選字（拼音、印地語）的候選字並排，和系統內建的輸入法一樣：← → 選字（打拼音時先在拼音裡按音節移動游標，游標到末尾後 → 選下一個），↑↓ 或 - = 翻頁。"
+            "value" : "選字（拼音、印地文）的候選字並排，和系統內建的輸入法一樣：← → 選字（打拼音時先在拼音裡按音節移動游標，游標到末尾後 → 選下一個），↑↓ 或 - = 翻頁。"
           }
         }
       }
