@@ -513,8 +513,9 @@ extension APIKeys.Keychain {
                 guard let found = holder(account), let key = found.store.read(account) else { return nil }
                 guard found.login, syncing(account), !key.isEmpty else { return key }
                 // Left in the login keychain when key sync was turned on (it asks for the password): moved at its first
-                // use, coordinated with local changes (`ChangedHere`) so a Remove… or save during the read or any of
-                // the move's writes stands and never leaves a replaced or resurrected copy behind.
+                // use, coordinated with local changes (`ChangedHere`) so a Remove… or save while macOS asks for the
+                // password stands and leaves no replaced or resurrected copy (during the move's own keychain writes,
+                // milliseconds, a change can still leave one: the existing rule keeps the iCloud copy for other Macs).
                 runMove { stillSyncing in
                     guard stillSyncing(), synced.attributes(account) == nil, login.attributes(account) != nil else { return }
                     guard KeySync.setAside(account, key: key, attributes: found.attributes, in: replaced) else { return }

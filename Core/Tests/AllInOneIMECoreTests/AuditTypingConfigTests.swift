@@ -46,14 +46,11 @@ struct AuditTypingConfigTests {
         #expect(rec.receivedKeycodes == [0x37])
     }
 
-    @Test func jsonFileTextPatchedProducesValidJSONWhenReplacingSoleKey() throws {
-        let input = #"{"autocomplete":true}"#
-        let patched = JSONFileText.patched(input, setting: ["switchKey": .string("capsLock")],
-                                           keys: ["autocomplete", "switchKey"])
-        let result = try #require(patched)
-        let parsed = try #require(try JSONSerialization.jsonObject(with: Data(result.utf8)) as? [String: Any])
-        #expect(parsed["autocomplete"] == nil)
-        #expect(parsed["switchKey"] as? String == "capsLock")
+    /// Defensive check: text the member scan accepts but JSON doesn't (`tru`) is never returned patched; nil has the
+    /// caller write the file whole.
+    @Test func jsonFileTextPatchedDefensivelyReturnsNilRatherThanInvalidJSON() {
+        let input = #"{"a" : tru, "b" : 1}"#
+        #expect(JSONFileText.patched(input, setting: ["b": .number(2)], keys: ["b"]) == nil)
     }
 
     /// Pauses a keychain write once armed until released, so a concurrent Remove… can race with it.

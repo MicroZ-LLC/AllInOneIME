@@ -1025,9 +1025,9 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
   puts it back if key sync is turned on there later (the question says so too). On a Mac with it off, Remove… removes the key and its replaced copy from that Mac only (the
   question says "this Mac"), and the copy in iCloud Keychain stays for your other Macs. A key that macOS wouldn't let
   AllInOneIME read without your login password when it was to move stays in the login keychain until it's next used:
-  if macOS then asks and you allow it, it's used again, even if it was removed on another Mac (unless you remove it or
-  turn key sync off on this Mac while that move is in progress, in which case it is neither put back into iCloud
-  Keychain nor left as a replaced copy). Each key still goes only
+  if macOS then asks and you allow it, it's used again, even if it was removed on another Mac. If you remove it or turn
+  key sync off on this Mac while macOS asks for the password, it is neither put back into iCloud Keychain nor left as
+  a replaced copy. Each key still goes only
   to the host it was saved for. While keys sync, `allinoneime-cli` and versions before 0.6.5 don't see them in the
   keychain. A build without the provisioning profile (a development build) keeps keys in the login keychain and can't
   sync them: the row says so.
