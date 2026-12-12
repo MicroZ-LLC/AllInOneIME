@@ -20,11 +20,11 @@ public struct ChatTextSelection: Equatable, Sendable {
 
 /// A drag over a message selects part of it (the shell's: `SessionEvent.selectText`), the one selection there is: the
 /// line's goes (`refineEditor`). ⌘C copies it ("已复制"), the panel staying; ⇧⏎ inserts it as picking an answer does; Esc
-/// and ⌫ only take it away. Any other key takes it away and does what it does (typing goes to the line, ⌘V pastes there,
-/// ⌘A selects the line, ⇧← ⇧→ select on it, ↑↓ digits ⏎ ⌘⏎ as before; ⌘R asks a saved answer again, and on another
-/// only takes it away), but ⌘X, which does nothing with it, and the shortcuts that are the app's. A click takes it away
-/// too (`clearChatSelection`). An answer coming in keeps it while the part selected is still what it was
-/// (`InputSession.dropStaleChatSelection`). Nothing of it is logged.
+/// and ⌫ (⌥⌫ ⌘⌫ too) only take it away. Any other key takes it away and does what it does with nothing selected (typing
+/// goes to the line, ⌘V pastes there, ⌘A selects the line, ⇧← ⇧→ select on it, ↑↓ digits ⏎ ⌘⏎ as before; ⌘R asks a saved
+/// answer again, and on another is the app's), but ⌘X, which does nothing with it, and the shortcuts that are the app's,
+/// which leave it. A click takes it away too (`clearChatSelection`). An answer coming in keeps it while the part selected
+/// is still what it was (`InputSession.dropStaleChatSelection`). Nothing of it is logged.
 extension Composer {
     /// The text selected in the conversation with the mouse; nil: none.
     public var chatSelection: String? { isQuestionChat ? chatTextSelection?.text : nil }
@@ -49,7 +49,8 @@ extension Composer {
     }
 
     /// A key while text is selected with the mouse (`handleChatEditingKey`): ⌘C copies it, ⇧⏎ inserts it, Esc and ⌫ take it
-    /// away, ⌘X does nothing; any other key but the app's shortcuts takes it away and goes on (nil).
+    /// away, ⌘X does nothing; any other key but the app's shortcuts takes it away and does what it does with nothing
+    /// selected, the panel showing it gone. Nil: nothing selected, or the app's shortcut (the selection stays).
     func chatSelectionKey(_ event: KeyEvent, modifiers: Modifiers, primary: Modifiers) -> Response? {
         guard let selected = chatTextSelection else { return nil }
         let letter = event.charactersIgnoringModifiers.lowercased(), shortcut = modifiers.contains(primary)
@@ -58,15 +59,17 @@ extension Composer {
         let isReturn = event.key == .enter || event.key == .keypadEnter
         // A shortcut that is the app's (⌘S …) leaves it as it is.
         if shortcut, !isReturn, !["a", "c", "v", "x", "z", "r"].contains(letter),
-           ![.arrow(.left), .arrow(.right)].contains(event.key) {
+           ![.arrow(.left), .arrow(.right), .backspace].contains(event.key) {
             return nil
         }
         chatTextSelection = nil
         if isReturn, modifiers == .shift { return .consumed(insertChatText(selected.text)) }
-        if event.key == .escape || event.key == .backspace && modifiers.isEmpty { return .consumed([.showPanel]) }
-        // ⌘R on an answer just given (not a saved one, which it asks again): it only took the selection away.
-        if modifiers == primary, letter == "r", !showsSavedAnswer { return .consumed([.showPanel]) }
-        return nil
+        // ⌫ (⌥⌫ ⌘⌫ too) only takes it away, as Esc does.
+        if event.key == .escape || event.key == .backspace { return .consumed([.showPanel]) }
+        // The key as with nothing selected (M6: ⌘R on an answer just given is the app's then, as without a selection), once:
+        // nothing is selected now.
+        let rest = handleOtherKeyDown(event)
+        return rest.effects.contains(.showPanel) ? rest : Response(effects: [.showPanel] + rest.effects, handled: rest.handled)
     }
 
     /// `text` selected in the conversation into the field, as a version picked goes in (`commitChatPick`).

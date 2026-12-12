@@ -358,9 +358,9 @@ the conversation stays in your recent questions, to go on with later.
 The next question's line edits like a text field, in `@question` and every AI command, in every app: ← → move the caret
 a character (with pinyin being typed they still move along its candidates), ⌥← ⌥→ a word, ⌘← ⌘→ (Home, End) to its
 start or end, and with ⇧ they select; ⌘A selects the whole line. What you type, pick or paste goes at the caret, in place
-of the selection, and ⌫ deletes the selection. ⌘C copies the selection ("Copied"), ⌘X cuts it, ⌘V pastes on the line,
-⌘Z undoes and ⌘⇧Z redoes (a run of typing, or of ⌫, is one step; the history ends when the question is sent or the panel
-closes). Pinyin being typed goes into the line first, as Space would pick it; ⌘Z only takes it away. Esc with a
+of the selection, and ⌫ deletes the selection; ⌥⌫ deletes the word before the caret and ⌘⌫ everything before it (with
+a selection, both delete it). ⌘C copies the selection ("Copied"), ⌘X cuts it, ⌘V pastes on the line, ⌘Z undoes and ⌘⇧Z
+redoes (a run of typing, or of ⌫, is one step; the history ends when the question is sent or the panel closes). Pinyin being typed goes into the line first, as Space would pick it; ⌘Z only takes it away. Esc with a
 selection only removes it. ⏎ still sends the whole line.
 
 Drag over any message in the conversation (your question, an answer, a version, the original) to select part of it,

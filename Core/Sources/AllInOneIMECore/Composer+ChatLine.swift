@@ -5,7 +5,8 @@ import Foundation
 /// The next question's line in a conversation (`isQuestionChat`, `refineText`) edits as a text field does (owner, 0.7.8),
 /// in every AI command and every app: a caret anywhere in it (← → a character, ⌥← ⌥→ a word, ⌘← ⌘→ Home End to the
 /// start or end), a selection (⇧ with those, ⌘A all of it), ⌘C ⌘X ⌘V on it, ⌘Z ⌘⇧Z (`LineEditor`). What is typed, picked
-/// from the pinyin and pasted goes at the caret, in place of the selection; ⌫ deletes the selection. While pinyin is
+/// from the pinyin and pasted goes at the caret, in place of the selection; ⌫ deletes the selection, ⌥⌫ the word before
+/// the caret and ⌘⌫ all before it (`lineDeleteKey`). While pinyin is
 /// composed, ← → still move along its candidates; the other keys convert it into the line first (as ⌘← ⌘→ do in a
 /// command's draft), but ⌘Z, which only takes it away. On an empty line the plain arrows do what they did; the others do
 /// nothing. Esc with a selection only removes it. ↑↓, ⏎ (the whole line), ⇧⏎, ⌘⏎, digits and Tab are as before. Every
@@ -26,12 +27,13 @@ extension Composer {
     }
 
     /// A key in a conversation, before any other handling (the action key's too): text selected with the mouse first, then
-    /// the line's editing keys. Nil: the key goes on as before.
+    /// the line's editing keys. Nil: the key goes on as before. Dictation never runs in a conversation (holding the voice
+    /// key there goes back to the draft first: `startVoice`), so none of these keys is ever left to the app for it.
     func handleChatEditingKey(_ event: KeyEvent) -> Response? {
-        guard isQuestionChat, typesRefine, voice == .off else { return nil }
+        guard isQuestionChat, typesRefine else { return nil }
         let modifiers = event.modifiers.subtracting(.capsLock), primary = Modifiers.kind(modifierRoles.primary)
         if let response = chatSelectionKey(event, modifiers: modifiers, primary: primary) { return response }
-        if let response = lineMoveKey(event, modifiers: modifiers) { return response }
+        if let response = lineMoveKey(event, modifiers: modifiers) ?? lineDeleteKey(event, modifiers: modifiers) { return response }
         // Esc with the line's selection: only the selection goes (the next Esc does what Esc does). With pinyin typed over
         // it too: the pinyin stays, at the caret, and what it would have replaced shows again.
         if event.key == .escape, refineEditor.selection != nil {
@@ -110,6 +112,30 @@ extension Composer {
         refineEditor.move(stride, forward: event.key == .arrow(.right) || event.key == .end, extending: modifiers.contains(.shift))
         (highlightOverride, refineError) = (nil, nil)
         return .consumed(converted + [.showPanel])
+    }
+
+    /// ⌥⌫ (`ModifierRoles.word`: the word before the caret) and ⌘⌫ (`lineEdge`: back to the line's start) on the line:
+    /// the selection if there is one, a step of its own to undo; never the app's, nor the end of the conversation. While
+    /// pinyin is composed only it goes (as ⌘Z takes it away), the line as it was. On an empty line ⌥⌫ does what it did
+    /// (nil: as ⌫ there, a round back), ⌘⌫ nothing. Nil: no such key.
+    private func lineDeleteKey(_ event: KeyEvent, modifiers: Modifiers) -> Response? {
+        guard event.key == .backspace, !modifiers.isEmpty else { return nil }
+        let stride: LineEditor.Stride
+        if modifiers == Modifiers.kind(modifierRoles.word) {
+            stride = .word
+        } else if let lineEdge = modifierRoles.lineEdge, modifiers == Modifiers.kind(lineEdge) {
+            stride = .line
+        } else {
+            return nil
+        }
+        if let engine, engine.snapshot().isComposing {
+            engine.clearComposition()
+            engineState = engine.snapshot()
+            return .consumed([.showPanel])
+        }
+        if refineText.isEmpty { return stride == .word ? nil : .consumed() }
+        if refineEditor.deleteBackward(stride) { (highlightOverride, refineError) = (nil, nil) }
+        return .consumed([.showPanel])
     }
 
     /// The pinyin being composed on the line converted into it at the caret, as Space would pick it, before a key acts on

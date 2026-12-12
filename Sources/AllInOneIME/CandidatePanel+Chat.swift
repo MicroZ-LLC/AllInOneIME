@@ -29,7 +29,7 @@ struct ChatPanelLook: CandidateChatLook {
     func beginFade(_ view: CandidateView) -> Bool { view.beginChatFade() }
     func endFade(_ view: CandidateView, _ begun: Bool) { view.endChatFade(begun) }
     func drawMarks(_ view: CandidateView, dark: Bool) { view.drawChatMarks(dark: dark) }
-    func mouse(_ view: CandidateView, _ event: NSEvent) -> Bool { view.chatMouse(event) }
+    func mouse(_ view: CandidateView, _ event: NSEvent?) -> Bool { view.chatMouse(event) }
 }
 
 extension CandidateView {

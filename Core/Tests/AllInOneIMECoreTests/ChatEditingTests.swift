@@ -84,10 +84,61 @@ struct ChatEditingTests {
             #expect(composer.handleKeyDown(key).handled && composer.isQuestionChat, "\(key)")
         }
         #expect(!composer.handleKeyDown(shortcut("s")).handled && composer.isQuestionChat, "⌘S is still the app's")
-        // ⌘R on an answer just given is the app's (QuestionHistoryTests), but with text selected it only takes it away.
-        #expect(!composer.handleKeyDown(shortcut("r")).handled)
+    }
+
+    /// M6 (review of 0.7.8): ⌘R with text selected with the mouse takes the selection away and does what it does without
+    /// one: on an answer just given it is the app's (QuestionHistoryTests), the panel showing the selection gone.
+    @Test func commandRWithAMouseSelectionDoesWhatItDoesWithout() {
+        let composer = chat()
+        let without = composer.handleKeyDown(shortcut("r"))
+        #expect(!without.handled && without.effects.isEmpty)
         _ = composer.selectChatText(row: 1, range: 0..<5, text: "First")
-        #expect(composer.handleKeyDown(shortcut("r")).handled && composer.chatSelection == nil && composer.isQuestionChat)
+        let with = composer.handleKeyDown(shortcut("r"))
+        #expect(!with.handled && with.effects == [.showPanel], "\(with)")
+        #expect(composer.chatSelection == nil && composer.isQuestionChat)
+        // ⌘⇧R the same.
+        _ = composer.selectChatText(row: 1, range: 0..<5, text: "First")
+        #expect(!composer.handleKeyDown(shortcut("r", [.command, .shift])).handled && composer.chatSelection == nil)
+    }
+
+    /// R12 with text selected with the mouse: ⌥⌫ and ⌘⌫ only take it away, as ⌫ does; the line stays.
+    @Test func wordAndLineDeletionWithAMouseSelectionOnlyTakeItAway() {
+        for modifiers in [KeyModifiers.option, .command] {
+            let composer = chat()
+            type("one two", in: composer)
+            _ = composer.selectChatText(row: 1, range: 0..<5, text: "First")
+            let response = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: modifiers))
+            #expect(response.handled && composer.chatSelection == nil && composer.refineText == "one two" && composer.isQuestionChat)
+        }
+    }
+
+    /// R12 while pinyin is composed on the line: ⌥⌫ and ⌘⌫ take only the pinyin away (as ⌘Z does there), never the
+    /// line's text nor the conversation.
+    @Test func wordAndLineDeletionWhilePinyinIsComposedTakeOnlyThePinyin() {
+        for modifiers in [KeyModifiers.option, .command] {
+            let engine = FakeEngine()
+            let composer = chat(engine: engine)
+            type("ab ", in: composer)
+            composer.setInputMode(.chinese)
+            type("nihao", in: composer)
+            let response = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: modifiers))
+            #expect(response.handled && engine.input.isEmpty && composer.refineText == "ab " && composer.isQuestionChat, "\(modifiers)")
+        }
+    }
+
+    /// G1 for dictation (review of 0.7.8): it never runs inside a conversation, so the line's keys are never left to the
+    /// app for it. Holding the voice key there goes back to the draft first (`startVoice`), and a conversation starts only
+    /// once dictation is over (the action key during it waits for the final transcript).
+    @Test func dictationNeverRunsInsideAConversation() {
+        Features.$voiceInputInTests.withValue(true) {
+            let composer = chat()
+            composer.voiceEnabled = true
+            type("ab", in: composer)
+            _ = composer.handleFlagsChanged(key: .function, modifiers: .function, timestamp: 100)
+            let started = composer.voiceHoldElapsed(now: 101)
+            #expect(started.contains { if case .startVoice = $0 { true } else { false } }, "\(started)")
+            #expect(composer.voice.isListening && !composer.isQuestionChat, "dictating: no conversation (\(composer.phase))")
+        }
     }
 
     @Test func homeAndEndAndAClickPlaceTheCaret() {
@@ -169,6 +220,37 @@ struct ChatEditingTests {
     }
 
     // MARK: - The session
+
+    /// R12, G1: ⌥⌫ and ⌘⌫ in a conversation are the session's (what the Mac's key tap asks for every key while the panel
+    /// shows, `keyAtTap`: taken, they never reach the app), with text on the line and ⌘⌫ on an empty one.
+    @Test func wordAndLineDeletionAreTakenByTheSession() async {
+        await withInterfaceLanguage("en") {
+            let settings = Settings()
+            settings.config.uiLanguage = "en"
+            settings.config.provider = .apple
+            let stub = StubAppleModel(answer: ["Canberra is the capital."])
+            let converter = Converter(loadConfig: { settings.config }, loadCredentials: { _ in throw AWSConfigError.profileNotFound("none") },
+                                      loadKey: { _, _ in nil }, loadJargon: { _ in [] }, appleModel: stub)
+            var services = SessionServices(loadSettings: { settings.config })
+            services.levelOne = { .engine(FakeEngine()) }
+            services.converter = converter
+            let host = FakeHost(services: services, composer: Composer())
+            host.focus()
+            host.composer.setInputMode(.english)
+            host.press(FakeHost.at)
+            host.type("que")
+            host.press(FakeHost.tab)
+            host.type("capital of australia")
+            host.press(FakeHost.enter)
+            #expect(host.settle { host.composer.phase == .choosing }, "\(host.composer.phase)")
+            host.type("one two")
+            let delete = { (modifiers: KeyModifiers) in KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: modifiers) }
+            #expect(host.press(delete(.option)) && host.composer.refineText == "one " && host.composer.isQuestionChat)
+            #expect(host.press(delete(.command)) && host.composer.refineText.isEmpty && host.composer.isQuestionChat)
+            #expect(host.press(delete(.command)) && host.composer.isQuestionChat, "⌘⌫ on the empty line: nothing, not the app's")
+            #expect(host.panel?.input?.text.isEmpty != false && host.document.isEmpty)
+        }
+    }
 
     /// The settings the session reads: the on-device model's stand-in, the interface in English.
     final class Settings: @unchecked Sendable {

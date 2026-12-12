@@ -2,9 +2,11 @@ import Foundation
 
 /// One line of text edited as in a text field (0.7.8: the conversation's next question, `Composer.refineText`): its text,
 /// a caret anywhere in it, a selection, and the edits to undo and redo, all in Characters (an emoji or a flag is one).
-/// A run of typing with nothing else between is one step to undo, as is a run of ⌫; a paste, a cut, and a selection
-/// replaced or deleted are a step each. A new edit drops what could be redone. Nothing here knows keys: the composer maps
-/// them (Composer+ChatLine.swift).
+/// A run of typing with nothing else between is one step to undo, as is a run of ⌫; a paste, a cut, a word or the line
+/// deleted (⌥⌫ ⌘⌫), and a selection replaced or deleted are a step each. A new edit drops what could be redone. Text put in
+/// may join the Character before or after it into one (a combining accent, a skin tone, a second regional indicator): the
+/// text then has fewer Characters than went in, so the caret is counted back from what follows it, and every offset is
+/// kept within the text. Nothing here knows keys: the composer maps them (Composer+ChatLine.swift).
 public struct LineEditor: Equatable, Sendable {
     /// What an edit is, for undo (`record`).
     public enum Edit: Sendable {
@@ -78,18 +80,27 @@ public struct LineEditor: Equatable, Sendable {
         return true
     }
 
-    /// ⌫: the selection, else the Character before the caret. Whether anything changed.
+    /// ⌫ (`.character`): the selection, else the Character before the caret. ⌥⌫ (`.word`: back to where ⌥← goes) and
+    /// ⌘⌫ (`.line`: back to the start), a step of their own each: the selection, else what is before the caret that far.
+    /// Whether anything changed.
     @discardableResult
-    public mutating func deleteBackward() -> Bool {
+    public mutating func deleteBackward(_ stride: Stride = .character) -> Bool {
         if let selection {
             record(.other)
             replace(selection, with: "")
             lastEdit = nil
             return true
         }
-        guard caret > 0 else { return false }
-        record(.deleting)
-        replace(caret - 1..<caret, with: "")
+        let start: Int
+        switch stride {
+        case .character: start = caret - 1
+        case .word: start = Self.wordStart(before: caret, in: Array(text))
+        case .line: start = 0
+        }
+        guard start >= 0, start < caret else { return false }
+        record(stride == .character ? .deleting : .other)
+        replace(start..<caret, with: "")
+        if stride != .character { lastEdit = nil }
         return true
     }
 
@@ -164,9 +175,10 @@ public struct LineEditor: Equatable, Sendable {
     /// the text with it there, the caret after it, and the selection (none while something is composed).
     public func shown(composing: String?) -> (text: String, caret: Int, selection: Range<Int>?) {
         guard let composing, !composing.isEmpty else { return (text, caret, selection) }
-        let place = insertion, characters = Array(text)
+        let characters = Array(text), place = clamped(insertion)
         let shown = String(characters[..<place.lowerBound]) + composing + String(characters[place.upperBound...])
-        return (shown, place.lowerBound + composing.count, nil)
+        // The pinyin may join a mark after it into one Character: the caret no further than the text shown.
+        return (shown, min(place.lowerBound + composing.count, shown.count), nil)
     }
 
     // MARK: - Words
@@ -207,9 +219,21 @@ public struct LineEditor: Equatable, Sendable {
 
     private var current: State { State(text: text, caret: caret, anchor: anchor) }
 
-    private func characters(in range: Range<Int>) -> Substring {
+    /// `range` within the text: 0 … `text.count` at both ends.
+    private func clamped(_ range: Range<Int>) -> Range<Int> {
+        let count = text.count, lower = min(max(range.lowerBound, 0), count)
+        return lower..<min(max(range.upperBound, lower), count)
+    }
+
+    /// The String indices of `range` (Characters), within the text.
+    private func indices(_ range: Range<Int>) -> Range<String.Index> {
+        let range = clamped(range)
         let start = text.index(text.startIndex, offsetBy: range.lowerBound)
-        return text[start..<text.index(start, offsetBy: range.count)]
+        return start..<text.index(start, offsetBy: range.count)
+    }
+
+    private func characters(in range: Range<Int>) -> Substring {
+        text[indices(range)]
     }
 
     /// Before an edit: a step to undo, unless it goes on a run of the same (typing, ⌫); nothing to redo after it.
@@ -219,10 +243,13 @@ public struct LineEditor: Equatable, Sendable {
         lastEdit = edit
     }
 
+    /// `range` replaced with `string`, the caret after it, nothing selected. What went in may have joined the Character
+    /// before it or after it (`string.count` is then too many): the caret is counted back from the end by the Characters
+    /// that were after the range, and kept within the text.
     private mutating func replace(_ range: Range<Int>, with string: String) {
-        let start = text.index(text.startIndex, offsetBy: range.lowerBound)
-        text.replaceSubrange(start..<text.index(start, offsetBy: range.count), with: string)
-        caret = range.lowerBound + string.count
+        let after = text.count - clamped(range).upperBound
+        text.replaceSubrange(indices(range), with: string)
+        caret = min(max(text.count - after, 0), text.count)
         anchor = nil
     }
 
@@ -238,7 +265,8 @@ public struct LineEditor: Equatable, Sendable {
     }
 
     private mutating func restore(_ state: State) {
-        (text, caret, anchor) = (state.text, state.caret, state.anchor)
+        (text, caret, anchor) = (state.text, min(max(state.caret, 0), state.text.count), state.anchor)
+        if let anchor, !(0...text.count).contains(anchor) || anchor == caret { self.anchor = nil }
         lastEdit = nil
     }
 }

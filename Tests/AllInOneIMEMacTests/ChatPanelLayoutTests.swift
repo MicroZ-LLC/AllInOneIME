@@ -28,6 +28,31 @@ struct ChatPanelLayoutTests {
         try Self.run("digits")
     }
 
+    /// Review of 0.7.8: a drag over a long answer lays its text out once for the press (not on each move of the mouse),
+    /// redraws only that row as it goes, and tells the selection once, as the button goes up.
+    @Test func aDragLaysTheRowOutOnceAndRedrawsOnlyIt() throws {
+        try Self.run("drag")
+    }
+
+    /// Review of 0.7.8: a conversation that goes (its first answer failed, the panel hidden) while the mouse drags over it
+    /// takes the drag with it: the next one draws nothing selected.
+    @Test func aDragEndsWithTheConversation() throws {
+        try Self.run("gone")
+    }
+
+    /// Review of 0.7.8: rows the wheel moved up stay there when a drag in an earlier round takes the line's selection away.
+    @Test func aDragKeepsTheRowsWhereTheWheelPutThem() throws {
+        try Self.run("keep")
+    }
+
+    /// M2, M8: the mouse's events handed to the application as the window server's are (`NSApp.sendEvent`: the panel's
+    /// window finds the view under the press, and sends the drag and the release to it), on the panel that never becomes
+    /// key: a drag selects and picks nothing, a click on a version picks it, and the panel is still not key. (Events posted
+    /// to the window server need the Accessibility permission, which a test run doesn't have.)
+    @Test func theApplicationsOwnDispatchDragsAndClicksOnTheNeverKeyPanel() throws {
+        try Self.run("routed")
+    }
+
     static let compiled: Result<URL, Error> = Result { try compile() }
 
     static func run(_ scenario: String) throws {
@@ -57,9 +82,29 @@ struct ChatPanelLayoutTests {
     import AllInOneIMECore
     import AppKit
     import Foundation
+    import ObjectiveC
 
     /// The rows drawn (`CandidateChatLook.drawRow`), in order, since last emptied.
     @MainActor enum Drawn { static var rows: [Int] = [] }
+
+    /// The parts of the panel's view marked to be drawn again (`setNeedsDisplay(_:)`, which `needsDisplay = true` goes
+    /// through too), since last emptied: recorded by swapping NSView's method for one that notes them, in this program only.
+    @MainActor enum Invalidated {
+        static var rects: [NSRect] = []
+        static func record() {
+            let original = #selector(NSView.setNeedsDisplay(_:) as (NSView) -> (NSRect) -> Void)
+            guard let from = class_getInstanceMethod(NSView.self, original),
+                  let to = class_getInstanceMethod(NSView.self, #selector(NSView.recordedNeedsDisplay(_:))) else { return }
+            method_exchangeImplementations(from, to)
+        }
+    }
+
+    extension NSView {
+        @objc func recordedNeedsDisplay(_ rect: NSRect) {
+            if self is CandidateView { MainActor.assumeIsolated { Invalidated.rects.append(rect) } }
+            recordedNeedsDisplay(rect)  // swapped: NSView's own
+        }
+    }
 
     /// The chat's own look, the rows it draws recorded (`Drawn`).
     struct RecordingLook: CandidateChatLook {
@@ -83,7 +128,7 @@ struct ChatPanelLayoutTests {
         func beginFade(_ view: CandidateView) -> Bool { base.beginFade(view) }
         func endFade(_ view: CandidateView, _ begun: Bool) { base.endFade(view, begun) }
         func drawMarks(_ view: CandidateView, dark: Bool) { base.drawMarks(view, dark: dark) }
-        func mouse(_ view: CandidateView, _ event: NSEvent) -> Bool { base.mouse(view, event) }
+        func mouse(_ view: CandidateView, _ event: NSEvent?) -> Bool { base.mouse(view, event) }
     }
 
     @main struct ChatMain {
@@ -150,12 +195,17 @@ struct ChatPanelLayoutTests {
             _ = NSApplication.shared
             NSApp.setActivationPolicy(.accessory)
             CandidateView.chatLook = RecordingLook()
+            Invalidated.record()
             let arguments = Array(CommandLine.arguments.dropFirst())
             let output = arguments.first.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
             let scenario = arguments.count > 1 ? arguments[1] : "sizes"
             switch scenario {
             case "drawn": drawn()
             case "digits": digits()
+            case "drag": drag()
+            case "gone": gone()
+            case "keep": keep()
+            case "routed": routed()
             default: sizes(output)
             }
             print(failures == 0 ? "CHAT PASS \(scenario)" : "CHAT FAIL: \(failures)")
@@ -205,6 +255,144 @@ struct ChatPanelLayoutTests {
             }
             panel.show(answers(rounds: 3, latestLabel: ""), anchor: anchor)
             expect(CandidateView.chatMark(view.model.rows[5]) == .badge("AI"), "an answer no digit picks: its badge")
+            panel.hide()
+        }
+
+        /// Where the panel goes: near the top of the main screen.
+        @MainActor static var anchor: NSRect {
+            let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+            return NSRect(x: screen.midX - 200, y: screen.maxY - 120, width: 1, height: 20)
+        }
+
+        /// A mouse event of `type` at `point` (the view's), as AppKit makes one for the panel's window.
+        @MainActor static func mouse(_ view: CandidateView, _ type: NSEvent.EventType, at point: NSPoint) -> NSEvent? {
+            guard let window = view.window else { return nil }
+            return NSEvent.mouseEvent(with: type, location: view.convert(point, to: nil), modifierFlags: [],
+                                      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                      eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
+        }
+
+        /// The event handed to the view itself.
+        @MainActor static func press(_ view: CandidateView, _ type: NSEvent.EventType, at point: NSPoint) {
+            guard let event = mouse(view, type, at: point) else { return expect(false, "no window for \(type)") }
+            switch type {
+            case .leftMouseDown: view.mouseDown(with: event)
+            case .leftMouseDragged: view.mouseDragged(with: event)
+            default: view.mouseUp(with: event)
+            }
+        }
+
+        /// What the view tells of clicks and drags: the rows picked, the selections.
+        @MainActor final class Told {
+            var picked: [Int] = []
+            var selected: [ChatTextSelection?] = []
+        }
+
+        @MainActor static func listen(_ view: CandidateView) -> Told {
+            let told = Told()
+            view.pointer.take(by: told, PanelPointer.Handlers(select: { told.picked.append($0) }, delete: nil, scroll: nil, chip: nil,
+                                                              handoff: nil, text: { told.selected.append($0) }))
+            return told
+        }
+
+        /// A point on the first line of row `index`'s text, `x` points into it, within the rows shown.
+        @MainActor static func point(_ view: CandidateView, row index: Int, x: CGFloat) -> NSPoint {
+            let frame = view.rowLayouts[index].textFrame, clip = view.rowsClip ?? view.bounds
+            return NSPoint(x: frame.minX + x, y: max(frame.minY, clip.minY + 30) + 8)
+        }
+
+        /// A long answer dragged over: laid out once, only its row redrawn, the selection told once, nothing picked.
+        @MainActor static func drag() {
+            let panel = CandidatePanel()
+            let view = panel.view, told = listen(view)
+            panel.show(chat(rounds: 2, long: true), anchor: anchor)
+            let index = (view.model.chat?.current ?? 0) + 1
+            let start = point(view, row: index, x: 4)
+            expect(view.rowLayouts[index].frame.contains(start) && (view.rowsClip?.contains(start) ?? true), "the press on the long answer")
+            CandidateView.chatLayoutsMade = 0
+            press(view, .leftMouseDown, at: start)
+            for step in 1...30 { press(view, .leftMouseDragged, at: NSPoint(x: start.x + CGFloat(step) * 6, y: start.y)) }
+            expect(CandidateView.chatLayoutsMade <= 1, "laid out once for the press, not on each move: \(CandidateView.chatLayoutsMade)")
+            expect(told.selected.isEmpty, "nothing told while dragging: \(told.selected)")
+            // A move: only the row marked to be drawn again (an offscreen window isn't drawn as the screen's are: what a
+            // display of that part draws, `drawsRow`, can't be seen here).
+            let row = view.rowLayouts[index].frame
+            Invalidated.rects = []
+            press(view, .leftMouseDragged, at: NSPoint(x: start.x + 200, y: start.y))
+            expect(!Invalidated.rects.isEmpty && Invalidated.rects.allSatisfy { row.insetBy(dx: -0.5, dy: -0.5).contains($0) },
+                   "only the row \(row) drawn again: \(Invalidated.rects)")
+            press(view, .leftMouseUp, at: NSPoint(x: start.x + 200, y: start.y))
+            let selected = told.selected.first ?? nil
+            expect(told.selected.count == 1 && selected?.row == index && selected?.text.isEmpty == false,
+                   "told once, as the button goes up: \(told.selected)")
+            expect(told.picked.isEmpty, "a drag picks nothing: \(told.picked)")
+            panel.hide()
+        }
+
+        /// The conversation gone mid-drag (a plain panel in its place, or hidden): the drag goes with it.
+        @MainActor static func gone() {
+            let panel = CandidatePanel()
+            let view = panel.view
+            panel.show(chat(rounds: 1), anchor: anchor)
+            press(view, .leftMouseDown, at: point(view, row: 1, x: 2))
+            press(view, .leftMouseDragged, at: point(view, row: 1, x: 80))
+            expect(view.chatSelectionRange(1) != nil, "dragging: drawn selected")
+            panel.show(PanelModel(rows: [Row(label: "", text: "Couldn't answer", kind: .original, pickable: false)], footer: "Esc close"),
+                       anchor: anchor)
+            expect(CandidateView.chatPress == nil, "the drag ends with the conversation")
+            panel.show(chat(rounds: 1), anchor: anchor)
+            expect(view.chatSelectionRange(1) == nil, "the next conversation: nothing drawn selected")
+            press(view, .leftMouseDown, at: point(view, row: 1, x: 2))
+            press(view, .leftMouseDragged, at: point(view, row: 1, x: 80))
+            panel.hide()
+            expect(CandidateView.chatPress == nil, "the drag ends as the panel hides")
+            panel.show(chat(rounds: 1), anchor: anchor)
+            expect(view.chatSelectionRange(1) == nil, "shown again: nothing drawn selected")
+            panel.hide()
+        }
+
+        /// Scrolled up with the wheel, the line's selection taken away by a drag's selection: the rows stay.
+        @MainActor static func keep() {
+            let panel = CandidatePanel()
+            let view = panel.view
+            var model = chat(rounds: 3, typed: "shorter")
+            model.input?.selection = 0..<7
+            panel.show(model, anchor: anchor)
+            let resting = view.rowsShift
+            if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
+                .flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
+            let scrolled = view.rowsShift
+            model.input?.selection = nil
+            model.chat?.selection = ChatTextSelection(row: 1, range: 0..<4, text: "Here")
+            panel.show(model, anchor: anchor)
+            expect(scrolled < resting && view.rowsShift == scrolled, "scrolled up \(resting) → \(scrolled), stays after the drag: \(view.rowsShift)")
+            panel.hide()
+        }
+
+        /// Through `NSApp.sendEvent`, as AppKit hands on what the window server sends: a drag over version 1 selects, picks
+        /// nothing; a click on version 2 picks it; the panel never key.
+        @MainActor static func routed() {
+            let panel = CandidatePanel()
+            let view = panel.view, told = listen(view)
+            panel.show(chat(rounds: 1), anchor: anchor)
+            guard let first = view.model.rows.firstIndex(where: { $0.label == "1" }), let second = view.model.rows.firstIndex(where: { $0.label == "2" })
+            else { return expect(false, "the versions are on the panel") }
+            func send(_ type: NSEvent.EventType, _ point: NSPoint) {
+                guard let event = mouse(view, type, at: point) else { return expect(false, "no window for \(type)") }
+                NSApp.sendEvent(event)
+            }
+            let start = point(view, row: first, x: 2)
+            send(.leftMouseDown, start)
+            for step in 1...4 { send(.leftMouseDragged, NSPoint(x: start.x + CGFloat(step) * 20, y: start.y)) }
+            send(.leftMouseUp, NSPoint(x: start.x + 80, y: start.y))
+            let selected = told.selected.last ?? nil
+            expect(selected?.row == first && selected?.text.isEmpty == false && told.picked.isEmpty,
+                   "a drag selects part of version 1 and picks nothing: \(told.selected), picked \(told.picked)")
+            let click = point(view, row: second, x: 10)
+            send(.leftMouseDown, click)
+            send(.leftMouseUp, click)
+            expect(told.picked == [second], "a click on version 2 picks it: \(told.picked)")
+            expect(!panel.isKeyWindow && NSApp.keyWindow !== panel, "the panel never key")
             panel.hide()
         }
 

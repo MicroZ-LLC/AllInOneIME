@@ -221,6 +221,7 @@ final class CandidatePanel: NSPanel {
         placed = nil
         view.minimumWidth = 0
         view.panelHidden()
+        _ = CandidateView.chatLook?.mouse(view, nil)  // a drag over a conversation on it ends, nothing selected
         view.voiceBarsShown(false)  // still at once
         contentView?.layer?.removeAnimation(forKey: "appear")
         // No stale candidates or invisible hit target. Reuse the ordered window during a burst of typing:
@@ -708,6 +709,7 @@ final class CandidateView: NSView {
         didSet {
             guard model != oldValue else { return }
             icons = model.rows.map { $0.icon.map(Icon.init) }
+            if model.chat == nil { _ = Self.chatLook?.mouse(self, nil) }  // the conversation a drag was over went: it ends
             // The newest rows (or the highlighted one) come into view again, unless the wheel moved a conversation up
             // from its end and only what the rows say changed (an answer coming in): they stay where the user put them.
             if !keepsScroll(from: oldValue) { scrolled = nil }
@@ -719,12 +721,13 @@ final class CandidateView: NSView {
     }
 
     /// Whether a conversation the wheel scrolled up stays put as the model goes from `old` to `model`: the same rows
-    /// with the same one picked, only their text (or the line on top, the status, the footer) changed. Scrolled back
-    /// to the bottom, it follows the end again.
+    /// with the same one picked, only their text (or the line on top, the status, the footer, what is selected) changed.
+    /// Scrolled back to the bottom, it follows the end again.
     private func keepsScroll(from old: PanelModel) -> Bool {
         guard let scrolled, scrolled < overflow - 0.5, model.transcript, old.transcript else { return false }
-        // A conversation's comes back to its current round when something is typed (`PanelModel.Chat`).
-        return model.rows.count == old.rows.count && model.highlighted == old.highlighted && (chatLook == nil || model.input == old.input)
+        // A conversation's comes back to its current round when something is typed or the caret moves (`PanelModel.Chat`),
+        // not when only the line's selection goes (a drag over an earlier round's text took it).
+        return model.rows.count == old.rows.count && model.highlighted == old.highlighted && (chatLook == nil || model.inputLine == old.inputLine)
     }
 
     /// The side of the caret the panel is on (`CandidatePanel.placement`): the pinyin candidates shown with the rows
@@ -1304,8 +1307,9 @@ final class CandidateView: NSView {
             let frame = slidingFrame(to: rowLayouts[index].frame)
             drawSelection(frame, radius: radius(frame))
         }
-        // Only those in view: a long conversation's rows scrolled out of it aren't drawn (review of 0.7.8).
-        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false {
+        // Only those in view and in what is drawn again: a long conversation's rows scrolled out of it aren't drawn, nor the
+        // others as a drag over one goes on (review of 0.7.8).
+        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(layout.frame) {
             drawRow(model.rows[index], index: index, layout: layout, dark: dark)
         }
         for skeleton in skeletons {
@@ -1697,12 +1701,8 @@ final class CandidateView: NSView {
         pointer.scrolled(rows)
     }
 
-    /// A conversation's rows moved by `points` (down the conversation positive) as far as they go: the wheel, a drag past
-    /// their edge (CandidatePanel+ChatSelection.swift).
-    func scrollRows(by points: CGFloat) {
-        scrolled = min(max((scrolled ?? rowsShift) + points, 0), overflow)
-        relayout()
-    }
+    // A conversation's rows moved by points (`scrollRows`): below. A drag over them (`mouseDragged`, `mouseUp`):
+    // CandidatePanel+ChatSelection.swift.
 
     /// Row `index`'s place, from the view's top left (the highlight's, not sliding); nil: no such row.
     func rowFrame(_ index: Int) -> NSRect? {
@@ -1764,9 +1764,6 @@ final class CandidateView: NSView {
         }
     }
 
-    override func mouseDragged(with event: NSEvent) { _ = chatLook?.mouse(self, event) }
-    override func mouseUp(with event: NSEvent) { _ = chatLook?.mouse(self, event) }
-
     /// A right-click deletes the row's candidate (`pointer`), as ⌃⌦ deletes the highlighted one.
     override func rightMouseDown(with event: NSEvent) {
         guard let index = row(at: convert(event.locationInWindow, from: nil)) else { return }
@@ -1775,8 +1772,15 @@ final class CandidateView: NSView {
 }
 
 extension CandidateView {
-    /// The panel hid: what it showed isn't said any more.
+    /// The panel hid: what it showed isn't said any more (a drag over a conversation on it ends too: `CandidatePanel.hide`).
     func panelHidden() { accessibility.cancel() }
+
+    /// A conversation's rows moved by `points` (down the conversation positive) as far as they go: the wheel
+    /// (`scrollWheel`), a drag past their edge (CandidatePanel+ChatSelection.swift).
+    func scrollRows(by points: CGFloat) {
+        scrolled = min(max((scrolled ?? rowsShift) + points, 0), overflow)
+        relayout()
+    }
 
     // A list for VoiceOver, a child for each row it shows (those scrolled out of view aside), its status and its footer.
     override func isAccessibilityElement() -> Bool { true }
@@ -1906,5 +1910,6 @@ protocol CandidateChatLook {
     func endFade(_ view: CandidateView, _ begun: Bool)
     func drawMarks(_ view: CandidateView, dark: Bool)
     /// A mouse down, drag or up on the panel: whether it was the conversation's (a press on its rows, followed to its end).
-    func mouse(_ view: CandidateView, _ event: NSEvent) -> Bool
+    /// Nil: the press followed ends without its release (the panel hid, or shows no conversation any more).
+    func mouse(_ view: CandidateView, _ event: NSEvent?) -> Bool
 }

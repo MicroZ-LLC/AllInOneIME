@@ -119,3 +119,74 @@ struct LineEditorTests {
         #expect(plain.text == "ABCD" && plain.caret == 2 && plain.selection == 2..<3)
     }
 }
+
+/// Text that joins the Character before or after it into one (a combining accent, a keycap's marks, a skin tone, a second
+/// regional indicator, a virama, Hangul jamo), typed or pasted: the text has fewer Characters than were inserted, and the
+/// caret, the selection and every range stay within it (review of 0.7.8: the caret past the end crashed the next key).
+struct LineEditorJoiningTests {
+    /// The caret and the selection within the text, and the text still edits.
+    func valid(_ line: LineEditor) -> Bool {
+        (0...line.text.count).contains(line.caret)
+            && line.selection.map { $0.lowerBound >= 0 && $0.upperBound <= line.text.count && !$0.isEmpty } != false
+    }
+
+    static let joining: [(before: String, inserted: String)] = [
+        ("e", "\u{301}"), ("1", "\u{FE0F}\u{20E3}"), ("👍", "\u{1F3FD}"), ("\u{1F1E8}", "\u{1F1E6}"),
+        ("क", "\u{94D}\u{937}"), ("\u{1100}", "\u{1161}\u{11A8}"),
+    ]
+
+    @Test(arguments: joining)
+    func textJoiningTheCharacterBeforeLeavesTheCaretAfterIt(_ item: (before: String, inserted: String)) {
+        var line = LineEditor("x" + item.before)
+        line.insert(item.inserted, as: .other)
+        #expect(line.text == "x" + item.before + item.inserted)
+        #expect(valid(line) && line.caret == line.text.count, "\(line.caret) of \(line.text.count)")
+        line.move(.character, forward: false, extending: true)
+        #expect(valid(line) && line.selectedText == String(line.text.last ?? " "))
+        line.insert("Z", as: .typing)
+        // A virama joins the consonants around it where the Unicode tables Swift has are 15.1's or later (GB9c).
+        let joined = ("x" + item.before + item.inserted).count == 2
+        #expect(valid(line) && (!joined || line.text == "xZ" && line.caret == 2), "\(line.text)")
+        line.undo()
+        #expect(valid(line) && line.text == "x" + item.before + item.inserted)
+        line.undo()
+        #expect(valid(line) && line.text == "x" + item.before && line.caret == 2)
+    }
+
+    @Test func textJoiningTheCharacterAfterLeavesTheCaretValid() {
+        var line = LineEditor("\u{1F1E6}")
+        line.move(.line, forward: false, extending: false)
+        line.insert("\u{1F1E8}", as: .other)
+        #expect(line.text == "🇨🇦" && valid(line))
+        line.insert("Z", as: .typing)
+        #expect(valid(line) && line.text.contains("Z"))
+        line.move(.character, forward: false, extending: true)
+        #expect(valid(line) && line.selectedText != nil)
+        line.deleteBackward()
+        #expect(valid(line))
+    }
+
+    @Test func typedScalarsOneAtATimeJoin() {
+        var line = LineEditor()
+        for scalar in "e\u{301}👍\u{1F3FD}".unicodeScalars { line.insert(String(scalar), as: .typing) }
+        #expect(line.text == "é👍🏽" && valid(line) && line.caret == 2)
+        line.deleteBackward()
+        #expect(line.text == "é" && valid(line) && line.caret == 1)
+    }
+
+    @Test func deletingWhatSeparatedTwoCharactersThatThenJoin() {
+        var line = LineEditor("a\u{1F1E8}x\u{1F1E6}")
+        line.move(.character, forward: false, extending: false)
+        line.deleteBackward()
+        #expect(line.text == "a🇨🇦" && line.text.count == 2 && valid(line))
+        line.move(.character, forward: false, extending: true)
+        #expect(valid(line) && line.selectedText != nil)
+    }
+
+    @Test func pinyinShownBesideAJoiningMarkKeepsTheCaretInTheText() {
+        var line = LineEditor("\u{301}x")
+        line.move(.line, forward: false, extending: false)
+        let shown = line.shown(composing: "ni")
+        #expect(shown.text == "ni\u{301}x" && (0...shown.text.count).contains(shown.caret), "\(shown.caret) of \(shown.text.count)")
+    }
+}
