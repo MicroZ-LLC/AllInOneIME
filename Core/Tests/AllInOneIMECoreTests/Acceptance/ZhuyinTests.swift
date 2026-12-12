@@ -153,7 +153,10 @@ struct ZhuyinTests {
         #expect(host.document == "你好")
     }
 
-    @Test func magicKeyStillMatchesLatinCommandNamesWithoutZhuyinCandidateLine() {
+    /// #298 (0.7.8), replacing 0.7.7's "no Zhuyin after @": the keys after the magic key are typed in Zhuyin as pinyin's
+    /// are there, so the letters reach the engine and its candidates line shows with the rows; the same letters still
+    /// find a command by its name, and Tab picks it.
+    @Test func magicKeyMatchesLatinCommandNamesWithZhuyinCandidateLine() throws {
         var config = Config.default
         config.setOrder([Language.chinese, .english])
         config.pinyinScheme = "bopomofo"
@@ -164,10 +167,21 @@ struct ZhuyinTests {
         let host = FakeHost(services: services)
         host.focus()
         host.type("@im")
+        #expect(engine.rawInput == "im", "the keys after @ are Zhuyin keys, as pinyin's letters are there")
+        #expect(host.composer.draft == "@" && host.document.isEmpty, "\(host.composer.draft) | \(host.document)")
         #expect(host.composer.paletteMatches.contains { $0.name == "improve" })
         #expect(host.composer.oneAt?.letters == "im")
-        #expect(engine.rawInput.isEmpty, "letters after @ are command names, not Zhuyin keys")
-        #expect(host.panel?.candidates?.isEmpty != false, "one @ has no Zhuyin candidate line")
+        let line = try #require(host.panel?.candidates, "one @ shows Zhuyin's candidates line")
+        #expect(!line.isEmpty)
+        let improve = host.composer.oneAtRows.contains { if case let .command(command) = $0 { command.name == "improve" } else { false } }
+        #expect(improve, "@improve is listed among the rows: \(host.composer.oneAtRows.map(\.id))")
+
+        // A command's name typed in full enough to be the only one: Tab picks it, the reading goes.
+        host.type("pr")
+        #expect(engine.rawInput == "impr" && host.composer.oneAt?.letters == "impr")
+        host.press(FakeHost.tab)
+        #expect(host.composer.draft == "@improve ", "\(host.composer.draft)")
+        #expect(engine.rawInput.isEmpty && host.document.isEmpty)
     }
 
     @Test func englishWordsDoNotJoinZhuyinCandidates() {
