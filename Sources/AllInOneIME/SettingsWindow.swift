@@ -128,7 +128,7 @@ final class SettingsModel: ObservableObject {
     /// profile is often named after its owner; the keys, region and Test Connection (测试连接) still use the real one.
     var profileShownAs: String?
     /// The AWS profiles' kinds and the chosen one's status line (`AWSProfileSettings`).
-    let aws = AWSProfileModel()
+    let aws = OffMainPublishLog.watched(AWSProfileModel())
 
     init(configURL: URL = Config.defaultURL, persists: Bool = true) {
         store = SettingsStore(configURL: configURL, persists: persists)
@@ -928,9 +928,9 @@ final class SettingsModel: ObservableObject {
         microphone = VoiceInput.microphoneAccess
         // A download started by the input method (first dictation) shows its progress here too.
         for language in VoiceInput.downloads.keys where modelProgress[language] == nil { downloadModel(language) }
-        Task { [weak self] in
+        Task { [weak self, chinese = config.typedChinese] in  // the characters read here, on the main thread
             for language in [Language.chinese, .english] {
-                let installed = await VoiceInput.isModelInstalled(language)
+                let installed = await VoiceInput.isModelInstalled(language, chinese: chinese)
                 self?.installedModels[language] = installed
             }
         }
@@ -939,7 +939,7 @@ final class SettingsModel: ObservableObject {
     func downloadModel(_ language: Language) {
         voiceError = nil
         modelProgress[language] = 0
-        VoiceInput.startDownload(language, progress: { [weak self] in self?.modelProgress[language] = $0 }) { [weak self] error in
+        VoiceInput.startDownload(language, chinese: config.typedChinese, progress: { [weak self] in self?.modelProgress[language] = $0 }) { [weak self] error in
             self?.modelProgress[language] = nil
             if let error { self?.voiceError = tr("下载失败：", "Download failed: ") + UIText.describe(error) }
             self?.refreshVoice()
@@ -2447,14 +2447,8 @@ struct SettingsView: View {
             (packToRemove, packToDelete) = (nil, nil)
             shown()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            model.refreshJargonInBackground()  // the list may have been edited in the text editor
-            model.readExtensionDigests()  // and an extension source's files, which its suggestions' switch shows
-            model.refreshNotesFolder()  // a volume mounted or unmounted meanwhile
-            model.refreshRecentQuestions()
-            // So may the settings, or the input method's menu changed one: read off the main thread (the window becomes
-            // key as it opens, too). Back from Terminal after `aws sso login`, say: the AWS profile's line read again.
-            model.reloadIfChangedOffMainForKeyWindow()
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            model.windowBecameKey(note.object)  // its own, or a sheet on it, reads again (`SettingsWindow.concerns`)
         }
         // Settings back in front (the input method's process active again), not any window of it becoming key.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -3013,7 +3007,7 @@ final class SettingsWindow {
     /// CLI's sign-in) the other sees. Built now, with the config file as it is, if there are none for it yet.
     var settings: SettingsModel {
         if let model, model.configURL == Config.defaultURL { return model }
-        let model = SettingsModel()
+        let model = OffMainPublishLog.watched(SettingsModel())
         self.model = model
         return model
     }
@@ -3072,31 +3066,6 @@ final class SettingsWindow {
 final class AuthPresenter: NSObject, ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         MainActor.assumeIsolated { NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor() }
-    }
-}
-
-/// OpenAI-compatible services offered under "Common Services…": their base URLs (a model to start
-/// with only where its ID is long-standing; otherwise the model is typed in).
-struct CompatibleService: Identifiable {
-    let name: String
-    let baseURL: String
-    let model: String?
-    var id: String { baseURL }
-
-    static var all: [CompatibleService] {
-        [
-            CompatibleService(name: "OpenAI", baseURL: "https://api.openai.com/v1", model: "gpt-6-luna"),
-            CompatibleService(name: "DeepSeek", baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat"),
-            CompatibleService(name: tr("通义千问（阿里云百炼）", "Qwen (Alibaba Cloud Model Studio)"),
-                              baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: nil),
-            CompatibleService(name: tr("通义千问（海外）", "Qwen (international)"),
-                              baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: nil),
-            CompatibleService(name: tr("Kimi（月之暗面）", "Kimi (Moonshot)"), baseURL: "https://api.moonshot.cn/v1", model: nil),
-            CompatibleService(name: tr("智谱 GLM", "Zhipu GLM"), baseURL: "https://open.bigmodel.cn/api/paas/v4", model: nil),
-            CompatibleService(name: tr("硅基流动", "SiliconFlow"), baseURL: "https://api.siliconflow.cn/v1", model: nil),
-            CompatibleService(name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", model: nil),
-            CompatibleService(name: tr("本机 Ollama", "Ollama on this Mac"), baseURL: "http://localhost:11434/v1", model: nil),
-        ]
     }
 }
 

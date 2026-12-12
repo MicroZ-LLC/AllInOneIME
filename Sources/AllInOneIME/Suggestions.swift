@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 /// Suggestions (plugin completions and Code's rows, the core's `InputSession+Suggestions`) for the whole input method:
@@ -189,7 +190,7 @@ extension Notification.Name {
 /// each download's progress and error. Main thread.
 @MainActor
 final class CodingPackManager: ObservableObject {
-    static let shared = CodingPackManager()
+    static let shared = OffMainPublishLog.watched(CodingPackManager())
 
     enum State: Equatable {
         case idle

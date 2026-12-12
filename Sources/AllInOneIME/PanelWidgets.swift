@@ -73,7 +73,7 @@ struct FloatingPanelView: View {
         .clipShape(shape)
         .overlay { edge(shape) }
         .onPreferenceChange(WidgetsHeightKey.self) { height in
-            MainActor.assumeIsolated { panel.listHeight = height }
+            MainActor.assumeIsolated { panel.measured(height: height) }
         }
     }
 

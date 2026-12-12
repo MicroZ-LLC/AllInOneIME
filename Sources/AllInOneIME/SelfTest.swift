@@ -995,20 +995,20 @@ enum SelfTest {
         let voiced = settings
         controller.services.converter = Converter(loadConfig: { voiced })
         for language in [Language.chinese, .english] {
-            if runAsync(5, { await VoiceInput.isModelInstalled(language) }) == true {
+            if runAsync(5, { await VoiceInput.isModelInstalled(language, chinese: voiced.typedChinese) }) == true {
                 check(true, "\(language.displayName) speech model installed")
                 continue
             }
             print("  downloading the \(language.displayName) speech model (one time)…")
             var last = -1
             let ok = runAsync(900) {
-                try await VoiceInput.downloadModel(language) { p in
+                try await VoiceInput.downloadModel(language, chinese: voiced.typedChinese) { p in
                     let percent = Int(p * 100)
                     if percent / 20 > last / 20 { print("    \(percent)%"); last = percent }
                 }
                 return true
             }
-            check(ok == true && runAsync(5, { await VoiceInput.isModelInstalled(language) }) == true,
+            check(ok == true && runAsync(5, { await VoiceInput.isModelInstalled(language, chinese: voiced.typedChinese) }) == true,
                   "\(language.displayName) speech model downloaded")
         }
 

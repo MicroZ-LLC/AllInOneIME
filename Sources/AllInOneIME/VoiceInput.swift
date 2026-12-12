@@ -12,7 +12,9 @@ enum VoiceInput {
         return false
     }
 
-    static func locale(for language: Language, chinese: ChineseCharacters = LiveConfig.current.typedChinese) -> Locale {
+    /// The locale `language` is recognized in; `chinese`, the Chinese characters typed (`Config.typedChinese`), is read by
+    /// the caller on the main thread: what runs here may be off it, where the config mustn't be read.
+    static func locale(for language: Language, chinese: ChineseCharacters) -> Locale {
         switch language {
         case .chinese:
             switch chinese {
@@ -53,19 +55,20 @@ enum VoiceInput {
     static let microphoneSettingsURL =
         URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
 
-    /// Whether the speech model for `language` is on this Mac (shared by all apps).
-    static func isModelInstalled(_ language: Language) async -> Bool {
+    /// Whether the speech model for `language` (`chinese`: `locale`'s) is on this Mac (shared by all apps).
+    static func isModelInstalled(_ language: Language, chinese: ChineseCharacters) async -> Bool {
         guard #available(macOS 26.0, *),
-              let locale = await SpeechTranscriber.supportedLocale(equivalentTo: locale(for: language))
+              let locale = await SpeechTranscriber.supportedLocale(equivalentTo: locale(for: language, chinese: chinese))
         else { return false }
         let wanted = locale.identifier(.bcp47)
         return await SpeechTranscriber.installedLocales.contains { $0.identifier(.bcp47) == wanted }
     }
 
-    /// Downloads the speech model for `language` (a one-time system download), reporting 0…1.
-    static func downloadModel(_ language: Language, progress: @escaping @MainActor (Double) -> Void) async throws {
+    /// Downloads the speech model for `language` (`chinese`: `locale`'s; a one-time system download), reporting 0…1.
+    static func downloadModel(_ language: Language, chinese: ChineseCharacters,
+                              progress: @escaping @MainActor (Double) -> Void) async throws {
         guard #available(macOS 26.0, *) else { throw VoiceError.unsupportedSystem }
-        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: locale(for: language)) else {
+        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: locale(for: language, chinese: chinese)) else {
             throw VoiceError.unsupportedLanguage
         }
         let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
@@ -89,9 +92,10 @@ enum VoiceInput {
     @MainActor private static var observers: [Language: [(progress: (@MainActor (Double) -> Void)?,
                                                           done: @MainActor (Error?) -> Void)]] = [:]
 
-    /// Starts the download for `language`, or follows the one already running; `done` gets nil or the error.
+    /// Starts the download for `language` (`chinese`: `locale`'s), or follows the one already running; `done` gets nil or
+    /// the error.
     @MainActor
-    static func startDownload(_ language: Language, progress: (@MainActor (Double) -> Void)? = nil,
+    static func startDownload(_ language: Language, chinese: ChineseCharacters, progress: (@MainActor (Double) -> Void)? = nil,
                               done: @escaping @MainActor (Error?) -> Void) {
         observers[language, default: []].append((progress, done))
         if let running = downloads[language] {
@@ -103,7 +107,7 @@ enum VoiceInput {
         Task { @MainActor in
             var failure: Error?
             do {
-                try await downloadModel(language) { fraction in
+                try await downloadModel(language, chinese: chinese) { fraction in
                     downloads[language] = fraction
                     for observer in observers[language] ?? [] { observer.progress?(fraction) }
                 }
@@ -164,6 +168,8 @@ final class DictationSession: @unchecked Sendable {
 
     let id: Int
     let language: Language
+    /// The Chinese characters typed (`VoiceInput.locale`), as the config had them when the recording started.
+    let chinese: ChineseCharacters
     private let onText: @MainActor (String) -> Void
     private let onFinish: @MainActor (Result<String, Error>) -> Void
 
@@ -185,11 +191,12 @@ final class DictationSession: @unchecked Sendable {
     /// How loud it is (`VoiceLevel`), smoothed: up quickly, down slowly.
     private var loudness = 0.0
 
-    init(id: Int, language: Language,
+    init(id: Int, language: Language, chinese: ChineseCharacters,
          onText: @escaping @MainActor (String) -> Void,
          onFinish: @escaping @MainActor (Result<String, Error>) -> Void) {
         self.id = id
         self.language = language
+        self.chinese = chinese
         self.onText = onText
         self.onFinish = onFinish
     }
@@ -230,10 +237,11 @@ final class DictationSession: @unchecked Sendable {
         var results: Task<Void, Error>?
         defer { results?.cancel() }
         do {
-            guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: VoiceInput.locale(for: language)) else {
+            let wanted = VoiceInput.locale(for: language, chinese: chinese)
+            guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: wanted) else {
                 throw VoiceError.unsupportedLanguage
             }
-            guard await VoiceInput.isModelInstalled(language) else { throw VoiceError.modelMissing(language) }
+            guard await VoiceInput.isModelInstalled(language, chinese: chinese) else { throw VoiceError.modelMissing(language) }
             // Models are shared by all apps; reserve this one for us (a no-op once reserved).
             if !(await AssetInventory.reservedLocales).contains(where: { $0.identifier(.bcp47) == locale.identifier(.bcp47) }) {
                 do {
