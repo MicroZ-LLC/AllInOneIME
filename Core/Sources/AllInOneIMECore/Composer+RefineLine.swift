@@ -21,7 +21,10 @@ extension Composer {
     func handleRefineKey(_ event: KeyEvent) -> Response? {
         guard typesRefine else { return nil }
         let modifiers = event.modifiers.subtracting(.capsLock)
-        guard modifiers.isSubset(of: .shift) else { return nil }
+        // A character typed with ⌥ (ą on Polish Pro, @ on a German layout) is typed as any other, as in a text field
+        // (review of 0.7.8: it went back to the draft, the conversation and the line gone).
+        let optionTyped = modifiers.contains(.option) && modifiers.isSubset(of: [.option, .shift]) && event.printableText != nil
+        guard modifiers.isSubset(of: .shift) || optionTyped else { return nil }
         let isReturn = event.key == .enter || event.key == .keypadEnter
         // ⏎ inserts the result selected, whatever is typed (the line goes with the rest); ⇧⏎ sends the line.
         if isReturn, modifiers != .shift { return nil }

@@ -7,18 +7,21 @@ extension Converter {
     /// `drafts`: an @question's answer, whose block of versions to insert keeps its fences (`QuestionChat.Drafts`: the
     /// panel reads it out of the answer shown); once it is all in (`complete`), a block never closed is no block, and its
     /// fence goes as any other. A code block in one of its versions keeps its fences there too (`QuestionChat.Drafts`
-    /// tells them from the block's: `isNested`), and they go with the block's when it is no block.
+    /// tells them from the block's: `isNested`, all in a "```" alone too: `bareOpenings`), and they go with the block's when
+    /// it is no block.
     static func lines(_ text: String, drafts: Bool = false, complete: Bool = true) -> String {
         var kept: [String] = [], inBlock = false, nested = false
         // The fences kept of the block open, its own first.
         var fences: [Int] = []
         // Its lines as `QuestionChat.Drafts` reads them, the same on every platform.
-        for line in QuestionChat.Drafts.lines(text) {
+        let lines = QuestionChat.Drafts.lines(text)
+        let openings = drafts && complete ? QuestionChat.Drafts.bareOpenings(lines) : []
+        for (index, line) in lines.enumerated() {
             guard line.trimmingCharacters(in: .whitespaces).hasPrefix("```") else {
                 kept.append(line)
                 continue
             }
-            if inBlock, QuestionChat.Drafts.isNested(line, nested: &nested) {
+            if inBlock, QuestionChat.Drafts.isNested(line, nested: &nested, opens: openings.contains(index)) {
                 fences.append(kept.count)
             } else if drafts, inBlock ? QuestionChat.Drafts.isClosing(line) : QuestionChat.Drafts.isOpening(line) {
                 inBlock.toggle()

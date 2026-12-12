@@ -1897,7 +1897,7 @@ public final class Composer {
     public func receive(_ newResult: ConversionResult, isFinal: Bool, id: Int) -> [Effect] {
         guard phase == .translating(id: id) else { return [] }
         if id == modeRequestID { return receiveModeTranslation(newResult, isFinal: isFinal) }
-        result = newResult
+        keepingChatHighlight { result = newResult }
         if isFinal, activeCommand?.kind == .link {
             // The commands inside a link's text have run: open it with their outputs.
             let text = result.versions.first?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -3091,9 +3091,11 @@ public final class Composer {
         // Text the user didn't type in the question (the selection, a screenshot's text, the output of a command inside
         // it): the session's web tools may reach only the addresses typed (`SessionWeb`). A saved
         // question asked again (`saved`) may hold text the user didn't type, and doesn't say which: it reaches no
-        // address, and has no web search, as a saved conversation (`loadThread`).
+        // address, and has no web search, as a saved conversation (`loadThread`). Nor an AI command's on text the user
+        // didn't type in the draft (`draftHasOutsideText`: pasted, dictated), its later rounds the session's (review of
+        // 0.7.8): which of its addresses were typed isn't known.
         let untrusted = selected != nil || screenshot != nil || plan?.isEmpty == false
-        let web = saved ? SessionWeb.only([]) : SessionWeb(untrusted: untrusted, typed: typed)
+        let web = saved || command.isAICommand && draftHasOutsideText ? SessionWeb.only([]) : SessionWeb(untrusted: untrusted, typed: typed)
         questionConversation = command == .question || command.isAICommand
             ? QuestionConversation(web: web, attachments: questionAttachments(command)) : nil
         return requestStarted(start, commands: [command] + (inner?.snippets ?? []) + (plan?.inner.map(\.command) ?? []), codeLeft: codeLeft)

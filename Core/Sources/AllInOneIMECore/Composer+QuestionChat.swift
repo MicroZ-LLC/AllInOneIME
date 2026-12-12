@@ -72,14 +72,18 @@ extension Composer {
     /// The failure of the request running (not a refine's: `refineFailed`). An @question's first answer failing takes the
     /// next question typed meanwhile with it, its pinyin too: there is no answer to follow up, and the failure shows as before.
     func failing(_ message: String) -> Phase {
-        if chatIsAnswering {
-            if let engine, engine.snapshot().isComposing {
-                engine.clearComposition()
-                engineState = engine.snapshot()
-            }
-            refineText = ""
-        }
+        if chatIsAnswering { dropNextQuestion() }
         return .failed(message)
+    }
+
+    /// The next question typed while the first answer came in, its pinyin too: gone with that answer's failure (`failing`,
+    /// an AI command's `aiFirstRoundFailed`).
+    func dropNextQuestion() {
+        if let engine, engine.snapshot().isComposing {
+            engine.clearComposition()
+            engineState = engine.snapshot()
+        }
+        refineText = ""
     }
 
     /// Level two shows a saved answer (picked from the recent questions), not one just asked for; ⌘R asks again.
@@ -102,11 +106,15 @@ extension Composer {
     /// several times for each key and each piece of an answer, and each time every round's versions were read out of
     /// its answer again (review of 0.7.8: a long conversation's typing lagged). Now once for each change of them.
     struct ChatMemo {
+        /// What they are worked out from: an AI command's (`ai`) with its original too, so that another command's
+        /// conversation on the same text never has them (review of 0.7.8).
         struct Source: Equatable {
             var first: String
             var turns: [Refinement.Turn]
             var latest: CandidateLine?
             var answering: Bool
+            var ai: Bool
+            var original: String
         }
 
         var source: Source
@@ -125,12 +133,13 @@ extension Composer {
     private func chatWorkedOut() -> ChatMemo? {
         guard isQuestionChat else { return nil }
         let typed = sentText, first = typed.isEmpty ? selection?.text ?? "" : typed
-        let latest = result.versions.first
-        let source = ChatMemo.Source(first: first, turns: refinements, latest: latest, answering: chatIsAnswering)
+        let latest = result.versions.first, ai = isAIChat
+        let source = ChatMemo.Source(first: first, turns: refinements, latest: latest, answering: chatIsAnswering, ai: ai,
+                                     original: ai ? originalText : "")
         if let chatMemo, chatMemo.source == source { return chatMemo }
         let written = QuestionChat.rounds(first: first, turns: refinements, latest: latest?.text)
-        if isAIChat {
-            let memo = aiChatMemo(source, written, original: originalText, complete: latest?.isComplete ?? true)
+        if ai {
+            let memo = aiChatMemo(source, written, original: source.original, complete: latest?.isComplete ?? true)
             chatMemo = memo
             return memo
         }
@@ -227,6 +236,19 @@ extension Composer {
         }
         highlightOverride = index + delta >= picks.count ? nil : max(index + delta, 0)
         return [.showPanel]
+    }
+
+    /// `change` made to what the picks come from (an answer coming in: `receive`), the row highlighted the same row after
+    /// it, not the one now at its index (review of 0.7.8: round 1's original, `0`, comes after its versions, which come in
+    /// before it). A row of the latest round is found by what it is and says; one still coming in keeps its index.
+    func keepingChatHighlight(_ change: () -> Void) {
+        guard let index = chatHighlight, let before = chatWorkedOut() else { return change() }
+        change()
+        guard index >= before.latestStart, before.picks.indices.contains(index), let after = chatWorkedOut() else { return }
+        let picked = before.picks[index]
+        if let same = after.picks.indices.dropFirst(after.latestStart).first(where: {
+            after.picks[$0].kind == picked.kind && after.picks[$0].text == picked.text
+        }) { highlightOverride = same }
     }
 
     /// Inserts pick `index` of `chatPicks` (⇧⏎, a click) as any answer picked is (`commitChoice`): typed out where results
@@ -350,8 +372,10 @@ extension Composer {
     /// as the next round (`runRefine`: with where it can go on shown, these stay and it waits for the hand-off); with
     /// nothing typed nothing is inserted and the panel stays (an AI command's inserts what ⇧⏎ does:
     /// `aiChatEmptyReturn`). While an answer comes in, the question typed meanwhile waits for it (only its pinyin is
-    /// converted).
+    /// converted). Text selected in a message goes, whatever the action key (review of 0.7.8: an Option tap never passes
+    /// `chatSelectionKey`, which takes it away for ⏎).
     func continueChat() -> [Effect] {
+        chatTextSelection = nil
         if let effects = retryAICommand() ?? aiChatEmptyReturn() { return effects }
         return typesRefine ? runRefine() : []
     }

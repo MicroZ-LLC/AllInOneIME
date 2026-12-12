@@ -64,9 +64,12 @@ extension Composer {
     }
 
     /// Round 1 of an AI command failed (`fail`, or an empty answer: `receive`): the conversation stays up with what went
-    /// wrong (`refineError`) and the original to insert (`0`, ⇧⏎); ⏎ asks again (`retryAICommand`). Nil: not that.
+    /// wrong (`refineError`) and the original to insert (`0`, ⇧⏎); ⏎ asks again (`retryAICommand`). What was typed on the
+    /// line meanwhile goes, as when `@question`'s first answer fails (`failing`): there is no answer for it, and ⏎ asking
+    /// again would drop it unseen (review of 0.7.8). Nil: not that.
     func aiFirstRoundFailed(_ message: String) -> [Effect]? {
         guard activeCommand?.isAICommand == true, refineRequest != nil, refinements.isEmpty, chatIsAnswering else { return nil }
+        dropNextQuestion()
         result = .empty
         refineError = message
         highlightOverride = nil

@@ -179,9 +179,30 @@ public enum AICommand {
     static func droppingCutOff(_ text: String) -> String {
         guard QuestionChat.Drafts.parse(text, complete: true, limit: limit).versions.isEmpty else { return text }
         let lines = QuestionChat.Drafts.lines(text), open = lines.firstIndex(where: QuestionChat.Drafts.isOpening)
-        guard let last = lines.indices.last(where: { $0 > (open ?? -1)
-            && lines[$0].trimmingCharacters(in: .whitespaces) == QuestionChat.Drafts.separator }) else { return text }
+        // Not a line in a version's code block (review of 0.7.8: a `---` there was taken for one between two versions).
+        var nested = false
+        let separators = lines.indices.filter { index in
+            guard index > (open ?? -1) else { return false }
+            let inCode = nested
+            return !QuestionChat.Drafts.isNested(lines[index], nested: &nested) && !inCode
+                && lines[index].trimmingCharacters(in: .whitespaces) == QuestionChat.Drafts.separator
+        }
+        guard let last = separators.last else { return text }
         return (lines[..<last] + (open == nil ? [] : ["```"])).joined(separator: "\n")
+    }
+
+    /// `text`, an answer all in, with its last block closed where it never was (the model forgot the fence, or ran out
+    /// in its only version), a code block open in it first: read as one (`round`), not left with its fences dropped as a
+    /// block never closed is (`Converter.lines`) and the sentence before it and the label lines taken for a version
+    /// (review of 0.7.8).
+    static func closingBlock(_ text: String) -> String {
+        var closed = text
+        for _ in 0..<2 {
+            guard let block = QuestionChat.Drafts.scan(QuestionChat.Drafts.lines(closed), limit: limit, complete: true).last,
+                  block.end == nil else { break }
+            closed += "\n```"
+        }
+        return closed
     }
 
     /// One round of an AI command's conversation from `text`, the answer as the model wrote it (`complete`: all of it in):
