@@ -371,28 +371,24 @@ public enum KeySync {
         /// leave it as this Mac has it.
         public var store: APIKeys.Keychain {
             let on = self.on, removedHere = self.removedHere, changedHere = self.changedHere
-            var store = APIKeys.Keychain.routed(login: login, synced: synced, replaced: replaced, syncs: { on.withLock { $0.syncing } },
-                                                removedHere: { account in removedHere.withLock { $0 }?(account) },
-                                                coordinateMove: { account in
-                                                    let before = (changes: changedHere.now(), offs: on.withLock { $0.offs })
-                                                    let stillSyncing: @Sendable () -> Bool = {
-                                                        on.withLock { $0.syncing && $0.offs == before.offs }
-                                                    }
-                                                    return { writes in
-                                                        _ = try? changedHere.write(account, since: before.changes,
-                                                                                   unless: { !stillSyncing() }) {
-                                                            writes(stillSyncing)
-                                                        }
-                                                    }
-                                                })
-            let (write, delete) = (store.write, store.delete)
-            store.write = { account, key, label, comment, ending, saved in
-                changedHere.change(account, made: { $0 == .ok }) { write(account, key, label, comment, ending, saved) }
-            }
-            store.delete = { account in
-                changedHere.change(account, made: { $0 == .ok || $0 == .notFound }) { delete(account) }
-            }
-            return store
+            return APIKeys.Keychain.routed(
+                login: login, synced: synced, replaced: replaced, syncs: { on.withLock { $0.syncing } },
+                removedHere: { account in removedHere.withLock { $0 }?(account) },
+                coordinateMove: { account in
+                    let before = (changes: changedHere.now(), offs: on.withLock { $0.offs })
+                    let stillSyncing: @Sendable () -> Bool = {
+                        on.withLock { $0.syncing && $0.offs == before.offs }
+                    }
+                    return { writes in
+                        _ = try? changedHere.write(account, since: before.changes, unless: { !stillSyncing() }) {
+                            writes(stillSyncing)
+                        }
+                    }
+                },
+                coordinateChange: { account, made, change in
+                    changedHere.change(account, made: made, change)
+                }
+            )
         }
 
         /// Told of each account Remove… removed, or a save wrote, on this Mac while key sync was off (`routed`'s
@@ -497,7 +493,10 @@ extension APIKeys.Keychain {
     public static func routed(
         login: Self, synced: Self, replaced: Self, syncs: @escaping @Sendable () -> Bool,
         removedHere: @escaping @Sendable (String) -> Void = { _ in },
-        coordinateMove: @escaping @Sendable (String) -> (((() -> Bool) -> Void) -> Void) = { _ in { writes in writes { true } } }
+        coordinateMove: @escaping @Sendable (String) -> (((() -> Bool) -> Void) -> Void) = { _ in { writes in writes { true } } },
+        coordinateChange: @escaping @Sendable (
+            String, @escaping @Sendable (APIKeys.KeychainStatus) -> Bool, @escaping @Sendable () -> APIKeys.KeychainStatus
+        ) -> APIKeys.KeychainStatus = { _, _, change in change() }
     ) -> Self {
         @Sendable func syncing(_ account: String) -> Bool { syncs() && !APIKeys.neverSynced.contains(account) }
         /// The store that holds `account`'s item, in the order reads try them, and its attributes.
@@ -528,25 +527,33 @@ extension APIKeys.Keychain {
                 return key
             },
             write: { account, key, label, comment, ending, saved in
-                guard syncs() else {
-                    // Saved on this Mac while key sync is off: a copy-back still to make doesn't write over it.
-                    let status = login.write(account, key, label, comment, ending, saved)
-                    if status == .ok { removedHere(account) }
-                    return status
+                // Capture the switch now so a replay after a racing move still targets the store this save targeted.
+                let sync = syncs()
+                return coordinateChange(account, { $0 == .ok }) {
+                    guard sync else {
+                        // Saved on this Mac while key sync is off: a copy-back still to make doesn't write over it.
+                        let status = login.write(account, key, label, comment, ending, saved)
+                        if status == .ok { removedHere(account) }
+                        return status
+                    }
+                    return (!APIKeys.neverSynced.contains(account) ? synced : login).write(account, key, label, comment, ending, saved)
                 }
-                return (syncing(account) ? synced : login).write(account, key, label, comment, ending, saved)
             },
             setComment: { account, comment in holder(account)?.store.setComment(account, comment) ?? .notFound },
             delete: { account in
-                // The login keychain's first: a removal it refuses (the password asked for, and cancelled) stops there,
-                // so that no copy left in it comes back at its next use, moved anew.
-                let first = login.delete(account)
-                guard first == .ok || first == .notFound else { return first }
+                // Capture `everywhere` before `coordinateChange` so a Remove… completed while sync was on still removes
+                // the synced copy if replayed after `turnOff()` while a lazy move finishes `synced.adding`.
                 let everywhere = syncs()
-                let statuses = [first] + (everywhere ? [replaced, synced] : [replaced]).map { $0.delete(account) }
-                if let failure = statuses.first(where: { $0 != .ok && $0 != .notFound }) { return failure }
-                if !everywhere { removedHere(account) }
-                return statuses.contains(.ok) ? .ok : .notFound
+                return coordinateChange(account, { $0 == .ok || $0 == .notFound }) {
+                    // The login keychain's first: a removal it refuses (the password asked for, and cancelled) stops there,
+                    // so that no copy left in it comes back at its next use, moved anew.
+                    let first = login.delete(account)
+                    guard first == .ok || first == .notFound else { return first }
+                    let statuses = [first] + (everywhere ? [replaced, synced] : [replaced]).map { $0.delete(account) }
+                    if let failure = statuses.first(where: { $0 != .ok && $0 != .notFound }) { return failure }
+                    if !everywhere { removedHere(account) }
+                    return statuses.contains(.ok) ? .ok : .notFound
+                }
             },
             message: { code in (syncs() ? synced.message(code) : nil) ?? login.message(code) })
     }

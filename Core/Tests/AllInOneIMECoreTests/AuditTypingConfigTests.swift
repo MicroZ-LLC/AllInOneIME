@@ -186,4 +186,33 @@ struct AuditTypingConfigTests {
         #expect(replaced.attributes("openai") == nil)
         #expect(syncedBase.attributes("openai") == nil)
     }
+
+    @Test func keySyncRoutedReadDeleteDuringSyncedAddingFollowedByTurnOffRemovesSyncedCopy() throws {
+        let login = Self.store(.legacy), syncedBase = Self.store(.synced), replaced = Self.store(.legacy)
+
+        _ = login.write("openai", "sk-test-EXAMPLE-0005", "AllInOneIME: OpenAI", "api.openai.com", "0005", nil)
+        let gate = WriteGate()
+        var synced = syncedBase
+        synced.add = { account, key, label, comment, ending, saved in
+            gate.pass()
+            return syncedBase.adding(account, key, label, comment, ending, saved)
+        }
+        let stores = KeySync.Stores(login: login, synced: synced, replaced: replaced, syncing: true)
+        gate.arm()
+
+        let readDone = Self.onThread { _ = stores.store.read("openai") }
+        try #require(gate.reached.wait(timeout: .now() + 10) == .success)
+
+        // Remove… completes while key sync is still on, then key sync is turned off before synced.adding resumes.
+        let removeDone = Self.onThread { _ = stores.store.delete("openai") }
+        #expect(removeDone.wait(timeout: .now() + 2) == .success)
+        stores.turnOff()
+
+        gate.release.signal()
+        #expect(readDone.wait(timeout: .now() + 20) == .success)
+
+        #expect(login.attributes("openai") == nil)
+        #expect(replaced.attributes("openai") == nil)
+        #expect(syncedBase.attributes("openai") == nil)
+    }
 }

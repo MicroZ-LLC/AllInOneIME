@@ -33,8 +33,8 @@ extension KeySync {
         private var inFlight: [String: Int] = [:]
         /// The accounts a move holds (`write`).
         private var writing: Set<String> = []
-        /// The last change of each held account that went through while it was held, to be made again.
-        private var redo: [String: @Sendable () -> Void] = [:]
+        /// Changes of each held account that went through while it was held, to be made again in order.
+        private var redo: [String: [@Sendable () -> Void]] = [:]
 
         /// The count now: a move that notes it before it reads anything leaves alone each account changed here since.
         func now() -> Int { locked { count } }
@@ -52,7 +52,7 @@ extension KeySync {
                 count += 1
                 changed[account] = count
                 inFlight[account] = inFlight[account].flatMap { $0 > 1 ? $0 - 1 : nil }
-                if writing.contains(account), made(result) { redo[account] = { _ = change() } }
+                if writing.contains(account), made(result) { redo[account, default: []].append { _ = change() } }
                 condition.broadcast()
             }
             return result
@@ -90,13 +90,13 @@ extension KeySync {
                 // change already being made to end.
                 // swiftlint:disable:next blocking_call
                 while inFlight[account] != nil { condition.wait() }
-                guard let change = redo.removeValue(forKey: account) else {
+                guard let changes = redo.removeValue(forKey: account), !changes.isEmpty else {
                     writing.remove(account)
                     condition.unlock()
                     return madeAgain
                 }
                 condition.unlock()
-                change()
+                for change in changes { change() }
                 madeAgain = true
             }
         }
