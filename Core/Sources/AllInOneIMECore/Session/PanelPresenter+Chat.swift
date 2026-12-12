@@ -23,7 +23,8 @@ extension PanelPresenter {
         model.chat = PanelModel.Chat(title: chatTitle(composer), current: current,
                                      earlier: rounds.count > 1 ? "↑ " + roundName(rounds.count - 1) : nil,
                                      inserts: composer.chatInsertChoice.flatMap { rowOf[$0] }, insertKey: terms.shiftEnter,
-                                     placeholder: t.tr("继续说…", "Continue…"))
+                                     placeholder: t.tr("继续说…", "Continue…"),
+                                     selection: composer.chatSelected.flatMap { Self.stillSelected($0, in: rows) })
         // The values hidden from the AI, and an answer whose placeholder it changed past telling.
         if hidden > 0 {
             let original = rounds.first?.question ?? ""
@@ -39,10 +40,9 @@ extension PanelPresenter {
                 PanelModel.Handoff.Choice(shortcut: "", name: SessionText.shortName($0, picked: agent, custom: agentCommand,
                                                                       session: composer.questionSessionAgent, language: language))
             }))
-            model.input = composer.refineLine.map { PanelModel.Input(text: $0, caret: $0.count) }
+            model.input = composer.refineLine.map { _ in Self.lineInput(composer) }
         } else if composer.typesRefine {
-            let typed = composer.refineLine ?? ""
-            model.input = PanelModel.Input(text: typed, caret: typed.count)
+            model.input = Self.lineInput(composer)
         }
         model.header = [SessionText.selectionHeader(composer, language: language)].compactMap { $0 } + SessionText.followUpHeader(composer, language: language)
         if let error = composer.refineError { model.status = .error(error) }
@@ -53,6 +53,17 @@ extension PanelPresenter {
         chatDetail(composer, answering: answering, into: &model)
         candidatesLine(composer, into: &model)
         return model
+    }
+
+    /// The next question's line (`Composer.refineLineShown`): its caret anywhere, its selection.
+    static func lineInput(_ composer: Composer) -> PanelModel.Input {
+        let shown = composer.refineLineShown
+        return PanelModel.Input(text: shown.text, caret: shown.caret, selection: shown.selection)
+    }
+
+    /// `selected` while its row's message still reads, there, what was selected (an answer coming in may change it).
+    static func stillSelected(_ selected: ChatTextSelection, in rows: [PanelModel.Row]) -> ChatTextSelection? {
+        rows.indices.contains(selected.row) && rows[selected.row].copiedText(selected.range) == selected.text ? selected : nil
     }
 
     /// A round's name, as its start and the header say it: "第 2 轮", "Round 2" (`number` from 1, with no maximum).
@@ -143,6 +154,8 @@ extension PanelPresenter {
             // The next question's pinyin: the conversation stays, its candidates on a line of their own (⏎ converts it and
             // asks, ⇧⏎ inserts the answer selected: `Composer.handleChatReturn`).
             followUpComposing(footer: footers.composing, into: &model)
+        } else if let selected = chatSelectionFooter(composer) {
+            model.footer = selected  // what the keys do with what is selected (0.7.8)
         } else if answering {
             model.footer = t.tr("回答中… · 可以接着打下一个问题 · Esc 关闭", "Answering… · type the next question meanwhile · Esc close")
         } else if composer.showsHandoff {

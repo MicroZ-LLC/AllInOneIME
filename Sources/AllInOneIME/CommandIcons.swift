@@ -191,9 +191,20 @@ extension CandidateView {
     }
 }
 
-// MARK: - A click on the line of input
+// MARK: - The line of input, and a click on it (kept here: CandidatePanel.swift is over the size limit)
 
 extension CandidateView {
+    /// The line of input as drawn (`inputString`) and measured for a click on it (`boundary(in:at:)`): its caret ("▏")
+    /// in the accent color, as the Mac draws a text's insertion point, light or dark, and as narrow as its stroke, 3 points
+    /// with a little room after it (the glyph's box is a block's: the letters after a caret inside the pinyin would stand
+    /// apart).
+    static func inputLine(_ text: String) -> NSAttributedString {
+        let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.labelColor])
+        let caret = (text as NSString).range(of: "▏")
+        if caret.location != NSNotFound { line.addAttributes([.foregroundColor: NSColor.controlAccentColor, .kern: 3 - width("▏", Fonts.candidate)], range: caret) }
+        return line
+    }
+
     /// `text` laid out as the panel draws it (`draw(with:options:)` in a box `Metrics.maxTextWidth` wide, from the top:
     /// a longer line wraps), for `body` to read.
     static func laidOut<T>(_ text: NSAttributedString, _ body: (NSLayoutManager, NSTextContainer) -> T) -> T {

@@ -3912,6 +3912,100 @@
         }
       }
     },
+    "%@ copy · %@ cut · %@ undo · Esc deselect" : {
+      "comment" : "%@ 复制 · %@ 剪切 · %@ 撤销 · Esc 取消选中",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kopieren · %2$@ ausschneiden · %3$@ widerrufen · Esc Auswahl aufheben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ copiar · %2$@ cortar · %3$@ deshacer · Esc deseleccionar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ copier · %2$@ couper · %3$@ annuler · Esc désélectionner"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ コピー · %2$@ カット · %3$@ 取り消す · Esc 選択解除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 복사 · %2$@ 잘라내기 · %3$@ 실행 취소 · Esc 선택 해제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ copiar · %2$@ recortar · %3$@ desfazer · Esc desmarcar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 拷貝 · %2$@ 剪下 · %3$@ 還原 · Esc 取消選取"
+          }
+        }
+      }
+    },
+    "%@ copy · %@ insert the selection · Esc deselect" : {
+      "comment" : "%@ 复制 · %@ 放进选中的部分 · Esc 取消选中",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kopieren · %2$@ Auswahl einfügen · Esc Auswahl aufheben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ copiar · %2$@ insertar la selección · Esc deseleccionar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ copier · %2$@ insérer la sélection · Esc désélectionner"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ コピー · %2$@ 選択部分を挿入 · Esc 選択解除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 복사 · %2$@ 선택한 부분 입력 · Esc 선택 해제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ copiar · %2$@ inserir a seleção · Esc desmarcar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 拷貝 · %2$@ 放入選取的部分 · Esc 取消選取"
+          }
+        }
+      }
+    },
     "%@ couldn't be limited to reading the web, so it wasn't asked" : {
       "comment" : "没法让 %@ 只读网页，所以没有问它",
       "localizations" : {

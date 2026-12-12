@@ -72,20 +72,22 @@ extension Composer {
     }
 
     /// ⌃V (`ModifierRoles.pasteAnywhere`; where there is none, ⌘V outside the apps that paste on it themselves:
-    /// `pastesIntoDraft`) while a follow-up can be typed: the clipboard is read for it (`followUpPasted`). ⌘V on the Mac
-    /// stays the app's, as other shortcuts at level two. Nil: another key.
+    /// `pastesIntoDraft`) while a follow-up can be typed: the clipboard is read for it (`followUpPasted`). ⌘V too in a
+    /// conversation (0.7.8: its line is a text field, in every app; `handleChatLineKey` takes it before the app can); on
+    /// another AI's results it stays the app's, as other shortcuts at level two. Nil: another key.
     func followUpPasteKey(_ event: KeyEvent) -> Response? {
         guard typesRefine, !showsHandoff, event.charactersIgnoringModifiers.lowercased() == "v" else { return nil }
-        let modifiers = event.modifiers.subtracting(.capsLock), roles = modifierRoles
-        let paste = roles.pasteAnywhere.map { modifiers == Modifiers.kind($0) }
-            ?? (modifiers == Modifiers.kind(roles.primary) && pastesIntoDraft)
+        let modifiers = event.modifiers.subtracting(.capsLock), roles = modifierRoles, primary = Modifiers.kind(roles.primary)
+        let paste = roles.pasteAnywhere.map { modifiers == Modifiers.kind($0) } ?? false
+            || modifiers == primary && (pastesIntoDraft || isQuestionChat)
         guard paste else { return nil }
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         return .consumed(effects + [.showPanel, requestClipboard()])
     }
 
-    /// The clipboard read for a follow-up: its text goes on the line (one line), an image is a screenshot for it.
+    /// The clipboard read for a follow-up: its text goes on the line (one line) at the caret, in place of the selection (a
+    /// step of its own to undo: `LineEditor`), an image is a screenshot for it.
     func followUpPasted(_ content: ClipboardContent) -> [Effect] {
         guard isQuestionChat, typesRefine else { return [] }
         switch content {
@@ -93,9 +95,10 @@ extension Composer {
             if text.utf16.count > Self.maxPasteLength * 8 { return [.notice(messages.pasteTooLong)] }
             let line = Self.oneLine(text)
             guard !line.isEmpty else { return [.notice(messages.nothingToPaste)] }
-            guard (refineText + line).count <= Self.maxPasteLength else { return [.notice(messages.pasteTooLong)] }
-            refineText += line
-            highlightOverride = nil  // on the next question's line, as typing it (`chatHighlight`)
+            let kept = refineText.count - (refineEditor.selection?.count ?? 0)
+            guard kept + line.count <= Self.maxPasteLength else { return [.notice(messages.pasteTooLong)] }
+            refineEditor.insert(line, as: .other)
+            (highlightOverride, chatTextSelection) = (nil, nil)  // on the next question's line, as typing it (`chatHighlight`)
             return [.showPanel]
         case let .image(image):
             guard image.count <= Self.maxImageBytes else { return [.notice(messages.reply.imageTooLarge), .showPanel] }

@@ -76,10 +76,10 @@ In Chinese pinyin mode, `.`, `,` and `:` stay ASCII immediately after an ASCII d
 | ⏎, ⌘⏎ | Runs the command (⌘⏎ too, which chat apps use to send: the command is never sent as typed; on `@note` it saves the note). Works even if the pinyin isn't picked yet: it's picked first, as with Space |
 | Space, ⏎ / digits | Once the results are up: insert the highlighted / numbered one; 0 is the original. ⏎ inserts even with a refine half typed (it's dropped). In a conversation (`@question`, `@improve`, `@translate` and the other AI commands) ⏎ sends what you typed on its line instead (with nothing typed, Space does nothing, and ⏎ does nothing in `@question`'s and inserts as ⇧⏎ does in an AI command's), ⇧⏎ inserts the latest version or answer, and a digit the version or answer it numbers (`0` the original in an AI command's first round) |
 | ⇧⏎ | With a refine typed after the rewrite of a selection: sends it. In a conversation (`@question`, an AI command): inserts the row highlighted, or with none (the next question's line selected) the latest version 1 or answer, dropping a question half typed. While a command is typed, or on other AI results with nothing typed: inserts what you typed as is, `@command` included. On other results (`@open`, a reminder …) it inserts the highlighted row, as ⏎ does |
-| ⌘C | Copies the highlighted result (for `@open`, the path); the candidate panel stays open |
+| ⌘C | Copies the highlighted result (for `@open`, the path); the candidate panel stays open. In a conversation: what is selected, on the next question's line or dragged over in a message (see [Conversations](#conversations-with-question-new)), else the row ⇧⏎ would insert |
 | ⌃V | Shows [clipboard history](#clipboard-history-new), the text and images you copied lately, newest first: ⏎ or Tab puts in the one chosen, ↓ ↑ choose, ⇧↓ ⇧↑ choose several (⏎ puts them in one per line, oldest first), ← → turn the page with more than 5 rows, Esc hides it (→ too, on one page); typing filters them (a Chinese text by its pinyin too), and → then puts in what you typed, as typed, and gives the keys back to the app. ⌃V ⏎ is the ⌃V you had, and ⌃V twice pastes as the app does (⌘V; ⌃V in a terminal or a code editor: vim, the shell). In a command (e.g. after `@improve `) the one you choose is appended after what you've typed instead of being pasted into the app: multiple lines become one, up to 2000 characters at a time (`@note` keeps the line breaks and takes up to 20000). Works in any app, terminals too. With clipboard history off, ⌃V in a command appends the clipboard text at once, and without a command it goes to the app as usual |
 | ← → | In a command's list once the command is picked (a script extension's or a plugin's rows, `@open`'s results, `@tasks`, `@imessage`'s recipients) and in clipboard history, with more rows than the 5 shown: the previous / next page, its first row chosen (← stays on the first page, → on the last); the footer says `← → page` and which rows show (`6–10 / 12`), and ↑↓ still move a row at a time. On one page they're as before: they move the cursor in the text after the command, and → at its end hides the list, as Esc. The command list, suggestion rows, pinyin candidates and AI results keep their own ← →. The wheel or the trackpad over the panel turns these pages too (down: the next), as it does pinyin's candidates; in the command list, one @, clipboard history and suggestions it moves a row |
-| ⌘V | The app's Paste. In a command not run yet it appends the clipboard text at once, no history, in every app: also where the app handles ⌘V itself (terminals such as Ghostty, iTerm2 and Terminal, and Notes), whose own paste then doesn't happen (with Accessibility allowed; without it they paste as well) |
+| ⌘V | The app's Paste. In a command not run yet it appends the clipboard text at once, no history, in every app: also where the app handles ⌘V itself (terminals such as Ghostty, iTerm2 and Terminal, and Notes), whose own paste then doesn't happen (with Accessibility allowed; without it they paste as well). In a conversation it pastes on the next question's line, at the caret, in every app |
 | Esc, ⌫ | Back to the sentence to keep editing; typing punctuation or digits after the results continues it. After a refine: back to the results before it |
 | Letters, once AI results are up | A follow-up, which ⏎ sends: after `@question` the next question (see [Conversations](#conversations-with-question-new)); after `@improve`, `@translate` or another AI command an instruction such as `shorter` (see [AI commands in one conversation](#ai-commands-in-one-conversation-new)); after the rewrite of a selection an instruction, which ⇧⏎ sends |
 | ⌘⏎, ⌥1–⌥9 | In an `@question` or AI command conversation: shows where to continue it (the coding agents installed, the one `@agent` hands to first; Claude, ChatGPT, Gemini; or copy it); ⌥1, ⌥2 … pick one |
@@ -354,6 +354,22 @@ copies the row highlighted (else what ⇧⏎ would insert). ⇧⏎ inserts even 
 action key other than ⏎ (a tap of ⌥, ⌥Space, a shortcut) does what ⏎ does here. Esc closes the panel at any round (with
 a row highlighted, the first Esc goes back to the line), leaving nothing in the field, even with a question half typed;
 the conversation stays in your recent questions, to go on with later.
+
+The next question's line edits like a text field, in `@question` and every AI command, in every app: ← → move the caret
+a character (with pinyin being typed they still move along its candidates), ⌥← ⌥→ a word, ⌘← ⌘→ (Home, End) to its
+start or end, and with ⇧ they select; ⌘A selects the whole line. What you type, pick or paste goes at the caret, in place
+of the selection, and ⌫ deletes the selection; ⌥⌫ deletes the word before the caret and ⌘⌫ everything before it (with
+a selection, both delete it). ⌘C copies the selection ("Copied"), ⌘X cuts it, ⌘V pastes on the line, ⌘Z undoes and ⌘⇧Z
+redoes (a run of typing, or of ⌫, is one step; the history ends when the question is sent or the panel closes). Pinyin
+being typed goes into the line first, as Space would pick it; ⌘Z only takes it away. Esc with a selection only removes
+it. ⏎ still sends the whole line.
+
+Drag over any message in the conversation (your question, an answer, a version, the original) to select part of it,
+within that message: ⌘C copies just that part, line breaks kept ("Copied"), and the panel stays; ⇧⏎ inserts it, as
+picking an answer does; Esc takes the selection away; typing goes on with the next question. A click without a drag
+still picks a version, and a drag never does. The panel never takes the focus from the app, and while it's up these
+keys are the input method's, also in terminals and other apps that act on keys themselves (with Accessibility allowed).
+What you copy goes only to this Mac's clipboard; nothing selected, copied or typed is logged.
 
 The panel is as tall as the current round: your question, the answer, its versions and the line to continue. The earlier
 rounds are above it, out of view: scroll or swipe up to read them, or press ↑ from version 1 (the row highlighted always

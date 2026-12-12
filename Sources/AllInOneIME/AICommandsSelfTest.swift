@@ -3,13 +3,15 @@ import AppKit
 
 extension SelfTest {
     /// One section alone, once `run` has set up what every section shares: clipboard history's (`--clipboard-only`), or
-    /// the AI commands' images (`--ai-commands-only`). Nil: neither, the whole run goes on.
+    /// the AI commands' images and their conversation's text selected and line edited (`--ai-commands-only`). Nil:
+    /// neither, the whole run goes on.
     static func sectionOnly(clipboard: Bool, aiCommands: Bool, _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                             snapshotDirectory: URL, userConfig: Data?) -> Int32? {
         if clipboard { return clipboardOnly(controller, client, snapshotDirectory: snapshotDirectory, userConfig: userConfig) }
         guard aiCommands else { return nil }
         controller.ensureEngine()
         testAICommandImages(controller, client, snapshotDirectory: snapshotDirectory)
+        testChatEditing(controller, client, snapshotDirectory: snapshotDirectory)  // its text selected, its line edited
         controller.deactivateServer(client)
         check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
         return summary()
