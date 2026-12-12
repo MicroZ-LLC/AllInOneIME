@@ -2171,7 +2171,6 @@ public final class Composer {
         if composing, let response = endForSuggestionPrefix(event, engine) { return response }
         // One @: the magic key and a text (Composer+OneAt.swift).
         if let response = handleDigitPunctuation(event, composing: composing) ?? handleOneAtKey(event, composing: composing) { return response }
-        if let response = typeOneAtInZhuyin(event, composing: composing, afterVoice: afterVoice) { return response }
         if !composing, let response = handlePaletteKey(event) { return response }
         // Return runs a command draft ("@question …"), like the action key; text keeps Return = as typed.
         if event.key == .enter || event.key == .keypadEnter, modifiers.isEmpty,
@@ -2262,19 +2261,6 @@ public final class Composer {
               let text = event.printableText, ["-", "_", "."].contains(text),
               finishesSuggestionPrefix(engine.rawInput + text) else { return nil }
         return .consumed(finishAsTyped(engine.rawInput + text) + [.updateMarkedText])
-    }
-
-    /// One @ while Zhuyin is typed (`typesZhuyin`): its text is Latin letters, command names found by them as with pinyin
-    /// ("@im" finds @improve, `@base64`), and no Zhuyin in it in this version, so no candidates under it either. A key
-    /// librime would take as Zhuyin goes into the text as typed. Nil: the key is as usual (Space, ⏎, ⌫, the list's keys
-    /// were the draft's before this); after a command written ("@improve "), its text is Zhuyin again.
-    private func typeOneAtInZhuyin(_ event: KeyEvent, composing: Bool, afterVoice: Bool) -> Response? {
-        guard typesZhuyin, !composing, oneAt != nil, event.key != .space, event.key != .enter, event.key != .keypadEnter,
-              event.modifiers.subtracting([.capsLock, .shift]).isEmpty, let text = event.printableText, text.count == 1,
-              let c = text.first, c.isASCII, !c.isWhitespace else { return nil }
-        if let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
-        appendTyped(text, afterVoice: afterVoice)
-        return .consumed([.updateMarkedText, .showPanel])
     }
 
     // MARK: - Paste

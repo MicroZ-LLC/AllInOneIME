@@ -164,8 +164,9 @@ extension Composer {
     /// pinyin is composed (a selection as it is), and gives the magic key alone up; a digit that goes on
     /// a name composed after the key is part of it (`@base64`); → at the end of the text leaves it as typed and
     /// moves on in the app. Right after the magic key a space or a mark leaves it as typed (`@ ` is an at sign); letters,
-    /// digits and "(" start the text. While the letters composed are a command's whole name, Space picks the command, as
-    /// `@name ` writes it. Nil: the key acts as usual (into the text, the engine, ⌫).
+    /// digits, "(" and Zhuyin's keys start the text (composed as pinyin is, #298). While the letters composed are a
+    /// command's whole name, Space picks the command, as `@name ` writes it. Nil: the key acts as usual (into the text,
+    /// the engine, ⌫).
     func handleOneAtKey(_ event: KeyEvent, composing: Bool) -> Response? {
         guard oneAt != nil else { return nil }
         let modifiers = event.modifiers.subtracting(.capsLock)
@@ -226,7 +227,8 @@ extension Composer {
             || !modifiers.isDisjoint(with: [.control, .command]) { return commitPalette(then: event) }
         if event.key == .space { return plain ? commitPalette(then: event) : nil }
         guard plain, let text = event.printableText, let c = text.first, text.count == 1 else { return nil }
-        if c.isLetter || c.isNumber || c == "(" || !c.isASCII { return nil }
+        // Zhuyin's marks start a syllable as letters do (- ㄦ, , ㄝ: `zhuyinInitials`), as they start a follow-up's.
+        if c.isLetter || c.isNumber || c == "(" || !c.isASCII || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) { return nil }
         return commitPalette(then: event)
     }
 

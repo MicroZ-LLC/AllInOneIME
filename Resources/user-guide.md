@@ -45,7 +45,7 @@ To pick one of many same-sounding characters, type its pinyin, then `` ` `` (or 
 ## Zhuyin (Bopomofo) / 注音
 Settings → Common → Chinese typing → Zhuyin: the Standard (Daqian) keys macOS's own Zhuyin uses (1 ㄅ, q ㄆ, a ㄇ…; Space is the first tone, 6 ˊ, 3 ˇ, 4 ˋ, 7 ˙): su3cl3 gives 你好. Digits and , . / ; - are Zhuyin keys while you type; ↑↓ (← → in a row) move, Space (after a tone) or ⇧1–⇧0 pick, ⏎ inserts. Picked first, it sets Characters to Traditional (Taiwan); change it any time. No fuzzy pinyin, personal dictionaries or English words in Zhuyin; A tap of Shift inserts what you're typing, converted (你好, not su3cl3), and goes to English; every command works. One @ takes Latin letters (no Zhuyin in it yet).
 
-在 设置 →「常用」→「中文输入方式」里选「注音」：和 macOS 自带注音一样的大千键位（1 ㄅ、q ㄆ、a ㄇ…；空格是一声，6 ˊ、3 ˇ、4 ˋ、7 ˙），打 su3cl3 出「你好」。打字时数字和 , . / ; - 都是注音键；↑↓（横排 ← →）移动，空格（声调之后）或 ⇧1–⇧0 选字，⏎ 上屏。第一次选注音时字形设为繁體（台灣），随时可改。注音没有模糊音、个人词库和英文词；单按 Shift 把正在打的转换好上屏（你好，不是 su3cl3），再进英文模式；所有命令照常。一个 @ 里打拉丁字母（暂不能打注音）。
+在 设置 →「常用」→「中文输入方式」里选「注音」：和 macOS 自带注音一样的大千键位（1 ㄅ、q ㄆ、a ㄇ…；空格是一声，6 ˊ、3 ˇ、4 ˋ、7 ˙），打 su3cl3 出「你好」。打字时数字和 , . / ; - 都是注音键；↑↓（横排 ← →）移动，空格（声调之后）或 ⇧1–⇧0 选字，⏎ 上屏。第一次选注音时字形设为繁體（台灣），随时可改。注音没有模糊音、个人词库和英文词；单按 Shift 把正在打的转换好上屏（你好，不是 su3cl3），再进英文模式；所有命令照常。一个 @ 里也和拼音一样打注音。
 
 ## Wubi 86 / 五笔 86
 Settings → Common → Chinese typing → Wubi 86 types by the characters' shapes, up to four letters each: g 一, gggg 王, wqvb 你好. Candidates and keys as with pinyin: Space or a digit picks, and a code with one candidate left still waits for you. z then pinyin looks a character up and shows its code. Characters and removed candidates work as before; no fuzzy pinyin, personal dictionaries, shape codes or English words. A tap of Shift inserts what you're typing, converted (王, not gggg); every command works.
