@@ -309,18 +309,20 @@ struct AIChoiceTests {
         }
         #expect(fake.processes.isEmpty && apple.requests.isEmpty)
         // Rewriting: the request to the session, as one message (its instructions, then the text), the answer read as a
-        // provider's.
+        // provider's: @improve's block of versions whole, the conversation's rows read out of it (0.7.8).
         let stream = converter.convert("hello there", mode: .improve)
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let process = try #require(fake.last)
         let message = try #require(process.messages.first)
         #expect(message.hasPrefix("This is a writing task, not a question") && message.contains("<instructions>")
                 && message.hasSuffix("hello there"))
+        let block = "```drafts\nlabel: Warm\nHello there!\n---\nlabel: Short\nHi there!\n```"
         process.started()
-        process.text("1. Hello there!")
-        process.done("1. Hello there!")
+        process.text(block)
+        process.done(block)
         let last = try await final(stream)
-        #expect(last?.isFinal == true && last?.result.versions.first?.text == "Hello there!" && apple.requests.isEmpty)
+        #expect(last?.isFinal == true && last?.result.versions.first?.text == block && apple.requests.isEmpty)
+        #expect(last?.result.aiCommandVersions() == ["Hello there!", "Hi there!"])
         // A conversation of its own, with no web tools: the text rewritten may be one the user didn't type.
         let tools = try #require(process.arguments.firstIndex(of: "--tools"))
         #expect(process.arguments[tools + 1] == "" && !process.arguments.contains("--allowedTools"))
@@ -328,14 +330,15 @@ struct AIChoiceTests {
 
     /// Review of 0.7.8: a block of versions the session writes for a writing task anyway (a CLAUDE.md that asks for one)
     /// never shows: the text is the block's first version, without its fences, its "---" or the sentence about it. The
-    /// task's message has no drafts rule.
+    /// task's message has no drafts rule. Not an AI command's (`@improve`, `@translate`, a prompt command), which asks
+    /// for the block: `withNoFastAIWritingGoesToTheCLIsSessionAndAutocompleteIsOff`.
     @Test func aWritingTaskFromTheSessionNeverShowsABlockOfVersions() async throws {
         var config = Config.default
         config.ai = .provider(.openai)
         config.ai = .cli(.claude)
         let fake = FakeClaude()
         let converter = converter(config, fake, apple: StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"]))
-        let stream = converter.convert("hello there", mode: .improve)
+        let stream = converter.generate(.edit, input: Prompt.editRequest(instruction: "improve", text: "hello there"))
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let process = try #require(fake.last)
         #expect(!(process.messages.first ?? "").contains(Prompt.draftsRule))

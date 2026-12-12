@@ -13,18 +13,26 @@ public enum WritingMode: String, Equatable, Sendable {
     /// The mode for `command` (nil: as `@improve`) and the text without the other command written
     /// inside it: "@translate @improve 你好" → (.both, "你好"). `improveTranslates`
     /// (`Config.improveTranslates`): `@improve` alone does both.
+    /// `other`: the name the other preset answers to (`Config.presetName`; nil: its default).
     public static func parse(_ command: Command?, _ text: String, improveTranslates: Bool = false,
-                             trigger: String = "@") -> (mode: WritingMode, text: String) {
-        let parsed = commands(command, text, trigger: trigger)
+                             trigger: String = "@", other: String? = nil) -> (mode: WritingMode, text: String) {
+        let own: WritingMode = command?.preset == .translate ? .translate : .improve
+        return parse(command, text, improveTranslates: improveTranslates, trigger: trigger,
+                     offered: other ?? (own == .translate ? Command.improve : .translate).name)
+    }
+
+    /// `parse` with the other preset as it is offered now (`offered`: the name it answers to, `Config.offeredPresetName`,
+    /// `Command.preset(_:in:)`; nil: it is deleted, and its name written inside is the text's: spec rule 4).
+    public static func parse(_ command: Command?, _ text: String, improveTranslates: Bool = false, trigger: String = "@",
+                             offered other: String?) -> (mode: WritingMode, text: String) {
+        let parsed = commands(command, text, token: other.map { trigger + $0 })
         return (parsed.mode == .improve && improveTranslates ? .both : parsed.mode, parsed.text)
     }
 
-    private static func commands(_ command: Command?, _ text: String, trigger: String) -> (mode: WritingMode, text: String) {
-        let own: WritingMode = command == .translate ? .translate : .improve
-        let other: Command = own == .translate ? .improve : .translate
-        let token = trigger + other.name
+    private static func commands(_ command: Command?, _ text: String, token: String?) -> (mode: WritingMode, text: String) {
+        let own: WritingMode = command?.preset == .translate ? .translate : .improve
         var words = text.components(separatedBy: " ")
-        guard let index = words.firstIndex(of: token) else { return (own, text) }
+        guard let token, let index = words.firstIndex(of: token) else { return (own, text) }
         words.remove(at: index)
         return (.both, words.joined(separator: " ").trimmingCharacters(in: .whitespaces))
     }
@@ -52,7 +60,8 @@ public struct WritingPlan: Equatable, Sendable {
 
     /// `mode` for a sentence written in `input`.
     public static func make(_ mode: WritingMode, input: OutputLanguage, config: Config) -> WritingPlan {
-        let styles = mode == .translate ? [] : RewriteStyle.resolve(config.rewriteStyles)
+        // No rewrite styles any more (0.7.8): they are in `@improve`'s prompt (`Config.preset`).
+        let styles: [RewriteStyle] = []
         guard mode != .improve else { return WritingPlan(versions: input, translations: [], styles: styles, input: input) }
         // Traditional Chinese typed is in "zh-Hant" already (`OutputLanguage.isSame`): polished, not translated.
         let targets = config.outputLanguages.filter { !$0.isSame(as: input) }

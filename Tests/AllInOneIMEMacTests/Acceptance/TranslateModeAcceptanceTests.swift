@@ -1068,24 +1068,13 @@ struct TranslateModeAcceptanceToneTests {
         for app in Self.others { #expect(TranslateMode.tone(app: app, config: config) == .natural, "\(app ?? "nil")") }
     }
 
-    @Test func tone_theAppsOwnRewriteStyleComesFirst() {
-        var config = Config.default
-        config.appProfiles = [
-            tmSlack: AppProfile(rewriteStyles: ["正式"]),
-            tmMail: AppProfile(rewriteStyles: ["口语"]),
-            tmTextEdit: AppProfile(rewriteStyles: ["简洁"]),
-            "com.apple.Notes": AppProfile(rewriteStyles: []),
-            "com.tencent.xinWeChat": AppProfile(typeOut: true),
-        ]
-        #expect(TranslateMode.tone(app: tmSlack, config: config) == .formal)
-        #expect(TranslateMode.tone(app: tmMail, config: config) == .casual)
-        #expect(TranslateMode.tone(app: tmTextEdit, config: config) == .concise)
-        // A profile without a style of its own: by the kind of app.
+    @Test func tone_legacyPerAppStylesAreIgnoredForTheAppsClass() throws {
+        let json = #"{"appProfiles":{"com.tinyspeck.slackmacgap":{"rewriteStyles":["正式"]},"com.apple.mail":{"rewriteStyles":["口语"]},"com.apple.TextEdit":{"rewriteStyles":["简洁"]}}}"#
+        let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+        #expect(TranslateMode.tone(app: tmSlack, config: config) == .casual)
+        #expect(TranslateMode.tone(app: tmMail, config: config) == .formal)
+        #expect(TranslateMode.tone(app: tmTextEdit, config: config) == .natural)
         #expect(TranslateMode.tone(app: "com.apple.Notes", config: config) == .natural)
-        #expect(TranslateMode.tone(app: "com.tencent.xinWeChat", config: config) == .casual)
-        // The style written by its tag, and the bundle id in another case.
-        config.appProfiles = ["COM.TINYSPECK.SLACKMACGAP": AppProfile(rewriteStyles: ["FORMAL"])]
-        #expect(TranslateMode.tone(app: tmSlack, config: config) == .formal)
     }
 
     /// The tone reaches what is sent: the same instructions for apps of one tone, others for another.
@@ -1102,9 +1091,7 @@ struct TranslateModeAcceptanceToneTests {
         #expect(try await system(nil) == natural)
         #expect(casual.lowercased().contains("casual"), "\(casual)")
         #expect(formal.lowercased().contains("formal"), "\(formal)")
-        // Slack with a formal style of its own is written as for mail.
-        let styled = try await system(tmSlack) { $0.appProfiles = [tmSlack: AppProfile(rewriteStyles: ["正式"])] }
-        #expect(styled == formal)
+        #expect(try await system(tmSlack) == casual)
     }
 }
 
@@ -1233,12 +1220,18 @@ struct TranslateModeAcceptancePrivacyTests {
         #expect(mode.messages.last?.content.map(\.text).joined() == "你好")
     }
 
-    /// Every existing prompt is byte-identical to release 0.6.3's (the goldens the other acceptance tests use).
+    /// Every existing prompt is byte-identical to release 0.6.3's (the goldens the other acceptance tests use). 0.7.8
+    /// (AI commands, spec rule 9): `@improve` and `@translate` are AI commands, whose writing requests changed on purpose
+    /// (the `drafts` block they ask for now); the other requests (`@question`, `@edit`, `@reply` …) stay byte-identical.
     @Test func privacy_existingPromptsAreByteIdenticalTo063() throws {
         let groups = AcceptanceGolden.groups()
         #expect(groups.count == AcceptanceGolden.golden063.count)
         for (name, text) in groups {
             let golden = try #require(AcceptanceGolden.golden063[name], "no golden for \(name)")
+            if name.hasSuffix("/writing") {
+                #expect(text.contains("```drafts"), "\(name): an AI command's writing request without its drafts block")
+                continue
+            }
             // 0.6.4's live-data rule and 0.7.8's drafts rule are in @question's requests only, once each (`AcceptanceLiveRule`).
             var compared = text
             if name.hasSuffix("/commands") {
@@ -1267,8 +1260,9 @@ struct TranslateModeAcceptancePrivacyTests {
                 == Prompt.request(for: "我今天有点不舒服", mode: mode, config: Config.default), "\(mode)")
         }
         for (_, command, input) in AcceptanceGolden.commands() {
-            #expect(Prompt.commandRequest(command, input: input, config: config.applying(app: tmSlack))
-                == Prompt.commandRequest(command, input: input, config: Config.default), "\(command.name)")
+            let actual = AcceptanceGolden.actualCommandRequest(command, input: input, config: config.applying(app: tmSlack))
+            let expected = AcceptanceGolden.actualCommandRequest(command, input: input, config: .default)
+            #expect(actual == expected, "\(command.name)")
         }
         // Over the wire as well: @translate in it.
         let always = TMAccWire { $0.appProfiles = [tmSlack: AppProfile(translateAlways: true)] }

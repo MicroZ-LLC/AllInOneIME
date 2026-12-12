@@ -305,17 +305,6 @@ struct SettingsStoreTests {
         #expect(store.config.outputLanguages == [french])
     }
 
-    /// Rewrite styles on and off, and in an order of one's own.
-    @Test func rewriteStyles() throws {
-        let url = try file("{}")
-        let store = SettingsStore(configURL: url)
-        let style = RewriteStyle.catalog[0]
-        let on = store.isStyleOn(style)
-        store.setStyle(style, on: !on)
-        #expect(store.isStyleOn(style) == !on)
-        #expect(try Config.load(from: url).rewriteStyles == store.config.rewriteStyles)
-    }
-
     /// "Remember recent questions" off: the shell deletes the ones kept; on again, nothing is deleted.
     @Test func forgettingQuestions() throws {
         let store = SettingsStore(configURL: try file("{}"))

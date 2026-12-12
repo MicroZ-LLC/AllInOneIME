@@ -189,7 +189,8 @@ struct RimeEngineTests {
         let r = composer.handleKeyDown(optionSpace)
         #expect(r.handled && r.effects.first == .startConversion(input: "我今天有点不舒服", id: 1))
         #expect(composer.phase == .translating(id: 1) && !composer.engineState.isComposing)
-        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.escape, characters: "\u{1B}"))  // back to the draft
+        // Back to the draft: ⌫ on the conversation's empty line (Esc closes it, 0.7.8).
+        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
 
         for ch in "xiangqingjia" { _ = composer.handleKeyDown(key(ch)) }
         _ = composer.handleKeyDown(space)  // picks the words
@@ -258,7 +259,7 @@ struct RimeEngineTests {
         for ch in "wojintianyoudianbushufu" { _ = composer.handleKeyDown(key(ch)) }
         let r = composer.handleKeyDown(enter)
         #expect(r.handled && r.effects.first == .startConversion(input: "我今天有点不舒服", id: 1))
-        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.escape, characters: "\u{1B}"))
+        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))  // back to the draft
         let shiftReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
         let asTyped = composer.handleKeyDown(shiftReturn)
         #expect(asTyped.effects.contains(.commit("@improve 我今天有点不舒服")) && composer.phase == .idle)
@@ -317,7 +318,7 @@ struct RimeEngineTests {
         #expect(composer.draft == "@improve Hi, team" && composer.isLatinDraft)
         _ = composer.handleKeyDown(space)
         #expect(composer.handleKeyDown(space).effects.first == .startConversion(input: "Hi, team", id: 1))
-        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.escape, characters: "\u{1B}"))  // back to the draft
+        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))  // back to the draft
         let r = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift))
         #expect(r.handled && r.effects.contains(.commit("@improve Hi, team ")))
         composer.setInputMode(.chinese)

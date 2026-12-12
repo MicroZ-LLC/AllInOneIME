@@ -159,7 +159,8 @@ struct AppleModelTests {
         #expect(request.prompt == "我今天有点不舒服")
         #expect(request.examples.map(\.prompt) == stride(from: 0, to: body.messages.count - 1, by: 2).map { body.messages[$0].content[0].text })
         #expect(request.examples.map(\.response) == stride(from: 1, to: body.messages.count - 1, by: 2).map { body.messages[$0].content[0].text })
-        #expect(request.examples.first?.response.hasPrefix("ZH: ") == true)
+        // Answered in the block of versions the request asks for (0.7.8).
+        #expect(request.examples.first?.response.hasPrefix("```" + QuestionChat.Drafts.tag + "\n") == true)
         #expect(request.temperature == 0.4 && request.maximumResponseTokens == 1000)
     }
 
@@ -200,21 +201,33 @@ struct AppleModelTests {
     // MARK: Streaming
 
     @Test func streamsIntoTheParser() async throws {
-        let answer = "ZH: 我今天有点不舒服。\nZH: 今天我身体有点不适。\nZH: 我今天感觉不太舒服。\nSTYLE_CONCISE: 今天不太舒服。"
-        let stub = StubAppleModel(answer: [String(answer.prefix(8)), String(answer.prefix(30)), answer])
-        var config = self.config
-        config.rewriteStyles = ["简洁"]
-        let update = try #require(try await final(converter(stub, config).convert("wo jintian youdian bushufu 我今天有点不舒服", mode: .improve)))
+        let answer = "```drafts\nlabel: Natural\n我今天有点不舒服。\n---\nlabel: Formal\n今天我身体有点不适。\n---\nlabel: Short\n今天不太舒服。\n```"
+        let stub = StubAppleModel(answer: [String(answer.prefix(30)), String(answer.prefix(60)), answer])
+        var updates: [ConversionUpdate] = []
+        for try await update in converter(stub).convert("wo jintian youdian bushufu 我今天有点不舒服", mode: .improve) { updates.append(update) }
+        let update = try #require(updates.last)
         #expect(update.isFinal && update.rawText == answer)
-        #expect(update.result.versions.map(\.text) == ["我今天有点不舒服。", "今天我身体有点不适。", "我今天感觉不太舒服。"])
-        #expect(update.result.rewrite("简洁")?.text == "今天不太舒服。")
+        // The answer whole, which the conversation reads its versions out of (0.7.8), as each snapshot came in.
+        #expect(update.result.versions.map(\.text) == [answer])
+        #expect(update.result.aiCommandVersions() == ["我今天有点不舒服。", "今天我身体有点不适。", "今天不太舒服。"])
+        let streamed = updates.dropLast().map { $0.result.aiCommandVersions(complete: false) }
+        #expect(streamed.contains(["我今天有点"]) && streamed.contains(["我今天有点不舒服。", "今天我身体有点"]), "\(streamed)")
         #expect(stub.requests.count == 1)
     }
 
+    /// Cut off at the token limit, the version the model was writing then isn't offered as a finished one (as before
+    /// 0.7.8: #38), and the answer isn't kept.
     @Test func cutOffAtTheLimitDropsTheLastLine() async throws {
-        let stub = StubAppleModel(answer: ["EN: Hello there.\nEN: Hi there.\nEN: Hey th"], outputTokens: 2000)
-        let update = try #require(try await final(converter(stub).convert("你好")))
-        #expect(update.result.versions.map(\.text) == ["Hello there.", "Hi there."])
+        let answer = "```drafts\nlabel: Warm\nHello there.\n---\nlabel: Short\nHi there.\n---\nlabel: Casual\nHey th"
+        let stub = StubAppleModel(answer: [answer], outputTokens: 2000)
+        let converter = converter(stub)
+        let update = try #require(try await final(converter.convert("你好")))
+        let line = try #require(update.result.versions.first)
+        let rows = update.result.aiCommandVersions(complete: line.isComplete)
+        #expect(Array(rows.prefix(2)) == ["Hello there.", "Hi there."])
+        #expect(!(line.isComplete && rows.contains("Hey th")), "the version cut off is offered as finished: \(rows)")
+        _ = try await final(converter.convert("你好"))
+        #expect(stub.requests.count == 2, "not kept: asked again")
     }
 
     @Test func eventsAreDeltas() async throws {
@@ -314,8 +327,9 @@ struct AppleModelTests {
     @Test func aRevisedAnswerReplacesWhatWentOut() async throws {
         let revised = try await events(StubAppleModel(answer: ["EN: Hello", "EN: Hi there", "EN: Hi there."]))
         #expect(revised == [.textDelta("EN: Hello"), .textReplaced("EN: Hi there"), .textDelta("."), .messageStop(reason: "end_turn")])
-        let update = try #require(try await final(converter(StubAppleModel(answer: ["EN: Hello", "EN: Hi there."])).convert("你好")))
-        #expect(update.rawText == "EN: Hi there." && update.result.versions.map(\.text) == ["Hi there."])
+        let block = "```drafts\nHi there.\n```"
+        let update = try #require(try await final(converter(StubAppleModel(answer: ["```drafts\nHello", block])).convert("你好")))
+        #expect(update.rawText == block && update.result.versions.map(\.text) == [block] && update.result.aiCommandVersions() == ["Hi there."])
     }
 
     @Test func unsupportedLanguageFailsFast() async throws {

@@ -78,12 +78,11 @@ struct NoTranslationTargetTests {
         #expect(c.fail("Timed out", id: 2) == [.showPanel])
         #expect(c.failureFixedIn == nil)
         #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "good morning", id: 3))
-        // …and so does a later failure with the same words but nothing to put right.
-        _ = c.handleKeyDown(escKey)
-        _ = c.handleKeyDown(enterKey)  // id 4
-        _ = c.fail(message, id: 4)
+        // …and so does a later failure with the same words but nothing to put right. (The conversation stays up on a
+        // failure, the original to insert, since 0.7.8; Esc would close it: ⏎ asks again from there.)
+        _ = c.fail(message, id: 3)
         #expect(c.failureFixedIn == nil)
-        #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "good morning", id: 5))
+        #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "good morning", id: 4))
     }
 
     @Test func aConfigWithOnlyTheLanguagesTypedHasNothingToTranslateInto() {

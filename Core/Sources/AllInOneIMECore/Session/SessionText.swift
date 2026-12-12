@@ -132,7 +132,9 @@ public enum SessionText {
         if let preview = composer.snippetPreview { return "\(how) → “" + selectionPreview(preview, limit: 80) + "”" }
         // On the selection: what the action key does with it; `@improve` / `@translate` with something typed rewrite it as asked.
         if let selected = composer.selectionInUse {
-            if command.kind == .convert, !WritingMode.parse(command, composer.sentText, trigger: composer.commandTrigger).text.isEmpty {
+            let other = (command.preset?.other).flatMap { Command.preset($0, in: composer.commands)?.name }
+            if command.kind == .convert,
+               !WritingMode.parse(command, composer.sentText, trigger: composer.commandTrigger, offered: other).text.isEmpty {
                 return "\(how) → " + t.tr("按你写的要求改选中的文字", "rewrite the selection as you asked")
             }
             let text = composer.sentText.isEmpty ? selected : composer.sentText

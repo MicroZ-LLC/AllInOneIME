@@ -36,7 +36,6 @@ private enum Issue38 {
         var config = Config.default
         config.provider = .gemini
         config.gemini.baseURL = "https://\(host)"
-        config.rewriteStyles = []
         let fixed = config
         return Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { fixed },
                          loadKey: { provider, _ in provider == .gemini ? "test-key" : nil })
@@ -119,12 +118,12 @@ private enum Issue38 {
     @Test(arguments: Issue38.cutOff)
     func aConversionCutOffIsNotCached(reason: String) async throws {
         let host = Issue38.host("convert", reason)
-        Issue38.serve(host, ["EN: Thanks for all your help.\n", "EN: You worked so"], finish: reason)
+        Issue38.serve(host, ["```drafts\nThanks for all your help.\n---\n", "You worked so"], finish: reason)
         let converter = Issue38.converter(host)
         let first = await Issue38.ask(converter.convert("辛苦了"))
         if case let .success(update?) = first {
-            #expect(!update.result.versions.contains { $0.text == "You worked so" && $0.isComplete },
-                    "the line cut off for \(reason) is offered as finished: \(update.result.versions)")
+            #expect(!AIDrafts.versions(update.result).contains("You worked so"),
+                    "the version cut off for \(reason) is offered as finished: \(update.result.versions)")
         }
         let asked = StubURLProtocol.requests(host: host).count
         #expect(asked >= 1)
@@ -174,17 +173,22 @@ private enum Issue38 {
         #expect(Issue38.fromCache(asked), "\(Issue38.describe(asked))")
         #expect(StubURLProtocol.requests(host: question).count == 1)
 
+        // 0.7.8: `@improve`/`@translate` are AI commands, whose versions come in the `drafts` block (`AIDrafts`). The
+        // interface language pinned: the labels are asked in it, so it is part of the cache key, and tests running
+        // alongside change it.
         let convert = Issue38.host("convert", "STOP")
-        Issue38.serve(convert, ["EN: Thanks for all your help.\n", "EN: You worked so hard."], finish: "STOP")
+        Issue38.serve(convert, ["```drafts\nThanks for all your help.\n---\n", "You worked so hard.\n```"], finish: "STOP")
         let converter = Issue38.converter(convert)
-        let first = await Issue38.ask(converter.convert("辛苦了"))
-        if case let .success(update?) = first {
-            #expect(update.result.versions.map(\.text) == ["Thanks for all your help.", "You worked so hard."])
-        } else {
-            Issue.record("\(Issue38.describe(first))")
+        await UIText.$scopedLanguage.withValue("en") {
+            let first = await Issue38.ask(converter.convert("辛苦了"))
+            if case let .success(update?) = first {
+                #expect(AIDrafts.versions(update.result) == ["Thanks for all your help.", "You worked so hard."])
+            } else {
+                Issue.record("\(Issue38.describe(first))")
+            }
+            let again = await Issue38.ask(converter.convert("辛苦了"))
+            #expect(Issue38.fromCache(again), "\(Issue38.describe(again))")
         }
-        let again = await Issue38.ask(converter.convert("辛苦了"))
-        #expect(Issue38.fromCache(again), "\(Issue38.describe(again))")
         #expect(StubURLProtocol.requests(host: convert).count == 1)
     }
 }

@@ -116,13 +116,12 @@ struct Settings075Tests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appendingPathComponent("config.json")
         try Data(#"""
-            {"outputLanguages": ["ja", "en"], "rewriteStyles": ["口语", "黑话"], "improveTranslates": true,
+            {"outputLanguages": ["ja", "en"], "improveTranslates": true,
              "jargonFile": "~/team-jargon.txt", "rememberQuestions": false, "questionContinueIn": ["chatgpt", "copy"],
              "useSelection": false}
             """#.utf8).write(to: url)
         func check(_ config: Config, _ when: String) {
             #expect(config.outputLanguages.map(\.code) == ["ja", "en"], "\(when)")
-            #expect(config.rewriteStyles == ["口语", "黑话"], "\(when)")
             #expect(config.improveTranslates, "\(when)")
             #expect(config.jargonFile == "~/team-jargon.txt", "\(when)")
             #expect(!config.rememberQuestions, "\(when)")
@@ -137,7 +136,7 @@ struct Settings075Tests {
         try Config.change(at: url) { $0.maxTokens = 2500 }
         check(try Config.load(from: url), "after another change")
         let keys = try Self.fileKeys(url)
-        for key in ["outputLanguages", "rewriteStyles", "improveTranslates", "jargonFile", "rememberQuestions", "questionContinueIn",
+        for key in ["outputLanguages", "improveTranslates", "jargonFile", "rememberQuestions", "questionContinueIn",
                     "useSelection"] {
             #expect(keys[key] != nil, "\(key) is still the file's")
         }
@@ -150,7 +149,6 @@ struct Settings075Tests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let changes: [(String, AIConfig.JSONValue)] = [
             ("outputLanguages", .array([.string("ja"), .string("en")])),
-            ("rewriteStyles", .array([.string("口语"), .string("黑话")])),
             ("improveTranslates", .bool(true)),
             ("jargonFile", .string("~/team-jargon.txt")),
             ("rememberQuestions", .bool(false)),
@@ -161,11 +159,9 @@ struct Settings075Tests {
         }
         let config = try Config.load(from: url)
         #expect(config.outputLanguages.map(\.code) == ["ja", "en"])
-        #expect(config.rewriteStyles == ["口语", "黑话"])
         #expect(config.improveTranslates && config.jargonFile == "~/team-jargon.txt" && !config.rememberQuestions)
         let keys = try Self.fileKeys(url)
         #expect(keys["outputLanguages"] as? [String] == ["ja", "en"])
-        #expect(keys["rewriteStyles"] as? [String] == ["口语", "黑话"])
         #expect(keys["improveTranslates"] as? Bool == true)
         #expect(keys["jargonFile"] as? String == "~/team-jargon.txt")
         #expect(keys["rememberQuestions"] as? Bool == false)

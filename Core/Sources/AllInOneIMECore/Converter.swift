@@ -42,7 +42,7 @@ public final class Converter: Sendable {
     let loadConfig: ConfigLoader
     let loadCredentials: CredentialLoader
     let loadKey: ChatClient.KeyLoader
-    private let loadJargon: JargonLoader
+    let loadJargon: JargonLoader
     private let loadUserGuide: UserGuideLoader
     /// The user guide as a file (the shell's bundled copy; nil: none): what a coding agent an @question conversation goes
     /// on in is pointed to (`ChatHandoff.guideNote`), since it reads files itself.
@@ -119,88 +119,12 @@ public final class Converter: Sendable {
         self.hasAWSProfile = hasAWSProfile
     }
 
-    /// `@improve`, `@translate` or both (`WritingMode`) on `input`; one request. `app`: the bundle id of the app it's
-    /// typed in, whose profile may have its own rewrite styles, or no AI (`AppProfile`). With `turns`, a follow-up on
-    /// results already shown (`Refinement`): the same lines again, revised as the last instruction asks.
-    public func convert(_ input: String, mode: WritingMode = .both, app: String? = nil,
-                        turns: [Refinement.Turn] = []) -> AsyncThrowingStream<ConversionUpdate, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    try await self.run(input, mode: mode, app: app, turns: turns, continuation: continuation)
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-
-    private func run(_ input: String, mode: WritingMode, app: String?, turns: [Refinement.Turn], continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
-        let started = ContinuousClock.now
-        func elapsed() -> TimeInterval { Self.seconds(since: started) }
-
-        // The fast fallback with a CLI chosen as the AI (`FastRoute`).
-        let route = try fastSettings(app: app)
-        let config = route.config
-        // Sensitive values hidden from the model (`Redaction`), put back in what it writes. A refine's turns (the
-        // answers shown, the instructions) are hidden after the text, so its values keep the placeholders they had.
-        let (redaction, (sent, lastMessage)) = redacting(route) { redaction -> (String, String) in
-            let sent = redaction?.hide(input) ?? input
-            return (sent, Self.hideTurns(turns, with: &redaction) ?? sent)
-        }
-        let hidden = redaction?.count ?? 0
-        let plan = WritingPlan.make(mode, text: input, config: config)
-        let output = plan.versions
-        let jargon = (plan.styles.contains { $0.tag == RewriteStyle.jargonTag } ? loadJargon(config) : [])
-            .filter { redaction?.allows($0) ?? true }
-        let jargonKey = jargon.isEmpty ? "" : "j\(JargonLibrary.fingerprint(jargon))|"
-        let key = "\(route.model)|\(Prompt.version)|\(plan.key)|\(jargonKey)\(input)"
-            + (turns.isEmpty ? "" : "|" + Prompt.turnsKey(turns))
-        if let hit = cache.withLock({ $0.get(key) }) {
-            continuation.yield(ConversionUpdate(
-                result: hit, rawText: "", isFinal: true, elapsed: elapsed(),
-                firstTokenLatency: nil, fromCache: true, hidden: hidden))
-            return
-        }
-
-        let request = turns.isEmpty ? Prompt.request(for: input, mode: mode, plan: plan, config: config, jargon: jargon)
-            : Prompt.refineRequest(for: input, mode: mode, plan: plan, config: config, jargon: jargon, turns: turns)
-        let stream = self.stream(redaction?.protect(request, sent: lastMessage) ?? request, route)
-
-        var text = ""
-        var firstToken: TimeInterval?
-        var stopReason: String?
-        var lastResult = ConversionResult.empty
-        for try await event in stream {
-            if case let .messageStop(reason) = event { stopReason = reason }
-            guard event.apply(to: &text) else { continue }
-            if firstToken == nil { firstToken = elapsed() }
-            // Far more than 3 sentences plus the rewrites; treat the rest as truncated.
-            if text.utf8.count > Self.maxOutputBytes {
-                stopReason = "max_tokens"
-                break
-            }
-            let parsed = CandidateParser.parse(text, isFinal: false, output: output, translations: plan.translations)
-            let result = redaction?.restore(parsed) ?? parsed
-            // Most deltas only extend a line; skip updates that don't change what is shown.
-            guard result != lastResult else { continue }
-            lastResult = result
-            continuation.yield(ConversionUpdate(
-                result: result, rawText: text, isFinal: false, elapsed: elapsed(),
-                firstTokenLatency: firstToken, fromCache: false, hidden: hidden))
-        }
-        try Task.checkCancellation()
-
-        let parsed = Self.finalResult(text, stopReason: stopReason, output: output, translations: plan.translations)
-        let final = redaction?.restore(parsed) ?? parsed
-        if !final.isEmpty, stopReason != "max_tokens" {
-            cache.withLock { $0.set(key, final) }
-        }
-        continuation.yield(ConversionUpdate(
-            result: final, rawText: text, isFinal: true, elapsed: elapsed(),
-            firstTokenLatency: firstToken, fromCache: false, hidden: hidden))
+    /// `@improve`, `@translate` or both (`WritingMode`) on `input`, as the presets are now (`Config.presetCommands`): an AI
+    /// command's round 1, or with `turns` a later one (`runCommand`); `.improve` does both with "@improve also translates"
+    /// (`Config.improveTranslates`). `app`: the bundle id of the app it's typed in, which may have no AI (`AppProfile`).
+    public func convert(_ input: String, mode: WritingMode = .both, app: String? = nil, turns: [Refinement.Turn] = [],
+                        conversation: QuestionConversation? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
+        generate(mode == .translate ? .translate : .improve, input: input, app: app, turns: turns, conversation: conversation, mode: mode)
     }
 
     /// Runs a `.generate` command: the answer streams in as the single version of the result (`app` as for `convert`);
@@ -211,8 +135,8 @@ public final class Converter: Sendable {
     /// question session keeps in one conversation of its agent (`ClaudeSessionManager.request`); nil: the session's current
     /// one.
     public func generate(_ command: Command, input: String, app: String? = nil, fresh: Bool = false,
-                         turns: [Refinement.Turn] = [],
-                         conversation: QuestionConversation? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
+                         turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
+                         mode: WritingMode? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -221,7 +145,7 @@ public final class Converter: Sendable {
                     } else {
                         try await self.runCommand(command, input: input, app: app, fresh: fresh,
                                                   turns: Self.withScreenshots(turns, conversation),
-                                                  conversation: conversation, continuation: continuation)
+                                                  conversation: conversation, mode: mode, continuation: continuation)
                     }
                     continuation.finish()
                 } catch {
@@ -233,7 +157,7 @@ public final class Converter: Sendable {
     }
 
     private func runCommand(_ command: Command, input: String, app: String?, fresh: Bool = false, turns: [Refinement.Turn],
-                            conversation: QuestionConversation?,
+                            conversation: QuestionConversation?, mode: WritingMode? = nil,
                             continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         let started = ContinuousClock.now
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
@@ -241,18 +165,15 @@ public final class Converter: Sendable {
         // and any other command.
         let route = try fastSettings(app: app)
         let config = route.config
-        // An @question conversation (`QuestionChat`): its turns are the answers and the questions after them, sent as
-        // plain user and assistant turns, not as a refine.
-        let chat = command == .question && !turns.isEmpty
-        // The CLI chosen as the AI (`Config.questionSessionAgent`) answers a question, unless it can't (below); another one
-        // chosen since the last look, the old one's process ends (`questionSessionsFollow`). No sign-in is looked at here.
-        let session: ClaudeSessionManager?
-        if command == .question {
-            questionSessionsFollow(config)
-            session = questionSession(config)
-        } else {
-            session = nil
-        }
+        // An AI command (`AICommand`): a preset's text without the other preset written inside it (`aiText`).
+        let (aiMode, input) = aiText(command, input, mode: mode, config: config)
+        // A conversation (`QuestionChat`, an AI command's too): its turns are the answers and the questions after them,
+        // sent as plain user and assistant turns, not as a refine.
+        let ai = command.isAICommand, chat = (command == .question || ai) && !turns.isEmpty
+        // The CLI chosen as the AI (`Config.questionSessionAgent`) answers a question, and an AI command's later rounds
+        // (its round 1 goes the fast way), unless it can't (below); another one chosen since the last look, the old one's
+        // process ends (`questionSessionsFollow`). No sign-in is looked at here.
+        let session = command == .question || chat ? followedQuestionSession(config) : nil
         // Given up (Esc) before it is asked: nothing goes to the agent (or the fast fallback).
         try Task.checkCancellation()
         // The panel's conversation in one conversation of the agent, a new one for each, with the web tools it may have:
@@ -267,7 +188,7 @@ public final class Converter: Sendable {
         // a refine's turns (as for `convert`). For the session, numbered on from its earlier questions (one long
         // conversation: a placeholder never stands for two values), and the rounds it didn't see too.
         func hide(_ redaction: inout Redaction?) -> (sent: String, last: String, missing: [QuestionChat.Round]) {
-            let sent = redaction?.hide([input] + [command.custom?.prompt].compactMap { $0 }).first ?? input
+            let sent = redaction?.hide([input] + Self.ownPrompts(command, mode: aiMode, config: config)).first ?? input
             let last = Self.hideTurns(turns, with: &redaction, wrap: chat ? { $0 } : Prompt.refineMessage) ?? sent
             let rounds = missing.map { round in
                 QuestionChat.Round(question: redaction?.hide(round.question) ?? round.question,
@@ -283,9 +204,10 @@ public final class Converter: Sendable {
             (redaction, texts) = redacting(route, hide)
         }
         let (sent, lastMessage) = (texts.sent, texts.last)
-        let (hidden, images) = Self.hiddenAndImages(redaction, command == .question ? conversation : nil)
-        // A custom command's instruction is part of the key: editing it asks again.
-        let key = "@\(command.name)|\(command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion)|\(input)"
+        let (hidden, images) = Self.hiddenAndImages(redaction, command == .question || ai ? conversation : nil)
+        let spec = ai ? aiSpec(command, input, mode: aiMode, config: config, redaction: redaction) : nil
+        // A custom command's instruction is part of the key: editing it asks again; an AI command's whole spec.
+        let key = "@\(command.name)|\(spec?.key ?? command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion).\(AICommand.version)|\(input)"
             + (turns.isEmpty ? "" : "|" + (chat ? QuestionChat.turnsKey(turns) : Prompt.turnsKey(turns))) + Self.imagesKey(images)
         // A question about AllInOneIME: the parts of its user guide that answer it best go with it (`UserGuide`); the
         // request for any other question is as it always was.
@@ -302,7 +224,8 @@ public final class Converter: Sendable {
             let typed = turns.last.map { redaction == nil ? $0.instruction : lastMessage } ?? sent
             let told = QuestionChat.fitting(texts.missing, question: typed, contextSize: QuestionChat.contextSize(session.backend.agent))
             let question = ClaudeSession.message(typed, after: told.rounds)
-            let message = ClaudeSession.message(hidden > 0 ? question + "\n\n(" + Redaction.note + ")" : question, guide: guide)
+            let noted = hidden > 0 ? question + "\n\n(" + Redaction.note + ")" : question
+            let message = Self.sessionMessage(spec, question: noted, redaction: redaction) ?? ClaudeSession.message(noted, guide: guide)
             do {
                 try await runInSession(session, sessionRequest, message: message, images: images[turns.count].map { [$0] } ?? [],
                                        redaction: redaction, hidden: hidden, shortened: told.shortened, started: started,
@@ -313,9 +236,7 @@ public final class Converter: Sendable {
                 note = error.fallbackNote(for: session.backend.agent)
             }
         }
-        let request = chat ? QuestionChat.request(first: input, turns: turns, config: config, guide: guide)
-            : turns.isEmpty ? Prompt.commandRequest(command, input: input, config: config, guide: guide)
-            : Prompt.commandRefineRequest(command, input: input, config: config, turns: turns)
+        let request = Self.commandRequest(command, spec: spec, input: input, turns: turns, chat: chat, guide: guide, config: config)
         var protected = Self.attaching(images, to: redaction?.protect(request, sent: lastMessage) ?? request, config: config)
         // A conversation too long for the model's context is fitted into it (`fitted`), said for an answer from the cache too.
         var shortened = false
@@ -328,9 +249,9 @@ public final class Converter: Sendable {
                 shortened: shortened, note: note, answeredBy: answeredBy))
             return
         }
-        let stream = self.stream(protected, route)
+        let stream = self.stream(protected, route, drafts: ai)
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: command == .question, complete: complete)
+            let lines = Self.lines(text, drafts: command == .question || ai, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""
@@ -347,8 +268,9 @@ public final class Converter: Sendable {
                 answeredBy: answeredBy))
         }
         try Task.checkCancellation()
-        // Cut off at the token limit, the text still reads as an answer: keep it, but don't cache it.
-        let final = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .empty : answer(text, complete: true)
+        // Cut off at the token limit, the text still reads as an answer: keep it (an AI command's without the version it
+        // was writing then: `whole`), but don't cache it.
+        let final = Self.whole(text, ai: ai, stopReason: stopReason).map { answer($0, complete: true) } ?? .empty
         if !final.isEmpty, stopReason != "max_tokens" { cache.withLock { $0.set(key, final) } }
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
@@ -442,88 +364,5 @@ public final class Converter: Sendable {
     /// line breaks become spaces (see `CandidateParser.stripControls`), runs of spaces collapse.
     static func oneLine(_ text: String) -> String {
         CandidateParser.stripControls(text).split(whereSeparator: { $0 == " " }).joined(separator: " ")
-    }
-
-    /// A command's answer as text safe to insert, its line breaks kept (code, steps): controls go, tabs
-    /// become 4 spaces, a Markdown code fence line the model wrote anyway goes, trailing spaces and runs
-    /// of blank lines are trimmed; indentation stays. A terminal still gets it on one line (the controller).
-    /// `drafts`: an @question's answer, whose block of versions to insert keeps its fences (`QuestionChat.Drafts`: the
-    /// panel reads it out of the answer shown); once it is all in (`complete`), a block never closed is no block, and its
-    /// fence goes as any other. A code block in one of its versions keeps its fences there too (`QuestionChat.Drafts`
-    /// tells them from the block's: `isNested`), and they go with the block's when it is no block.
-    static func lines(_ text: String, drafts: Bool = false, complete: Bool = true) -> String {
-        var kept: [String] = [], inBlock = false, nested = false
-        // The fences kept of the block open, its own first.
-        var fences: [Int] = []
-        // Its lines as `QuestionChat.Drafts` reads them, the same on every platform.
-        for line in QuestionChat.Drafts.lines(text) {
-            guard line.trimmingCharacters(in: .whitespaces).hasPrefix("```") else {
-                kept.append(line)
-                continue
-            }
-            if inBlock, QuestionChat.Drafts.isNested(line, nested: &nested) {
-                fences.append(kept.count)
-            } else if drafts, inBlock ? QuestionChat.Drafts.isClosing(line) : QuestionChat.Drafts.isOpening(line) {
-                inBlock.toggle()
-                fences = inBlock ? [kept.count] : []
-            } else {
-                continue
-            }
-            kept.append(line)
-        }
-        if inBlock, complete { for index in fences.reversed() { kept.remove(at: index) } }
-        let all = kept
-            .map { line -> String in
-                let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))
-                return String(cleaned.reversed().drop(while: { $0 == " " }).reversed())
-            }
-        var out: [String] = []
-        for line in all where !(line.isEmpty && (out.last?.isEmpty ?? true)) { out.append(line) }
-        while out.last?.isEmpty == true { out.removeLast() }
-        return out.joined(separator: "\n")
-    }
-
-    /// When the model hit the token limit, its last line was cut off mid-sentence: drop it rather
-    /// than offer a truncated sentence as a finished candidate.
-    static let maxOutputBytes = 32 * 1024
-
-    static func finalResult(_ text: String, stopReason: String?, output: OutputLanguage? = .english,
-                            translations: [OutputLanguage] = []) -> ConversionResult {
-        guard stopReason == "max_tokens" else {
-            return CandidateParser.parse(text, isFinal: true, output: output, translations: translations)
-        }
-        var result = CandidateParser.parse(text, isFinal: false, output: output, translations: translations)
-        result.versions = result.versions.filter { $0.isComplete }
-        result.translations = result.translations.filter { $0.line.isComplete }
-        result.rewrites = result.rewrites.filter { $0.line.isComplete }
-        return result
-    }
-}
-
-/// Tiny LRU keyed by string; recency tracked with an ordered array (capacity is small).
-struct LRUCache: Sendable {
-    let capacity: Int
-    private var values: [String: ConversionResult] = [:]
-    private var order: [String] = []
-
-    init(capacity: Int) { self.capacity = capacity }
-
-    mutating func get(_ key: String) -> ConversionResult? {
-        guard let value = values[key] else { return nil }
-        touch(key)
-        return value
-    }
-
-    mutating func set(_ key: String, _ value: ConversionResult) {
-        values[key] = value
-        touch(key)
-        while order.count > capacity {
-            values.removeValue(forKey: order.removeFirst())
-        }
-    }
-
-    private mutating func touch(_ key: String) {
-        order.removeAll { $0 == key }
-        order.append(key)
     }
 }

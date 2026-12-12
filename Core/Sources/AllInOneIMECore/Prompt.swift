@@ -212,12 +212,15 @@ public enum Prompt {
         request(for: input, mode: .both, config: config, jargon: jargon)
     }
 
+    /// `@improve`, `@translate` or both on `input`: the presets' round 1 as the AI commands they are now (`AICommand`), the
+    /// jargon list with it only when `@improve`'s prompt asks for it.
     public static func request(for input: String, mode: WritingMode, config: Config, jargon: [JargonEntry] = []) -> ConverseRequest {
-        request(for: input, mode: mode, plan: WritingPlan.make(mode, text: input, config: config), config: config, jargon: jargon)
+        AICommand.request(AICommand.spec(mode, text: input, config: config, jargon: { _ in jargon }), input: input, config: config)
     }
 
-    /// `request(for:mode:config:jargon:)` with `plan`, the plan `WritingPlan.make(mode, text: input, config: config)`
-    /// made already (`Converter`'s, for its cache key).
+    /// The tagged-line request of before 0.7.8 for `input` under `plan` (`system(plan)`, the few-shot examples answered
+    /// in lines): only what `refineRequest` builds on, which the tests of that version still read; the app asks with
+    /// `AICommand`.
     static func request(for input: String, mode: WritingMode, plan: WritingPlan, config: Config,
                         jargon: [JargonEntry] = []) -> ConverseRequest {
         var messages: [ConverseRequest.Message] = []

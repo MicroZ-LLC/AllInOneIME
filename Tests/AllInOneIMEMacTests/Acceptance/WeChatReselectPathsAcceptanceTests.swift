@@ -52,7 +52,7 @@ struct WeChatReselectPathsAcceptanceTests {
     }
 
     /// `~improve` ⏎ ⏎ on WeChat's selection (the on-device model's stand-in), then a click on the version
-    /// `Hello, world.`: it replaces the selected text, as ⏎ on it does.
+    /// `Hello, world.`: it replaces the selected text, as picking it does (0.7.8: its row in the conversation).
     @Test func inWeChatAClickOnAnAIResultReplacesTheSelectedText() throws {
         let report = try WeChatReselectChild.run("wechat-click-ai")
         Self.expectTheTriggerSeenOnScreen(report)
