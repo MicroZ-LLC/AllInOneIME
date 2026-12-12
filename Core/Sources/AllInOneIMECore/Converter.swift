@@ -136,16 +136,18 @@ public final class Converter: Sendable {
     /// one.
     public func generate(_ command: Command, input: String, app: String? = nil, fresh: Bool = false,
                          turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
-                         mode: WritingMode? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
+                         mode: WritingMode? = nil, escapedLayers: [NSRange] = []) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     if command == .reply {
-                        try await self.runReply(input: input, app: app, fresh: fresh, turns: turns, continuation: continuation)
+                        try await self.runReply(input: input, escapedLayers: escapedLayers, app: app, fresh: fresh,
+                                                turns: turns, continuation: continuation)
                     } else {
-                        try await self.runCommand(command, input: input, app: app, fresh: fresh,
-                                                  turns: Self.withScreenshots(turns, conversation),
-                                                  conversation: conversation, mode: mode, continuation: continuation)
+                        let prepared = Self.withScreenshotsAndLayers(turns, conversation)
+                        try await self.runCommand(command, input: input, app: app, fresh: fresh, turns: prepared.turns,
+                                                  conversation: conversation, mode: mode, escapedLayers: escapedLayers,
+                                                  turnEscapedLayers: prepared.escapedLayers, continuation: continuation)
                     }
                     continuation.finish()
                 } catch {
@@ -157,7 +159,8 @@ public final class Converter: Sendable {
     }
 
     private func runCommand(_ command: Command, input: String, app: String?, fresh: Bool = false, turns: [Refinement.Turn],
-                            conversation: QuestionConversation?, mode: WritingMode? = nil,
+                            conversation: QuestionConversation?, mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
+                            turnEscapedLayers: [[NSRange]] = [],
                             continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         let started = ContinuousClock.now
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
@@ -166,7 +169,9 @@ public final class Converter: Sendable {
         let route = try fastSettings(app: app)
         let config = route.config
         // An AI command (`AICommand`): a preset's text without the other preset written inside it (`aiText`).
-        let (aiMode, input) = aiText(command, input, mode: mode, config: config)
+        let (aiMode, rawInput) = (aiText(command, input, mode: mode, config: config), input)
+        let (parsedMode, input) = aiMode
+        let inputLayers = input == rawInput ? escapedLayers : []
         // A conversation (`QuestionChat`, an AI command's too): its turns are the answers and the questions after them,
         // sent as plain user and assistant turns, not as a refine.
         let ai = command.isAICommand, chat = (command == .question || ai) && !turns.isEmpty
@@ -188,13 +193,8 @@ public final class Converter: Sendable {
         // a refine's turns (as for `convert`). For the session, numbered on from its earlier questions (one long
         // conversation: a placeholder never stands for two values), and the rounds it didn't see too.
         func hide(_ redaction: inout Redaction?) -> (sent: String, last: String, missing: [QuestionChat.Round]) {
-            let sent = redaction?.hide([input] + Self.ownPrompts(command, mode: aiMode, config: config)).first ?? input
-            let last = Self.hideTurns(turns, with: &redaction, wrap: chat ? { $0 } : Prompt.refineMessage) ?? sent
-            let rounds = missing.map { round in
-                QuestionChat.Round(question: redaction?.hide(round.question) ?? round.question,
-                                   answer: redaction?.hide(round.answer) ?? round.answer)
-            }
-            return (sent, last, rounds)
+            Self.hideCommandInputs(input, inputLayers: inputLayers, ownPrompts: Self.ownPrompts(command, mode: parsedMode, config: config),
+                                   turns: turns, turnEscapedLayers: turnEscapedLayers, missing: missing, chat: chat, redaction: &redaction)
         }
         var redaction: Redaction?
         let texts: (sent: String, last: String, missing: [QuestionChat.Round])
@@ -205,7 +205,7 @@ public final class Converter: Sendable {
         }
         let (sent, lastMessage) = (texts.sent, texts.last)
         let (hidden, images) = Self.hiddenAndImages(redaction, command == .question || ai ? conversation : nil)
-        let spec = ai ? aiSpec(command, input, mode: aiMode, config: config, redaction: redaction) : nil
+        let spec = ai ? aiSpec(command, input, mode: parsedMode, config: config, redaction: redaction) : nil
         // A custom command's instruction is part of the key: editing it asks again; an AI command's whole spec.
         let key = "@\(command.name)|\(spec?.key ?? command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion).\(AICommand.version)|\(input)"
             + (turns.isEmpty ? "" : "|" + (chat ? QuestionChat.turnsKey(turns) : Prompt.turnsKey(turns))) + Self.imagesKey(images)
@@ -340,11 +340,15 @@ public final class Converter: Sendable {
     /// then its instruction. A value already hidden keeps its placeholder; a new one (in an instruction) gets the next.
     /// The last message as it is sent (the last instruction, hidden, in `wrap`: a refine's tags, or as it is for an
     /// @question conversation's next question), or nil when there are no turns or hiding is off.
-    static func hideTurns(_ turns: [Refinement.Turn], with redaction: inout Redaction?,
+    static func hideTurns(_ turns: [Refinement.Turn], turnEscapedLayers: [[NSRange]] = [], with redaction: inout Redaction?,
                           wrap: (String) -> String = Prompt.refineMessage) -> String? {
-        guard !turns.isEmpty, redaction != nil else { return nil }
-        let texts = turns.flatMap { Prompt.answerLines($0.answer) + [$0.instruction] }
-        let sent = redaction!.hide(texts)
+        guard !turns.isEmpty, var active = redaction else { return nil }
+        let texts: [PromptText] = turns.enumerated().flatMap { index, turn in
+            let layers = index < turnEscapedLayers.count ? turnEscapedLayers[index] : []
+            return Prompt.answerLines(turn.answer).map { PromptText($0) } + [PromptText(turn.instruction, escapedLayers: layers)]
+        }
+        let sent = active.hide(texts)
+        redaction = active
         return sent.last.map(wrap)
     }
 

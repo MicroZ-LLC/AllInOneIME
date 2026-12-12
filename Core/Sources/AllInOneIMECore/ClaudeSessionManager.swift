@@ -861,7 +861,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
                                               directory: store.directory)
             let driver = backend.driver(sessionID: id, agentSessionID: store.agentSessionID(), resume: resume,
                                         directory: store.directory, web: web, mcp: servers)
-            let process = try launcher.start(arguments, in: store.directory,
+            let process = try launcher.start(arguments, in: store.directory, extraEnvironment: backend.environment(for: web),
                                              output: { [weak self] in self?.received($0, generation: generation) },
                                              exited: { [weak self] in
                                                  held.release()

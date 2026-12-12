@@ -165,6 +165,39 @@ public struct PageContext: Sendable, Equatable {
         return layers
     }
 
+    /// `layers()` joined by `separator` together with the exact UTF-16 ranges of every XML-escaped attribute and body.
+    public func layersWithRanges(separator: String = "\n") -> PromptText {
+        func escaped(_ text: String) -> String {
+            text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+        }
+        func attribute(_ text: String) -> String {
+            escaped(text).replacingOccurrences(of: "\"", with: "&quot;").replacingOccurrences(of: "\n", with: " ")
+        }
+        var out = "<page url=\""
+        var ranges: [NSRange] = []
+        func appendEscaped(_ value: String) {
+            let start = (out as NSString).length
+            out += value
+            let len = (value as NSString).length
+            if len > 0 { ranges.append(NSRange(location: start, length: len)) }
+        }
+        appendEscaped(attribute(url))
+        out += "\" title=\""
+        appendEscaped(attribute(title))
+        out += "\"/>"
+        let page = thread.map { ("thread", $0) } ?? ("visible", visible)
+        for (tag, text) in [("you_are_here", field), ("surrounding", surrounding), ("under_pointer", underPointer),
+                            ("selection", selection), page] {
+            if let text {
+                out += "\(separator)<\(tag)>\n"
+                appendEscaped(escaped(text))
+                out += "\n</\(tag)>"
+            }
+        }
+        return PromptText(out, escapedLayers: ranges)
+    }
+
     // MARK: Layers
 
     /// The nearest of `ancestors` (outermost first) that is a form or a section: two fields or more, or 200 characters
