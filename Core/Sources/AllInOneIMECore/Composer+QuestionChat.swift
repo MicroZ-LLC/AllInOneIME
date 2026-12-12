@@ -93,6 +93,11 @@ extension Composer {
     /// (`QuestionChat.shown`). None outside one.
     public var chatRounds: [QuestionChat.Round] { chatWorkedOut()?.rounds ?? [] }
 
+    /// An AI command's conversation: for each of `chatRounds`, each version's place among those its answer gave, before
+    /// those repeating another were hidden (`aiChatMemo`): what it is, as a translation's language, goes by it. Empty
+    /// outside one.
+    public var chatVersionPlaces: [[Int]] { chatWorkedOut()?.places ?? [] }
+
     /// `chatRounds` and `chatPicks` as last worked out, and what from (`Source`): the panel and the keys ask for them
     /// several times for each key and each piece of an answer, and each time every round's versions were read out of
     /// its answer again (review of 0.7.8: a long conversation's typing lagged). Now once for each change of them.
@@ -111,6 +116,8 @@ extension Composer {
         var latestStart: Int
         /// The pick ⇧⏎ inserts with nothing highlighted (`chatDefaultPick`).
         var defaultPick: Int
+        /// An AI command's: each round's versions' places in its answer (`chatVersionPlaces`); none for `@question`.
+        var places: [[Int]] = []
     }
 
     /// The rounds and picks now (`ChatMemo`): those kept while what they come from is the same, else worked out again.

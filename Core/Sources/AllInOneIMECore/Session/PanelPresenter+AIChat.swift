@@ -10,10 +10,15 @@ extension PanelPresenter {
         var original: String?
         /// The languages round 1 translates into (none: it doesn't).
         var targets: [String]
+        /// Each round's versions' places in its answer (`Composer.chatVersionPlaces`): a version hidden (it repeated
+        /// another) leaves the others' targets as they are.
+        var places: [[Int]] = []
 
-        func label(round: Int, version: Int, of text: String) -> String {
+        /// The label of `round`'s version shown `version`th.
+        func label(round: Int, version shown: Int, of text: String) -> String {
             let own = AICommand.labelled(text).label
             guard round == 0, !targets.isEmpty else { return own }
+            let version = places.first.flatMap { $0.indices.contains(shown) ? $0[shown] : nil } ?? shown
             if targets.count > 1 { return targets.indices.contains(version) ? targets[version] : own }
             return own.isEmpty && version < 3 ? targets[0] : own
         }
@@ -22,15 +27,15 @@ extension PanelPresenter {
     /// `composer`'s AI command conversation's `AIRows`.
     func aiRows(_ composer: Composer) -> AIRows {
         AIRows(original: composer.refinements.isEmpty ? composer.originalText : nil,
-               targets: aiTargets(composer).map { t.name($0, typing: config.typedChinese) })
+               targets: aiTargets(composer).map { t.name($0, typing: config.typedChinese) }, places: composer.chatVersionPlaces)
     }
 
     /// The languages a preset's round 1 translates `composer`'s text into (`AICommand.spec`): none for `@improve` alone or
     /// a prompt command.
     func aiTargets(_ composer: Composer) -> [OutputLanguage] {
         guard let command = composer.activeCommand, let preset = command.preset else { return [] }
-        let other = config.presetName(preset == .improve ? .translate : .improve)
-        var (mode, text) = WritingMode.parse(command, composer.sentText, trigger: config.commandTrigger, other: other)
+        var (mode, text) = WritingMode.parse(command, composer.sentText, trigger: config.commandTrigger,
+                                             offered: config.offeredPresetName(preset.other))
         if mode == .improve, config.improveTranslates { mode = .both }
         guard mode != .improve else { return [] }
         return AICommand.targets(mode, text: composer.selectionInUse ?? text, config: config)

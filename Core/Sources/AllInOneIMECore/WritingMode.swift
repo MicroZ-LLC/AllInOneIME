@@ -16,15 +16,23 @@ public enum WritingMode: String, Equatable, Sendable {
     /// `other`: the name the other preset answers to (`Config.presetName`; nil: its default).
     public static func parse(_ command: Command?, _ text: String, improveTranslates: Bool = false,
                              trigger: String = "@", other: String? = nil) -> (mode: WritingMode, text: String) {
-        let parsed = commands(command, text, trigger: trigger, other: other)
+        let own: WritingMode = command?.preset == .translate ? .translate : .improve
+        return parse(command, text, improveTranslates: improveTranslates, trigger: trigger,
+                     offered: other ?? (own == .translate ? Command.improve : .translate).name)
+    }
+
+    /// `parse` with the other preset as it is offered now (`offered`: the name it answers to, `Config.offeredPresetName`,
+    /// `Command.preset(_:in:)`; nil: it is deleted, and its name written inside is the text's: spec rule 4).
+    public static func parse(_ command: Command?, _ text: String, improveTranslates: Bool = false, trigger: String = "@",
+                             offered other: String?) -> (mode: WritingMode, text: String) {
+        let parsed = commands(command, text, token: other.map { trigger + $0 })
         return (parsed.mode == .improve && improveTranslates ? .both : parsed.mode, parsed.text)
     }
 
-    private static func commands(_ command: Command?, _ text: String, trigger: String, other: String?) -> (mode: WritingMode, text: String) {
+    private static func commands(_ command: Command?, _ text: String, token: String?) -> (mode: WritingMode, text: String) {
         let own: WritingMode = command?.preset == .translate ? .translate : .improve
-        let token = trigger + (other ?? (own == .translate ? Command.improve : .translate).name)
         var words = text.components(separatedBy: " ")
-        guard let index = words.firstIndex(of: token) else { return (own, text) }
+        guard let token, let index = words.firstIndex(of: token) else { return (own, text) }
         words.remove(at: index)
         return (.both, words.joined(separator: " ").trimmingCharacters(in: .whitespaces))
     }

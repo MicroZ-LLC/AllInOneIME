@@ -153,10 +153,12 @@ extension InterfaceWords {
         case .snippet?: return tr("插入文字", "Insert text")
         case .link?, .suggestions?, nil: break  // a Suggestions command is no @ command (`Command.catalog`)
         }
+        // A preset by what it is, whatever it is called now and whatever its summary says.
+        if let preset = command.preset {
+            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates, trigger: config.commandTrigger,
+                                            offered: config.offeredPresetName(preset.other)).mode, input: input, config: config, text: text)
+        }
         switch command {
-        case .improve, .translate:
-            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates,
-                                            trigger: config.commandTrigger).mode, input: input, config: config, text: text)
         case .question: return tr("提问", "ask")
         case .reply: return tr("写三条回复", "write three replies")
         case .agent:

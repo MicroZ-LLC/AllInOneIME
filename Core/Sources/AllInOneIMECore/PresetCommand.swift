@@ -11,6 +11,9 @@ public enum PresetCommand: String, CaseIterable, Codable, Sendable {
     /// Its name while it isn't renamed: its id, as typed after "@".
     public var defaultName: String { rawValue }
 
+    /// The other preset: the one written inside its text runs with it (`WritingMode.both`).
+    public var other: PresetCommand { self == .improve ? .translate : .improve }
+
     /// Its summary while the user wrote none, in the interface language `language`: improve's what it does, translate's the
     /// languages it translates into ("翻译成：英语、日语").
     public func defaultSummary(language: String, config: Config) -> String {
@@ -53,13 +56,16 @@ public enum PresetCommand: String, CaseIterable, Codable, Sendable {
 }
 
 /// What of a preset AI command differs from its default (`Config.presetCommands`): every field optional, none meaning the
-/// default; `deleted` true takes it out of every list. A field of the wrong kind reads as unset. What the file has that
-/// this version doesn't know (a field, a preset) stays there: Settings writes only what changed (`AIConfig.writing`).
+/// default; `deleted` true takes it out of every list. A field of the wrong kind reads as unset. The fields a later
+/// version added (`other`) are kept as the file has them, and written back with the rest (spec rule 2): through the config
+/// written whole, Settings' edits and iCloud (`ICloudSync.carryingUnknownFields`).
 public struct PresetOverride: Codable, Equatable, Sendable {
     public var name: String?
     public var summary: String?
     public var prompt: String?
     public var deleted: Bool?
+    /// The fields this version doesn't know, as the file has them.
+    public var other: [String: AIConfig.JSONValue] = [:]
 
     public init(name: String? = nil, summary: String? = nil, prompt: String? = nil, deleted: Bool? = nil) {
         self.name = name
@@ -68,18 +74,41 @@ public struct PresetOverride: Codable, Equatable, Sendable {
         self.deleted = deleted
     }
 
-    private enum CodingKeys: String, CodingKey { case name, summary, prompt, deleted }
+    /// The fields this version knows (`ICloudSync.knownFields`).
+    static let fields: Set<String> = ["name", "summary", "prompt", "deleted"]
 
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? nil
-        summary = (try? c.decodeIfPresent(String.self, forKey: .summary)) ?? nil
-        prompt = (try? c.decodeIfPresent(String.self, forKey: .prompt)) ?? nil
-        deleted = (try? c.decodeIfPresent(Bool.self, forKey: .deleted)) ?? nil
+    private struct Field: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
     }
 
-    /// Nothing differs from the default: the entry can go.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Field.self)
+        name = (try? c.decodeIfPresent(String.self, forKey: Field(stringValue: "name"))) ?? nil
+        summary = (try? c.decodeIfPresent(String.self, forKey: Field(stringValue: "summary"))) ?? nil
+        prompt = (try? c.decodeIfPresent(String.self, forKey: Field(stringValue: "prompt"))) ?? nil
+        deleted = (try? c.decodeIfPresent(Bool.self, forKey: Field(stringValue: "deleted"))) ?? nil
+        for key in c.allKeys where !Self.fields.contains(key.stringValue) {
+            if let value = try? c.decode(AIConfig.JSONValue.self, forKey: key) { other[key.stringValue] = value }
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Field.self)
+        for (key, value) in other where !Self.fields.contains(key) { try c.encode(value, forKey: Field(stringValue: key)) }
+        try c.encodeIfPresent(name, forKey: Field(stringValue: "name"))
+        try c.encodeIfPresent(summary, forKey: Field(stringValue: "summary"))
+        try c.encodeIfPresent(prompt, forKey: Field(stringValue: "prompt"))
+        try c.encodeIfPresent(deleted, forKey: Field(stringValue: "deleted"))
+    }
+
+    /// Nothing set, not even a field of a later version's: the entry can go.
     public var isEmpty: Bool { self == PresetOverride() }
+
+    /// Nothing this version knows differs from the default (a later version's fields aside): no "Restore default".
+    public var isDefault: Bool { name == nil && summary == nil && prompt == nil && deleted == nil }
 }
 
 /// A preset as it is now (`Config.preset(_:)`): its default with what the user changed.
@@ -106,12 +135,18 @@ extension Config {
         let migrated = preset == .improve ? migratedImprovePrompt(language: language) : nil
         return ResolvedPreset(preset: preset, name: presetName(preset), summary: summary ?? preset.defaultSummary(language: language, config: self),
                               prompt: prompt ?? migrated ?? preset.defaultPrompt(language: language), deleted: entry.deleted == true,
-                              edited: !entry.isEmpty || migrated != nil)
+                              edited: !entry.isDefault || migrated != nil)
     }
 
     /// The name `preset` answers to (`PresetCommand.name(in:custom:plugins:)`), the plugins' names `plugins`.
     public func presetName(_ preset: PresetCommand, plugins: [String] = []) -> String {
         preset.name(in: presetCommands, custom: customCommands.map(\.name), plugins: plugins)
+    }
+
+    /// The name `preset` answers to (`presetName`), nil when it is deleted: nothing answers to it then, also written
+    /// inside the other preset's text (spec rule 4: `WritingMode.parse(_:_:improveTranslates:trigger:offered:)`).
+    public func offeredPresetName(_ preset: PresetCommand, plugins: [String] = []) -> String? {
+        presetCommands[preset.rawValue]?.deleted == true ? nil : presetName(preset, plugins: plugins)
     }
 
     /// The improve prompt an earlier version's rewrite styles stand for (`rewriteStyles`, as the file had them before
@@ -125,10 +160,11 @@ extension Config {
         return PresetCommand.improvePrompt(versions: lines, language: language)
     }
 
-    /// Whether `@improve`'s prompt asks for jargon ("黑话", "jargon"): the user's jargon list goes with its requests then
+    /// Whether `@improve`'s prompt asks for jargon: names the jargon style in any interface language ("黑话", "jargon",
+    /// "行話" …: `RewriteStyle.jargonNames`, any case). The user's jargon list goes with its requests then
     /// (`AICommand.Spec.jargon`), and its row shows in Settings.
     public var improveAsksForJargon: Bool {
         let prompt = preset(.improve, language: AICommand.promptLanguage).prompt
-        return prompt.contains(RewriteStyle.jargonName) || prompt.range(of: "jargon", options: .caseInsensitive) != nil
+        return RewriteStyle.jargonNames.contains { prompt.range(of: $0, options: .caseInsensitive) != nil }
     }
 }

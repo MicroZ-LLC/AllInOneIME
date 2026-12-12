@@ -17,9 +17,10 @@ section: Changed
   it, several lines too.
 - Rewrite styles are gone as a setting: they're in `@improve`'s prompt now. On upgrade, styles other than the default
   become `@improve`'s prompt (one numbered line per style), and `rewriteStyles` leaves `config.json`. Per-app rewrite
-  styles are dropped: an app's own styles are no longer used (they stay in `config.json`, unused), and Translate as You
-  Type and `@reply` take the tone of the app's kind only. The input menu's Rewrite Styles is gone. The jargon list goes
-  with a request only while `@improve`'s prompt asks for jargon.
+  styles are dropped: an app's own styles are no longer used (they stay in `config.json`, unused, and still sync through
+  iCloud for Macs on an older version), and Translate as You Type and `@reply` take the tone of the app's kind only.
+  The input menu's Rewrite Styles is gone. The jargon list goes with a request only while `@improve`'s prompt asks for
+  jargon.
 
 ## zh-CN
 
@@ -32,5 +33,6 @@ section: Changed
   `@improve` 给三种说法：自然、更正式、更简短。`@translate` 翻译成两种以上语言时每种一行，标着语言名；只有一种时给三种说法。
   对选中的文字用时，哪一轮选好的版本都替换选中的文字，多行也一样。
 - 「改写风格」不再是一项设置：它们写进了 `@improve` 的提示词。升级时，不是默认的改写风格会变成 `@improve` 的提示词（每种风格一行编号），
-  `config.json` 里的 `rewriteStyles` 去掉。按 App 设的改写风格不再保留作用：App 自己的风格不再使用（留在 `config.json` 里，不用），
-  边打边译和 `@reply` 的语气只看 App 的类别。输入法菜单里的「改写风格」去掉了。黑话库只在 `@improve` 的提示词要黑话时随请求发出。
+  `config.json` 里的 `rewriteStyles` 去掉。按 App 设的改写风格不再保留作用：App 自己的风格不再使用（留在 `config.json` 里，不用，
+  照旧通过 iCloud 同步给还在用旧版本的 Mac），边打边译和 `@reply` 的语气只看 App 的类别。输入法菜单里的「改写风格」去掉了。
+  黑话库只在 `@improve` 的提示词要黑话时随请求发出。

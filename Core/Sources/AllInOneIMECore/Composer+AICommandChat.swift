@@ -18,18 +18,20 @@ extension Composer {
     /// another of its round's hidden, then in round 1 the original as `0`. The latest round's versions are numbered 1…n
     /// and the original 0, none while it comes in (a digit typed then starts the next instruction, as in `@question`).
     /// What ⇧⏎ inserts with nothing highlighted: the latest round's version 1 once it is all in, else in round 1 the
-    /// original.
+    /// original. Each version shown keeps its place in the answer (`ChatMemo.places`).
     func aiChatMemo(_ source: ChatMemo.Source, _ written: [QuestionChat.Round], original: String, complete: Bool) -> ChatMemo {
-        var rounds: [QuestionChat.Round] = [], picks: [Choice] = [], latestStart = 0
+        var rounds: [QuestionChat.Round] = [], picks: [Choice] = [], latestStart = 0, places: [[Int]] = []
         for (index, round) in written.enumerated() {
             let latest = index == written.count - 1, done = complete || !latest
             var parsed = AICommand.round(question: round.question, written: round.answer, complete: done)
             var seen: Set<String> = index == 0 ? [original.wordingKey] : []
-            parsed.versions = parsed.versions.enumerated().filter { place, version in
+            let shown = parsed.versions.enumerated().filter { place, version in
                 // The last one still coming in may yet differ.
                 let incoming = !done && place == parsed.versions.count - 1
                 return incoming || seen.insert(AICommand.labelled(version).text.wordingKey).inserted
-            }.map(\.element)
+            }
+            parsed.versions = shown.map(\.element)
+            places.append(shown.map(\.offset))
             if latest { latestStart = picks.count }
             for (place, version) in parsed.versions.enumerated() {
                 let finished = done || place < parsed.versions.count - 1
@@ -44,7 +46,8 @@ extension Composer {
             picks.append(Choice(label: source.answering ? "" : "0", kind: .original, text: original, isComplete: true))
             if latestVersion == nil { defaultPick = picks.count - 1 }
         }
-        return ChatMemo(source: source, rounds: rounds, picks: picks, latestStart: latestStart, defaultPick: defaultPick)
+        return ChatMemo(source: source, rounds: rounds, picks: picks, latestStart: latestStart, defaultPick: defaultPick,
+                        places: places)
     }
 
     /// What the results of `start` (`startAction`) can be refined from: the AI's answers (not a program's output, nor a

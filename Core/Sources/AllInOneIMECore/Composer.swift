@@ -3253,7 +3253,7 @@ public final class Composer {
     /// ("ja", "more formal": `Command.edit`).
     private func writing(_ command: Command, typed: String, selection: String, id: Int) -> Effect {
         let other = command.preset == .translate ? PresetCommand.improve : .translate
-        let (mode, rest) = WritingMode.parse(command, typed, trigger: commandTrigger, other: Command.preset(other, in: commands)?.name)
+        let (mode, rest) = WritingMode.parse(command, typed, trigger: commandTrigger, offered: Command.preset(other, in: commands)?.name)
         if rest.isEmpty {
             // The other writing command typed after it ("@translate @improve") goes along, as for a typed sentence.
             return .startConversion(input: typed.isEmpty ? selection : typed + " " + selection, id: id)

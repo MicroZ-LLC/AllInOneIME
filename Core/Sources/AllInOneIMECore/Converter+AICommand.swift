@@ -3,12 +3,12 @@ import Foundation
 extension Converter {
     /// What an AI command works on (`runCommand`): for a preset, its mode (`WritingMode`: `mode` when given, as `convert`
     /// is asked, else from the command and the text, the other preset written inside it by the name it answers to now,
-    /// "@improve also translates" applied) and the text without the other preset's name; for any other command, its text.
+    /// none when it is deleted, "@improve also translates" applied) and the text without the other preset's name; for any
+    /// other command, its text.
     func aiText(_ command: Command, _ text: String, mode: WritingMode?, config: Config) -> (mode: WritingMode?, text: String) {
         guard let preset = command.preset else { return (nil, text) }
-        let other = config.presetName(preset == .improve ? .translate : .improve)
         var (parsed, rest) = mode.map { ($0, text) }
-            ?? WritingMode.parse(command, text, trigger: config.commandTrigger, other: other)
+            ?? WritingMode.parse(command, text, trigger: config.commandTrigger, offered: config.offeredPresetName(preset.other))
         if parsed == .improve, config.improveTranslates { parsed = .both }
         return (parsed, rest)
     }

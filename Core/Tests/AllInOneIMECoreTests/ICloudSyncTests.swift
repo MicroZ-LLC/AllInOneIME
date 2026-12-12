@@ -1021,8 +1021,9 @@ struct ICloudSyncJoinTests {
         #expect(stamp > future && stamp.timeIntervalSince(future) < 0.01)
     }
 
-    /// Rewrite styles in iCloud (an older version's, or a version's that knows more styles), for every app or for one,
-    /// are no setting since 0.7.8: never taken into this Mac's config, and left in iCloud for the versions that read them.
+    /// Rewrite styles in iCloud for every app (an older version's, or a version's that knows more styles) are no setting
+    /// since 0.7.8: never taken into this Mac's config, and left in iCloud for the versions that read them. An app's own
+    /// still sync as they did (an older Mac's app would lose them): taken into the file as they are, ignored there.
     @Test func rewriteStylesStayInICloudOnly() throws {
         let rig = try SyncRig()
         let (a, b) = try pair(rig)
@@ -1033,10 +1034,12 @@ struct ICloudSyncJoinTests {
         try JSONSerialization.data(withJSONObject: file).write(to: settings)
         b.sync(at: t(10))
         b.sync(at: t(11))
-        #expect(try b.config().rewriteStyles == RewriteStyle.defaultNames && b.config().appProfiles["com.apple.mail"]?.rewriteStyles == nil)
-        let text = try String(contentsOf: b.configURL, encoding: .utf8)
-        #expect(!text.contains("Future") && !text.contains("rewriteStyles"), "\(text)")
+        #expect(try b.config().rewriteStyles == RewriteStyle.defaultNames)
+        #expect(try b.config().appProfiles["com.apple.mail"]?.rewriteStyles == ["Future", "简洁"])
+        let config = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: b.configURL)) as? [String: Any])
+        #expect(config["rewriteStyles"] == nil, "\(config)")
         #expect(try entry(rig, "rewriteStyles")?.value == .array([.string("正式"), .string("Future")]), "kept for the other versions")
+        #expect(try entry(rig, "appProfiles.com.apple.mail")?.value == .object(["rewriteStyles": .array([.string("Future"), .string("简洁")])]))
         _ = a
     }
 
