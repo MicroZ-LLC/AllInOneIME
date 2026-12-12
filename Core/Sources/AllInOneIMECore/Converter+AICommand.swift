@@ -4,11 +4,12 @@ extension Converter {
     /// What an AI command works on (`runCommand`): for a preset, its mode (`WritingMode`: `mode` when given, as `convert`
     /// is asked, else from the command and the text, the other preset written inside it by the name it answers to now,
     /// none when it is deleted, "@improve also translates" applied) and the text without the other preset's name; for any
-    /// other command, its text.
-    func aiText(_ command: Command, _ text: String, mode: WritingMode?, config: Config) -> (mode: WritingMode?, text: String) {
+    /// other command, its text. `plugins`: the installed plugins' names, as the command list has them (a preset renamed to
+    /// one answers to its default name: `PresetCommand.name(in:custom:plugins:)`).
+    func aiText(_ command: Command, _ text: String, mode: WritingMode?, config: Config, plugins: [String] = []) -> (mode: WritingMode?, text: String) {
         guard let preset = command.preset else { return (nil, text) }
         var (parsed, rest) = mode.map { ($0, text) }
-            ?? WritingMode.parse(command, text, trigger: config.commandTrigger, offered: config.offeredPresetName(preset.other))
+            ?? WritingMode.parse(command, text, trigger: config.commandTrigger, offered: config.offeredPresetName(preset.other, plugins: plugins))
         if parsed == .improve, config.improveTranslates { parsed = .both }
         return (parsed, rest)
     }

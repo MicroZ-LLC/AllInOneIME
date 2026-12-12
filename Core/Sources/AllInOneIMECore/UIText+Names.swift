@@ -136,9 +136,10 @@ extension InterfaceWords {
     }
 
     /// What the action key does with a command draft, after "⏎ →".
-    /// `draft`: the text typed, so `@translate @improve …` reads as both.
+    /// `draft`: the text typed, so `@translate @improve …` reads as both, the other preset by the name the command list
+    /// shown (`commands`) gives it (`Command.preset(_:in:)`: a plugin's name taken into account); nil: the config's.
     public func action(_ command: Command, input: Language, config: Config, draft: String = "",
-                       terms: PlatformTerms = Platform.current.terms, text: String? = nil) -> String {
+                       terms: PlatformTerms = Platform.current.terms, text: String? = nil, commands: [Command]? = nil) -> String {
         if command.plugin != nil, command.kind == .run { return tr("运行插件", "run the plugin") }
         if let script = command.script {
             if script.output == .list { return tr("选中这一项", "pick") }
@@ -155,8 +156,9 @@ extension InterfaceWords {
         }
         // A preset by what it is, whatever it is called now and whatever its summary says.
         if let preset = command.preset {
+            let other = commands.map { Command.preset(preset.other, in: $0)?.name } ?? config.offeredPresetName(preset.other)
             return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates, trigger: config.commandTrigger,
-                                            offered: config.offeredPresetName(preset.other)).mode, input: input, config: config, text: text)
+                                            offered: other).mode, input: input, config: config, text: text)
         }
         switch command {
         case .question: return tr("提问", "ask")
