@@ -41,6 +41,32 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "\(output)")
     }
 
+    /// Settings reads again as its own window, or a sheet on it, becomes key (`SettingsWindow.concerns`), never as
+    /// another window of the process does: the config file changed meanwhile is read then, and only then.
+    @Test func settingsReadsAgainOnlyAsItsOwnWindowBecomesKey() throws {
+        let output = try Self.run("key")
+        let lines = output.split(separator: "\n").map(String.init)
+        #expect(lines.contains("CONCERNS own=true sheet=true other=false nilKey=false nilSettings=false notAWindow=false"),
+                "\(output)")
+        #expect(lines.contains("READ other=false"), "read again as another window became key:\n\(output)")
+        #expect(lines.contains("READ own=true"), "not read again as Settings became key:\n\(output)")
+        #expect(lines.last == "DONE", "\(output)")
+    }
+
+    /// Each model a window observes is watched from when the input method makes it (`OffMainPublishLog.watched`):
+    /// sent off the main thread, it's told in the input method's log, with its type and stack, and none of its values.
+    @Test func eachModelAWindowObservesIsWatchedOffTheMainThread() throws {
+        let output = try Self.run("watched")
+        let lines = output.split(separator: "\n").map(String.init)
+        for name in ["SettingsModel", "AWSProfileModel", "AssistantModel", "UpdateController", "LanguagePackManager",
+                     "CodingPackManager", "ExtensionSourceController", "ICloudSyncController", "InputSourceStatus",
+                     "FloatingPanel"] {
+            #expect(lines.contains("WATCHED \(name) stack=true"), "\(name) isn't watched:\n\(output)")
+        }
+        #expect(lines.contains("VALUES false"), "a model's value is in the log:\n\(output)")
+        #expect(lines.last == "DONE", "\(output)")
+    }
+
     static let compiled: Result<URL, Error> = Result { try compile() }
 
     /// The child's output, run with `way` (compiled once), its home a folder of its own.
@@ -108,6 +134,7 @@ struct SettingsOffMainTests {
         import AppKit
         import Combine
         import ObjectiveC
+        import OSLog
         import SwiftUI
 
         enum SettingsOffMainChild {
@@ -166,6 +193,12 @@ struct SettingsOffMainTests {
                     SettingsWindow.shared.show(page: .ai)
                     pump(2)
                     DispatchQueue.global().async { model.objectWillChange.send() }
+                case "key":
+                    SettingsWindow.shared.show(page: .common)
+                    pump(2)
+                    becomingKey(model)
+                case "watched":
+                    watched(model)
                 default:
                     say("FAIL unknown way \(way)")
                     _exit(2)
@@ -176,6 +209,78 @@ struct SettingsOffMainTests {
                 say("ACCOUNT \(model.account?.plan ?? "none")")
                 say("DONE")
                 _exit(0)
+            }
+        }
+
+        extension SettingsOffMainChild {
+            /// `SettingsWindow.concerns`, then the config file changed by something else: another window becoming key
+            /// reads nothing, Settings' own window becoming key reads it again.
+            @MainActor static func becomingKey(_ model: SettingsModel) {
+                guard let settings = SettingsWindow.shared.window else { return say("FAIL no window") }
+                let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 120), styleMask: [.titled],
+                                     backing: .buffered, defer: true)
+                let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 120), styleMask: [.titled],
+                                     backing: .buffered, defer: true)
+                settings.beginSheet(sheet)
+                pump(0.5)
+                let concerns = { (key: Any?, window: NSWindow?) in SettingsWindow.concerns(keyWindow: key, settings: window) }
+                say("CONCERNS own=\(concerns(settings, settings)) sheet=\(concerns(sheet, settings)) other=\(concerns(other, settings)) "
+                    + "nilKey=\(concerns(nil, settings)) nilSettings=\(concerns(settings, nil)) notAWindow=\(concerns("settings", settings))")
+                settings.endSheet(sheet)
+                pump(1)
+                var changed = model.config
+                let before = changed.typeOutMistakes
+                changed.typeOutMistakes.toggle()
+                do { try changed.write() } catch { return say("FAIL write \(error)") }
+                NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: other)
+                pump(1.5)
+                say("READ other=\(model.config.typeOutMistakes != before)")
+                NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: settings)
+                pump(1.5)
+                say("READ own=\(model.config.typeOutMistakes != before)")
+            }
+
+            /// Each model a window observes sent off the main thread (none shown: nothing else sees it), then what the
+            /// input method's log has of each.
+            @MainActor static func watched(_ model: SettingsModel) {
+                let started = Date()
+                let marker = "made-up-request-\(UUID().uuidString)"
+                AssistantModel.shared.request = marker
+                let publishers: [(String, ObservableObjectPublisher)] = [
+                    ("SettingsModel", model.objectWillChange), ("AWSProfileModel", model.aws.objectWillChange),
+                    ("AssistantModel", AssistantModel.shared.objectWillChange),
+                    ("UpdateController", UpdateController.shared.objectWillChange),
+                    ("LanguagePackManager", LanguagePackManager.shared.objectWillChange),
+                    ("CodingPackManager", CodingPackManager.shared.objectWillChange),
+                    ("ExtensionSourceController", ExtensionSourceController.shared.objectWillChange),
+                    ("ICloudSyncController", ICloudSyncController.shared.objectWillChange),
+                    ("InputSourceStatus", InputSourceStatus.shared.objectWillChange),
+                    ("FloatingPanel", FloatingPanel.shared.objectWillChange),
+                ]
+                let sent = DispatchSemaphore(value: 0)
+                Thread {
+                    for (_, publisher) in publishers { publisher.send(); publisher.send() }
+                    sent.signal()
+                }.start()
+                while sent.wait(timeout: .now()) == .timedOut { pump(0.05) }
+                pump(1)
+                let messages: [String]
+                do {
+                    let store = try OSLogStore(scope: .currentProcessIdentifier)
+                    messages = try store.getEntries(at: store.position(date: started))
+                        .compactMap { $0 as? OSLogEntryLog }
+                        .filter { $0.subsystem == "com.allinoneime.inputmethod.AllInOneIME" }
+                        .map(\.composedMessage)
+                } catch {
+                    return say("FAIL log \(error)")
+                }
+                for (name, _) in publishers {
+                    guard let index = messages.firstIndex(where: { $0.hasPrefix("objectWillChange of \(name) sent off the main thread") })
+                    else { continue }
+                    let told = messages[index...].prefix(3).joined(separator: "\n")
+                    say("WATCHED \(name) stack=\(told.contains("__NSThread__start__") || told.contains("Combine"))")
+                }
+                say("VALUES \(messages.contains { $0.contains(marker) })")
             }
         }
 

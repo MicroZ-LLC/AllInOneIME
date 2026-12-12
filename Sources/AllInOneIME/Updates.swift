@@ -480,7 +480,7 @@ extension Result where Failure == Error {
 /// The updates as the settings, the input menu and the menu bar panel show them. Main thread.
 @MainActor
 final class UpdateController: ObservableObject {
-    static let shared = UpdateController()
+    static let shared = OffMainPublishLog.watched(UpdateController())
 
     enum State: Equatable {
         /// Not checked since launch, nothing known.
