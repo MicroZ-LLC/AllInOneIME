@@ -3,6 +3,48 @@ import Foundation
 // MARK: - What is in front: the web page, the window; what is attached: a screenshot
 
 extension SessionTasks {
+    /// A level-two request as the session starts it (`Composer.Effect.startConversion` and the like).
+    public struct Request: Sendable {
+        public var input: String
+        /// UTF-16 ranges of XML-escaped prompt layers in `input` (from prompt construction), passed to `Redaction`.
+        public var escapedLayers: [NSRange]
+        /// The command (nil: improve).
+        public var command: Command?
+        /// The commands inside the text, run first (`CommandPlan`).
+        public var plan: CommandPlan?
+        /// Past any answer kept from before (`@question`'s re-ask).
+        public var fresh: Bool
+        /// `@reply`'s web page (`Prompt.replyMessageWithLayers(_:page:)` of nothing), added after its message once the
+        /// commands inside it have run.
+        public var replyPage: String
+        public var replyPageEscapedLayers: [NSRange]
+        /// `@reply`'s context (`Composer.replyContext`).
+        public var replyContext: ReplyContext?
+        /// `@question`'s conversation in the panel (`Composer.questionConversation`).
+        public var conversation: QuestionConversation?
+
+        public init(input: String, escapedLayers: [NSRange] = [], command: Command? = nil, plan: CommandPlan? = nil,
+                    fresh: Bool = false, replyPage: String = "", replyPageEscapedLayers: [NSRange] = [],
+                    replyContext: ReplyContext? = nil, conversation: QuestionConversation? = nil) {
+            self.input = input
+            self.escapedLayers = escapedLayers
+            self.command = command
+            self.plan = plan
+            self.fresh = fresh
+            self.replyPage = replyPage
+            self.replyPageEscapedLayers = replyPageEscapedLayers
+            self.replyContext = replyContext
+            self.conversation = conversation
+        }
+    }
+
+    /// `@reply` prompt for a plan's combined intent plus its optional Chrome page, keeping all escaped-layer ranges.
+    static func replyPlanPrompt(context: ReplyContext, intent: String, replyPage: String,
+                                replyPageEscapedLayers: [NSRange]) -> PromptText {
+        Prompt.replyMessageWithLayers(context.withIntent(intent))
+            .appending(PromptText(replyPage, escapedLayers: replyPageEscapedLayers))
+    }
+
     /// The web page (`PageSource.reader`): a blocking read of up to seconds, on a queue of its own rather than the pool
     /// (`offThePool`), answered even once the field is gone. Its id: what `TaskUpdate.page` answers.
     public func readPage(_ read: @escaping @Sendable () -> PageContext?) -> TaskID {

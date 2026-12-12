@@ -167,22 +167,28 @@ extension SettingsSpot {
     /// Words its settings go by besides its title and note, in both languages.
     private var keywords: String {
         switch self {
-        case .inputLanguages: return "pinyin english chinese french korean hindi shift default chips 拼音 中文 英文 法语 韩语 印地语 默认 语言包 language pack"
+        case .inputLanguages:
+            return "pinyin english chinese mandarin french français francais azerty korean hangul hangeul dubeolsik "
+                + "hindi devanagari inscript shift default chips language pack "
+                + "拼音 中文 汉语 漢語 华语 華語 国语 國語 普通话 普通話 英文 英语 英語 "
+                + "法语 法文 法語 韩语 韩文 韓語 韓文 朝鲜语 朝鮮語 한국어 한글 "
+                + "印地语 印地文 印地語 हिन्दी हिंदी 默认 預設 语言包 語言包"
         // The ways (`TypingWay`) and the schemes by their names in either language (`PinyinScheme.name`): the Shuangpin
         // schemes' row, shown only with Shuangpin, has no spot of its own, so a scheme's name lands here, on the row
-        // always shown right above it. Zhuyin by its other names too (Bopomofo, 注音符號, 大千, ㄅㄆㄇ), Wubi by its
-        // others (五筆, wubi86, 五笔字型), Quick by its (Sucheng, 簡易 Jianyi, Cangjie, quick5; not "simplified", which is
-        // the Characters row's: Simplified Cangjie's first word would list this row above it). The shape codes (`ShapeCode`,
-        // no row of the search's own) the same.
+        // always shown right above it. Zhuyin by its other names too (Bopomofo, 注音符號, 大千, ㄅㄆㄇㄈ), Wubi by its
+        // others (五筆, wubi86, 五笔字型), Quick by its (Sucheng, 簡易 Jianyi, Cangjie, quick5; "Simplified Cangjie" is a
+        // phrase below so "simplified" alone stays on the Characters row). The shape codes (`ShapeCode`, no row of the
+        // search's own) the same.
         case .pinyinScheme:
-            return "shuangpin double pinyin full pinyin typing scheme 双拼 全拼 雙拼 双拼方案 雙拼方案 输入方式 方案 拼音 中文 "
-                + "zhuyin bopomofo daqian taiwan 注音 注音符號 注音符号 大千 標準 标准 ㄅㄆㄇ 台灣 台湾 "
-                + "wubi wubi86 86 五笔 五筆 五笔86 五笔字型 "
-                + "quick quick5 sucheng jianyi cangjie 速成 簡易 简易 简化仓颉 簡化倉頡 速成输入法 速成輸入法 "
+            return "shuangpin double pinyin full pinyin quanpin typing scheme flypy zrm mspy "
+                + "双拼 全拼 雙拼 双拼方案 雙拼方案 输入方式 輸入方式 方案 拼音 中文 小鶴 自然碼 微軟 "
+                + "zhuyin bopomofo bpmf daqian taiwan 注音 注音符號 注音符号 注音输入法 注音輸入法 大千 標準 标准 ㄅㄆㄇㄈ 台灣 台湾 "
+                + "wubi wubi86 86 五笔 五筆 五笔86 五筆86 五笔字型 五筆字型 五笔输入法 五筆輸入法 "
+                + "quick quick5 sucheng jianyi cangjie 速成 簡易 简易 简化仓颉 簡化倉頡 简易仓颉 簡易倉頡 速成输入法 速成輸入法 简易输入法 簡易輸入法 "
                 + PinyinScheme.others.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
-                + " shape codes aux code 辅助码 辅码 形码 " + UIText.shapeCodeLabel + " "
+                + " shape codes aux code 辅助码 辅码 形码 輔助碼 輔碼 形碼 墨奇碼 鶴形 倉頡 " + UIText.shapeCodeLabel + " "
                 + ShapeCode.allCases.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
-        case .chineseCharacters: return "simplified traditional taiwan hong kong characters chinese pinyin 简体 繁体 繁體 台湾 台灣 香港 字形 中文 拼音"
+        case .chineseCharacters: return "simplified traditional taiwan hong kong characters chinese pinyin 简体 簡體 繁体 繁體 台湾 台灣 香港 字形 中文 拼音"
         case .fuzzyPinyin: return "zh ch sh z c s 拼音 pinyin"
         case .personalDictionaries: return "dictionary import dict yaml vocabulary 词库 导入 个人"
         case .removedCandidates: return "removed candidates delete remove right-click ⌃⌦ control delete restore 删掉 删除 候选词 右键 恢复 不再出现"
@@ -242,6 +248,32 @@ extension SettingsSpot {
         }
     }
 
+    /// Multi-word names that match only when the query names the phrase as a whole (each word of the phrase starts with
+    /// a different word of the query), so "simplified cangjie" finds Chinese typing without "simplified" alone pulling
+    /// it above Chinese characters.
+    private var phrases: [String] {
+        switch self {
+        case .pinyinScheme: return ["simplified cangjie"]
+        default: return []
+        }
+    }
+
+    /// The phrases of this row that `words` names as a whole.
+    private func matchedPhrases(_ words: [Substring]) -> String {
+        phrases.filter { phrase in
+            let parts = phrase.lowercased().split(whereSeparator: \.isWhitespace)
+            guard words.count >= parts.count else { return false }
+            var used = Set<Int>()
+            return parts.allSatisfy { part in
+                guard let index = words.indices.first(where: { !used.contains($0) && part.hasPrefix(words[$0]) }) else {
+                    return false
+                }
+                used.insert(index)
+                return true
+            }
+        }.joined(separator: " ")
+    }
+
     /// Whether every word of `query` is in its title, what it says or its words; a command named with the command trigger
     /// (`trigger`: "~agent") as its words name it ("@agent").
     func matches(_ query: String, trigger: String = "@") -> Bool {
@@ -251,7 +283,7 @@ extension SettingsSpot {
     /// `matches` with the query's words (`words`) split already: the search splits them once for every row.
     private func matches(_ words: [Substring], trigger: String) -> Bool {
         guard !words.isEmpty else { return false }
-        let text = [title, note ?? "", keywords, page.title].joined(separator: " ").lowercased()
+        let text = [title, note ?? "", keywords, matchedPhrases(words), page.title].joined(separator: " ").lowercased()
             .replacingOccurrences(of: trigger, with: "@")
         return words.allSatisfy { text.contains($0) }
     }
@@ -270,7 +302,8 @@ extension SettingsSpot {
         }
         func rank(_ spot: SettingsSpot) -> (Int, Int) {
             if has(spot.title) { return (0, spot.title.count) }
-            return has(spot.title + " " + spot.keywords) ? (1, 0) : (2, 0)
+            if has(spot.title + " " + spot.keywords) { return (1, 0) }
+            return has(spot.title + " " + spot.keywords + " " + spot.matchedPhrases(words)) ? (1, 1) : (2, 0)
         }
         // Each row found ranked once, not again at each comparison of the sort.
         let found = allCases.enumerated().filter { $0.element.isShown(config) && $0.element.matches(words, trigger: trigger) }
