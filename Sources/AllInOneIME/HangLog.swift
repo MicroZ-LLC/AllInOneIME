@@ -3,7 +3,7 @@ import Foundation
 
 /// What a hang leaves in the log (0.7.8: the main thread waited minutes for SwiftUI's lock, which a thread whose
 /// Objective-C exception the system's frameworks swallowed had left taken, and nothing said which thread or why): a
-/// stall of the main thread, with its stack as it waits (`MainThreadWatchdog`), and every Objective-C exception, with
+/// stall of the main thread, with its stack as it waits (`MainThreadWatchdog`), and the Objective-C exceptions, with
 /// the thread and the stack it was raised on (`ExceptionLog`). Names, threads and stacks are public; the start of an
 /// exception's reason, which may quote a string, is private.
 enum HangLog {

@@ -15,14 +15,20 @@ import Testing
 struct SwiftUILockHangTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    @Test func anExceptionSwallowedInsideASwiftUIUpdateOffTheMainThreadHangsTheMainThreadAndIsLogged() throws {
+    @Test(.enabled(if: swallowFound,
+                   "HIServices' private _HIE_WillSwallowException isn't on this macOS: its swallowing can't be made"))
+    func anExceptionSwallowedInsideASwiftUIUpdateOffTheMainThreadHangsTheMainThreadAndIsLogged() throws {
         let output = try Self.run("inside-update")
         let lines = output.split(separator: "\n").map(String.init)
         let exception = lines.first { $0.hasPrefix("EXCEPTION name=NSRangeException") } ?? ""
         #expect(exception.contains("thread=view-updater")
                 && exception.contains("onMain=false"), "the exception wasn't logged with its thread: \(output)")
         #expect(exception.contains("swiftUIFrames=true"), "the raising stack doesn't show the SwiftUI update: \(output)")
-        #expect(lines.contains { $0.hasPrefix("TELLTALE HIE: __ ") }, "no off-main telltale thread: \(output)")
+        // The telltale's name is HIServices' own, and may change with macOS: then a known issue, not a failure.
+        withKnownIssue("no \"HIE: __ …\" thread: HIServices may name its telltale otherwise on this macOS",
+                       isIntermittent: true) {
+            #expect(lines.contains { $0.hasPrefix("TELLTALE HIE: __ ") }, "no off-main telltale thread: \(output)")
+        }
         #expect(lines.contains { $0.hasPrefix("WATCHDOG main thread stalled: no answer for ") }, "no stall told: \(output)")
         let stack = lines.filter { $0.hasPrefix("WATCHDOG ") }.joined(separator: "\n")
         #expect(stack.contains("_MovableLockLock"), "the main thread isn't waiting for SwiftUI's lock: \(output)")
@@ -37,6 +43,12 @@ struct SwiftUILockHangTests {
     }
 
     static let compiled: Result<URL, Error> = Result { try compile() }
+
+    /// Whether HIServices has the function the system's frameworks hand an exception they swallow to (private).
+    static let swallowFound: Bool = {
+        let services = dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_NOW)
+        return services.flatMap { dlsym($0, "_HIE_WillSwallowException") } != nil
+    }()
 
     /// The child's output, run with `mode` (compiled once).
     static func run(_ mode: String) throws -> String {
@@ -143,20 +155,23 @@ struct SwiftUILockHangTests {
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let watchdog = MainActor.assumeIsolated { MainThreadWatchdog(limit: 1, every: 0.25) { line in
-            say("WATCHDOG " + line.replacingOccurrences(of: "\\n", with: "\\nWATCHDOG "))
-            guard line.hasPrefix("main thread stack while stalled") else { return }
-            for name in ThreadNames() where name.hasPrefix("HIE: ") { say("TELLTALE " + name) }
-            say("HUNG")
-            _exit(0)
-        } }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 80), styleMask: [.titled], backing: .buffered,
                               defer: false)
         let shown = NSHostingView(rootView: Shown())
         window.contentView = shown
         window.orderFrontRegardless()
 
+        final class Kept: @unchecked Sendable { var watchdog: MainThreadWatchdog? }
+        let kept = Kept()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            // Started once the window, its view and the run loop are up: a start slowed by a loaded Mac isn't a stall.
+            kept.watchdog = MainActor.assumeIsolated { MainThreadWatchdog(limit: 2, every: 0.25) { line in
+                say("WATCHDOG " + line.replacingOccurrences(of: "\\n", with: "\\nWATCHDOG "))
+                guard line.hasPrefix("main thread stack while stalled") else { return }
+                for name in ThreadNames() where name.hasPrefix("HIE: ") { say("TELLTALE " + name) }
+                say("HUNG")
+                _exit(0)
+            } }
             let updater = Thread {
                 flag.raise = true
                 _ = RunSwallowing {
@@ -181,6 +196,6 @@ struct SwiftUILockHangTests {
                 }
             }
         }
-        withExtendedLifetime(watchdog) { app.run() }
+        app.run()
         """
 }

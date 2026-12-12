@@ -59,7 +59,9 @@ public final class MainThreadWatchdog: Sendable {
         watch = OSAllocatedUnfairLock(initialState: StallWatch(limit: limit))
         timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.allinoneime.inputmethod.main-watchdog", qos: .utility))
         (self.clock, self.report, stack) = (clock, report, MainThreadStack())
-        timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(100))
+        // A quarter of the tick's leeway (250 ms on the 1 s tick): the system can wake it with others, and a stall is
+        // still told within its limit and a tick.
+        timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(Int(interval * 250)))
         // Sendable: made here on the main actor, an isolated closure would trap on the watchdog's queue.
         timer.setEventHandler { @Sendable [weak self] in self?.tick() }
         timer.resume()

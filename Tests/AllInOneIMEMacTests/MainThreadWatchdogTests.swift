@@ -48,20 +48,31 @@ struct MainThreadWatchdogTests {
 
     // MARK: - The watch on the main thread
 
-    /// The main thread's stack read from another thread while it waits (in a sleep here), as `sample` shows it.
+    /// The main thread's stack read from another thread while it waits (on a semaphore here, which the reader signals
+    /// once it has read it), as `sample` shows it.
     @MainActor @Test func theMainThreadsStackIsReadFromAnotherThreadAsItWaits() {
         let stack = MainThreadStack()
         let read = OSAllocatedUnfairLock(initialState: [String]())
+        let waiting = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
         let reader = Thread {
-            Thread.sleep(forTimeInterval: 0.3)
-            let frames = MainThreadStack.symbols(stack.addresses())
-            read.withLock { $0 = frames }
+            _ = waiting.wait(timeout: .now() + 30)
+            // The main thread is a few instructions from its wait once it said so: read until it's in it.
+            let deadline = Date().addingTimeInterval(30)
+            repeat {
+                let frames = MainThreadStack.symbols(stack.addresses())
+                read.withLock { $0 = frames }
+                if frames.contains(where: { $0.contains("semaphore_wait_trap") || $0.contains("semaphore_timedwait_trap") }) { break }
+            } while Date() < deadline
+            done.signal()
         }
         reader.start()
-        Self.holdUp(seconds: 1)
+        waiting.signal()
+        let answered = done.wait(timeout: .now() + 60)  // the test's own main thread, held as a hang holds it
         let frames = read.withLock { $0 }.joined(separator: "\n")
-        #expect(frames.contains("__semwait_signal") || frames.contains("nanosleep"), "not the sleep's frames: \(frames)")
-        #expect(frames.contains("sleepForTimeInterval"), "\(frames)")
+        #expect(answered == .success, "the reader never finished")
+        #expect(frames.contains("semaphore_wait_trap") || frames.contains("semaphore_timedwait_trap"),
+                "not the wait's frames: \(frames)")
+        #expect(frames.contains("dispatch_semaphore_wait"), "the frames past the wait's aren't followed: \(frames)")
     }
 
     /// The main thread held up past the limit: a stall told from the watchdog's thread with a stack, then its end once

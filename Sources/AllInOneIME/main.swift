@@ -212,7 +212,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
                                                                queue: .main) { _ in
         MainActor.assumeIsolated { RimeFuzzy.follow(LiveConfig.currentIfValid) }
     }
-    // A stall of the main thread and every Objective-C exception logged, with their threads and stacks (`HangLog`).
+    // A stall of the main thread and the Objective-C exceptions logged, with their threads and stacks (`HangLog`).
     withExtendedLifetime((server, localeChanged, HangLog.start())) { app.run() }
     exit(0)
 }
