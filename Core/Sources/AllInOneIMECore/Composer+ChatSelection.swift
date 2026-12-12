@@ -50,7 +50,7 @@ extension Composer {
 
     /// A key while text is selected with the mouse (`handleChatEditingKey`): ⌘C copies it, ⇧⏎ inserts it, Esc and ⌫ take it
     /// away, ⌘X does nothing; any other key but the app's shortcuts takes it away and does what it does with nothing
-    /// selected, the panel showing it gone. Nil: nothing selected, or the app's shortcut (the selection stays).
+    /// selected, with the same effects. Nil: nothing selected, or the app's shortcut (the selection stays).
     func chatSelectionKey(_ event: KeyEvent, modifiers: Modifiers, primary: Modifiers) -> Response? {
         guard let selected = chatTextSelection else { return nil }
         let letter = event.charactersIgnoringModifiers.lowercased(), shortcut = modifiers.contains(primary)
@@ -66,10 +66,10 @@ extension Composer {
         if isReturn, modifiers == .shift { return .consumed(insertChatText(selected.text)) }
         // ⌫ (⌥⌫ ⌘⌫ too) only takes it away, as Esc does.
         if event.key == .escape || event.key == .backspace { return .consumed([.showPanel]) }
-        // The key as with nothing selected (M6: ⌘R on an answer just given is the app's then, as without a selection), once:
-        // nothing is selected now.
-        let rest = handleOtherKeyDown(event)
-        return rest.effects.contains(.showPanel) ? rest : Response(effects: [.showPanel] + rest.effects, handled: rest.handled)
+        // The key as with nothing selected, its effects the same (M6: ⌘R on an answer just given is the app's then, as
+        // without a selection), once: nothing is selected now. The highlight gone is drawn by the session
+        // (`InputSession.handleKeyDownDrawingChatSelection`) where the key wouldn't show the panel anyway.
+        return handleOtherKeyDown(event)
     }
 
     /// `text` selected in the conversation into the field, as a version picked goes in (`commitChatPick`).

@@ -87,14 +87,15 @@ struct ChatEditingTests {
     }
 
     /// M6 (review of 0.7.8): ⌘R with text selected with the mouse takes the selection away and does what it does without
-    /// one: on an answer just given it is the app's (QuestionHistoryTests), the panel showing the selection gone.
+    /// one, with the same effects: on an answer just given it is the app's (QuestionHistoryTests). The session draws
+    /// the selection gone (`sessionDrawsAMouseSelectionAKeyTookAway`).
     @Test func commandRWithAMouseSelectionDoesWhatItDoesWithout() {
         let composer = chat()
         let without = composer.handleKeyDown(shortcut("r"))
         #expect(!without.handled && without.effects.isEmpty)
         _ = composer.selectChatText(row: 1, range: 0..<5, text: "First")
         let with = composer.handleKeyDown(shortcut("r"))
-        #expect(!with.handled && with.effects == [.showPanel], "\(with)")
+        #expect(!with.handled && with.effects.isEmpty, "\(with)")
         #expect(composer.chatSelection == nil && composer.isQuestionChat)
         // ⌘⇧R the same.
         _ = composer.selectChatText(row: 1, range: 0..<5, text: "First")
@@ -110,6 +111,80 @@ struct ChatEditingTests {
             let response = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: modifiers))
             #expect(response.handled && composer.chatSelection == nil && composer.refineText == "one two" && composer.isQuestionChat)
         }
+    }
+
+    private func delete(_ modifiers: KeyModifiers) -> KeyEvent {
+        KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: modifiers)
+    }
+
+    /// Every ⌫ chord with a modifier but ⌥⌫ and ⌘⌫ (the acceptance tests'), and what each leaves of "one two three".
+    private let backspaceChords: [(modifiers: KeyModifiers, left: String)] = [
+        (.shift, "one two thre"), ([.option, .shift], "one two "), ([.command, .shift], ""), ([.command, .option], ""),
+        ([.command, .option, .shift], ""), (.control, "one two three"), ([.control, .shift], "one two three"),
+        ([.control, .option], "one two three"), ([.control, .command], "one two three"),
+        ([.control, .option, .command, .shift], "one two three"),
+    ]
+
+    /// R12 (2026-12-12): on a line with text no ⌫ chord leaves the conversation or reaches the app. ⇧ adds nothing (⇧⌫
+    /// is ⌫, ⌥⇧⌫ ⌥⌫, ⌘⇧⌫ ⌘⌫), ⌘ with ⌥ is ⌘⌫, and ⌃ with any of them is taken and does nothing; each deletion its own
+    /// undo step.
+    @Test func everyBackspaceChordOnALineWithTextStaysInTheConversation() {
+        for (modifiers, left) in backspaceChords {
+            let composer = chat()
+            type("one two three", in: composer)
+            let response = composer.handleKeyDown(delete(modifiers))
+            #expect(response.handled && composer.isQuestionChat && composer.refineText == left, "\(modifiers): \(response)")
+            #expect(composer.refineCaret == left.count && composer.refineSelection == nil, "\(modifiers)")
+            guard left != "one two three" else {
+                #expect(response.effects.isEmpty, "\(modifiers): nothing changed, nothing drawn")
+                continue
+            }
+            _ = composer.handleKeyDown(shortcut("z"))
+            #expect(composer.refineText == "one two three" && composer.isQuestionChat, "\(modifiers): ⌘Z brings it back")
+        }
+    }
+
+    /// The same chords with the line's own selection: those that delete take the selection, ⌃'s leave it as it is.
+    @Test func backspaceChordsWithTheLinesSelection() {
+        for (modifiers, left) in backspaceChords {
+            let composer = chat()
+            type("one two three", in: composer)
+            _ = composer.handleKeyDown(arrow(VirtualKey.left, [.option, .shift]))
+            let response = composer.handleKeyDown(delete(modifiers))
+            #expect(response.handled && composer.isQuestionChat, "\(modifiers)")
+            let taken = left == "one two three"
+            #expect(composer.refineText == (taken ? left : "one two ") && composer.refineSelection == (taken ? 8..<13 : nil),
+                    "\(modifiers)")
+        }
+    }
+
+    /// G1 for ⌫'s chords, a mouse selection or not: with one every chord only takes it away (M6), so none may reach the
+    /// app without one either, the line's text kept.
+    @Test func noBackspaceChordReachesTheAppWithAMouseSelectionOrWithout() {
+        for modifiers in backspaceChords.map(\.modifiers) + [.option, .command] {
+            let selected = chat()
+            type("one two three", in: selected)
+            _ = selected.selectChatText(row: 1, range: 0..<5, text: "First")
+            #expect(selected.handleKeyDown(delete(modifiers)).handled && selected.chatSelection == nil, "\(modifiers)")
+            #expect(selected.refineText == "one two three" && selected.isQuestionChat, "\(modifiers)")
+            let plain = chat()
+            type("one two three", in: plain)
+            #expect(plain.handleKeyDown(delete(modifiers)).handled && plain.isQuestionChat, "\(modifiers)")
+        }
+    }
+
+    /// R12 on an empty line: ⌘⇧⌫ and ⌘⌥⌫ are ⌘⌫ there too (nothing, not the app's); ⌥⇧⌫ is ⌥⌫ (what it did).
+    @Test func backspaceChordsOnAnEmptyLineAreTheirPlainChords() {
+        let lineChords: [KeyModifiers] = [[.command, .shift], [.command, .option], [.command, .option, .shift]]
+        for modifiers in lineChords {
+            let composer = chat()
+            let response = composer.handleKeyDown(delete(modifiers))
+            #expect(response.handled && response.effects.isEmpty && composer.isQuestionChat, "\(modifiers)")
+        }
+        let plain = chat(), shifted = chat()
+        let word = plain.handleKeyDown(delete(.option)), shiftedWord = shifted.handleKeyDown(delete([.option, .shift]))
+        #expect(word.handled == shiftedWord.handled && String(describing: word.effects) == String(describing: shiftedWord.effects))
+        #expect(plain.isQuestionChat == shifted.isQuestionChat && plain.phase == shifted.phase)
     }
 
     /// R12 while pinyin is composed on the line: ⌥⌫ and ⌘⌫ take only the pinyin away (as ⌘Z does there), never the
@@ -249,6 +324,45 @@ struct ChatEditingTests {
             #expect(host.press(delete(.command)) && host.composer.refineText.isEmpty && host.composer.isQuestionChat)
             #expect(host.press(delete(.command)) && host.composer.isQuestionChat, "⌘⌫ on the empty line: nothing, not the app's")
             #expect(host.panel?.input?.text.isEmpty != false && host.document.isEmpty)
+        }
+    }
+
+    /// M6 in the session: ⌘R on an answer just given is the app's, with a mouse selection too, and the panel is drawn
+    /// with the selection gone (`InputSession.handleKeyDownDrawingChatSelection`); a ⌃⌫ on the line is taken, the
+    /// selection gone too, and without one it is taken as well (R12).
+    @Test func sessionDrawsAMouseSelectionAKeyTookAway() async {
+        await withInterfaceLanguage("en") {
+            let settings = Settings()
+            settings.config.uiLanguage = "en"
+            settings.config.provider = .apple
+            let stub = StubAppleModel(answer: ["Canberra is the capital."])
+            let converter = Converter(loadConfig: { settings.config }, loadCredentials: { _ in throw AWSConfigError.profileNotFound("none") },
+                                      loadKey: { _, _ in nil }, loadJargon: { _ in [] }, appleModel: stub)
+            var services = SessionServices(loadSettings: { settings.config })
+            services.levelOne = { .engine(FakeEngine()) }
+            services.converter = converter
+            let host = FakeHost(services: services, composer: Composer())
+            host.focus()
+            host.composer.setInputMode(.english)
+            host.press(FakeHost.at)
+            host.type("que")
+            host.press(FakeHost.tab)
+            host.type("capital of australia")
+            host.press(FakeHost.enter)
+            #expect(host.settle { host.composer.phase == .choosing }, "\(host.composer.phase)")
+            let row = host.panel?.rows.firstIndex { $0.said.hasPrefix("Canberra") } ?? 1
+            host.send(.selectText(ChatTextSelection(row: row, range: 0..<8, text: "Canberra")))
+            #expect(host.panel?.chat?.selection?.range == 0..<8)
+            #expect(!host.press(shortcut("r")), "⌘R on an answer just given is the app's, as without a selection")
+            #expect(host.composer.chatSelection == nil && host.panel?.chat != nil && host.panel?.chat?.selection == nil)
+            host.type("one")
+            host.send(.selectText(ChatTextSelection(row: row, range: 0..<8, text: "Canberra")))
+            #expect(host.press(delete(.control)) && host.composer.isQuestionChat && host.composer.refineText == "one")
+            #expect(host.panel?.chat?.selection == nil && host.document.isEmpty)
+            #expect(host.press(delete(.control)) && host.composer.isQuestionChat && host.composer.refineText == "one",
+                    "⌃⌫ without a selection: taken too")
+            #expect(host.press(delete([.option, .shift])) && host.composer.isQuestionChat && host.composer.refineText.isEmpty)
+            #expect(host.document.isEmpty)
         }
     }
 

@@ -987,7 +987,7 @@ public final class InputSession {
         let english = typesEnglishStraightIn
         let held = composer.codeWord ?? ""
         let pending = composer.selectionPending
-        var response = composer.handleKeyDown(key)
+        var response = handleKeyDownDrawingChatSelection(key)
         // The "@" key started a draft whose selection the field reads after it: asked for now, off this thread.
         if composer.selectionPending, !pending {
             selectionReads += 1

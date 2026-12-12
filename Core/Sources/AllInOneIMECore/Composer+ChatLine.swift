@@ -6,7 +6,7 @@ import Foundation
 /// in every AI command and every app: a caret anywhere in it (← → a character, ⌥← ⌥→ a word, ⌘← ⌘→ Home End to the
 /// start or end), a selection (⇧ with those, ⌘A all of it), ⌘C ⌘X ⌘V on it, ⌘Z ⌘⇧Z (`LineEditor`). What is typed, picked
 /// from the pinyin and pasted goes at the caret, in place of the selection; ⌫ deletes the selection, ⌥⌫ the word before
-/// the caret and ⌘⌫ all before it (`lineDeleteKey`). While pinyin is
+/// the caret and ⌘⌫ all before it, ⌃⌫ nothing (`lineDeleteKey`: no ⌫ chord leaves the line with text). While pinyin is
 /// composed, ← → still move along its candidates; the other keys convert it into the line first (as ⌘← ⌘→ do in a
 /// command's draft), but ⌘Z, which only takes it away. On an empty line the plain arrows do what they did; the others do
 /// nothing. Esc with a selection only removes it. ↑↓, ⏎ (the whole line), ⇧⏎, ⌘⏎, digits and Tab are as before. Every
@@ -114,28 +114,37 @@ extension Composer {
         return .consumed(converted + [.showPanel])
     }
 
-    /// ⌥⌫ (`ModifierRoles.word`: the word before the caret) and ⌘⌫ (`lineEdge`: back to the line's start) on the line:
-    /// the selection if there is one, a step of its own to undo; never the app's, nor the end of the conversation. While
-    /// pinyin is composed only it goes (as ⌘Z takes it away), the line as it was. On an empty line ⌥⌫ does what it did
-    /// (nil: as ⌫ there, a round back), ⌘⌫ nothing. Nil: no such key.
+    /// ⌫'s chords on the line (R12): ⌥⌫ (`ModifierRoles.word`: the word before the caret) and ⌘⌫ (`lineEdge`: back to the
+    /// line's start), ⇧ adding nothing to either and ⌘⌥⌫ being ⌘⌫ (`deletion`); the selection if there is one, a step of
+    /// its own to undo. Any other chord (⌃⌫, with whatever else) is taken and does nothing. With text on the line none is
+    /// ever the app's, nor ends the conversation, as with text selected with the mouse, where each only takes that away
+    /// (`chatSelectionKey`). While pinyin is composed ⌥⌫ and ⌘⌫ take only it away (as ⌘Z does), the line as it was. On an
+    /// empty line ⌥⌫ does what it did (nil: as ⌫ there, a round back), ⌘⌫ nothing, ⌃⌫ what it did. Nil: not ⌫ with a
+    /// modifier but ⇧ (⇧⌫ is ⌫: `handleRefineKey`).
     private func lineDeleteKey(_ event: KeyEvent, modifiers: Modifiers) -> Response? {
-        guard event.key == .backspace, !modifiers.isEmpty else { return nil }
-        let stride: LineEditor.Stride
-        if modifiers == Modifiers.kind(modifierRoles.word) {
-            stride = .word
-        } else if let lineEdge = modifierRoles.lineEdge, modifiers == Modifiers.kind(lineEdge) {
-            stride = .line
-        } else {
-            return nil
-        }
+        guard event.key == .backspace, !modifiers.isSubset(of: .shift) else { return nil }
+        let stride = Self.deletion(by: modifiers, roles: modifierRoles)
         if let engine, engine.snapshot().isComposing {
+            guard stride != nil else { return .consumed() }
             engine.clearComposition()
             engineState = engine.snapshot()
             return .consumed([.showPanel])
         }
-        if refineText.isEmpty { return stride == .word ? nil : .consumed() }
+        if refineText.isEmpty { return stride == .line ? .consumed() : nil }
+        guard let stride else { return .consumed() }
         if refineEditor.deleteBackward(stride) { (highlightOverride, refineError) = (nil, nil) }
         return .consumed([.showPanel])
+    }
+
+    /// What ⌫ with `modifiers` deletes on the line: back to its start with `lineEdge`'s (⌘, with `word`'s or not), the
+    /// word before the caret with `word`'s (⌥), ⇧ adding nothing; nil: another chord (⌃⌫ on the Mac), which deletes
+    /// nothing.
+    static func deletion(by modifiers: Modifiers, roles: ModifierRoles) -> LineEditor.Stride? {
+        let rest = modifiers.subtracting(.shift), word = Modifiers.kind(roles.word)
+        if let lineEdge = roles.lineEdge.map(Modifiers.kind), rest.contains(lineEdge), rest.isSubset(of: lineEdge.union(word)) {
+            return .line
+        }
+        return rest == word ? .word : nil
     }
 
     /// The pinyin being composed on the line converted into it at the caret, as Space would pick it, before a key acts on
