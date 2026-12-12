@@ -173,9 +173,9 @@ public final class InputSession {
     /// for a page being read.
     var wokenPage: PageSource?
     var pageLookedFor = -1
-    private var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
+    var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
     /// `@reply`'s message as the composer sent it and with the web page added, for its refines.
-    private var replyWithPage: (input: String, full: String)?
+    var replyWithPage: (input: String, full: PromptText)?
     /// What the model was last made ready for (InputSession+Warming.swift): the AI command the draft is, or Translate as
     /// You Type.
     var modelWarmedFor: String?
@@ -1179,34 +1179,23 @@ public final class InputSession {
             case let .startCommand(command, input, id):
                 if refusedForSecureInput(id: id) { break }
                 // @reply with nothing selected, copied or pasted: the web page as its context, when that applies.
-                if command == .reply, composer.replyTakesPage {
-                    withPage(input, render: { Prompt.replyMessage($1, page: $0) }) { [weak self] prompt, _ in
-                        guard let self else { return }
-                        // ⌘R and refines send the page again (while the draft is up).
-                        if self.composer.isComposing { self.replyWithPage = (input, prompt) }
-                        self.startConversion(prompt, id: id, command: command)
-                    }
-                    break
-                }
-                startConversion(input, id: id, command: command, conversation: conversation(of: command))
+                if command == .reply, composer.replyTakesPage { startReplyWithPage(input, id: id, command: command); break }
+                startConversion(input, escapedLayers: composer.escapedLayers(for: input), id: id, command: command,
+                                conversation: conversation(of: command))
             case let .startRefine(refinement, id):
                 // Sent to the model like the request it refines: refused during secure input the same way.
                 if refusedForSecureInput(id: id) { break }
                 startRefine(refinement, id: id)
             case let .reask(command, input, id):
                 if refusedForSecureInput(id: id) { break }
-                startConversion(input, id: id, command: command, fresh: true, conversation: conversation(of: command))
+                startConversion(input, escapedLayers: composer.escapedLayers(for: input), id: id, command: command, fresh: true,
+                                conversation: conversation(of: command))
             case let .startPlan(outer, plan, id):
                 // Inner commands run programs or reach the network: refused during secure input like any.
                 if refusedForSecureInput(id: id, running: true) { break }
                 // @reply with nothing selected, copied or pasted: the web page goes along with the text the commands
                 // inside it make, as without them.
-                if outer == .reply, composer.replyTakesPage {
-                    withPage("", render: { Prompt.replyMessage($1, page: $0) }) { [weak self] page, _ in
-                        self?.startConversion("", id: id, command: outer, plan: plan, replyPage: page)
-                    }
-                    break
-                }
+                if outer == .reply, composer.replyTakesPage { startReplyPlanWithPage(outer: outer, plan: plan, id: id); break }
                 startConversion("", id: id, command: outer, plan: plan, conversation: outer.flatMap(conversation(of:)))
             case let .startRun(command, input, id):
                 if refusedForSecureInput(id: id, running: true) { break }
@@ -1429,8 +1418,8 @@ public final class InputSession {
     /// Streams level two for `input` (`SessionTasks.convert`): the improve conversion, a `.generate` command's answer, or
     /// what a `.run` command's program printed. `replyPage`: `@reply`'s web page (`Prompt.replyMessage(_:page:)` of
     /// nothing), added after its message once the commands inside it have run (`plan`).
-    private func startConversion(_ input: String, id: Int, command: Command? = nil, plan: CommandPlan? = nil, fresh: Bool = false,
-                                 replyPage: String = "", conversation: QuestionConversation? = nil) {
+    func startConversion(_ input: String, escapedLayers: [NSRange] = [], id: Int, command: Command? = nil, plan: CommandPlan? = nil,
+                         fresh: Bool = false, replyPage: PromptText = PromptText(""), conversation: QuestionConversation? = nil) {
         tasks.cancel(.request)
         lastElapsed = nil
         lastFromCache = false
@@ -1452,7 +1441,8 @@ public final class InputSession {
             perform(composer.fail(noTranslationTargetText, id: id, fixedIn: .translationLanguages))
             return
         }
-        let request = SessionTasks.Request(input: input, command: command, plan: plan, fresh: fresh, replyPage: replyPage,
+        let request = SessionTasks.Request(input: input, escapedLayers: escapedLayers, command: command, plan: plan, fresh: fresh,
+                                           replyPage: replyPage.text, replyPageEscapedLayers: replyPage.escapedLayers,
                                            replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation)
         tasks.convert(request, id: id, in: place(generates: command?.kind == .generate), services: services)
     }
@@ -1480,14 +1470,9 @@ public final class InputSession {
         lastAnswer = nil
         let step = composer.isQuestionChat ? "conversation round \(refinement.turns.count + 1)" : "refine, step \(refinement.turns.count)"
         log.notice("conversion \(id) started (\(step))")
-        var sent: String?
-        var generates = false
-        if case let .command(command, input) = refinement.request {
-            // @reply with the web page: asked again with it (the composer has the message without it).
-            sent = command == .reply && replyWithPage?.input == input ? replyWithPage?.full ?? input : input
-            generates = true
-        }
-        tasks.refine(refinement, id: id, sent: sent, in: place(generates: generates), converter: services.converter,
+        let target = refineTarget(for: refinement)
+        tasks.refine(refinement, id: id, sent: target.sent, escapedLayers: target.escapedLayers,
+                     in: place(generates: target.generates), converter: services.converter,
                      conversation: composer.isQuestionChat ? composer.questionConversation : nil)
     }
 

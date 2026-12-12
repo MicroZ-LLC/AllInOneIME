@@ -324,8 +324,14 @@ extension Composer {
     /// `input` with what is attached as what it's about: the window's text (`Prompt.withFrontContext`), else a screenshot's
     /// (`text`, `Prompt.withScreenshot`).
     func withAttached(_ input: String, _ text: String) -> String {
-        guard case let .front(.ready(front))? = attachment else { return Prompt.withScreenshot(input, text) }
-        return Prompt.withFrontContext(input, front, limit: FrontContext.limit(provider))
+        let built: PromptText
+        if case let .front(.ready(front))? = attachment {
+            built = Prompt.withFrontContextWithLayers(input, front, limit: FrontContext.limit(provider))
+        } else {
+            built = Prompt.withScreenshotWithLayers(input, text)
+        }
+        replyState.escapedPrompt = built
+        return built.text
     }
 
     /// The window's text for `command` at the action key (nil: none attached, or the command doesn't take it).

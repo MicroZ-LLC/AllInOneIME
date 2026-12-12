@@ -232,23 +232,49 @@ extension Prompt {
 
     /// `@reply`'s message: the context's layers as tags, nearest first (`ReplyContext`), their text escaped.
     public static func replyMessage(_ context: ReplyContext) -> String {
-        var parts: [String] = []
-        if !context.intent.isEmpty { parts.append("<intent>\(escaped(context.intent))</intent>") }
-        if let language = context.language { parts.append("<reply_language>\(language)</reply_language>") }
+        replyMessageWithLayers(context).text
+    }
+
+    /// `@reply`'s message together with the exact UTF-16 ranges of its XML-escaped tag bodies.
+    public static func replyMessageWithLayers(_ context: ReplyContext) -> PromptText {
+        var out = ""
+        var layers: [NSRange] = []
+        func appendSeparator() { if !out.isEmpty { out += "\n" } }
+        func appendEscaped(_ body: String, open: String, close: String) {
+            appendSeparator()
+            out += open
+            let start = (out as NSString).length
+            let bodyEscaped = escaped(body)
+            out += bodyEscaped
+            let len = (bodyEscaped as NSString).length
+            if len > 0 { layers.append(NSRange(location: start, length: len)) }
+            out += close
+        }
+        if !context.intent.isEmpty { appendEscaped(context.intent, open: "<intent>", close: "</intent>") }
+        if let language = context.language { appendSeparator(); out += "<reply_language>\(language)</reply_language>" }
         for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),
                             ("screenshot", context.screenshot), ("window", context.window),
                             ("field_before_caret", context.field?.before),
                             ("field_after_caret", context.field?.after)] {
             if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                parts.append("<\(tag)>\n\(escaped(text))\n</\(tag)>")
+                appendEscaped(text, open: "<\(tag)>\n", close: "\n</\(tag)>")
             }
         }
-        return parts.isEmpty ? "<intent></intent>" : parts.joined(separator: "\n")
+        return out.isEmpty ? PromptText("<intent></intent>") : PromptText(out, escapedLayers: layers)
     }
 
     /// `@reply`'s message with the Chrome page it was typed in (`PageContext`), as the last layer.
     public static func replyMessage(_ message: String, page: PageContext) -> String {
-        message + "\n<page>\n" + page.layers().joined(separator: "\n") + "\n</page>"
+        replyMessageWithLayers(PromptText(message), page: page).text
+    }
+
+    /// `@reply`'s message with the Chrome page it was typed in (`PageContext`), keeping both parts' escaped-layer ranges.
+    public static func replyMessageWithLayers(_ message: PromptText, page: PageContext) -> PromptText {
+        var out = message
+        out.text += "\n<page>\n"
+        out.append(page.layersWithRanges(separator: "\n"))
+        out.text += "\n</page>"
+        return out
     }
 
     /// What `withScreenshot` says of the text in it.
@@ -258,9 +284,20 @@ extension Prompt {
     /// escaped (`escaped`: a "</screenshot_text>" in it can't close the tag), after `screenshotRule`. (`@agent` gets it
     /// pasted into its draft instead, where the user sees it.)
     public static func withScreenshot(_ typed: String, _ text: String) -> String {
-        let block = "\(screenshotRule)\n<screenshot_text>\n\(escaped(text))\n</screenshot_text>"
+        withScreenshotWithLayers(typed, text).text
+    }
+
+    /// `withScreenshot` together with the exact UTF-16 range of the XML-escaped screenshot body.
+    public static func withScreenshotWithLayers(_ typed: String, _ text: String) -> PromptText {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty ? block : typed + "\n\n" + block
+        var out = typed.isEmpty ? "" : typed + "\n\n"
+        out += "\(screenshotRule)\n<screenshot_text>\n"
+        let start = (out as NSString).length
+        let body = escaped(text)
+        out += body
+        let len = (body as NSString).length
+        out += "\n</screenshot_text>"
+        return PromptText(out, escapedLayers: len > 0 ? [NSRange(location: start, length: len)] : [])
     }
 
     /// Text inside a tag of `replyMessage`: it can't open or close one.
@@ -299,7 +336,7 @@ extension Converter {
     /// `@reply` (`Converter.generate(.reply, …)`): three replies to `input` (`Prompt.replyMessage`), in the tone of
     /// `app` (`TranslateMode.tone`), shaped for its kind (`AppClass`), as the result's versions (`ReplyParser`). Hidden
     /// values (`Redaction`) as for every request; nothing is sent from an app with no AI.
-    func runReply(input: String, app: String?, fresh: Bool, turns: [Refinement.Turn],
+    func runReply(input: String, escapedLayers: [NSRange] = [], app: String?, fresh: Bool, turns: [Refinement.Turn],
                   continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         let started = ContinuousClock.now
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
@@ -308,8 +345,8 @@ extension Converter {
         let config = route.config
         let tone = TranslateMode.tone(app: app, config: config)
         let appClass = AppClass(app: app)
-        let (redaction, (sent, lastMessage)) = redacting(route) { redaction -> (String, String) in
-            let sent = redaction?.hide(input) ?? input
+        let (redaction, (_, lastMessage)) = redacting(route) { redaction -> (String, String) in
+            let sent = redaction?.hide(input, escapedLayers: escapedLayers) ?? input
             return (sent, Self.hideTurns(turns, with: &redaction) ?? sent)
         }
         let hidden = redaction?.count ?? 0

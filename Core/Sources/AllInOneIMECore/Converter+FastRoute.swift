@@ -74,10 +74,10 @@ extension Converter {
         }
     }
 
-    /// A `Redaction` for `route`'s request, its texts hidden by `body`: numbered on from the session's earlier questions
-    /// when the request goes to the CLI's session (one long conversation, `ClaudeSessionManager.redacting`), else a new one.
+    /// A `Redaction` for `route`'s request, its texts hidden by `body`: always fresh and isolated from `@question`
+    /// conversations (each CLI writing request runs in its own `.oneOff` conversation and must never restore secrets
+    /// hidden in an unrelated `@question` session).
     func redacting<T>(_ route: FastRoute, _ body: (inout Redaction?) -> T) -> (redaction: Redaction?, result: T) {
-        if route.slow, let session = route.session { return session.redacting(route.config.redaction, body) }
         var redaction = Redaction(route.config.redaction)
         let result = body(&redaction)
         return (redaction, result)

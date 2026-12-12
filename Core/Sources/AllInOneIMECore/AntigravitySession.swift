@@ -61,8 +61,12 @@ public struct AntigravityBackend: SessionBackend {
     public static let offlineAgentName = "allinoneime-offline"
     /// The tool the session may use: agy's web search.
     public static let webTools: Set<String> = ["search_web"]
-    /// Set in the session's process environment: the hook (`gate`) keeps that process to the web.
+    /// Set in the session's process environment: the hook (`gate`) keeps that process to the web, or denies every tool
+    /// when `offlineSessionValue` is set.
     public static let sessionVariable = "ALLINONEIME_SESSION"
+    /// Value of `sessionVariable` when web tools are off (`SessionWeb.only`): `gate` denies every tool, including
+    /// `search_web`, even if `agy` falls back to its default agent.
+    public static let offlineSessionValue = "antigravity-offline"
     static let gateFile = "allinoneime-web-only.sh"
 
     /// The session's agent: the web search alone, no MCP servers, the instructions as its system prompt.
@@ -138,11 +142,13 @@ public struct AntigravityBackend: SessionBackend {
     public static let gate = """
         #!/bin/sh
         # AllInOneIME's own Antigravity session may search the web, nothing else (agy acp in this folder, with
-        # \(sessionVariable) set). In Terminal (agy as you set it up) this decides nothing: "allow" hands the call on to
-        # agy's own rules.
+        # \(sessionVariable) set); when set to \(offlineSessionValue), no tool is allowed at all. In Terminal
+        # (agy as you set it up) this decides nothing: "allow" hands the call on to agy's own rules.
         name=$(/usr/bin/plutil -extract toolCall.name raw -o - - 2>/dev/null)
         if [ -z "${\(sessionVariable):-}" ]; then
           echo '{"decision":"allow"}'
+        elif [ "${\(sessionVariable)}" = "\(offlineSessionValue)" ]; then
+          echo '{"decision":"deny","reason":"In this session no tools are allowed."}'
         elif [ "$name" = "search_web" ]; then
           echo '{"decision":"allow"}'
         else
@@ -206,6 +212,11 @@ public struct AntigravityBackend: SessionBackend {
     public var usesProviderSettings: Bool { false }
     public var retryTogglesResume: Bool { false }
     public var environment: [String: String] { acp.environment }
+    public func environment(for web: SessionWeb) -> [String: String] {
+        var env = acp.environment
+        if web != .open { env[Self.sessionVariable] = Self.offlineSessionValue }
+        return env
+    }
 
     public func arguments(sessionID: String, resume: Bool, settings: URL?, web: SessionWeb) -> [String] {
         acp.arguments(sessionID: sessionID, resume: resume, settings: settings, web: web)

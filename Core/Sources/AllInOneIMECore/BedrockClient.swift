@@ -237,7 +237,8 @@ public struct BedrockClient: Sendable {
                 do {
                     let request = try Self.makeRequest(
                         body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
-                    let (bytes, response) = try await HTTPStream.bytes(for: request, session: session)
+                    let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,
+                                                           redirect: { _ in nil }, refusesAuthentication: true)
                     guard let http = response as? HTTPURLResponse else {
                         throw BedrockError.invalidResponse("not an HTTP response")
                     }
