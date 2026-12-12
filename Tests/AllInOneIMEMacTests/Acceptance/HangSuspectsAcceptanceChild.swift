@@ -5,11 +5,11 @@ import Testing
 /// The child of HangSuspectsAcceptanceTests: all of Sources/AllInOneIME (an executable target, which can't be imported),
 /// main.swift's dispatch (what follows `let arguments = …`) replaced by the child's, and the child's own files
 /// (`HangSuspectsChildSources`). Compiled once for the whole suite; each way (`panel`, `settings`, `legend`, `publish`,
-/// `watched`) runs once, in a process of its own, in a home of its own (a fresh folder: no config, defaults or history
-/// of the user's), with the AWS files pointed at nothing, a keychain in memory and every request answered by a stub on
-/// the Mac (the ways that open Settings or the start), and the menu bar panel on the self-test's stand-ins (nothing
-/// reaches Notes, EventKit or Claude Code). Its windows are invisible and click-through. The installed input method is
-/// never started or opened.
+/// `watched`) runs once, in a process of its own, in a home of its own (a fresh folder: no config or history of the
+/// user's) and defaults emptied before and after it (`run`), with the AWS files pointed at nothing, a keychain in memory
+/// and every request answered by a stub on the Mac (the ways that open Settings or the start), and the menu bar panel
+/// on the self-test's stand-ins (nothing reaches Notes, EventKit or Claude Code). Its windows are invisible and
+/// click-through. The installed input method is never started or opened.
 ///
 /// The child prints one line per check, "key<TAB>pass|fail<TAB>detail", and "DONE" once the way ran to its end.
 enum HangSuspectsChild {
@@ -103,9 +103,17 @@ enum HangSuspectsChild {
             try? handle.close()
             try? fm.removeItem(at: log)
         }
+        // The fresh home doesn't hold the child's defaults: an executable without a bundle keeps UserDefaults.standard in
+        // the domain named after it, in the real user's preferences (cfprefsd doesn't follow CFFIXED_USER_HOME), shared
+        // by every run on this Mac. That domain is removed before the run, so nothing an earlier one stored counts (the
+        // start seen: Settings instead of the start), and after it, so nothing is left behind; and the start is not seen
+        // in the child's arguments (their domain comes first), whatever that domain holds meanwhile.
+        let domain = executable.lastPathComponent
+        forgetDefaults(of: domain)
+        defer { forgetDefaults(of: domain) }
         let process = Process()
         process.executableURL = executable
-        process.arguments = [way]
+        process.arguments = [way, "-startSeen", "NO"]
         process.currentDirectoryURL = repository
         process.environment = ProcessInfo.processInfo.environment.merging([
             "CFFIXED_USER_HOME": home.path, "HOME": home.path,
@@ -140,5 +148,25 @@ enum HangSuspectsChild {
         values["status"] = status
         values["output"] = String(output.suffix(4000))
         return values
+    }
+
+    /// `domain`'s defaults gone: emptied in cfprefsd (which would otherwise still hand them out) by `defaults delete`,
+    /// whose change is in the file by the time it ends (one made by this process, which lives on, was written seconds
+    /// later or as it ended, after the file was removed), then that file, left as an empty dictionary, removed from the
+    /// real user's preferences.
+    private static func forgetDefaults(of domain: String) {
+        let defaults = Process()
+        defaults.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+        defaults.arguments = ["delete", domain]
+        defaults.standardOutput = FileHandle.nullDevice
+        defaults.standardError = FileHandle.nullDevice  // "Domain … not found" when there is nothing to delete
+        if (try? defaults.run()) != nil {
+            let deadline = Date().addingTimeInterval(10)
+            while defaults.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
+        }
+        guard let user = getpwuid(getuid()) else { return }
+        let file = URL(fileURLWithPath: String(cString: user.pointee.pw_dir))
+            .appendingPathComponent("Library/Preferences/\(domain).plist")
+        try? FileManager.default.removeItem(at: file)
     }
 }
