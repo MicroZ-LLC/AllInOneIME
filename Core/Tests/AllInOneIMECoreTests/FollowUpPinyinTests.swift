@@ -3,9 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A follow-up typed in pinyin after results (an @question conversation's next question, a refine instruction after
-/// @improve): the panel keeps its rows, the pinyin's candidates on a line of their own as one @'s (`PanelModel.candidates`);
-/// digits and Space pick a candidate, ⏎ / ⇧⏎ / Esc as before, ↑↓ move among the results, a click picks a result.
+/// A follow-up typed in pinyin after results (the next question of an @question conversation, or of an AI command's, such
+/// as @improve's, since 0.7.8): the panel keeps its rows, the pinyin's candidates on a line of their own as one @'s
+/// (`PanelModel.candidates`); digits and Space pick a candidate, ⏎ / ⇧⏎ / Esc as before, ↑↓ move among the results, a
+/// click picks a result.
 @Suite(MacTerms())
 struct FollowUpPinyinTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -49,7 +50,7 @@ struct FollowUpPinyinTests {
         return c
     }
 
-    /// "@improve hello" ⏎ with three versions in; Chinese input on.
+    /// "@improve hello" ⏎ with three versions in (its conversation: the versions, then the original); Chinese input on.
     func improved() throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -58,8 +59,8 @@ struct FollowUpPinyinTests {
         _ = c.handleKeyDown(tab)
         type("hello", c)
         _ = c.handleKeyDown(enterKey)
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi."), CandidateLine("Howdy."), CandidateLine("Hey.")]), isFinal: true, id: 1)
-        try #require(c.canRefine && c.choices.count == 4, "\(c.choices.map(\.text))")
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHi.\n---\nHowdy.\n---\nHey.\n```")]), isFinal: true, id: 1)
+        try #require(c.isAIChat && c.choices.count == 4, "\(c.choices.map(\.text))")
         toChinese(c)
         return c
     }
@@ -185,35 +186,36 @@ struct FollowUpPinyinTests {
         #expect(!model.footer.contains("ask"))
     }
 
-    // MARK: - A refine
+    // MARK: - An AI command's conversation
 
-    @Test func aRefinesResultsStayWhileItsPinyinIsComposed() throws {
+    @Test func anAICommandsRowsStayWhileItsPinyinIsComposed() throws {
         let c = try improved()
         let before = en.model(for: c)
         type("nihao", c)
         let model = en.model(for: c)
-        #expect(model.rows == before.rows && model.highlighted == before.highlighted && !model.horizontal)
-        #expect(model.input == PanelModel.Input(prompt: "refine › ", text: "nihao", caret: 5) && model.candidates == "1 你好   2 拟好")
-        #expect(model.footer == "Space picks · ⇧⏎ refine · ⏎ insert · Esc clear the pinyin")
-        #expect(model.footerHints.hints == [PanelModel.Hint("⇧⏎", "refine"), PanelModel.Hint("⏎", "insert")])
-        // ↓ moves among the results; ⏎ inserts the one selected, the pinyin dropped.
+        #expect(model.rows == before.rows && model.highlighted == nil && !model.horizontal)
+        #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.candidates == "1 你好   2 拟好")
+        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc close")
+        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
+        // ↓ moves among the versions; ⇧⏎ inserts the one selected, the pinyin dropped.
         _ = c.handleKeyDown(downKey)
-        #expect(en.model(for: c).highlighted == (before.highlighted ?? 0) + 1 && c.refineLine == "nihao")
-        #expect(commits(c.handleKeyDown(enterKey).effects) == ["Howdy."] && !c.engineState.isComposing)
+        _ = c.handleKeyDown(downKey)
+        #expect(en.model(for: c).highlighted == 2 && c.refineLine == "nihao")
+        #expect(commits(c.handleKeyDown(shiftEnterKey).effects) == ["Howdy."] && !c.engineState.isComposing)
     }
 
-    @Test func pinyinTypedWhileARefineRunsKeepsItsRows() throws {
+    @Test func pinyinTypedWhileTheNextRoundRunsKeepsItsRows() throws {
         let c = try improved()
         type("wo", c)
         _ = c.handleKeyDown(spaceKey)
-        let run = try #require(started(c.handleKeyDown(shiftEnterKey).effects))
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi!", isComplete: false)]), isFinal: false, id: run.1)
+        let run = try #require(started(c.handleKeyDown(enterKey).effects))
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHi!", isComplete: false)]), isFinal: false, id: run.1)
         let running = en.model(for: c)
         type("nihao", c)
         try #require(c.isRefining && c.refineIsComposing)
         let model = en.model(for: c)
         #expect(model.rows == running.rows && model.status == running.status && model.candidates == "1 你好   2 拟好")
-        #expect(model.footerHints.hints == [PanelModel.Hint("⇧⏎", "refine"), PanelModel.Hint("⏎", "insert")])
+        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
     }
 
     // MARK: - Through a field's session

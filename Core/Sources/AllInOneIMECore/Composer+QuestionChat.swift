@@ -44,9 +44,14 @@ extension Composer {
         public static var english: ChatMessages { make(language: "en") }
     }
 
-    /// The results shown are an @question conversation (asked, or a saved one picked), up and answering or answered.
+    /// The results shown are a conversation, up and answering or answered: an @question (asked, or a saved one picked), or
+    /// an AI command's (owner, 0.7.8: `Command.isAICommand`, `isAIChat`).
     public var isQuestionChat: Bool {
-        guard activeCommand == .question, case .command(.question, _)? = refineRequest else { return false }
+        guard let command = activeCommand, let request = refineRequest else { return false }
+        switch request {
+        case let .command(asked, _): guard asked == command, command == .question || command.isAICommand else { return false }
+        case .writing: guard command.preset != nil else { return false }
+        }
         switch phase {
         case .choosing, .translating: return true
         case .idle, .drafting, .failed: return false
@@ -88,6 +93,11 @@ extension Composer {
     /// (`QuestionChat.shown`). None outside one.
     public var chatRounds: [QuestionChat.Round] { chatWorkedOut()?.rounds ?? [] }
 
+    /// An AI command's conversation: for each of `chatRounds`, each version's place among those its answer gave, before
+    /// those repeating another were hidden (`aiChatMemo`): what it is, as a translation's language, goes by it. Empty
+    /// outside one.
+    public var chatVersionPlaces: [[Int]] { chatWorkedOut()?.places ?? [] }
+
     /// `chatRounds` and `chatPicks` as last worked out, and what from (`Source`): the panel and the keys ask for them
     /// several times for each key and each piece of an answer, and each time every round's versions were read out of
     /// its answer again (review of 0.7.8: a long conversation's typing lagged). Now once for each change of them.
@@ -102,6 +112,12 @@ extension Composer {
         var source: Source
         var rounds: [QuestionChat.Round]
         var picks: [Choice]
+        /// The first of `picks` of the latest round: those before it are the earlier rounds'.
+        var latestStart: Int
+        /// The pick ⇧⏎ inserts with nothing highlighted (`chatDefaultPick`).
+        var defaultPick: Int
+        /// An AI command's: each round's versions' places in its answer (`chatVersionPlaces`); none for `@question`.
+        var places: [[Int]] = []
     }
 
     /// The rounds and picks now (`ChatMemo`): those kept while what they come from is the same, else worked out again.
@@ -112,20 +128,32 @@ extension Composer {
         let latest = result.versions.first
         let source = ChatMemo.Source(first: first, turns: refinements, latest: latest, answering: chatIsAnswering)
         if let chatMemo, chatMemo.source == source { return chatMemo }
-        let rounds = QuestionChat.shown(QuestionChat.rounds(first: first, turns: refinements, latest: latest?.text),
-                                        complete: latest?.isComplete ?? true)
+        let written = QuestionChat.rounds(first: first, turns: refinements, latest: latest?.text)
+        if isAIChat {
+            let memo = aiChatMemo(source, written, original: originalText, complete: latest?.isComplete ?? true)
+            chatMemo = memo
+            return memo
+        }
+        let rounds = QuestionChat.shown(written, complete: latest?.isComplete ?? true)
         let latestComplete = latest?.isComplete ?? false
         let picks = QuestionChat.picks(rounds).map { pick in
             Choice(label: source.answering ? "" : pick.label, kind: pick.version == nil ? .answer : .version, text: pick.text,
                    isComplete: pick.round < rounds.count - 1 || latestComplete)
         }
-        let memo = ChatMemo(source: source, rounds: rounds, picks: picks)
+        let start = max(picks.count - max(rounds.last?.versions.count ?? 0, 1), 0)
+        let memo = ChatMemo(source: source, rounds: rounds, picks: picks, latestStart: start, defaultPick: start)
         chatMemo = memo
         return memo
     }
 
     /// The rounds as they were sent: the first question with the selection and the screenshot it was about, if any.
     var sentRounds: [QuestionChat.Round] {
+        // An AI command's (`isAIChat`, a preset's request is `.writing`): as the panel shows them, the text it ran on first,
+        // each version without its label line.
+        if isAIChat {
+            return chatRounds.map { QuestionChat.Round(question: $0.question, answer: $0.answer,
+                                                       versions: $0.versions.map { AICommand.labelled($0).text }) }
+        }
         guard case let .command(_, input)? = refineRequest else { return [] }
         let latest = result.versions.first
         return QuestionChat.shown(QuestionChat.rounds(first: input, turns: refinements, latest: latest?.text),
@@ -154,10 +182,10 @@ extension Composer {
     }
 
     /// The pick ⇧⏎ inserts with nothing highlighted (the next question's line selected, `chatHighlight` nil), and the
-    /// one ↑ or ↓ moves onto first, by its index in `picks` (`chatPicks`, whose last ones are the latest round's): the
-    /// latest round's version 1, else its answer.
+    /// one ↑ or ↓ moves onto first, by its index in `chatPicks`: the latest round's version 1, else its answer (an AI
+    /// command's round 1: the original, `0`, until a version is in: `aiChatMemo`).
     func chatDefaultPick(_ picks: [Choice]) -> Int {
-        max(picks.count - max(chatRounds.last?.versions.count ?? 0, 1), 0)
+        chatWorkedOut()?.defaultPick ?? 0
     }
 
     /// The pick ⇧⏎ inserts now (`handleChatReturn`), by its index in `chatPicks`: the one highlighted (`chatHighlight`),
@@ -206,6 +234,8 @@ extension Composer {
     func commitChatPick(_ index: Int?) -> [Effect] {
         let picks = chatPicks
         guard let index, picks.indices.contains(index), Self.picks(picks[index]) else { return [] }
+        // An AI command's original (`0`) on the selection: it stays as it is.
+        if picks[index].kind == .original, selection != nil { return finish(committing: "", selection: .kept) }
         if typesResults { return finish(committing: "", selection: .replaced) + [.typeOut(picks[index].text)] }
         return finish(committing: picks[index].text)
     }
@@ -216,7 +246,7 @@ extension Composer {
     /// (`rememberAnswer`).
     func answerIn() -> [Effect] {
         // The picks of the rounds before the latest come first (`QuestionChat.picks`): a version each, or its answer.
-        let earlier = chatRounds.dropLast().reduce(0) { $0 + max($1.versions.count, 1) }
+        let earlier = chatWorkedOut()?.latestStart ?? 0
         if isQuestionChat, (highlightOverride ?? earlier) >= earlier { highlightOverride = nil }
         return rememberAnswer()
     }
@@ -318,10 +348,12 @@ extension Composer {
 
     /// ⏎ in the conversation, and the action key: it goes on. The question typed (its pinyin converted first) is asked
     /// as the next round (`runRefine`: with where it can go on shown, these stay and it waits for the hand-off); with
-    /// nothing typed nothing is inserted and the panel stays. While an answer comes in, the
-    /// question typed meanwhile waits for it (only its pinyin is converted).
+    /// nothing typed nothing is inserted and the panel stays (an AI command's inserts what ⇧⏎ does:
+    /// `aiChatEmptyReturn`). While an answer comes in, the question typed meanwhile waits for it (only its pinyin is
+    /// converted).
     func continueChat() -> [Effect] {
-        typesRefine ? runRefine() : []
+        if let effects = retryAICommand() ?? aiChatEmptyReturn() { return effects }
+        return typesRefine ? runRefine() : []
     }
 
     /// ⌘⏎ shows where the conversation can go on (at any round, once an answer is in); while it's shown ⌥1, ⌥2 … pick
@@ -336,7 +368,8 @@ extension Composer {
         let isReturn = event.key == .enter || event.key == .keypadEnter
         // ⌘⏎ never reaches the app while an @question panel is up (a chat app would send what's in its field): while
         // the answer comes in (or after a failure) it does nothing; once it's in, it shows the choices.
-        if isReturn, modifiers == primary, isLevelTwo, activeCommand == .question, !(isQuestionChat && phase == .choosing) {
+        let chatCommand = activeCommand == .question || activeCommand?.isAICommand == true
+        if isReturn, modifiers == primary, isLevelTwo, chatCommand, !(isQuestionChat && phase == .choosing) {
             return .consumed()
         }
         guard isQuestionChat, phase == .choosing, modifiers == primary, isReturn else { return nil }
@@ -385,6 +418,11 @@ extension Composer {
         if destination != .copy {
             if secureInputActive() { return [.notice(chatMessages.secureInput), .showPanel] }
             if let refusal = aiRefusal() { return [.notice(refusal), .showPanel] }
+        }
+        // An AI command's round 1 went the fast way, never to the session (`Converter`): its CLI starts in Terminal with the
+        // whole conversation instead, as for `@agent`'s.
+        if destination == .claudeSession, isAIChat, let agent = questionSessionAgent.agentKind {
+            return handOff(to: ChatHandoff.Destination(agent: agent))
         }
         // The session has the rounds already: only the next question typed goes along.
         if destination == .claudeSession {

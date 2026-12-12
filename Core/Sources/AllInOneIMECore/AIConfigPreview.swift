@@ -572,14 +572,6 @@ extension AIConfig {
             guard config.inputLanguages.contains(language) else { return refused(text.notAnInputLanguage(language)) }
             guard language != config.defaultInput else { return nil }
             return row(text.input(config.defaultInput), text.input(language), .defaultInput(language))
-        case .rewriteStyles:
-            guard let names = styleNames(value) else { return refused(text.notValid) }
-            switch names {
-            case let .failure(error): return refused(text.unknownStyle(error.name))
-            case let .success(names):
-                guard names != RewriteStyle.resolve(config.rewriteStyles).map(\.name) else { return nil }
-                return row(text.styles(config.rewriteStyles), text.styles(names), .rewriteStyles(names))
-            }
         case .candidateLayout:
             guard case let .string(name) = value, let layout = CandidateArrangement(rawValue: name.lowercased()) else {
                 return refused(text.notValid)
@@ -728,22 +720,6 @@ extension AIConfig {
     }
 
     static func inputLanguage(_ code: String) -> Language? { Language(rawValue: code.lowercased().trimmingCharacters(in: .whitespaces)) }
-
-    /// Style names from the answer, as the config keeps them ("简洁"), each once; nil if it isn't a list of strings, the
-    /// first unknown name as the failure.
-    static func styleNames(_ value: JSONValue) -> Result<[String], StyleError>? {
-        guard let names = value.strings else { return nil }
-        var out: [String] = []
-        for name in names {
-            guard let style = RewriteStyle.named(name) ?? RewriteStyle.catalog.first(where: {
-                Text.englishStyle($0).caseInsensitiveCompare(name) == .orderedSame
-            }) else { return .failure(StyleError(name: name)) }
-            if !out.contains(style.name) { out.append(style.name) }
-        }
-        return .success(out)
-    }
-
-    struct StyleError: Error, Equatable { let name: String }
 
     /// A typing speed as the slider in Settings rounds it: whole characters a second, or whole (tenth) seconds each.
     static func roundedRate(_ rate: Double) -> Double {

@@ -346,15 +346,6 @@ final class SettingsModel: ObservableObject {
         setFuzzyPinyin(on ? config.fuzzyPinyin + [id] : config.fuzzyPinyin.filter { $0 != id })
     }
 
-    // MARK: Styles
-
-    func isStyleOn(_ style: RewriteStyle) -> Bool { store.isStyleOn(style) }
-
-    func setStyle(_ style: RewriteStyle, on: Bool) { store.setStyle(style, on: on) }
-
-    /// The styles in this order (dragged in the window): the candidates follow it.
-    func setStyleOrder(_ names: [String]) { store.setStyleOrder(names) }
-
     // MARK: Provider
 
     /// False in the self-test: none of its windows asks the user's keychain or shell which keys there are.
@@ -1355,37 +1346,20 @@ struct SettingsView: View {
                    : tr("添加输入语言", "Add an input language"))
     }
 
-    /// Settings → AI → AI Commands (owner, 0.7.5): what the AI commands do, each command's options together. `@improve`:
-    /// the rewrite styles, in order (drag to reorder), whether it also translates, and the jargon list (with the Jargon
-    /// style or a list chosen already). `@translate`: the languages it writes in, a line in each, in order. `@question`:
+    /// Settings → AI → AI Commands (owner, 0.7.5): what the AI commands do, each command's options together. The AI
+    /// commands themselves, presets and the user's prompt commands in one list (0.7.8: `AICommandsList`). `@improve`:
+    /// whether it also translates, and the jargon list (when its prompt asks for jargon, or a list is chosen already).
+    /// `@translate`: the languages it writes in, a line in each, in order. `@question`:
     /// where a conversation goes on (`ChatHandoff`; QuestionChatSettings.swift: the chips, scrolled sideways when they're
     /// more than the card's width), and the recent questions kept (`QuestionHistory`; off forgets them).
     @ViewBuilder var aiCommandsSection: some View {
         Section {
-            // Like the languages: the styles added, in the order they're shown; drag to reorder.
-            LabeledContent {
-                HStack(spacing: 6) {
-                    let on = RewriteStyle.resolve(model.config.rewriteStyles)
-                    LanguageChips(items: on.map(\.name), name: { RewriteStyle.named($0).map(UIText.name) ?? $0 },
-                                  firstNote: nil, keepsOne: false,
-                                  reorder: { model.setStyleOrder($0) },
-                                  remove: { name in RewriteStyle.named(name).map { model.setStyle($0, on: false) } })
-                    let missing = RewriteStyle.catalog.filter { !on.contains($0) }
-                    if !missing.isEmpty {
-                        Menu(tr("添加…", "Add…")) {
-                            ForEach(missing, id: \.name) { style in
-                                Button(UIText.name(style) + " — " + UIText.summary(style)) { model.setStyle(style, on: true) }
-                            }
-                        }
-                        .fixedSize()
-                    }
-                }
-            } label: {
-                titled(SettingsSpot.rewriteStyles.title, model.config.rewriteStyles.isEmpty
-                       ? tr("没有风格时只出 1–3 行", "With none, lines 1–3 only")
-                       : tr("用你写的语言改写，拖动排序", "In the language you wrote; drag to reorder"))
-            }
-            .settingsRow(.rewriteStyles, shown: model.spot)
+            // The AI commands, the presets first (owner, 0.7.8): each edited, renamed, deleted; new ones added.
+            Text(model.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
+                                    "Type @ and the name. The presets can be renamed and edited too, and added back once deleted.")))
+                .font(.callout).foregroundStyle(.secondary)
+                .settingsRow(.aiCommands, shown: model.spot)
+            AICommandsList(model: model)
             Toggle(isOn: $model.config.improveTranslates) {
                 titled(model.triggered(tr("@improve 同时翻译", "@improve also translates")), inputSummary)
             }
@@ -1400,16 +1374,16 @@ struct SettingsView: View {
                     }
                 } label: {
                     titled(SettingsSpot.jargonList.title, model.jargonExists ? model.jargonPath
-                           : tr("「黑话」风格用的词表：文本文件，每行一个词，可以加解释。",
-                                "The Jargon style's terms: a text file, one term per line, optionally with its meaning."))
+                           : model.triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
+                                                "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")))
                 }
                 .settingsRow(.jargonList, shown: model.spot)
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
                     titled(SettingsSpot.questionContinueIn.title,
-                           model.triggered(tr("@question 对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
-                                              "⌘⏎ in an @question conversation continues it in one of these; the first is the default.")))
+                           model.triggered(tr("@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+                                              "⌘⏎ in an @question or AI command conversation continues it in one of these; the first is the default.")))
                     Spacer()
                     let missing = model.missingContinueChoices
                     if !missing.isEmpty {
@@ -1495,9 +1469,9 @@ struct SettingsView: View {
         .settingsRow(.outputLanguages, shown: model.spot)
     }
 
-    /// The jargon list's row shows with the Jargon style on, or a list chosen already.
+    /// The jargon list's row shows when @improve's prompt asks for jargon (spec rule 20), or a list is chosen already.
     static func showsJargon(_ config: Config) -> Bool {
-        config.jargonFile != nil || RewriteStyle.resolve(config.rewriteStyles).contains { $0.tag == "JARGON" }
+        config.jargonFile != nil || config.improveAsksForJargon
     }
 
     /// Autocomplete's switch (the input menu's), where its text goes under it; then Suggestions. With a CLI chosen as the
@@ -1531,7 +1505,8 @@ struct SettingsView: View {
         Section {
             // By place: two of one name (a config edited by hand) are two rows. Edit and Delete still go by the name. Many,
             // collapsed (`CollapsedRows`), those that ask for something to be done still shown.
-            let commands = model.config.customCommands
+            // A prompt command is an AI command: in AI → AI commands (`AICommandsList`), not here (owner, 0.7.8).
+            let commands = model.config.customCommands.filter { $0.type != .prompt }
             let rows = model.rows(.commands, total: commands.count,
                                   always: commands.indices.filter { CustomCommandRow.isPinned(commands[$0], model.config) })
             ForEach(rows.shownIndexes, id: \.self) { index in
@@ -1554,7 +1529,7 @@ struct SettingsView: View {
                 }
             }
             Button(tr("添加命令…", "Add Command…")) {
-                commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .prompt))
+                commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run))
             }
         } header: {
             SectionTitle(SettingsSpot.customCommands.title, icon: CommandIcons.commands)

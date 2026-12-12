@@ -43,7 +43,7 @@ public enum ICloudSync {
     public static let settingsKeys: [String] = [
         "provider", "awsProfile", "region", "modelId", "anthropic", "gemini", "openai",
         "maxTokens", "temperature", "timeoutSeconds",
-        "outputLanguages", "inputLanguages", "codingLanguage", "rewriteStyles", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
+        "outputLanguages", "inputLanguages", "codingLanguage", "presetCommands", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
         "claudeInBackground", "rememberQuestions", "questionContinueIn", "menuBarIcon",
         "typeOut", "typeOutRate", "typeOutVaries", "typeOutMistakes", "fuzzyPinyin", "chineseCharacters", "pinyinScheme", "shapeCode", "keyboardLayouts", "candidateLayout", "keyHints",
         "switchKey", "checkForUpdates", "notifiesUpdates", "useSelection", "redaction", "learnsEnglishWords", "textReplacements", "suggestionsInsert",
@@ -79,14 +79,16 @@ public enum ICloudSync {
     /// `clipboardHistoryLimit`) are this Mac's, as its history is, and so is whether the update check sends its install ID
     /// (`sendsInstallID`), as the ID is; so is the CLI chosen as the AI (`questionBackend`: whether Claude Code,
     /// Codex, Antigravity or Kiro CLI is installed and signed in on this Mac), and the MCP servers its session may use
-    /// (`sessionMCP`: they are this Mac's agents' own). `questionRounds` is read by nothing since 0.7.8. Apps without
+    /// (`sessionMCP`: they are this Mac's agents' own). `questionRounds` is read by nothing since 0.7.8, and
+    /// `rewriteStyles` only until a file is moved on (`Config.writeRewriteStyleMigration`): one from iCloud is ignored, and
+    /// its removal here never removes it there, for the older versions (the presets sync, `presetCommands`). Apps without
     /// typos and the recent apps aren't config keys either: named so that no later version adds them.
     public static let neverSynced: Set<String> = [
         "extensionSources", "extensionFolders", "hiddenExtensionFolders", "findRaycastScripts", "disabledExtensions",
         "hiddenFromCommandList", "extensionPreferences", "jargonFile", "iCloudSync", "typeOutSpeed", "outputLanguage",
         "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "autocomplete",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
-        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds",
+        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles",
     ]
 
     /// The category `key` (a key of `settings.json`) is synced under; nil for a key this version doesn't sync (one a newer
@@ -673,58 +675,6 @@ public enum ICloudSync {
         return record.base ?? record.stamp
     }
 
-    /// The fields this version knows of an object-valued key (`redaction`, a provider's settings, an app's settings); nil
-    /// for any other key. An app's own autocomplete and Suggestions are known (never carried up from iCloud), but never
-    /// synced (`thisMacsOwnAppFields`); what a suggestion row inserts there is known and synced.
-    public static func knownFields(of key: String) -> Set<String>? {
-        if key.hasPrefix(appPrefix) {
-            return ["inputLanguage", "rewriteStyles", "typeOut", "noAI", "translateAlways", "autocomplete", "suggestions",
-                    "suggestionsInsert"]
-        }
-        switch key {
-        case "redaction": return ["enabled", "emails", "phones", "cards", "keys", "ips", "customWords"]
-        case "anthropic", "gemini", "openai": return ["model", "baseURL", "effort", "temperature"]
-        default: return nil
-        }
-    }
-
-    /// The fields of an app's settings each Mac has for itself, as autocomplete's and Suggestions' switches are this Mac's
-    /// own (`neverSynced`): whether autocomplete runs in the app, always or never (`AppProfile.autocomplete`), and whether
-    /// Suggestions are off there (`AppProfile.suggestions`). Never sent; another Mac's settings for the app neither replace
-    /// nor remove this Mac's (`withThisMacsOwn`). What a suggestion row inserts there (`AppProfile.suggestionsInsert`)
-    /// isn't among them: it says what goes into the app, the same on every Mac, as its other fields do.
-    public static let thisMacsOwnAppFields: Set<String> = ["autocomplete", "suggestions"]
-
-    /// An app's settings as they sync (`profile` as the config file writes it): without `thisMacsOwnAppFields`; nil when
-    /// nothing else is left.
-    static func syncedPart(of profile: AIConfig.JSONValue) -> AIConfig.JSONValue? {
-        guard case var .object(fields) = profile else { return profile }
-        for field in thisMacsOwnAppFields { fields[field] = nil }
-        return fields.isEmpty ? nil : .object(fields)
-    }
-
-    /// `incoming`, an app's settings from iCloud (nil: removed there), with this Mac's own fields of them (`own`, as the
-    /// config file writes the app's settings now) in place of iCloud's: nil when nothing is left.
-    static func withThisMacsOwn(_ incoming: AIConfig.JSONValue?, own: AIConfig.JSONValue?) -> AIConfig.JSONValue? {
-        var fields: [String: AIConfig.JSONValue] = [:]
-        if case let .object(theirs)? = incoming { fields = theirs } else if let incoming { return incoming }
-        for field in thisMacsOwnAppFields {
-            fields[field] = nil
-            if case let .object(mine)? = own, let value = mine[field] { fields[field] = value }
-        }
-        return fields.isEmpty ? nil : .object(fields)
-    }
-
-    /// `mine` with the fields of `theirs` this version doesn't know (`knownFields`) carried over, as `AIConfig.merged`
-    /// keeps them in config.json; nil when there are none to carry.
-    public static func carryingUnknownFields(of theirs: AIConfig.JSONValue?, into mine: AIConfig.JSONValue?, key: String) -> AIConfig.JSONValue? {
-        guard let known = knownFields(of: key), case let .object(icloud)? = theirs, case var .object(fields)? = mine else { return nil }
-        let unknown = icloud.filter { !known.contains($0.key) && fields[$0.key] == nil }
-        guard !unknown.isEmpty else { return nil }
-        for (name, value) in unknown { fields[name] = value }
-        return .object(fields)
-    }
-
     // MARK: - Writing the config
 
     /// Writes `keys` of `config` into the config file at `url` (`AIConfig.writing`), leaving what changed in the file
@@ -935,21 +885,7 @@ public enum ICloudSync {
             return range.contains(n) ? nil : .outOfRange
         }
         func strings() -> [String]? { value.strings }
-        if key.hasPrefix(appPrefix) {
-            guard AppProfile.isBundleID(String(key.dropFirst(appPrefix.count))), case let .object(fields) = value,
-                  decodes(AppProfile.self, value) != nil else { return .wrongType }
-            if let language = fields["inputLanguage"], language != .null {
-                guard case let .string(code) = language else { return .wrongType }
-                if Input(rawValue: code) == nil { return .unknownValue }
-            }
-            if let styles = fields["rewriteStyles"], styles != .null, styles.strings == nil { return .wrongType }
-            for flag in ["typeOut", "noAI", "translateAlways", "autocomplete"] {
-                guard let field = fields[flag], field != .null else { continue }
-                guard case .bool = field else { return .wrongType }
-            }
-            if let insert = fields["suggestionsInsert"], insert != .null { return insertProblem(insert) }
-            return nil
-        }
+        if key.hasPrefix(appPrefix) { return appProblem(key, value) }
         switch key {
         case "improveTranslates", "voiceInputOn", "claudeInBackground", "rememberQuestions", "menuBarIcon", "typeOut",
              "typeOutVaries", "typeOutMistakes", "checkForUpdates", "notifiesUpdates", "useSelection", "learnsEnglishWords", "keyHints", "textReplacements":
@@ -1002,8 +938,9 @@ public enum ICloudSync {
         case "codingLanguage":
             guard case let .string(language) = value else { return .wrongType }
             return CodingLanguagePack.isLanguage(language) ? nil : .unknownValue
-        case "rewriteStyles", "fuzzyPinyin":
+        case "fuzzyPinyin":
             return strings() == nil ? .wrongType : nil
+        case presetsKey: return Config.isPresetCommands(value) ? nil : .wrongType
         case "questionContinueIn":
             guard let names = strings() else { return .wrongType }
             return names.contains(where: { ChatHandoff.Destination(rawValue: $0) != nil }) || names.isEmpty ? nil : .unknownValue
@@ -1137,13 +1074,6 @@ public enum ICloudSync {
                   var next = try? JSONDecoder().decode(Config.self, from: data) else {
                 rejected[key] = .wrongType
                 continue
-            }
-            // Style names a newer version added are left out here (iCloud keeps them for the Macs that know them), as
-            // the config leaves out a language it doesn't know.
-            if key == "rewriteStyles" { next.rewriteStyles = next.rewriteStyles.filter { RewriteStyle.named($0) != nil } }
-            if key.hasPrefix(appPrefix), let app = next.profileKey(for: String(key.dropFirst(appPrefix.count))),
-               let styles = next.appProfiles[app]?.rewriteStyles {
-                next.appProfiles[app]?.rewriteStyles = styles.filter { RewriteStyle.named($0) != nil }
             }
             if key == commandsKey { next.unconfirmedCommands = next.unconfirmed(after: current) }
             current = next

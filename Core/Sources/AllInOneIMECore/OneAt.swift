@@ -137,6 +137,12 @@ public enum OneAt {
     /// The most of the user's own writing actions listed for a sentence or a selection.
     public static let ownLimit = 3
 
+    /// `command` among `builtins`, the built-in writing actions offered (`actions`): a preset by what it is, whatever it
+    /// is called now (`Config.presetCommands`); deleted, it isn't offered.
+    static func builtin(_ command: Command, in builtins: ArraySlice<Command>) -> Command? {
+        builtins.first { offered in command.preset.map { offered.preset == $0 } ?? (offered.name == command.name) }
+    }
+
     /// The rows for `input`, in order ("The order, exactly"): 1 the commands the letters start (and the user's own found
     /// by their words), then the instant rules that apply, in this order: 2 a sum's value, 3 a web address, 4 an app,
     /// folder or file, 5 a reminder for a time. 6 Free text that none of these match (a question, a sentence, one in
@@ -152,7 +158,7 @@ public enum OneAt {
         let ai = !input.noAI
         // The built-in writing actions, where they are offered (not off): the catalog has them first.
         let builtins = input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
-        func offered(_ command: Command) -> Command? { builtins.first { $0.name == command.name } }
+        func offered(_ command: Command) -> Command? { builtin(command, in: builtins) }
         var rows: [Action] = []
         var listed = Set<String>()
         func add(_ action: Action) { if listed.insert(action.id).inserted { rows.append(action) } }
@@ -162,7 +168,8 @@ public enum OneAt {
             input.named.forEach { add(.command($0)) }
             if !text.isEmpty {
                 // An instruction for the selection ("改正式一点"), then a reply that says it, then a question about it.
-                if ai, offered(.improve) != nil { add(.edit) }
+                // @edit doesn't depend on the presets (spec rule 4): offered whether or not @improve is.
+                if ai { add(.edit) }
                 if ai, input.chat, let reply = offered(.reply) { add(.write(reply)) }
                 if ai, let question = offered(.question) { add(.write(question)) }
                 return rows
@@ -270,7 +277,8 @@ public enum OneAt {
         let builtins = Set(input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }.map(\.name))
         var actions: [Command] = []
         if !input.noAI {
-            actions += (other ? [Command.translate, .improve] : [.improve, .translate]).filter { builtins.contains($0.name) }
+            let presets: [PresetCommand] = other ? [.translate, .improve] : [.improve, .translate]
+            actions += presets.compactMap { preset in input.commands.first { $0.preset == preset && builtins.contains($0.name) } }
         }
         // The user's own used anywhere, the most used in this app first, then overall, then in the catalog's order.
         let own = input.commands.enumerated().filter { _, command in

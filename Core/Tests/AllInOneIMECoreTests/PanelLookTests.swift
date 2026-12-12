@@ -65,58 +65,50 @@ struct PanelLookTests {
 
     // MARK: - Results
 
-    @Test func resultsSayTheirTwoKeysTheSentenceAsTypedAndEachStyle() throws {
+    /// An AI command's results are its conversation (0.7.8): the footer's keys are @question's, the versions carry the
+    /// labels the AI gave them (no style tags any more), and the original comes last, as `0`.
+    @Test func anAICommandsResultsSayTheirTwoKeysAndTheOriginalLast() throws {
         let c = translating()
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi there."), CandidateLine("Hello.")],
-                                       rewrites: [Rewrite(style: "简洁", line: CandidateLine("嗨！")),
-                                                  Rewrite(style: "黑话", line: CandidateLine("拉通一下"))]),
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nlabel: 口语\nHi there.\n---\nHello.\n```")]),
                       isFinal: true, id: 1)
-        try #require(c.phase == .choosing)
+        try #require(c.phase == .choosing && c.isAIChat)
         let model = zh.model(for: c)
-        #expect(model.hints == hints([("⏎", "上屏"), ("⌘C", "复制")]))
-        #expect(en.model(for: c).hints == hints([("⏎", "insert"), ("⌘C", "copy")]))
+        #expect(model.footerHints.hints == hints([("⏎", "发送"), ("⇧⏎", "上屏")]))
+        #expect(en.model(for: c).footerHints.hints == hints([("⏎", "send"), ("⇧⏎", "insert")]))
         // On Windows, with its keys.
         c.modifierRoles = .windows
-        #expect(PanelPresenter(config: .default, language: "en", terms: .windows).model(for: c).hints
-                == hints([("Enter", "insert"), ("Ctrl+C", "copy")]))
+        #expect(PanelPresenter(config: .default, language: "en", terms: .windows).model(for: c).footerHints.hints
+                == hints([("Enter", "send"), ("Shift+Enter", "insert")]))
         c.modifierRoles = .mac
-        // The footer's text says it all, as before.
-        #expect(model.footer.contains("数字选择") && model.footer.contains("0 原文"))
-        // Row 0: what picking it does, said beside it.
-        #expect(model.rows.first?.kind == .original && model.rows.first?.action == "保留原文" && model.rows.first?.comment == "原文")
-        #expect(en.model(for: c).rows.first?.action == "Keep original")
-        // Each style a tag, tinted by its own; the comment as it was.
-        let concise = try #require(model.rows.first { $0.text == "嗨！" })
-        #expect(concise.tag == PanelModel.Row.Tag(text: "简洁", tint: "CONCISE") && concise.comment == "简洁")
-        let jargon = try #require(model.rows.first { $0.text == "拉通一下" })
-        #expect(jargon.tag?.text == "黑话" && jargon.comment.hasPrefix("黑话"))
-        // The versions have none; nothing is pending.
-        #expect(model.rows.filter { $0.tag == nil && $0.kind == .translation }.map(\.text) == ["Hi there.", "Hello."])
+        // The footer's text says it all: 0 to 2 pick.
+        #expect(model.footer.contains("0–2 选"))
+        // The versions with their labels (none where the AI gave none), the original last; no tag, no action beside them.
+        let picked = model.rows.filter(\.pickable)
+        #expect(picked.map(\.text) == ["Hi there.", "Hello.", "你好"] && picked.map(\.comment) == ["口语", "", "原文"])
+        #expect(picked.last?.label == "0" && model.rows.allSatisfy { $0.tag == nil && $0.action == nil })
         #expect(model.pending == 0 && model.note == nil)
     }
 
-    @Test func whileTheAIWritesItsRowsHaveTheirPlacesAndTheFooterSaysWho() throws {
+    /// While the AI writes, the conversation holds no places: the original is there from the start, the footer's note
+    /// says it is being answered and Esc closes; a version streaming in takes its row before the original's.
+    @Test func whileTheAIWritesTheOriginalIsThereAndTheFooterSaysSo() throws {
         let c = translating()
         guard case .translating = c.phase else {
             Issue.record("not translating: \(c.phase)")
             return
         }
         let model = zh.model(for: c)
-        #expect(model.pending == 3)
-        #expect(model.note?.hasSuffix(" 在写…") == true && model.hints == hints([("Esc", "取消")]))
-        #expect(en.model(for: c).note?.hasSuffix(" is writing…") == true && en.model(for: c).hints == hints([("Esc", "cancel")]))
-        // The model by the name the settings give it.
-        var config = Config.default
-        config.provider = .bedrock
-        config.modelId = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
-        #expect(PanelPresenter(config: config, language: "en").model(for: c).note == "Claude Haiku 4.5 is writing…")
-        config.modelId = "something-of-my-own"
-        #expect(PanelPresenter(config: config, language: "en").model(for: c).note == "AI is writing…")
-        // The status and the footer's text as before.
-        #expect(model.status == .loading("AI 翻译中…") && model.footer == "生成中… · 0 原文 · Esc 返回")
-        // A version in: a place fewer.
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi", isComplete: false)]), isFinal: false, id: 1)
-        #expect(zh.model(for: c).pending == 2 && zh.model(for: c).rows.count == 2)
+        #expect(model.pending == 0 && model.note == nil)
+        #expect(model.rows.last?.text == "你好" && model.rows.last?.comment == "原文" && model.rows.last?.pickable == true)
+        #expect(model.footerHints.note == "回答中…" && model.footerHints.hints.last == PanelModel.Hint("Esc", "关闭"))
+        let english = en.model(for: c).footerHints
+        #expect(english.note == "Answering…" && english.hints.last == PanelModel.Hint("Esc", "close"))
+        #expect(model.status == .loading("AI 润色中…"))
+        // A version in: its row, not yet pickable, before the original's; the status goes.
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHi", isComplete: false)]), isFinal: false, id: 1)
+        let writing = zh.model(for: c)
+        #expect(writing.rows.suffix(2).map(\.text) == ["Hi", "你好"] && writing.rows.suffix(2).map(\.pickable) == [false, true])
+        #expect(writing.pending == 0 && writing.status == .none)
     }
 
     // MARK: - One @
@@ -144,7 +136,7 @@ struct PanelLookTests {
         _ = c.handleKeyDown(at)
         let model = en.model(for: c)
         let improve = try #require(model.rows.first { $0.text == "improve" })
-        #expect(improve.commentDescribes && improve.comment == "Polish in the same language, plus rewrites")
+        #expect(improve.commentDescribes && improve.comment == "Polish: a few ways to say it in the same language")
         #expect(improve.action == "choose")
         #expect(model.hints == hints([("→", "back to the app"), ("⌥+number", "pick")]))
     }

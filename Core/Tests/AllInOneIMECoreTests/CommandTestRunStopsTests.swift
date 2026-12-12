@@ -5,11 +5,13 @@ import AllInOneIMETestSupport
 
 /// A custom command's Test run in the settings service (`SettingsService.commandTest`, the Mac's document's) is the
 /// command's as it was when it started: saving the command or deleting it stops a run still under way (its request is
-/// answered `cancelled`), and what that run finds after never shows on the command of that name, not even on one made
-/// again with the name. A config file of its own; the AI is a stand-in that answers when the test lets it.
+/// answered `cancelled`, its program stopped), and what that run finds after never shows on the command of that name,
+/// not even on one made again with the name. A config file of its own; the command is a `run` one (a prompt command is
+/// an AI command since 0.7.8, edited in AI → AI commands, not on the Commands page), a shell line that notes what it
+/// says in `ran` as it starts, waits while `held` is there, then notes it in `answered` and prints it.
 @Suite(.serialized, MemorySecrets())
 struct CommandTestRunStopsTests {
-    /// Holds the stand-in's answer until it's opened.
+    /// Holds a run's start (`actionStarts`) until it's opened.
     final class Gate: Sendable {
         private let state = Locked<(open: Bool, waiting: [CheckedContinuation<Void, Never>])>(initialState: (false, []))
 
@@ -42,84 +44,87 @@ struct CommandTestRunStopsTests {
                                 library: PluginLibrary(directory: dir.appendingPathComponent("plugins"))), file)
     }
 
-    private func definition(_ prompt: String) -> AIConfig.JSONValue {
-        .object(["name": .string("polite"), "type": .string("prompt"), "prompt": .string(prompt)])
+    /// The command `name`, run in `dir`: it adds `said` to `ran` as it starts, waits while `held` is there, then adds it
+    /// to `answered` and prints it.
+    private func definition(_ said: String, name: String = "polite", in dir: URL) -> AIConfig.JSONValue {
+        let (ran, held, answered) = (dir.appendingPathComponent("ran").path, dir.appendingPathComponent("held").path,
+                                     dir.appendingPathComponent("answered").path)
+        let line = "echo '\(said)' >> '\(ran)'; while [ -e '\(held)' ]; do sleep 0.02; done; echo '\(said)' >> '\(answered)'; echo '\(said)'"
+        return .object(["name": .string(name), "type": .string("run"), "argv": .array(["/bin/sh", "-c", line].map(AIConfig.JSONValue.string))])
+    }
+
+    /// What the runs said as they started, in order: none ran, empty.
+    private func ran(in dir: URL) -> [String] {
+        let text = (try? String(contentsOf: dir.appendingPathComponent("ran"), encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").map(String.init)
     }
 
     private func item(_ service: SettingsService) -> SettingsDocument.Item? {
         service.document().field("commands.custom")?.items?.first { $0.id == "polite" }
     }
 
+    private func test(_ service: SettingsService) async -> Result<SettingsActionOutcome, SettingsProblem> {
+        await service.perform(SettingsAction(field: "commands.custom", name: "test", item: "polite", value: .string("hi")))
+    }
+
     @Test(arguments: ["save", "delete"])
     func aSaveOrADeleteStopsTheRunAndWhatItFindsNeverShows(_ change: String) async throws {
         let (service, file) = try fixture()
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be polite"))).get()
-        let (gate, asked, answered) = (Gate(), Locked(initialState: false), Locked(initialState: false))
-        service.commandTestAI = { (_: CustomCommand, _: String) async throws -> String in
-            asked.withLock { $0 = true }
-            await gate.wait()
-            answered.withLock { $0 = true }
-            return "the answer as it was"
-        }
-        let run = Task {
-            await service.perform(SettingsAction(field: "commands.custom", name: "test", item: "polite",
-                                                 value: .object(["sample": .string("hi"), "confirmed": .bool(true)])))
-        }
-        for _ in 0..<500 where !asked.withLock({ $0 }) { try await Task.sleep(nanoseconds: 10_000_000) }
-        try #require(asked.withLock { $0 } && item(service)?.running == true)
+        let dir = file.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be polite", in: dir))).get()
+        // Its program holds its answer until `held` goes.
+        let held = dir.appendingPathComponent("held")
+        try Data().write(to: held)
+        let run = Task { await test(service) }
+        for _ in 0..<500 where ran(in: dir).isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
+        try #require(ran(in: dir) == ["Be polite"] && item(service)?.running == true)
 
         if change == "save" {
             try await service.perform(SettingsAction(field: "commands.custom", name: "save", item: "polite",
-                                                     value: definition("Be very polite"))).get()
+                                                     value: definition("Be very polite", in: dir))).get()
         } else {
             try await service.perform(SettingsAction(field: "commands.custom", name: "delete", item: "polite")).get()
-            try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be brief"))).get()
+            try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be brief", in: dir))).get()
         }
-        // Stopped at once: no longer shown running, though its program (the stand-in) hasn't answered.
+        // Stopped at once: no longer shown running, though its program hasn't answered.
         #expect(item(service)?.running != true)
 
-        // Its answer, given after: its request is answered `cancelled`, and it never shows on the command of that name.
-        gate.open()
+        // Let go after: its request is answered `cancelled`, its program was stopped with it (it never answers), and
+        // what it would have found never shows on the command of that name.
+        try FileManager.default.removeItem(at: held)
         let result = await run.value
         guard case let .failure(problem) = result else { Issue.record("the run went on: \(result)"); return }
         #expect(problem.code == .cancelled)
-        for _ in 0..<500 where !answered.withLock({ $0 }) { try await Task.sleep(nanoseconds: 10_000_000) }
-        try #require(answered.withLock { $0 })
         try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(ran(in: dir) == ["Be polite"] && !FileManager.default.fileExists(atPath: dir.appendingPathComponent("answered").path))
         let shown = try #require(item(service))
-        #expect(shown.detail?.contains("the answer as it was") != true, "\(shown.detail ?? "")")
+        #expect(shown.detail?.contains("Be polite") != true, "\(shown.detail ?? "")")
     }
 
     /// Saved or deleted right after its Test run was asked for, before the run started: nothing runs at all, neither the
-    /// command as it was nor as it is now (the AI isn't asked), and the request is answered `cancelled`.
+    /// command as it was nor as it is now (no program starts), and the request is answered `cancelled`.
     @Test(arguments: ["save", "delete"])
     func aSaveOrADeleteBeforeTheRunStartsRunsNothing(_ change: String) async throws {
         let (service, file) = try fixture()
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be polite"))).get()
-        let (gate, started, asked) = (Gate(), Locked(initialState: false), Locked(initialState: [String]()))
+        let dir = file.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be polite", in: dir))).get()
+        let (gate, started) = (Gate(), Locked(initialState: false))
         service.actionStarts = {
             started.withLock { $0 = true }
             await gate.wait()
         }
-        service.commandTestAI = { (command: CustomCommand, _: String) async throws -> String in
-            asked.withLock { $0.append(command.prompt ?? "") }
-            return "an answer"
-        }
-        let run = Task {
-            await service.perform(SettingsAction(field: "commands.custom", name: "test", item: "polite",
-                                                 value: .object(["sample": .string("hi"), "confirmed": .bool(true)])))
-        }
+        let run = Task { await test(service) }
         for _ in 0..<500 where !started.withLock({ $0 }) { try await Task.sleep(nanoseconds: 10_000_000) }
         try #require(started.withLock { $0 } && item(service)?.running == true)
 
         if change == "save" {
             try await service.perform(SettingsAction(field: "commands.custom", name: "save", item: "polite",
-                                                     value: definition("Be very polite"))).get()
+                                                     value: definition("Be very polite", in: dir))).get()
         } else {
             try await service.perform(SettingsAction(field: "commands.custom", name: "delete", item: "polite")).get()
-            try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be brief"))).get()
+            try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be brief", in: dir))).get()
         }
         gate.open()
         let result = await run.value
@@ -127,30 +132,24 @@ struct CommandTestRunStopsTests {
         #expect(problem.code == .cancelled)
         // What the stopped run would still do, given the time.
         try await Task.sleep(nanoseconds: 300_000_000)
-        #expect(asked.withLock { $0 }.isEmpty)
-        #expect(item(service)?.detail?.contains("an answer") != true)
+        #expect(ran(in: dir).isEmpty)
+        #expect(item(service)?.detail?.contains("Be ") != true)  // no run's output ("Be …") on it
     }
 
     /// A Test run is the command as it was when it was asked for: changed in config.json by something else meanwhile (a
-    /// sync, an editor), which stops nothing, the run asks the AI with the instruction it had, and what it finds isn't
-    /// shown on the command as it is now (answered `cancelled`).
+    /// sync, an editor), which stops nothing, the run runs the program it had, and what it finds isn't shown on the
+    /// command as it is now (answered `cancelled`).
     @Test func aRunIsTheCommandAsItWasWhenAskedFor() async throws {
         let (service, file) = try fixture()
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be polite"))).get()
-        let (gate, started, asked) = (Gate(), Locked(initialState: false), Locked(initialState: [String]()))
+        let dir = file.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be polite", in: dir))).get()
+        let (gate, started) = (Gate(), Locked(initialState: false))
         service.actionStarts = {
             started.withLock { $0 = true }
             await gate.wait()
         }
-        service.commandTestAI = { (command: CustomCommand, _: String) async throws -> String in
-            asked.withLock { $0.append(command.prompt ?? "") }
-            return "an answer"
-        }
-        let run = Task {
-            await service.perform(SettingsAction(field: "commands.custom", name: "test", item: "polite",
-                                                 value: .object(["sample": .string("hi"), "confirmed": .bool(true)])))
-        }
+        let run = Task { await test(service) }
         for _ in 0..<500 where !started.withLock({ $0 }) { try await Task.sleep(nanoseconds: 10_000_000) }
         try #require(started.withLock { $0 })
 
@@ -163,36 +162,32 @@ struct CommandTestRunStopsTests {
 
         gate.open()
         let result = await run.value
-        #expect(asked.withLock { $0 } == ["Be polite"])
+        #expect(ran(in: dir) == ["Be polite"])
         guard case let .failure(problem) = result else { Issue.record("shown on the command as it is now: \(result)"); return }
         #expect(problem.code == .cancelled)
-        #expect(item(service)?.detail?.contains("an answer") != true)
+        #expect(item(service)?.detail?.contains("Be polite") != true)
     }
 
     /// Another command saved while a Test run is under way stops nothing: the run's answer shows on its command.
     @Test func anotherCommandSavedMeanwhileLeavesTheRunAsItIs() async throws {
         let (service, file) = try fixture()
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be polite"))).get()
+        let dir = file.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try await service.perform(SettingsAction(field: "commands.custom", name: "save", value: definition("Be polite", in: dir))).get()
         let (gate, started) = (Gate(), Locked(initialState: false))
         service.actionStarts = {
             started.withLock { $0 = true }
             await gate.wait()
         }
-        service.commandTestAI = { (_: CustomCommand, _: String) async throws -> String in "an answer" }
-        let run = Task {
-            await service.perform(SettingsAction(field: "commands.custom", name: "test", item: "polite",
-                                                 value: .object(["sample": .string("hi"), "confirmed": .bool(true)])))
-        }
+        let run = Task { await test(service) }
         for _ in 0..<500 where !started.withLock({ $0 }) { try await Task.sleep(nanoseconds: 10_000_000) }
         try #require(started.withLock { $0 })
         try await service.perform(SettingsAction(field: "commands.custom", name: "save",
-                                                 value: .object(["name": .string("brief"), "type": .string("prompt"),
-                                                                 "prompt": .string("Be brief")]))).get()
+                                                 value: definition("Be brief", name: "brief", in: dir))).get()
         gate.open()
         let result = await run.value
-        #expect(try result.get().message == "✓ an answer")
-        #expect(item(service)?.detail?.contains("an answer") == true)
+        #expect(try result.get().message == "✓ Be polite")
+        #expect(item(service)?.detail?.contains("Be polite") == true)
     }
 
     /// `CommandTrial.run` stopped before it starts runs nothing: no snippet filled, no AI asked, no program.

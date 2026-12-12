@@ -48,12 +48,12 @@
 < {"id":18,"re":21,"type":"result","handled":true}
 > {"id":22,"type":"keyDown","sid":1,"t":3750,"key":{"vk":79,"scan":24,"text":"o","textIgnoringModifiers":"o"},"ctx":{"sel":[4,4],"before":"hi\r\n"}}
 < {"id":19,"re":22,"type":"result","handled":true}
-# Return runs the command: level two, the draft converted while the versions stream in
+# Return runs the command: the conversation shows versions as they stream in
 > {"id":23,"type":"keyDown","sid":1,"t":3950,"key":{"vk":13,"scan":28,"text":"\r","textIgnoringModifiers":"\r"},"ctx":{"sel":[4,4],"before":"hi\r\n"}}
 < {"id":20,"re":23,"type":"result","handled":true}
 #! run tasks
-# The panel's rows: 0 the text as typed, then the versions. Row 1 is "Hello."
-#! click row 1
+# The panel's rows: versions first, then 0 the text as typed. Row 1 is "Hello."
+#! click row 0
 < {"id":21,"type":"apply","sid":1,"focus":1,"outputs":[{"op":"panel","shown":false},{"op":"commit","text":"Hello."}]}
 > {"id":24,"re":21,"type":"applied","ok":true,"ctx":{"sel":[10,10],"before":"hi\r\nHello."}}
 > {"id":25,"type":"blur","sid":1}

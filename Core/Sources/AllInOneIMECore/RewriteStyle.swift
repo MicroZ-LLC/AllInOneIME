@@ -99,6 +99,10 @@ public struct RewriteStyle: Equatable, Sendable {
     /// The jargon (黑话) preset (it can use the user's own jargon list).
     public static let jargonTag = "JARGON"
     public static let jargonName = "黑话"
+    /// Its name in every interface language the String Catalog has it in (`style.jargon`, `name(in:)`), its Chinese
+    /// first: what a prompt asking for it may say (`Config.improveAsksForJargon`), one migrated from the rewrite styles
+    /// being in the interface language it was moved in. A test keeps it to the catalog's.
+    public static let jargonNames = [jargonName, "行話", "Jargon", "Jerga", "Jargão", "業界用語", "업계 용어"]
 
     public static func named(_ name: String) -> RewriteStyle? {
         let key = name.trimmingCharacters(in: .whitespaces)

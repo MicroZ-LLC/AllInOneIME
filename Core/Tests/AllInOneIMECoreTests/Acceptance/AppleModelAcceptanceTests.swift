@@ -249,21 +249,14 @@ enum AppleAcceptance {
         return text
     }
 
-    /// The tags of the lines the system prompt asks for ("EN", "EN", "EN", "STYLE_POLISH" …), read from its
-    /// "Reply in exactly this format" block.
-    static func formatTags(_ system: String) -> [String] {
-        guard let start = system.range(of: "Reply in exactly this format and nothing else:\n") else { return [] }
-        let block = system[start.upperBound...].components(separatedBy: "\n\n").first ?? ""
-        return block.split(separator: "\n").map { String($0.prefix { $0 != ":" }) }
-    }
+    /// A well-formed answer to an AI command's request (0.7.8: `@improve` and `@translate` are AI commands, whose versions
+    /// come in the `drafts` block, `AIDrafts`): three labelled versions.
+    static let draftsVersions = (1...3).map { "Sample line \($0) 样例。" }
+    static let draftsAnswer = AIDrafts.block(draftsVersions, labels: ["One", "Two", "Three"])
 
-    static func tags(_ answer: String) -> [String] {
-        answer.split(separator: "\n").map { String($0.prefix { $0 != ":" }) }
-    }
-
-    /// A well-formed answer for `system`'s format: a line per tag.
-    static func answer(for system: String) -> String {
-        formatTags(system).enumerated().map { "\($0.element): Sample line \($0.offset + 1) 样例。" }.joined(separator: "\n")
+    /// The labels of the versions of an AI command's answer (an example's), in order: what each version is.
+    static func draftLabels(_ answer: String) -> [String] {
+        AICommand.round(question: "", written: answer, complete: true).versions.map { AICommand.labelled($0).label }
     }
 
     /// The (user, assistant) example pairs of a writing request: every message but the last.
@@ -379,46 +372,52 @@ struct AppleModelAcceptanceTests {
     // MARK: S3 Same prompts
 
     /// Every writing request: the instructions, the text and the settings are the other providers'; the examples are
-    /// those of the other providers in the input's own language whose answer has the same lines.
+    /// those of the other providers in the input's own language whose answer has the same lines. 0.7.8: `@improve` and
+    /// `@translate` are AI commands, which ask for their versions in the `drafts` block, and an example answers in one:
+    /// "the same lines" are the same versions, told by their labels.
     @Test func s3_sameInstructionsAndOnlyExamplesInTheInputsLanguageWithTheSameLines() throws {
-        let inputs = ["我今天有点不舒服", "i dont feel so good today", "这个PR我review一下明天给你反馈", "오늘 몸이 좀 안 좋아요",
-                      "आज मेरी तबीयत ठीक नहीं है", "je me sens pas tres bien aujourdhui"]
-        var withExamples = 0
-        for (configName, base) in AcceptanceGolden.configs(.bedrock) {
-            for input in inputs {
-                for mode in [WritingMode.improve, .translate, .both] {
-                    let label = "\(configName) \(mode) \(input)"
-                    var appleConfig = base
-                    appleConfig.provider = .apple
-                    let other = Prompt.request(for: input, mode: mode, config: base)
-                    let apple = Prompt.request(for: input, mode: mode, config: appleConfig)
-                    #expect(apple.system == other.system, "\(label)")
-                    #expect(apple.inferenceConfig == other.inferenceConfig, "\(label)")
-                    #expect(apple.messages.last == other.messages.last, "\(label)")
-                    #expect(apple.messages.last?.role == "user" && apple.messages.last?.content.first?.text == input)
-                    let system = other.system.map(\.text).joined(separator: "\n\n")
-                    let wanted = A.formatTags(system)
-                    #expect(!wanted.isEmpty, "\(label)")
-                    let language = OutputLanguage(base.language(of: input))
-                    let expected = A.pairs(other).filter {
-                        OutputLanguage(base.language(of: $0.prompt)) == language && A.tags($0.response) == wanted
-                    }
-                    #expect(A.pairs(apple) == expected, "\(label)")
-                    // Roles alternate user / assistant, ending with the user's text.
-                    #expect(apple.messages.enumerated().allSatisfy { $0.element.role == ($0.offset % 2 == 0 ? "user" : "assistant") })
-                    if !expected.isEmpty { withExamples += 1 }
+        // The interface language pinned: an AI command's request asks for its labels in it, and tests running
+        // alongside change it.
+        try UIText.$scopedLanguage.withValue("en") {
+            let inputs = ["我今天有点不舒服", "i dont feel so good today", "这个PR我review一下明天给你反馈", "오늘 몸이 좀 안 좋아요",
+                          "आज मेरी तबीयत ठीक नहीं है", "je me sens pas tres bien aujourdhui"]
+            var withExamples = 0
+            for (configName, base) in AcceptanceGolden.configs(.bedrock) {
+                for input in inputs {
+                    for mode in [WritingMode.improve, .translate, .both] {
+                        let label = "\(configName) \(mode) \(input)"
+                        var appleConfig = base
+                        appleConfig.provider = .apple
+                        let other = Prompt.request(for: input, mode: mode, config: base)
+                        let apple = Prompt.request(for: input, mode: mode, config: appleConfig)
+                        #expect(apple.system == other.system, "\(label)")
+                        #expect(apple.inferenceConfig == other.inferenceConfig, "\(label)")
+                        #expect(apple.messages.last == other.messages.last, "\(label)")
+                        #expect(apple.messages.last?.role == "user" && apple.messages.last?.content.first?.text == input)
+                        let system = other.system.map(\.text).joined(separator: "\n\n")
+                        #expect(system.contains("```drafts"), "\(label)")
+                        let language = OutputLanguage(base.language(of: input))
+                        let inItsLanguage = A.pairs(other).filter { OutputLanguage(base.language(of: $0.prompt)) == language }
+                        let wanted = inItsLanguage.first.map { A.draftLabels($0.response) }
+                        let expected = inItsLanguage.filter { A.draftLabels($0.response) == wanted }
+                        #expect(expected.allSatisfy { !A.draftLabels($0.response).isEmpty }, "\(label)")
+                        #expect(A.pairs(apple) == expected, "\(label)")
+                        // Roles alternate user / assistant, ending with the user's text.
+                        #expect(apple.messages.enumerated().allSatisfy { $0.element.role == ($0.offset % 2 == 0 ? "user" : "assistant") })
+                        if !expected.isEmpty { withExamples += 1 }
 
-                    // What reaches the model: the instructions, the examples as earlier turns, the text as the prompt.
-                    let request = AppleModel.request(from: apple, maxTokens: apple.inferenceConfig.maxTokens ?? base.maxTokens,
-                                                     contextSize: 1_000_000)
-                    #expect(request.instructions == system, "\(label)")
-                    #expect(request.examples == expected, "\(label)")
-                    #expect(request.prompt == input, "\(label)")
-                    #expect(request.temperature == base.temperature, "\(label)")
+                        // What reaches the model: the instructions, the examples as earlier turns, the text as the prompt.
+                        let request = AppleModel.request(from: apple, maxTokens: apple.inferenceConfig.maxTokens ?? base.maxTokens,
+                                                         contextSize: 1_000_000)
+                        #expect(request.instructions == system, "\(label)")
+                        #expect(request.examples == expected, "\(label)")
+                        #expect(request.prompt == input, "\(label)")
+                        #expect(request.temperature == base.temperature, "\(label)")
+                    }
                 }
             }
+            #expect(withExamples > 10)  // Chinese and English text does get examples
         }
-        #expect(withExamples > 10)  // Chinese and English text does get examples
     }
 
     @Test func s3_commandRequestsAreTheOtherProviders() throws {
@@ -442,8 +441,7 @@ struct AppleModelAcceptanceTests {
                               ("我今天有点不舒服", .translate)] {
             var config = A.bilingual
             config.setOrder([OutputLanguage.english, .chinese, OutputLanguage("ja")])
-            let system = Prompt.request(for: input, mode: mode, config: config).system.map(\.text).joined(separator: "\n\n")
-            let text = A.answer(for: system)
+            let text = A.draftsAnswer
 
             // The same text from an OpenAI-compatible API, streamed as server-sent events.
             config.provider = .openai
@@ -467,7 +465,7 @@ struct AppleModelAcceptanceTests {
 
             let model = ScriptedAppleModel.answering(text)
             let fromApple = try #require(await A.outcome(A.converter(A.apple(config), model).convert(input, mode: mode)).final)
-            #expect(!fromApple.result.isEmpty)
+            #expect(AIDrafts.versions(fromApple.result) == A.draftsVersions, "\(mode) \(input)")
             #expect(fromApple.result == fromHTTP.result, "\(mode) \(input)")
             #expect(fromApple.rawText == text)
             #expect(model.log.requests.count == 1)
@@ -476,72 +474,53 @@ struct AppleModelAcceptanceTests {
 
     // MARK: S4 Other providers unchanged
 
-    @Test func s4_otherProvidersRequestsAreByteIdenticalToRelease063() throws {
-        let groups = AcceptanceGolden.groups()
-        #expect(groups.count == AcceptanceGolden.golden063.count)
-        for (name, text) in groups {
-            let golden = try #require(AcceptanceGolden.golden063[name], "no golden for \(name)")
-            // @question's requests (in a group of commands, `commands()` in order) without the live-data and drafts rules
-            // (`AcceptanceLiveRule`); every other request as it is, so either rule leaking into it shows.
-            var compared = text
-            if name.hasSuffix("/commands") {
-                let questions = AcceptanceGolden.commands().map { $0.1 == .question }
-                let requests = text.components(separatedBy: "\n----\n")
-                #expect(requests.count == questions.count, "\(name)")
-                compared = zip(requests, questions).map { AcceptanceLiveRule.strip($0, question: $1) }.joined(separator: "\n----\n")
-            }
-            for added in AcceptanceGolden.addedSince063[name] ?? [] {
-                // A setting added after 55d496e, written with its default: it must be there exactly once, and the rest
-                // must still be 0.6.3's byte for byte.
-                #expect(text.components(separatedBy: added).count == 2, "\(name) lacks \(added)")
-                compared = compared.replacingOccurrences(of: added, with: "")
-            }
-            // D1 (the owner, 2026-12-01): `voiceInput` is kept as `voiceInputOn`, off by default; put back, the rest
-            // is 0.6.3's (`AcceptanceGolden.changedSince063`).
-            compared = try #require(AcceptanceGolden.text(compared, as063: name), "\(name) lacks a change since 0.6.3")
-            #expect(AcceptanceGolden.sha256(compared) == golden, "\(name) differs from 55d496e")
-        }
+    @Test func s4_unchangedCommandsKeepGoldensAndAICommandsUseDrafts() throws {
+        try AcceptanceGolden.assertUnchangedGroupsAndAICommandFormat()
     }
 
     // MARK: S5 Small context
 
     @Test func s5_longInputDropsExamplesFirstKeepingRoomForTheAnswer() async throws {
-        let config = A.apple(A.bilingual)
-        let sentence = "今天开会讨论了下个季度的计划，大家意见不太一致。"
-        let full = Prompt.request(for: sentence, mode: .both, config: config)
-        let allExamples = A.pairs(full).count
-        #expect(allExamples > 0)
-        var kept: [Int] = []
-        for repeats in [1, 20, 40, 60, 70, 80, 90, 100] {
-            let input = String(repeating: sentence, count: repeats)
-            let model = ScriptedAppleModel(.frameworkLike("EN: ok\nEN: ok\nEN: ok"))
-            let outcome = await A.outcome(A.converter(config, model).convert(input, mode: .both))
-            let request = try #require(model.log.requests.first)
-            let examples = A.pairs(Prompt.request(for: input, mode: .both, config: config))
-            // Left out from the first: the ones kept are the last ones, in order.
-            #expect(Array(examples.suffix(request.examples.count)) == request.examples, "\(repeats)")
-            #expect(request.prompt == input)
-            if !request.examples.isEmpty {
-                // Examples go before the answer's room does.
-                #expect(request.maximumResponseTokens >= min(config.maxTokens, 1000), "\(repeats)")
-                #expect(outcome.final != nil, "\(repeats): \(outcome)")
+        // The interface language pinned: an AI command's request asks for its labels in it, and tests running
+        // alongside change it.
+        try await UIText.$scopedLanguage.withValue("en") {
+            let config = A.apple(A.bilingual)
+            let sentence = "今天开会讨论了下个季度的计划，大家意见不太一致。"
+            let full = Prompt.request(for: sentence, mode: .both, config: config)
+            let allExamples = A.pairs(full).count
+            #expect(allExamples > 0)
+            var kept: [Int] = []
+            for repeats in [1, 20, 40, 60, 70, 80, 90, 100] {
+                let input = String(repeating: sentence, count: repeats)
+                let model = ScriptedAppleModel(.frameworkLike("EN: ok\nEN: ok\nEN: ok"))
+                let outcome = await A.outcome(A.converter(config, model).convert(input, mode: .both))
+                let request = try #require(model.log.requests.first)
+                let examples = A.pairs(Prompt.request(for: input, mode: .both, config: config))
+                // Left out from the first: the ones kept are the last ones, in order.
+                #expect(Array(examples.suffix(request.examples.count)) == request.examples, "\(repeats)")
+                #expect(request.prompt == input)
+                if !request.examples.isEmpty {
+                    // Examples go before the answer's room does.
+                    #expect(request.maximumResponseTokens >= min(config.maxTokens, 1000), "\(repeats)")
+                    #expect(outcome.final != nil, "\(repeats): \(outcome)")
+                }
+                kept.append(request.examples.count)
             }
-            kept.append(request.examples.count)
-        }
-        #expect(kept.first == allExamples)  // a short text keeps them all
-        #expect(zip(kept, kept.dropFirst()).allSatisfy { $0 >= $1 })  // fewer as the text grows
-        #expect(kept.contains { $0 > 0 && $0 < allExamples })  // some dropped, some kept
-        #expect(kept.last == 0)
+            #expect(kept.first == allExamples)  // a short text keeps them all
+            #expect(zip(kept, kept.dropFirst()).allSatisfy { $0 >= $1 })  // fewer as the text grows
+            #expect(kept.contains { $0 > 0 && $0 < allExamples })  // some dropped, some kept
+            #expect(kept.last == 0)
 
-        // A larger context (macOS 27) keeps more of them for the same text.
-        let input = String(repeating: sentence, count: 80)
-        let small = ScriptedAppleModel(.frameworkLike("EN: ok"), contextSize: 4096)
-        let large = ScriptedAppleModel(.frameworkLike("EN: ok"), contextSize: 8192)
-        _ = await A.outcome(A.converter(config, small).convert(input))
-        _ = await A.outcome(A.converter(config, large).convert(input))
-        let smallKept = try #require(small.log.requests.first).examples.count
-        let largeKept = try #require(large.log.requests.first).examples.count
-        #expect(largeKept > smallKept)
+            // A larger context (macOS 27) keeps more of them for the same text.
+            let input = String(repeating: sentence, count: 80)
+            let small = ScriptedAppleModel(.frameworkLike("EN: ok"), contextSize: 4096)
+            let large = ScriptedAppleModel(.frameworkLike("EN: ok"), contextSize: 8192)
+            _ = await A.outcome(A.converter(config, small).convert(input))
+            _ = await A.outcome(A.converter(config, large).convert(input))
+            let smallKept = try #require(small.log.requests.first).examples.count
+            let largeKept = try #require(large.log.requests.first).examples.count
+            #expect(largeKept > smallKept)
+        }
     }
 
     @Test func s5_textTooLongForTheContextGivesAClearMessage() async throws {
@@ -916,11 +895,10 @@ struct AppleModelAcceptanceTests {
     /// language, through a `Converter` with the settings being edited.
     @Test func s7_testConnectionWorksAndReportsUnavailability() async throws {
         let config = A.apple(A.bilingual)  // first input language Chinese: "我今天有点不舒服"
-        let system = Prompt.request(for: "我今天有点不舒服", config: config).system.map(\.text).joined(separator: "\n\n")
-        let model = ScriptedAppleModel.answering(A.answer(for: system))
+        let model = ScriptedAppleModel.answering(A.draftsAnswer)
         let passed = await A.outcome(A.converter(config, model).convert("我今天有点不舒服"))
         let final = try #require(passed.final)
-        #expect(final.result.versions.first?.text != nil || final.result.translations.first != nil)
+        #expect(AIDrafts.versions(final.result) == A.draftsVersions)
 
         let off = ScriptedAppleModel(.answer([]), availability: .appleIntelligenceNotEnabled)
         let failed = await A.outcome(A.converter(config, off).convert("我今天有点不舒服"))
@@ -953,46 +931,55 @@ struct AppleModelAcceptanceTests {
     // MARK: S9 Commands
 
     @Test func s9_writingCommandsWorkThroughTheOnDeviceModel() async throws {
-        let config = A.apple(A.bilingual)
-        for (input, mode) in [("我今天有点不舒服", WritingMode.improve), ("i dont feel so good today", .improve),
-                              ("我今天有点不舒服", .translate), ("i dont feel so good today", .translate),
-                              ("我今天有点不舒服", .both)] {
-            let body = Prompt.request(for: input, mode: mode, config: config)
-            let system = body.system.map(\.text).joined(separator: "\n\n")
-            let text = A.answer(for: system)
-            let model = ScriptedAppleModel.answering(text)
-            let outcome = await A.outcome(A.converter(config, model).convert(input, mode: mode))
-            let final = try #require(outcome.final, "\(mode) \(input): \(outcome)")
-            let plan = WritingPlan.make(mode, text: input, config: config)
-            #expect(final.result == CandidateParser.parse(text, isFinal: true, output: plan.versions, translations: plan.translations),
-                    "\(mode) \(input)")
-            #expect(!final.result.isEmpty)
-            let request = try #require(model.log.requests.first)
-            #expect(request.instructions == system && request.prompt == input)
+        // The interface language pinned: an AI command's request asks for its labels in it, and tests running
+        // alongside change it.
+        try await UIText.$scopedLanguage.withValue("en") {
+            let config = A.apple(A.bilingual)
+            for (input, mode) in [("我今天有点不舒服", WritingMode.improve), ("i dont feel so good today", .improve),
+                                  ("我今天有点不舒服", .translate), ("i dont feel so good today", .translate),
+                                  ("我今天有点不舒服", .both)] {
+                let body = Prompt.request(for: input, mode: mode, config: config)
+                let system = body.system.map(\.text).joined(separator: "\n\n")
+                let model = ScriptedAppleModel.answering(A.draftsAnswer)
+                let outcome = await A.outcome(A.converter(config, model).convert(input, mode: mode))
+                let final = try #require(outcome.final, "\(mode) \(input): \(outcome)")
+                // 0.7.8: the versions the conversation offers are those of the answer's `drafts` block, with their labels.
+                #expect(AIDrafts.versions(final.result) == A.draftsVersions, "\(mode) \(input)")
+                #expect(AIDrafts.labels(final.result) == ["One", "Two", "Three"], "\(mode) \(input)")
+                let request = try #require(model.log.requests.first)
+                #expect(request.instructions == system && request.prompt == input)
+            }
         }
     }
 
     @Test func s9_questionCustomPromptAndSelectionCommandsWork() async throws {
-        let tweet = CustomCommand(name: "tweetit", type: .prompt, prompt: "Rewrite this as a short tweet.")
-        var config = A.apple(A.bilingual)
-        config.customCommands = [tweet]
-        let custom = try #require(Command.catalog(config.customCommands).first { $0.name == "tweetit" })
-        let runs: [(Command, String, String)] = [
-            (.question, "什么是量子计算？", "量子计算利用量子比特的叠加和纠缠来处理信息。"),
-            (.question, Prompt.question("总结一下", about: "The meeting moved to Friday at 3pm."), "会议改到周五下午三点。"),
-            (custom, "we shipped the new release today", "We shipped it! 🚀"),
-            (.edit, Prompt.editRequest(instruction: "translate: ja", text: "我今天有点不舒服"), "今日はちょっと体調が悪いです。"),
-            (.edit, Prompt.editRequest(instruction: "improve", text: "i dont feel so good today"), "I don't feel so good today."),
-        ]
-        for (command, input, answer) in runs {
-            let model = ScriptedAppleModel.answering(answer)
-            let outcome = await A.outcome(A.converter(config, model).generate(command, input: input))
-            let final = try #require(outcome.final, "\(command.name): \(outcome)")
-            #expect(final.result.versions.first?.text == answer)
-            let request = try #require(model.log.requests.first)
-            #expect(request.instructions == Prompt.commandRequest(command, input: input, config: config).system.map(\.text)
-                .joined(separator: "\n\n"))
-            #expect(request.prompt == input)
+        // The interface language pinned: an AI command's request asks for its labels in it, and tests running
+        // alongside change it.
+        try await UIText.$scopedLanguage.withValue("en") {
+            let tweet = CustomCommand(name: "tweetit", type: .prompt, prompt: "Rewrite this as a short tweet.")
+            var config = A.apple(A.bilingual)
+            config.customCommands = [tweet]
+            let custom = try #require(Command.catalog(config.customCommands).first { $0.name == "tweetit" })
+            let runs: [(Command, String, String)] = [
+                (.question, "什么是量子计算？", "量子计算利用量子比特的叠加和纠缠来处理信息。"),
+                (.question, Prompt.question("总结一下", about: "The meeting moved to Friday at 3pm."), "会议改到周五下午三点。"),
+                (custom, "we shipped the new release today", "We shipped it! 🚀"),
+                (.edit, Prompt.editRequest(instruction: "translate: ja", text: "我今天有点不舒服"), "今日はちょっと体調が悪いです。"),
+                (.edit, Prompt.editRequest(instruction: "improve", text: "i dont feel so good today"), "I don't feel so good today."),
+            ]
+            for (command, input, answer) in runs {
+                let model = ScriptedAppleModel.answering(answer)
+                let outcome = await A.outcome(A.converter(config, model).generate(command, input: input))
+                let final = try #require(outcome.final, "\(command.name): \(outcome)")
+                #expect(final.result.versions.first?.text == answer)
+                let request = try #require(model.log.requests.first)
+                // 0.7.8: a prompt command is an AI command, whose request is `AICommand`'s, the other providers' too.
+                let expected = command.isAICommand
+                    ? AICommand.request(AICommand.spec(command, text: input, config: config), input: input, config: config)
+                    : Prompt.commandRequest(command, input: input, config: config)
+                #expect(request.instructions == expected.system.map(\.text).joined(separator: "\n\n"), "\(command.name)")
+                #expect(request.prompt == input)
+            }
         }
     }
 

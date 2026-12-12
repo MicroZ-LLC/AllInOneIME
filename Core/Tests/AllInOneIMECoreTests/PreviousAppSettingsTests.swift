@@ -26,11 +26,11 @@ struct PreviousAppSettingsTests {
         await withInterfaceLanguage("en") {
             var config = Config.default
             config.codingLanguage = "python"
-            config.appProfiles = [slack: AppProfile(inputLanguage: .english, rewriteStyles: ["正式"], typeOut: false, translateAlways: true,
+            config.appProfiles = [slack: AppProfile(inputLanguage: .english, typeOut: false, translateAlways: true,
                                                     autocomplete: true, suggestions: false)]
             #expect(config.previousAppSettings(appName: { _ in "Slack" }).map(\.text)
                     == ["Slack: starts in English, Always Translate as You Type, Autocomplete always on, "
-                        + "results not typed out, rewrites: Formal"], "its suggestions off aren't said")
+                        + "results not typed out"], "its suggestions off aren't said")
             var code = AppProfile()
             code.startingInput = .code
             config.appProfiles = [slack: code]

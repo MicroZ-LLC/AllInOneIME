@@ -120,12 +120,6 @@ struct AIConfigTests {
         #expect(rows.compactMap { if case let .refused(r) = $0.status { return r } else { return nil } }.contains("https:// addresses only"))
     }
 
-    @Test func stylesTakeNamesTagsOrEnglishNames() throws {
-        let rows = try rows(#"{"changes": [{"key": "rewriteStyles", "value": ["Casual", "FORMAL", "简洁", "casual"]}]}"#)
-        #expect(rows.first?.edit == .rewriteStyles(["口语", "正式", "简洁"]))
-        #expect(rows.first?.new == "Casual, Formal, Concise")
-    }
-
     @Test func aRateIsRoundedAsTheSliderDoes() throws {
         #expect(try rows(#"{"changes": [{"key": "typeOutRate", "value": 7.6}]}"#).first?.edit == .typeOutRate(8))
         #expect(try rows(#"{"changes": [{"key": "typeOutRate", "value": 0.17}]}"#).first?.new == "6 s each")
@@ -453,14 +447,14 @@ struct AIConfigTests {
         // Whatever passes the checks, applied, gives a config that reads back the same and stays in its limits.
         let preview = try preview("""
             {"changes": [{"key": "outputLanguages", "value": ["fr", "fr", "de"]}, {"key": "inputLanguages", "value": ["en", "en"]},
-                         {"key": "rewriteStyles", "value": []}, {"key": "typeOutRate", "value": 40}]}
+                         {"key": "typeOutRate", "value": 40}]}
             """).get()
         var config = self.config
         AIConfig.apply(preview.edits, to: &config)
         let data = try JSONEncoder().encode(config)
         #expect(try JSONDecoder().decode(Config.self, from: data) == config)
         #expect(config.outputLanguages == [OutputLanguage("fr"), OutputLanguage("de")] && config.inputLanguages == [.english])
-        #expect(config.rewriteStyles.isEmpty && config.typeOutRate == 40)
+        #expect(config.typeOutRate == 40)
     }
 
     // MARK: - The prompt
@@ -519,13 +513,15 @@ struct AIConfigTests {
     }
 
     @Test func theOtherPromptsAreUnchanged() throws {
-        // `RefineTests` checks every normal request against release 0.6.3's; the Assistant's own is none of them.
+        // `RefineTests` checks the normal requests against release 0.6.3's; the Assistant's own is none of them.
         let url = try #require(Bundle.module.url(forResource: "prompts-release-0.6.3", withExtension: "json", subdirectory: "Fixtures"))
-        let golden = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-        // @question's gained the live-data and versions rules since (`RefineTests`); without them, every request is as 0.6.3
-        // built it.
-        let now = try JSONSerialization.jsonObject(with: PromptGolden.json(withoutLiveDataRule: true)) as? [String: Any]
-        #expect(golden.map { NSDictionary(dictionary: $0) } == now.map { NSDictionary(dictionary: $0) })
+        let golden = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        // @question's gained the live-data and versions rules since (`RefineTests`); without them, @question's and @edit's are
+        // as 0.6.3 built them (the writing and custom prompt requests changed in 0.7.8, as AI commands).
+        let now = try #require(try JSONSerialization.jsonObject(with: PromptGolden.json(withoutLiveDataRule: true)) as? [String: Any])
+        for name in ["question", "question-about-selection", "edit"] {
+            #expect((now[name] as? NSDictionary) == (golden[name] as? NSDictionary), "\(name) changed")
+        }
         let all = String(decoding: try PromptGolden.json(), as: UTF8.self)
         #expect(!all.contains("AllInOneIME, an input method on a Mac, as the user describes"))
     }

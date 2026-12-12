@@ -13,7 +13,6 @@ struct QuestionKeysTests {
         config.anthropic = ProviderSettings(baseURL: "https://\(endpoint)")
         config.rememberQuestions = false
         config.outputLanguages = [.english]
-        config.rewriteStyles = []
         let fixed = config
         let converter = Converter(client: BedrockClient(session: QCStubProtocol.session()),
                                   loadConfig: { fixed }, loadKey: { _, _ in "sk-test" }, loadJargon: { _ in [] })
@@ -33,7 +32,8 @@ struct QuestionKeysTests {
         host.type(input)
         host.press(FakeHost.enter)
         #expect(host.settle { host.composer.phase == .choosing }, "\(host.composer.phase)")
-        #expect(host.composer.isQuestionChat == (command == "q"), "draft=\(host.composer.draft), command=\(String(describing: host.composer.activeCommand)), rows=\(String(describing: host.panel?.rows.map(\.text)))")
+        // 0.7.8: `@improve` is an AI command, in the conversation as `@question` is.
+        #expect(host.composer.isQuestionChat, "draft=\(host.composer.draft), command=\(String(describing: host.composer.activeCommand)), rows=\(String(describing: host.panel?.rows.map(\.text)))")
     }
 
     private func requests(_ endpoint: String) -> Int { QCStubProtocol.bodies(endpoint).count }
@@ -88,19 +88,37 @@ struct QuestionKeysTests {
         #expect(host.document == "Answer: q1" && host.panel == nil)
     }
 
-    @Test func improveKeepsReturnInsertAndShiftReturnRefine() {
+    /// 0.7.8 (AI commands, spec rule 7): `@improve` runs in the conversation with `@question`'s keys: ⇧⏎ inserts
+    /// version 1, a digit picks its version, ⏎ on a typed line sends the next round and inserts nothing, Esc closes and
+    /// leaves nothing (the old ⏎ inserts / ⇧⏎ refines are gone).
+    @Test func improveRunsInTheConversationWithTheQuestionsKeys() {
+        let versions = AIDrafts.block(["Improved sentence.", "Better sentence."])
         let (insert, insertEndpoint) = host()
-        QCStubProtocol.enqueue(insertEndpoint, .answer("EN: Improved sentence."))
+        QCStubProtocol.enqueue(insertEndpoint, .answer(versions))
         answered(insert, command: "i", input: "bad sentence")
-        insert.press(FakeHost.enter)
-        #expect(requests(insertEndpoint) == 1 && insert.document == "Improved sentence.")
+        insert.press(acceptanceShiftReturn)
+        #expect(requests(insertEndpoint) == 1 && insert.document == "Improved sentence." && insert.panel == nil)
+
+        let (pick, pickEndpoint) = host()
+        QCStubProtocol.enqueue(pickEndpoint, .answer(versions))
+        answered(pick, command: "i", input: "bad sentence")
+        pick.type("2")
+        #expect(requests(pickEndpoint) == 1 && pick.document == "Better sentence." && pick.panel == nil)
 
         let (refine, refineEndpoint) = host()
-        QCStubProtocol.enqueue(refineEndpoint, .answer("EN: Improved sentence."), .answer("EN: Short."))
+        QCStubProtocol.enqueue(refineEndpoint, .answer(versions), .answer(AIDrafts.block(["Short."])))
         answered(refine, command: "i", input: "bad sentence")
         refine.type("shorter")
+        refine.press(FakeHost.enter)
+        #expect(refine.settle { requests(refineEndpoint) == 2 && refine.composer.chatRound == 2 && refine.composer.phase == .choosing })
+        #expect(refine.document.isEmpty && refine.composer.chatRounds.last?.question == "shorter")
         refine.press(acceptanceShiftReturn)
-        #expect(refine.settle { requests(refineEndpoint) == 2 && refine.composer.phase == .choosing })
-        #expect(refine.document.isEmpty && refine.composer.refineHistory == ["shorter"])
+        #expect(refine.document == "Short." && refine.panel == nil)
+
+        let (close, closeEndpoint) = host()
+        QCStubProtocol.enqueue(closeEndpoint, .answer(versions))
+        answered(close, command: "i", input: "bad sentence")
+        close.press(FakeHost.escape)
+        #expect(requests(closeEndpoint) == 1 && close.document.isEmpty && close.panel == nil && !close.composer.isComposing)
     }
 }

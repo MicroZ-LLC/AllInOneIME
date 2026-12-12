@@ -114,14 +114,14 @@ extension OpenAIStreamErrorsAcceptanceTests {
     @Test func aConversionAfterADataErrorEventIsNotRemembered() async throws {
         let host = "oai252-data-converter.test"
         let failure = try #require(Self.dataErrors.first)
-        StubURLProtocol.register(host: host, [Self.sse(failure.streamed), Self.json(Self.completion(Self.answer)),
-                                              Self.sse(Self.streamed(Self.answer))])
+        StubURLProtocol.register(host: host, [Self.sse(failure.streamed), Self.json(Self.completion(Self.drafts)),
+                                              Self.sse(Self.streamed(Self.drafts))])
         let config = openAI(host)
         let converter = Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { config },
                                   loadKey: { _, _ in Self.key })
         var final: ConversionUpdate?
         for try await update in converter.convert("辛苦了") where update.isFinal { final = update }
-        #expect(final?.result.versions.map(\.text) == Self.versions)
+        #expect(final.map { AIDrafts.versions($0.result) } == Self.versions)
         #expect(Self.streamValues(host) == [true, false])
 
         // Another sentence: the converter answers one it already converted from its cache, with no request.
@@ -133,7 +133,7 @@ extension OpenAIStreamErrorsAcceptanceTests {
             failed = error
         }
         #expect(Self.streamValues(host) == [true, false, true], "the second conversion wasn't streamed")
-        #expect(failed == nil && final?.result.versions.map(\.text) == Self.versions, "\(Self.shown(failed))")
+        #expect(failed == nil && final.map { AIDrafts.versions($0.result) } == Self.versions, "\(Self.shown(failed))")
     }
 
     /// The #248 pattern: what was given when the stream failed.
@@ -293,13 +293,14 @@ extension OpenAIStreamErrorsAcceptanceTests {
     /// The whole way through the converter: the versions come from the whole answer, in one streamed request.
     @Test func aConversionGetsAWholeJSONAnswerInOneRequest() async throws {
         let host = "oai252-whole-converter.test"
-        StubURLProtocol.register(host: host, [Self.json(Self.completion(Self.answer)), Self.json(Self.completion("EN: Wrong."))])
+        StubURLProtocol.register(host: host, [Self.json(Self.completion(Self.drafts)),
+                                              Self.json(Self.completion(AIDrafts.block(["Wrong."])))])
         let config = openAI(host)
         let converter = Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { config },
                                   loadKey: { _, _ in Self.key })
         var final: ConversionUpdate?
         for try await update in converter.convert("辛苦了") where update.isFinal { final = update }
-        #expect(final?.result.versions.map(\.text) == Self.versions)
+        #expect(final.map { AIDrafts.versions($0.result) } == Self.versions)
         #expect(Self.streamValues(host) == [true])
     }
 

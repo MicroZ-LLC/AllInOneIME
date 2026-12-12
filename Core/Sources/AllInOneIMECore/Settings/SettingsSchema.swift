@@ -76,7 +76,7 @@ struct SettingsSchema {
         [
             SettingsDocument.Section(id: "general", title: tr("通用", "General"), fields: general()),
             SettingsDocument.Section(id: "input", title: tr("输入", "Input"), fields: input()),
-            SettingsDocument.Section(id: "writing", title: tr("翻译与改写", "Translate & Rewrite"), fields: writing()),
+            SettingsDocument.Section(id: "writing", title: tr("翻译与改写", "Translate & Rewrite"), fields: aiCommands() + writing()),
             SettingsDocument.Section(id: "provider", title: tr("AI 服务", "AI Provider"), fields: provider()),
             SettingsDocument.Section(id: "request", title: tr("模型参数", "Model Settings"), fields: request()),
             SettingsDocument.Section(id: "privacy", title: tr("隐私", "Privacy"), fields: privacy()),
@@ -403,23 +403,11 @@ struct SettingsSchema {
             let kept = Self.keepingUnknown(Self.strings(value), had: codes, known: inCatalog)
             store.config.setOrder(kept.map { code in OutputLanguage.catalog.first { $0.code == code } ?? OutputLanguage(code) })
         }
-        // The styles on, in their order: a name this version doesn't know (a later version's style) too, as it is.
-        var seen = Set<String>()
-        let on = config.rewriteStyles.map { RewriteStyle.named($0)?.name ?? $0 }.filter { seen.insert($0).inserted }
-        var styles = Field(id: "rewriteStyles", kind: .choices, label: tr("改写风格", "Rewrite styles"),
-                           help: config.rewriteStyles.isEmpty ? tr("没有风格时只出 1–3 行", "With none, lines 1–3 only")
-                               : tr("用你写的语言改写，拖动排序", "In the language you wrote; drag to reorder"),
-                           value: .array(on.map(JSON.string)))
-        styles.choices = RewriteStyle.catalog.map { Choice($0.name, UIText.name($0), note: UIText.summary($0)) }
-        styles.ordered = true
-        add(styles, to: &fields) { value in
-            store.setStyleOrder(Self.keepingUnknown(Self.strings(value), had: on, known: { RewriteStyle.named($0) != nil }))
-        }
         add(toggle("improveTranslates", UIText.triggered(tr("@improve 同时翻译", "@improve also translates")), nil, config.improveTranslates),
             to: &fields) { store.config.improveTranslates = Self.bool($0) }
         var jargon = text("jargonFile", tr("黑话库", "Jargon list"),
-                          tr("「黑话」风格用的词表：文本文件，每行一个词，可以加解释。",
-                             "The Jargon style's terms: a text file, one term per line, optionally with its meaning."),
+                          UIText.triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
+                                              "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")),
                           value: config.jargonFile, placeholder: defaultJargonFile)
         jargon.picker = .file
         add(jargon, to: &fields) { value in
@@ -707,7 +695,8 @@ struct SettingsSchema {
             list.textActions = [SettingsAction.test]
             list.placeholder = tr("样例输入", "Sample input", key: "commandTrial.sample")
         }
-        list.items = config.customCommands.map { command in
+        // A prompt command is an AI command: listed in AI → AI commands (`aiCommands`), not here (owner, 0.7.8).
+        list.items = config.customCommands.filter { $0.type != .prompt }.map { command in
             let value = (try? JSONEncoder().encode(command)).flatMap { try? JSONSerialization.jsonObject(with: $0) }.flatMap(JSON.init)
             // A suggestion source: how it is doing, or why it isn't used.
             let key = CompletionSourceKey(command: command.name)
