@@ -30,6 +30,9 @@ import Testing
 // sent anywhere), `selectBackwards` replaced by Shift+← the field gets a little later, one key at a time. No key tap, no
 // key posted, no Accessibility (stubbed off: nothing read of the Mac's own apps), secure input off, the child's home and
 // keychain its own.
+//
+// 0.7.8 (AI commands, spec rules 7 and 16): `@improve` runs in the conversation; the result is picked there (⇧⏎ inserts
+// version 1, `Hello, world.`) and replaces the selected range as before.
 
 @Suite(.serialized)
 struct WeChatSelectionReplaceAcceptanceTests {

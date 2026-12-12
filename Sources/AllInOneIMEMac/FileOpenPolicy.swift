@@ -16,8 +16,11 @@ public enum FileOpenPolicy {
         case reveal
     }
 
-    /// What Terminal runs when they're opened, whatever their permissions.
-    static let runExtensions: Set<String> = ["command", "tool", "sh", "terminal", "term"]
+    /// What opening runs whatever its POSIX execute bit (Terminal scripts/sessions, Java archives, and script languages
+    /// whose default handler or launcher executes `0644` files on APFS).
+    static let runExtensions: Set<String> = [
+        "command", "tool", "sh", "zsh", "bash", "pl", "py", "rb", "jar", "terminal", "term",
+    ]
 
     /// What opening runs by its type, on a volume whose execute bit says nothing: a program (a Unix executable, a Java
     /// archive, a Windows `.exe`) or a script (shell, Perl, Python, Ruby: `public.script` covers them).
@@ -72,10 +75,9 @@ public enum FileOpenPolicy {
         }
         guard attributes?[.type] as? FileAttributeType == .typeRegular else { return .open }
         let permissions = (attributes?[.posixPermissions] as? NSNumber)?.intValue ?? 0
-        guard permissions & 0o111 != 0 else { return .open }
-        if volumeHonoursExecuteBit(resolved) { return .reveal }
-        // A volume that keeps no permissions gives every file the bit: there it's shown in Finder only when opening runs
-        // it, and a document (`report.pdf`) opens in its app.
+        if permissions & 0o111 != 0, volumeHonoursExecuteBit(resolved) { return .reveal }
+        // Either the file has no execute bit, or it sits on a volume that keeps no permissions: reveal when Launch
+        // Services takes it for a program or script, or its registered opener runs what it opens (e.g. `.fish` in kitty).
         return runsWhenOpened(resolved, openingAppID: openingAppID) ? .reveal : .open
     }
 

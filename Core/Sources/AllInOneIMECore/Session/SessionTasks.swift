@@ -257,35 +257,6 @@ public final class SessionTasks {
 
     // MARK: - Level two
 
-    /// A level-two request as the session starts it (`Composer.Effect.startConversion` and the like).
-    public struct Request: Sendable {
-        public var input: String
-        /// The command (nil: improve).
-        public var command: Command?
-        /// The commands inside the text, run first (`CommandPlan`).
-        public var plan: CommandPlan?
-        /// Past any answer kept from before (`@question`'s re-ask).
-        public var fresh: Bool
-        /// `@reply`'s web page (`Prompt.replyMessage(_:page:)` of nothing), added after its message once the commands
-        /// inside it have run.
-        public var replyPage: String
-        /// `@reply`'s context (`Composer.replyContext`).
-        public var replyContext: ReplyContext?
-        /// `@question`'s conversation in the panel (`Composer.questionConversation`).
-        public var conversation: QuestionConversation?
-
-        public init(input: String, command: Command? = nil, plan: CommandPlan? = nil, fresh: Bool = false, replyPage: String = "",
-                    replyContext: ReplyContext? = nil, conversation: QuestionConversation? = nil) {
-            self.input = input
-            self.command = command
-            self.plan = plan
-            self.fresh = fresh
-            self.replyPage = replyPage
-            self.replyContext = replyContext
-            self.conversation = conversation
-        }
-    }
-
     /// Where a request runs, as the session finds it when the request starts.
     public struct Place: Sendable {
         /// The app's own rewrite styles, or no AI at all (`AppProfile`).
@@ -321,14 +292,14 @@ public final class SessionTasks {
     public static func stream(for request: Request, in place: Place, services: SessionServices)
         -> AsyncThrowingStream<ConversionUpdate, Error> {
         let (runPlugin, runProgram, converter) = (services.runPlugin, services.runProgram, services.converter)
-        let (app, fresh, improveTranslates, pluginLanguage, commandTrigger) = (place.app, request.fresh,
-            place.improveTranslates, place.pluginLanguage, place.commandTrigger)
+        let (app, fresh, pluginLanguage) = (place.app, request.fresh, place.pluginLanguage)
         // An @question inside the text (not the request's own) is a conversation of its own.
         let conversation = request.conversation
         let conversationOf: @Sendable (Command) -> QuestionConversation? = { command in
             command == request.command ? conversation : command == .question ? QuestionConversation() : nil
         }
-        let streamFor: @Sendable (Command?, String) -> AsyncThrowingStream<ConversionUpdate, Error> = { command, input in
+        let streamFor: @Sendable (Command?, PromptText) -> AsyncThrowingStream<ConversionUpdate, Error> = { command, prompt in
+            let input = prompt.text
             // @js: the code runs in a child process, like a custom program (never in this one).
             if let command, let code = InlineCode.definition(for: command) { return runProgram(code, input) }
             // A link opens once the commands inside its text have run: their outputs go in it as they are.
@@ -336,53 +307,55 @@ public final class SessionTasks {
             if command?.kind == .message { return CommandPipeline.unchanged(input) }  // sent as written, after confirming
             if let command, command.kind == .run, let plugin = command.plugin { return runPlugin(plugin, input, pluginLanguage) }
             if let command, command.kind == .run, let custom = command.custom { return runProgram(custom, input) }
-            // @improve, @translate, or both written together: one request (`WritingMode`).
-            if command == nil || command?.kind == .convert {
-                let (mode, text) = WritingMode.parse(command, input, improveTranslates: improveTranslates, trigger: commandTrigger)
-                return converter.convert(text, mode: mode, app: app)
-            }
-            return command.map { converter.generate($0, input: input, app: app, fresh: fresh, conversation: conversationOf($0)) }
-                ?? converter.convert(input, app: app)
+            // An AI command (`@improve`, `@translate` or both written together: one request; a prompt command) is the
+            // converter's to read (`Converter.aiText`); no command, @improve.
+            return command.map {
+                converter.generate($0, input: input, app: app, fresh: fresh, conversation: conversationOf($0),
+                                   escapedLayers: prompt.escapedLayers)
+            } ?? converter.convert(input, mode: .improve, app: app)
         }
         let command = request.command
         let stream: AsyncThrowingStream<ConversionUpdate, Error>
         if let plan = request.plan, !plan.isEmpty {
-            let (replyContext, replyPage) = (request.replyContext, request.replyPage)
+            let (replyContext, replyPage, replyPageLayers) = (request.replyContext, request.replyPage, request.replyPageEscapedLayers)
             // The commands inside the text first (together), then this one on the text with their outputs.
             stream = CommandPipeline.run(plan, inner: { command, argument in
                 // Its errors (a program that ran too long) in the interface language.
-                described(streamFor(command, argument))
+                described(streamFor(command, PromptText(argument)))
             }, outer: { text in
                 // @reply: the text with the commands' outputs is what to reply (capped as what's typed is), sent with the
                 // rest of its context, and the page if it goes along.
-                guard let context = replyContext else { return streamFor(command, text) }
-                return streamFor(command, Prompt.replyMessage(context.withIntent(text)) + replyPage)
+                guard let context = replyContext else { return streamFor(command, PromptText(text)) }
+                return streamFor(command, Self.replyPlanPrompt(context: context, intent: text, replyPage: replyPage,
+                                                               replyPageEscapedLayers: replyPageLayers))
             })
         } else {
-            stream = streamFor(command, request.input)
+            stream = streamFor(command, PromptText(request.input, escapedLayers: request.escapedLayers))
         }
         // A terminal runs each line it is given: a program's output goes in as one line there, and so does
-        // an answer with line breaks (code) unless they can go in as a paste.
-        let oneLine = place.terminal && (command?.kind == .run || (command?.kind == .generate && !place.pastesInTerminal))
+        // an answer with line breaks (code) unless they can go in as a paste. Not an AI command's, whose versions are read
+        // out of its lines (`AICommand.round`): the one picked goes in as one line there (`InputSession.intoField`).
+        let ai = command?.isAICommand == true
+        let oneLine = place.terminal && (command?.kind == .run || (command?.kind == .generate && !ai && !place.pastesInTerminal))
         return oneLine ? Self.oneLine(stream) : stream
     }
 
     /// Asks again for the results shown, revised as the refinement's last instruction says ("shorter"): the same request
     /// as before (`WritingMode` from the command, as `stream(for:)` works it out), with the conversation after it.
     /// `sent`: what a command's request is sent with (`@reply`'s with its page); `conversation`: `@question`'s in the panel.
-    public func refine(_ refinement: Refinement, id: Int, sent: String?, in place: Place, converter: Converter,
-                       conversation: QuestionConversation? = nil) {
+    public func refine(_ refinement: Refinement, id: Int, sent: String?, escapedLayers: [NSRange] = [], in place: Place,
+                       converter: Converter, conversation: QuestionConversation? = nil) {
         let stream: AsyncThrowingStream<ConversionUpdate, Error>
         var generates = false
         switch refinement.request {
         case let .writing(command, input):
-            let (mode, text) = WritingMode.parse(command?.kind == .convert ? command : nil, input,
-                                                 improveTranslates: place.improveTranslates, trigger: place.commandTrigger)
-            stream = converter.convert(text, mode: mode, app: place.app, turns: refinement.turns)
+            // A preset's conversation (`Converter.aiText` reads the mode).
+            stream = converter.generate(command ?? .improve, input: input, app: place.app, turns: refinement.turns,
+                                        conversation: conversation, escapedLayers: escapedLayers)
         case let .command(command, input):
             stream = converter.generate(command, input: sent ?? input, app: place.app, fresh: refinement.fresh, turns: refinement.turns,
-                                        conversation: conversation)
-            generates = true
+                                        conversation: conversation, escapedLayers: escapedLayers)
+            generates = !command.isAICommand
         }
         // In a terminal an answer goes in on one line unless it can be pasted, as the first time.
         let oneLine = generates && place.terminal && !place.pastesInTerminal

@@ -981,7 +981,7 @@ final class AllInOneIMEInputController: IMKInputController {
         }
         cancelVoiceSession()  // never two recordings at once
         let session = DictationSession(
-            id: id, language: language,
+            id: id, language: language, chinese: services.loadSettings().typedChinese,
             onText: { [weak self] text in self?.received(.voice(.text(text, id: id))) },
             onFinish: { [weak self] result in
                 self?.voiceDidFinish(result, id: id, language: language)
@@ -1036,7 +1036,7 @@ final class AllInOneIMEInputController: IMKInputController {
             received(.voice(.failed(tr("首次使用：正在下载\(name)语音模型，好了会提示",
                                        "First use: downloading the \(name) speech model. You'll be told when it's ready"),
                                     id: id)))
-            VoiceInput.startDownload(missing) { [weak self] error in
+            VoiceInput.startDownload(missing, chinese: services.loadSettings().typedChinese) { [weak self] error in
                 self?.showNotice(error.map { tr("语音模型下载失败：", "Speech model download failed: ") + UIText.describe($0) }
                                  ?? tr("\(name)语音模型已就绪：按住 fn 说话", "\(name) speech model ready: hold fn to talk"),
                                  client: nil)

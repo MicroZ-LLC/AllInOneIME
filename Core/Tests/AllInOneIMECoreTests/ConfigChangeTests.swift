@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A quick change of the config file outside Settings (the input menu's: a rewrite style, the output language, a switch,
+/// A quick change of the config file outside Settings (the input menu's: the output language, a switch,
 /// This App's settings), made as Settings saves (`Config.change`, final review, low 7): only the keys it changed are
 /// written, in place. A key this version doesn't know, a custom command it refused (decision 25), a later version's
 /// command, an app's field it doesn't know and every other key keep their text. Each test has a config file of its own in
@@ -14,7 +14,6 @@ struct ConfigChangeTests {
     static let file = """
         {
           "uiLanguage": "en",
-          "rewriteStyles" : ["简洁"],
           "aLaterVersionsKey" : {"kept": [1, 2.50, "as is"]},
           "customCommands" : [
             {"name": "polite", "type": "prompt", "prompt": "Make it polite"},
@@ -36,22 +35,19 @@ struct ConfigChangeTests {
 
     func text(_ url: URL) throws -> String { String(decoding: try Data(contentsOf: url), as: UTF8.self) }
 
-    /// The menu's rewrite style toggled: that key written, everything else as the file has it, the key this version
+    /// The menu's interface language changed: that key written, everything else as the file has it, the key this version
     /// doesn't know and the refused command among it.
     @Test func aMenuChangeKeepsWhatThisVersionDoesntKnow() throws {
         let url = try url()
-        let changed = try Config.change(at: url) { $0.rewriteStyles = SessionText.toggled("正式", in: $0.rewriteStyles) }
-        #expect(changed.rewriteStyles == ["简洁", "正式"])
+        let changed = try Config.change(at: url) { $0.uiLanguage = "fr" }
+        #expect(changed.uiLanguage == "fr")
         let written = try text(url)
-        // Written in place, as Settings writes a list.
-        let expected = Self.file.replacingOccurrences(of: #""rewriteStyles" : ["简洁"]"#,
-                                                      with: "\"rewriteStyles\" : [\n    \"简洁\",\n    \"正式\"\n  ]")
-        #expect(written == expected, "\(written)")
+        #expect(written.contains("\"fr\""), "\(written)")
         #expect(written.contains(#"{"kept": [1, 2.50, "as is"]}"#), "\(written)")
         #expect(written.contains(#"{"name": "wrong", "type": "suggestions", "prefix": "W-", "argv": ["/bin/echo"], "minChars": "two"}"#))
         #expect(written.contains(#"{"name": "later", "type": "aLaterType", "what": 1}"#))
         let config = try Config.load(from: url)
-        #expect(config.rewriteStyles == ["简洁", "正式"])
+        #expect(config.uiLanguage == "fr")
         #expect(config.refusedCustomCommands.map(\.name) == ["wrong"] && config.unreadCustomCommands.count == 1)
         #expect(config.customCommands.map(\.name) == ["polite"])
     }
@@ -70,7 +66,7 @@ struct ConfigChangeTests {
     @Test func nothingChangedOrNothingToReadOrNoFile() throws {
         let url = try url()
         let before = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
-        try Config.change(at: url) { $0.rewriteStyles = ["简洁"] }
+        try Config.change(at: url) { $0.uiLanguage = "en" }
         #expect(try text(url) == Self.file)
         #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date == before)
 

@@ -74,24 +74,25 @@ extension Converter {
         }
     }
 
-    /// A `Redaction` for `route`'s request, its texts hidden by `body`: numbered on from the session's earlier questions
-    /// when the request goes to the CLI's session (one long conversation, `ClaudeSessionManager.redacting`), else a new one.
+    /// A `Redaction` for `route`'s request, its texts hidden by `body`: always fresh and isolated from `@question`
+    /// conversations (each CLI writing request runs in its own `.oneOff` conversation and must never restore secrets
+    /// hidden in an unrelated `@question` session).
     func redacting<T>(_ route: FastRoute, _ body: (inout Redaction?) -> T) -> (redaction: Redaction?, result: T) {
-        if route.slow, let session = route.session { return session.redacting(route.config.redaction, body) }
         var redaction = Redaction(route.config.redaction)
         let result = body(&redaction)
         return (redaction, result)
     }
 
-    /// `request` sent where `route` says: the fast provider (`ChatClient.stream`), or the CLI's session.
-    func stream(_ request: ConverseRequest, _ route: FastRoute) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    /// `request` sent where `route` says: the fast provider (`ChatClient.stream`), or the CLI's session (`drafts`: an AI
+    /// command's, whose block of versions the panel reads: `sessionStream`).
+    func stream(_ request: ConverseRequest, _ route: FastRoute, drafts: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         guard route.slow else {
             return client.stream(request, config: route.config, loadCredentials: loadCredentials, loadKey: loadKey)
         }
         guard let session = route.session else {
             return AsyncThrowingStream { $0.finish(throwing: ClaudeSessionError.notInstalled) }
         }
-        return Self.sessionStream(request, session: session)
+        return Self.sessionStream(request, session: session, drafts: drafts)
     }
 
     /// `request` asked of a CLI's `session` as one message (`sessionMessage`), its answer as a provider's stream gives
@@ -101,17 +102,18 @@ extension Converter {
     /// selection, a message), which could tell the agent to send it somewhere. Both go with the request as it is made
     /// (`ClaudeSessionManager.ask(_:in:)`), however long it waits behind a question being answered. A block of versions
     /// the agent wrote anyway (`QuestionChat.Drafts`: an @question's, which nothing reads here) never shows: the text is
-    /// its first version (`Drafts.writing`).
-    static func sessionStream(_ request: ConverseRequest, session: ClaudeSessionManager) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    /// its first version (`Drafts.writing`); not for an AI command's request (`drafts`), which asks for one.
+    static func sessionStream(_ request: ConverseRequest, session: ClaudeSessionManager,
+                              drafts: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     var text = "", sent = ""
                     for try await more in session.ask(sessionMessage(request), in: .oneOff) {
-                        (text, sent) = (more, QuestionChat.Drafts.writing(more, complete: false))
+                        (text, sent) = (more, drafts ? more : QuestionChat.Drafts.writing(more, complete: false))
                         continuation.yield(.textReplaced(sent))
                     }
-                    let all = QuestionChat.Drafts.writing(text, complete: true)
+                    let all = drafts ? text : QuestionChat.Drafts.writing(text, complete: true)
                     if all != sent { continuation.yield(.textReplaced(all)) }
                     continuation.yield(.messageStop(reason: "end_turn"))
                     continuation.finish()

@@ -3,17 +3,14 @@ import Testing
 @testable import AllInOneIMECore
 
 struct ComposerTests {
-    let final = ConversionResult(
-        versions: [CandidateLine("Hi there."), CandidateLine("Hello."), CandidateLine("Hey.")],
-        rewrites: [
-            Rewrite(style: "润色", line: CandidateLine("你好呀！")),
-            Rewrite(style: "简洁", line: CandidateLine("嗨！")),
-            Rewrite(style: "正式", line: CandidateLine("您好！")),
-        ])
-
-    func rewrites(_ pairs: [(String, String)], complete: Bool = true) -> [Rewrite] {
-        pairs.map { Rewrite(style: $0.0, line: CandidateLine($0.1, isComplete: complete)) }
+    /// An AI command's answer as the model writes it (0.7.8): its versions in the `drafts` block of #290, the block not
+    /// closed yet while it comes in. The composer reads the rows out of it.
+    static func answer(_ versions: [String], complete: Bool = true) -> ConversionResult {
+        let block = "```drafts\n" + versions.joined(separator: "\n---\n") + (complete ? "\n```" : "")
+        return ConversionResult(versions: [CandidateLine(block, isComplete: complete)])
     }
+
+    let final: ConversionResult = ComposerTests.answer(["Hi there.", "Hello.", "Hey."])
 
     /// Most tests below use the original Space action key; the "Action key" section covers
     /// ⌥Space (the default) and the Option tap.
@@ -76,22 +73,11 @@ struct ComposerTests {
     @Test func aResultIsTypedOutWhenAsked() {
         let (c, _) = translating()
         c.typesResults = true
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hello.")]), isFinal: true, id: 1)
-        let effects = c.handleKeyDown(spaceKey).effects
-        // The draft goes (nothing inserted at once), then the line is typed out.
+        _ = c.receive(Self.answer(["Hello."]), isFinal: true, id: 1)
+        let effects = c.handleKeyDown(shiftEnterKey).effects
+        // The draft goes (nothing inserted at once), then the version is typed out.
         #expect(effects.contains(.typeOut("Hello.")) && !effects.contains(.commit("Hello.")))
         #expect(c.phase == .idle && c.draft.isEmpty)
-    }
-
-    @Test func translationsAreRowsWithTheirLanguage() {
-        let (c, _) = translating()
-        let result = ConversionResult(translations: [Translation(language: OutputLanguage("ja"), line: CandidateLine("すごいね")),
-                                                     Translation(language: .english, line: CandidateLine("Awesome"))],
-                                      rewrites: [Rewrite(style: "简洁", line: CandidateLine("好"))])
-        _ = c.receive(result, isFinal: true, id: 1)
-        #expect(c.choices.map(\.kind) == [.original, .translation("ja"), .translation("en"), .rewrite("简洁")])
-        #expect(c.choices.map(\.label) == ["0", "1", "2", "3"])  // numbered on, as shown
-        #expect(c.highlighted == 1)  // the first translation, not the original
     }
 
     @Test func idlePassesThroughNonLetters() {
@@ -175,159 +161,139 @@ struct ComposerTests {
         #expect(c.markedText.isEmpty)
     }
 
-    @Test func levelTwoSpaceWaitsForFirstEnglishLine() {
+    /// Before the first version is all in, Space and ⏎ insert nothing; the original is always ready (⇧⏎).
+    @Test func theOriginalIsReadyBeforeTheFirstVersion() {
         let (c, _) = translating()
-        let partial = ConversionResult(versions: [CandidateLine("Hi th", isComplete: false)])
-        #expect(c.receive(partial, isFinal: false, id: 1) == [.showPanel])
-        #expect(c.highlighted == 1)
-        #expect(c.handleKeyDown(spaceKey).effects.isEmpty)
+        #expect(c.receive(Self.answer(["Hi th"], complete: false), isFinal: false, id: 1) == [.showPanel])
+        #expect(c.handleKeyDown(spaceKey).effects.isEmpty && commits(c.handleKeyDown(enterKey)).isEmpty)
         #expect(c.phase == .translating(id: 1))
-        #expect(commits(c.handleKeyDown(k("0"))) == ["你好"])  // the original is always ready
+        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["你好"])
     }
 
+    /// An AI command's conversation (0.7.8), with `@question`'s keys: the versions 1…n then `0` the original; digits pick,
+    /// ⇧⏎ inserts version 1, and so does ⏎ with nothing typed on the line (Space then inserts nothing).
     @Test func levelTwoChoices() {
         let (c, _) = translating()
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(c.phase == .choosing)
-        #expect(c.choices.map(\.label) == ["0", "1", "2", "3", "4", "5", "6"])
-        #expect(c.choices.map(\.kind) == [.original, .version, .version, .version,
-                                          .rewrite("润色"), .rewrite("简洁"), .rewrite("正式")])
-        #expect(commits(c.handleKeyDown(spaceKey)) == ["Hi there."])
-        #expect(c.phase == .idle)
+        #expect(c.phase == .choosing && c.isAIChat)
+        #expect(c.choices.map(\.label) == ["1", "2", "3", "0"])
+        #expect(c.choices.map(\.kind) == [.version, .version, .version, .original])
+        #expect(c.handleKeyDown(spaceKey).effects.isEmpty && c.phase == .choosing)
+        #expect(commits(c.handleKeyDown(enterKey)) == ["Hi there."] && c.phase == .idle)
+        let (s, _) = translating()
+        _ = s.receive(final, isFinal: true, id: 1)
+        #expect(commits(s.handleKeyDown(shiftEnterKey)) == ["Hi there."] && s.phase == .idle)
 
-        for (digit, expected) in [("2", "Hello."), ("4", "你好呀！"), ("5", "嗨！"), ("6", "您好！"), ("0", "你好")] {
+        for (digit, expected) in [("2", "Hello."), ("3", "Hey."), ("0", "你好")] {
             let (d, _) = translating()
             _ = d.receive(final, isFinal: true, id: 1)
             #expect(commits(d.handleKeyDown(k(digit))) == [expected])
         }
         let (e, _) = translating()
         _ = e.receive(final, isFinal: true, id: 1)
-        #expect(e.handleKeyDown(k("9")).effects.isEmpty)
-        #expect(commits(e.handleKeyDown(enterKey)) == ["Hi there."])  // like Space: the highlighted row
+        #expect(e.handleKeyDown(k("9")).effects.isEmpty && e.phase == .choosing)
     }
 
-    @Test func returnInsertsTheHighlightedRow() {
+    @Test func shiftReturnInsertsTheHighlightedRow() {
         let (c, _) = translating()
         _ = c.receive(final, isFinal: true, id: 1)
+        // ↓ from the line onto version 1, then version 2.
         _ = c.handleKeyDown(downKey)
-        #expect(commits(c.handleKeyDown(enterKey)) == ["Hello."])
-        // Row 0 is the sentence as typed.
+        _ = c.handleKeyDown(downKey)
+        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["Hello."])
+        // The last row is the sentence as typed.
         let (d, _) = translating()
         _ = d.receive(final, isFinal: true, id: 1)
-        _ = d.handleKeyDown(upKey)
-        #expect(commits(d.handleKeyDown(enterKey)) == ["你好"])
-        // Before the first line is complete Return waits, like Space; 0 is always ready.
-        let (e, _) = translating()
-        _ = e.receive(ConversionResult(versions: [CandidateLine("Hi th", isComplete: false)]), isFinal: false, id: 1)
-        #expect(e.handleKeyDown(enterKey) == .consumed() && e.phase == .translating(id: 1))
-        #expect(commits(e.handleKeyDown(k("0"))) == ["你好"])
+        for _ in 0..<4 { _ = d.handleKeyDown(downKey) }
+        #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["你好"])
     }
 
-    @Test func arrowsMoveHighlightAndWrap() {
+    /// Once the answer is in the continue line is selected, no row; ↓ moves onto version 1 and down the rows, past the last
+    /// back to the line; ↑ stops at the first (no wrapping round, as in `@question`).
+    @Test func arrowsMoveBetweenTheLineAndTheRows() {
         let (c, _) = translating()
         _ = c.receive(final, isFinal: true, id: 1)
+        #expect(c.chatHighlight == nil)
         _ = c.handleKeyDown(downKey)
-        #expect(c.highlighted == 2)
+        _ = c.handleKeyDown(downKey)
+        #expect(c.highlighted == 1)
         _ = c.handleKeyDown(upKey)
         _ = c.handleKeyDown(upKey)
         #expect(c.highlighted == 0)
-        _ = c.handleKeyDown(upKey)
-        #expect(c.highlighted == 6)
-        #expect(commits(c.handleKeyDown(spaceKey)) == ["您好！"])
+        for _ in 0..<3 { _ = c.handleKeyDown(downKey) }
+        #expect(c.choices[c.highlighted].kind == .original)
+        _ = c.handleKeyDown(downKey)
+        #expect(c.chatHighlight == nil)
+        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["Hi there."])
     }
 
-    @Test func rewritesThatOnlyChangePunctuationAreHidden() {
+    /// Versions are shown as the answer streams in (spec rule 8): the last one, still coming in, can't be picked, and no
+    /// digit picks until it's all in.
+    @Test func versionsAppearAsTheyComeIn() {
         let (c, _) = translating()
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi.")], rewrites: rewrites([("润色", " 你好 ")])),
-                      isFinal: true, id: 1)
-        #expect(c.choices.map(\.label) == ["0", "1"])
-
-        let (d, _) = translating()
-        _ = d.receive(ConversionResult(versions: [CandidateLine("Hi.")],
-                                       rewrites: rewrites([("润色", "你好。"), ("正式", "您好。")])),
-                      isFinal: true, id: 1)
-        // "你好。" is the original plus a full stop: hidden, and the formal rewrite takes the next label, 2.
-        #expect(d.choices.map(\.label) == ["0", "1", "2"])
-        #expect(d.choices.last?.kind == .rewrite("正式"))
-        #expect(commits(d.handleKeyDown(k("2"))) == ["您好。"])
-
-        let (e, _) = translating()
-        _ = e.receive(ConversionResult(versions: [CandidateLine("Hi.")],
-                                       rewrites: rewrites([("润色", "您好！"), ("正式", "您好。")])),
-                      isFinal: true, id: 1)
-        #expect(e.choices.map(\.label) == ["0", "1", "2"])  // 正式 (formal) repeats the 润色 (polish) wording
-        #expect(e.choices.last?.kind == .rewrite("润色"))
-    }
-
-    @Test func rewritesFollowTheModelsOrder() {
-        let (c, _) = translating()
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi.")],
-                                       rewrites: rewrites([("委婉", "你好呀，打扰啦"), ("口语", "嗨～")])),
-                      isFinal: true, id: 1)
-        #expect(c.choices.map(\.kind) == [.original, .version, .rewrite("委婉"), .rewrite("口语")])
-        #expect(c.choices.map(\.label) == ["0", "1", "2", "3"])
-    }
-
-    @Test func rewritesAppearOnceComplete() {
-        let (c, _) = translating()
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi.")], rewrites: rewrites([("润色", "你好")], complete: false)),
-                      isFinal: false, id: 1)
-        #expect(c.choices.map(\.label) == ["0", "1"])  // could still turn out to be a copy
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi.")],
-                                       rewrites: rewrites([("润色", "你好呀！")]) + rewrites([("简洁", "嗨")], complete: false)),
-                      isFinal: false, id: 1)
-        #expect(c.choices.map(\.label) == ["0", "1", "2"])
+        _ = c.receive(Self.answer(["Hi.", "Hell"], complete: false), isFinal: false, id: 1)
+        #expect(c.chatPicks.map(\.text) == ["Hi.", "Hell", "你好"])
+        #expect(c.chatPicks.map(Composer.picks) == [true, false, true] && c.choices.isEmpty)
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(c.choices.map(\.label) == ["0", "1", "2", "3", "4", "5", "6"])
+        #expect(c.choices.map(\.label) == ["1", "2", "3", "0"])
         #expect(c.phase == .choosing)
     }
 
-    @Test func onlyChineseRewritesStillMakeAResult() {
-        let (c, _) = translating()
-        _ = c.receive(ConversionResult(rewrites: rewrites([("正式", "您好！")])), isFinal: true, id: 1)
-        #expect(c.phase == .choosing)
-        #expect(c.choices[c.highlighted].kind == .rewrite("正式"))
-    }
-
-    @Test func escapeAndBackspaceReturnToTheDraft() {
-        for key in [escKey, backspaceKey] {
+    /// Esc closes the conversation and leaves nothing in the field (0.7.8), while the answer comes in or once it's in.
+    /// ⌫ with nothing typed on the line still goes back to the draft, as from an `@question`'s first round.
+    @Test func escapeClosesAndBackspaceReturnsToTheDraft() {
+        for answered in [false, true] {
             let (c, _) = translating()
-            let r = c.handleKeyDown(key)
-            #expect(r.effects == [.cancelConversion, .updateMarkedText, .showPanel])
-            #expect(c.phase == .drafting)
-            #expect(c.draft == "@improve 你好")
+            if answered { _ = c.receive(final, isFinal: true, id: 1) }
+            let r = c.handleKeyDown(escKey)
+            #expect(commits(r).isEmpty && r.effects.contains(.hidePanel), "\(answered)")
+            #expect(c.phase == .idle && c.draft.isEmpty, "\(answered)")
         }
+        let (d, _) = translating()
+        #expect(d.handleKeyDown(backspaceKey).effects == [.cancelConversion, .updateMarkedText, .showPanel])
+        #expect(d.phase == .drafting && d.draft == "@improve 你好")
+        let (e, _) = translating()
+        _ = e.receive(final, isFinal: true, id: 1)
+        _ = e.handleKeyDown(backspaceKey)
+        #expect(e.phase == .drafting && e.draft == "@improve 你好")
     }
 
-    @Test func typingInLevelTwoContinuesTheSentence() {
+    /// What is typed while the answer comes in goes on the continue line, not into the text sent (0.7.8: the sentence is
+    /// no longer continued); once the answer is in, ⏎ sends it as the next round's instruction.
+    @Test func typingWhileTheAnswerComesInIsTheNextInstruction() {
         let (c, _) = translating()
-        let r = c.handleKeyDown(k("w"))
-        #expect(r.effects.first == .cancelConversion)
-        #expect(c.phase == .drafting)
-        #expect(c.markedText == "improve › 你好w")
+        #expect(c.handleKeyDown(k("w")).effects == [.showPanel])
         type("o", c)
         _ = c.handleKeyDown(spaceKey)
-        #expect(c.draft == "@improve 你好我")
-        #expect(c.handleKeyDown(spaceKey).effects.first == .startConversion(input: "你好我", id: 2))
+        #expect(c.refineLine == "我" && c.draft == "@improve 你好" && c.phase == .translating(id: 1))
+        #expect(commits(c.handleKeyDown(enterKey)).isEmpty && c.phase == .translating(id: 1))  // it waits for the answer
+        _ = c.receive(final, isFinal: true, id: 1)
+        let sent = c.handleKeyDown(enterKey).effects
+        #expect(sent.contains {
+            if case let .startRefine(refine, id) = $0 { return id == 2 && refine.turns.last?.instruction == "我" }
+            return false
+        }, "\(sent)")
     }
 
     @Test func staleUpdatesAreIgnored() {
         let (c, _) = translating()
-        _ = c.handleKeyDown(escKey)
+        _ = c.handleKeyDown(backspaceKey)  // back to the draft (Esc would close)
         _ = c.handleKeyDown(spaceKey)  // id 2
         #expect(c.receive(final, isFinal: true, id: 1).isEmpty)
         #expect(c.fail("boom", id: 1).isEmpty)
         #expect(c.phase == .translating(id: 2))
     }
 
-    @Test func failureRetriesWithSpace() {
+    /// Round 1 failing (or bringing nothing) leaves the conversation up with what went wrong and the original to insert
+    /// (`0`); ⏎ asks again.
+    @Test func failureKeepsTheOriginalAndReturnAsksAgain() {
         let (c, _) = translating()
         #expect(c.fail("超时", id: 1) == [.showPanel])
-        #expect(c.phase == .failed("超时"))
-        #expect(c.handleKeyDown(spaceKey).effects.first == .startConversion(input: "你好", id: 2))
+        #expect(c.phase == .choosing && c.refineError == "超时" && c.choices.map(\.kind) == [.original])
+        #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 2))
         _ = c.receive(.empty, isFinal: true, id: 2)
-        #expect(c.phase == .failed("没有得到结果"))
-        #expect(commits(c.handleKeyDown(enterKey)) == ["你好"])
+        #expect(c.phase == .choosing && c.refineError == "没有得到结果")
+        #expect(commits(c.handleKeyDown(k("0"))) == ["你好"])
     }
 
     @Test func withoutACommandSpaceCommitsStraightFromTheEngine() {
@@ -449,7 +415,7 @@ struct ComposerTests {
         #expect(c.draft == "@improve 拟好")
         _ = c.handleKeyDown(spaceKey)
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(commits(c.choose(index: 3)) == ["Hey."])
+        #expect(commits(c.choose(index: 2)) == ["Hey."])  // the conversation's rows: versions 1…3, then the original
     }
 
     @Test func notReadyEngineLetsKeysThroughWithOneNotice() {
@@ -553,18 +519,6 @@ struct ComposerTests {
         type("ni", c)
         c.setInputMode(.english)
         #expect(!e.ascii)  // composing: left alone
-    }
-
-    @Test func rewritesRepeatingAMainVersionAreHidden() {
-        let (c, _) = improveDraft(english: true)
-        type("hi", c)
-        _ = c.handleKeyDown(spaceKey)
-        _ = c.handleKeyDown(spaceKey)
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi there!"), CandidateLine("Hello!")],
-                                       rewrites: rewrites([("润色", "Hi there."), ("简洁", "Hey.")])),
-                      isFinal: true, id: 1)
-        #expect(c.choices.map(\.label) == ["0", "1", "2", "3"])
-        #expect(c.choices.last?.text == "Hey.")
     }
 
     // MARK: - Voice
@@ -864,15 +818,15 @@ struct ComposerTests {
         }
     }
 
+    /// A version that only repeats the original, or another version, in other punctuation is hidden (spec rule 10).
     @Test func versionsRepeatingTheOriginalAreHidden() {
         let (c, _) = translating()
-        _ = c.receive(ConversionResult(versions: [CandidateLine("你好。"), CandidateLine("你好呀！"), CandidateLine("你好呀。")]),
-                      isFinal: true, id: 1)
-        #expect(c.choices.map(\.text) == ["你好", "你好呀！"])
-        #expect(c.choices.map(\.label) == ["0", "1"])
+        _ = c.receive(Self.answer(["你好。", "你好呀！", "你好呀。"]), isFinal: true, id: 1)
+        #expect(c.choices.map(\.text) == ["你好呀！", "你好"])
+        #expect(c.choices.map(\.label) == ["1", "0"])
         let (d, _) = translating()
-        _ = d.receive(ConversionResult(versions: [CandidateLine("你好。")]), isFinal: true, id: 1)
-        #expect(d.phase == .choosing && d.choices.count == 1)  // the model said it's fine as typed
+        _ = d.receive(Self.answer(["你好。"]), isFinal: true, id: 1)
+        #expect(d.phase == .choosing && d.choices.map(\.kind) == [.original])  // the model said it's fine as typed
     }
 
     // MARK: - Action key
@@ -1023,16 +977,17 @@ struct ComposerTests {
         let (c, _) = improveDraft(key: .enter)
         type("nihao", c)
         #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 1))
-        // In the results it inserts the highlighted line; after a failure it asks again.
+        // In the conversation it sends what is typed on the line (with nothing typed, it inserts version 1, as ⇧⏎
+        // does); after a failure it asks again.
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(commits(c.handleKeyDown(enterKey)) == ["Hi there."])
+        #expect(commits(c.handleKeyDown(enterKey)) == ["Hi there."] && c.phase == .idle)
         let (d, _) = improveDraft(key: .enter)
         type("nihao", d)
         _ = d.handleKeyDown(spaceKey)
         _ = d.handleKeyDown(enterKey)
         _ = d.fail("超时", id: 1)
         #expect(d.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 2))
-        #expect(commits(d.handleKeyDown(k("0"))) == ["你好"])  // still streaming: 0 is always ready
+        #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["你好"])  // still coming in: the original is always ready
         // An English draft is polished too.
         let (e, _) = improveDraft(key: .enter, english: true)
         type("ok", e)
@@ -1092,7 +1047,7 @@ struct ComposerTests {
         let (t, _) = translating()
         t.messages = .english
         _ = t.receive(.empty, isFinal: true, id: 1)
-        #expect(t.phase == .failed("No result"))
+        #expect(t.refineError == "No result")
         let n = Composer(engine: nil)
         n.messages = .english
         #expect(n.handleKeyDown(k("n")).effects == [.notice("Loading the dictionaries, one moment")])
@@ -1134,23 +1089,28 @@ struct ComposerTests {
         #expect(c.handleKeyDown(optionSpace) == .passThrough)
     }
 
-    @Test func optionSpaceInLevelTwoAcceptsLikeSpace() {
+    /// In the conversation the action key is ⏎: it sends what is typed on the line (nothing typed: it inserts version 1,
+    /// as ⇧⏎ does), and after a failure asks again.
+    @Test func optionSpaceInTheConversationIsReturn() {
         let (c, _) = improveDraft(key: .optionSpace)
         type("nihao", c)
         _ = c.handleKeyDown(optionSpace)
-        #expect(c.handleKeyDown(optionSpace) == .consumed())  // waits for the first line
+        #expect(commits(c.handleKeyDown(optionSpace)).isEmpty && c.phase == .translating(id: 1))  // the answer goes on
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(commits(c.handleKeyDown(optionSpace)) == ["Hi there."])
+        type("wo", c)
+        _ = c.handleKeyDown(spaceKey)
+        let sent = c.handleKeyDown(optionSpace).effects
+        #expect(sent.contains { if case .startRefine(_, 2) = $0 { return true } else { return false } }, "\(sent)")
+        let (e, _) = improveDraft(key: .optionSpace)
+        type("nihao", e)
+        _ = e.handleKeyDown(optionSpace)
+        _ = e.receive(final, isFinal: true, id: 1)
+        #expect(commits(e.handleKeyDown(optionSpace)) == ["Hi there."] && e.phase == .idle)
         let (d, _) = improveDraft(key: .optionSpace)
         type("nihao", d)
         _ = d.handleKeyDown(optionSpace)
         _ = d.fail("超时", id: 1)
         #expect(d.handleKeyDown(optionSpace).effects.first == .startConversion(input: "你好", id: 2))  // retry
-        let (e, _) = improveDraft(key: .optionSpace)
-        type("nihao", e)
-        _ = e.handleKeyDown(optionSpace)
-        _ = e.receive(final, isFinal: true, id: 1)
-        #expect(commits(e.handleKeyDown(spaceKey)) == ["Hi there."])  // Space still inserts
     }
 
     @Test func optionSpaceInAnEnglishDraft() {
@@ -1181,7 +1141,8 @@ struct ComposerTests {
         type("nihao", c)  // pending pinyin is converted first
         #expect(tapOption(c).first == .startConversion(input: "你好", id: 1))
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(commits(tapOption(c, at: 5)) == ["Hi there."])  // in level two a tap accepts
+        // In the conversation a tap is ⏎: with nothing typed on the line it inserts version 1, as ⇧⏎ does.
+        #expect(commits(tapOption(c, at: 5)) == ["Hi there."] && c.phase == .idle)
         // Space in the draft is a space, ⌥Space is not special; a tap of right ⌥ also sends (it never dictates).
         let (d, _) = improveDraft(key: .optionTap)
         type("nihao", d)
@@ -1846,6 +1807,8 @@ struct ComposerTests {
         _ = c.receive(final, isFinal: true, id: 1)
         let copy = c.handleKeyDown(KeyEvent(keyCode: 0x08, characters: "c", modifiers: .command))
         #expect(copy == .consumed([.copy("Hi there."), .notice("已复制")]) && c.phase == .choosing)
+        // ↓ onto version 1, then version 2: what ⇧⏎ would insert.
+        _ = c.handleKeyDown(downKey)
         _ = c.handleKeyDown(downKey)
         #expect(c.handleKeyDown(KeyEvent(keyCode: 0x08, characters: "c", modifiers: .command)).effects.first == .copy("Hello."))
         // With nothing to copy, ⌘C is the app's.
@@ -1855,8 +1818,8 @@ struct ComposerTests {
 }
 
 extension ComposerTests {
-    /// A held key goes no further than its first press: holding ⏎ runs the command, and the repeats don't
-    /// insert the result (or send a message shown to confirm).
+    /// A held key goes no further than its first press: holding ⏎ runs the command, and the repeats (of ⏎, ⇧⏎ or a
+    /// digit) don't insert a version (or send a message shown to confirm).
     @Test func heldKeysDontConfirm() {
         let held = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", isRepeat: true)
         let (c, _) = improveDraft(key: .enter)
@@ -1865,8 +1828,10 @@ extension ComposerTests {
         #expect(c.handleKeyDown(held) == .consumed())
         _ = c.receive(final, isFinal: true, id: 1)
         #expect(c.handleKeyDown(held) == .consumed() && c.isLevelTwo)
+        let heldShift = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift, isRepeat: true)
+        #expect(c.handleKeyDown(heldShift) == .consumed() && c.isLevelTwo)
         #expect(c.handleKeyDown(KeyEvent(keyCode: 0x12, characters: "1", isRepeat: true)) == .consumed() && c.isLevelTwo)
-        #expect(!commits(c.handleKeyDown(enterKey)).isEmpty)  // pressed again: inserted
+        #expect(!commits(c.handleKeyDown(shiftEnterKey)).isEmpty)  // pressed again: inserted
         // Other held keys still repeat (⌫ in a draft).
         let (d, _) = improveDraft(key: .enter)
         type("nihao", d)

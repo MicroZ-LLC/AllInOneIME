@@ -145,7 +145,7 @@ enum UpdateStaging {
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID))
+        UpdateRelaunch.configureDetachedSpawn(&attributes)
         var files: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&files)
         defer { posix_spawn_file_actions_destroy(&files) }
@@ -480,7 +480,7 @@ extension Result where Failure == Error {
 /// The updates as the settings, the input menu and the menu bar panel show them. Main thread.
 @MainActor
 final class UpdateController: ObservableObject {
-    static let shared = UpdateController()
+    static let shared = OffMainPublishLog.watched(UpdateController())
 
     enum State: Equatable {
         /// Not checked since launch, nothing known.

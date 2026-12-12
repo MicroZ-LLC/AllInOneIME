@@ -2,19 +2,18 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The 0.6.3 features together: refining the results in an app with its own settings (its rewrite styles, no AI),
+/// The 0.6.3 features together: refining the results in an app with its own settings (No AI),
 /// refining with Apple's on-device model (its context, its language check, its revised answers), and the recent
 /// @questions in an app with no AI.
 struct FeatureInteractionTests {
-    let quiet = "com.example.quiet", casual = "com.example.casual"
+    let quiet = "com.example.quiet"
     let shown = ConversionResult(versions: [CandidateLine("Hello there, nice to meet you.")])
 
     var config: Config {
         var config = Config.default
         config.provider = .apple
         config.setOrder([OutputLanguage.english])
-        config.rewriteStyles = ["润色", "简洁"]
-        config.appProfiles = [quiet: AppProfile(noAI: true), casual: AppProfile(rewriteStyles: ["口语"])]
+        config.appProfiles = [quiet: AppProfile(noAI: true)]
         return config
     }
 
@@ -45,18 +44,6 @@ struct FeatureInteractionTests {
             _ = try await updates(converter(stub).generate(.question, input: "why", app: quiet, turns: turns()))
         }
         #expect(stub.requests.isEmpty)
-    }
-
-    @Test func aRefineHasTheAppsRewriteStyles() async throws {
-        let casualTag = try #require(RewriteStyle.named("口语")).lineTag
-        let polishTag = try #require(RewriteStyle.named("润色")).lineTag
-        let inApp = StubAppleModel(answer: ["EN: Hi."])
-        _ = try await updates(converter(inApp).convert("hello", mode: .improve, app: casual, turns: turns()))
-        let instructions = try #require(inApp.requests.first?.instructions)
-        #expect(instructions.contains(casualTag) && !instructions.contains(polishTag))
-        let elsewhere = StubAppleModel(answer: ["EN: Hi."])
-        _ = try await updates(converter(elsewhere).convert("hello", mode: .improve, turns: turns()))
-        #expect(elsewhere.requests.first?.instructions.contains(polishTag) == true)
     }
 
     // MARK: Refine × Apple's on-device model
@@ -99,32 +86,22 @@ struct FeatureInteractionTests {
                                                              turns: turns("сделай это покороче, пожалуйста")))
         }
         #expect(russian.requests.isEmpty)
-        let chinese = StubAppleModel(answer: ["EN: Hi."])
+        // @improve's next round (0.7.8: its conversation's, no refine): the instruction goes as typed.
+        let chinese = StubAppleModel(answer: ["```drafts\nHi.\n```"])
         let done = try await updates(converter(chinese).convert("hello", mode: .improve, turns: turns("用更口语的说法再短一点")))
-        #expect(done.last?.result.versions.map(\.text) == ["Hi."])
+        #expect(chinese.requests.first?.prompt == "用更口语的说法再短一点")
+        #expect(done.last?.result.aiCommandVersions() == ["Hi."])
     }
 
     @Test func aRevisedAnswerReplacesWhatARefineShowed() async throws {
-        let stub = StubAppleModel(answer: ["EN: Hello", "EN: Hi.", "EN: Hi!"])
+        let snapshots = ["```drafts\nHello", "```drafts\nHi.", "```drafts\nHi!\n```"]
+        let stub = StubAppleModel(answer: snapshots)
         let all = try await updates(converter(stub).convert("hello", mode: .improve, turns: turns()))
-        #expect(all.allSatisfy { ["EN: Hello", "EN: Hi.", "EN: Hi!"].contains($0.rawText) })
-        #expect(all.last?.isFinal == true && all.last?.result.versions.map(\.text) == ["Hi!"])
+        #expect(all.allSatisfy { snapshots.contains($0.rawText) })
+        #expect(all.last?.isFinal == true && all.last?.result.aiCommandVersions() == ["Hi!"])
         let answer = StubAppleModel(answer: ["It is a long answer", "Short."])
         let command = try await updates(converter(answer).generate(.question, input: "why", turns: turns()))
         #expect(command.last?.rawText == "Short." && command.last?.result.versions.map(\.text) == ["Short."])
-    }
-}
-
-/// Refining in the composer when the app has no AI (turned on while the results are up): refused, the results and the
-/// instruction stay.
-extension RefineTests {
-    @Test func aRefineIsRefusedInAnAppWithNoAI() {
-        let (c, _) = results()
-        c.aiRefusal = { "No AI in this app" }
-        _ = type("shorter", c)
-        #expect(c.handleKeyDown(shiftEnterKey).effects == [.showPanel])
-        #expect(!c.isRefining && c.phase == .choosing && c.refineError == "No AI in this app" && c.refineText == "shorter")
-        #expect(c.result == first && c.refineHistory.isEmpty)
     }
 }
 
@@ -169,23 +146,25 @@ extension FeatureInteractionTests {
 
     @Test func aRefineIsHiddenWithTheMappingOfItsRequest() async throws {
         let input = "please email bob@example.com and call me"
-        let first = StubAppleModel(answer: ["EN: Please email [EMAIL_1] and call me."])
+        let block = "```drafts\nlabel: Polished\nPlease email [EMAIL_1] and call me.\n```"
+        let first = StubAppleModel(answer: [block])
         let shown = try #require(try await updates(hidingConverter(first).convert(input, mode: .improve)).last)
-        #expect(shown.result.versions.map(\.text) == ["Please email bob@example.com and call me."])
+        #expect(shown.result.aiCommandVersions() == ["Please email bob@example.com and call me."])
         #expect(first.requests.first?.prompt == "please email [EMAIL_1] and call me")
 
-        // The answer shown, and an instruction with a value of its own: the first keeps [EMAIL_1], the new one is next.
+        // @improve's next round (0.7.8: its conversation's, no refine): the answer shown, and an instruction with a value of
+        // its own: the first keeps [EMAIL_1], the new one is next.
         let turns = [Refinement.Turn(answer: shown.result, instruction: "also cc alice@corp.example")]
-        let refine = StubAppleModel(answer: ["EN: Please email [EMAIL_1], cc [EMAIL_2]."])
+        let refine = StubAppleModel(answer: ["```drafts\nPlease email [EMAIL_1], cc [EMAIL_2].\n```"])
         let refined = try #require(try await updates(hidingConverter(refine).convert(input, mode: .improve, turns: turns)).last)
         let request = try #require(refine.requests.first)
         let sent = body(request)
         #expect(!sent.contains("bob@example.com") && !sent.contains("alice@corp.example"))
-        #expect(request.prompt == Prompt.refineMessage("also cc [EMAIL_2]"))
+        #expect(request.prompt == "also cc [EMAIL_2]")
         let conversation = Array(request.examples.suffix(1))
         #expect(conversation.map(\.prompt) == ["please email [EMAIL_1] and call me"])
-        #expect(conversation.map(\.response) == ["EN: Please email [EMAIL_1] and call me."])
-        #expect(refined.result.versions.map(\.text) == ["Please email bob@example.com, cc alice@corp.example."])
+        #expect(conversation.map(\.response) == [block])
+        #expect(refined.result.aiCommandVersions() == ["Please email bob@example.com, cc alice@corp.example."])
         #expect(refined.hidden == 2)
 
         // An @question conversation's next question the same way (sent as it is: 0.6.4's conversations aren't refines).
@@ -200,13 +179,16 @@ extension FeatureInteractionTests {
     }
 
     @Test func aRevisedAnswerIsRestoredAndHeldBackLikeAnyOther() async throws {
-        let snapshots = ["EN: Mail [EMAIL_1] now", "EN: Write to [EM", "EN: Write to [EMAIL_1", "EN: Write to [EMAIL_1]."]
+        let snapshots = ["```drafts\nMail [EMAIL_1] now", "```drafts\nWrite to [EM", "```drafts\nWrite to [EMAIL_1",
+                         "```drafts\nWrite to [EMAIL_1].\n```"]
         let stub = StubAppleModel(answer: snapshots)
         let all = try await updates(hidingConverter(stub).convert("write to bob@example.com", mode: .improve))
-        let shown = all.flatMap { $0.result.versions.map(\.text) }
-        #expect(!shown.isEmpty && shown.allSatisfy { !$0.contains("[") && !$0.uppercased().contains("EMAIL") }, "\(shown)")
+        // The answer as it came in and the versions the conversation shows of it.
+        let texts = all.flatMap { $0.result.versions.map(\.text) }
+        let shown = all.flatMap { $0.result.aiCommandVersions(complete: $0.isFinal) }
+        #expect(!texts.isEmpty && (texts + shown).allSatisfy { !$0.contains("[") && !$0.uppercased().contains("EMAIL") }, "\(texts)")
         #expect(shown.contains("Mail bob@example.com now"))
-        #expect(all.last?.result.versions.map(\.text) == ["Write to bob@example.com."])
+        #expect(all.last?.result.aiCommandVersions() == ["Write to bob@example.com."])
         let answer = StubAppleModel(answer: ["Mail [EMAIL_1] now", "Write [EMAIL", "Write [EMAIL_1] today."])
         let lines = try await updates(hidingConverter(answer).generate(.question, input: "how to reach bob@example.com"))
             .flatMap { $0.result.versions.map(\.text) }

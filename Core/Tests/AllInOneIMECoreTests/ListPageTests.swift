@@ -98,8 +98,10 @@ struct ListPageTests {
         type("nihao", c)
         _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(enterKey)
-        _ = c.receive(ConversionResult(versions: (1...7).map { CandidateLine("Version \($0).") }), isFinal: true, id: 1)
-        #expect(c.choices.count == 8 && !c.choicesArePaged && panel(c).rows.count == 8)
+        // An AI command's conversation (0.7.8): its versions (at most 6) and the original, all shown, on no page.
+        let block = "```drafts\n" + (1...6).map { "Version \($0)." }.joined(separator: "\n---\n") + "\n```"
+        _ = c.receive(ConversionResult(versions: [CandidateLine(block)]), isFinal: true, id: 1)
+        #expect(c.choices.count == 7 && !c.choicesArePaged && panel(c).rows.filter { $0.choice != nil }.count == 7)
         #expect(c.handleKeyDown(right).effects.isEmpty && !panel(c).footer.contains("← →"))
     }
 

@@ -35,6 +35,9 @@ struct OpenAIStreamErrorsAcceptanceTests {
     /// The answer the backend gives without streaming: three versions, as the candidate panel reads them.
     static let answer = "EN: Thanks for waiting.\nEN: Sorry for the wait.\nEN: Appreciate your patience.\n"
     static let versions = ["Thanks for waiting.", "Sorry for the wait.", "Appreciate your patience."]
+    /// The same versions as an AI command's answer gives them (0.7.8: the `drafts` block, `AIDrafts`), for the tests that
+    /// go through the converter.
+    static let drafts = AIDrafts.block(versions)
     /// What the user typed: never in a log line.
     static let typed = "oai248-typed-text 辛苦了"
 
@@ -78,7 +81,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         config.uiLanguage = "en"
         config.provider = .openai
         config.openai = ProviderSettings(model: model, baseURL: "https://\(host)/v1", effort: "", temperature: temperature)
-        config.rewriteStyles = []
         return config
     }
 
@@ -547,13 +549,13 @@ struct OpenAIStreamErrorsAcceptanceTests {
     /// The whole way through the converter (a command's request): the versions come from the answer without streaming.
     @Test func aConversionGetsTheAnswerWithoutStreaming() async throws {
         let host = "oai248-converter.test"
-        StubURLProtocol.register(host: host, [Self.sse(Self.issueStream), Self.json(Self.completion(Self.answer))])
+        StubURLProtocol.register(host: host, [Self.sse(Self.issueStream), Self.json(Self.completion(Self.drafts))])
         let config = openAI(host)
         let converter = Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { config },
                                   loadKey: { _, _ in Self.key })
         var final: ConversionUpdate?
         for try await update in converter.convert("辛苦了") where update.isFinal { final = update }
-        #expect(final?.result.versions.map(\.text) == Self.versions)
+        #expect(final.map { AIDrafts.versions($0.result) } == Self.versions)
         #expect(Self.streamValues(host) == [true, false])
     }
 

@@ -353,10 +353,27 @@ extension Composer {
         case let .write(command):
             return writeOneAt(command)
         case .edit:
-            return writeOneAt(.improve)
+            return editOneAt()
         case .askFront:
             return pickAhead()
         }
+    }
+
+    /// The edit row (text typed with a selection, `OneAt.Action.edit`): what `@improve text` does on a selection
+    /// (`Command.edit`), with `@improve` deleted or renamed too: @edit doesn't depend on the presets (spec rule 4).
+    private func editOneAt() -> [Effect] {
+        if let improve = Command.preset(.improve, in: commands) { return writeOneAt(improve) }
+        var effects: [Effect] = []
+        if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
+        let text = String(draft.dropFirst(commandTrigger.count)).trimmingCharacters(in: .whitespaces)
+        guard let selected = selectionInUse, !text.isEmpty else { return effects }
+        if let refusal = aiRefusal() { return effects + [.updateMarkedText, .notice(refusal)] }
+        (draft, cursorTail) = ("\(commandTrigger)\(Command.edit.name) " + text, "")
+        setLevelOnePhase()
+        let input = Prompt.editRequest(instruction: "improve: " + text, text: selected)
+        let id = beginRequest(.edit)
+        refineRequest = .command(.edit, input: input)
+        return effects + requestStarted(.startCommand(.edit, input: input, id: id), commands: [], codeLeft: false).effects
     }
 
     /// The text given to `command`, as `@name text` gives it: the pinyin converted, the draft "@name text", run. The window

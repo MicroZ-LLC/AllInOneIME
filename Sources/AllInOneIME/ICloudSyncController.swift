@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AllInOneIMERime
 import AppKit
 import CoreGraphics
@@ -17,7 +18,7 @@ import CoreGraphics
 /// is the main thread's.
 @MainActor
 final class ICloudSyncController: ObservableObject {
-    static let shared = ICloudSyncController()
+    static let shared = OffMainPublishLog.watched(ICloudSyncController())
 
     enum Status: Equatable {
         case off

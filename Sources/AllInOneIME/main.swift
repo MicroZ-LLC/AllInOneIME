@@ -14,7 +14,7 @@ let usage = """
       --settings        run as the input method and open the settings window
       --start           …and open the start once (a fresh install), else the settings window
       --selftest [DIR] [--rime-data DATA] [--typing-lag-only | --autocomplete-only | --settings-only |
-                 --suggestions-only | --clipboard-only]
+                 --suggestions-only | --clipboard-only | --ai-commands-only]
                         drive the input controller (real Rime engine on DATA, else the installed
                         Chinese pack; live Bedrock call) with a fake text field; writes panel snapshots
                         to DIR (default /tmp/allinoneime-selftest); --typing-lag-only runs just the
@@ -24,7 +24,7 @@ let usage = """
                         --suggestions-only just suggestions' (a stand-in for api.github.com, the
                         Electron harness where ALLINONEIME_ELECTRON_HARNESS names it; no AI requests);
                         --clipboard-only just clipboard history's (a history of its own, never the
-                        clipboard's; the Electron harness as for suggestions).
+                        clipboard's; the Electron harness as for suggestions); --ai-commands-only the AI commands' images.
                         The GitHub plugin and a coding pack come from the repository's Core/: the
                         checkout this build was made from, or ALLINONEIME_SOURCE_ROOT's (skipped where
                         neither is on this Mac).
@@ -212,7 +212,8 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
                                                                queue: .main) { _ in
         MainActor.assumeIsolated { RimeFuzzy.follow(LiveConfig.currentIfValid) }
     }
-    withExtendedLifetime((server, localeChanged)) { app.run() }
+    // A stall of the main thread and the Objective-C exceptions logged, with their threads and stacks (`HangLog`).
+    withExtendedLifetime((server, localeChanged, HangLog.start())) { app.run() }
     exit(0)
 }
 
@@ -489,7 +490,7 @@ case "--selftest":
     exit(MainActor.assumeIsolated {
         SelfTest.run(snapshotDirectory: directory, typingLagOnly: arguments.contains("--typing-lag-only"),
                      autocompleteOnly: arguments.contains("--autocomplete-only"), settingsOnly: arguments.contains("--settings-only"),
-                     suggestionsOnly: arguments.contains("--suggestions-only"), clipboardOnly: arguments.contains("--clipboard-only"))
+                     suggestionsOnly: arguments.contains("--suggestions-only"), clipboardOnly: arguments.contains("--clipboard-only"), aiCommandsOnly: arguments.contains("--ai-commands-only"))
     })
 case "--showcase":
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-showcase")

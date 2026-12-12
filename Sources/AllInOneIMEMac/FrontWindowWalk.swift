@@ -43,10 +43,17 @@ public struct FrontWindowWalk<Tree: AccessibilityTree> {
     /// password field; never a whole document's value across processes just to be dropped.
     private func attributes(of element: Tree.Element) -> [String: Any] {
         var attributes: [String: Any] = tree.strings(element, [kAXRoleAttribute, kAXSubroleAttribute])
+        guard !attributes.isEmpty else { return [:] }
         if let frame = tree.frame(of: element) { attributes[FrontWindowNodes.frame] = frame }
-        guard !attributes.isEmpty, !FrontWindowNodes.isPassword(attributes) else { return attributes }
+        guard !FrontWindowNodes.isPassword(attributes) else { return attributes }
         let kind = FrontWindowNodes.node(attributes)
         if kind.isField {
+            // Fail closed: a missing subrole in `strings` may be an AX timeout on a password field, so confirm subrole
+            // explicitly via `answer` before reading any field text.
+            if attributes[kAXSubroleAttribute] == nil {
+                guard case let .told(subrole) = tree.answer(element, kAXSubroleAttribute),
+                      subrole != kAXSecureTextFieldSubrole else { return attributes }
+            }
             if let visible = tree.visibleText(of: element) {
                 attributes[FrontWindowNodes.visibleText] = visible
             } else {

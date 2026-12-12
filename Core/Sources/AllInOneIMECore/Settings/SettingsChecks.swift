@@ -8,8 +8,8 @@ import FoundationNetworking
 
 extension SettingsStore {
     /// Test Connection: one conversion with `config` as it is now, of a sentence in its first input language. Passed:
-    /// how long it took and the first version (and the first rewrite that says something else, as the candidate panel
-    /// shows them); failed: why. `loadCredentials`: Bedrock's, fetched again through the profile's whole chain (a
+    /// how long it took and the first version (and the next that says something else, with its label, as the
+    /// conversation shows them); failed: why. `loadCredentials`: Bedrock's, fetched again through the profile's whole chain (a
     /// program, STS, SSO), not the cached ones.
     public static func testConnection(_ config: Config, loadCredentials: @escaping Converter.CredentialLoader) async -> TestStatus {
         let converter = Converter(loadConfig: { config }, loadCredentials: loadCredentials)
@@ -28,17 +28,19 @@ extension SettingsStore {
                 final = update.result
                 elapsed = update.elapsed
             }
-            // Three versions with one translation language, a line each with several.
-            guard let first = final.versions.first?.text ?? final.translations.first?.line.text else {
+            // The versions of the answer's block, as the conversation shows them (`AICommand.round`).
+            let versions = AICommand.round(question: sample, written: final.versions.first?.text ?? "", complete: true).versions
+                .map(AICommand.labelled)
+            guard let first = versions.first?.text else {
                 // Said with the provider in use's name (`UIText.describe`), never Bedrock's for another.
                 let none = tr("没有返回结果", "no result")
                 guard config.provider != .bedrock else { throw BedrockError.invalidResponse(none) }
                 throw ProviderError.invalidResponse(config.provider, none)
             }
-            // Like the candidate panel: a rewrite that only changes punctuation or repeats a row isn't shown.
-            let shown = Set(([sample] + final.versions.map(\.text) + final.translations.map(\.line.text)).map(\.wordingKey))
-            let rewrite = final.rewrites.first { !shown.contains($0.line.text.wordingKey) }
-                .map { "\n" + (RewriteStyle.named($0.style).map(UIText.name) ?? $0.style) + tr("：", ": ") + $0.line.text } ?? ""
+            // Like the conversation: a version that only changes punctuation or repeats another isn't shown.
+            let shown = Set([sample, first].map(\.wordingKey))
+            let rewrite = versions.dropFirst().first { !shown.contains($0.text.wordingKey) }
+                .map { "\n" + ($0.label.isEmpty ? "" : $0.label + tr("：", ": ")) + $0.text } ?? ""
             // An OpenAI-compatible service asked without streaming (`StreamingSupport`), now or since an earlier request.
             let unstreamed = config.provider == .openai && converter.client.bedrock.streaming.skips(config.settings(for: .openai))
                 ? "\n" + tr("（没有用流式：这个服务对流式请求没有回答）", "(without streaming: this service didn't answer a streamed request)") : ""

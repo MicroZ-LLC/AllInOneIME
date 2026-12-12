@@ -35,13 +35,13 @@ extension QuestionChat {
         /// it is no block: its fence lines go, as the converter drops every other code fence (`Converter.lines`), and the
         /// answer reads as before 0.7.8. A model that wrote two blocks (review of 0.7.8) has neither shown raw: both go,
         /// the last one's versions offered.
-        public static func parse(_ text: String, complete: Bool) -> (answer: String, versions: [String]) {
+        public static func parse(_ text: String, complete: Bool, limit: Int = limit) -> (answer: String, versions: [String]) {
             var lines = Self.lines(text)
             if !complete, let last = lines.last, mayOpen(last, after: lines.dropLast()) {
                 lines.removeLast()
                 while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { lines.removeLast() }
             }
-            let blocks = scan(lines)
+            let blocks = scan(lines, limit: limit)
             guard !blocks.isEmpty else { return (lines.joined(separator: "\n"), []) }
             // The answer around the blocks: a block of versions splits it (each part trimmed, an empty line between
             // them), an empty one's fences go; one not closed (the last) is hidden while it comes in, else kept whole.
@@ -118,8 +118,9 @@ extension QuestionChat {
         }
 
         /// The blocks in `lines`, in order: each split at the `separator` lines into its versions, each trimmed, the empty
-        /// ones left out, at most `limit`; a code block in a version (`isNested`) neither closes it nor splits it.
-        static func scan(_ lines: [String]) -> [Block] {
+        /// ones left out, at most `limit` (an AI command's: `AICommand.limit`); a code block in a version (`isNested`)
+        /// neither closes it nor splits it.
+        static func scan(_ lines: [String], limit: Int = limit) -> [Block] {
             var blocks: [Block] = [], index = 0
             while index < lines.count {
                 guard isOpening(lines[index]) else {

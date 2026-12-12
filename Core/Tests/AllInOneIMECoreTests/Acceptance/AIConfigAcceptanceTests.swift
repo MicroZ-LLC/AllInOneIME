@@ -306,7 +306,6 @@ struct AIConfigAcceptanceTests {
             ("outputLanguages", ["en", "fr"], { $0.outputLanguages == [.english, OutputLanguage("fr")] }),
             ("inputLanguages", ["en", "zh"], { $0.inputLanguages == [.english, .chinese] }),
             ("defaultInput", "en", { $0.defaultInput == .english }),
-            ("rewriteStyles", ["简洁", "口语"], { $0.rewriteStyles == ["简洁", "口语"] }),
             ("candidateLayout", "vertical", { $0.candidateLayout == .vertical }),
             ("typeOut", true, { $0.typeOut }),
             ("typeOutRate", 8, { $0.typeOutRate == 8 }),
@@ -874,12 +873,12 @@ struct AIConfigAcceptanceTests {
         for sentinel in Self.sentinels { #expect(!schema.contains(sentinel)) }
     }
 
-    /// The allowlist comes with its types and allowed values: the languages and styles the app knows.
+    /// The allowlist comes with its types and allowed values; removed rewrite styles are absent.
     @Test func prompt_listsAllowedValues() {
         let request = AIConfigPrompt.request("x", context: AIC.context(AIC.base))
         let system = request.system.map(\.text).joined()
         for code in ["en", "fr", "de", "zh-Hant", "ja"] { #expect(system.contains(code)) }
-        for style in RewriteStyle.catalog { #expect(system.contains(style.name)) }
+        #expect(!system.contains("rewriteStyles"))
         #expect(system.contains("vertical") && system.contains("horizontal"))
         #expect(system.contains("5"))  // at most five languages
         #expect(system.contains("https"))
@@ -897,30 +896,9 @@ struct AIConfigAcceptanceTests {
         #expect(secrets.count == 0)
     }
 
-    /// The other prompts are byte-identical to release-0.6.3's (the goldens the other acceptance tests use).
-    @Test func prompt_existingPromptsByteIdentical() throws {
-        let groups = AcceptanceGolden.groups()
-        #expect(groups.count == AcceptanceGolden.golden063.count)
-        for (name, text) in groups {
-            let golden = try #require(AcceptanceGolden.golden063[name], "no golden for \(name)")
-            // 0.6.4's live-data rule and 0.7.8's drafts rule are in @question's requests only, once each
-            // (`AcceptanceLiveRule`); in any other request they would make it differ.
-            var compared = text
-            if name.hasSuffix("/commands") {
-                let questions = AcceptanceGolden.commands().map { $0.1 == .question }
-                let requests = text.components(separatedBy: "\n----\n")
-                #expect(requests.count == questions.count, "\(name)")
-                compared = zip(requests, questions).map { AcceptanceLiveRule.strip($0, question: $1) }.joined(separator: "\n----\n")
-            }
-            for added in AcceptanceGolden.addedSince063[name] ?? [] {
-                #expect(text.components(separatedBy: added).count == 2, "\(name) lacks \(added)")
-                compared = compared.replacingOccurrences(of: added, with: "")
-            }
-            // D1 (the owner, 2026-12-01): `voiceInput` is kept as `voiceInputOn`, off by default; put back, the rest
-            // is 0.6.3's (`AcceptanceGolden.changedSince063`).
-            compared = try #require(AcceptanceGolden.text(compared, as063: name), "\(name) lacks a change since 0.6.3")
-            #expect(AcceptanceGolden.sha256(compared) == golden, "\(name) differs from 0.6.3")
-        }
+    /// Every unchanged command request keeps its release-0.6.3 wire bytes. AI commands use the conversation format.
+    @Test func prompt_unchangedCommandsKeepGoldensAndAICommandsUseDrafts() throws {
+        try AcceptanceGolden.assertUnchangedGroupsAndAICommandFormat()
         // @config's own prompt isn't one of them.
         let config = AIConfigPrompt.request("x", context: AIC.context(AIC.base)).system.map(\.text).joined()
         let writing = Prompt.request(for: "x", mode: .improve, config: AIC.base).system.map(\.text).joined()
@@ -1025,7 +1003,7 @@ struct AIConfigAcceptanceTests {
         let env = AIC.env(hasKey: Set(Provider.allCases), typed: AIC.typedURL)
         let changes: [(String, Any)] = [
             ("outputLanguages", ["fr"]), ("inputLanguages", ["en", "zh", "fr"]), ("defaultInput", "fr"),
-            ("rewriteStyles", []), ("candidateLayout", "vertical"), ("typeOut", true), ("typeOutRate", 0.5),
+            ("candidateLayout", "vertical"), ("typeOut", true), ("typeOutRate", 0.5),
             ("typeOutVaries", true), ("rememberQuestions", false), ("redaction.enabled", true),
             ("redaction.customWords.add", ["Beta", "alpha"]), ("checkForUpdates", false), ("provider", "openai"),
             ("awsProfile", "work"), ("region", "ap-northeast-1"), ("openai.model", "gpt-6"),

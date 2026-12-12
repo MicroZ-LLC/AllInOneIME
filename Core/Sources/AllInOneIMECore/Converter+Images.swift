@@ -9,13 +9,50 @@ import Foundation
 extension Converter {
     /// `turns` with each follow-up's screenshot text (rounds 1 on; round 0's is in the first question already).
     static func withScreenshots(_ turns: [Refinement.Turn], _ conversation: QuestionConversation?) -> [Refinement.Turn] {
-        guard let attachments = conversation?.attachments, !attachments.isEmpty else { return turns }
-        return turns.enumerated().map { index, turn in
-            guard let attachment = attachments[index + 1] else { return turn }
-            var turn = turn
-            turn.instruction = Prompt.withScreenshot(turn.instruction, attachment.text)
-            return turn
+        withScreenshotsAndLayers(turns, conversation).turns
+    }
+
+    /// `withScreenshots` together with the exact UTF-16 escaped-layer ranges for each turn's instruction.
+    static func withScreenshotsAndLayers(_ turns: [Refinement.Turn], _ conversation: QuestionConversation?)
+        -> (turns: [Refinement.Turn], escapedLayers: [[NSRange]]) {
+        guard let attachments = conversation?.attachments, !attachments.isEmpty else {
+            return (turns, Array(repeating: [], count: turns.count))
         }
+        var outTurns: [Refinement.Turn] = []
+        var outLayers: [[NSRange]] = []
+        for (index, turn) in turns.enumerated() {
+            if let attachment = attachments[index + 1] {
+                var updated = turn
+                let built = Prompt.withScreenshotWithLayers(turn.instruction, attachment.text)
+                updated.instruction = built.text
+                outTurns.append(updated)
+                outLayers.append(built.escapedLayers)
+            } else {
+                outTurns.append(turn)
+                outLayers.append([])
+            }
+        }
+        return (outTurns, outLayers)
+    }
+
+    /// Hides a command's input, its own prompts, its turns, and any rounds a CLI session hasn't seen yet, passing
+    /// prompt-constructed XML-escaped layer boundaries for `input` and each turn's instruction.
+    static func hideCommandInputs(
+        _ input: String, inputLayers: [NSRange], ownPrompts: [String], turns: [Refinement.Turn],
+        turnEscapedLayers: [[NSRange]], missing: [QuestionChat.Round], chat: Bool,
+        redaction: inout Redaction?
+    ) -> (sent: String, last: String, missing: [QuestionChat.Round]) {
+        let promptInputs = [PromptText(input, escapedLayers: inputLayers)] + ownPrompts.map { PromptText($0) }
+        let sent = redaction?.hide(promptInputs).first ?? input
+        let last = hideTurns(turns, turnEscapedLayers: turnEscapedLayers, with: &redaction,
+                             wrap: chat ? { $0 } : Prompt.refineMessage) ?? sent
+        let roundLayers = Dictionary([(input, inputLayers)] + zip(turns, turnEscapedLayers).map { ($0.0.instruction, $0.1) },
+                                     uniquingKeysWith: { first, _ in first })
+        let rounds = missing.map { round in
+            QuestionChat.Round(question: redaction?.hide(round.question, escapedLayers: roundLayers[round.question] ?? []) ?? round.question,
+                               answer: redaction?.hide(round.answer) ?? round.answer)
+        }
+        return (sent, last, rounds)
     }
 
     /// How many values were hidden (`Redaction`), and the images to send of `conversation` (`images`).

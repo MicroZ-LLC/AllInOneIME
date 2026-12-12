@@ -189,9 +189,11 @@ struct OneAtNumbersAndKeyHintsTests {
         _ = rewrite.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
         type("hello", into: rewrite)
         _ = rewrite.handleKeyDown(enterKey)
-        _ = rewrite.receive(ConversionResult(versions: [CandidateLine("Better."), CandidateLine("Best.")]),
+        // 0.7.8: `@improve` is an AI command, its versions in the answer's `drafts` block, shown in the conversation:
+        // 1…n, then 0 the original (spec rule 10), plain digits that pick.
+        _ = rewrite.receive(ConversionResult(versions: [CandidateLine(AIDrafts.block(["Better.", "Best."]))]),
                             isFinal: true, id: 1)
-        #expect(model(rewrite).rows.map(\.label) == ["0", "1", "2"])
+        #expect(model(rewrite).rows.map(\.label).filter { !$0.isEmpty } == ["1", "2", "0"])
         #expect(commits(rewrite.handleKeyDown(k("2"))) == ["Best."])
     }
 
@@ -413,9 +415,11 @@ struct OneAtNumbersAndKeyHintsTests {
         off.keyHints = false
         let writing = PanelPresenter(config: on, language: "en", notice: "Saved").model(for: composer)
         let quiet = PanelPresenter(config: off, language: "en", notice: "Saved").model(for: composer)
-        #expect(writing.note != nil && writing.footerHints.note != nil)
+        // 0.7.8: `@improve` writes its versions in the conversation, whose footer's first part says it ("Answering…"):
+        // drawn as the note with the hints on, kept as the note with them off.
+        #expect(writing.footerHints.note != nil)
         #expect(quiet.footer.isEmpty && quiet.hints.isEmpty && quiet.footerHints.hints.isEmpty)
-        #expect(quiet.note == writing.note && quiet.footerHints.note == writing.footerHints.note)
+        #expect(quiet.note == writing.footerHints.note && quiet.footerHints.note == writing.footerHints.note)
         #expect(quiet.status == writing.status && quiet.detail == "Saved")
         #expect(quiet.rows == writing.rows && quiet.highlighted == writing.highlighted)
     }

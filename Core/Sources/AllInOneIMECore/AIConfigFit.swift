@@ -75,7 +75,6 @@ public struct AIConfigFit: Sendable {
         for (part, words) in Self.words where words.contains(where: { !ignoring.contains($0) && text.contains($0) }) { parts.insert(part) }
         // A language named: the languages typed in, or translated into (the rules tell them apart).
         if Self.languageNames.contains(where: text.contains) { parts.formUnion([.outputLanguages, .inputLanguages]) }
-        if Self.styleNames.contains(where: text.contains) { parts.insert(.rewriteStyles) }
         if text.hasRegion { parts.insert(.aws) }
         // The apps it names (their settings, or new ones).
         var named = Set<String>()
@@ -115,7 +114,7 @@ public struct AIConfigFit: Sendable {
 
     /// The order the parts are added in when the sentence names none of them, and after those it names: the settings
     /// people change most first.
-    static let priority: [AIConfigPrompt.Part] = [.outputLanguages, .inputLanguages, .rewriteStyles, .candidateLayout, .apps, .typing,
+    static let priority: [AIConfigPrompt.Part] = [.outputLanguages, .inputLanguages, .candidateLayout, .apps, .typing,
                                                   .provider, .privacy, .selection, .questions, .updates, .magicKey, .iCloudSync, .aws]
 
     /// The words that point to each part: English, Simplified and Traditional Chinese, Japanese, Korean, German, French,
@@ -128,8 +127,6 @@ public struct AIConfigFit: Sendable {
         .inputLanguages: ["input", "type in", "typing language", "keyboard", "default language", "language pack", "pinyin", "hangul",
                           "输入", "輸入", "打字的语言", "拼音", "语言包", "語言包", "键盘", "鍵盤", "入力", "キーボード", "입력", "한글", "키보드",
                           "eingabe", "tastatur", "saisie", "clavier", "entrada", "teclado"],
-        .rewriteStyles: ["style", "rewrite", "improve", "polish", "tone", "风格", "風格", "改写", "改寫", "语气", "語氣", "スタイル", "書き換え",
-                         "文体", "스타일", "어조", "stil", "umschreib", "estilo", "reescrib", "reescrev"],
         .candidateLayout: ["candidate", "row", "rows", "column", "horizontal", "vertical", "side by side", "one under", "候选", "候選", "横排", "竖排",
                            "橫排", "豎排", "候補", "縦", "후보", "가로", "세로", "kandidat", "zeile", "spalte", "candidat", "ligne", "colonne",
                            "candidato", "fila", "columna", "linha", "coluna"],
@@ -176,16 +173,6 @@ public struct AIConfigFit: Sendable {
         }
         names.formUnion(Language.allCases.flatMap { [$0.displayName, $0.englishName.lowercased()] })
         // "中文" names Chinese; "中" alone (in "中间") doesn't.
-        return names.filter { $0.count >= 2 }.sorted()
-    }()
-
-    /// The rewrite styles' names, in the interface's languages, lowercased.
-    static let styleNames: [String] = {
-        var names = Set<String>()
-        for style in RewriteStyle.catalog {
-            names.insert(style.name.lowercased())
-            for language in interfaceLanguages { names.insert(style.name(in: language).lowercased()) }
-        }
         return names.filter { $0.count >= 2 }.sorted()
     }()
 

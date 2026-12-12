@@ -169,7 +169,7 @@ struct DashboardSources {
 /// nothing else of it runs: no timers, no other observers, no window.
 @MainActor
 final class FloatingPanel: ObservableObject {
-    static let shared = FloatingPanel(sources: .live)
+    static let shared = OffMainPublishLog.watched(FloatingPanel(sources: .live))
 
     /// The widgets' width (`FloatingPanelView`), and the most it's ever as tall: the cards sit side by side, so more
     /// shows at once than in a list; past that, they scroll.
@@ -248,10 +248,13 @@ final class FloatingPanel: ObservableObject {
     @Published private(set) var autocompleteModel: String?
     @Published private(set) var autocompleteAvailable = false
     @Published private(set) var autocompleteDestination: String?
-    /// The widgets' height, measured by the view: the window is as tall as they need, up to `heightCap`.
+    /// The widgets' height, measured by the view (`measured(height:)`): the window is as tall as they need, up to
+    /// `heightCap`.
     @Published var listHeight: CGFloat = 0 {
         didSet { if listHeight != oldValue { resize() } }
     }
+    /// The height the view measured last, not taken yet (`measured(height:)`); nil: none waiting.
+    var pendingHeight: CGFloat?
     /// The most it may be tall on the screen it dropped down on (`maxPanelHeight`), from when it opened.
     @Published private(set) var heightCap = FloatingPanel.maxHeight
 
@@ -372,11 +375,7 @@ final class FloatingPanel: ObservableObject {
         let screens = visibleFrames()
         heightCap = Self.screen(below: anchor, in: screens).map { Self.maxPanelHeight(screenVisibleHeight: $0.height) } ?? Self.maxHeight
         let window = makeWindow()
-        // Laid out before it's shown (the view measures the widgets as it lays them out): it shows at its height at once.
-        window.setFrame(PanelPlacement.below(anchor, size: CGSize(width: Self.width, height: heightCap), visible: screens), display: false)
-        window.contentView?.layoutSubtreeIfNeeded()
-        if listHeight <= 0 { log.error("menu bar panel: the widgets weren't measured before it was shown") }
-        window.setFrame(PanelPlacement.below(anchor, size: CGSize(width: Self.width, height: height), visible: screens), display: false)
+        placeMeasured(window, below: anchor, visible: screens)  // laid out before it's shown: it shows at its height at once
         CandidatePanel.unhideAppIfHidden()
         window.orderFrontRegardless()
         observe(window)
@@ -910,10 +909,6 @@ final class FloatingPanel: ObservableObject {
 // MARK: - The window
 
 extension FloatingPanel {
-    /// What it leaves free of its screen's visible height (under the menu bar, above the Dock): its gap under the icon,
-    /// and some room above the Dock.
-    static let screenMargin: CGFloat = 24
-
     private func makeWindow() -> DashboardWindow {
         let window = DashboardWindow()
         let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
@@ -922,22 +917,6 @@ extension FloatingPanel {
         prepareWindow(window)
         self.window = window
         return window
-    }
-
-    /// The window's height now: the widgets', measured, up to `heightCap`.
-    var height: CGFloat { min(listHeight, heightCap) }
-
-    /// The most the panel is tall on a screen whose visible part (under the menu bar, above the Dock) is
-    /// `screenVisibleHeight` tall: `maxHeight`, or that less `screenMargin` on a shorter screen, so the Dock never covers
-    /// its end.
-    static func maxPanelHeight(screenVisibleHeight: CGFloat) -> CGFloat {
-        max(0, min(maxHeight, screenVisibleHeight - screenMargin))
-    }
-
-    /// The visible frame of the screen the icon at `anchor` is on: the one right under it, else the one beside it.
-    static func screen(below anchor: CGRect, in screens: [CGRect]) -> CGRect? {
-        let under = CGPoint(x: anchor.midX, y: anchor.minY - 1)
-        return screens.first { $0.contains(under) } ?? screens.first { $0.minX <= anchor.midX && anchor.midX < $0.maxX }
     }
 
     /// To the height the lists need, its top edge in place (moved up if it would leave the screen).

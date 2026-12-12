@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AllInOneIMERime
 import Foundation
 
@@ -7,7 +8,7 @@ import Foundation
 /// finishes); until then Chinese isn't an input mode and controllers type English (`LatinEngine`).
 @MainActor
 final class LanguagePackManager: ObservableObject {
-    static let shared = LanguagePackManager()
+    static let shared = OffMainPublishLog.watched(LanguagePackManager())
 
     enum State: Equatable {
         case notInstalled

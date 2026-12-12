@@ -676,48 +676,50 @@ struct QuestionChatTests {
         #expect(ChatHandoff.copied(rounds, screenshot: "\n") == ChatHandoff.copied(rounds))
     }
 
-    // MARK: - Other commands keep refining; @translate doesn't
+    // MARK: - AI commands: the same conversation
 
-    @Test func improveRefinesWithShiftReturnAndReturnInserts() {
+    /// "@`name` hello" ⏎ in English: request 1 in flight.
+    func run(_ name: String) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
         _ = c.handleKeyDown(at)
-        type("improve", c)
-        _ = c.handleKeyDown(tab)
-        type("hello", c)
-        _ = c.handleKeyDown(enterKey)
-        let first = ConversionResult(versions: [CandidateLine("Hello there."), CandidateLine("Hi.")])
-        _ = c.receive(first, isFinal: true, id: 1)
-        #expect(c.canRefine && !c.isQuestionChat)
-        type("shorter", c)
-        #expect(commits(c.handleKeyDown(enterKey)) == ["Hello there."] && c.phase == .idle)
-        let d = Composer(engine: FakeEngine(), actionKey: .enter)
-        d.setInputMode(.english)
-        _ = d.handleKeyDown(at)
-        type("improve", d)
-        _ = d.handleKeyDown(tab)
-        type("hello", d)
-        _ = d.handleKeyDown(enterKey)
-        _ = d.receive(first, isFinal: true, id: 1)
-        #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["@improve hello"])  // nothing typed: as typed
-    }
-
-    @Test func translateHasNoRefineTypingGoesBackToItsText() {
-        let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.setInputMode(.english)
-        _ = c.handleKeyDown(at)
-        type("translate", c)
+        type(name, c)
         _ = c.handleKeyDown(tab)
         type("hello", c)
         #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "hello", id: 1))
+        return c
+    }
+
+    @Test func improveIsAConversationReturnAsksAndShiftReturnInserts() {
+        // Owner, 0.7.8: @improve has @question's keys; ⏎ sends what is typed as the next round, ⇧⏎ inserts.
+        let c = run("improve")
+        let first = ConversionResult(versions: [CandidateLine("```drafts\nHello there.\n---\nHi.\n```")])
+        _ = c.receive(first, isFinal: true, id: 1)
+        #expect(c.isQuestionChat && c.isAIChat && c.choices.map(\.text) == ["Hello there.", "Hi.", "hello"])
+        type("shorter", c)
+        let refinement = Refinement(request: .writing(.improve, input: "hello"),
+                                    turns: [Refinement.Turn(answer: first, instruction: "shorter")])
+        #expect(c.handleKeyDown(enterKey).effects == [.startRefine(refinement, id: 2), .showPanel] && c.chatRound == 2)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHello.\n```")]), isFinal: true, id: 2)
+        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["Hello."] && c.phase == .idle)
+        // Nothing typed: ⇧⏎ inserts version 1, not the draft as typed.
+        let d = run("improve")
+        _ = d.receive(first, isFinal: true, id: 1)
+        #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["Hello there."])
+    }
+
+    @Test func translateIsTheSameConversationTypingIsTheNextInstruction() {
+        // Owner, 0.7.8: typing after @translate's results no longer goes back to its text: it is the next round's
+        // instruction, as for any AI command.
+        let c = run("translate")
         _ = c.receive(ConversionResult(versions: [CandidateLine("你好")]), isFinal: true, id: 1)
-        #expect(!c.canRefine && !c.typesRefine)
+        // An answer without a block is one version; the original after it.
+        #expect(c.isAIChat && c.typesRefine && c.choices.map(\.text) == ["你好", "hello"])
         type("x", c)
-        #expect(!c.isLevelTwo && c.draft == "@translate hellox")
-        #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "hellox", id: 2))
-        // ⇧⏎ on its results: as typed.
-        _ = c.receive(ConversionResult(versions: [CandidateLine("你好")]), isFinal: true, id: 2)
-        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["@translate hellox"])
+        #expect(c.isLevelTwo && c.draft == "@translate hello" && c.refineLine == "x")
+        #expect(started(c.handleKeyDown(enterKey).effects)?.0.turns.map(\.instruction) == ["x"])
+        _ = c.receive(ConversionResult(versions: [CandidateLine("你好啊")]), isFinal: true, id: 2)
+        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["你好啊"])
     }
 
     // MARK: - Saved conversations

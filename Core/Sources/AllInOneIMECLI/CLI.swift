@@ -24,7 +24,7 @@ let usage = """
            allinoneime-cli [options] --bench
            allinoneime-cli [options] --dump FILE <sentence>
 
-    Runs level two (translate / polish + rewrites) with the same Core code the input method uses.
+    Runs @improve / @translate's round 1 (their versions) with the same Core code the input method uses.
     Settings come from ~/.config/allinoneime/config.json; flags override them.
 
     options:
@@ -35,9 +35,9 @@ let usage = """
       --region REGION  Bedrock region
       --model ID       model (for Bedrock: model / inference profile ID)
       --output CODES   translation languages in order, comma-separated: en, zh, zh-Hant, ja, ko, fr, …
-      --mode MODE      improve (polish + styles), translate, or both (default)
-      --styles A,B     rewrite presets, e.g. 简洁,黑话 (presets: \(RewriteStyle.catalog.map(\.name).joined(separator: " ")))
-      --jargon FILE    your own jargon list for 黑话 (one term per line, optional "：meaning")
+      --mode MODE      improve (polish), translate, or both (default)
+      --prompt TEXT    @improve's prompt (default: as in Settings → AI → AI commands)
+      --jargon FILE    your own jargon list, for a prompt that asks for jargon (one term per line, optional "：meaning")
       --raw            also print the raw model output
       --bench          convert built-in samples in one process and report latency
       --dump FILE      save the raw event-stream response bytes to FILE (test fixtures; Bedrock)
@@ -51,7 +51,7 @@ struct Options {
     var model: String?
     var output: [OutputLanguage]?
     var mode: WritingMode = .both
-    var styles: [String]?
+    var prompt: String?
     var jargon: String?
     var raw = false
     var bench = false
@@ -88,9 +88,8 @@ func parseOptions() -> Options {
             let raw = value(arg)
             guard let mode = WritingMode(rawValue: raw) else { fail("--mode must be improve, translate or both, not \(raw)") }
             options.mode = mode
-        case "--styles":
-            options.styles = value(arg).split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
+        case "--prompt":
+            options.prompt = value(arg)
         case "--raw": options.raw = true
         case "--jargon": options.jargon = value(arg)
         case "--bench": options.bench = true
@@ -136,13 +135,14 @@ func convert(_ input: String, with converter: Converter, mode: WritingMode, raw:
         if timings.firstEnglish == nil, update.result.versions.first?.isComplete == true {
             timings.firstEnglish = update.elapsed
         }
-        var rows = update.result.versions.enumerated().map { ("\($0.offset + 1)", $0.element) }
-        rows += update.result.translations.map { ($0.language.code, $0.line) }
-        rows += update.result.rewrites.map { ($0.style, $0.line) }
-        for (label, line) in rows where line.isComplete && !printed.contains(label) {
-            printed.insert(label)
-            let note = label == RewriteStyle.jargonName ? JargonLibrary.annotation(for: line.text, entries: jargon) : nil
-            print("  [\(seconds(update.elapsed))] \(label) \(line.text)" + (note.map { "   (\($0))" } ?? ""))
+        // The versions as the conversation reads them (`AICommand.round`), each once it is all in.
+        let round = AICommand.round(question: input, written: update.result.versions.first?.text ?? "", complete: update.isFinal)
+        for (index, version) in round.versions.map(AICommand.labelled).enumerated()
+        where (update.isFinal || index < round.versions.count - 1) && !printed.contains(version.text) {
+            printed.insert(version.text)
+            let note = jargon.isEmpty ? nil : JargonLibrary.annotation(for: version.text, entries: jargon)
+            print("  [\(seconds(update.elapsed))] \(index + 1) \(version.label.isEmpty ? "" : version.label + ": ")\(version.text)"
+                  + (note.map { "   (\($0))" } ?? ""))
         }
         if update.isFinal {
             final = update.result
@@ -185,13 +185,6 @@ let benchSamples = [
     "好的",
 ]
 
-/// "改写" (rewritten) if the rewrite changed the wording, "≈原文" (≈ original) if it only changed
-/// punctuation, "无" (none) if missing.
-func rewriteStatus(_ line: CandidateLine?, original: String) -> String {
-    guard let line, !line.text.isEmpty else { return "无" }
-    return line.text.wordingKey == original.wordingKey ? "≈原文" : "改写"
-}
-
 /// What the command line asks for, with the config it overrides.
 @MainActor
 func perform(_ options: Options) async {
@@ -215,7 +208,7 @@ func perform(_ options: Options) async {
         }
     }
     if let o = options.output { config.setOrder(o) }
-    if let s = options.styles { config.rewriteStyles = s }
+    if let p = options.prompt { config.presetCommands[PresetCommand.improve.rawValue, default: PresetOverride()].prompt = p }
     if let j = options.jargon { config.jargonFile = j }
     let effectiveConfig = config
     let converter = Converter(loadConfig: { effectiveConfig })
@@ -234,24 +227,14 @@ func perform(_ options: Options) async {
             guard config.provider == .bedrock else { fail("--dump records Bedrock responses only") }
             try await dumpRawResponse(input, config: config, to: path)
         } else if options.bench {
-            let styles = RewriteStyle.resolve(config.rewriteStyles).map(\.name)
-            print("rewrite styles: \(styles.isEmpty ? "(none)" : styles.joined(separator: " "))")
             var totals: [TimeInterval] = []
-            var changed: [String: Int] = [:]
             for (i, sample) in benchSamples.enumerated() {
                 print("\(i + 1). \(sample)")
-                let (result, t) = try await convert(sample, with: converter, mode: options.mode, raw: options.raw, jargon: jargon)
-                let statuses = styles.map { style -> String in
-                    let status = rewriteStatus(result.rewrite(style), original: sample)
-                    if status == "改写" { changed[style, default: 0] += 1 }
-                    return "\(style) \(status)"
-                }
-                print("   \(statuses.joined(separator: " · ")) · first token \(seconds(t.firstToken)) · first version \(seconds(t.firstEnglish)) · total \(seconds(t.total))")
+                let (_, t) = try await convert(sample, with: converter, mode: options.mode, raw: options.raw, jargon: jargon)
+                print("   first token \(seconds(t.firstToken)) · first version \(seconds(t.firstEnglish)) · total \(seconds(t.total))")
                 totals.append(t.total)
             }
             let avg = totals.reduce(0, +) / Double(totals.count)
-            print("rewrites that changed the wording: "
-                  + styles.map { "\($0) \(changed[$0, default: 0])/\(benchSamples.count)" }.joined(separator: ", "))
             print(String(format: "average total %.2fs (first request includes connection setup)", avg))
         } else {
             guard !input.isEmpty else { fail("no input") }
