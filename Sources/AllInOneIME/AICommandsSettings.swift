@@ -4,7 +4,8 @@ import SwiftUI
 /// Settings → AI → AI commands (owner, 0.7.8; spec rule 6): one list of the AI commands, the presets first (`@improve`,
 /// `@translate`, marked "Preset"), then the user's prompt commands (no longer on the Commands page). A row picked opens
 /// its editor under the list: the name, the summary and the prompt; Save, Delete, and for an edited preset Restore Default.
-/// A deleted preset stays in the list, dimmed, with Add Back. "＋ New AI command" adds a prompt command.
+/// A deleted preset stays in the list, dimmed, with Add Back; a prompt command's Delete asks first. "＋ New AI command"
+/// adds a prompt command. The rows and what keeps a Save from going through are the core's (`AICommandRow`).
 struct AICommandsList: View {
     @ObservedObject var model: SettingsModel
     /// The row whose editor is open: a preset's id ("preset:improve") or a prompt command's name; "" a new one.
@@ -13,28 +14,14 @@ struct AICommandsList: View {
     @State private var summary = ""
     @State private var prompt = ""
     @State private var problem: String?
+    /// The prompt command whose Delete is being confirmed, as its row showed it.
+    @State private var toDelete: CustomCommand?
     /// The row opened as the list first shows: the settings images' (`SelfTest.testAICommandImages`); nil none.
     @MainActor static var openedForImage: String?
 
-    /// What a row is.
-    private struct Row: Identifiable {
-        var id: String
-        var name: String
-        var summary: String
-        var prompt: String
-        var preset: ResolvedPreset?
-    }
+    private typealias Row = AICommandRow
 
-    private var rows: [Row] {
-        let config = model.config
-        return PresetCommand.allCases.map { preset in
-            let resolved = config.preset(preset)
-            return Row(id: SettingsView.presetRow + preset.rawValue, name: resolved.name, summary: resolved.summary,
-                       prompt: resolved.prompt, preset: resolved)
-        } + config.customCommands.filter { $0.type == .prompt }.map { command in
-            Row(id: command.name, name: command.name, summary: command.summary ?? "", prompt: command.prompt ?? "", preset: nil)
-        }
-    }
+    private var rows: [Row] { model.config.aiCommandRows() }
 
     var body: some View {
         ForEach(rows) { row in
@@ -60,6 +47,16 @@ struct AICommandsList: View {
             .buttonStyle(.link)
             .onAppear {
                 if open == nil, let id = Self.openedForImage, let row = rows.first(where: { $0.id == id }) { edit(row) }
+            }
+            // A prompt command's Delete, as the Commands page asks it (a preset's has Add Back instead).
+            .confirmationDialog(tr("移除这个命令？", "Remove this command?"),
+                                isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })) {
+                Button(tr("移除", "Remove"), role: .destructive) {
+                    if let command = toDelete { model.deleteCommand(named: command.name, shown: command) }
+                    (toDelete, open) = (nil, nil)
+                }
+            } message: {
+                if let command = toDelete { Text(command.shownName(trigger: model.config.commandTrigger)) }
             }
         if open == "" { editor(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
     }
@@ -88,7 +85,8 @@ struct AICommandsList: View {
                 Spacer()
                 if !row.id.isEmpty {
                     Button(tr("删除", "Delete"), role: .destructive) {
-                        if let preset = row.preset { model.store.setPresetDeleted(preset.preset, true) } else { model.deleteCommand(named: row.id) }
+                        guard !row.deleteAsksFirst else { return toDelete = row.command }
+                        if let preset = row.preset { model.store.setPresetDeleted(preset.preset, true) }
                         open = nil
                     }
                 }
@@ -106,8 +104,12 @@ struct AICommandsList: View {
         }
     }
 
+    /// Save: refused, saying why, for a name the command wouldn't answer to (`Config.presetNameProblem`,
+    /// `Config.aiCommandProblem`: as the command editor refuses it), else saved and the editor closed.
     private func save(_ row: Row) {
+        let plugins = model.plugins.map(\.name)
         if let preset = row.preset {
+            if let refused = model.config.presetNameProblem(preset.preset, name, plugins: plugins) { return problem = UIText.describe(refused) }
             model.store.savePreset(preset.preset, name: name, summary: summary, prompt: prompt)
             return open = nil
         }
@@ -117,17 +119,15 @@ struct AICommandsList: View {
         command.name = name.trimmingCharacters(in: .whitespaces)
         command.summary = summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : summary
         command.prompt = prompt
-        guard command.isValid, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              model.saveCommand(command, editing: row.id.isEmpty ? nil : row.id) else {
-            problem = tr("名字只用英文字母，不能和别的命令重名；提示词不能空着。",
-                         "Use letters only for the name, one no other command has, and write a prompt.")
-            return
-        }
+        let original = row.id.isEmpty ? nil : row.id
+        if let refused = model.config.aiCommandProblem(command, editing: original, plugins: plugins) { return problem = UIText.describe(refused) }
+        // Another command took the name meanwhile (from another Mac): the editor stays open saying so.
+        guard model.saveCommand(command, editing: original) else { return problem = UIText.describe(.nameTaken) }
         open = nil
     }
 }
 
 extension SettingsView {
     /// The start of a preset's row id in `AICommandsList` ("preset:improve"): no command's name has a ":".
-    static let presetRow = "preset:"
+    static let presetRow = AICommandRow.presetPrefix
 }
