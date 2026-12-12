@@ -208,7 +208,7 @@ public final class Converter: Sendable {
         let spec = ai ? aiSpec(command, input, mode: parsedMode, config: config, redaction: redaction) : nil
         // A custom command's instruction is part of the key: editing it asks again; an AI command's whole spec.
         let key = "@\(command.name)|\(spec?.key ?? command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion).\(AICommand.version)|\(input)"
-            + (turns.isEmpty ? "" : "|" + (chat ? QuestionChat.turnsKey(turns) : Prompt.turnsKey(turns))) + Self.imagesKey(images)
+            + Self.turnsKey(turns, chat: chat) + Self.imagesKey(images) + Self.layersKey([inputLayers] + turnEscapedLayers)
         // A question about AllInOneIME: the parts of its user guide that answer it best go with it (`UserGuide`); the
         // request for any other question is as it always was.
         let questions = chat ? QuestionChat.rounds(first: input, turns: turns, latest: nil).map(\.question) : [input]
@@ -350,6 +350,11 @@ public final class Converter: Sendable {
         let sent = active.hide(texts)
         redaction = active
         return sent.last.map(wrap)
+    }
+
+    /// The part of a command's cache key its turns are: a conversation's (`QuestionChat`) or a refine's (`Prompt`).
+    static func turnsKey(_ turns: [Refinement.Turn], chat: Bool) -> String {
+        turns.isEmpty ? "" : "|" + (chat ? QuestionChat.turnsKey(turns) : Prompt.turnsKey(turns))
     }
 
     /// The seconds from `start` until now (a conversion's `elapsed`, `firstTokenLatency`).
