@@ -329,14 +329,17 @@ public final class ComposerSession: @unchecked Sendable {
 
     // MARK: - Trust (§8)
 
-    /// Why `effect` isn't done, if it isn't: an untrusted client gets no privileged effect, and one from a key needs the
-    /// client in the foreground.
+    /// Why `effect` isn't done, if it isn't: an untrusted client gets no privileged effect, one from a key needs the
+    /// client in the foreground, and a delayed window read (`.readFrontContext` after a typing pause) checks foreground
+    /// ownership again right before it runs.
     private func refusal(of effect: Composer.Effect, from origin: Origin) -> String? {
         guard Self.isPrivileged(effect) else { return nil }
         if !peer.trusted { return Self.untrustedNotice }
         if origin == .key {
             if keyInForeground == nil { keyInForeground = host.ownsForeground(peer) }
             if keyInForeground == false { return Self.backgroundNotice }
+        } else if case .readFrontContext = effect, !host.ownsForeground(peer) {
+            return Self.backgroundNotice
         }
         return nil
     }

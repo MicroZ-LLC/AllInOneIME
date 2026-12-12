@@ -429,7 +429,7 @@ public enum CommandRunner {
             // Started but not kept yet (output can come before `start` keeps it): stopped once it is.
             if process == nil, !finished, let reason, pendingStop == nil { pendingStop = reason }
             let running = !finished && stopReason == nil && process?.isRunning == true
-            if running, let reason { stopReason = reason }
+            if !finished, stopReason == nil, let reason, running || reason == .tooMuchOutput { stopReason = reason }
             lock.unlock()
             guard running, let process else { return }
             // Its whole tree: a script that ignores SIGTERM, or something it started, doesn't outlive it.

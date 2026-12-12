@@ -17,29 +17,28 @@ struct AuditRuntimeLimitsTests {
         # @raycast.schemaVersion 1
         # @raycast.title flood
         # @raycast.mode fullOutput
-        exec /usr/bin/python3 -c '
-        import signal, sys, time
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        chunk = b"A" * 131072
-        for _ in range(40):
-            sys.stdout.buffer.write(chunk)
-            sys.stdout.buffer.flush()
-            time.sleep(0.02)
-        '
+        trap '' TERM
+        s="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        s="$s$s$s$s$s$s$s$s"
+        s="$s$s$s$s$s$s$s$s"
+        while true; do
+          printf '%s%s%s%s\n' "$s" "$s" "$s" "$s"
+          sleep 0.02
+        done
         """
         try Data(body.utf8).write(to: scriptURL)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
         let script = try #require(try ScriptCommand.read(body, file: scriptURL, executable: true)?.get())
         var maxStreamedChars = 0
-        var caughtTooMuch = false
+        var caughtError: CommandRunner.RunError?
         do {
             for try await update in CommandRunner.run(script, arguments: [], environment: ["PATH": "/usr/bin:/bin"]) {
                 maxStreamedChars = max(maxStreamedChars, update.text.count)
             }
         } catch let err as CommandRunner.RunError {
-            if case .tooMuchOutput = err { caughtTooMuch = true }
+            caughtError = err
         }
-        #expect(caughtTooMuch)
+        #expect(caughtError == .tooMuchOutput)
         #expect(maxStreamedChars <= CommandRunner.maxOutputBytes)
     }
     #endif
