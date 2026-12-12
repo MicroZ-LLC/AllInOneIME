@@ -66,6 +66,23 @@ struct FileOpenVolumeTests {
         }
     }
 
+    /// A file on a server that mustn't be asked anything (`readsMetadata` false: judged by its name alone, its type and
+    /// the app that opens it never looked up): what opening would run is shown in Finder, the kinds 0.7.8 added (shell,
+    /// Perl, Python and Ruby scripts, Java archives) too, in either case; a document opens.
+    @Test(arguments: ["zsh", "bash", "pl", "py", "rb", "jar", "command", "tool", "sh", "terminal", "term"])
+    func aScriptOnAServerIsShownInFinderByItsNameAlone(_ ext: String) {
+        for name in ["run.\(ext)", "RUN.\(ext.uppercased())"] {
+            let url = URL(fileURLWithPath: "/Volumes/share/\(name)")
+            #expect(FileOpenPolicy.action(for: url, readsMetadata: false) == .reveal, "\(name)")
+        }
+    }
+
+    @Test func aDocumentOnAServerOpensByItsNameAlone() {
+        for name in ["notes.txt", "report.pdf"] {
+            #expect(FileOpenPolicy.action(for: URL(fileURLWithPath: "/Volumes/share/\(name)"), readsMetadata: false) == .open, "\(name)")
+        }
+    }
+
     /// A script of a type Launch Services doesn't know (`.fish`) is shown in Finder when the app that opens it runs it (a
     /// terminal, a launcher); with no such app it opens.
     @Test(arguments: ["net.kovidgoyal.kitty", "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty",
