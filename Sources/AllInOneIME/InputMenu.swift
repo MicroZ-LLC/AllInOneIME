@@ -323,13 +323,12 @@ extension AllInOneIMEInputController {
         }
     }
 
-    /// The input menu's "Report an Issue…": the new-issue page in the browser (the browser takes the focus).
+    /// The input menu's "Report an Issue…": `@reportissue` with nothing after it (0.7.8), in this field: what was typed
+    /// goes in first, then the draft shows in the panel (the AI's, where AI may run here), and ⏎ opens it on GitHub.
     @objc func reportIssue(_ sender: Any?) {
         MainActor.assumeIsolated {
             perform(composer.commitAll(), client: nil)
-            let config = services.loadSettings()
-            NSWorkspace.shared.open(IssueReport(title: "", diagnostics: IssueReporting.diagnostics(
-                config: config, plugins: LivePlugins.current().count, extensions: services.loadExtensions(config, false).commands.count)).url)
+            perform(composer.reportIssue(), client: nil)
         }
     }
 

@@ -384,27 +384,6 @@ final class AllInOneIMEInputController: IMKInputController {
         isTerminal(client) || CodeEditors.contains(client?.bundleIdentifier())
     }
 
-    /// Clipboard history's kept image `id` (0.6.8.2), once the key being answered is done: pasted with the app's own paste
-    /// key where Accessibility lets it be posted; else put on the clipboard, for the user's own ⌘V (the row said so).
-    @MainActor
-    private func pasteKeptImage(_ id: String, into target: IMKTextInput?) {
-        guard let png = services.clipboardHistory.imageData(id) else {
-            log.notice("clipboard history: a kept image is gone")
-            showNotice(composer.messages.nothingToPaste, client: target)
-            return
-        }
-        let controlV = Self.pastesOnControlV(target)
-        guard services.clipboardHistory.canPassPasteKey() else {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setData(png, forType: .png)
-            log.notice("clipboard history: a kept image put on the clipboard (no Accessibility to paste it)")
-            return
-        }
-        let paste = pasteImage
-        Task { @MainActor in await paste(png, controlV) }
-    }
-
     /// Inserts `text` into `client`; into a terminal, text with line breaks, tabs or other control characters goes in as
     /// a paste (`Composer.actsInTerminal`), so they don't run (or send, or complete) anything; on one line where it
     /// couldn't be pasted after all (what is on the clipboard couldn't be kept: `TerminalPaste.paste`), while the field
@@ -811,8 +790,9 @@ final class AllInOneIMEInputController: IMKInputController {
                 // (0.6.8.2: Slack's and WeChat's ⌃V paste nothing).
                 let pass = Self.pastesOnControlV(target) ? passPasteKey : passCommandV
                 DispatchQueue.main.async { pass() }
-            case let .platform(.pasteImage(id)):
-                pasteKeptImage(id, into: target)
+            case let .platform(.pasteImage(id)): pasteKeptImage(id, into: target)
+            // `@reportissue`'s screenshot (InputController+Pictures.swift).
+            case let .platform(.reportPicture(step)): reportPicture(step)
             case .platform(.copyWeekStatsImage):
                 // `@stats`'s ⌘C: the week's picture, as Settings → This Week copies it; the session says it's copied once
                 // it is on the clipboard, or that it couldn't be: in this field only, nowhere once it was left.

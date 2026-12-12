@@ -7609,6 +7609,53 @@
         }
       }
     },
+    "Also filled in:" : {
+      "comment" : "会一起填进去：",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ebenfalls ausgefüllt:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se rellena:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Également renseigné :"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あわせて入力される情報："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께 입력되는 정보:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também preenchido:"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也會一併填入："
+          }
+        }
+      }
+    },
     "Also remove the %@ language pack?" : {
       "comment" : "也移除%@语言包？",
       "localizations" : {
@@ -26951,6 +26998,53 @@
         }
       }
     },
+    "Open on GitHub" : {
+      "comment" : "在 GitHub 打开",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf GitHub öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en GitHub"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir sur GitHub"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub에서 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir no GitHub"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 GitHub 打開"
+          }
+        }
+      }
+    },
     "Open Plugins Folder" : {
       "comment" : "打开插件文件夹",
       "localizations" : {
@@ -27282,6 +27376,7 @@
     },
     "Opens a new GitHub issue in the browser with the versions, languages and kinds of settings, never your text, paths, keys or command names; you submit it." : {
       "comment" : "在浏览器里打开 GitHub 的新问题页，附上版本、语言和设置的种类，不含你打的字、路径、密钥和命令名；你看过再提交。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34155,6 +34250,53 @@
         }
       }
     },
+    "Screenshot copied: press ⌘V on the GitHub page (it replaces the clipboard)" : {
+      "comment" : "截图已复制：在 GitHub 页面上按 ⌘V（会替换剪贴板）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirmfoto kopiert: auf der GitHub-Seite ⌘V drücken (ersetzt die Zwischenablage)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura copiada: pulsa ⌘V en la página de GitHub (reemplaza el portapapeles)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture copiée : appuyez sur ⌘V sur la page GitHub (elle remplace le presse-papiers)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリーンショットをコピー済み：GitHubのページで ⌘V を押して貼り付け（クリップボードは置き換わります）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크린샷 복사됨: GitHub 페이지에서 ⌘V 누르기 (클립보드를 대체함)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura copiada: pressione ⌘V na página do GitHub (substitui a área de transferência)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖已拷貝：在 GitHub 頁面上按 ⌘V（會取代剪貼簿）"
+          }
+        }
+      }
+    },
     "Search settings…" : {
       "comment" : "搜索设置…",
       "localizations" : {
@@ -37850,6 +37992,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網址和螢幕上看得到的內容也一起帶上，不讀密碼框；需要「輔助使用」權限。"
+          }
+        }
+      }
+    },
+    "The AI drafts an issue from what you just did (kinds of keys and events, never your text), the versions and kinds of settings, and opens it on GitHub in the browser; no paths, keys or command names. You submit it." : {
+      "comment" : "AI 按你刚才做的（只有按键和事件的种类，不含你打的字）、版本和设置的种类写一份问题草稿，在浏览器里打开 GitHub 的新问题页；不含路径、密钥和命令名，你看过再提交。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI entwirft ein Issue aus dem, was du gerade getan hast (Arten von Tasten und Ereignissen, nie dein Text), den Versionen und Arten der Einstellungen, und öffnet es auf GitHub im Browser; keine Pfade, Schlüssel oder Befehlsnamen. Du sendest es ab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA redacta una incidencia a partir de lo que acabas de hacer (tipos de teclas y eventos, nunca tu texto), las versiones y los tipos de ajustes, y la abre en GitHub en el navegador; sin rutas, claves ni nombres de comandos. Tú la envías."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA rédige un ticket à partir de ce que vous venez de faire (types de touches et d’événements, jamais votre texte), des versions et des types de réglages, et l’ouvre sur GitHub dans le navigateur ; aucun chemin, clé ou nom de commande. C’est vous qui l’envoyez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直前の操作（キーとイベントの種類のみ、入力したテキストは含みません）、バージョン、設定の種類からAIがIssueの下書きを作り、ブラウザでGitHubに開きます。パス、キー、コマンド名は含みません。送信はご自身で。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방금 한 작업(키와 이벤트의 종류만, 입력한 텍스트는 제외), 버전, 설정 종류로 AI가 이슈 초안을 작성해 브라우저에서 GitHub로 엽니다. 경로, 키, 명령 이름은 포함하지 않습니다. 제출은 직접 하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA redige uma issue a partir do que você acabou de fazer (tipos de teclas e eventos, nunca o seu texto), das versões e dos tipos de ajustes, e a abre no GitHub no navegador; sem caminhos, chaves ou nomes de comandos. Você a envia."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 依你剛才做的事（只有按鍵和事件的種類，不含你輸入的文字）、版本和設定的種類寫一份問題草稿，在瀏覽器中打開 GitHub 的新問題頁；不含路徑、金鑰和指令名稱，你看過再提交。"
+          }
+        }
+      }
+    },
+    "The AI is writing the report…" : {
+      "comment" : "AI 在写问题报告…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI schreibt den Bericht …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA está escribiendo el informe…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA rédige le rapport…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIがレポートを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 보고서를 작성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA está escrevendo o relatório…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 正在寫問題報告⋯"
           }
         }
       }

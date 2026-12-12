@@ -10,10 +10,16 @@ enum HangLog {
     /// Starts both, on the main thread; the watchdog is kept for as long as the input method runs.
     static func start() -> MainThreadWatchdog {
         ExceptionLog.install { tell($0) }
-        return MainActor.assumeIsolated { MainThreadWatchdog { line in log.error("\(line, privacy: .public)") } }
+        return MainActor.assumeIsolated {
+            MainThreadWatchdog(report: { line in log.error("\(line, privacy: .public)") }, stalled: { frames in
+                RecentProblems.shared.withLock { $0.record(.hang, stack: frames, at: Date()) }
+            })
+        }
     }
 
+    /// An exception logged, and kept for `@reportissue` (`RecentProblems`: its name and own frames, never its reason).
     private static func tell(_ raised: RaisedException) {
+        RecentProblems.shared.withLock { $0.record(.exception, name: raised.name, stack: raised.stack, at: Date()) }
         let place = raised.onMain ? "the main thread" : "thread \(raised.thread)"
         log.error("""
             \(raised.uncaught ? "uncaught " : "", privacy: .public)exception \(raised.name, privacy: .public) \
