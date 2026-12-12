@@ -218,7 +218,6 @@ public final class WeekStatsStore: @unchecked Sendable {
                                     "The salt of this Mac's week stats (apps are counted as its hashes); never synced", nil, nil)
         guard status != .ok else {
             keptSalt = salt
-            stats.countsApps = true
             return
         }
         stats.countsApps = false

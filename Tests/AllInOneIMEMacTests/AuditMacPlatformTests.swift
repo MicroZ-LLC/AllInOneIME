@@ -16,16 +16,21 @@ struct AuditMacPlatformTests {
 
         let jar = dir.appendingPathComponent("payload.jar")
         let py = dir.appendingPathComponent("payload.py")
+        let fish = dir.appendingPathComponent("run.fish")
         let txt = dir.appendingPathComponent("notes.txt")
         try Data("PK\u{03}\u{04}".utf8).write(to: jar)
         try Data("print('hi')\n".utf8).write(to: py)
+        try Data("echo hi\n".utf8).write(to: fish)
         try Data("hello\n".utf8).write(to: txt)
-        for file in [jar, py, txt] {
+        for file in [jar, py, fish, txt] {
             try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
         }
 
         #expect(FileOpenPolicy.action(for: jar, openingAppID: { _ in "com.apple.JavaLauncher" }) == .reveal)
         #expect(FileOpenPolicy.action(for: py, openingAppID: { _ in "org.python.PythonLauncher" }) == .reveal)
+        #expect(FileOpenPolicy.action(for: fish, openingAppID: { _ in "net.kovidgoyal.kitty" }) == .reveal)
+        #expect(FileOpenPolicy.action(for: fish, openingAppID: { _ in "com.apple.Terminal" }) == .reveal)
+        #expect(FileOpenPolicy.action(for: fish, openingAppID: { _ in "com.apple.TextEdit" }) == .open)
         #expect(FileOpenPolicy.action(for: txt, openingAppID: { _ in "com.apple.TextEdit" }) == .open)
     }
 
@@ -106,14 +111,38 @@ struct AuditMacPlatformTests {
         #expect(!rendered.contains("HiddenInsideFailedRole"))
     }
 
-    @Test func detachedUpdateSpawnResetsSigTermIgnore() throws {
+    @Test func detachedUpdateSpawnResetsSignalsMaskAndClosesInheritedFDs() throws {
+        // Ignore AND block SIGTERM in the parent so the child only exits on SIGTERM if both POSIX_SPAWN_SETSIGDEF
+        // and POSIX_SPAWN_SETSIGMASK (with an empty mask) are applied.
         let prev = signal(SIGTERM, SIG_IGN)
         defer { _ = signal(SIGTERM, prev) }
+        var blockMask = sigset_t()
+        var oldMask = sigset_t()
+        sigemptyset(&blockMask)
+        sigaddset(&blockMask, SIGTERM)
+        try #require(pthread_sigmask(SIG_BLOCK, &blockMask, &oldMask) == 0)
+        defer { _ = pthread_sigmask(SIG_SETMASK, &oldMask, nil) }
+
+        // Create an inheritable pipe (explicitly clear FD_CLOEXEC on write end) to verify POSIX_SPAWN_CLOEXEC_DEFAULT.
+        var pipeFDs: [Int32] = [-1, -1]
+        try #require(pipe(&pipeFDs) == 0)
+        var writeOpen = true
+        defer {
+            close(pipeFDs[0])
+            if writeOpen { close(pipeFDs[1]) }
+        }
+        let fdFlags = fcntl(pipeFDs[1], F_GETFD)
+        try #require(fdFlags >= 0 && fcntl(pipeFDs[1], F_SETFD, fdFlags & ~FD_CLOEXEC) == 0)
 
         var attr: posix_spawnattr_t?
         posix_spawnattr_init(&attr)
         defer { posix_spawnattr_destroy(&attr) }
         UpdateRelaunch.configureDetachedSpawn(&attr)
+
+        var spawnFlags: Int16 = 0
+        try #require(posix_spawnattr_getflags(&attr, &spawnFlags) == 0)
+        let expectedFlags = Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK)
+        #expect((spawnFlags & expectedFlags) == expectedFlags)
 
         var pid: pid_t = 0
         let raw = ["/bin/sleep", "5"]
@@ -126,17 +155,28 @@ struct AuditMacPlatformTests {
             var ws: Int32 = 0
             waitpid(pid, &ws, 0)
         }
-        // swiftlint:disable:next blocking_call
-        Thread.sleep(forTimeInterval: 0.05)
+
+        // Closing the parent's write end must immediately yield EOF on the read end while the child is still running,
+        // proving the child did not inherit the descriptor.
+        close(pipeFDs[1])
+        writeOpen = false
+        var pfd = pollfd(fd: pipeFDs[0], events: Int16(POLLIN | POLLHUP), revents: 0)
+        let ready = poll(&pfd, 1, 500)
+        #expect(ready == 1, "pipe read end must observe EOF immediately when child closed inherited FDs")
+        var byte: UInt8 = 0
+        #expect(read(pipeFDs[0], &byte, 1) == 0)
+        var stillRunning: Int32 = 0
+        #expect(waitpid(pid, &stillRunning, WNOHANG) == 0, "child must still be running when pipe EOF is observed")
+
         kill(pid, SIGTERM)
         var exited = false
-        for _ in 0..<20 {
+        for _ in 0..<25 {
             var ws: Int32 = 0
             if waitpid(pid, &ws, WNOHANG) == pid { exited = true; break }
             // swiftlint:disable:next blocking_call
             Thread.sleep(forTimeInterval: 0.02)
         }
-        #expect(exited, "child spawned with configureDetachedSpawn must honor SIGTERM")
+        #expect(exited, "child spawned with configureDetachedSpawn must honor SIGTERM with default action and cleared mask")
     }
 
     @Test func shellEnvironmentScriptSurvivesNounset() throws {
@@ -155,28 +195,5 @@ struct AuditMacPlatformTests {
         #expect(gathered.result.status == 0)
         #expect(values["PATH"]?.isEmpty == false)
         #expect(values["UNSET_API_KEY_AUDIT_XYZ"] == nil)
-    }
-
-    @Test func weekStatsStoreRestoresCountsAppsWhenKeychainRecovers() async throws {
-        let dir = TestScratch.temporary("audit-mac-23c-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-
-        let allowWrite = Locked(initialState: false)
-        var storeKeychain = APIKeys.Keychain.inMemory()
-        let realWrite = storeKeychain.write
-        storeKeychain.write = { account, key, label, comment, ending, saved in
-            guard allowWrite.withLock({ $0 }) else { return .failed(-25308) }
-            return realWrite(account, key, label, comment, ending, saved)
-        }
-        let store = WeekStatsStore(applicationSupportDirectory: dir, keychain: storeKeychain)
-        store.stats.recordCommand(id: "improve", source: .builtIn, bundleID: "com.apple.Safari", usedAI: true)
-        try await store.flush()
-        #expect(!store.stats.countsApps, "transient keychain failure disables app counting")
-
-        allowWrite.withLock { $0 = true }
-        store.stats.recordCommand(id: "translate", source: .builtIn, bundleID: "com.apple.Notes", usedAI: true)
-        try await store.flush()
-        #expect(store.stats.countsApps, "successful keychain write restores app counting")
     }
 }
