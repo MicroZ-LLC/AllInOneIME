@@ -896,14 +896,9 @@ struct AIConfigAcceptanceTests {
         #expect(secrets.count == 0)
     }
 
-    /// The old config's style key and AI command requests intentionally changed in 0.7.8. An unrelated unknown
-    /// provider config still round-trips byte for byte; @question and @edit request goldens live in RefineTests and
-    /// PerAppAcceptanceTests.
-    @Test func prompt_existingPromptsByteIdentical() throws {
-        let groups = AcceptanceGolden.groups()
-        #expect(groups.count == AcceptanceGolden.golden063.count)
-        let unknown = try #require(groups.first { $0.0 == "config/unknown" }?.1)
-        #expect(AcceptanceGolden.sha256(unknown) == AcceptanceGolden.golden063["config/unknown"])
+    /// Every unchanged command request keeps its release-0.6.3 wire bytes. AI commands use the conversation format.
+    @Test func prompt_unchangedCommandsKeepGoldensAndAICommandsUseDrafts() throws {
+        try AcceptanceGolden.assertUnchangedGroupsAndAICommandFormat()
         // @config's own prompt isn't one of them.
         let config = AIConfigPrompt.request("x", context: AIC.context(AIC.base)).system.map(\.text).joined()
         let writing = Prompt.request(for: "x", mode: .improve, config: AIC.base).system.map(\.text).joined()

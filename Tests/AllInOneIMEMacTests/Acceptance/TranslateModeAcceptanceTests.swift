@@ -1260,8 +1260,9 @@ struct TranslateModeAcceptancePrivacyTests {
                 == Prompt.request(for: "我今天有点不舒服", mode: mode, config: Config.default), "\(mode)")
         }
         for (_, command, input) in AcceptanceGolden.commands() {
-            #expect(Prompt.commandRequest(command, input: input, config: config.applying(app: tmSlack))
-                == Prompt.commandRequest(command, input: input, config: Config.default), "\(command.name)")
+            let actual = AcceptanceGolden.actualCommandRequest(command, input: input, config: config.applying(app: tmSlack))
+            let expected = AcceptanceGolden.actualCommandRequest(command, input: input, config: .default)
+            #expect(actual == expected, "\(command.name)")
         }
         // Over the wire as well: @translate in it.
         let always = TMAccWire { $0.appProfiles = [tmSlack: AppProfile(translateAlways: true)] }

@@ -271,7 +271,6 @@ struct SettingsV2PerAppAcceptanceTests {
         for (app, profile) in written {
             guard case var .object(fields) = profile else { Issue.record("\(app)"); continue }
             for own in ICloudSync.thisMacsOwnAppFields { fields[own] = nil }
-            fields["rewriteStyles"] = nil
             #expect(values[ICloudSync.appPrefix + app] == (fields.isEmpty ? nil : .object(fields)), "\(app)")
         }
 

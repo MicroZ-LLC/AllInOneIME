@@ -474,13 +474,8 @@ struct AppleModelAcceptanceTests {
 
     // MARK: S4 Other providers unchanged
 
-    @Test func s4_unrelatedProviderConfigIsByteIdenticalToRelease063() throws {
-        let groups = AcceptanceGolden.groups()
-        #expect(groups.count == AcceptanceGolden.golden063.count)
-        // AI command writing and custom-prompt requests, plus the old rewriteStyles key, intentionally changed.
-        // RefineTests and PerAppAcceptanceTests retain the unchanged @question and @edit request and wire goldens.
-        let unknown = try #require(groups.first { $0.0 == "config/unknown" }?.1)
-        #expect(AcceptanceGolden.sha256(unknown) == AcceptanceGolden.golden063["config/unknown"])
+    @Test func s4_unchangedCommandsKeepGoldensAndAICommandsUseDrafts() throws {
+        try AcceptanceGolden.assertUnchangedGroupsAndAICommandFormat()
     }
 
     // MARK: S5 Small context
