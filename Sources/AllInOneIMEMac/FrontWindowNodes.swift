@@ -71,7 +71,7 @@ public enum FrontWindowNodes {
     /// Whether the walk reads what is in `node`: not a password field's, not a field's (its text is its value), not what
     /// `skippedRoles` names, not a text whose words were read.
     public static func goesInto(_ node: PageNode) -> Bool {
-        !node.isPassword && !node.isField && !skippedRoles.contains(node.role) && node.value == nil
+        !node.role.isEmpty && !node.isPassword && !node.isField && !skippedRoles.contains(node.role) && node.value == nil
     }
 
     /// The window's text, as read into `root` (the window's node, `FrontWindowWalk`): its `title`, once, and its
