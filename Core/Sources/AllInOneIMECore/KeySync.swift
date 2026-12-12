@@ -373,11 +373,16 @@ public enum KeySync {
             let on = self.on, removedHere = self.removedHere, changedHere = self.changedHere
             var store = APIKeys.Keychain.routed(login: login, synced: synced, replaced: replaced, syncs: { on.withLock { $0.syncing } },
                                                 removedHere: { account in removedHere.withLock { $0 }?(account) },
-                                                mayMove: { account in
+                                                coordinateMove: { account in
                                                     let before = (changes: changedHere.now(), offs: on.withLock { $0.offs })
-                                                    return {
+                                                    let stillSyncing: @Sendable () -> Bool = {
                                                         on.withLock { $0.syncing && $0.offs == before.offs }
-                                                            && !changedHere.wasChanged(account, since: before.changes)
+                                                    }
+                                                    return { writes in
+                                                        _ = try? changedHere.write(account, since: before.changes,
+                                                                                   unless: { !stillSyncing() }) {
+                                                            writes(stillSyncing)
+                                                        }
                                                     }
                                                 })
             let (write, delete) = (store.write, store.delete)
@@ -489,9 +494,11 @@ extension APIKeys.Keychain {
     ///
     /// `replaced` is never read: a replaced copy is a safety copy, never the key in use. `syncs` is asked on every call:
     /// the switch can change while the store, chosen at launch, stays.
-    public static func routed(login: Self, synced: Self, replaced: Self, syncs: @escaping @Sendable () -> Bool,
-                              removedHere: @escaping @Sendable (String) -> Void = { _ in },
-                              mayMove: @escaping @Sendable (String) -> (@Sendable () -> Bool) = { _ in { true } }) -> Self {
+    public static func routed(
+        login: Self, synced: Self, replaced: Self, syncs: @escaping @Sendable () -> Bool,
+        removedHere: @escaping @Sendable (String) -> Void = { _ in },
+        coordinateMove: @escaping @Sendable (String) -> (((() -> Bool) -> Void) -> Void) = { _ in { writes in writes { true } } }
+    ) -> Self {
         @Sendable func syncing(_ account: String) -> Bool { syncs() && !APIKeys.neverSynced.contains(account) }
         /// The store that holds `account`'s item, in the order reads try them, and its attributes.
         @Sendable func holder(_ account: String) -> (store: Self, attributes: APIKeys.ItemAttributes, login: Bool)? {
@@ -503,17 +510,19 @@ extension APIKeys.Keychain {
             accounts: { syncs() ? Array(Set(synced.accounts() + login.accounts())).sorted() : login.accounts() },
             attributes: { holder($0)?.attributes },
             read: { account in
-                let canMove = mayMove(account)
+                let runMove = coordinateMove(account)
                 guard let found = holder(account), let key = found.store.read(account) else { return nil }
-                guard found.login, syncing(account), canMove(), !key.isEmpty else { return key }
+                guard found.login, syncing(account), !key.isEmpty else { return key }
                 // Left in the login keychain when key sync was turned on (it asks for the password): moved at its first
-                // use, into a synced store that has no item for it (or the holder would have been that store). The read
-                // may have waited for the password a long while: skip the move if key sync was turned off, the key was
-                // changed/removed on this Mac meanwhile, or another Mac's synced item arrived.
-                guard synced.attributes(account) == nil, login.attributes(account) != nil, canMove() else { return key }
-                guard KeySync.setAside(account, key: key, attributes: found.attributes, in: replaced) else { return key }
-                if canMove(), (try? KeySync.copy(account, key: key, attributes: found.attributes, into: synced, hadOne: false)) == .copied {
-                    if canMove() { _ = login.delete(account) }
+                // use, coordinated with local changes (`ChangedHere`) so a Remove… or save during the read or any of
+                // the move's writes stands and never leaves a replaced or resurrected copy behind.
+                runMove { stillSyncing in
+                    guard stillSyncing(), synced.attributes(account) == nil, login.attributes(account) != nil else { return }
+                    guard KeySync.setAside(account, key: key, attributes: found.attributes, in: replaced) else { return }
+                    guard stillSyncing(),
+                          (try? KeySync.copy(account, key: key, attributes: found.attributes, into: synced, hadOne: false)) == .copied
+                    else { return }
+                    if stillSyncing() { _ = login.delete(account) }
                     APIKeys.log.notice("key moved from the login keychain at its first use: \(account)")
                 }
                 return key
