@@ -66,10 +66,11 @@ extension Redaction {
     }
 
     /// Regexes for `words`, plus the XML-escaped forms of any word containing `&`, `<`, `>`, or `"` so custom words
-    /// like `AT&T` or `R&D` are still hidden inside XML-escaped context layers.
+    /// like `AT&T` or `R&D` are still hidden inside XML-escaped context layers. Each word is folded (NFKC) before it is
+    /// escaped, as `wordRegex` and `Folded` fold: a full-width `AT＆T` is `AT&T`, which a layer holds as `AT&amp;T`.
     static func customWordRegexes(_ words: [String]) -> [NSRegularExpression] {
         var out: [NSRegularExpression] = []
-        for word in words {
+        for word in words.map(\.precomposedStringWithCompatibilityMapping) {
             var forms = [word]
             let body = xmlEscaped(word)
             if !forms.contains(body) { forms.append(body) }
@@ -92,11 +93,14 @@ extension Redaction {
         }
         let unescaped = xmlUnescaped(matched)
         guard unescaped != matched else { return matched }
-        let folded = unescaped.precomposedStringWithCompatibilityMapping.lowercased()
-        let hasUnescaped = customWords.contains {
-            $0.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == folded
-        }
-        return hasUnescaped ? unescaped : matched
+        let key = wordKey(unescaped)
+        return customWords.contains { wordKey($0) == key } ? unescaped : matched
+    }
+
+    /// `text` as `wordRegex` matches it: folded (NFKC), in any case, any run of white space (a line break in a
+    /// screenshot's `AT&T\nResearch`) as one space.
+    static func wordKey(_ text: String) -> String {
+        text.precomposedStringWithCompatibilityMapping.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
     }
 
     /// Whether `range` (UTF-16) lies completely inside one of the prompt-constructed `escapedLayers`.

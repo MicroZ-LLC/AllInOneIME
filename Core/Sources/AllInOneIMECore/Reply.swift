@@ -351,7 +351,7 @@ extension Converter {
         }
         let hidden = redaction?.count ?? 0
         let key = "@reply|\(route.model)|\(Prompt.replyVersion)|\(tone.rawValue)|\(appClass)|\(input)"
-            + (turns.isEmpty ? "" : "|" + Prompt.turnsKey(turns))
+            + (turns.isEmpty ? "" : "|" + Prompt.turnsKey(turns)) + Self.layersKey([escapedLayers])
         if !fresh, let hit = cache.withLock({ $0.get(key) }) {
             continuation.yield(ConversionUpdate(result: hit, rawText: "", isFinal: true, elapsed: elapsed(),
                                                 firstTokenLatency: nil, fromCache: true, hidden: hidden))

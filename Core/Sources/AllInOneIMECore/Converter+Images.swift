@@ -46,11 +46,17 @@ extension Converter {
         let sent = redaction?.hide(promptInputs).first ?? input
         let last = hideTurns(turns, turnEscapedLayers: turnEscapedLayers, with: &redaction,
                              wrap: chat ? { $0 } : Prompt.refineMessage) ?? sent
-        let roundLayers = Dictionary([(input, inputLayers)] + zip(turns, turnEscapedLayers).map { ($0.0.instruction, $0.1) },
-                                     uniquingKeysWith: { first, _ in first })
+        // Each round with its own question's layers, not by its text: a screenshot's question and the same text typed in
+        // another round are hidden apart. `missing` keeps the rounds' order, and equal rounds are missing together.
+        var layered = Array(zip(QuestionChat.rounds(first: input, turns: turns, latest: nil), [inputLayers] + turnEscapedLayers))
         let rounds = missing.map { round in
-            QuestionChat.Round(question: redaction?.hide(round.question, escapedLayers: roundLayers[round.question] ?? []) ?? round.question,
-                               answer: redaction?.hide(round.answer) ?? round.answer)
+            var layers: [NSRange] = []
+            if let index = layered.firstIndex(where: { $0.0 == round }) {
+                layers = layered[index].1
+                layered.removeSubrange(...index)
+            }
+            return QuestionChat.Round(question: redaction?.hide(round.question, escapedLayers: layers) ?? round.question,
+                                      answer: redaction?.hide(round.answer) ?? round.answer)
         }
         return (sent, last, rounds)
     }
@@ -84,6 +90,13 @@ extension Converter {
     /// The part of the cache key the images sent are: another screenshot is asked again.
     static func imagesKey(_ images: [Int: PromptImage]) -> String {
         images.isEmpty ? "" : "|images:" + images.keys.sorted().compactMap { images[$0]?.fingerprint }.joined(separator: ",")
+    }
+
+    /// The part of the cache key the XML-escaped layers are (`PromptText`), the input's then each turn's: a screenshot's
+    /// `AT&amp;T` is put back as `AT&T`, the same text typed as it is.
+    static func layersKey(_ layers: [[NSRange]]) -> String {
+        guard layers.contains(where: { !$0.isEmpty }) else { return "" }
+        return "|layers:" + layers.map { $0.map { "\($0.location)+\($0.length)" }.joined(separator: ",") }.joined(separator: ";")
     }
 }
 
