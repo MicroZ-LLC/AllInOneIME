@@ -6137,7 +6137,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在輸入語言後面，單按 Shift 切到它：列出這種程式語言的關鍵字和程式碼片段"
+            "value" : "在輸入語言後面，按一下 Shift 鍵切到它：列出這種程式語言的關鍵字和程式碼片段"
           }
         }
       }
@@ -37225,7 +37225,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單按 Shift 切換；按一下某個語言查看它的設定"
+            "value" : "按一下 Shift 鍵切換；按一下某個語言查看它的設定"
           }
         }
       }

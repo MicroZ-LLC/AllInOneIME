@@ -8899,7 +8899,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拼音還沒選字時也可以直接按 ⌥空白鍵。如果 Alfred、Raycast 或其他 App 佔用了 ⌥空白鍵，請改選「單按 ⌥」。@ 指令按 Return 也會執行。"
+            "value" : "拼音還沒選字時也可以直接按 ⌥空白鍵。如果 Alfred、Raycast 或其他 App 佔用了 ⌥空白鍵，請改選「按一下 ⌥」。@ 指令按 Return 也會執行。"
           }
         }
       }
@@ -11919,7 +11919,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拼音後按 ` 或單按右 ⌥，再打形碼，篩出想要的字"
+            "value" : "拼音後按 ` 或按一下右側的 ⌥ 鍵，再打形碼，篩出想要的字"
           }
         }
       }
@@ -13545,7 +13545,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "排在輸入語言後面，單按 Shift 切到它：打字母，游標下面列出這種程式語言的關鍵字、程式碼片段和輸入框裡已有的詞，%@ 或 Tab 插入。"
+            "value" : "排在輸入語言後面，按一下 Shift 鍵切到它：打字母，游標下面列出這種程式語言的關鍵字、程式碼片段和輸入框裡已有的詞，%@ 或 Tab 插入。"
           }
         }
       }
@@ -55532,7 +55532,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單按 %@"
+            "value" : "按一下 %@"
           }
         }
       }
@@ -55579,7 +55579,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單按 ⌥"
+            "value" : "按一下 ⌥"
           }
         }
       }
@@ -55626,7 +55626,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單按 Shift"
+            "value" : "按一下 Shift"
           }
         }
       }
@@ -55673,7 +55673,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單按 Shift 切換；新的文字欄位從第一個開始。"
+            "value" : "按一下 Shift 鍵切換；新的文字欄位從第一個開始。"
           }
         }
       }
