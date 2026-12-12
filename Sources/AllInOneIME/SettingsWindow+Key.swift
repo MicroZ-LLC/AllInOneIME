@@ -4,8 +4,8 @@ extension SettingsWindow {
     /// Whether `keyWindow`, a window become key (`NSWindow.didBecomeKeyNotification`'s object), is the settings window
     /// `settings` or a sheet on it: Settings come back to the front, so what `SettingsView` reads again then is read. Any
     /// other window of the process becoming key (the menu bar panel, the start, a dialog of its own) isn't Settings', and
-    /// the window's view, kept once it's closed, reads nothing and changes none of its models for it (0.7.8's hang, a
-    /// defence: the less a window not shown does, the less can update it at the wrong moment).
+    /// `SettingsView`, kept once the window is closed, reads nothing for it (0.7.8's hang, a defence: the less a window
+    /// not shown does, the less can update it at the wrong moment; some of its pages still read on any key window).
     static func concerns(keyWindow: Any?, settings: NSWindow?) -> Bool {
         guard let settings, let window = keyWindow as? NSWindow else { return false }
         return window === settings || window.sheetParent === settings
