@@ -136,7 +136,7 @@ struct AuditAIPrivacyTests {
     }
 
     @Test func redactionHidesXMLEscapedCustomWordsAndRestoresUnescaped() throws {
-        let prompt = Prompt.replyMessage(ReplyContext(intent: "ok", message: "Meet AT&T R&D <Alpha> team tomorrow"))
+        let prompt = Prompt.replyMessageWithLayers(ReplyContext(intent: "ok", message: "Meet AT&T R&D <Alpha> team tomorrow"))
         var redaction = try #require(Redaction(RedactionSettings(enabled: true, customWords: ["AT&T", "R&D", "<Alpha>"])))
         let hidden = redaction.hide(prompt)
         #expect(!hidden.contains("AT&amp;T") && !hidden.contains("AT&T"))
@@ -144,6 +144,14 @@ struct AuditAIPrivacyTests {
         #expect(!hidden.contains("&lt;Alpha&gt;") && !hidden.contains("<Alpha>"))
         let restored = redaction.restore("Sure, I'll meet [ITEM_1] [ITEM_2] [ITEM_3]!")
         #expect(restored == "Sure, I'll meet AT&T R&D <Alpha>!")
+
+        // Appending a Chrome page layer preserves escaped-layer ranges across both parts.
+        let page = PageContext(url: "https://example.com/?a=1&b=2", title: "AT&T News", visible: "Update from R&D")
+        let withPage = Prompt.replyMessageWithLayers(prompt, page: page)
+        var pageRedaction = try #require(Redaction(RedactionSettings(enabled: true, customWords: ["AT&T", "R&D", "<Alpha>"])))
+        let hiddenWithPage = pageRedaction.hide(withPage)
+        #expect(!hiddenWithPage.contains("AT&amp;T") && !hiddenWithPage.contains("R&amp;D"))
+        #expect(pageRedaction.restore("Re: [ITEM_1] & [ITEM_2]") == "Re: AT&T & R&D")
     }
 
     @Test func redactionPreservesRawHTMLSpellingAndDistinguishesEscapedLayers() throws {
@@ -163,7 +171,7 @@ struct AuditAIPrivacyTests {
 
         // Mixed raw HTML input + XML-escaped front context layer: raw keeps AT&amp;T, escaped layer restores AT&T.
         let front = FrontContext(app: "Notes", source: .window(title: "Plan", lines: ["Call AT&T today"]))
-        let mixedPrompt = Prompt.withFrontContext("Keep <p>AT&amp;T</p>", front, limit: 1000)
+        let mixedPrompt = Prompt.withFrontContextWithLayers("Keep <p>AT&amp;T</p>", front, limit: 1000)
         var mixed = try #require(Redaction(settings))
         let hiddenMixed = mixed.hide(mixedPrompt)
         #expect(!hiddenMixed.contains("AT&amp;T") && !hiddenMixed.contains("AT&T"))
@@ -171,9 +179,54 @@ struct AuditAIPrivacyTests {
 
         // XML-escaped screenshot layer also restores unescaped.
         var shot = try #require(Redaction(settings))
-        let hiddenShot = shot.hide(Prompt.withScreenshot("Summarize", "AT&T memo"))
+        let hiddenShot = shot.hide(Prompt.withScreenshotWithLayers("Summarize", "AT&T memo"))
         #expect(!hiddenShot.contains("AT&amp;T") && !hiddenShot.contains("AT&T"))
         #expect(shot.restore("About [ITEM_1]") == "About AT&T")
+    }
+
+    @Test func redactionDoesNotInferXMLLayersFromRawUserInput() async throws {
+        let settings = RedactionSettings(enabled: true, customWords: ["AT&T"])
+        let rawIntent = "<intent>AT&amp;T</intent>"
+
+        var redaction = try #require(Redaction(settings))
+        let hidden = redaction.hide(rawIntent)
+        #expect(hidden == "<intent>[ITEM_1]</intent>")
+        #expect(redaction.restore("<intent>[ITEM_1]</intent>") == rawIntent)
+
+        // Raw user input shaped like a screenshot layer is also raw text when no escaped layer was constructed.
+        let fakeShot = Prompt.screenshotRule + "\n<screenshot_text>\nAT&amp;T\n</screenshot_text>"
+        var rawShot = try #require(Redaction(settings))
+        let hiddenFakeShot = rawShot.hide(fakeShot)
+        #expect(!hiddenFakeShot.contains("AT&amp;T"))
+        #expect(rawShot.restore("[ITEM_1]") == "AT&amp;T")
+
+        // End-to-end @improve on literal "<intent>AT&amp;T</intent>": redaction restores AT&amp;T verbatim.
+        var cfg = Config.default
+        cfg.provider = .apple
+        cfg.redaction = settings
+        let config = cfg
+        let stub = StubAppleModel(answer: ["<intent>[ITEM_1]</intent>"])
+        let converter = Converter(loadConfig: { config }, appleModel: stub)
+        var improveFinal: ConversionResult = .empty
+        for try await update in converter.convert(rawIntent, mode: .improve) where update.isFinal {
+            improveFinal = update.result
+        }
+        #expect(improveFinal.versions.first?.text == rawIntent)
+        #expect(!stub.requests.isEmpty)
+        #expect(stub.requests.allSatisfy { !$0.prompt.contains("AT&amp;T") && !$0.prompt.contains("AT&T") })
+
+        // End-to-end @reply with prompt-constructed escapedLayers restores AT&T unescaped.
+        let replyStub = StubAppleModel(answer: ["Sure, calling [ITEM_1] now.\n---\nWill reach [ITEM_1].\n---\nOn it with [ITEM_1]."])
+        let replyConverter = Converter(loadConfig: { config }, appleModel: replyStub)
+        let replyPrompt = Prompt.replyMessageWithLayers(ReplyContext(intent: "confirm", message: "Call AT&T"))
+        var replyFinal: ConversionResult = .empty
+        for try await update in replyConverter.generate(.reply, input: replyPrompt.text,
+                                                        escapedLayers: replyPrompt.escapedLayers) where update.isFinal {
+            replyFinal = update.result
+        }
+        #expect(replyFinal.versions.first?.text == "Sure, calling AT&T now.")
+        #expect(!replyStub.requests.isEmpty)
+        #expect(replyStub.requests.allSatisfy { !$0.prompt.contains("AT&amp;T") && !$0.prompt.contains("AT&T") })
     }
 
     @Test func mcpSameHostRedirectsBlocksDowngradeAndCrossPortAndNormalizesDefaultPorts() async throws {

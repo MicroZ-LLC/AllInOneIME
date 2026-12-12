@@ -1,6 +1,50 @@
 import Foundation
 
+/// A prompt text together with the UTF-16 ranges of XML-escaped context layers built by `Prompt` or `PageContext`.
+/// Passing these boundaries from prompt construction lets `Redaction` unescape matched custom words only inside
+/// layers we actually escaped, never inside raw user input that happens to contain XML-like tags.
+public struct PromptText: Equatable, Sendable {
+    public var text: String
+    public var escapedLayers: [NSRange]
+
+    public init(_ text: String, escapedLayers: [NSRange] = []) {
+        self.text = text
+        self.escapedLayers = escapedLayers
+    }
+
+    /// Appends `other`, shifting its escaped-layer ranges by the current UTF-16 length.
+    public mutating func append(_ other: PromptText) {
+        let offset = (text as NSString).length
+        text += other.text
+        escapedLayers += other.escapedLayers.map { NSRange(location: $0.location + offset, length: $0.length) }
+    }
+
+    /// Returns a copy with `other` appended and its escaped-layer ranges shifted.
+    public func appending(_ other: PromptText) -> PromptText {
+        var copy = self
+        copy.append(other)
+        return copy
+    }
+}
+
 extension Redaction {
+    /// `text` with every value found replaced by its placeholder; a value seen before keeps its placeholder.
+    public mutating func hide(_ text: String, escapedLayers: [NSRange] = []) -> String {
+        hide([PromptText(text, escapedLayers: escapedLayers)])[0]
+    }
+
+    /// `texts` (the user's text, then a command's own prompt) hidden in order, numbered across them. Placeholder-
+    /// shaped words in any of them are reserved first.
+    public mutating func hide(_ texts: [String]) -> [String] {
+        hide(texts.map { PromptText($0) })
+    }
+
+    /// `prompt.text` with every value found replaced by its placeholder, unescaping XML-escaped custom words only
+    /// inside `prompt.escapedLayers`.
+    public mutating func hide(_ prompt: PromptText) -> String {
+        hide(prompt.text, escapedLayers: prompt.escapedLayers)
+    }
+
     /// XML-escaped form of `text` inside element bodies (`Prompt.escaped`, `PageContext.layers`): `&`, `<`, `>`.
     static func xmlEscaped(_ text: String) -> String {
         text.replacingOccurrences(of: "&", with: "&amp;")
@@ -38,116 +82,25 @@ extension Redaction {
         return out
     }
 
-    /// The value kept for a matched span: if a custom `.item` matched in XML-escaped form inside an XML-escaped prompt
-    /// layer (`@reply`, screenshots, front window, Chrome page), returns the unescaped form so `restore` puts back
-    /// `AT&T` rather than `AT&amp;T`. In raw user text (such as HTML source), preserves the matched spelling as typed.
-    static func canonicalValue(_ item: Found, in text: String, ns: NSString, customWords: [String]) -> String {
+    /// The value kept for a matched span: if a custom `.item` matched in XML-escaped form inside an explicit
+    /// XML-escaped prompt layer (`escapedLayers`), returns the unescaped form so `restore` puts back `AT&T` rather
+    /// than `AT&amp;T`. Outside `escapedLayers` (raw user input), preserves the matched spelling as typed.
+    static func canonicalValue(_ item: Found, ns: NSString, customWords: [String], escapedLayers: [NSRange] = []) -> String {
         let matched = ns.substring(with: item.range)
-        guard item.kind == .item, matched.contains("&") else { return matched }
+        guard item.kind == .item, matched.contains("&"), isInEscapedLayer(item.range, escapedLayers: escapedLayers) else {
+            return matched
+        }
         let unescaped = xmlUnescaped(matched)
         guard unescaped != matched else { return matched }
         let folded = unescaped.precomposedStringWithCompatibilityMapping.lowercased()
         let hasUnescaped = customWords.contains {
             $0.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == folded
         }
-        guard hasUnescaped, isInEscapedLayer(item.range, in: text, ns: ns) else { return matched }
-        return unescaped
+        return hasUnescaped ? unescaped : matched
     }
 
-    /// Whether `range` (UTF-16) lies inside an XML-escaped prompt layer produced by `Prompt.replyMessage`,
-    /// `Prompt.withScreenshot`, `Prompt.withFrontContext`, or `PageContext.layers()`.
-    static func isInEscapedLayer(_ range: NSRange, in text: String, ns: NSString) -> Bool {
-        escapedLayerRanges(in: text, ns: ns).contains {
-            NSLocationInRange(range.location, $0) && NSMaxRange(range) <= NSMaxRange($0)
-        }
-    }
-
-    private static let replyTags: [(name: String, escaped: Bool)] = [
-        ("intent", true), ("reply_language", false), ("selected_text", true), ("their_message", true),
-        ("screenshot", true), ("window", true), ("field_before_caret", true), ("field_after_caret", true),
-    ]
-
-    private static let chromePageMarker = "\n\n---\nContext from the Google Chrome page the user is on "
-        + "(read by AllInOneIME; only part of the page):\n\n"
-
-    /// UTF-16 ranges of XML-escaped prompt layers in `text`.
-    static func escapedLayerRanges(in text: String, ns: NSString) -> [NSRange] {
-        var ranges = replyEscapedRanges(in: ns)
-        ranges += prefixedBlockRanges(marker: Prompt.screenshotRule + "\n<screenshot_text>\n",
-                                      close: "\n</screenshot_text>", in: ns)
-        ranges += prefixedBlockRanges(marker: Prompt.frontContextRule + "\n<front_window ",
-                                      close: "\n</front_window>", in: ns)
-        let pageMarker = ns.range(of: chromePageMarker)
-        if pageMarker.location != NSNotFound {
-            let start = NSMaxRange(pageMarker)
-            let note = ns.range(of: "\n\n<note>", range: NSRange(location: start, length: ns.length - start))
-            let end = note.location != NSNotFound ? note.location : ns.length
-            if end > start { ranges.append(NSRange(location: start, length: end - start)) }
-        }
-        return ranges
-    }
-
-    /// Ranges inside a `Prompt.replyMessage` (plus optional trailing `<page>...</page>`): returns empty unless the whole
-    /// string is a valid sequence of `@reply` tags (so `Prompt.question(_:about:)`'s raw `<selected_text>` isn't matched).
-    private static func replyEscapedRanges(in ns: NSString) -> [NSRange] {
-        var pos = 0, out: [NSRange] = [], matchedAny = false
-        while pos < ns.length {
-            guard let step = nextReplyTag(in: ns, at: pos) else { break }
-            matchedAny = true
-            if let range = step.escapedRange { out.append(range) }
-            pos = step.nextPos
-        }
-        guard matchedAny else { return [] }
-        if pos == ns.length { return out }
-        if let pageRange = trailingPageRange(in: ns, at: pos) { return out + [pageRange] }
-        return []
-    }
-
-    private static func nextReplyTag(in ns: NSString, at pos: Int) -> (escapedRange: NSRange?, nextPos: Int)? {
-        for (tag, escaped) in replyTags {
-            let open = "<\(tag)>"
-            guard hasPrefix(open, in: ns, at: pos) else { continue }
-            let bodyStart = pos + (open as NSString).length
-            let close = "</\(tag)>"
-            let found = ns.range(of: close, range: NSRange(location: bodyStart, length: ns.length - bodyStart))
-            guard found.location != NSNotFound else { return nil }
-            var next = NSMaxRange(found)
-            if next < ns.length, ns.character(at: next) == 0x0A { next += 1 }
-            let range = escaped ? NSRange(location: bodyStart, length: found.location - bodyStart) : nil
-            return (range, next)
-        }
-        return nil
-    }
-
-    private static func trailingPageRange(in ns: NSString, at pos: Int) -> NSRange? {
-        let open = "<page>\n", close = "\n</page>"
-        guard hasPrefix(open, in: ns, at: pos) else { return nil }
-        let bodyStart = pos + (open as NSString).length
-        let found = ns.range(of: close, range: NSRange(location: bodyStart, length: ns.length - bodyStart))
-        guard found.location != NSNotFound, NSMaxRange(found) == ns.length else { return nil }
-        return NSRange(location: bodyStart, length: found.location - bodyStart)
-    }
-
-    private static func prefixedBlockRanges(marker: String, close: String, in ns: NSString) -> [NSRange] {
-        var out: [NSRange] = [], search = 0
-        while search < ns.length {
-            let found = ns.range(of: marker, range: NSRange(location: search, length: ns.length - search))
-            guard found.location != NSNotFound else { break }
-            let validBoundary = found.location == 0
-                || (found.location >= 2 && ns.substring(with: NSRange(location: found.location - 2, length: 2)) == "\n\n")
-            let bodyStart = NSMaxRange(found)
-            guard validBoundary else { search = bodyStart; continue }
-            let end = ns.range(of: close, range: NSRange(location: bodyStart, length: ns.length - bodyStart))
-            guard end.location != NSNotFound else { break }
-            out.append(NSRange(location: bodyStart, length: end.location - bodyStart))
-            search = NSMaxRange(end)
-        }
-        return out
-    }
-
-    private static func hasPrefix(_ prefix: String, in ns: NSString, at pos: Int) -> Bool {
-        let len = (prefix as NSString).length
-        guard pos + len <= ns.length else { return false }
-        return ns.compare(prefix, options: [], range: NSRange(location: pos, length: len)) == .orderedSame
+    /// Whether `range` (UTF-16) lies completely inside one of the prompt-constructed `escapedLayers`.
+    static func isInEscapedLayer(_ range: NSRange, escapedLayers: [NSRange]) -> Bool {
+        escapedLayers.contains { NSLocationInRange(range.location, $0) && NSMaxRange(range) <= NSMaxRange($0) }
     }
 }

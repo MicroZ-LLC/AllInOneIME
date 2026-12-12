@@ -142,21 +142,18 @@ public struct Redaction: Sendable {
 
     // MARK: Hiding
 
-    /// `text` with every value found replaced by its placeholder; a value seen before keeps its placeholder.
-    public mutating func hide(_ text: String) -> String { hide([text])[0] }
-
-    /// `texts` (the user's text, then a command's own prompt) hidden in order, numbered across them. Placeholder-
+    /// `inputs` hidden in order with explicit XML-escaped layer boundaries from prompt construction. Placeholder-
     /// shaped words in any of them are reserved first.
-    public mutating func hide(_ texts: [String]) -> [String] {
-        for text in texts { reserve(text) }
-        return texts.map { text in
-            let found = Self.find(text, settings: settings)
-            let ns = text as NSString
+    public mutating func hide(_ inputs: [PromptText]) -> [String] {
+        for input in inputs { reserve(input.text) }
+        return inputs.map { input in
+            let found = Self.find(input.text, settings: settings)
+            let ns = input.text as NSString
             // Numbered as they appear, then replaced from the end (the ranges stay valid).
-            let placeholders = found.map { placeholder(for: Self.canonicalValue($0, in: text, ns: ns, customWords: settings.customWords), kind: $0.kind) }
-            let out = NSMutableString(string: text)
+            let placeholders = found.map { placeholder(for: Self.canonicalValue($0, ns: ns, customWords: settings.customWords, escapedLayers: input.escapedLayers), kind: $0.kind) }
+            let out = NSMutableString(string: input.text)
             for (item, placeholder) in zip(found, placeholders).reversed() { out.replaceCharacters(in: item.range, with: placeholder) }
-            self.texts.append((text, out as String))
+            self.texts.append((input.text, out as String))
             return out as String
         }
     }
@@ -212,7 +209,7 @@ public struct Redaction: Sendable {
         let ns = out as NSString
         let replaced = NSMutableString(string: out)
         for item in Self.find(out, settings: settings).reversed() {
-            let value = Self.canonicalValue(item, in: out, ns: ns, customWords: settings.customWords)
+            let value = Self.canonicalValue(item, ns: ns, customWords: settings.customWords)
             if let entry = hidden.first(where: { $0.value == value }) { replaced.replaceCharacters(in: item.range, with: entry.placeholder) }
         }
         out = replaced as String

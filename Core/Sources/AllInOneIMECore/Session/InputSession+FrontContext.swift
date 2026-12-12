@@ -97,4 +97,58 @@ extension InputSession {
         let words = InterfaceWords(language: composer.messages.language)
         return composer.frontContextFailed(FrontContext.timedOut(words, sending: composer.startsWhenFrontRead), id: id)
     }
+
+    /// Reads the browser page context (if `@reply` or `@agent` applies), passing the raw `PageContext` (or nil).
+    func readPageContext(_ start: @escaping (PageContext?) -> Void) {
+        guard agentPageContext, let page = wokenPage ?? pageSource() else { return start(nil) }
+        if wokenPage == nil { page.wake() }
+        wokenPage = nil
+        pageLookedFor = -1
+        let log = self.log
+        pageWaiters[tasks.readPage(page.reader())] = { context in
+            guard let context, !context.isEmpty else {
+                log.notice("@agent: no page context")
+                return start(nil)
+            }
+            start(context)
+        }
+    }
+
+    /// Starts `@reply` with the Chrome page appended when available, keeping escaped-layer ranges for both parts.
+    func startReplyWithPage(_ input: String, id: Int, command: Command) {
+        let base = PromptText(input, escapedLayers: composer.escapedLayers(for: input))
+        readPageContext { [weak self] context in
+            guard let self else { return }
+            let prompt = context.map { Prompt.replyMessageWithLayers(base, page: $0) } ?? base
+            if let context {
+                self.log.notice("@agent: page context \(prompt.text.count - input.count) chars")
+                if self.composer.isComposing { self.replyWithPage = (input, prompt) }
+                _ = context
+            }
+            self.startConversion(prompt.text, escapedLayers: prompt.escapedLayers, id: id, command: command)
+        }
+    }
+
+    /// Starts a `@reply` command plan with the Chrome page appended once inner commands finish.
+    func startReplyPlanWithPage(outer: Command?, plan: CommandPlan, id: Int) {
+        readPageContext { [weak self] context in
+            guard let self else { return }
+            let page = context.map { Prompt.replyMessageWithLayers(PromptText(""), page: $0) } ?? PromptText("")
+            if context != nil { self.log.notice("@agent: page context \(page.text.count) chars") }
+            self.startConversion("", id: id, command: outer, plan: plan, replyPage: page)
+        }
+    }
+
+    /// Resolves the prompt text and escaped-layer ranges for a refinement or follow-up round.
+    func refineTarget(for refinement: Refinement) -> (sent: String?, escapedLayers: [NSRange], generates: Bool) {
+        switch refinement.request {
+        case let .writing(_, input):
+            return (nil, composer.escapedLayers(for: input), false)
+        case let .command(command, input):
+            if command == .reply, let page = replyWithPage, page.input == input {
+                return (page.full.text, page.full.escapedLayers, true)
+            }
+            return (input, composer.escapedLayers(for: input), true)
+        }
+    }
 }
