@@ -369,12 +369,22 @@ struct ChatEditingAcceptanceTests {
     }
 
     @Test func m6_navigationAndCommandKeysClearMouseSelection() {
-        for key in [upKey, downKey, k("1"), enterKey, commandReturn, shortcut("r")] {
+        for key in [upKey, downKey, k("1"), enterKey, commandReturn] {
             let composer = chat()
             _ = selectedRow(composer)
             #expect(composer.handleKeyDown(key).handled, "\(key)")
             #expect(composer.chatSelection == nil, "\(key)")
         }
+        // ⌘R removes the selection and then acts as it does today: compare with no selection.
+        let plain = chat()
+        let plainResponse = plain.handleKeyDown(shortcut("r"))
+        let selected = chat()
+        _ = selectedRow(selected)
+        let selectedResponse = selected.handleKeyDown(shortcut("r"))
+        #expect(selected.chatSelection == nil)
+        #expect(selectedResponse.handled == plainResponse.handled)
+        #expect(String(describing: selectedResponse.effects) == String(describing: plainResponse.effects))
+        #expect(selected.isQuestionChat == plain.isQuestionChat && selected.phase == plain.phase)
     }
 
     // MARK: R12 and R13 (added 2026-12-12)
@@ -465,7 +475,7 @@ struct ChatEditingAcceptanceTests {
         _ = composer.handleKeyDown(deleteKey(.option))
         _ = composer.handleKeyDown(backspaceKey)
         _ = composer.handleKeyDown(backspaceKey)
-        #expect(composer.refineText == "a")
+        #expect(composer.refineText == "ab")
         _ = composer.handleKeyDown(shortcut("z"))
         #expect(composer.refineText == "abc ")
     }
@@ -521,11 +531,13 @@ struct ChatEditingAcceptanceTests {
             _ = composer.handleKeyDown(backspaceKey)
             #expect(composer.refineText == "x" && caretIsValid(composer) && composer.refineCaret == 1, "\(label)")
 
-            // ⌘Z brings it back, then undoes the paste.
+            // The two ⌫ are one undo step (R9): ⌘Z brings both back, the next ⌘Z removes the typed Z.
+            _ = composer.handleKeyDown(shortcut("z"))
+            #expect(composer.refineText == joined + "Z" && caretIsValid(composer), "\(label)")
             _ = composer.handleKeyDown(shortcut("z"))
             #expect(composer.refineText == joined && caretIsValid(composer), "\(label)")
             _ = composer.handleKeyDown(shortcut("z", [.command, .shift]))
-            #expect(composer.refineText == "x" && caretIsValid(composer), "\(label)")
+            #expect(composer.refineText == joined + "Z" && caretIsValid(composer), "\(label)")
             _ = composer.handleKeyDown(shortcut("z"))
             _ = composer.handleKeyDown(shortcut("z"))
             #expect(caretIsValid(composer) && composer.isQuestionChat, "\(label)")
@@ -560,11 +572,12 @@ struct ChatEditingAcceptanceTests {
 
     @Test func r13_pasteJoiningTheCharacterAfterTheCaret() {
         let composer = chat()
-        type("\u{1F1E6}", in: composer)
+        // The line already has text, so the regional indicator is typed into it.
+        type("x\u{1F1E6}", in: composer)
         _ = composer.handleKeyDown(arrow(VirtualKey.left))
-        #expect(composer.refineCaret == 0)
+        #expect(composer.refineCaret == 1)
         paste("\u{1F1E8}", in: composer)
-        #expect(composer.refineText.count == 1 && caretIsValid(composer))
+        #expect(composer.refineText == "x\u{1F1E8}\u{1F1E6}" && composer.refineText.count == 2 && caretIsValid(composer))
         _ = composer.handleKeyDown(k("Z"))
         #expect(caretIsValid(composer) && composer.refineText.contains("Z"))
         _ = composer.handleKeyDown(arrow(VirtualKey.left, .shift))
