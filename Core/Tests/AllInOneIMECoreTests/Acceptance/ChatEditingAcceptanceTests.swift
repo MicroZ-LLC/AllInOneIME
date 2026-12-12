@@ -258,14 +258,16 @@ struct ChatEditingAcceptanceTests {
         let oldCaret = composer.refineCaret
         _ = composer.handleKeyDown(arrow(VirtualKey.right))
         #expect(engine.input == "nihao" && composer.refineCaret == oldCaret)
+        // R2: → moved along the candidates; R10 converts the highlighted one, as Space does.
+        let highlightedWord = engine.candidates()[engine.highlighted]
         let select = composer.handleKeyDown(shortcut("a"))
-        #expect(select.handled && engine.input.isEmpty && composer.refineText == "你好")
-        #expect(composer.refineSelection == 0..<2)
+        #expect(select.handled && engine.input.isEmpty && composer.refineText == highlightedWord)
+        #expect(composer.refineSelection == 0..<highlightedWord.count)
         let copy = composer.handleKeyDown(shortcut("c"))
-        #expect(copied(copy.effects) == "你好")
+        #expect(copied(copy.effects) == highlightedWord)
         type("wo", in: composer)
         let undo = composer.handleKeyDown(shortcut("z"))
-        #expect(undo.handled && engine.input.isEmpty && composer.refineText == "你好")
+        #expect(undo.handled && engine.input.isEmpty && composer.refineText == highlightedWord)
     }
 
     @Test func r10_eachSelectionShortcutConvertsPinyinBeforeActing() {
