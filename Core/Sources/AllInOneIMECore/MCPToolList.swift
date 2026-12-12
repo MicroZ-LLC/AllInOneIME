@@ -213,15 +213,26 @@ final class MCPLineReader: @unchecked Sendable {
     func finish() { continuation.finish() }
 }
 
-/// Follows a redirect only to the same origin (same scheme, host and port: never downgrading HTTPS to HTTP or crossing
-/// ports with configured auth headers, `MCPToolList.session`).
+/// Follows a redirect only to the same origin (same scheme, host and effective port: never downgrading HTTPS to HTTP or
+/// crossing ports with configured auth headers, `MCPToolList.session`).
 final class SameHostRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? {
         guard let orig = task.originalRequest?.url, let next = request.url,
-              orig.scheme?.lowercased() == next.scheme?.lowercased(),
-              orig.host?.lowercased() == next.host?.lowercased(),
-              orig.port == next.port else { return nil }
+              let origScheme = orig.scheme?.lowercased(), let nextScheme = next.scheme?.lowercased(),
+              origScheme == nextScheme,
+              let origHost = orig.host?.lowercased(), let nextHost = next.host?.lowercased(),
+              origHost == nextHost,
+              Self.effectivePort(orig, scheme: origScheme) == Self.effectivePort(next, scheme: nextScheme) else { return nil }
         return request
+    }
+
+    private static func effectivePort(_ url: URL, scheme: String) -> Int? {
+        if let port = url.port { return port }
+        switch scheme {
+        case "https": return 443
+        case "http": return 80
+        default: return nil
+        }
     }
 }
