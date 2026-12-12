@@ -43,7 +43,8 @@ struct ChatPanelLayoutTests {
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
-        let sources = ["CandidatePanel.swift", "CandidatePanel+Chat.swift", "CommandIcons.swift", "LiveSettings.swift"]
+        let sources = ["CandidatePanel.swift", "CandidatePanel+Chat.swift", "CandidatePanel+ChatSelection.swift", "CommandIcons.swift",
+                       "LiveSettings.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("chat")
         let swiftc = try SourceCompiler.compile(repository: repository, sources: sources + [main.path], executable: executable,
@@ -82,6 +83,7 @@ struct ChatPanelLayoutTests {
         func beginFade(_ view: CandidateView) -> Bool { base.beginFade(view) }
         func endFade(_ view: CandidateView, _ begun: Bool) { base.endFade(view, begun) }
         func drawMarks(_ view: CandidateView, dark: Bool) { base.drawMarks(view, dark: dark) }
+        func mouse(_ view: CandidateView, _ event: NSEvent) -> Bool { base.mouse(view, event) }
     }
 
     @main struct ChatMain {

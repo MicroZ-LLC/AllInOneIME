@@ -147,11 +147,15 @@ public struct PanelModel: Equatable, Sendable {
         /// Where the caret is in `text`, in characters (`Character`, 0 … text.count); nil: none, the text only shown (a
         /// command sent).
         public var caret: Int?
+        /// What is selected of `text`, in characters, drawn highlighted (a conversation's line: `Composer.refineSelection`;
+        /// the caret is at one of its ends). Nil: nothing.
+        public var selection: Range<Int>?
 
-        public init(prompt: String = "", text: String, caret: Int?) {
+        public init(prompt: String = "", text: String, caret: Int?, selection: Range<Int>? = nil) {
             self.prompt = prompt
             self.text = text
             self.caret = caret
+            self.selection = selection
         }
     }
 

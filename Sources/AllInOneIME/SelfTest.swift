@@ -225,10 +225,7 @@ enum SelfTest {
         }
     }
 
-    /// ⇧Return: the draft as typed, without AI (in an @question conversation: the answer selected).
-    static func shiftEnter(_ c: AllInOneIMEInputController, _ client: FakeTextClient) -> Bool {
-        press(c, client, "\r", code: VirtualKey.returnKey, flags: .shift)
-    }
+    // ⇧Return (`shiftEnter`): ChatEditingSelfTest.swift.
 
     /// "@i" and Tab: an @improve draft ("@improve "), whose sentence the action key then improves.
     @discardableResult
@@ -3288,7 +3285,7 @@ enum SelfTest {
         testRowKeysInChromium(controller, client, snapshotDirectory: snapshotDirectory)
         testCustomSuggestions(controller, client, snapshotDirectory: snapshotDirectory)
         testRecentQuestions(controller, client, snapshotDirectory: snapshotDirectory)
-        testQuestionChat(controller, client, snapshotDirectory: snapshotDirectory)
+        testConversation(controller, client, snapshotDirectory: snapshotDirectory)
         testContinueListOffersAtAgentAgain(snapshotDirectory: snapshotDirectory)
         testAppleModel(controller, client, snapshotDirectory: snapshotDirectory)
         testRedaction(controller, client, snapshotDirectory: snapshotDirectory)

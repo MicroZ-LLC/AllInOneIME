@@ -1682,9 +1682,7 @@ final class CandidateView: NSView {
         // A conversation taller than the panel: its rows scroll here, by the points the wheel or trackpad moved. (A list's
         // follow its highlighted row, which the wheel moves.)
         if rowsClip != nil, model.transcript {
-            let points = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 24
-            scrolled = min(max((scrolled ?? rowsShift) - points, 0), overflow)
-            relayout()
+            scrollRows(by: -(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 24))
             pointer.scrolled(0)  // the pointer on the panel all the same, not in the field (`SessionEvent.scroll`)
             return
         }
@@ -1697,6 +1695,13 @@ final class CandidateView: NSView {
         let rows = Int(pendingScroll.rounded(.towardZero))
         pendingScroll -= CGFloat(rows)
         pointer.scrolled(rows)
+    }
+
+    /// A conversation's rows moved by `points` (down the conversation positive) as far as they go: the wheel, a drag past
+    /// their edge (CandidatePanel+ChatSelection.swift).
+    func scrollRows(by points: CGFloat) {
+        scrolled = min(max((scrolled ?? rowsShift) + points, 0), overflow)
+        relayout()
     }
 
     /// Row `index`'s place, from the view's top left (the highlight's, not sliding); nil: no such row.
@@ -1743,6 +1748,8 @@ final class CandidateView: NSView {
     /// its ⌥digit would, or places the caret where the line of input was clicked (`pointer`); the text field keeps the
     /// focus, the panel being non-activating and never key, and the app never gets the click.
     override func mouseDown(with event: NSEvent) {
+        // A conversation's rows pick when the button goes up, and only if it didn't drag (that selects text: `chatLook`).
+        if chatLook?.mouse(self, event) == true { return }
         let point = convert(event.locationInWindow, from: nil)
         if let part = chipPart(at: point) {
             pointer.chipClicked(part)
@@ -1757,6 +1764,9 @@ final class CandidateView: NSView {
         }
     }
 
+    override func mouseDragged(with event: NSEvent) { _ = chatLook?.mouse(self, event) }
+    override func mouseUp(with event: NSEvent) { _ = chatLook?.mouse(self, event) }
+
     /// A right-click deletes the row's candidate (`pointer`), as ⌃⌦ deletes the highlighted one.
     override func rightMouseDown(with event: NSEvent) {
         guard let index = row(at: convert(event.locationInWindow, from: nil)) else { return }
@@ -1767,16 +1777,6 @@ final class CandidateView: NSView {
 extension CandidateView {
     /// The panel hid: what it showed isn't said any more.
     func panelHidden() { accessibility.cancel() }
-
-    /// The line of input as drawn (`inputString`) and measured for a click on it (`mouseDown`): its caret ("▏") in the
-    /// accent color, as the Mac draws a text's insertion point, light or dark, and as narrow as its stroke, 3 points with a
-    /// little room after it (the glyph's box is a block's: the letters after a caret inside the pinyin would stand apart).
-    static func inputLine(_ text: String) -> NSAttributedString {
-        let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.labelColor])
-        let caret = (text as NSString).range(of: "▏")
-        if caret.location != NSNotFound { line.addAttributes([.foregroundColor: NSColor.controlAccentColor, .kern: 3 - width("▏", Fonts.candidate)], range: caret) }
-        return line
-    }
 
     // A list for VoiceOver, a child for each row it shows (those scrolled out of view aside), its status and its footer.
     override func isAccessibilityElement() -> Bool { true }
@@ -1905,4 +1905,6 @@ protocol CandidateChatLook {
     func beginFade(_ view: CandidateView) -> Bool
     func endFade(_ view: CandidateView, _ begun: Bool)
     func drawMarks(_ view: CandidateView, dark: Bool)
+    /// A mouse down, drag or up on the panel: whether it was the conversation's (a press on its rows, followed to its end).
+    func mouse(_ view: CandidateView, _ event: NSEvent) -> Bool
 }

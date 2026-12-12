@@ -29,6 +29,7 @@ struct ChatPanelLook: CandidateChatLook {
     func beginFade(_ view: CandidateView) -> Bool { view.beginChatFade() }
     func endFade(_ view: CandidateView, _ begun: Bool) { view.endChatFade(begun) }
     func drawMarks(_ view: CandidateView, dark: Bool) { view.drawChatMarks(dark: dark) }
+    func mouse(_ view: CandidateView, _ event: NSEvent) -> Bool { view.chatMouse(event) }
 }
 
 extension CandidateView {
@@ -230,13 +231,17 @@ extension CandidateView {
     }
 
     /// A row of a conversation as drawn: its text (what the user asked, and everything of an earlier round, in the
-    /// secondary color), the caret while it's coming in, and its comment, small, after it.
-    private func chatText(_ row: PanelModel.Row, selected: Bool) -> NSAttributedString {
+    /// secondary color), `marked` of it (Characters) on the selection's color (`chatSelectionFill`), the caret while it's
+    /// coming in, and its comment, small, after it.
+    private func chatText(_ row: PanelModel.Row, selected: Bool, marked: Range<Int>? = nil) -> NSAttributedString {
         let font = chatFont(row, selected: selected)
         let quiet: Bool
         if case .question? = row.chatLine { quiet = true } else { quiet = row.kind == .original }
         let text = NSMutableAttributedString(string: row.said, attributes: [
             .font: font, .foregroundColor: quiet ? NSColor.secondaryLabelColor : NSColor.labelColor])
+        if let marked, let range = Self.utf16Range(marked, in: row.said) {
+            text.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
+        }
         if !row.isComplete {
             text.append(NSAttributedString(string: row.said.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
         }
@@ -271,6 +276,15 @@ extension CandidateView {
     private func chatInputString() -> NSAttributedString? {
         guard let input = model.input, let line = model.inputLine else { return nil }
         let out = NSMutableAttributedString(attributedString: Self.inputLine(line))
+        // Its selection, on the selection's color; the caret is drawn at one of its ends. At its start the caret is in it:
+        // after a full-width mark ("，") the text system puts the rest of the mark's width after the caret, which would
+        // otherwise stand as a gap between the caret and the selection.
+        if let selection = input.selection, let caret = input.caret {
+            let start = input.prompt.count + selection.lowerBound, length = selection.count + (selection.lowerBound == caret ? 1 : 0)
+            if let range = Self.utf16Range(start..<start + length, in: line) {
+                out.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
+            }
+        }
         if input.text.isEmpty, let placeholder = model.chat?.placeholder, !placeholder.isEmpty {
             out.append(NSAttributedString(string: placeholder, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.placeholderTextColor]))
         }
@@ -313,15 +327,8 @@ extension CandidateView {
         }
         let right = layout.frame.maxX - Metrics.rowInsetX
         let mark = index == model.chat?.inserts ? model.chat?.insertKey : nil
-        let text = chatText(row, selected: highlighted)
-        if row.compact {
-            let room = right - layout.textFrame.minX - (row.pickable ? Metrics.trailingGap + Self.smallKeycapWidth(model.chat?.insertKey ?? "") : 0)
-            var frame = layout.textFrame
-            frame.size.width = max(room, 1) + 1
-            Self.fitted(text, width: max(room, 1)).draw(with: frame, options: [.usesLineFragmentOrigin, .usesFontLeading])
-        } else {
-            text.draw(with: layout.textFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
-        }
+        let drawn = chatDrawn(row, index: index, layout: layout)
+        drawn.text.draw(with: drawn.frame, options: [.usesLineFragmentOrigin, .usesFontLeading])
         // ⇧⏎'s mark, faint: on the row it inserts.
         if let mark {
             let width = Self.smallKeycapWidth(mark)
@@ -331,6 +338,19 @@ extension CandidateView {
                             fill: highlighted ? accent.withAlphaComponent(dark ? 0.22 : 0.12) : NSColor.labelColor.withAlphaComponent(dark ? 0.07 : 0.04),
                             textColor: highlighted ? ink : .tertiaryLabelColor)
         }
+    }
+
+    /// Row `index`'s text as `drawChatRow` draws it, and the box it is drawn in: what was said with the part selected
+    /// marked (`chatSelectionRange`), an earlier round's version cut to fit its one line. A click or a drag on it is read
+    /// from the same (`chatOffset`), so it is where it is seen.
+    func chatDrawn(_ row: PanelModel.Row, index: Int, layout: RowLayout) -> (text: NSAttributedString, frame: NSRect) {
+        let text = chatText(row, selected: index == model.highlighted, marked: chatSelectionRange(index))
+        guard row.compact else { return (text, layout.textFrame) }
+        let right = layout.frame.maxX - Metrics.rowInsetX
+        let room = right - layout.textFrame.minX - (row.pickable ? Metrics.trailingGap + Self.smallKeycapWidth(model.chat?.insertKey ?? "") : 0)
+        var frame = layout.textFrame
+        frame.size.width = max(room, 1) + 1
+        return (Self.fitted(text, width: max(room, 1)), frame)
     }
 
     /// A small rounded badge with `text` centered on it ("你", "AI").

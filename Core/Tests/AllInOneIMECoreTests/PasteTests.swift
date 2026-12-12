@@ -95,7 +95,8 @@ extension ComposerTests {
     }
 
     @Test func withoutADraftTheAppPastesAndWithoutTextANoticeSaysSo() {
-        // Nothing pending, pinyin only, results showing: ⌘V is the app's (the clipboard isn't read).
+        // Nothing pending, pinyin only: ⌘V is the app's (the clipboard isn't read). Results showing are a conversation's
+        // (0.7.8), whose line ⌘V pastes on (ChatEditingAcceptanceTests).
         let (idle, _) = composer(key: .enter)
         #expect(idle.handleKeyDown(pasteKey) == .passThrough)
         let (pinyin, _) = composer(key: .enter)
@@ -104,7 +105,7 @@ extension ComposerTests {
         let (results, _) = improveDraft(key: .enter)
         type("nihao", results)
         _ = results.handleKeyDown(enterKey)
-        #expect(results.isLevelTwo && !results.handleKeyDown(pasteKey).handled)
+        #expect(results.isLevelTwo && results.handleKeyDown(pasteKey).effects.contains { if case .readClipboard = $0 { true } else { false } })
         // ⌘⇧V (paste and match style) and other shortcuts are unchanged.
         let (s, _) = improveDraft(key: .enter)
         let (ref, _) = improveDraft(key: .enter)

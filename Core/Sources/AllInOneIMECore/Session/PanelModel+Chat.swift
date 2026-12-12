@@ -26,15 +26,19 @@ extension PanelModel {
         public var insertKey: String
         /// The line of input while nothing is typed on it: "继续说…".
         public var placeholder: String
+        /// Part of a message dragged over with the mouse (`Composer.chatSelected`), drawn highlighted in its row: only while
+        /// that part of the row still reads what was selected (an answer coming in). Nil: none.
+        public var selection: ChatTextSelection?
 
         public init(title: String, current: Int, earlier: String? = nil, inserts: Int? = nil, insertKey: String = "⇧⏎",
-                    placeholder: String = "") {
+                    placeholder: String = "", selection: ChatTextSelection? = nil) {
             self.title = title
             self.current = current
             self.earlier = earlier
             self.inserts = inserts
             self.insertKey = insertKey
             self.placeholder = placeholder
+            self.selection = selection
         }
     }
 
@@ -70,5 +74,22 @@ extension PanelModel.Row {
     public var roundName: String? {
         if case let .question(_, _, round)? = chatLine { return round }
         return nil
+    }
+}
+
+extension PanelModel.Row {
+    /// What ⌘C copies (and ⇧⏎ inserts) of `range` of the message as drawn (`said`, Characters; `ChatTextSelection`): that
+    /// part as it reads, but where a row on one line (`compact`) draws " ↵ " for a line break, the line break. Nil: the range
+    /// isn't in it.
+    public func copiedText(_ range: Range<Int>) -> String? {
+        let characters = Array(said)
+        guard range.lowerBound >= 0, range.upperBound <= characters.count else { return nil }
+        guard compact else { return String(characters[range]) }
+        var pieces = characters.map { String($0) }
+        for index in characters.indices.dropFirst().dropLast()
+        where characters[index] == "↵" && characters[index - 1] == " " && characters[index + 1] == " " {
+            (pieces[index - 1], pieces[index], pieces[index + 1]) = ("", "\n", "")
+        }
+        return range.map { pieces[$0] }.joined()
     }
 }

@@ -22,6 +22,20 @@ extension PanelPresenter {
                      "\(enter) ask · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc back"))
     }
 
+    /// A conversation's footer while something is selected (0.7.8, as the design has it): text dragged over in a message,
+    /// which ⌘C copies and ⇧⏎ inserts; or part of the next question's line, which ⌘C copies, ⌘X cuts, ⌘Z gets back. Nil:
+    /// nothing selected.
+    func chatSelectionFooter(_ composer: Composer) -> String? {
+        let copy = terms.copy, shiftEnter = terms.shiftEnter
+        if composer.chatSelection != nil {
+            return t.tr("\(copy) 复制 · \(shiftEnter) 放进选中的部分 · Esc 取消选中",
+                        "\(copy) copy · \(shiftEnter) insert the selection · Esc deselect")
+        }
+        guard composer.refineSelection != nil else { return nil }
+        let cut = terms.command("X"), undo = terms.command("Z")
+        return t.tr("\(copy) 复制 · \(cut) 剪切 · \(undo) 撤销 · Esc 取消选中", "\(copy) copy · \(cut) cut · \(undo) undo · Esc deselect")
+    }
+
     // MARK: - Numbers that ⌥ picks
 
     /// ⌥ (Alt) and a number picks one @'s row or a place a conversation goes on by its place (`Composer.handleNumberedPick`):

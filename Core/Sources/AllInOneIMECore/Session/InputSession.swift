@@ -276,6 +276,7 @@ public final class InputSession {
                 lastTyped.forget()
             case let .handoff(digit): perform(composer.handOff(digit: digit))
             case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
+            case let .selectText(selected): textSelected(selected)
             case let .scroll(steps):
                 panelWheelAt = services.uptime()
                 // The wheel short of a row (a trackpad's small steps, its momentum): nothing moves.
@@ -288,8 +289,7 @@ public final class InputSession {
                 let content = secureInputActive() ? ClipboardContent.none : content
                 if id < 0 { clipboardRead(content, id: id) } else { perform(composer.pasted(content, id: id)); lastTyped.forget() }
             case .clipboardHistoryChanged: clipboardHistoryChanged()
-            case let .field(context, id, focus):
-                fieldRead(context, id: id, focus: focus)
+            case let .field(context, id, focus): fieldRead(context, id: id, focus: focus)
             case let .passwordField(told, focus):
                 passwordFieldTold(told, focus: focus)
             case let .conversation(read, focus): conversationRead(read, focus: focus)
@@ -1842,19 +1842,10 @@ public final class InputSession {
         return suggestionsPanel()
     }
 
-    /// What the panel is made from besides the composer: the settings now, the interface language (`UIText.language`, set
-    /// from them), this field's notice, app and last result.
-    public func panelPresenter() -> PanelPresenter {
-        let config = services.loadSettings()
-        let jargon = services.jargon
-        return PanelPresenter(config: config, language: UIText.language, app: field.app, notice: notice, elapsed: lastElapsed,
-                              fromCache: lastFromCache, hidden: lastHidden, shortened: lastShortened, note: lastNote,
-                              answer: lastAnswer, agent: agent,
-                              agentCommand: agentCommand, jargon: { jargon(config) }, scriptStatus: services.scriptStatus,
-                              chip: services.translateChip, weekStats: { [weekStats = services.weekStats] in weekStats.snapshot(for: .current) })
-    }
+    // `panelPresenter`, what the panel is made from besides the composer: InputSession+Panel.swift.
 
     func showPanel() {
+        dropStaleChatSelection()  // an answer coming in changed the part selected
         emit(.panel(shownPanel()))
     }
 

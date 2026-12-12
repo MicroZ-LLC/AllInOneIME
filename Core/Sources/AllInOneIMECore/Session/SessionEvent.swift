@@ -40,6 +40,9 @@ public enum SessionEvent: Sendable {
     /// `PanelModel.Input.text`, 0 … its count): the caret in the pinyin goes to the letter boundary nearest it
     /// (`Composer.placeCaret(atIndex:)`). Nothing where the line has no caret to place.
     case placeCaret(Int)
+    /// Part of a conversation's message on the panel dragged over (`ChatTextSelection`: its row in `PanelModel.rows`, the
+    /// part, what ⌘C copies), or nil: a click on the panel took it away (`Composer.selectChatText`, `clearChatSelection`).
+    case selectText(ChatTextSelection?)
     /// The clipboard as `SessionOutput.readClipboard` asked for it, for the draft's request `id` (below 0: clipboard
     /// history's, whose image row needs only that there is one).
     case clipboard(ClipboardContent, id: Int)
