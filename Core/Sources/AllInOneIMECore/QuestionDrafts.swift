@@ -73,13 +73,15 @@ extension QuestionChat {
         /// answers: `Converter.sessionStream`, on the lines as the converter cleans them), where nothing reads one: the
         /// block's first version where it offers any, a block never closed read as closed where the text ends (what the
         /// drafts rule has the model write around one is a sentence about it), else the answer around it. Still coming
-        /// in (not `complete`), the first version so far; a block opened with none yet has nothing new to show (nil), not
-        /// the sentence before it (review of #308: it showed first, then the version).
+        /// in (not `complete`), the first version so far; a block opened with none yet, or a last line held back in the
+        /// answer (`settled`: "```dr", which may yet open one), has nothing new to show (nil), not the sentence before it
+        /// (reviews of #308: it showed first, then the version).
         public static func writing(_ text: String, complete: Bool) -> String? {
-            let lines = settled(Self.lines(text), complete: complete), blocks = scan(lines).blocks
+            let all = Self.lines(text), lines = settled(all, complete: complete), (blocks, place) = scan(lines)
             let (answer, versions) = split(lines, blocks, unclosed: .closed)
             if let first = versions.first { return first }
-            return !complete && blocks.last.map { $0.end == nil } == true ? nil : answer
+            let mayOpen = lines.count < all.count && place == .answer
+            return !complete && (blocks.last.map { $0.end == nil } == true || mayOpen) ? nil : answer
         }
 
         /// `answer` and `versions` as the model wrote them (`parse` the other way round): what an earlier round is in the

@@ -2893,7 +2893,7 @@ public final class Composer {
             _ = convertComposition(engine)
             engineState = engine.snapshot()
         }
-        let (instruction, pasted) = (refineText.trimmingCharacters(in: .whitespacesAndNewlines), refineEditor.marks)
+        let instruction = refineText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canRefine, let request = refineRequest, !instruction.isEmpty || followUpScreenshotReady else { return [.showPanel] }
         if !fresh, showsHandoff { return [.showPanel] }
         // A refine sends the results to the model: not in an app with no AI (`AppProfile.noAI`), which may have been
@@ -2910,7 +2910,7 @@ public final class Composer {
             recalled = nil
             // An address typed in the follow-up may be read too (`followUpWeb`).
             var conversation = withFollowUpAttachment(questionConversation ?? QuestionConversation())
-            conversation.web = followUpWeb(instruction, pasted: pasted, web: conversation.web, fresh: fresh)
+            conversation.web = followUpWeb(instruction, web: conversation.web, fresh: fresh)
             questionConversation = conversation
         }
         requestCounter += 1

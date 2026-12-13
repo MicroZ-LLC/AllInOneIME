@@ -87,8 +87,8 @@ extension Composer {
     }
 
     /// The clipboard read for a follow-up: its text goes on the line (one line) at the caret, in place of the selection (a
-    /// step of its own to undo: `LineEditor`), each of its addresses marked with its site (`siteMarks`), never reached as
-    /// typed once what of it is still on the line is sent (`followUpWeb`); an image is a screenshot for it.
+    /// step of its own to undo: `LineEditor`), its addresses' sites never reached as typed (`ReplyState.pastedSites`);
+    /// an image is a screenshot for it.
     func followUpPasted(_ content: ClipboardContent) -> [Effect] {
         guard isQuestionChat, typesRefine else { return [] }
         switch content {
@@ -98,7 +98,8 @@ extension Composer {
             guard !line.isEmpty else { return [.notice(messages.nothingToPaste)] }
             let kept = refineText.count - (refineEditor.selection?.count ?? 0)
             guard kept + line.count <= Self.maxPasteLength else { return [.notice(messages.pasteTooLong)] }
-            refineEditor.insert(line, as: .other, marking: Self.siteMarks(in: line))
+            refineEditor.insert(line, as: .other)
+            replyState.pastedSites.formUnion(SessionWeb.addresses(in: line).compactMap { $0.host?.lowercased() })
             replyState.linePasted = true
             (highlightOverride, chatTextSelection) = (nil, nil)  // on the next question's line, as typing it (`chatHighlight`)
             return [.showPanel]
@@ -115,27 +116,13 @@ extension Composer {
     }
 
     /// What the session's web tools may reach once `instruction`, the next question's line, is sent (`runRefine`): `web`
-    /// and the addresses typed in it; not one on a site pasted on a line sent (`ReplyState.pastedSites`, which the sites
-    /// of what was pasted on this one, still on it as sent, join: `pasted`, the line's marks), nor any on a line with
-    /// text pasted on it (`ReplyState.linePasted`), nor one in a saved question asked again (`fresh`, `reaskSaved`),
-    /// which the user may not have typed (`loadThread`); either, back on the line when it fails, is as pasted
-    /// (`refineFailed`).
-    func followUpWeb(_ instruction: String, pasted: [LineEditor.Mark], web: SessionWeb, fresh: Bool) -> SessionWeb {
+    /// and the addresses typed in it; not one pasted on its line (`ReplyState.pastedSites`), nor any on a line with text
+    /// pasted on it (`ReplyState.linePasted`), nor one in a saved question asked again (`fresh`, `reaskSaved`), which the
+    /// user may not have typed (`loadThread`); either, back on the line when it fails, is as pasted (`refineFailed`).
+    func followUpWeb(_ instruction: String, web: SessionWeb, fresh: Bool) -> SessionWeb {
         let untyped = fresh || replyState.linePasted
-        replyState.pastedSites.formUnion(pasted.map(\.tag))
         (replyState.linePasted, replyState.sentLinePasted) = (false, untyped)
         return untyped ? web : web.allowing(instruction, except: replyState.pastedSites)
-    }
-
-    /// The addresses in `line` (`SessionWeb.spans`), each marked with its site (lowercased host): the marks stay on what
-    /// of them is left through the line's edits, whatever is typed or pasted next to them (review of #308: an address
-    /// pasted right after a typed one reads as part of it).
-    private static func siteMarks(in line: String) -> [LineEditor.Mark] {
-        SessionWeb.spans(in: line).compactMap { url, range in
-            guard let site = url.host?.lowercased() else { return nil }
-            let start = line.distance(from: line.startIndex, to: range.lowerBound)
-            return LineEditor.Mark(start..<(start + line.distance(from: range.lowerBound, to: range.upperBound)), tag: site)
-        }
     }
 
     /// The follow-up's screenshot read: ready (with no text, only for an AI that can see the image), or gone with a notice.

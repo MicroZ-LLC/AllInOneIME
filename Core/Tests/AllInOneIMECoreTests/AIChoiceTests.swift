@@ -354,6 +354,26 @@ struct AIChoiceTests {
         #expect(!shown.contains { $0.contains("```") || $0.contains("---") || $0.contains("fixed") }, "\(shown)")
     }
 
+    /// Second review of #308 (3): the session's text comes in with the block's opening fence split ("```dr", then
+    /// "afts"): the sentence before the block never shows, not even while the fence comes in.
+    @Test func aWritingTaskFromTheSessionNeverShowsTheSentenceWhileTheFenceComesIn() async throws {
+        var config = Config.default
+        config.ai = .provider(.openai)
+        config.ai = .cli(.claude)
+        let fake = FakeClaude()
+        let converter = converter(config, fake, apple: StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"]))
+        let stream = converter.generate(.edit, input: Prompt.editRequest(instruction: "improve", text: "hello there"))
+        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
+        let process = try #require(fake.last)
+        process.started()
+        let chunks = ["I fixed the greeting.\n```dr", "afts\n", "Hello there!\n---\nHi there!\n```"]
+        for chunk in chunks { process.text(chunk) }
+        process.done(chunks.joined())
+        var shown: [String] = []
+        for try await update in stream { shown += update.result.versions.map(\.text) }
+        #expect(!shown.isEmpty && shown.allSatisfy { $0 == "Hello there!" }, "\(shown)")
+    }
+
     @Test(TaskLanguage("en")) func aQuestionTheCLICantAnswerGoesToTheFallbackOrFails() async throws {
         var config = Config.default
         config.ai = .provider(.bedrock)

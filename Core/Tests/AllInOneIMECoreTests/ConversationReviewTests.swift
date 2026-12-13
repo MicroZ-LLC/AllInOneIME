@@ -10,8 +10,6 @@ struct ConversationReviewTests {
     private let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
     private let shiftReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
     private let paste = KeyEvent(keyCode: 0x09, characters: "v", charactersIgnoringModifiers: "v", modifiers: .command)
-    private let undo = KeyEvent(keyCode: 0x06, characters: "z", charactersIgnoringModifiers: "z", modifiers: .command)
-    private let redo = KeyEvent(keyCode: 0x06, characters: "z", charactersIgnoringModifiers: "z", modifiers: [.command, .shift])
 
     private func type(_ text: String, _ composer: Composer) {
         for character in text { _ = composer.handleKeyDown(character == " " ? spaceKey : k(String(character))) }
@@ -407,109 +405,5 @@ struct ConversationReviewTests {
         #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
         #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org")),
                 "\(String(describing: composer.questionConversation?.web))")
-    }
-
-    // MARK: - Fifth review of the fixes above
-
-    // MARK: 23. An address pasted on a line that went
-
-    /// A saved conversation of two rounds: an address pasted on the next question's line, deleted unsent, then ⌫ a round
-    /// back (the line gone with it). The paste went with its line: an address on the same site typed in the follow-up
-    /// is reached, as any typed (as in 0.7.7).
-    @Test func anAddressPastedOnALineThatWentLeavesItsSiteTypedReached() {
-        let thread = [QuestionChat.Round(question: "what is swift", answer: "A language."),
-                      QuestionChat.Round(question: "who made it", answer: "Apple.")]
-        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
-        composer.questionHistory = QuestionHistory(entries: [QuestionHistory.Entry(rounds: thread, date: Date(timeIntervalSince1970: 1))])
-        composer.setInputMode(.english)
-        pick("question", composer)
-        _ = composer.handleKeyDown(k("1"))
-        #expect(composer.showsSavedAnswer && composer.chatRounds.count == 2, "\(composer.chatRounds.count)")
-        let pasted = "https://swift.org/discard"
-        _ = composer.pasted(.text(pasted), id: clipboardRead(composer.handleKeyDown(paste).effects))
-        #expect(composer.refineText == pasted)
-        for _ in pasted { _ = composer.handleKeyDown(backspaceKey) }
-        #expect(composer.refineText.isEmpty && composer.chatRounds.count == 2, "\(composer.chatRounds.count)")
-        _ = composer.handleKeyDown(backspaceKey)
-        #expect(composer.isQuestionChat && composer.chatRounds.count == 1, "\(composer.chatRounds.count)")
-        type("see https://swift.org/new", composer)
-        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
-        #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org/new")),
-                "\(String(describing: composer.questionConversation?.web))")
-    }
-
-    /// An AI command on pasted text, then an address pasted on the next question's line and deleted, and the line sent
-    /// with other text (as pasted: none of its addresses would be taken for typed). The address went before it was
-    /// sent: one on its site typed in the next follow-up is reached, as any typed.
-    @Test func anAddressPastedAndDeletedBeforeItsLineWasSentLeavesItsSiteTypedReached() {
-        let composer = composer()
-        pick("translate", composer)
-        _ = composer.pasted(.text("Bonjour à tous"), id: clipboardRead(composer.handleKeyDown(paste).effects))
-        let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
-        _ = composer.receive(line("```drafts\nHello everyone.\n```"), isFinal: true, id: id)
-        let pasted = "https://swift.org/discard"
-        _ = composer.pasted(.text(pasted), id: clipboardRead(composer.handleKeyDown(paste).effects))
-        for _ in pasted { _ = composer.handleKeyDown(backspaceKey) }
-        type("more formal", composer)
-        #expect(composer.refineText == "more formal")
-        let second = started(composer.handleKeyDown(enterKey).effects) ?? 0
-        #expect(second != 0 && composer.questionConversation?.web == .only([]))
-        _ = composer.receive(line("```drafts\nGood day, everyone.\n```"), isFinal: true, id: second)
-        type("see https://swift.org/new", composer)
-        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
-        #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org/new")),
-                "\(String(describing: composer.questionConversation?.web))")
-    }
-
-    // MARK: - Review of #308
-
-    // MARK: 24. An address pasted right after a typed one
-
-    /// A saved conversation: "compare https://one.example/a," typed, "https://two.example/b" pasted right after the comma
-    /// and the line sent; the whole line reads as one address on one.example, but the paste's site was sent on it. An
-    /// address on that site typed in the next follow-up is still held back.
-    @Test func anAddressPastedRightAfterATypedOneStillHoldsBackItsSite() {
-        let composer = savedConversation()
-        type("compare https://one.example/a,", composer)
-        _ = composer.pasted(.text("https://two.example/b"), id: clipboardRead(composer.handleKeyDown(paste).effects))
-        #expect(composer.refineText == "compare https://one.example/a,https://two.example/b")
-        let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
-        #expect(id != 0 && composer.questionConversation?.web == .only([]))
-        _ = composer.receive(line("They differ."), isFinal: true, id: id)
-        type("see https://two.example/new", composer)
-        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
-        #expect(composer.questionConversation?.web == .only([]), "\(String(describing: composer.questionConversation?.web))")
-    }
-
-    /// What of a paste is still on the line when it is sent is what holds its site back: an address pasted and then
-    /// edited (its path deleted) still does; one pasted, then undone, doesn't; redone, it does again.
-    @Test func whatOfAPasteIsStillOnTheLineWhenSentHoldsBackItsSite() {
-        func web(after edit: (Composer) -> Void) -> SessionWeb? {
-            let composer = savedConversation()
-            type("look at ", composer)
-            _ = composer.pasted(.text("https://two.example/b"), id: clipboardRead(composer.handleKeyDown(paste).effects))
-            edit(composer)
-            let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
-            _ = composer.receive(line("Done."), isFinal: true, id: id)
-            type("see https://two.example/new", composer)
-            _ = composer.handleKeyDown(enterKey)
-            return composer.questionConversation?.web
-        }
-        let reached = SessionWeb.only(SessionWeb.addresses(in: "https://two.example/new"))
-        #expect(web { composer in for _ in 0..<2 { _ = composer.handleKeyDown(backspaceKey) } } == .only([]))
-        #expect(web { composer in _ = composer.handleKeyDown(undo) } == reached)
-        #expect(web { composer in _ = composer.handleKeyDown(undo); _ = composer.handleKeyDown(redo) } == .only([]))
-    }
-
-    /// A saved conversation of one round, opened in the panel: its next question's line is the one typed on.
-    private func savedConversation() -> Composer {
-        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
-        composer.questionHistory = QuestionHistory(entries: [QuestionHistory.Entry(
-            rounds: [QuestionChat.Round(question: "what is swift", answer: "A language.")], date: Date(timeIntervalSince1970: 1))])
-        composer.setInputMode(.english)
-        pick("question", composer)
-        _ = composer.handleKeyDown(k("1"))
-        #expect(composer.showsSavedAnswer && composer.chatRounds.count == 1, "\(composer.chatRounds.count)")
-        return composer
     }
 }

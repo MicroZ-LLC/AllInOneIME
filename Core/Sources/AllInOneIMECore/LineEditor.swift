@@ -6,8 +6,7 @@ import Foundation
 /// deleted (⌥⌫ ⌘⌫), and a selection replaced or deleted are a step each. A new edit drops what could be redone. Text put in
 /// may join the Character before or after it into one (a combining accent, a skin tone, a second regional indicator): the
 /// text then has fewer Characters than went in, so the caret is counted back from what follows it, and every offset is
-/// kept within the text. Text put in may carry marks (`Mark`: a pasted address's site), which stay on what they cover
-/// through every edit, undo and redo. Nothing here knows keys: the composer maps them (Composer+ChatLine.swift).
+/// kept within the text. Nothing here knows keys: the composer maps them (Composer+ChatLine.swift).
 public struct LineEditor: Equatable, Sendable {
     /// What an edit is, for undo (`record`).
     public enum Edit: Sendable {
@@ -24,35 +23,11 @@ public struct LineEditor: Equatable, Sendable {
         case character, word, line
     }
 
-    /// A span of the text marked as it went in (`insert(_:as:limit:marking:)`), and what it stands for (the site of an
-    /// address pasted: `Composer.followUpPasted`). An edit inside it widens it, one over its ends narrows it, and it goes
-    /// once none of what it covered is left.
-    public struct Mark: Equatable, Sendable {
-        public var range: Range<Int>
-        public var tag: String
-
-        public init(_ range: Range<Int>, tag: String) {
-            (self.range, self.tag) = (range, tag)
-        }
-
-        /// The mark once `edited` of a text `count` Characters long was replaced, the text `now` long after it: what
-        /// was after the edit counted back from the end (as the caret is); nil when none of what it covered is left.
-        func moved(_ edited: Range<Int>, count: Int, now: Int) -> Mark? {
-            func fromEnd(_ offset: Int) -> Int { now - (count - offset) }
-            let lower = range.lowerBound < edited.lowerBound ? range.lowerBound : fromEnd(max(range.lowerBound, edited.upperBound))
-            let upper = range.upperBound <= edited.lowerBound ? range.upperBound
-                : range.upperBound > edited.upperBound ? fromEnd(range.upperBound) : edited.lowerBound
-            let kept = max(lower, 0)..<max(min(upper, now), max(lower, 0))
-            return kept.isEmpty ? nil : Mark(kept, tag: tag)
-        }
-    }
-
     /// What undo and redo bring back.
     struct State: Equatable, Sendable {
         var text: String
         var caret: Int
         var anchor: Int?
-        var marks: [Mark]
     }
 
     public private(set) var text: String
@@ -60,8 +35,6 @@ public struct LineEditor: Equatable, Sendable {
     public private(set) var caret: Int
     /// The end of the selection that stays put (nil, or the caret's place: nothing selected).
     private(set) var anchor: Int?
-    /// The marks on the text (`Mark`), in the order they went in.
-    public private(set) var marks: [Mark] = []
     private var undoSteps: [State] = []
     private var redoSteps: [State] = []
     /// The last edit, while the next of the same kind adds to its step (nil: a move, an undo or nothing since).
@@ -92,21 +65,16 @@ public struct LineEditor: Equatable, Sendable {
 
     // MARK: - Edits
 
-    /// `string` at the caret, in the selection's place, as much of it as keeps the text within `limit` Characters, with
-    /// `marking`'s marks (their ranges in `string`) on what of it went in. Whether anything changed.
+    /// `string` at the caret, in the selection's place, as much of it as keeps the text within `limit` Characters.
+    /// Whether anything changed.
     @discardableResult
-    public mutating func insert(_ string: String, as edit: Edit, limit: Int = .max, marking: [Mark] = []) -> Bool {
+    public mutating func insert(_ string: String, as edit: Edit, limit: Int = .max) -> Bool {
         let place = insertion
         let room = max(limit - (text.count - place.count), 0)
         let added = String(string.prefix(room))
         guard !added.isEmpty || !place.isEmpty else { return false }
         record(place.isEmpty ? edit : .other)
         replace(place, with: added)
-        let start = min(place.lowerBound, caret)
-        marks += marking.compactMap { mark in
-            let lower = start + mark.range.lowerBound, upper = min(start + mark.range.upperBound, caret)
-            return lower < upper ? Mark(lower..<upper, tag: mark.tag) : nil
-        }
         // Typing over a selection was a step of its own: what is typed after it is a run of its own.
         if !place.isEmpty { lastEdit = nil }
         return true
@@ -249,7 +217,7 @@ public struct LineEditor: Equatable, Sendable {
 
     // MARK: - Inside
 
-    private var current: State { State(text: text, caret: caret, anchor: anchor, marks: marks) }
+    private var current: State { State(text: text, caret: caret, anchor: anchor) }
 
     /// `range` within the text: 0 … `text.count` at both ends.
     private func clamped(_ range: Range<Int>) -> Range<Int> {
@@ -275,15 +243,14 @@ public struct LineEditor: Equatable, Sendable {
         lastEdit = edit
     }
 
-    /// `range` replaced with `string`, the caret after it, nothing selected, the marks moved with the text (`Mark`).
-    /// What went in may have joined the Character before it or after it (`string.count` is then too many): the caret is
-    /// counted back from the end by the Characters that were after the range, and kept within the text.
+    /// `range` replaced with `string`, the caret after it, nothing selected. What went in may have joined the Character
+    /// before it or after it (`string.count` is then too many): the caret is counted back from the end by the Characters
+    /// that were after the range, and kept within the text.
     private mutating func replace(_ range: Range<Int>, with string: String) {
-        let count = text.count, edited = clamped(range)
+        let after = text.count - clamped(range).upperBound
         text.replaceSubrange(indices(range), with: string)
-        caret = min(max(text.count - (count - edited.upperBound), 0), text.count)
+        caret = min(max(text.count - after, 0), text.count)
         anchor = nil
-        marks = marks.compactMap { $0.moved(edited, count: count, now: text.count) }
     }
 
     private mutating func place(_ offset: Int, extending: Bool) {
@@ -298,7 +265,7 @@ public struct LineEditor: Equatable, Sendable {
     }
 
     private mutating func restore(_ state: State) {
-        (text, caret, anchor, marks) = (state.text, min(max(state.caret, 0), state.text.count), state.anchor, state.marks)
+        (text, caret, anchor) = (state.text, min(max(state.caret, 0), state.text.count), state.anchor)
         if let anchor, !(0...text.count).contains(anchor) || anchor == caret { self.anchor = nil }
         lastEdit = nil
     }

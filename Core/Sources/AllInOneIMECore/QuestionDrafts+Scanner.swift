@@ -38,9 +38,10 @@ extension QuestionChat.Drafts {
     ///    version is the one cut off, which goes where a finished one comes before it (#38). A block closed stays as it
     ///    is, whatever is cut off after it.
     /// 7. While the answer comes in, its last line, not ended yet, waits where it may still turn into a line of another
-    ///    kind (`mayChange`): backticks alone (the block's end may yet be a version's "```swift"), "```dr" in the answer,
-    ///    "-" to "---" in the block, and in an AI command's answer with no block, read as versions with no fence around
-    ///    them (`unfenced`, `lastMayChange`). Read all in, or once it has ended, it is what it is.
+    ///    kind (`mayChange`): backticks alone (the block's end may yet be a version's "```swift"), "```dr" to "```drafts"
+    ///    in the answer (it may yet be "```drafts.txt"), "-" to "---" in the block, and in an AI command's answer with no
+    ///    block, read as versions with no fence around them (`unfenced`, `lastMayChange`). Read all in, or once it has
+    ///    ended, it is what it is.
     ///
     /// Written back (`text`), a version with a line that reads otherwise in the block goes in a code block whose fence is
     /// longer than any in it, so that reading it again gives the same versions.
@@ -108,13 +109,15 @@ extension QuestionChat.Drafts {
 
         /// Whether `line`, the last of an answer still coming in, waits until the rest of it is in (rule 7): backticks
         /// alone (a fence's start, its end, or neither: "```" may yet be "```swift"); the block's opening fence so far
-        /// ("```dr") in the answer; the separator so far ("-", "---": "----" is a version's text) in the block.
+        /// ("```dr") in the answer, and the whole of it, which may yet be a code block's ("```drafts.txt": second review
+        /// of #308, the versions went and came back); the separator so far ("-", "---": "----" is a version's text) in
+        /// the block.
         func mayChange(_ line: String) -> Bool {
             let line = line.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             let ticks = line.prefix { $0 == "`" }.count, rest = line.dropFirst(ticks)
             guard !line.isEmpty, !rest.isEmpty else { return !line.isEmpty }
             switch place {
-            case .answer: return ticks >= 3 && QuestionChat.Drafts.tag.hasPrefix(rest) && rest != QuestionChat.Drafts.tag
+            case .answer: return ticks >= 3 && QuestionChat.Drafts.tag.hasPrefix(rest)
             case .block: return QuestionChat.Drafts.separator.hasPrefix(line)
             case .code, .nested: return false
             }

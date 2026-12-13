@@ -159,6 +159,21 @@ struct QuestionDraftsTests {
         #expect(unclosed == "Hello there!")
     }
 
+    /// Second review of #308 (3): the block's opening fence split across what comes in ("```dr", then "afts"). While the
+    /// last line may still turn into it ("`" to "```drafts", not ended), a writing task has nothing new to show, not the
+    /// sentence before it.
+    @Test func aWritingTaskShowsNothingWhileItsLastLineMayOpenTheBlock() throws {
+        let text = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```"
+        let fence = try #require(text.range(of: "```drafts"))
+        for end in text.indices where end > fence.lowerBound && end <= fence.upperBound {
+            let shown: String? = QuestionChat.Drafts.writing(String(text[..<end]), complete: false)
+            #expect(shown == nil, "\(text[..<end].debugDescription): \(String(describing: shown))")
+        }
+        // A code block's fence, once its tag is known, opens no block: the text shows.
+        let code: String? = QuestionChat.Drafts.writing("I fixed the greeting.\n```swift", complete: false)
+        #expect(code?.hasPrefix("I fixed the greeting.") == true, "\(String(describing: code))")
+    }
+
     // MARK: - The prompt
 
     /// @question asks for the block when the user writes something to send, none for a question; its facts and

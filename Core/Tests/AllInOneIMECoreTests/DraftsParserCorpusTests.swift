@@ -215,8 +215,9 @@ struct DraftsParserCorpusTests {
             let question = QuestionChat.Drafts.parse(lines, complete: false).versions
             #expect(!shownAI || !ai.isEmpty, "\(item.name): AI versions went at \(item.text[..<end].debugDescription)")
             #expect(!shownQuestion || !question.isEmpty, "\(item.name): versions went at \(item.text[..<end].debugDescription)")
-            // An AI command's answer with no block yet is one version as it comes in (rule 10), until a block opens.
-            let inBlock = !QuestionChat.Drafts.scan(QuestionChat.Drafts.lines(lines)).blocks.isEmpty
+            // An AI command's answer with no block yet is one version as it comes in (rule 10), until a block opens: its
+            // fence read as it is coming in (rule 7: "```drafts" not ended yet waits).
+            let inBlock = !QuestionChat.Drafts.scan(QuestionChat.Drafts.settled(QuestionChat.Drafts.lines(lines), complete: false)).blocks.isEmpty
             shownAI = shownAI || inBlock && !ai.isEmpty
             shownQuestion = shownQuestion || !question.isEmpty
         }
@@ -232,5 +233,30 @@ struct DraftsParserCorpusTests {
             let shown = AICommand.round(question: "q", written: converted, complete: false)
             #expect(shown.versions.first == "A", "\(converted.debugDescription): \(shown.versions)")
         }
+    }
+
+    /// Second review of #308 (4): a code fence whose tag starts with "drafts" ("```drafts.txt"), its line not yet ended,
+    /// may still be either: it waits until its tag is known, so that an AI command's versions with no block never go and
+    /// come back as it comes in (they read ["Example:"], [], ["Example:"]).
+    @Test func aCodeFenceTaggedLikeTheBlockWaitsUntilItsTagIsKnown() throws {
+        let text = "Example:\n```drafts.txt\ncode\n```"
+        let fence = try #require(text.range(of: "```"))
+        for tag in ["draft", "drafts", "drafts.txt"] {
+            let prefix = String(text[..<fence.upperBound]) + tag
+            let round = AICommand.round(question: "q", written: prefix, complete: false)
+            #expect(round.versions == ["Example:"], "\(prefix.debugDescription): \(round.versions)")
+        }
+        var shown = false
+        for end in text.indices.dropFirst() {
+            let prefix = String(text[..<end])
+            let direct = AICommand.round(question: "q", written: prefix, complete: false).versions
+            let converted = AICommand.round(question: "q", written: Converter.lines(prefix, drafts: true, unfenced: true, complete: false),
+                                            complete: false).versions
+            #expect(!shown || !direct.isEmpty && !converted.isEmpty, "\(prefix.debugDescription): \(direct), \(converted)")
+            shown = shown || !direct.isEmpty
+        }
+        #expect(Self.aiRound(text, stop: "end_turn").versions == ["Example:\ncode"])
+        // Its line ended, it is what it says: a block of versions, opened.
+        #expect(AICommand.round(question: "q", written: "Example:\n```drafts\n", complete: false).versions.isEmpty)
     }
 }

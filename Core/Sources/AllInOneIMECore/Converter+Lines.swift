@@ -10,7 +10,7 @@ extension Converter {
     /// never closed is no block, and its fences go as any other. `unfenced` too: an AI command's, whose answer with no
     /// block is its versions with no fence around them (`AICommand.round`), every fence of their code kept for it. Still
     /// coming in, a last line that has ended (the text's own last one dropped, or blank) and that the panel would hold
-    /// back as not ended (`Drafts.lastMayChange`: the block's "```", a "---") keeps its line break.
+    /// back as not ended (`Drafts.lastMayChange`: the block's "```" or "```drafts", a "---") keeps its line break.
     static func lines(_ text: String, drafts: Bool = false, unfenced: Bool = false, complete: Bool = true) -> String {
         let lines = cleaned(text)
         let blocks = drafts ? QuestionChat.Drafts.blockLines(lines, complete: complete, unfenced: unfenced) : []
