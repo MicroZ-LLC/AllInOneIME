@@ -112,23 +112,41 @@ extension QuestionChat {
         }
 
         /// The places in `lines` (an answer all in) of the "```" alone that open a code block in a version (review of
-        /// 0.7.8: a code block with no language closed the block at its first fence, the rest of it shown as the answer):
-        /// in a block whose bare fences, up to the next block, are odd in number, they pair up, the last one closing it,
-        /// so every other one before that opens a code block. With an even number, none: the first closes it, as while
-        /// it comes in.
+        /// 0.7.8: a code block with no language closed the block at its first fence, the rest of it shown as the answer).
+        /// How many a block has up to the next block doesn't tell which closes it (a code block after it has them too:
+        /// its text was taken into the last version). They pair up as code in its versions only up to the last pair
+        /// after which the block plainly goes on: to another version (a `separator` line before the next bare fence),
+        /// or to its end (nothing at all before the next one, nor before the next block or the answer's end: an empty
+        /// code block, or one opened with nothing after it, is none). Else the first closes it, as while it comes in;
+        /// one that never closes is the model's forgetting (`AICommand.closingBlock`).
         static func bareOpenings(_ lines: [String]) -> Set<Int> {
-            var openings: Set<Int> = [], bare: [Int] = [], tagged = false, inBlock = false
+            var openings: Set<Int> = [], bare: [Int] = [], goesOn: [Bool] = [], tagged = false, inBlock = false
+            // What is after the last bare fence so far: a separator line (not in code with a language), anything at all.
+            var separated = false, empty = true
+            func endFence() {
+                if !bare.isEmpty { goesOn.append(separated || empty) }
+                (separated, empty) = (false, true)
+            }
             func endBlock() {
-                if bare.count % 2 == 1 { openings.formUnion(stride(from: 0, to: bare.count - 1, by: 2).map { bare[$0] }) }
-                bare = []
+                endFence()
+                // Pair k is bare[2k] and bare[2k + 1], the block going on after it where goesOn[2k + 1] says so.
+                let pairs = stride(from: 1, to: bare.count, by: 2).filter { goesOn[$0] }.last.map { ($0 + 1) / 2 } ?? 0
+                openings.formUnion((0..<pairs).map { bare[2 * $0] })
+                (bare, goesOn) = ([], [])
             }
             for (index, line) in lines.enumerated() {
+                let line = line.trimmingCharacters(in: .whitespacesAndNewlines)
                 if isOpening(line) {
                     endBlock()
                     (tagged, inBlock) = (false, true)
-                } else if inBlock, line.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("```") {
+                } else if inBlock, line == "```", !tagged {
+                    endFence()
+                    bare.append(index)
+                } else if inBlock {
                     // A fence of a code block with a language ("```swift") and the one closing it are no bare pair.
-                    if tagged { tagged = !isClosing(line) } else if isClosing(line) { bare.append(index) } else { tagged = true }
+                    if line.hasPrefix("```") { tagged = line != "```" }
+                    empty = empty && line.isEmpty
+                    separated = separated || !tagged && line == separator
                 }
             }
             endBlock()

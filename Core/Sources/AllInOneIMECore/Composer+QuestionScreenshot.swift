@@ -87,7 +87,8 @@ extension Composer {
     }
 
     /// The clipboard read for a follow-up: its text goes on the line (one line) at the caret, in place of the selection (a
-    /// step of its own to undo: `LineEditor`), an image is a screenshot for it.
+    /// step of its own to undo: `LineEditor`), its addresses' sites never reached as typed (`ReplyState.pastedSites`);
+    /// an image is a screenshot for it.
     func followUpPasted(_ content: ClipboardContent) -> [Effect] {
         guard isQuestionChat, typesRefine else { return [] }
         switch content {
@@ -98,6 +99,7 @@ extension Composer {
             let kept = refineText.count - (refineEditor.selection?.count ?? 0)
             guard kept + line.count <= Self.maxPasteLength else { return [.notice(messages.pasteTooLong)] }
             refineEditor.insert(line, as: .other)
+            replyState.pastedSites.formUnion(SessionWeb.addresses(in: line).compactMap { $0.host?.lowercased() })
             (highlightOverride, chatTextSelection) = (nil, nil)  // on the next question's line, as typing it (`chatHighlight`)
             return [.showPanel]
         case let .image(image):

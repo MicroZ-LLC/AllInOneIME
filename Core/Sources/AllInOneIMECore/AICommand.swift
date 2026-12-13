@@ -175,16 +175,21 @@ public enum AICommand {
     /// An answer cut off at the token limit (`max_tokens`) without the version it was writing then, so that none cut off
     /// mid-sentence is offered as finished (as before 0.7.8: #38): what is before the last line between two versions of a
     /// block never closed (or of versions with no fence), the block closed. A closed block, or a version alone, stays as
-    /// it is, as an `@question` answer cut off does.
+    /// it is, as an `@question` answer cut off does; but not one with more after its closing "```" (and no other block),
+    /// which may as well have opened a code block in its last version, cut off in it (review of 0.7.8: it was offered).
     static func droppingCutOff(_ text: String) -> String {
-        guard QuestionChat.Drafts.parse(text, complete: true, limit: limit).versions.isEmpty else { return text }
-        let lines = QuestionChat.Drafts.lines(text), open = lines.firstIndex(where: QuestionChat.Drafts.isOpening)
-        // Not a line in a version's code block (review of 0.7.8: a `---` there was taken for one between two versions).
+        let lines = QuestionChat.Drafts.lines(text), openings = QuestionChat.Drafts.bareOpenings(lines)
+        let closed = QuestionChat.Drafts.scan(lines, limit: limit, complete: true).last { $0.end != nil && !$0.versions.isEmpty }
+        if let end = closed?.end, lines[(end + 1)...].allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty })
+            || lines[(end + 1)...].contains(where: QuestionChat.Drafts.isOpening) { return text }
+        let open = lines.firstIndex(where: QuestionChat.Drafts.isOpening)
+        // Not a line in a version's code block, its fences read as the answer is (`bareOpenings`), the closing one taken
+        // for one too (review of 0.7.8: a `---` there was taken for one between two versions).
         var nested = false
         let separators = lines.indices.filter { index in
             guard index > (open ?? -1) else { return false }
-            let inCode = nested
-            return !QuestionChat.Drafts.isNested(lines[index], nested: &nested) && !inCode
+            let inCode = nested, opens = openings.contains(index) || index == closed?.end
+            return !QuestionChat.Drafts.isNested(lines[index], nested: &nested, opens: opens) && !inCode
                 && lines[index].trimmingCharacters(in: .whitespaces) == QuestionChat.Drafts.separator
         }
         guard let last = separators.last else { return text }

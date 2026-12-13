@@ -2922,10 +2922,11 @@ public final class Composer {
         // A saved conversation goes on: its next answer is a new one (kept again: `rememberAnswer`).
         if isQuestionChat {
             recalled = nil
-            // An address typed in the follow-up may be read too; not one in a saved question asked again (`fresh`,
-            // `reaskSaved`), which the user may not have typed (`loadThread`).
+            // An address typed in the follow-up may be read too; not one pasted on its line (`ReplyState.pastedSites`),
+            // nor one in a saved question asked again (`fresh`, `reaskSaved`), which the user may not have typed
+            // (`loadThread`).
             var conversation = withFollowUpAttachment(questionConversation ?? QuestionConversation())
-            if !fresh { conversation.web = conversation.web.allowing(instruction) }
+            if !fresh { conversation.web = conversation.web.allowing(instruction, except: replyState.pastedSites) }
             questionConversation = conversation
         }
         requestCounter += 1

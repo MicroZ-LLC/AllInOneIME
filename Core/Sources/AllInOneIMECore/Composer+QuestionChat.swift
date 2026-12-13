@@ -240,15 +240,19 @@ extension Composer {
 
     /// `change` made to what the picks come from (an answer coming in: `receive`), the row highlighted the same row after
     /// it, not the one now at its index (review of 0.7.8: round 1's original, `0`, comes after its versions, which come in
-    /// before it). A row of the latest round is found by what it is and says; one still coming in keeps its index.
+    /// before it). A row of the latest round all in is found by what it is and says, where no other row says the same;
+    /// one still coming in keeps its index (what it says so far may be what another says: review of 0.7.8, the highlight
+    /// on a version 2 that began as version 1 went to version 1).
     func keepingChatHighlight(_ change: () -> Void) {
         guard let index = chatHighlight, let before = chatWorkedOut() else { return change() }
         change()
-        guard index >= before.latestStart, before.picks.indices.contains(index), let after = chatWorkedOut() else { return }
+        guard index >= before.latestStart, before.picks.indices.contains(index), before.picks[index].isComplete,
+              let after = chatWorkedOut() else { return }
         let picked = before.picks[index]
-        if let same = after.picks.indices.dropFirst(after.latestStart).first(where: {
+        let same = after.picks.indices.dropFirst(after.latestStart).filter {
             after.picks[$0].kind == picked.kind && after.picks[$0].text == picked.text
-        }) { highlightOverride = same }
+        }
+        if same.count == 1 { highlightOverride = same[0] }
     }
 
     /// Inserts pick `index` of `chatPicks` (⇧⏎, a click) as any answer picked is (`commitChoice`): typed out where results

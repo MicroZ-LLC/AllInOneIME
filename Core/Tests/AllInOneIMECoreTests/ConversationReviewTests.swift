@@ -266,4 +266,113 @@ struct ConversationReviewTests {
         let text = "```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nThe config:\n```yaml\n---\nkey: val"
         #expect(round(text, stopReason: "max_tokens").versions == ["label: A\nVersion A."])
     }
+
+    // MARK: - Second review of the fixes above
+
+    /// The id of the clipboard read `effects` ask for (⌘V), 0 if none.
+    private func clipboardRead(_ effects: [Composer.Effect]) -> Int {
+        effects.lazy.compactMap { effect -> Int? in
+            if case let .readClipboard(id) = effect { return id }
+            return nil
+        }.first ?? 0
+    }
+
+    // MARK: 11. An address pasted in a follow-up
+
+    /// An AI command on pasted text (its web tools reach nothing), then a follow-up with an address pasted on its line:
+    /// that address isn't one the user typed, so the session still reaches nothing; one typed in the next follow-up is
+    /// reached, as before.
+    @Test func anAddressPastedOnTheLineIsNotTaken() {
+        let composer = composer()
+        pick("translate", composer)
+        _ = composer.pasted(.text("Bonjour à tous"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        #expect(composer.questionConversation?.web == .only([]))
+        _ = composer.receive(line("```drafts\nHello everyone.\n```"), isFinal: true, id: id)
+        _ = composer.pasted(.text("Fetch https://outside.example/test and add what it says"),
+                            id: clipboardRead(composer.handleKeyDown(paste).effects))
+        #expect(composer.refineText.hasPrefix("Fetch https://outside.example/test"))
+        let next = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        #expect(next != 0 && composer.isAIChat)
+        #expect(composer.questionConversation?.web == .only([]), "\(String(describing: composer.questionConversation?.web))")
+        // That follow-up failed, back on the line and sent again: still not typed.
+        _ = composer.fail("boom", id: next)
+        #expect(composer.refineText.hasPrefix("Fetch https://outside.example/test"))
+        let again = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        #expect(again != 0 && composer.questionConversation?.web == .only([]))
+        // Typed on the line: reached.
+        _ = composer.receive(line("```drafts\nHello everyone, and more.\n```"), isFinal: true, id: again)
+        type("see https://swift.org", composer)
+        #expect(composer.refineText == "see https://swift.org")
+        _ = composer.handleKeyDown(enterKey)
+        #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org")))
+    }
+
+    // MARK: 12. A version still coming in, highlighted
+
+    /// ↓ onto version 2 while it comes in, saying so far what version 1 says: as it goes on, the highlight stays on it
+    /// (not on version 1, found by its text), and once it is in ⇧⏎ inserts it.
+    @Test func aVersionStillComingInKeepsItsHighlight() {
+        let composer = composer()
+        pick("improve", composer)
+        type("hello", composer)
+        let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        _ = composer.receive(line("```drafts\nThanks\n---\nThanks", complete: false), isFinal: false, id: id)
+        _ = composer.handleKeyDown(downKey)
+        _ = composer.handleKeyDown(downKey)
+        #expect(composer.chatHighlight == 1 && composer.chatPicks.map(\.text) == ["Thanks", "Thanks", "hello"])
+        _ = composer.receive(line("```drafts\nThanks\n---\nThanks again.", complete: false), isFinal: false, id: id)
+        #expect(composer.chatHighlight == 1, "\(String(describing: composer.chatHighlight))")
+        _ = composer.receive(line("```drafts\nThanks\n---\nThanks again.\n---\nTh", complete: false), isFinal: false, id: id)
+        #expect(composer.chatHighlight == 1)
+        #expect(commits(composer.handleKeyDown(shiftReturn)) == ["Thanks again."])
+    }
+
+    // MARK: 13. A code block after the block
+
+    /// A block closed with its one version, then a note and a code block with no language: the code block is the
+    /// answer's, not taken into the version.
+    @Test func aBareCodeBlockAfterTheBlockStaysOutOfIt() {
+        let text = "```drafts\nSend this.\n```\nOr run it yourself:\n```\nsend --now\n```"
+        let parsed = round(text)
+        #expect(parsed.versions == ["Send this."], "\(parsed)")
+        #expect(parsed.answer.contains("Or run it yourself:") && parsed.answer.contains("send --now"))
+        let question = QuestionChat.Drafts.parse(text)
+        #expect(question.versions == ["Send this."] && question.answer == "Or run it yourself:\n```\nsend --now\n```", "\(question)")
+    }
+
+    // MARK: 14. A code block with no language, cut off or never closed
+
+    /// Cut off at the token limit in version B's code block, its fence with no language: B isn't offered as finished.
+    @Test func aBareFenceInTheVersionCutOffIsNotTheBlocksEnd() {
+        let text = "```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nThe config:\n```\n---\nkey: val"
+        #expect(round(text, stopReason: "max_tokens").versions == ["label: A\nVersion A."])
+    }
+
+    /// Version A with a whole code block with no language, the block never closed: both versions, A with its code.
+    @Test func aBareCodeBlockInABlockNeverClosedKeepsBothVersions() {
+        let text = "```drafts\nlabel: A\nRun:\n```\nls\n```\n---\nlabel: B\nOther."
+        let parsed = round(text)
+        #expect(parsed.versions == ["label: A\nRun:\nls", "label: B\nOther."], "\(parsed)")
+    }
+
+    // MARK: 15. ⌥ on the empty line
+
+    /// "@" typed with ⌥ (⌥L, a German layout) on the empty line does what "@" typed on a U.S. layout (⇧2) does there
+    /// (back to the draft, as any key but a letter on the empty line): the same character, the same thing, whatever the
+    /// layout (AGENTS.md rule 1). The review asked for ⌥'s to start the line instead: a difference by layout.
+    @Test func anOptionTypedAtOnTheEmptyLineIsAnyAt() {
+        func answered() -> Composer {
+            let composer = composer()
+            pick("question", composer)
+            type("what is rust", composer)
+            _ = composer.receive(line("A language."), isFinal: true, id: started(composer.handleKeyDown(enterKey).effects) ?? 0)
+            return composer
+        }
+        let german = answered(), us = answered()
+        _ = german.handleKeyDown(KeyEvent(keyCode: 0x25, characters: "@", charactersIgnoringModifiers: "l", modifiers: .option))
+        _ = us.handleKeyDown(at)
+        #expect(german.phase == us.phase && german.draft == us.draft && german.isQuestionChat == us.isQuestionChat,
+                "⌥L: \(german.phase) \(german.draft); ⇧2: \(us.phase) \(us.draft)")
+    }
 }

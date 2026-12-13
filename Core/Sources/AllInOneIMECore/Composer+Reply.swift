@@ -398,6 +398,10 @@ struct ReplyState {
     var followUpRecognition: Int?
     /// The follow-up's screenshot as it was sent last: back on the line if that follow-up fails (`popRound`).
     var sentFollowUp: (text: ScreenText, image: PromptImage?)?
+    /// The sites (lowercased hosts) of the addresses pasted on the next question's line in this draft's conversation
+    /// (`Composer.followUpPasted`): never taken for ones the user typed (`SessionWeb.allowing`), whatever is typed around
+    /// them, nor after that follow-up failed and is back on the line (review of 0.7.8: a pasted address was reached).
+    var pastedSites: Set<String> = []
     var seesImages: () -> Bool = { false }
     /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
     /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
@@ -437,6 +441,7 @@ struct ReplyState {
         context = nil
         image = nil
         escapedPrompt = nil
+        pastedSites = []
         followUpEnded()
     }
 
