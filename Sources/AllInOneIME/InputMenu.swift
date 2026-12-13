@@ -331,8 +331,10 @@ extension AllInOneIMEInputController {
         MainActor.assumeIsolated {
             guard Self.activeController === self else {
                 log.notice("Report an Issue…: no text field being typed in, Settings' sheet")
+                // The app the report is started in (its No AI too): the one in front, read before Settings comes in front.
+                let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
                 SettingsWindow.shared.show(page: SettingsSpot.reportIssue.page, spot: .reportIssue)
-                return SettingsReportDraft.shared.start(config: services.loadSettings())
+                return SettingsReportDraft.shared.start(config: services.loadSettings(), frontApp: front)
             }
             perform(composer.commitAll(), client: nil)
             perform(composer.reportIssue(), client: nil)

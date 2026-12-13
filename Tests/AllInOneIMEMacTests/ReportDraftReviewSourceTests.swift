@@ -32,6 +32,16 @@ struct ReportDraftReviewSourceTests {
         #expect(try Self.source("ReportIssueSheet.swift").contains("SettingsReportDraft.shared"), "the button's draft isn't the menu's")
     }
 
+    /// That sheet's draft is the app in front's (its No AI, its name in the report: ReportDraftReviewControllerTests), read
+    /// before Settings comes in front of it; not the input method's own (the second review).
+    @Test func theMenusSheetIsTheAppInFronts() throws {
+        let menu = try Self.body("reportIssue", in: "InputMenu.swift")
+        let front = try #require(menu.range(of: "frontmostApplication"), "the menu's sheet doesn't read the app in front")
+        let show = try #require(menu.range(of: "SettingsWindow.shared.show"))
+        #expect(front.lowerBound < show.lowerBound, "the app in front is read once Settings is in front of it")
+        #expect(menu.contains("frontApp:"), "the app in front isn't the draft's")
+    }
+
     /// The front window is on the clipboard before the page opens (a browser typed in would show its new tab instead),
     /// and its PNG is made off the main thread (a full window at the screen's scale).
     @Test func theFrontWindowIsTakenBeforeThePageOpensAndEncodedOffTheMainThread() throws {

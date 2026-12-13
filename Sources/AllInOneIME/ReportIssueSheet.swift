@@ -4,10 +4,11 @@ import AppKit
 import SwiftUI
 
 /// Settings → About's "Report an Issue…" (0.7.8), and the input menu's where no text field is being typed in
-/// (`reportIssue`): `@reportissue`'s flow with nothing written, where no text field has the focus (no panel at a caret): the same draft (`IssueDraft`: the trace, the input scheme, this app, the recent
-/// problems, the diagnostics; the AI's where AI may run in AllInOneIME's own windows, else the template, within
-/// `IssueDraft.timeout`), shown in a sheet; Open on GitHub puts a picture of this window on the clipboard (our own: no
-/// permission) and opens the new-issue page, where the user submits it. Cancel opens nothing.
+/// (`reportIssue`): `@reportissue`'s flow with nothing written, where no text field has the focus (no panel at a caret):
+/// the same draft (`IssueDraft`: the trace, the input scheme, the app it was started in (Settings': this one; the menu's:
+/// the app in front), the recent problems, the diagnostics; the AI's where AI may run in that app, else the template,
+/// within `IssueDraft.timeout`), shown in a sheet; Open on GitHub puts a picture of this window on the clipboard (our
+/// own: no permission) and opens the new-issue page, where the user submits it. Cancel opens nothing.
 struct ReportIssueButton: View {
     let config: Config
     /// The one the input menu starts too, where no text field is being typed in (`reportIssue`).
@@ -32,15 +33,15 @@ final class SettingsReportDraft: ObservableObject {
     @Published private(set) var writing: String?
     private var task: Task<Void, Never>?
 
-    func start(config: Config) {
+    /// `app`: the one the report was started in, its No AI the AI's gate (the input menu's: the app in front).
+    func start(config: Config, frontApp app: String? = Bundle.main.bundleIdentifier) {
         cancel()
-        let app = Bundle.main.bundleIdentifier
         let now = ProcessInfo.processInfo.systemUptime
         let context = IssueDraft.Context(trace: ReportTraceRecorder.shared.trace.lines(at: now), frontApp: app,
                                          problems: RecentProblems.shared.withLock { $0.lines(now: Date()) })
         let template = IssueDraft.template(sentence: "", context: context, diagnostics: IssueReporting.current(config: config))
         report = template
-        // The AI only where it may run in this app (its No AI), through the user's own provider, as any AI command; never
+        // The AI only where it may run in that app (its No AI), through the user's own provider, as any AI command; never
         // while secure input is on (nothing is sent to a model then: SecureInput), the template then, as in the panel.
         guard !SecureInput.isOn, config.allowsAI(in: app) else { return }
         writing = ""

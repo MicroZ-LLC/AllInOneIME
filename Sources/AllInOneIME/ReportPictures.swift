@@ -17,6 +17,8 @@ enum ReportPictures {
     private static var taking: Task<Void, Never>?
     /// The page waiting for it (`whenTaken`), opened once: when it's taken, or `takingWait` seconds on.
     private static var waiting: (@MainActor () -> Void)?
+    /// Which report's page `waiting` is: an earlier report's window taken, or its wait over, opens no later one's.
+    private static var waitingReport = 0
     /// The longest the page waits for the front window.
     private static let takingWait: TimeInterval = 2
 
@@ -61,16 +63,19 @@ enum ReportPictures {
     static func whenTaken(_ open: @escaping @MainActor () -> Void) {
         guard let task = taking else { return open() }
         openWaiting()  // a report's page still waiting from before: now
+        waitingReport += 1
+        let report = waitingReport
         (taking, waiting) = (nil, open)
         Task { @MainActor in
             await task.value
-            openWaiting()
+            openWaiting(report)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + takingWait) { MainActor.assumeIsolated { openWaiting() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + takingWait) { MainActor.assumeIsolated { openWaiting(report) } }
     }
 
-    /// The page waiting for the front window (`whenTaken`), opened if it still is.
-    private static func openWaiting() {
+    /// The page waiting for the front window (`whenTaken`), opened if it still is; `report`: only if it is that report's.
+    private static func openWaiting(_ report: Int? = nil) {
+        guard report == nil || report == waitingReport else { return }
         let open = waiting
         waiting = nil
         open?()
