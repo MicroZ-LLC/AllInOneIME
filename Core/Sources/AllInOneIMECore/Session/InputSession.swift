@@ -192,6 +192,8 @@ public final class InputSession {
     private var turn = 0
     /// Whether AI may run in the app, as read in a turn (`aiAllowedNow`).
     private var aiAllowedRead: (turn: Int, app: String?, allowed: Bool)?
+    /// What the composer was as the outermost `collect` began: `@reportissue`'s trace compares it with after (`traced`).
+    private var traceBefore = TraceState()
 
     public init(composer: Composer = Composer(), services: SessionServices, deliver: @escaping @Sendable (SessionEvent) -> Void) {
         self.composer = composer
@@ -205,6 +207,7 @@ public final class InputSession {
         composer.readFieldText = { [weak self] in self?.readFieldText() }
         composer.pageContextApplies = { [weak self] in self.map { $0.agentPageContext && $0.pageSource() != nil } ?? false }
         connectFrontContext()  // whether the window in front may be read, and is (InputSession+FrontContext.swift)
+        connectReport()  // `@reportissue`'s trace, AI and screenshot (InputSession+Report.swift)
         composer.finishesSuggestionPrefix = { [weak self] typed in self?.suggestionsPrefixFinished(by: typed) ?? false }
         // This week's stats: the characters typed, as a number (InputSession+WeekStats.swift).
         composer.typedIntoField = { [weak self] typed in self?.countTyped(typed) }
@@ -215,7 +218,7 @@ public final class InputSession {
         }
         // One @: the app counted for, whether it has AI, a time read as `@reminder` reads it.
         composer.appInUse = { [weak self] in self?.app }
-        composer.aiAllowed = { [weak self] in self?.aiAllowedNow() ?? true }
+        composer.aiAllowed = { [weak self] in self.map { $0.aiAllowedNow(in: $0.app) } ?? true }
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
         composer.selectionFollows = { [weak self] in
             guard let self, let context = keyContext, context.read.contains(.selection), context.selectionFollows else { return false }
@@ -323,7 +326,8 @@ public final class InputSession {
                 fieldLeft()  // a save still on its way tells its outcome elsewhere; nothing told of the field is kept
             }
         }
-        return SessionResponse(handled: handled, outputs: outputs)
+        // What `@reportissue`'s trace adds (InputSession+Report.swift), by what the composer was before (`traceBefore`).
+        return SessionResponse(handled: handled, outputs: traced(event, traceBefore, outputs))
     }
 
     /// The composer's answer to something the shell did to it (Translate as You Type turned on, the menu's commit): what
@@ -337,7 +341,7 @@ public final class InputSession {
 
     /// Runs `body`, gathering what it has the shell do: returned by the outermost call.
     func collect(_ body: () -> Void) -> [SessionOutput] {
-        if depth == 0 { turn &+= 1 }
+        if depth == 0 { (turn, traceBefore) = (turn &+ 1, traceState) }
         depth += 1
         body()
         depth -= 1
@@ -1064,9 +1068,10 @@ public final class InputSession {
         return composer.tookModifierChange
     }
 
-    /// Whether AI may run in the app typed in (`Config.allowsAI`), read once a turn (`turn`): one @ asks on each read of
-    /// its rows, several times a key, and each read of the settings looks at the config file's date.
-    private func aiAllowedNow() -> Bool {
+    /// Whether AI may run in `app` (the app typed in: `app`; the trace's: `tracePaused`) by `Config.allowsAI`, read once a
+    /// turn (`turn`): one @ asks on each read of its rows, several times a key, and each read of the settings looks at the
+    /// config file's date.
+    func aiAllowedNow(in app: String?) -> Bool {
         if let read = aiAllowedRead, read.turn == turn, read.app == app { return read.allowed }
         let allowed = services.loadSettings().allowsAI(in: app)
         aiAllowedRead = (turn, app, allowed)
@@ -1319,8 +1324,8 @@ public final class InputSession {
                 tasks.translate(input, session: session, id: id, in: place(generates: false), converter: services.converter)
             case let .addReminder(reminder, input):
                 addToReminders(reminder, input: input)
-            case let .copy(text):
-                emit(.copy(text))
+            case let .copy(text): emit(.copy(text))
+            case let .report(step): reportStep(step)
             case .copyWeekStatsImage:
                 emit(.platform(.copyWeekStatsImage))
             case let .sendMessage(recipient, text, command):
@@ -1377,6 +1382,7 @@ public final class InputSession {
             suggestionsTimer(timer)
         case let .autoLanguage(token):
             autoLanguageTimer(token)
+        case let .reportDraft(id): reportDraftTimedOut(id)
         }
     }
 
@@ -1566,29 +1572,6 @@ public final class InputSession {
             pluginsScanned()
         case let .clipboardFiltered(rows, filter):
             clipboardFound(rows, filter: filter)
-        }
-    }
-
-    /// An error's kind without any server-provided text (safe for the public log).
-    public func errorKind(_ error: Error) -> String { services.errorKind(error) ?? Self.errorKind(error) }
-
-    public static func errorKind(_ error: Error) -> String {
-        switch error {
-        case let BedrockError.http(status, type, _): return "http \(status) \(type ?? "-")"
-        case let BedrockError.stream(type, _): return "stream \(type)"
-        case BedrockError.invalidResponse: return "invalid response"
-        case BedrockError.invalidRegion: return "invalid region"
-        case let ProviderError.http(provider, status, type, _): return "\(provider.rawValue) http \(status) \(type ?? "-")"
-        case let ProviderError.stream(provider, type, _): return "\(provider.rawValue) stream \(type)"
-        case let ProviderError.missingKey(provider): return "\(provider.rawValue) no key"
-        case let ProviderError.refused(provider): return "\(provider.rawValue) refused"
-        case ProviderError.signedOut: return "hosted signed out"
-        case ProviderError.quotaExhausted: return "hosted quota exhausted"
-        case let NoteError.notionRefused(code): return "notion refused \(code)"
-        case let NoteError.notionTrouble(status): return "notion http \(status)"
-        case let error as NoteError: return "note \(String(describing: error).prefix { $0 != "(" })"
-        case let urlError as URLError: return "url \(urlError.code.rawValue)"
-        default: return String(describing: type(of: error))
         }
     }
 

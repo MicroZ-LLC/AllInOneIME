@@ -348,6 +348,8 @@ public enum Prompt {
         switch command {
         case .edit:
             return editSystem
+        case .reportIssue:
+            return IssueDraft.system  // `@reportissue`'s draft: an issue to read, not text to insert
         case .question:
             return insert + " Answer the user's question accurately and concisely: two or three sentences, "
                 + "unless the question asks for more. If you are not sure, say so briefly." + " " + liveDataRule + " " + draftsRule

@@ -90,9 +90,10 @@ final class AllInOneIMEInputController: IMKInputController {
     /// Keeps the app a text field became active in, for Settings → Apps' "Add App…" (the self-test keeps none).
     var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) } }
     /// Opens an `@open` result: a web address in the default browser, anything else as a file, or shown in Finder where
-    /// opening would run it (`FileOpenPolicy`; the self-test opens nothing).
+    /// opening would run it (`FileOpenPolicy`; the self-test opens nothing). Once `@reportissue`'s screenshot of the
+    /// front window is on the clipboard (`ReportPictures.whenTaken`): its page, opened first, would come in front of it.
     var openItem: (String) -> Void = { path in
-        MainActor.assumeIsolated { FileOpenPolicy.open(path) }
+        MainActor.assumeIsolated { ReportPictures.whenTaken { FileOpenPolicy.open(path) } }
     }
     /// Opens a background `@agent` task (Claude Code's) in Terminal.
     var openAgent: (String) -> Void = { id in MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
@@ -382,27 +383,6 @@ final class AllInOneIMEInputController: IMKInputController {
     /// images on it, its Vim mode selects a block), not ⌘V (0.6.8.2, clipboard history's image and ⌃V again).
     static func pastesOnControlV(_ client: IMKTextInput?) -> Bool {
         isTerminal(client) || CodeEditors.contains(client?.bundleIdentifier())
-    }
-
-    /// Clipboard history's kept image `id` (0.6.8.2), once the key being answered is done: pasted with the app's own paste
-    /// key where Accessibility lets it be posted; else put on the clipboard, for the user's own ⌘V (the row said so).
-    @MainActor
-    private func pasteKeptImage(_ id: String, into target: IMKTextInput?) {
-        guard let png = services.clipboardHistory.imageData(id) else {
-            log.notice("clipboard history: a kept image is gone")
-            showNotice(composer.messages.nothingToPaste, client: target)
-            return
-        }
-        let controlV = Self.pastesOnControlV(target)
-        guard services.clipboardHistory.canPassPasteKey() else {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setData(png, forType: .png)
-            log.notice("clipboard history: a kept image put on the clipboard (no Accessibility to paste it)")
-            return
-        }
-        let paste = pasteImage
-        Task { @MainActor in await paste(png, controlV) }
     }
 
     /// Inserts `text` into `client`; into a terminal, text with line breaks, tabs or other control characters goes in as
@@ -811,8 +791,9 @@ final class AllInOneIMEInputController: IMKInputController {
                 // (0.6.8.2: Slack's and WeChat's ⌃V paste nothing).
                 let pass = Self.pastesOnControlV(target) ? passPasteKey : passCommandV
                 DispatchQueue.main.async { pass() }
-            case let .platform(.pasteImage(id)):
-                pasteKeptImage(id, into: target)
+            case let .platform(.pasteImage(id)): pasteKeptImage(id, into: target)
+            // `@reportissue`'s screenshot (InputController+Pictures.swift).
+            case let .platform(.reportPicture(step)): reportPicture(step)
             case .platform(.copyWeekStatsImage):
                 // `@stats`'s ⌘C: the week's picture, as Settings → This Week copies it; the session says it's copied once
                 // it is on the clipboard, or that it couldn't be: in this field only, nowhere once it was left.

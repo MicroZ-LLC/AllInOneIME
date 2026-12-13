@@ -1784,13 +1784,14 @@ enum SelfTest {
         section("@reportissue (nothing opened)", needs: .composing)
         _ = pump(timeout: 8) { controller.panelModel().detail == nil }  // a notice from before: not in the image
         var opened: [String] = []
-        let saved = controller.openItem
+        let (saved, usesAI) = (controller.openItem, controller.composer.report.usesAI)
         controller.openItem = { opened.append($0) }
         controller.setCommands(Command.catalog([]), recheck: true)
-        controller.composer.commands = Command.catalog([])
+        // The template, no live request (the AI's draft is the core's tests'): what it shows is the same.
+        (controller.composer.commands, controller.composer.report.usesAI) = (Command.catalog([]), { false })
         controller.composer.setInputMode(.english)
         defer {
-            controller.openItem = saved
+            (controller.openItem, controller.composer.report.usesAI) = (saved, usesAI)
             controller.commitComposition(client)
             controller.composer.setInputMode(settings.defaultInput)
         }

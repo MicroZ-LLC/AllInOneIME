@@ -376,7 +376,7 @@ public final class ComposerSession: @unchecked Sendable {
              .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
              .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
              .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
-             .recognizeText, .startVoice, .armVoice:
+             .recognizeText, .startVoice, .armVoice, .report:
             return true
         case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion,
              .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,

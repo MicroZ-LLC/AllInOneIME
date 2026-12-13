@@ -42,6 +42,14 @@ enum Review076SecondPassChild {
         return Review076P2Child.Report(values: values, opened: opened, output: run.output)
     }
 
+    /// What the ways reach that the input method keeps private, by file: its declaration, and the same without `private`.
+    /// As the acceptance child has it, its harness calls `TerminalLauncher.runWhenReady`; the report's ways give
+    /// `ReportPictures` a window being taken (ReportDraftReviewChild.swift).
+    private static let unprivate: [String: (from: String, to: String)] = [
+        "TerminalLauncher.swift": ("private static func runWhenReady(", "static func runWhenReady("),
+        "ReportPictures.swift": ("private static var taking:", "static var taking:"),
+    ]
+
     private static func compile() throws -> (executable: URL, hook: URL) {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("review076second-child-\(UUID().uuidString)", isDirectory: true)
@@ -57,16 +65,15 @@ enum Review076SecondPassChild {
         }
         let mainFile = scratch.appendingPathComponent("main.swift")
         try (String(main[..<cut.upperBound]) + String(Review076P2Harness.swift[..<last.lowerBound]) + Review076ThirdPassChild.ways
-             + AboutOffMainReviewChild.ways + StartTryFieldReviewChild.ways + KeySyncOffChild.ways + ways)
+             + AboutOffMainReviewChild.ways + StartTryFieldReviewChild.ways + KeySyncOffChild.ways
+             + ReportDraftReviewChild.ways + ways)
             .write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.sorted { $0.path < $1.path }
             .map { source -> String in
-                // As the acceptance child has it: its harness calls `TerminalLauncher.runWhenReady`.
-                guard source.lastPathComponent == "TerminalLauncher.swift" else { return source.path }
-                let text = try String(contentsOf: source, encoding: .utf8)
-                    .replacingOccurrences(of: "private static func runWhenReady(", with: "static func runWhenReady(")
-                let copy = scratch.appendingPathComponent("TerminalLauncher.swift")
+                guard let open = unprivate[source.lastPathComponent] else { return source.path }
+                let text = try String(contentsOf: source, encoding: .utf8).replacingOccurrences(of: open.from, with: open.to)
+                let copy = scratch.appendingPathComponent(source.lastPathComponent)
                 try text.write(to: copy, atomically: true, encoding: .utf8)
                 return copy.path
             }
@@ -330,9 +337,9 @@ enum Review076SecondPassChild {
             case "assistant-keys": assistantKeys()
             default:
                 // The third pass's ways (Review076ThirdPassChild.swift), the About review's (AboutOffMainReviewChild.swift),
-                // the start's try step, 4 (StartTryFieldReviewChild.swift), then key sync turned off during a round
-                // (KeySyncOffChild.swift).
-                guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) else {
+                // the start's try step, 4 (StartTryFieldReviewChild.swift), key sync turned off during a round
+                // (KeySyncOffChild.swift), then `@reportissue`'s second review (ReportDraftReviewChild.swift).
+                guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) || reportDraftReview(way) else {
                     print("FAIL unknown way \(way)")
                     exit(2)
                 }
