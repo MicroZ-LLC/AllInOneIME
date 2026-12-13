@@ -18,8 +18,10 @@ extension SettingsSchema {
         list.actions = [SettingsAction.add]
         list.schema = Self.aiCommandSchema()
         let trigger = config.commandTrigger, language = UIText.language
+        // A preset renamed to an installed plugin's name answers to its default: its item says so.
+        let plugins = PluginStore.load(from: library.directory).plugins.map(\.name)
         list.items = PresetCommand.allCases.map { preset in
-            let resolved = config.preset(preset, language: language)
+            let resolved = config.preset(preset, language: language, plugins: plugins)
             let value: JSON = .object(["name": .string(resolved.name), "summary": .string(resolved.summary), "prompt": .string(resolved.prompt)])
             let actions = resolved.deleted ? [SettingsAction.add]
                 : [SettingsAction.save, SettingsAction.delete] + (resolved.edited ? [SettingsAction.restore] : [])
@@ -35,7 +37,7 @@ extension SettingsSchema {
         }
         add(list, to: &fields)
         let store = store
-        handlers[list.id] = { action in Self.aiCommandAction(action, store: store) }
+        handlers[list.id] = { action in Self.aiCommandAction(action, store: store, plugins: plugins) }
         return fields
     }
 
@@ -50,32 +52,31 @@ extension SettingsSchema {
         return [name, summary, prompt]
     }
 
-    /// The list's actions: a preset's by its item ("preset:improve"), a prompt command's by its name.
-    static func aiCommandAction(_ action: SettingsAction, store: SettingsStore) -> Result<SettingsActionOutcome, SettingsProblem> {
+    /// The list's actions: a preset's by its item ("preset:improve"), a prompt command's by its name, `plugins` the
+    /// installed plugins' names. A Save is the Mac's list's (`SettingsStore.saveAICommand`: refused, saying why, for a
+    /// name the command wouldn't answer to); a Delete deletes the command its item shows, not another of its name.
+    static func aiCommandAction(_ action: SettingsAction, store: SettingsStore,
+                                plugins: [String]) -> Result<SettingsActionOutcome, SettingsProblem> {
         let preset = action.item.flatMap { $0.hasPrefix(presetItemPrefix) ? PresetCommand(rawValue: String($0.dropFirst(presetItemPrefix.count))) : nil }
         var fields: [String: JSON] = [:]
         if case let .object(values)? = action.value { fields = values }
         let (name, summary, prompt) = (fields["name"]?.string ?? "", fields["summary"]?.string ?? "", fields["prompt"]?.string ?? "")
-        func bad() -> Result<SettingsActionOutcome, SettingsProblem> {
-            .failure(SettingsProblem(.badValue, field: action.field, message: SettingsService.badValue))
-        }
+        // The item as the list has it now; none: a new one, or one deleted elsewhere meanwhile (its Save adds it again).
+        let row = action.item.flatMap { item in store.config.aiCommandRows(plugins: plugins).first { $0.id.lowercased() == item.lowercased() } }
         switch (action.name, preset) {
-        case let (SettingsAction.save, preset?): store.savePreset(preset, name: name, summary: summary, prompt: prompt)
         case let (SettingsAction.restore, preset?): store.restorePreset(preset)
         case let (SettingsAction.delete, preset?): store.setPresetDeleted(preset, true)
         case let (SettingsAction.add, preset?): store.setPresetDeleted(preset, false)
-        case (SettingsAction.add, nil), (SettingsAction.save, nil):
-            // The command edited, with what the form doesn't show kept (its icon, color …: #53), or a new one.
-            let editing = action.name == SettingsAction.save ? action.item?.lowercased() : nil
-            var command = store.config.customCommands.first { $0.type == .prompt && $0.name.lowercased() == editing }?.kept(as: .prompt)
-                ?? CustomCommand(name: "", type: .prompt)
-            (command.name, command.summary, command.prompt) = (name.trimmingCharacters(in: .whitespaces), summary.isEmpty ? nil : summary, prompt)
-            guard command.isValid, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  store.saveCommand(command, editing: action.name == SettingsAction.save ? action.item : nil) else { return bad() }
+        case (SettingsAction.save, _), (SettingsAction.add, nil):
+            if let problem = store.saveAICommand(action.name == SettingsAction.save ? row : nil, name: name, summary: summary,
+                                                 prompt: prompt, plugins: plugins) {
+                return .failure(SettingsProblem(.badValue, field: action.field, message: UIText.describe(problem)))
+            }
         case (SettingsAction.delete, nil):
-            guard let item = action.item, store.config.customCommands.contains(where: { $0.name.lowercased() == item.lowercased() && $0.type == .prompt })
-            else { return bad() }
-            store.deleteCommand(named: item)
+            guard let command = row?.command else {
+                return .failure(SettingsProblem(.badValue, field: action.field, message: SettingsService.badValue))
+            }
+            store.deleteCommand(named: command.name, shown: command)
         default:
             return .failure(SettingsProblem(.notChangeable, field: action.field, message: SettingsService.notChangeable))
         }
