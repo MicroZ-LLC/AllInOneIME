@@ -15,9 +15,29 @@ enum FocusedField {
     /// focused element asked then is this process's own. Refused before any call is made. Any thread.
     static func isOwn(app: String?) -> Bool { app.map(FrontContextReader.isOwn) ?? false }
 
-    /// Whether this input method's own app is the one in front (its AI window): the system-wide focused element is
-    /// its own then (`isOwn`). Any thread (`NSRunningApplication` is thread-safe).
-    static var ownAppInFront: Bool { NSRunningApplication.current.isActive }
+    /// Whether this input method's own app is the one in front (its AI window), or one of its windows is the key one
+    /// without that (a nonactivating panel's field: the dashboard's search): the system-wide focused element is its own
+    /// then (`isOwn`). Any thread (`NSRunningApplication` is thread-safe; `ownWindowKey` is kept by the main thread).
+    static var ownAppInFront: Bool { NSRunningApplication.current.isActive || ownWindowKey.withLock { $0 } }
+
+    /// Whether one of this app's windows is the key window, as the main thread last saw it (`trackOwnKeyWindow`).
+    private static let ownWindowKey = OSAllocatedUnfairLock(initialState: false)
+
+    /// Keeps `ownWindowKey` as windows become and stop being key: set at once when one becomes key, told again on the
+    /// main queue's next turn when one resigns (another may be becoming key just then). Once, at launch.
+    @MainActor
+    static func trackOwnKeyWindow() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+            ownWindowKey.withLock { $0 = true }
+        }
+        center.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async {
+                let key = MainActor.assumeIsolated { NSApp.keyWindow != nil }
+                ownWindowKey.withLock { $0 = key }
+            }
+        }
+    }
 
     static func element() -> AXUIElement? {
         guard AXIsProcessTrusted(), !ownAppInFront else { return nil }
