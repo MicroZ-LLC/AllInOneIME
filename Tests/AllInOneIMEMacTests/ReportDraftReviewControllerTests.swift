@@ -5,7 +5,8 @@ import Testing
 /// Review076SecondPassChild.swift with this suite's ways (ReportDraftReviewChild.swift): Settings' sheet started from the
 /// input menu where no text field is being typed in is the app in front's (its No AI, its name in the report), and a
 /// report's new-issue page waits for its own front window, not opened by an earlier report's wait. The third review:
-/// the menu drafts in the panel only on the controller typed in last with a client, Settings' sheet otherwise.
+/// the menu drafts in the panel only on the controller typed in last with a client, Settings' sheet otherwise. The fourth:
+/// an earlier report's front window, taken late, isn't put over the picture of a later report started from Settings' sheet.
 @Suite("Report an Issue: the sheet's app and the pages' waits", .serialized)
 struct ReportDraftReviewControllerTests {
     /// The sheet started for an app with No AI asks no AI, and names that app as the one the report was started in, not
@@ -53,5 +54,16 @@ struct ReportDraftReviewControllerTests {
         let report = try Review076SecondPassChild.run("report-menu-not-active")
         #expect(report["active"] == "false", "not the premise: \(report)")
         #expect(report["panelDraft"] == "false" && report["sheetDraft"] == "true", "\(report)")
+    }
+
+    /// The fourth review: `@reportissue`'s report whose front window is still being taken when Settings' sheet's report
+    /// puts its window's picture on the clipboard: the first's window, taken after, isn't put over the sheet's picture.
+    /// A report alone still gets its window (the way can tell one picture from the other).
+    @Test func anEarlierReportsLateWindowIsNotPutOverSettingsSheets() throws {
+        let report = try Review076SecondPassChild.run("report-window-then-sheet")
+        #expect(report["alone"] == "window", "not the premise (a report alone, its window): \(report)")
+        #expect(report["sheet"] == "sheet", "Settings' sheet's picture isn't on the clipboard: \(report)")
+        #expect(report["taken"] == "2", "not the premise (the first report's window taken late): \(report)")
+        #expect(report["afterLateWindow"] == "sheet", "an earlier report's window put over Settings' sheet's picture: \(report)")
     }
 }

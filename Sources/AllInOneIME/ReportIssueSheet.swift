@@ -75,16 +75,11 @@ final class SettingsReportDraft: ObservableObject {
         log.notice("@reportissue (Settings): the AI's draft took too long, the template instead")
     }
 
-    /// The page opened in the browser, a picture of the Settings window on the clipboard first.
+    /// The page opened in the browser, a picture of the Settings window on the clipboard first (through
+    /// `ReportPictures`, as every report's picture: what was there into clipboard history first).
     func open() {
         guard let report else { return }
-        if let view = SettingsWindow.shared.window?.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-            view.cacheDisplay(in: view.bounds, to: rep)
-            if let png = rep.representation(using: .png, properties: [:]) {
-                ClipboardHistoryShared.tick()  // what was on the clipboard, into clipboard history first
-                _ = WeekStatsShareImage.put(png)
-            }
-        }
+        ReportPictures.copyOwnWindow(SettingsWindow.shared.window?.contentView)
         NSWorkspace.shared.open(report.url)
         cancel()
     }

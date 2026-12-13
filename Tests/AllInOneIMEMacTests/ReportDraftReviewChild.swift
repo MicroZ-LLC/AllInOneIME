@@ -1,9 +1,10 @@
 // The ways of ReportDraftReviewControllerTests in the child process of Review076SecondPassChild (compiled into it after
 // key sync's, and asked by that suite's dispatch for a way none of the others knows): what the second review of
 // `@reportissue`'s draft (PR #307) found in the input method's own code. Settings' sheet started for the app in front,
-// two reports' pages each waiting for its own front window, and (the third review) the input menu's report in a field
-// only where the controller typed in last has a client. Nothing is sent: no key in the keychain (in memory), the
-// provider's address this Mac's.
+// two reports' pages each waiting for its own front window, (the third review) the input menu's report in a field
+// only where the controller typed in last has a client, and (the fourth) an earlier report's front window, taken late,
+// kept off Settings' sheet's picture. Nothing is sent: no key in the keychain (in memory), the provider's address this
+// Mac's; nothing is put on the user's clipboard (a pasteboard of the child's own).
 
 enum ReportDraftReviewChild {
     static let ways = #"""
@@ -13,6 +14,14 @@ enum ReportDraftReviewChild {
     final class ReportPages {
         var opened: [String] = []
         var secondTaken = false
+    }
+
+    /// The front window `ReportPictures.copy` takes (`takeWindow`): given once `released`; `taken`, how many were.
+    @MainActor
+    final class ReportWindow {
+        var released = false
+        var taken = 0
+        var done = false
     }
 
     extension P2 {
@@ -80,6 +89,57 @@ enum ReportDraftReviewChild {
             SettingsReportDraft.shared.cancel()
         }
 
+        /// `@reportissue`'s report with no panel (`ReportPictures.copy`: the front window, screen recording allowed, a
+        /// picture 3 pixels wide given when the way says), on a pasteboard of the child's own. First a report alone, its
+        /// window given at once; then one whose window is still being taken when Settings' sheet's report puts its own
+        /// window's picture (`copyOwnWindow`), the first's window given after. Told, after each: what the pasteboard holds
+        /// ("window", "sheet" or "none"), and how many windows were taken.
+        static func reportWindowThenSheet() {
+            _ = NSApplication.shared
+            var config = Config.default
+            config.clipboardHistory = false  // the user's clipboard isn't looked at (`ClipboardHistoryShared.tick`)
+            write(config, to: home.appendingPathComponent("config.json"))
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            ReportPictures.pasteboard = pasteboard
+            ReportPictures.screenRecording = { true }
+            let window = ReportWindow()
+            let late = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 3, pixelsHigh: 3, bitsPerSample: 8, samplesPerPixel: 4,
+                                        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)?
+                .representation(using: .png, properties: [:])
+            ReportPictures.takeWindow = { _ in
+                while !window.released { try await Task.sleep(for: .milliseconds(20)) }
+                window.taken += 1
+                return late
+            }
+            func held() -> String {
+                guard let png = pasteboard.data(forType: .png), let rep = NSBitmapImageRep(data: png) else { return "none" }
+                return rep.pixelsWide == 3 ? "window" : "sheet"
+            }
+            func waitTaken() {
+                window.done = false
+                let task = ReportPictures.taking
+                Task { @MainActor in
+                    await task?.value
+                    window.done = true
+                }
+                pump(5) { window.done }
+            }
+            window.released = true
+            ReportPictures.copy(panel: false, app: getpid())
+            waitTaken()
+            say("alone", held())
+            window.released = false
+            ReportPictures.copy(panel: false, app: getpid())
+            pump(0.2)
+            ReportPictures.copyOwnWindow(NSView(frame: NSRect(x: 0, y: 0, width: 40, height: 30)))
+            say("sheet", held())
+            window.released = true
+            waitTaken()
+            say("taken", window.taken)
+            say("afterLateWindow", held())
+        }
+
         static func reportDraftReview(_ way: String) -> Bool {
             switch way {
             case "report-sheet-for-app": reportSheetForApp()
@@ -91,6 +151,8 @@ enum ReportDraftReviewChild {
             case "report-pages-wait-ends": reportPagesWaiting(first: 0.2, gap: 1.5)
             // The first's page opened at its 2 s, its window taken only after the second started.
             case "report-pages-taken-late": reportPagesWaiting(first: 2.5, gap: 2.2)
+            // The fourth review: an earlier report's front window taken after Settings' sheet's report put its picture.
+            case "report-window-then-sheet": reportWindowThenSheet()
             default: return false
             }
             return true

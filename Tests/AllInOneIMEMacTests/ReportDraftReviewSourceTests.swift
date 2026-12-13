@@ -67,6 +67,18 @@ struct ReportDraftReviewSourceTests {
         #expect(check.lowerBound < put.lowerBound)
     }
 
+    /// Settings' sheet puts its window's picture through `ReportPictures`, counted there before anything else as `copy`
+    /// counts its reports (the fourth review; run in ReportDraftReviewControllerTests), not on the clipboard itself.
+    @Test func settingsSheetsPictureIsCountedAsEveryReports() throws {
+        let open = try Self.body("open", in: "ReportIssueSheet.swift")
+        #expect(open.contains("ReportPictures.copyOwnWindow("), "Settings' sheet's picture isn't ReportPictures'")
+        #expect(try !Self.source("ReportIssueSheet.swift").contains("WeekStatsShareImage.put"), "Settings' sheet puts its own picture")
+        let own = try Self.body("copyOwnWindow", in: "ReportPictures.swift")
+        let counted = try #require(own.range(of: "copyReport += 1"), "Settings' sheet's report isn't counted")
+        let firstReturn = try #require(own.range(of: "return "))
+        #expect(counted.lowerBound < firstReturn.lowerBound, "Settings' sheet's report with no picture isn't counted")
+    }
+
     /// Settings' sheet lists what goes with the issue as the panel does, the event trace's line too (`IssueReport.filledIn`).
     @Test func settingsSheetListsWhatThePanelLists() throws {
         #expect(try Self.source("ReportIssueSheet.swift").contains(".filledIn("), "the sheet's list isn't the panel's")
