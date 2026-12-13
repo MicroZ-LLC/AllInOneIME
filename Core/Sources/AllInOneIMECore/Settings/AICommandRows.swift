@@ -11,8 +11,8 @@ public struct AICommandRow: Identifiable, Equatable, Sendable {
     public var prompt: String
     /// The preset it is, as it is now; nil: a prompt command.
     public var preset: ResolvedPreset?
-    /// The prompt command it shows, as config.json has it; nil: a preset. What its Delete deletes, of two of one name too
-    /// (`SettingsStore.deleteCommand(named:shown:)`).
+    /// The prompt command it shows, as config.json has it; nil: a preset. What its Save saves over and its Delete
+    /// deletes, of two of one name too (`SettingsStore.saveAICommand`, `SettingsStore.deleteCommand(named:shown:)`).
     public var command: CustomCommand?
 
     /// The start of a preset's row id: no command's name has a ":".
@@ -30,10 +30,11 @@ public struct AICommandRow: Identifiable, Equatable, Sendable {
 
 extension Config {
     /// The list's rows: the presets (a deleted one too), then the prompt commands in the order of the config, the
-    /// presets' texts in the interface language `language`.
-    public func aiCommandRows(language: String = UIText.language) -> [AICommandRow] {
+    /// presets' texts in the interface language `language`. A preset's name is the one it answers to with the plugins
+    /// installed (`plugins`, their names): renamed to a plugin's, its default, as the @ list has it.
+    public func aiCommandRows(language: String = UIText.language, plugins: [String] = []) -> [AICommandRow] {
         PresetCommand.allCases.map { preset in
-            let resolved = self.preset(preset, language: language)
+            let resolved = self.preset(preset, language: language, plugins: plugins)
             return AICommandRow(id: AICommandRow.presetPrefix + preset.rawValue, name: resolved.name, summary: resolved.summary,
                                 prompt: resolved.prompt, preset: resolved, command: nil)
         } + customCommands.filter { $0.type == .prompt }.map { command in
@@ -65,5 +66,34 @@ extension Config {
         }
         let presets = PresetCommand.allCases.map { presetName($0, plugins: plugins) }
         return presets.contains(command.name.lowercased()) ? .nameTaken : nil
+    }
+}
+
+extension SettingsStore {
+    /// The list's Save of `row` (nil, or the "＋ New AI command" row, neither a preset nor a command: a new prompt
+    /// command) as its editor has it, the Mac's list's and the settings document's alike (`SettingsSchema.aiCommandAction`):
+    /// refused for a name the command wouldn't answer to (`Config.presetNameProblem`, `Config.aiCommandProblem`;
+    /// `plugins`: the installed plugins' names), checked against the settings as they are now, another Mac's change
+    /// synced since the list was read too; else saved, nil. A prompt command saved is the command its row shows, of two
+    /// of its name too, with what the form doesn't show kept (its icon, color …: #53), named in lowercase as the
+    /// command editor names it.
+    @discardableResult
+    public func saveAICommand(_ row: AICommandRow?, name: String, summary: String, prompt: String,
+                              plugins: [String] = []) -> CustomCommand.Problem? {
+        // From the file's read to its write: no sync writes between the check and the save.
+        AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }
+        refresh()
+        if let preset = row?.preset?.preset {
+            if let problem = config.presetNameProblem(preset, name, plugins: plugins) { return problem }
+            savePreset(preset, name: name, summary: summary, prompt: prompt)
+            return nil
+        }
+        var command = row?.command?.kept(as: .prompt) ?? CustomCommand(name: "", type: .prompt)
+        command.name = name.trimmingCharacters(in: .whitespaces).lowercased()
+        command.summary = summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : summary
+        command.prompt = prompt
+        let original = row?.command?.name
+        if let problem = config.aiCommandProblem(command, editing: original, plugins: plugins) { return problem }
+        return saveCommand(command, editing: original, shown: row?.command) ? nil : .nameTaken
     }
 }

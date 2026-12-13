@@ -21,7 +21,8 @@ struct AICommandsList: View {
 
     private typealias Row = AICommandRow
 
-    private var rows: [Row] { model.config.aiCommandRows() }
+    /// The rows, a preset's under the name it answers to with the plugins installed (`Config.presetName`).
+    private var rows: [Row] { model.config.aiCommandRows(plugins: model.plugins.map(\.name)) }
 
     var body: some View {
         ForEach(rows) { row in
@@ -104,25 +105,12 @@ struct AICommandsList: View {
         }
     }
 
-    /// Save: refused, saying why, for a name the command wouldn't answer to (`Config.presetNameProblem`,
-    /// `Config.aiCommandProblem`: as the command editor refuses it), else saved and the editor closed.
+    /// Save: refused, saying why, for a name the command wouldn't answer to (`SettingsStore.saveAICommand`: as the
+    /// command editor refuses it, checked against the settings as they are now), else saved and the editor closed.
     private func save(_ row: Row) {
-        let plugins = model.plugins.map(\.name)
-        if let preset = row.preset {
-            if let refused = model.config.presetNameProblem(preset.preset, name, plugins: plugins) { return problem = UIText.describe(refused) }
-            model.store.savePreset(preset.preset, name: name, summary: summary, prompt: prompt)
-            return open = nil
+        if let refused = model.store.saveAICommand(row, name: name, summary: summary, prompt: prompt, plugins: model.plugins.map(\.name)) {
+            return problem = UIText.describe(refused)
         }
-        // The command edited, with what the form doesn't show kept (its icon, color …: #53), or a new one.
-        var command = model.config.customCommands.first { $0.type == .prompt && $0.name == row.id && !row.id.isEmpty }?.kept(as: .prompt)
-            ?? CustomCommand(name: "", type: .prompt)
-        command.name = name.trimmingCharacters(in: .whitespaces)
-        command.summary = summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : summary
-        command.prompt = prompt
-        let original = row.id.isEmpty ? nil : row.id
-        if let refused = model.config.aiCommandProblem(command, editing: original, plugins: plugins) { return problem = UIText.describe(refused) }
-        // Another command took the name meanwhile (from another Mac): the editor stays open saying so.
-        guard model.saveCommand(command, editing: original) else { return problem = UIText.describe(.nameTaken) }
         open = nil
     }
 }
