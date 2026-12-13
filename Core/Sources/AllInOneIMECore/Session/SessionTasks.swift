@@ -248,7 +248,7 @@ public final class SessionTasks {
         let (past, work) = (Locked(initialState: false), make())
         pastPause[slot] = past
         start(slot) { post in
-            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            if delay > 0 { await Self.wait(delay) }
             guard !Task.isCancelled else { return }
             past.withLock { $0 = true }
             await work(post)
@@ -613,7 +613,7 @@ public final class SessionTasks {
                     guard !Task.isCancelled, let output else { return }
                     post(.list(output, query: query))
                     guard case let .list(list) = output, let rerun = list.rerun else { return }
-                    try? await Task.sleep(nanoseconds: UInt64(rerun * 1_000_000_000))
+                    await Self.wait(rerun)
                 }
             }
         }
