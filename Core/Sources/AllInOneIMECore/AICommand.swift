@@ -172,46 +172,50 @@ public enum AICommand {
         return label.count > 40 || text.isEmpty ? Version(label: "", text: version) : Version(label: label, text: text)
     }
 
-    /// An answer cut off at the token limit (`max_tokens`) without the version it was writing then, so that none cut off
-    /// mid-sentence is offered as finished (as before 0.7.8: #38): what is before the last line between two versions of a
-    /// block never closed (or of versions with no fence), the block closed. A closed block, or a version alone, stays as
-    /// it is, as an `@question` answer cut off does.
-    static func droppingCutOff(_ text: String) -> String {
-        guard QuestionChat.Drafts.parse(text, complete: true, limit: limit).versions.isEmpty else { return text }
-        let lines = QuestionChat.Drafts.lines(text), open = lines.firstIndex(where: QuestionChat.Drafts.isOpening)
-        guard let last = lines.indices.last(where: { $0 > (open ?? -1)
-            && lines[$0].trimmingCharacters(in: .whitespaces) == QuestionChat.Drafts.separator }) else { return text }
-        return (lines[..<last] + (open == nil ? [] : ["```"])).joined(separator: "\n")
+    /// An AI command's answer once it is all in (`Converter.whole`), its last block closed where the answer ended in it
+    /// (the model forgot the fence, or ran out): what `round` reads, the converter keeps and a saved conversation writes
+    /// back. Cut off at the token limit (`cutOff`), the version it was writing then is cut: it goes where a finished one
+    /// comes before it, in its block or an earlier one, so that none cut off mid-sentence is offered as finished (as
+    /// before 0.7.8: #38), and stays where it is all there is, as an `@question` answer cut off does. Versions with no
+    /// fence (`round`) lose their last the same way; a block closed stays as it is, whatever was cut off after it. Cut off,
+    /// the answer is all in: its last line reads as it is (a "```" there is the block's end, a "---" a separator).
+    static func whole(_ text: String, cutOff: Bool) -> String {
+        let lines = QuestionChat.Drafts.lines(text), blocks = QuestionChat.Drafts.scan(lines, limit: limit).blocks
+        guard let last = blocks.last else {
+            guard cutOff else { return text }
+            // Its lines are one on in `unfenced`'s block.
+            let unfenced = QuestionChat.Drafts.unfenced(lines, limit: limit)
+            guard unfenced.finished > 0, let separator = unfenced.lastSeparator else { return text }
+            return lines[..<(separator - 1)].joined(separator: "\n")
+        }
+        guard last.end == nil else { return text }
+        var kept = lines
+        if cutOff, last.finished > 0, let separator = last.lastSeparator {
+            kept = Array(lines[..<separator])
+        } else if cutOff, blocks.dropLast().contains(where: { !$0.versions.isEmpty }) {
+            return lines[..<last.start].joined(separator: "\n")
+        }
+        let closing = QuestionChat.Drafts.Scanner.reading(kept).closingFences
+        return (kept + closing).joined(separator: "\n")
     }
 
     /// One round of an AI command's conversation from `text`, the answer as the model wrote it (`complete`: all of it in):
     /// the versions of its block, at most `limit` (`QuestionChat.Drafts`), the last one shown while it comes in (versions
-    /// appear as the answer streams); the rest of the answer, if any, as what the AI said. Should the model not follow the
-    /// format (the on-device one may not): a block never closed is read as if it were, versions split by `---` lines with no
-    /// fence around them are versions, and any other answer is one version (spec rule 10).
+    /// appear as the answer streams); the rest of the answer, if any, as what the AI said, never a version. A block never
+    /// closed is read as closed where the answer ends (`QuestionChat.Drafts.Scanner`). Should the model not follow the
+    /// format (the on-device one may not): with no block, versions split by `---` lines are versions (`unfenced`), and any
+    /// other answer is one version (spec rule 10).
     public static func round(question: String, written text: String, complete: Bool) -> QuestionChat.Round {
-        let parsed = QuestionChat.Drafts.parse(text, complete: true, limit: limit)
-        if !parsed.versions.isEmpty { return QuestionChat.Round(question: question, answer: parsed.answer, versions: parsed.versions) }
-        var lines = QuestionChat.Drafts.lines(text)
-        // Still coming in: a last line that may be the start of a fence or of the line between two versions waits.
-        if !complete, let last = lines.last?.trimmingCharacters(in: .whitespaces), !last.isEmpty,
-           "```".hasPrefix(last) || QuestionChat.Drafts.separator.hasPrefix(last) || ("```" + QuestionChat.Drafts.tag).hasPrefix(last.lowercased()) {
-            lines.removeLast()
-        }
-        // A block opened and not closed (yet): what is in it so far.
-        if let open = lines.firstIndex(where: QuestionChat.Drafts.isOpening) {
-            let closed = lines + ["```"]
-            let block = QuestionChat.Drafts.scan(closed, limit: limit).first { $0.start == open }
-            let before = lines[..<open].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            return QuestionChat.Round(question: question, answer: before, versions: block?.versions ?? [])
+        let lines = QuestionChat.Drafts.settled(QuestionChat.Drafts.lines(text), complete: complete)
+        let blocks = QuestionChat.Drafts.scan(lines, limit: limit).blocks
+        guard blocks.isEmpty else {
+            let (answer, versions) = QuestionChat.Drafts.split(lines, blocks, unclosed: .closed)
+            return QuestionChat.Round(question: question, answer: answer, versions: versions)
         }
         let trimmed = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return QuestionChat.Round(question: question, answer: "", versions: []) }
-        // Versions with no fence: split by the separator's lines, as the block would be.
-        if lines.contains(where: { $0.trimmingCharacters(in: .whitespaces) == QuestionChat.Drafts.separator }) {
-            let versions = QuestionChat.Drafts.scan(["```" + QuestionChat.Drafts.tag] + lines + ["```"], limit: limit).first?.versions ?? []
-            if !versions.isEmpty { return QuestionChat.Round(question: question, answer: "", versions: versions) }
-        }
-        return QuestionChat.Round(question: question, answer: "", versions: [trimmed])
+        let unfenced = QuestionChat.Drafts.unfenced(lines, limit: limit)
+        let versions = unfenced.lastSeparator == nil || unfenced.versions.isEmpty ? [trimmed] : unfenced.versions
+        return QuestionChat.Round(question: question, answer: "", versions: versions)
     }
 }

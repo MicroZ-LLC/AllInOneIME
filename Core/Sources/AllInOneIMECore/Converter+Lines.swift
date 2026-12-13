@@ -5,39 +5,29 @@ extension Converter {
     /// become 4 spaces, a Markdown code fence line the model wrote anyway goes, trailing spaces and runs
     /// of blank lines are trimmed; indentation stays. A terminal still gets it on one line (the controller).
     /// `drafts`: an @question's answer, whose block of versions to insert keeps its fences (`QuestionChat.Drafts`: the
-    /// panel reads it out of the answer shown); once it is all in (`complete`), a block never closed is no block, and its
-    /// fence goes as any other. A code block in one of its versions keeps its fences there too (`QuestionChat.Drafts`
-    /// tells them from the block's: `isNested`), and they go with the block's when it is no block.
+    /// panel reads it out of the answer shown), the fences of the code in its versions and every line between them too,
+    /// read as the panel reads them (`Drafts.Scanner`, on the lines as cleaned); once it is all in (`complete`), a block
+    /// never closed is no block, and its fences go as any other. Still coming in, a last line that has ended (the text's
+    /// own last one dropped, or blank) and that the panel would hold back as not ended (`Drafts.Scanner.mayChange`: the
+    /// block's "```") keeps its line break.
     static func lines(_ text: String, drafts: Bool = false, complete: Bool = true) -> String {
-        var kept: [String] = [], inBlock = false, nested = false
-        // The fences kept of the block open, its own first.
-        var fences: [Int] = []
         // Its lines as `QuestionChat.Drafts` reads them, the same on every platform.
-        for line in QuestionChat.Drafts.lines(text) {
-            guard line.trimmingCharacters(in: .whitespaces).hasPrefix("```") else {
-                kept.append(line)
-                continue
-            }
-            if inBlock, QuestionChat.Drafts.isNested(line, nested: &nested) {
-                fences.append(kept.count)
-            } else if drafts, inBlock ? QuestionChat.Drafts.isClosing(line) : QuestionChat.Drafts.isOpening(line) {
-                inBlock.toggle()
-                fences = inBlock ? [kept.count] : []
-            } else {
-                continue
-            }
-            kept.append(line)
+        let lines = QuestionChat.Drafts.lines(text).map { line -> String in
+            let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))
+            return String(cleaned.reversed().drop(while: { $0 == " " }).reversed())
         }
-        if inBlock, complete { for index in fences.reversed() { kept.remove(at: index) } }
-        let all = kept
-            .map { line -> String in
-                let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))
-                return String(cleaned.reversed().drop(while: { $0 == " " }).reversed())
-            }
-        var out: [String] = []
-        for line in all where !(line.isEmpty && (out.last?.isEmpty ?? true)) { out.append(line) }
+        let blocks = drafts ? QuestionChat.Drafts.blockLines(lines, complete: complete) : []
+        var out: [String] = [], lastKept = false
+        for (index, line) in lines.enumerated() {
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("```"), !blocks.contains(index) { continue }
+            if line.isEmpty, out.last?.isEmpty ?? true { continue }
+            out.append(line)
+            lastKept = index == lines.count - 1 && !line.isEmpty
+        }
         while out.last?.isEmpty == true { out.removeLast() }
-        return out.joined(separator: "\n")
+        let ended = drafts && !complete && !lastKept
+            && out.last.map(QuestionChat.Drafts.Scanner.reading(out.dropLast()).mayChange) == true
+        return out.joined(separator: "\n") + (ended ? "\n" : "")
     }
 
     /// When the model hit the token limit, its last line was cut off mid-sentence: drop it rather
