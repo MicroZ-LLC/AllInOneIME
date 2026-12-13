@@ -54,9 +54,11 @@ extension ICloudSync {
 
     /// `mine` with the fields of `theirs` this version doesn't know (`knownFields`) carried over, as `AIConfig.merged`
     /// keeps them in config.json; nil when there are none to carry. Of `presetCommands`, a preset this version doesn't
-    /// know is carried whole, and a known one's unknown fields into this Mac's entry for it, when it has one.
+    /// know is carried whole, also into this Mac's removal of `presetCommands` (no preset edited here any more: else the
+    /// removal takes it along), and a known one's unknown fields into this Mac's entry for it, when it has one.
     public static func carryingUnknownFields(of theirs: AIConfig.JSONValue?, into mine: AIConfig.JSONValue?, key: String) -> AIConfig.JSONValue? {
         guard let known = knownFields(of: key) else { return nil }
+        let mine = key == presetsKey ? mine ?? .object([:]) : mine
         let carried = carrying(of: theirs, into: mine, known: known)
         guard key == presetsKey, case let .object(icloud)? = theirs, case var .object(presets)? = carried ?? mine else { return carried }
         var changed = carried != nil
