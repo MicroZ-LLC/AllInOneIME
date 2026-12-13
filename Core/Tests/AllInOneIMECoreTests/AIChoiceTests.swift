@@ -331,8 +331,11 @@ struct AIChoiceTests {
     /// Review of 0.7.8: a block of versions the session writes for a writing task anyway (a CLAUDE.md that asks for one)
     /// never shows: the text is the block's first version, without its fences, its "---" or the sentence about it. The
     /// task's message has no drafts rule. Not an AI command's (`@improve`, `@translate`, a prompt command), which asks
-    /// for the block: `withNoFastAIWritingGoesToTheCLIsSessionAndAutocompleteIsOff`.
-    @Test func aWritingTaskFromTheSessionNeverShowsABlockOfVersions() async throws {
+    /// for the block: `withNoFastAIWritingGoesToTheCLIsSessionAndAutocompleteIsOff`. Its opening fence read as the
+    /// converter reads it, controls gone (review of #308, 3).
+    @Test(arguments: ["I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```",
+                      "I fixed the greeting.\n\u{2066}```drafts\u{2069}\nHello there!\n---\nHi there!\n```"])
+    func aWritingTaskFromTheSessionNeverShowsABlockOfVersions(_ written: String) async throws {
         var config = Config.default
         config.ai = .provider(.openai)
         config.ai = .cli(.claude)
@@ -342,7 +345,6 @@ struct AIChoiceTests {
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let process = try #require(fake.last)
         #expect(!(process.messages.first ?? "").contains(Prompt.draftsRule))
-        let written = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```"
         process.started()
         process.text(written)
         process.done(written)
@@ -350,6 +352,26 @@ struct AIChoiceTests {
         for try await update in stream { shown += update.result.versions.map(\.text) }
         #expect(shown.last == "Hello there!", "\(shown)")
         #expect(!shown.contains { $0.contains("```") || $0.contains("---") || $0.contains("fixed") }, "\(shown)")
+    }
+
+    /// Second review of #308 (3): the session's text comes in with the block's opening fence split ("```dr", then
+    /// "afts"): the sentence before the block never shows, not even while the fence comes in.
+    @Test func aWritingTaskFromTheSessionNeverShowsTheSentenceWhileTheFenceComesIn() async throws {
+        var config = Config.default
+        config.ai = .provider(.openai)
+        config.ai = .cli(.claude)
+        let fake = FakeClaude()
+        let converter = converter(config, fake, apple: StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"]))
+        let stream = converter.generate(.edit, input: Prompt.editRequest(instruction: "improve", text: "hello there"))
+        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
+        let process = try #require(fake.last)
+        process.started()
+        let chunks = ["I fixed the greeting.\n```dr", "afts\n", "Hello there!\n---\nHi there!\n```"]
+        for chunk in chunks { process.text(chunk) }
+        process.done(chunks.joined())
+        var shown: [String] = []
+        for try await update in stream { shown += update.result.versions.map(\.text) }
+        #expect(!shown.isEmpty && shown.allSatisfy { $0 == "Hello there!" }, "\(shown)")
     }
 
     @Test(TaskLanguage("en")) func aQuestionTheCLICantAnswerGoesToTheFallbackOrFails() async throws {

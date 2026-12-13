@@ -229,7 +229,7 @@ public final class Converter: Sendable {
             let message = Self.sessionMessage(spec, question: noted, redaction: redaction) ?? ClaudeSession.message(noted, guide: guide)
             do {
                 try await runInSession(session, sessionRequest, message: message, images: images[turns.count].map { [$0] } ?? [],
-                                       redaction: redaction, hidden: hidden, shortened: told.shortened, started: started,
+                                       redaction: redaction, hidden: hidden, shortened: told.shortened, started: started, ai: ai,
                                        told: missing, question: turns.last?.instruction ?? input, continuation: continuation)
                 return
             } catch let error as ClaudeSessionError {
@@ -252,7 +252,7 @@ public final class Converter: Sendable {
         }
         let stream = self.stream(protected, route, drafts: ai)
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: command == .question || ai, complete: complete)
+            let lines = Self.lines(text, drafts: command == .question || ai, unfenced: ai, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""
@@ -284,26 +284,27 @@ public final class Converter: Sendable {
     /// Throws what the session failed with: a `ClaudeSessionError` (the provider answers) only before any of the answer
     /// came; after some of it, a `DescribedError` saying it (no other answer then).
     /// Answered, the answer and `told` (the earlier rounds' answers sent with the question, or left out of it as too many:
-    /// `shortened`, said in the footer) are in the session (`ClaudeSessionManager.remember`).
+    /// `shortened`, said in the footer) are in the session (`ClaudeSessionManager.remember`). An AI command's (`ai`) all in
+    /// as a provider's is (`whole`), cut off where it went past `maxOutputBytes`.
     private func runInSession(_ session: ClaudeSessionManager, _ request: ClaudeSessionManager.Request, message: String,
                               images: [PromptImage], redaction: Redaction?, hidden: Int, shortened: Bool,
-                              started: ContinuousClock.Instant, told: [QuestionChat.Round], question: String,
+                              started: ContinuousClock.Instant, ai: Bool, told: [QuestionChat.Round], question: String,
                               continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: true, complete: complete)
+            let lines = Self.lines(text, drafts: true, unfenced: ai, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""
         var firstToken: TimeInterval?
-        var latest = SessionReply(text: "")
+        var latest = SessionReply(text: ""), cut = false
         let answeredBy = QuestionBackend(session.backend.agent)
         try Task.checkCancellation()  // given up: not sent
         do {
             for try await reply in request.answer(message, images: images) {
                 (text, latest) = (reply.text, reply)
                 if firstToken == nil, !text.isEmpty { firstToken = elapsed() }
-                if text.utf8.count > Self.maxOutputBytes { break }
+                if text.utf8.count > Self.maxOutputBytes { cut = true; break }
                 continuation.yield(ConversionUpdate(
                     result: answer(text, complete: false), rawText: text, isFinal: false, elapsed: elapsed(),
                     firstTokenLatency: firstToken, fromCache: false, hidden: hidden, shortened: shortened, answeredBy: answeredBy,
@@ -313,7 +314,7 @@ public final class Converter: Sendable {
             throw DescribedError(message: error.description(for: session.backend.agent))
         }
         try Task.checkCancellation()
-        let final = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .empty : answer(text, complete: true)
+        let final = Self.whole(text, ai: ai, stopReason: cut ? "max_tokens" : nil).map { answer($0, complete: true) } ?? .empty
         session.remember(rounds: told + [.init(question: question, answer: final.versions.first?.text ?? "")], for: request)
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,

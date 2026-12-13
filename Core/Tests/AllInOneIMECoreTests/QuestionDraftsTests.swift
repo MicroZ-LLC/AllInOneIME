@@ -54,7 +54,8 @@ struct QuestionDraftsTests {
         let text = Self.written.split(separator: "\n", omittingEmptySubsequences: false).joined(separator: end)
         let answer = "Here are three versions of your note."
         #expect(QuestionChat.Drafts.parse(text) == (answer, Self.versions))
-        #expect(QuestionChat.Drafts.parse(text, complete: false) == (answer, Self.versions))
+        // Still coming in, the closing fence counts once its line has ended (a bare "```" may yet be "```swift").
+        #expect(QuestionChat.Drafts.parse(text + end, complete: false) == (answer, Self.versions))
         #expect(QuestionChat.Drafts.parse("Done." + end + "```drafts" + end + "One", complete: false) == ("Done.", []))
         #expect(Converter.lines(text, drafts: true) == Converter.lines(Self.written, drafts: true))
         // A "\r" before a "\r\n": two line ends, as Apple's Foundation reads them.
@@ -140,6 +141,37 @@ struct QuestionDraftsTests {
         let text = "Code:\n```swift\nlet x = 1\n```\n```drafts\nOne\n```"
         #expect(Converter.lines(text) == "Code:\nlet x = 1\nOne")
         #expect(Converter.lines(text, drafts: true) == "Code:\nlet x = 1\n```drafts\nOne\n```")
+    }
+
+    /// Review of #308 (4): a writing task's text (`Drafts.writing`, the CLI's session's: nothing reads a block there) is
+    /// the block's first version so far once the block has opened, never the sentence before it; until the block has a
+    /// version, nothing new. All in, a block never closed gives its first version too.
+    @Test func aWritingTaskShowsTheBlocksFirstVersionAsItComesIn() throws {
+        let text = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```"
+        let opened = try #require(text.range(of: "```drafts")).upperBound
+        for end in text.indices.dropFirst() where end >= opened {
+            let shown: String? = QuestionChat.Drafts.writing(String(text[..<end]), complete: false)
+            #expect(shown.map { "Hello there!".hasPrefix($0) && !$0.isEmpty } ?? true, "\(text[..<end].debugDescription): \(String(describing: shown))")
+        }
+        let all: String? = QuestionChat.Drafts.writing(text, complete: true)
+        #expect(all == "Hello there!")
+        let unclosed: String? = QuestionChat.Drafts.writing(String(text.dropLast(4)), complete: true)
+        #expect(unclosed == "Hello there!")
+    }
+
+    /// Second review of #308 (3): the block's opening fence split across what comes in ("```dr", then "afts"). While the
+    /// last line may still turn into it ("`" to "```drafts", not ended), a writing task has nothing new to show, not the
+    /// sentence before it.
+    @Test func aWritingTaskShowsNothingWhileItsLastLineMayOpenTheBlock() throws {
+        let text = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```"
+        let fence = try #require(text.range(of: "```drafts"))
+        for end in text.indices where end > fence.lowerBound && end <= fence.upperBound {
+            let shown: String? = QuestionChat.Drafts.writing(String(text[..<end]), complete: false)
+            #expect(shown == nil, "\(text[..<end].debugDescription): \(String(describing: shown))")
+        }
+        // A code block's fence, once its tag is known, opens no block: the text shows.
+        let code: String? = QuestionChat.Drafts.writing("I fixed the greeting.\n```swift", complete: false)
+        #expect(code?.hasPrefix("I fixed the greeting.") == true, "\(String(describing: code))")
     }
 
     // MARK: - The prompt
@@ -293,7 +325,8 @@ struct QuestionDraftsTests {
         let half = String(Self.written.prefix(70))
         _ = c.receive(ConversionResult(versions: [CandidateLine(half, isComplete: false)]), isFinal: false, id: 1)
         #expect(c.chatRounds.last?.versions == [] && c.chatRounds.last?.answer == "Here are three versions of your note.")
-        _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written, isComplete: false)]), isFinal: false, id: 1)
+        // The closing fence's line ended (until then a bare "```" may yet be "```swift": `Drafts.Scanner`, rule 7).
+        _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written + "\n", isComplete: false)]), isFinal: false, id: 1)
         #expect(c.chatPicks.map(\.text) == Self.versions && !c.chatPicks.contains(where: Composer.picks) && c.choices.isEmpty)
         _ = c.handleKeyDown(downKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written)]), isFinal: true, id: 1)
