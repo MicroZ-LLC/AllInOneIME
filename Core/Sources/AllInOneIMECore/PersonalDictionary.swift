@@ -67,31 +67,45 @@ public struct PersonalDictionaryStore: Sendable {
                                  scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil) throws -> PersonalDictionary {
         // Read and validate the entire source before touching the installed setup, outside the write lock.
         let parsed = try Parsed.read(source)
-        return try Self.locked {
-            let before = try readState().state
+        // Checked, its table's name taken (`writing`), under the lock; the table, as large as the source, written outside
+        // it: fuzzy pinyin's patch, which the Mac makes on its main thread as a field is focused, and `list` never wait for
+        // it. Listed under the lock again, the files checked anew; a failure then takes the table away too.
+        let record = try Self.locked {
+            _ = try readState()
             try checkPatch(requireOwnership: true)
             try checkWrapper()
             let record = Stored(name: parsed.name, fileName: source.lastPathComponent, entryCount: parsed.entries.count,
                                 token: "dict_" + UUID().uuidString.replacingOccurrences(of: "-", with: "_"))
-            var after = before
-            if let index = after.dictionaries.firstIndex(where: { $0.name == record.name }) {
-                after.dictionaries[index] = record
-            } else {
-                after.dictionaries.append(record)
+            guard !FileManager.default.fileExists(atPath: tableURL(record).path) else {
+                throw PersonalDictionaryError.managedFile(tableURL(record).lastPathComponent)
             }
-            let table = tableURL(record)
-            guard !FileManager.default.fileExists(atPath: table.path) else {
-                throw PersonalDictionaryError.managedFile(table.lastPathComponent)
+            Self.writing.withLock { _ = $0.insert(record.token) }
+            return record
+        }
+        defer { Self.locked { Self.writing.withLock { _ = $0.remove(record.token) } } }
+        let says = Self.tableSays + String(decoding: try encodeLine(Said(name: record.name, fileName: record.fileName,
+                                                                          entryCount: record.entryCount)), as: UTF8.self)
+        try write([Change(url: tableURL(record), data: Data(parsed.table(named: reference(record), says: says).utf8))])
+        do {
+            return try Self.locked {
+                var after = try readState().state
+                try checkPatch(requireOwnership: true)
+                try checkWrapper()
+                if let index = after.dictionaries.firstIndex(where: { $0.name == record.name }) {
+                    after.dictionaries[index] = record
+                } else {
+                    after.dictionaries.append(record)
+                }
+                var changes = try configurationChanges(for: after, fuzzyPinyin: fuzzyPinyin, characters: characters, scheme: scheme,
+                                                       shapeCode: shapeCode, checkAlgebra: true)
+                changes.append(Change(url: manifest, data: try encode(after)))
+                try write(changes)
+                removeUnlistedTables(after)
+                return record.dictionary
             }
-            let says = Self.tableSays + String(decoding: try encodeLine(Said(name: record.name, fileName: record.fileName,
-                                                                              entryCount: record.entryCount)), as: UTF8.self)
-            var changes: [Change] = [Change(url: table, data: Data(parsed.table(named: reference(record), says: says).utf8))]
-            changes += try configurationChanges(for: after, fuzzyPinyin: fuzzyPinyin, characters: characters, scheme: scheme, shapeCode: shapeCode,
-                                                checkAlgebra: true)
-            changes.append(Change(url: manifest, data: try encode(after)))
-            try write(changes)
-            removeUnlistedTables(after)
-            return record.dictionary
+        } catch {
+            try? FileManager.default.removeItem(at: tableURL(record))
+            throw error
         }
     }
 
@@ -154,13 +168,16 @@ public struct PersonalDictionaryStore: Sendable {
     // MARK: Owned files and the common Rime customization
 
     private static let lock = NSLock()
+    /// The tables of imports being written outside the lock (`importDictionary`): not listed yet, never removed meanwhile
+    /// as a table nobody lists (`removeUnlistedTables`).
+    private static let writing = Locked<Set<String>>(initialState: [])
     private static func locked<T>(_ body: () throws -> T) rethrows -> T {
         lock.lock(); defer { lock.unlock() }
         return try body()
     }
 
     private static let folderName = "allinoneime_personal"
-    private static let dictionaryName = "allinoneime_personal"
+    static let dictionaryName = "allinoneime_personal"
     private static let tableMarker = "# Written by AllInOneIME: personal dictionary. Edits here are replaced."
     /// A table's second line: what it is (`Stored` without its token, which is its file's name), so that the list can be
     /// made again from the tables when the manifest is lost (`readState`).
@@ -281,17 +298,6 @@ public struct PersonalDictionaryStore: Sendable {
         state.dictionaries = newest.values.sorted { ($0.written, $0.stored.token) < ($1.written, $1.stored.token) }.map(\.stored)
         state.keptTokens = kept.isEmpty ? nil : kept
         return state
-    }
-
-    /// A dictionary's name as an import takes it: Latin letters, digits, "-", "_" and ".", at most 128 bytes, not "." or "..".
-    private static func isName(_ name: String) -> Bool {
-        !name.isEmpty && name.utf8.count <= 128 && name != "." && name != ".."
-            && name.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || [45, 46, 95].contains($0) }
-    }
-
-    private static func isToken(_ value: String) -> Bool {
-        value.hasPrefix("dict_") && value.utf8.count == 41
-            && value.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95 }
     }
 
     /// `said` as one line of JSON (a file's name with a line break in it too).
@@ -481,7 +487,7 @@ public struct PersonalDictionaryStore: Sendable {
         throw PersonalDictionaryError.managedFile(file.lastPathComponent)
     }
 
-    private func checkRegular(_ url: URL, directory: Bool = false) throws {
+    func checkRegular(_ url: URL, directory: Bool = false) throws {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         guard attributes[.type] as? FileAttributeType == (directory ? .typeDirectory : .typeRegular) else {
             throw PersonalDictionaryError.managedFile(url.lastPathComponent)
@@ -537,7 +543,7 @@ public struct PersonalDictionaryStore: Sendable {
     /// only leaves an unreferenced table, which can't change the active vocabulary or erase user data.
     private func removeUnlistedTables(_ state: State) {
         let fm = FileManager.default
-        let listed = Set((state.dictionaries.map(\.token) + state.kept).map { $0 + ".dict.yaml" })
+        let listed = Set((state.dictionaries.map(\.token) + state.kept + Self.writing.withLock { $0 }).map { $0 + ".dict.yaml" })
         let marker = Data((Self.tableMarker + "\n").utf8)
         for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] where !listed.contains(name) {
             guard name.hasSuffix(".dict.yaml"), Self.isToken(String(name.dropLast(".dict.yaml".count))) else { continue }
@@ -546,18 +552,6 @@ public struct PersonalDictionaryStore: Sendable {
             let owned = (try? handle.read(upToCount: marker.count)) == marker
             try? handle.close()
             if owned { try? fm.removeItem(at: table) }
-        }
-    }
-
-    /// What Rime built of the wrapper (its words and rime-ice's, as large as rime-ice's own), once no dictionary is left:
-    /// nothing uses it any more, and Rime never removes it. Only the wrapper's files; a failure (one in use on Windows)
-    /// leaves them for the next time.
-    private func removeBuiltDictionary() {
-        let build = userDirectory.appendingPathComponent("build", isDirectory: true)
-        for kind in ["table", "prism", "reverse"] {
-            let built = build.appendingPathComponent("\(Self.dictionaryName).\(kind).bin")
-            guard (try? checkRegular(built)) != nil else { continue }
-            try? FileManager.default.removeItem(at: built)
         }
     }
 
