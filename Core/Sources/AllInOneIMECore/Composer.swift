@@ -2933,7 +2933,7 @@ public final class Composer {
         result = last.answer
         refineID = nil
         refineError = nil
-        (refineText, replyState.linePasted) = ("", false)
+        (refineText, replyState.linePasted, replyState.linePastedSites) = ("", false, [])
         highlightOverride = nil
         phase = .choosing
         return effects + [.showPanel]
@@ -2946,8 +2946,8 @@ public final class Composer {
         result = last.answer
         refineID = nil
         // Its instruction back in the line, unless the next one was typed meanwhile (that one stays), with whether text
-        // was pasted on it (`ReplyState.linePasted`).
-        if refineText.isEmpty, !engineState.isComposing { (refineText, replyState.linePasted) = (last.instruction, replyState.sentLinePasted) }
+        // was pasted on it (`ReplyState.linePasted`); what was pasted on the line it takes the place of goes with that.
+        if refineText.isEmpty, !engineState.isComposing { (refineText, replyState.linePasted, replyState.linePastedSites) = (last.instruction, replyState.sentLinePasted, []) }
         refineError = message
         highlightOverride = nil
         phase = .choosing
@@ -2961,7 +2961,7 @@ public final class Composer {
             engineState = engine.snapshot()
         }
         (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition) = ("", nil, nil, nil)
-        (refinements, replyState.pastedSites, replyState.linePasted, replyState.sentLinePasted) = ([], [], false, false)
+        (refinements, replyState.pastedSites, replyState.linePastedSites, replyState.linePasted, replyState.sentLinePasted) = ([], [], [], false, false)
         refineRequest = nil
         refineID = nil
         refineError = nil

@@ -399,10 +399,14 @@ struct ReplyState {
     /// The follow-up's screenshot as it was sent last: back on the line if that follow-up fails (`popRound`).
     var sentFollowUp: (text: ScreenText, image: PromptImage?)?
     /// The sites (lowercased hosts) of the addresses pasted on the next question's line in this draft's conversation
-    /// (`Composer.followUpPasted`): never taken for ones the user typed (`SessionWeb.allowing`), whatever is typed around
-    /// them, nor after that follow-up failed and is back on the line (review of 0.7.8: a pasted address was reached).
-    /// They go with the conversation (`Composer.resetRefine`).
+    /// (`Composer.followUpPasted`) and sent with it (`Composer.followUpWeb`): never taken for ones the user typed
+    /// (`SessionWeb.allowing`), whatever is typed around them, nor after that follow-up failed and is back on the line
+    /// (review of 0.7.8: a pasted address was reached). They go with the conversation (`Composer.resetRefine`).
     var pastedSites: Set<String> = []
+    /// The sites of the addresses pasted on the line since it was last sent: they join `pastedSites` once it is sent,
+    /// those still on it; a paste deleted, or on a line that went unsent (as `linePasted`), holds back nothing (review
+    /// of 0.7.8: a site pasted on a line that went stayed held back, typed in the next follow-up).
+    var linePastedSites: Set<String> = []
     /// Text was pasted on the next question's line since it was last sent (`Composer.followUpPasted`), and on the one
     /// sent last, or it was a saved question asked again (back on the line with it if that follow-up fails:
     /// `Composer.refineFailed`): none of its addresses is taken for typed (`Composer.followUpWeb`), which of its
@@ -449,7 +453,7 @@ struct ReplyState {
         context = nil
         image = nil
         escapedPrompt = nil
-        (pastedSites, linePasted, sentLinePasted) = ([], false, false)
+        (pastedSites, linePastedSites, linePasted, sentLinePasted) = ([], [], false, false)
         followUpEnded()
     }
 

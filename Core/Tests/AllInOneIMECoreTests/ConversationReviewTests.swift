@@ -406,4 +406,56 @@ struct ConversationReviewTests {
         #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org")),
                 "\(String(describing: composer.questionConversation?.web))")
     }
+
+    // MARK: - Fifth review of the fixes above
+
+    // MARK: 23. An address pasted on a line that went
+
+    /// A saved conversation of two rounds: an address pasted on the next question's line, deleted unsent, then ⌫ a round
+    /// back (the line gone with it). The paste went with its line: an address on the same site typed in the follow-up
+    /// is reached, as any typed (as in 0.7.7).
+    @Test func anAddressPastedOnALineThatWentLeavesItsSiteTypedReached() {
+        let thread = [QuestionChat.Round(question: "what is swift", answer: "A language."),
+                      QuestionChat.Round(question: "who made it", answer: "Apple.")]
+        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
+        composer.questionHistory = QuestionHistory(entries: [QuestionHistory.Entry(rounds: thread, date: Date(timeIntervalSince1970: 1))])
+        composer.setInputMode(.english)
+        pick("question", composer)
+        _ = composer.handleKeyDown(k("1"))
+        #expect(composer.showsSavedAnswer && composer.chatRounds.count == 2, "\(composer.chatRounds.count)")
+        let pasted = "https://swift.org/discard"
+        _ = composer.pasted(.text(pasted), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        #expect(composer.refineText == pasted)
+        for _ in pasted { _ = composer.handleKeyDown(backspaceKey) }
+        #expect(composer.refineText.isEmpty && composer.chatRounds.count == 2, "\(composer.chatRounds.count)")
+        _ = composer.handleKeyDown(backspaceKey)
+        #expect(composer.isQuestionChat && composer.chatRounds.count == 1, "\(composer.chatRounds.count)")
+        type("see https://swift.org/new", composer)
+        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
+        #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org/new")),
+                "\(String(describing: composer.questionConversation?.web))")
+    }
+
+    /// An AI command on pasted text, then an address pasted on the next question's line and deleted, and the line sent
+    /// with other text (as pasted: none of its addresses would be taken for typed). The address went before it was
+    /// sent: one on its site typed in the next follow-up is reached, as any typed.
+    @Test func anAddressPastedAndDeletedBeforeItsLineWasSentLeavesItsSiteTypedReached() {
+        let composer = composer()
+        pick("translate", composer)
+        _ = composer.pasted(.text("Bonjour à tous"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        _ = composer.receive(line("```drafts\nHello everyone.\n```"), isFinal: true, id: id)
+        let pasted = "https://swift.org/discard"
+        _ = composer.pasted(.text(pasted), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        for _ in pasted { _ = composer.handleKeyDown(backspaceKey) }
+        type("more formal", composer)
+        #expect(composer.refineText == "more formal")
+        let second = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        #expect(second != 0 && composer.questionConversation?.web == .only([]))
+        _ = composer.receive(line("```drafts\nGood day, everyone.\n```"), isFinal: true, id: second)
+        type("see https://swift.org/new", composer)
+        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
+        #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org/new")),
+                "\(String(describing: composer.questionConversation?.web))")
+    }
 }

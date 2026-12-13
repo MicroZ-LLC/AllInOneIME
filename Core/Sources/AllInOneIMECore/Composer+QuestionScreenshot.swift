@@ -87,8 +87,8 @@ extension Composer {
     }
 
     /// The clipboard read for a follow-up: its text goes on the line (one line) at the caret, in place of the selection (a
-    /// step of its own to undo: `LineEditor`), its addresses' sites never reached as typed (`ReplyState.pastedSites`);
-    /// an image is a screenshot for it.
+    /// step of its own to undo: `LineEditor`), its addresses' sites never reached as typed once it is sent with them
+    /// (`ReplyState.linePastedSites`); an image is a screenshot for it.
     func followUpPasted(_ content: ClipboardContent) -> [Effect] {
         guard isQuestionChat, typesRefine else { return [] }
         switch content {
@@ -99,7 +99,7 @@ extension Composer {
             let kept = refineText.count - (refineEditor.selection?.count ?? 0)
             guard kept + line.count <= Self.maxPasteLength else { return [.notice(messages.pasteTooLong)] }
             refineEditor.insert(line, as: .other)
-            replyState.pastedSites.formUnion(SessionWeb.addresses(in: line).compactMap { $0.host?.lowercased() })
+            replyState.linePastedSites.formUnion(Self.sites(in: line))
             replyState.linePasted = true
             (highlightOverride, chatTextSelection) = (nil, nil)  // on the next question's line, as typing it (`chatHighlight`)
             return [.showPanel]
@@ -116,13 +116,20 @@ extension Composer {
     }
 
     /// What the session's web tools may reach once `instruction`, the next question's line, is sent (`runRefine`): `web`
-    /// and the addresses typed in it; not one pasted on its line (`ReplyState.pastedSites`), nor any on a line with text
-    /// pasted on it (`ReplyState.linePasted`), nor one in a saved question asked again (`fresh`, `reaskSaved`), which the
-    /// user may not have typed (`loadThread`); either, back on the line when it fails, is as pasted (`refineFailed`).
+    /// and the addresses typed in it; not one on a site pasted on a line sent (`ReplyState.pastedSites`: this one's
+    /// pasted sites still in it join them), nor any on a line with text pasted on it (`ReplyState.linePasted`), nor one
+    /// in a saved question asked again (`fresh`, `reaskSaved`), which the user may not have typed (`loadThread`); either,
+    /// back on the line when it fails, is as pasted (`refineFailed`).
     func followUpWeb(_ instruction: String, web: SessionWeb, fresh: Bool) -> SessionWeb {
         let untyped = fresh || replyState.linePasted
-        (replyState.linePasted, replyState.sentLinePasted) = (false, untyped)
+        replyState.pastedSites.formUnion(replyState.linePastedSites.intersection(Self.sites(in: instruction)))
+        (replyState.linePasted, replyState.linePastedSites, replyState.sentLinePasted) = (false, [], untyped)
         return untyped ? web : web.allowing(instruction, except: replyState.pastedSites)
+    }
+
+    /// The sites (lowercased hosts) of the addresses in `text` (`SessionWeb.addresses`).
+    private static func sites(in text: String) -> Set<String> {
+        Set(SessionWeb.addresses(in: text).compactMap { $0.host?.lowercased() })
     }
 
     /// The follow-up's screenshot read: ready (with no text, only for an AI that can see the image), or gone with a notice.
