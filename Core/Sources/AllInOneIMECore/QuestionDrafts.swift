@@ -41,7 +41,7 @@ extension QuestionChat {
                 lines.removeLast()
                 while lines.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { lines.removeLast() }
             }
-            let blocks = scan(lines, limit: limit, complete: complete)
+            let blocks = scan(lines, limit: limit)
             guard !blocks.isEmpty else { return (lines.joined(separator: "\n"), []) }
             // The answer around the blocks: a block of versions splits it (each part trimmed, an empty line between
             // them), an empty one's fences go; one not closed (the last) is hidden while it comes in, else kept whole.
@@ -95,48 +95,19 @@ extension QuestionChat {
         /// Whether `line` closes it: "```" alone.
         static func isClosing(_ line: String) -> Bool { line.trimmingCharacters(in: .whitespacesAndNewlines) == "```" }
 
-        /// Whether `line` is a fence inside a block: one opening a code block in a version ("```swift", or "```" alone
-        /// where it is one of `bareOpenings`), or, with one open (`nested`), the "```" closing it. Not the block's: the
-        /// line its versions go on to after it (review of 0.7.8: the bare fence closing a version's code closed the block
-        /// early). Dropped, as every code fence is.
-        static func isNested(_ line: String, nested: inout Bool, opens: Bool = false) -> Bool {
+        /// Whether `line` is a fence inside a block: one opening a code block in a version ("```swift"), or, with one
+        /// open (`nested`), the "```" closing it. Not the block's: the line its versions go on to after it (review of
+        /// 0.7.8: the bare fence closing a version's code closed the block early). Dropped, as every code fence is.
+        static func isNested(_ line: String, nested: inout Bool) -> Bool {
             let line = line.trimmingCharacters(in: .whitespacesAndNewlines)
             guard line.hasPrefix("```") else { return false }
             if nested {
                 if line == "```" { nested = false }
                 return true
             }
-            guard line != "```" || opens else { return false }
+            guard line != "```" else { return false }
             nested = true
             return true
-        }
-
-        /// The places in `lines` (an answer all in) of the "```" alone that open a code block in a version (review of
-        /// 0.7.8: a code block with no language closed the block at its first fence, the rest of it shown as the answer).
-        /// What comes after one doesn't tell whether it opens code in a version or closes the block (a code block after
-        /// the block looks the same, a `---` or nothing in it too: its text was taken into the last version, review of
-        /// 0.7.8); what comes before it does. It opens code only where the version's line before it says code follows (it
-        /// ends with a colon: "Run this:") and a "```" after it in the block can close that (`cutOff`: an answer cut off at
-        /// the token limit, which may end in that code, needs none); any other closes the block, as it always did.
-        static func bareOpenings(_ lines: [String], cutOff: Bool = false) -> Set<Int> {
-            var openings: Set<Int> = [], inBlock = false, inCode = false, introduced = false
-            for (index, line) in lines.enumerated() {
-                let line = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !inBlock {
-                    (inBlock, inCode, introduced) = (isOpening(line), false, false)
-                } else if inCode {
-                    inCode = line != "```"  // a fence with a language in it doesn't close it, as `isNested` reads it
-                } else if line.hasPrefix("```") {
-                    // A fence with a language ("```swift") opens code, as `isNested` reads it.
-                    let opens = line != "```" || introduced
-                        && (cutOff || lines[(index + 1)...].prefix { !isOpening($0) }.contains(where: isClosing))
-                    if opens, line == "```" { openings.insert(index) }
-                    (inBlock, inCode, introduced) = (opens, opens, false)
-                } else if !line.isEmpty {
-                    introduced = line.hasSuffix(":") || line.hasSuffix("：")
-                }
-            }
-            return openings
         }
 
         /// A block of `lines` (`scan`): its opening fence's line, its closing one's (nil: not closed), its versions.
@@ -148,11 +119,9 @@ extension QuestionChat {
 
         /// The blocks in `lines`, in order: each split at the `separator` lines into its versions, each trimmed, the empty
         /// ones left out, at most `limit` (an AI command's: `AICommand.limit`); a code block in a version (`isNested`)
-        /// neither closes it nor splits it, one with no language too once the answer is all in (`complete`: `bareOpenings`,
-        /// `cutOff` as it says).
-        static func scan(_ lines: [String], limit: Int = limit, complete: Bool = false, cutOff: Bool = false) -> [Block] {
+        /// neither closes it nor splits it.
+        static func scan(_ lines: [String], limit: Int = limit) -> [Block] {
             var blocks: [Block] = [], index = 0
-            let openings = complete ? bareOpenings(lines, cutOff: cutOff) : []
             while index < lines.count {
                 guard isOpening(lines[index]) else {
                     index += 1
@@ -167,7 +136,7 @@ extension QuestionChat {
                 index += 1
                 while index < lines.count, block.end == nil {
                     let line = lines[index], inCode = nested
-                    if isNested(line, nested: &nested, opens: openings.contains(index)) {
+                    if isNested(line, nested: &nested) {
                         // a code block's fence: not part of the version
                     } else if !inCode, isClosing(line) {
                         block.end = index

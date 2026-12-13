@@ -59,10 +59,9 @@ extension Converter {
     }
 
     /// An answer's text once it is all in: nil when there is none; an AI command's (`ai`) cut off at the token limit
-    /// (`stopReason`) without the version it was writing then (`AICommand.droppingCutOff`), and its block closed where
-    /// it never was (`AICommand.closingBlock`).
+    /// (`stopReason`) without the version it was writing then (`AICommand.droppingCutOff`).
     static func whole(_ text: String, ai: Bool, stopReason: String?) -> String? {
-        let kept = !ai ? text : AICommand.closingBlock(stopReason == "max_tokens" ? AICommand.droppingCutOff(text) : text)
+        let kept = ai && stopReason == "max_tokens" ? AICommand.droppingCutOff(text) : text
         return kept.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : kept
     }
 }

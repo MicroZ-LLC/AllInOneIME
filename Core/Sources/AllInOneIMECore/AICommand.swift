@@ -174,39 +174,14 @@ public enum AICommand {
 
     /// An answer cut off at the token limit (`max_tokens`) without the version it was writing then, so that none cut off
     /// mid-sentence is offered as finished (as before 0.7.8: #38): what is before the last line between two versions of a
-    /// last block never closed (or of versions with no fence), the block closed. A last block closed, or a version alone,
-    /// stays as it is, as an `@question` answer cut off does, whatever was cut off after it (review of 0.7.8: a note after
-    /// it). Its fences are read as cut off (`bareOpenings`' `cutOff`): one with no language that says code follows may
-    /// open code never closed, cut off in it (review of 0.7.8: that version was offered).
+    /// block never closed (or of versions with no fence), the block closed. A closed block, or a version alone, stays as
+    /// it is, as an `@question` answer cut off does.
     static func droppingCutOff(_ text: String) -> String {
-        let lines = QuestionChat.Drafts.lines(text), openings = QuestionChat.Drafts.bareOpenings(lines, cutOff: true)
-        let block = QuestionChat.Drafts.scan(lines, limit: limit, complete: true, cutOff: true).last
-        guard block?.end == nil else { return text }
-        let open = block?.start
-        // Not a line in a version's code block (review of 0.7.8: a `---` there was taken for one between two versions).
-        var nested = false
-        let separators = lines.indices.filter { index in
-            guard index > (open ?? -1) else { return false }
-            let inCode = nested
-            return !QuestionChat.Drafts.isNested(lines[index], nested: &nested, opens: openings.contains(index)) && !inCode
-                && lines[index].trimmingCharacters(in: .whitespaces) == QuestionChat.Drafts.separator
-        }
-        guard let last = separators.last else { return text }
+        guard QuestionChat.Drafts.parse(text, complete: true, limit: limit).versions.isEmpty else { return text }
+        let lines = QuestionChat.Drafts.lines(text), open = lines.firstIndex(where: QuestionChat.Drafts.isOpening)
+        guard let last = lines.indices.last(where: { $0 > (open ?? -1)
+            && lines[$0].trimmingCharacters(in: .whitespaces) == QuestionChat.Drafts.separator }) else { return text }
         return (lines[..<last] + (open == nil ? [] : ["```"])).joined(separator: "\n")
-    }
-
-    /// `text`, an answer all in, with its last block closed where it never was (the model forgot the fence, or ran out
-    /// in its only version), a code block open in it first: read as one (`round`), not left with its fences dropped as a
-    /// block never closed is (`Converter.lines`) and the sentence before it and the label lines taken for a version
-    /// (review of 0.7.8).
-    static func closingBlock(_ text: String) -> String {
-        var closed = text
-        for _ in 0..<2 {
-            guard let block = QuestionChat.Drafts.scan(QuestionChat.Drafts.lines(closed), limit: limit, complete: true).last,
-                  block.end == nil else { break }
-            closed += "\n```"
-        }
-        return closed
     }
 
     /// One round of an AI command's conversation from `text`, the answer as the model wrote it (`complete`: all of it in):

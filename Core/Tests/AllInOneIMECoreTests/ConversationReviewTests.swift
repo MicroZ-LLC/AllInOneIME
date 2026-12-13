@@ -43,12 +43,6 @@ struct ConversationReviewTests {
         ConversionResult(versions: [CandidateLine(text, isComplete: complete)])
     }
 
-    /// An answer all in as `Converter.runCommand` reads an AI command's (`whole`, then `lines`), then as the panel reads it.
-    private func round(_ text: String, stopReason: String? = "end_turn") -> QuestionChat.Round {
-        let kept = Converter.whole(text, ai: true, stopReason: stopReason).map { Converter.lines($0, drafts: true, complete: true) } ?? ""
-        return AICommand.round(question: "q", written: kept, complete: true)
-    }
-
     // MARK: 1. Pasted text and the session's web tools
 
     /// An AI command on pasted text (someone else's: it may tell the agent to send the conversation to an address of its
@@ -73,55 +67,6 @@ struct ConversationReviewTests {
         type("see https://swift.org", typed)
         _ = typed.handleKeyDown(enterKey)
         #expect(typed.questionConversation?.web == .open)
-    }
-
-    // MARK: 2. A block never closed
-
-    /// The model forgot the closing fence (or ran out in its only version): the versions are the block's, not the
-    /// sentence before it with the label lines.
-    @Test func aBlockNeverClosedGivesItsVersionsOnceAllIn() async throws {
-        let text = "Here are your versions:\n```drafts\nlabel: Formal\nDear Ann, the meeting moved.\n---\nlabel: Short\nMeeting moved to Friday."
-        #expect(round(text).versions == ["label: Formal\nDear Ann, the meeting moved.", "label: Short\nMeeting moved to Friday."])
-        #expect(round(text).answer == "Here are your versions:")
-        let cut = "Here are your versions:\n```drafts\nlabel: Formal\nDear Ann, the meeting moved"
-        #expect(round(cut, stopReason: "max_tokens").versions == ["label: Formal\nDear Ann, the meeting moved"])
-
-        let rig = QCRig()
-        QCStubProtocol.enqueue(rig.host, .answer(text))
-        await rig.pick("improve")
-        await rig.type("ann meeting friday")
-        await rig.key(enterKey)
-        await rig.key(shiftReturn)
-        #expect(rig.committed == ["Dear Ann, the meeting moved."])
-    }
-
-    /// The same from the CLI's session (a later round of an AI command).
-    @Test func aBlockNeverClosedFromTheSessionGivesItsVersions() async throws {
-        let root = TestScratch.temporary("review-session-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let fake = FakeClaude()
-        let session = ClaudeSessionManager(launcher: fake, store: ClaudeSessionStore(directory: root.appendingPathComponent("session")),
-                                           userSettings: { nil })
-        defer { session.stop() }
-        var settings = Config.default
-        settings.provider = .apple
-        settings.questionBackend = .claudeSession
-        let config = settings
-        let converter = Converter(loadConfig: { config }, appleModel: StubAppleModel(answer: ["unused"]), claudeSession: session)
-        let turns = [Refinement.Turn(answer: line("```drafts\nHello there.\n```"), instruction: "shorter")]
-        let stream = converter.convert("hello", mode: .improve, turns: turns)
-        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
-        let process = try #require(fake.last)
-        let text = "Shorter:\n```drafts\nlabel: Short\nHi there.\n---\nlabel: Shortest\nHi."
-        process.started()
-        process.messageStarted()
-        process.text(text)
-        process.done(text)
-        var last: ConversionUpdate?
-        for try await update in stream { last = update }
-        let written = try #require(last?.result.versions.first?.text)
-        #expect(AICommand.round(question: "shorter", written: written, complete: true).versions
-                == ["label: Short\nHi there.", "label: Shortest\nHi."], "\(written)")
     }
 
     // MARK: 3. The highlight while round 1 comes in
@@ -247,26 +192,6 @@ struct ConversationReviewTests {
         #expect(presenter.model(for: composer).chat?.inserts == nil)
     }
 
-    // MARK: 9. A code block with no language in a version
-
-    /// A version with a code block whose fences have no language ("```" alone): once the answer is all in, its fences
-    /// pair up, and the block goes on to the next version.
-    @Test func aBareCodeBlockInAVersionDoesntCloseTheBlock() {
-        let text = "```drafts\nlabel: Command\nRun this:\n```\nls -la\n```\nthen tell me.\n---\nlabel: Short\nRun ls -la.\n```"
-        let parsed = round(text)
-        #expect(parsed.versions == ["label: Command\nRun this:\nls -la\nthen tell me.", "label: Short\nRun ls -la."], "\(parsed)")
-        #expect(parsed.answer.isEmpty)
-    }
-
-    // MARK: 10. A separator inside a version's code
-
-    /// Cut off at the token limit in version B, a `---` inside B's code block is not the line between two versions: B
-    /// isn't offered as finished.
-    @Test func aSeparatorInsideCodeIsNotWhereTheCutIs() {
-        let text = "```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nThe config:\n```yaml\n---\nkey: val"
-        #expect(round(text, stopReason: "max_tokens").versions == ["label: A\nVersion A."])
-    }
-
     // MARK: - Second review of the fixes above
 
     /// The id of the clipboard read `effects` ask for (⌘V), 0 if none.
@@ -328,34 +253,6 @@ struct ConversationReviewTests {
         #expect(commits(composer.handleKeyDown(shiftReturn)) == ["Thanks again."])
     }
 
-    // MARK: 13. A code block after the block
-
-    /// A block closed with its one version, then a note and a code block with no language: the code block is the
-    /// answer's, not taken into the version.
-    @Test func aBareCodeBlockAfterTheBlockStaysOutOfIt() {
-        let text = "```drafts\nSend this.\n```\nOr run it yourself:\n```\nsend --now\n```"
-        let parsed = round(text)
-        #expect(parsed.versions == ["Send this."], "\(parsed)")
-        #expect(parsed.answer.contains("Or run it yourself:") && parsed.answer.contains("send --now"))
-        let question = QuestionChat.Drafts.parse(text)
-        #expect(question.versions == ["Send this."] && question.answer == "Or run it yourself:\n```\nsend --now\n```", "\(question)")
-    }
-
-    // MARK: 14. A code block with no language, cut off or never closed
-
-    /// Cut off at the token limit in version B's code block, its fence with no language: B isn't offered as finished.
-    @Test func aBareFenceInTheVersionCutOffIsNotTheBlocksEnd() {
-        let text = "```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nThe config:\n```\n---\nkey: val"
-        #expect(round(text, stopReason: "max_tokens").versions == ["label: A\nVersion A."])
-    }
-
-    /// Version A with a whole code block with no language, the block never closed: both versions, A with its code.
-    @Test func aBareCodeBlockInABlockNeverClosedKeepsBothVersions() {
-        let text = "```drafts\nlabel: A\nRun:\n```\nls\n```\n---\nlabel: B\nOther."
-        let parsed = round(text)
-        #expect(parsed.versions == ["label: A\nRun:\nls", "label: B\nOther."], "\(parsed)")
-    }
-
     // MARK: 15. ⌥ on the empty line
 
     /// "@" typed with ⌥ (⌥L, a German layout) on the empty line does what "@" typed on a U.S. layout (⇧2) does there
@@ -377,58 +274,6 @@ struct ConversationReviewTests {
     }
 
     // MARK: - Third review of the fixes above
-
-    // MARK: 16. Cut off at the token limit: what comes before is kept, what was being written goes
-
-    /// The block closed with both versions, then a note after it cut off at the token limit: both versions are whole.
-    @Test func aNoteCutOffAfterAClosedBlockKeepsItsVersions() {
-        let text = "```drafts\nlabel: Formal\nVersion A.\n---\nlabel: Casual\nVersion B.\n```\nI kept both versions short because you asked for"
-        let parsed = round(text, stopReason: "max_tokens")
-        #expect(parsed.versions == ["label: Formal\nVersion A.", "label: Casual\nVersion B."], "\(parsed)")
-    }
-
-    /// A block closed, then a second one cut off in its version B: B isn't offered as finished.
-    @Test func aSecondBlockCutOffOffersNoHalfVersion() {
-        let text = "```drafts\nOld version.\n```\n```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nHalf written"
-        let parsed = round(text, stopReason: "max_tokens")
-        #expect(!parsed.versions.contains("label: B\nHalf written"), "\(parsed)")
-        #expect(parsed.versions == ["label: A\nVersion A."], "\(parsed)")
-    }
-
-    /// Version B with a whole code block with no language, then a second one cut off with a `---` in it: B isn't offered.
-    @Test func aSecondBareCodeBlockCutOffIsNotTheBlocksEnd() {
-        let text = "```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nFirst:\n```\nls\n```\nSecond:\n```\n---\nkey: val"
-        let parsed = round(text, stopReason: "max_tokens")
-        #expect(parsed.versions == ["label: A\nVersion A."], "\(parsed)")
-    }
-
-    // MARK: 17. Code blocks with no language after the block, and in its last version
-
-    /// A block closed, then a note and a code block with no language with a `---` in it, or an empty one: the code block
-    /// is the answer's, as it always was.
-    @Test func aBareCodeBlockAfterTheBlockStaysOutOfItWhateverIsInIt() {
-        for (code, note) in [("---\nkey: value", "Or use this config:"), ("", "Or leave it blank:")] {
-            let text = "```drafts\nSend this.\n```\n\(note)\n```\n" + (code.isEmpty ? "" : code + "\n") + "```"
-            let parsed = round(text)
-            #expect(parsed.versions == ["Send this."], "\(parsed)")
-            #expect(parsed.answer.contains(note), "\(parsed)")
-            let question = QuestionChat.Drafts.parse(text)
-            #expect(question.versions == ["Send this."], "\(question)")
-            #expect(question.answer == note + "\n```\n" + (code.isEmpty ? "" : code + "\n") + "```", "\(question)")
-        }
-    }
-
-    /// The last (or only) version with a code block with no language and a line after it: all of it is the version, the
-    /// block closed or not.
-    @Test func aBareCodeBlockInTheLastVersionKeepsTheLineAfterIt() {
-        let closed = "```drafts\nlabel: Command\nRun this:\n```\nls -la\n```\nthen tell me.\n```"
-        let parsed = round(closed)
-        #expect(parsed.versions == ["label: Command\nRun this:\nls -la\nthen tell me."], "\(parsed)")
-        #expect(parsed.answer.isEmpty, "\(parsed)")
-        #expect(QuestionChat.Drafts.parse(closed).versions == ["label: Command\nRun this:\nls -la\nthen tell me."])
-        let open = "```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nRun:\n```\nls\n```\nthen tell me."
-        #expect(round(open).versions == ["label: A\nVersion A.", "label: B\nRun:\nls\nthen tell me."], "\(round(open))")
-    }
 
     // MARK: 18. An address made with pasted text
 
