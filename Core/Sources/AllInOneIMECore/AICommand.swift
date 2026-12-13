@@ -46,12 +46,13 @@ public enum AICommand {
 
     /// The spec of a preset on `text` in `mode` (`WritingMode`): `@improve`'s prompt, `@translate`'s with the languages
     /// it translates into (even where the user wrote their own: spec rule 13), or both; the jargon list (`loadJargon`)
-    /// only when `@improve`'s prompt asks for it (rule 20).
+    /// only when `@improve`'s prompt asks for it (rule 20). `plugins`: the installed plugins' names, as the command list
+    /// has them (a preset renamed to one is named by its default name: `PresetCommand.name(in:custom:plugins:)`).
     public static func spec(_ mode: WritingMode, text: String, config: Config, language: String = UIText.language,
-                            jargon loadJargon: (Config) -> [JargonEntry] = { _ in [] }) -> Spec {
+                            plugins: [String] = [], jargon loadJargon: (Config) -> [JargonEntry] = { _ in [] }) -> Spec {
         let plan = WritingPlan.make(mode, text: text, config: config)
         let improves = mode != .translate, targets = targets(mode, plan: plan), prompts = prompts(mode, config: config)
-        let name = config.presetName(mode == .translate ? .translate : .improve)
+        let name = config.presetName(mode == .translate ? .translate : .improve, plugins: plugins)
         let examples = examples(mode, plan: plan, config: config, language: language)
         return Spec(name: name, prompts: prompts, targets: targets, input: plan.input, namesInput: improves,
                     jargon: improves && config.improveAsksForJargon ? loadJargon(config) : [], language: language, examples: examples)

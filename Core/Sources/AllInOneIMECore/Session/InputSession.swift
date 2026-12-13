@@ -1473,7 +1473,7 @@ public final class InputSession {
         let target = refineTarget(for: refinement)
         tasks.refine(refinement, id: id, sent: target.sent, escapedLayers: target.escapedLayers,
                      in: place(generates: target.generates), converter: services.converter,
-                     conversation: composer.isQuestionChat ? composer.questionConversation : nil)
+                     conversation: composer.isQuestionChat ? composer.questionConversation : nil, plugins: services.plugins(false).map(\.name))
     }
 
     /// The conversation in the panel (`Composer.questionConversation`: `@question`'s, an AI command's) for a request of

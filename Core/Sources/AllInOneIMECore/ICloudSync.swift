@@ -875,9 +875,10 @@ public enum ICloudSync {
     public static func problem(_ key: String, _ value: AIConfig.JSONValue?, environment env: Environment,
                                in config: Config = .default) -> Problem? {
         guard let value else {
-            // Only what the config may leave out can be deleted.
+            // Only what the config may leave out can be deleted: `presetCommands` is left out once no preset differs from
+            // its default (one added back, the only one edited restored).
             return key.hasPrefix(appPrefix)
-                || ["voiceLimitMinutes", "questionContinueIn", "codingLanguage", "suggestionsInsert", "chineseCharacters", "pinyinScheme", "shapeCode"].contains(key)
+                || ["voiceLimitMinutes", "questionContinueIn", "codingLanguage", "suggestionsInsert", "chineseCharacters", "pinyinScheme", "shapeCode", presetsKey].contains(key)
                 ? nil : .cannotDelete
         }
         func number(_ range: ClosedRange<Double>) -> Problem? {

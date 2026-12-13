@@ -139,7 +139,7 @@ public enum SessionText {
             }
             let text = composer.sentText.isEmpty ? selected : composer.sentText
             return "\(how) → " + t.action(command, input: config.language(of: text), config: config, draft: composer.draft, terms: terms,
-                                          text: text)
+                                          text: text, commands: composer.commands)
         }
         // @reply with nothing to reply to yet: what it takes.
         if command == .reply, composer.sentText.isEmpty, composer.attachment == nil {
@@ -155,7 +155,7 @@ public enum SessionText {
         // Japanese (pasted) is no input language: told by the text itself (`Language.isJapanese`).
         let japanese = Language.isJapanese(composer.sentText) ? composer.sentText : nil
         return "\(how) → " + t.action(command, input: config.language(of: composer.sentText), config: config, draft: composer.draft,
-                                       terms: terms, text: japanese)
+                                       terms: terms, text: japanese, commands: composer.commands)
     }
 
     /// The instructions the results shown were refined with, oldest first ("Refined: shorter · more formal"); Esc goes

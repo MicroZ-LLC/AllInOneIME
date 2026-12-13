@@ -288,10 +288,11 @@ public final class SessionTasks {
         consume(Self.stream(for: request, in: place, services: services), id: id)
     }
 
-    /// The stream for `request` (`convert`).
+    /// The stream for `request` (`convert`). A preset reads the other one written inside its text by the name the command
+    /// list gives it, the plugins installed taken into account (`Converter.aiText`).
     public static func stream(for request: Request, in place: Place, services: SessionServices)
         -> AsyncThrowingStream<ConversionUpdate, Error> {
-        let (runPlugin, runProgram, converter) = (services.runPlugin, services.runProgram, services.converter)
+        let (runPlugin, runProgram, converter, plugins) = (services.runPlugin, services.runProgram, services.converter, services.plugins(false).map(\.name))
         let (app, fresh, pluginLanguage) = (place.app, request.fresh, place.pluginLanguage)
         // An @question inside the text (not the request's own) is a conversation of its own.
         let conversation = request.conversation
@@ -311,7 +312,7 @@ public final class SessionTasks {
             // converter's to read (`Converter.aiText`); no command, @improve.
             return command.map {
                 converter.generate($0, input: input, app: app, fresh: fresh, conversation: conversationOf($0),
-                                   escapedLayers: prompt.escapedLayers)
+                                   escapedLayers: prompt.escapedLayers, plugins: plugins)
             } ?? converter.convert(input, mode: .improve, app: app)
         }
         let command = request.command
@@ -342,19 +343,20 @@ public final class SessionTasks {
 
     /// Asks again for the results shown, revised as the refinement's last instruction says ("shorter"): the same request
     /// as before (`WritingMode` from the command, as `stream(for:)` works it out), with the conversation after it.
-    /// `sent`: what a command's request is sent with (`@reply`'s with its page); `conversation`: `@question`'s in the panel.
+    /// `sent`: what a command's request is sent with (`@reply`'s with its page); `conversation`: `@question`'s in the panel;
+    /// `plugins`: the installed plugins' names, as for `stream(for:in:services:)`.
     public func refine(_ refinement: Refinement, id: Int, sent: String?, escapedLayers: [NSRange] = [], in place: Place,
-                       converter: Converter, conversation: QuestionConversation? = nil) {
+                       converter: Converter, conversation: QuestionConversation? = nil, plugins: [String] = []) {
         let stream: AsyncThrowingStream<ConversionUpdate, Error>
         var generates = false
         switch refinement.request {
         case let .writing(command, input):
             // A preset's conversation (`Converter.aiText` reads the mode).
             stream = converter.generate(command ?? .improve, input: input, app: place.app, turns: refinement.turns,
-                                        conversation: conversation, escapedLayers: escapedLayers)
+                                        conversation: conversation, escapedLayers: escapedLayers, plugins: plugins)
         case let .command(command, input):
             stream = converter.generate(command, input: sent ?? input, app: place.app, fresh: refinement.fresh, turns: refinement.turns,
-                                        conversation: conversation, escapedLayers: escapedLayers)
+                                        conversation: conversation, escapedLayers: escapedLayers, plugins: plugins)
             generates = !command.isAICommand
         }
         // In a terminal an answer goes in on one line unless it can be pasted, as the first time.

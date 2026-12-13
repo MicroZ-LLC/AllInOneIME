@@ -133,10 +133,11 @@ public final class Converter: Sendable {
     /// one is kept instead. With `turns`, a follow-up on the answer shown (`Refinement`): the whole answer again,
     /// revised as the last instruction asks. `conversation`: the `@question` conversation in the panel it is of, which a
     /// question session keeps in one conversation of its agent (`ClaudeSessionManager.request`); nil: the session's current
-    /// one.
+    /// one. `plugins`: the installed plugins' names, as the command list was made with them (`aiText`).
     public func generate(_ command: Command, input: String, app: String? = nil, fresh: Bool = false,
                          turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
-                         mode: WritingMode? = nil, escapedLayers: [NSRange] = []) -> AsyncThrowingStream<ConversionUpdate, Error> {
+                         mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
+                         plugins: [String] = []) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -147,7 +148,7 @@ public final class Converter: Sendable {
                         let prepared = Self.withScreenshotsAndLayers(turns, conversation)
                         try await self.runCommand(command, input: input, app: app, fresh: fresh, turns: prepared.turns,
                                                   conversation: conversation, mode: mode, escapedLayers: escapedLayers,
-                                                  turnEscapedLayers: prepared.escapedLayers, continuation: continuation)
+                                                  turnEscapedLayers: prepared.escapedLayers, plugins: plugins, continuation: continuation)
                     }
                     continuation.finish()
                 } catch {
@@ -160,7 +161,7 @@ public final class Converter: Sendable {
 
     private func runCommand(_ command: Command, input: String, app: String?, fresh: Bool = false, turns: [Refinement.Turn],
                             conversation: QuestionConversation?, mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
-                            turnEscapedLayers: [[NSRange]] = [],
+                            turnEscapedLayers: [[NSRange]] = [], plugins: [String] = [],
                             continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         let started = ContinuousClock.now
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
@@ -169,7 +170,7 @@ public final class Converter: Sendable {
         let route = try fastSettings(app: app)
         let config = route.config
         // An AI command (`AICommand`): a preset's text without the other preset written inside it (`aiText`).
-        let (aiMode, rawInput) = (aiText(command, input, mode: mode, config: config), input)
+        let (aiMode, rawInput) = (aiText(command, input, mode: mode, config: config, plugins: plugins), input)
         let (parsedMode, input) = aiMode
         let inputLayers = input == rawInput ? escapedLayers : []
         // A conversation (`QuestionChat`, an AI command's too): its turns are the answers and the questions after them,
@@ -205,7 +206,7 @@ public final class Converter: Sendable {
         }
         let (sent, lastMessage) = (texts.sent, texts.last)
         let (hidden, images) = Self.hiddenAndImages(redaction, command == .question || ai ? conversation : nil)
-        let spec = ai ? aiSpec(command, input, mode: parsedMode, config: config, redaction: redaction) : nil
+        let spec = ai ? aiSpec(command, input, mode: parsedMode, config: config, redaction: redaction, plugins: plugins) : nil
         // A custom command's instruction is part of the key: editing it asks again; an AI command's whole spec.
         let key = "@\(command.name)|\(spec?.key ?? command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion).\(AICommand.version)|\(input)"
             + Self.turnsKey(turns, chat: chat) + Self.imagesKey(images) + Self.layersKey([inputLayers] + turnEscapedLayers)
