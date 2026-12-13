@@ -238,6 +238,16 @@ public struct SessionServices {
     /// Clipboard history: what the shell keeps (`ClipboardHistoryServices`, Session/ClipboardHistory.swift); none by default.
     public var clipboardHistory: ClipboardHistoryServices
 
+    // MARK: Reporting an issue
+
+    /// `@reportissue` (0.7.8): the event trace every field records into, in memory only (`ReportTraceRecorder`: the shell
+    /// gives the process's, `ReportTraceRecorder.shared`; the default is these services' own); the recent problems' lines
+    /// (`RecentProblems.lines`; none by default); the screenshot ⏎ puts on the clipboard (`ReportScreenshot`: none by
+    /// default), `typed` when the report was started by typing its command.
+    public var reportTrace = ReportTraceRecorder()
+    public var recentProblems: () -> [String] = { [] }
+    public var reportScreenshot: (_ typed: Bool) -> ReportScreenshot = { _ in .none }
+
     public init(converter: Converter = Converter(), loadSettings: @escaping () -> Config = { .default }) {
         self.converter = converter
         self.loadSettings = loadSettings

@@ -139,6 +139,8 @@ public final class Composer {
         case hidePanel
         /// Briefly show a status message near the caret.
         case notice(String)
+        /// What `@reportissue` has the session do (`ReportStep`, Composer+Report.swift): its draft's deadline, the screenshot.
+        case report(ReportStep)
         /// The input language changed (Shift): the controller types with its keyboard layout. Into Code or out of it too
         /// (`input`): its language is English, whose letters it types.
         case inputLanguageChanged(Language)
@@ -530,8 +532,11 @@ public final class Composer {
     var typesZhuyin: Bool { pinyinScheme == .zhuyin && engine?.language == .chinese && !engineState.isAsciiMode }
     /// The reminder read from an `@reminder` text (`receiveReminder`), shown to confirm.
     public internal(set) var pendingReminder: ReminderDraft?
-    /// The issue `@reportissue` shows before it opens the page (its title and `IssueReport.lines`).
-    public private(set) var pendingIssue: IssueReport?
+    /// The issue `@reportissue` shows before it opens the page (its title and `IssueReport.lines`): the template, then
+    /// the AI's draft once it is in (Composer+Report.swift).
+    public internal(set) var pendingIssue: IssueReport?
+    /// What `@reportissue` asks of the session (`ReportHooks`): what it collected, whether the AI writes the draft.
+    public var report = ReportHooks()
     /// What a report says about this Mac and the settings (`IssueReport.Diagnostics`), read by the controller when
     /// `@reportissue` runs.
     public var issueDiagnostics: () -> IssueReport.Diagnostics = {
@@ -1118,7 +1123,7 @@ public final class Composer {
             guard let line = result.versions.first, !line.text.isEmpty else { return [] }
             return [Choice(label: "⏎", kind: .send, text: line.text, isComplete: line.isComplete)]
         case .report?:
-            return pendingIssue.map { [Choice(label: "⏎", kind: .issue($0.url), text: $0.title, isComplete: true)] } ?? []
+            return reportChoices
         case .convert?, .terminal?, .settings?, .note?, .snippet?, nil:
             break
         }
@@ -1897,6 +1902,7 @@ public final class Composer {
     public func receive(_ newResult: ConversionResult, isFinal: Bool, id: Int) -> [Effect] {
         guard phase == .translating(id: id) else { return [] }
         if id == modeRequestID { return receiveModeTranslation(newResult, isFinal: isFinal) }
+        if activeCommand?.kind == .report { return receiveReport(newResult, isFinal: isFinal) }  // its draft
         keepingChatHighlight { result = newResult }
         if isFinal, activeCommand?.kind == .link {
             // The commands inside a link's text have run: open it with their outputs.
@@ -1957,6 +1963,7 @@ public final class Composer {
             return [.notice(message)]
         }
         guard phase == .translating(id: id) else { return [] }
+        if activeCommand?.kind == .report { return reportFellBack() }  // the template: no error stops a report
         if id == modeRequestID { return modeFailed(message) }
         if id == refineID { return refineFailed(message) }
         if place == nil, let failed = aiFirstRoundFailed(message) { return failed }
@@ -2483,9 +2490,9 @@ public final class Composer {
             let effects = startAction().effects
             return phase == .idle ? effects : [.updateMarkedText, .showPanel] + effects
         }
-        // A script extension that takes no input runs when the action key picks it (or asks first); Tab and
-        // Space only complete its name.
-        if run, command.script?.input == ScriptCommand.Input.none, !nested {
+        // A script extension that takes no input runs when the action key picks it (or asks first), and so does
+        // `@reportissue` (its sentence is optional: the report starts with none); Tab and Space only complete its name.
+        if run, command.script?.input == ScriptCommand.Input.none || command.kind == .report, !nested {
             draft = "\(commandTrigger)\(command.name) "
             paletteHighlight = 0
             setLevelOnePhase()
@@ -3011,7 +3018,7 @@ public final class Composer {
         }
         if let script = command.script { return startScript(command, script, input: input) }
         // A report needs no title: it can be written on GitHub.
-        if command.kind == .report { return startReport(command, title: input) }
+        if command.kind == .report { return startReport(command, sentence: input) }
         // Nothing after the command: a hint (the clipboard's text comes in with ⌃V or ⌘V).
         guard !input.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
@@ -3408,21 +3415,6 @@ public final class Composer {
         case refused(String)
     }
 
-    /// `@reportissue`: the issue to open, with the text as its title, shown in the panel to confirm (⏎ opens the
-    /// page, Esc goes back to the text). The diagnostics are read now (`issueDiagnostics`). Not during secure input:
-    /// a password field's text must not end up in an address.
-    private func startReport(_ command: Command, title: String) -> Response {
-        guard !secureInputActive() else { return .consumed([.updateMarkedText, .notice(messages.secureInputCommand)]) }
-        requestCounter += 1
-        result = .empty
-        searchResults = []
-        highlightOverride = nil
-        activeCommand = command
-        pendingIssue = IssueReport(title: title, diagnostics: issueDiagnostics())
-        phase = .choosing
-        return .consumed([.updateMarkedText, .showPanel])
-    }
-
     /// A send command: picks the highlighted recipient while there is none; then runs the commands
     /// inside the message (`@stock AAPL`) and shows the message to confirm (`Choice.Kind.send`).
     private func startMessage(_ command: Command, input: String) -> Response {
@@ -3614,11 +3606,7 @@ public final class Composer {
     func commitChoice(at index: Int) -> [Effect] {
         let all = choices
         guard all.indices.contains(index), all[index].isComplete else { return [] }
-        if case let .issue(url) = all[index].kind, let command = activeCommand {
-            // Opened in the browser, where the user submits it (or not); nothing is inserted. Its text is the title,
-            // which may be empty: written on GitHub then.
-            return finish(committing: "") + [.openLink(url), used(command)]
-        }
+        if case let .issue(url) = all[index].kind, let command = activeCommand { return openReport(url, command) }
         guard !all[index].text.isEmpty else { return [] }
         // Row 0 on the selection: it stays as it is (and selected), nothing inserted over it.
         if all[index].kind == .original, selection != nil { return finish(committing: "", selection: .kept) }

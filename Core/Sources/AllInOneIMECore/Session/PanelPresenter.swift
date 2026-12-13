@@ -219,12 +219,8 @@ public struct PanelPresenter {
                     return Row(label: choice.label, text: SessionText.preview(choice.text),
                                comment: t.when(reminder), kind: .candidate)
                 case .issue:
-                    // To confirm: the issue's title (none: written on GitHub); what goes with it is the status below. Return
-                    // opens it (its label).
-                    return Row(label: enter,
-                               text: choice.text.isEmpty ? t.tr("（标题在 GitHub 上写）", "(write the title on GitHub)") : choice.text,
-                               comment: t.tr("在 GitHub 上新建问题", "new issue on GitHub"), kind: .translation,
-                               icon: composer.activeCommand.map(IconToken.command))
+                    // To confirm: the issue's title, its draft's first lines (PanelPresenter+Report.swift).
+                    return reportRow(choice, composer)
                 }
             }
             // Only rows a click picks light up under the pointer (not one still coming in).
@@ -235,6 +231,8 @@ public struct PanelPresenter {
             if composer.choicesArePaged { pagedFrom = composer.choicesFirstShown }
             let command = composer.activeCommand
             switch composer.phase {
+            case _ where command?.kind == .report:
+                reportPanel(&model, composer)  // written, then to confirm (PanelPresenter+Report.swift)
             case .translating:
                 // Translate as You Type translates into its own target, whatever the config's output language is.
                 let polishing = !composer.modeTranslating && config.writtenLanguage(of: composer.selectionInUse ?? composer.sentText).isSame(as: config.outputLanguage)
@@ -269,14 +267,6 @@ public struct PanelPresenter {
                     : t.tr("生成中… · 0 原文 · Esc 返回", "Generating… · 0 original · Esc back")
             case .choosing where command?.kind == .message:
                 model.footer = t.tr("\(enter) 发送 · Esc 返回修改", "\(enter) send · Esc back to editing")
-            case .choosing where command?.kind == .report:
-                // Everything the page will hold besides the title, before it opens.
-                if let issue = composer.pendingIssue {
-                    model.status = .list(t.tr("会一起填进去（不含你打的其他字、路径、密钥和命令名）：",
-                                              "Also filled in (no other text you typed, no paths, keys or command names):"),
-                                         items: issue.lines)
-                }
-                model.footer = t.tr("\(enter) 在浏览器打开，在 GitHub 上点提交 · Esc 返回", "\(enter) open in the browser, submit it on GitHub · Esc back")
             case .choosing where composer.offersMoreReplies && composer.refineLine == nil && composer.refineError == nil:
                 // @reply's three: ⌘R three more; a letter starts an instruction for them, as for any AI's results.
                 model.footer = t.tr("\(terms.again) 再写三条 · 打字后 \(shiftEnter) 修改 · 空格 / \(enter) 上屏 · 数字选择 · Esc 返回",

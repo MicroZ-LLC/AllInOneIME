@@ -221,9 +221,23 @@ public enum PlatformAction: Equatable, Sendable {
     /// This week's stats as a picture on the clipboard (`@stats`'s ⌘C): the card the settings page copies, as it is set
     /// there (the user's own command names hidden or not).
     case copyWeekStatsImage
+    /// `@reportissue`'s screenshot (`ReportPicture`): the panel kept as it is, the command trigger being typed; the picture
+    /// put on the clipboard just before the page opens.
+    case reportPicture(ReportPicture)
     /// Caps Lock's lock (its light, capitals) turned on or off: a press of Caps Lock, the switch key (`Config.switchKey`),
     /// switched the input language instead, so the lock its press turned on is turned off again. On the Mac through IOKit.
     case setCapsLock(Bool)
+}
+
+/// What a shell does for `@reportissue`'s screenshot (0.7.8, `PlatformAction.reportPicture`). Never a prompt for a
+/// permission: without screen recording's, only the input method's own panel is taken.
+public enum ReportPicture: Equatable, Sendable {
+    /// The command trigger is being typed: keep a picture of the panel as it is now, in memory (none shown: none kept,
+    /// the one before goes).
+    case keepPanel
+    /// Put the picture on the clipboard: the panel's kept (`panel`, when there is one), else the front window's (only
+    /// with screen recording allowed).
+    case copy(panel: Bool)
 }
 
 /// Dictation `id`, as the platform hears it.
@@ -251,6 +265,8 @@ public enum TimerID: Hashable, Sendable {
     /// The conversation the field is in read again (`AutoLanguage`): after a click or a key the app took, it may be
     /// another one in the same field (another channel).
     case autoLanguage(Int)
+    /// `@reportissue`'s draft (its request) had its time (`Composer.ReportStep.deadline`).
+    case reportDraft(Int)
 }
 
 /// A timer of suggestions' (`TimerID.suggestions`), counted: an older one of a kind does nothing.

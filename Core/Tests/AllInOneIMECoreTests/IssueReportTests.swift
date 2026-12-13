@@ -209,6 +209,20 @@ struct IssueReportTests {
         #expect(opens(opened) && opened.contains(.commandUsed("reportissue")) && c.phase == .idle && commits(opened).isEmpty, "\(key)")
     }
 
+    /// ⏎ or the action key on the list starts the report at once, nothing needing to follow the command (Tab only completes
+    /// its name, above).
+    @Test(arguments: [ActionKey.enter, .optionTap])
+    func pickedByReturnOrTheActionKeyItStartsAtOnce(_ key: ActionKey) {
+        let c = composer(key)
+        type("@reporti", c)
+        _ = c.handleKeyDown(enterKey)
+        #expect(c.phase == .choosing && c.pendingIssue?.title == "" && c.activeCommand == .reportIssue, "⏎, \(key)")
+        let d = composer(key)
+        type("@reporti", d)
+        _ = act(d)
+        #expect(d.phase == .choosing && d.pendingIssue?.title == "" && d.activeCommand == .reportIssue, "the action key, \(key)")
+    }
+
     @Test func withoutATitleAClickOpensIt() {
         let c = composer()
         type("@reporti", c)
