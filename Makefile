@@ -314,7 +314,10 @@ STRINGS        := Resources/Localizable.xcstrings
 CORE_STRINGS   := $(CORE)/Resources/Localizable.xcstrings
 STRINGS_MERGED := $(BUILD_DIR)/Localizable.xcstrings
 STRINGS_BUILD  := $(BUILD_DIR)/strings
-STRINGS_TOOL   := swift package --allow-writing-to-package-directory strings
+# --disable-sandbox: in SwiftPM's plugin sandbox, macOS 27.2 never answers the plugin's first folder listing (its
+# Core Services lookup waits for ever: make test-mac hung on the Mac mini runners, 2026-12-13). The plugin is ours.
+SWIFT_PLUGIN   := --disable-sandbox --allow-writing-to-package-directory
+STRINGS_TOOL   := swift package $(SWIFT_PLUGIN) strings
 
 $(STRINGS_BUILD): $(STRINGS) $(CORE_STRINGS)
 	rm -rf $@ && mkdir -p $@
@@ -323,11 +326,11 @@ $(STRINGS_BUILD): $(STRINGS) $(CORE_STRINGS)
 	touch $@
 
 strings:
-	swift package --package-path $(CORE) --allow-writing-to-package-directory strings
+	swift package --package-path $(CORE) $(SWIFT_PLUGIN) strings
 	$(STRINGS_TOOL)
 
 strings-check:
-	swift package --package-path $(CORE) --allow-writing-to-package-directory strings --check
+	swift package --package-path $(CORE) $(SWIFT_PLUGIN) strings --check
 	$(STRINGS_TOOL) --check
 
 # Core/Sources/AllInOneIMECore/Resources/RedactionWords.txt, the English words the key detector knows, from the pinned
