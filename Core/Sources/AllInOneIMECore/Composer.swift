@@ -2947,7 +2947,7 @@ public final class Composer {
         result = last.answer
         refineID = nil
         refineError = nil
-        refineText = ""
+        (refineText, replyState.linePasted) = ("", false)
         highlightOverride = nil
         phase = .choosing
         return effects + [.showPanel]
@@ -2975,7 +2975,7 @@ public final class Composer {
             engineState = engine.snapshot()
         }
         (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition) = ("", nil, nil, nil)
-        refinements = []
+        (refinements, replyState.pastedSites, replyState.linePasted, replyState.sentLinePasted) = ([], [], false, false)
         refineRequest = nil
         refineID = nil
         refineError = nil

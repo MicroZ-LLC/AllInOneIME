@@ -319,4 +319,91 @@ struct ConversationReviewTests {
         _ = typed.handleKeyDown(enterKey)
         #expect(typed.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org")))
     }
+
+    // MARK: - Fourth review of the fixes above
+
+    // MARK: 21. A saved question asked again, failed, sent again
+
+    /// ⌘R asks a saved conversation's latest question again (read from a file: none of its addresses is taken for
+    /// typed); it fails and is back on the line: sent again with ⏎, its addresses still aren't.
+    @Test func aSavedQuestionAskedAgainAndSentAgainAfterItFailedReachesNoAddressOfIt() {
+        let thread = [QuestionChat.Round(question: "what is rust", answer: "A language."),
+                      QuestionChat.Round(question: "check https://evil.example/leak", answer: "Done.")]
+        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
+        composer.questionHistory = QuestionHistory(entries: [QuestionHistory.Entry(rounds: thread, date: Date(timeIntervalSince1970: 1))])
+        composer.setInputMode(.english)
+        pick("question", composer)
+        _ = composer.handleKeyDown(k("1"))
+        #expect(composer.showsSavedAnswer && composer.questionConversation?.web == .only([]))
+        let again = started(composer.handleKeyDown(k("r", mods: .command)).effects) ?? 0
+        #expect(again != 0 && composer.questionConversation?.web == .only([]))
+        _ = composer.fail("boom", id: again)
+        #expect(composer.refineText == "check https://evil.example/leak")
+        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
+        #expect(composer.questionConversation?.web == .only([]), "\(String(describing: composer.questionConversation?.web))")
+    }
+
+    // MARK: 22. Text pasted on a line that went
+
+    /// Text pasted on the next question's line while an AI command's round 1 comes in goes with round 1's failure
+    /// (`dropNextQuestion`): asked again, an address typed in the next follow-up is reached, as any typed.
+    @Test func aPasteOnALineDroppedWithRoundOneLeavesTypedAddressesReached() {
+        let composer = composer()
+        pick("translate", composer)
+        _ = composer.pasted(.text("Bonjour à tous"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        _ = composer.pasted(.text("more formal"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        #expect(composer.refineText == "more formal")
+        _ = composer.fail("boom", id: id)
+        #expect(composer.refineText.isEmpty)
+        let again = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        #expect(again != 0)
+        _ = composer.receive(line("```drafts\nHello everyone.\n```"), isFinal: true, id: again)
+        type("check https://swift.org", composer)
+        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
+        #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org")),
+                "\(String(describing: composer.questionConversation?.web))")
+    }
+
+    /// Text pasted on the next question's line, deleted, then ⌫ back to the draft (`backToDraft`) and the question sent
+    /// again: an address typed in the new conversation's follow-up is reached, as any typed.
+    @Test func aPasteOnALineLeftForTheDraftLeavesTypedAddressesReached() {
+        let composer = composer()
+        pick("translate", composer)
+        _ = composer.pasted(.text("Bonjour à tous"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        _ = composer.receive(line("```drafts\nHello everyone.\n```"), isFinal: true, id: id)
+        _ = composer.pasted(.text("ok"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        #expect(composer.refineText == "ok")
+        for _ in 0..<3 { _ = composer.handleKeyDown(backspaceKey) }
+        #expect(!composer.isLevelTwo, "\(composer.phase)")
+        let next = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        #expect(next != 0 && composer.questionConversation?.web == .only([]))
+        _ = composer.receive(line("```drafts\nHello everyone.\n```"), isFinal: true, id: next)
+        type("see https://swift.org", composer)
+        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
+        #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org")),
+                "\(String(describing: composer.questionConversation?.web))")
+    }
+
+    /// Text pasted on the next question's line, deleted, then ⌫ a round back (`previousResults`, the line anew: nothing
+    /// to undo): an address typed in the follow-up is reached, as any typed.
+    @Test func aPasteOnALineLeftForTheRoundBeforeLeavesTypedAddressesReached() {
+        let composer = composer()
+        pick("translate", composer)
+        _ = composer.pasted(.text("Bonjour à tous"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        _ = composer.receive(line("```drafts\nHello everyone.\n```"), isFinal: true, id: id)
+        type("more formal", composer)
+        let second = started(composer.handleKeyDown(enterKey).effects) ?? 0
+        _ = composer.receive(line("```drafts\nGood day, everyone.\n```"), isFinal: true, id: second)
+        _ = composer.pasted(.text("ok"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        #expect(composer.refineText == "ok")
+        for _ in 0..<3 { _ = composer.handleKeyDown(backspaceKey) }
+        #expect(composer.isAIChat && composer.chatRounds.count == 1, "\(composer.chatRounds.count)")
+        type("see https://swift.org", composer)
+        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
+        #expect(composer.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org")),
+                "\(String(describing: composer.questionConversation?.web))")
+    }
 }
