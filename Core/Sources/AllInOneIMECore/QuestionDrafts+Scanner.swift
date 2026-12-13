@@ -110,14 +110,14 @@ extension QuestionChat.Drafts {
         /// Whether `line`, the last of an answer still coming in, waits until the rest of it is in (rule 7): backticks
         /// alone (a fence's start, its end, or neither: "```" may yet be "```swift"); the block's opening fence so far
         /// ("```dr") in the answer, and the whole of it, which may yet be a code block's ("```drafts.txt": second review
-        /// of #308, the versions went and came back); the separator so far ("-", "---": "----" is a version's text) in
-        /// the block.
+        /// of #308, the versions went and came back), its tag read as `fence` reads it, spaces before it aside ("````
+        /// drafts.txt": third review); the separator so far ("-", "---": "----" is a version's text) in the block.
         func mayChange(_ line: String) -> Bool {
             let line = line.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             let ticks = line.prefix { $0 == "`" }.count, rest = line.dropFirst(ticks)
             guard !line.isEmpty, !rest.isEmpty else { return !line.isEmpty }
             switch place {
-            case .answer: return ticks >= 3 && QuestionChat.Drafts.tag.hasPrefix(rest)
+            case .answer: return ticks >= 3 && QuestionChat.Drafts.tag.hasPrefix(rest.trimmingCharacters(in: .whitespaces))
             case .block: return QuestionChat.Drafts.separator.hasPrefix(line)
             case .code, .nested: return false
             }

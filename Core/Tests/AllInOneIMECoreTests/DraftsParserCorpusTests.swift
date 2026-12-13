@@ -237,10 +237,13 @@ struct DraftsParserCorpusTests {
 
     /// Second review of #308 (4): a code fence whose tag starts with "drafts" ("```drafts.txt"), its line not yet ended,
     /// may still be either: it waits until its tag is known, so that an AI command's versions with no block never go and
-    /// come back as it comes in (they read ["Example:"], [], ["Example:"]).
-    @Test func aCodeFenceTaggedLikeTheBlockWaitsUntilItsTagIsKnown() throws {
-        let text = "Example:\n```drafts.txt\ncode\n```"
-        let fence = try #require(text.range(of: "```"))
+    /// come back as it comes in (they read ["Example:"], [], ["Example:"]). Third review: with spaces before its tag too
+    /// ("```` drafts.txt"), which a fence's tag goes without.
+    @Test(arguments: ["```", "```` "])
+    func aCodeFenceTaggedLikeTheBlockWaitsUntilItsTagIsKnown(_ opening: String) throws {
+        let ticks = String(opening.prefix { $0 == "`" })
+        let text = "Example:\n\(opening)drafts.txt\ncode\n\(ticks)"
+        let fence = try #require(text.range(of: opening))
         for tag in ["draft", "drafts", "drafts.txt"] {
             let prefix = String(text[..<fence.upperBound]) + tag
             let round = AICommand.round(question: "q", written: prefix, complete: false)
@@ -257,6 +260,6 @@ struct DraftsParserCorpusTests {
         }
         #expect(Self.aiRound(text, stop: "end_turn").versions == ["Example:\ncode"])
         // Its line ended, it is what it says: a block of versions, opened.
-        #expect(AICommand.round(question: "q", written: "Example:\n```drafts\n", complete: false).versions.isEmpty)
+        #expect(AICommand.round(question: "q", written: "Example:\n\(opening)drafts\n", complete: false).versions.isEmpty)
     }
 }
