@@ -28,16 +28,18 @@ enum FocusedField {
     @MainActor
     static func trackOwnKeyWindow() {
         let center = NotificationCenter.default
-        center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+        keyObservers = [center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
             ownWindowKey.withLock { $0 = true }
-        }
-        center.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { _ in
+        }, center.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { _ in
             DispatchQueue.main.async {
                 let key = MainActor.assumeIsolated { NSApp.keyWindow != nil }
                 ownWindowKey.withLock { $0 = key }
             }
-        }
+        }]
     }
+
+    /// The observers `trackOwnKeyWindow` keeps for the app's life.
+    @MainActor private static var keyObservers: [NSObjectProtocol] = []
 
     static func element() -> AXUIElement? {
         guard AXIsProcessTrusted(), !ownAppInFront else { return nil }
