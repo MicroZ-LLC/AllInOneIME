@@ -143,6 +143,22 @@ struct QuestionDraftsTests {
         #expect(Converter.lines(text, drafts: true) == "Code:\nlet x = 1\n```drafts\nOne\n```")
     }
 
+    /// Review of #308 (4): a writing task's text (`Drafts.writing`, the CLI's session's: nothing reads a block there) is
+    /// the block's first version so far once the block has opened, never the sentence before it; until the block has a
+    /// version, nothing new. All in, a block never closed gives its first version too.
+    @Test func aWritingTaskShowsTheBlocksFirstVersionAsItComesIn() throws {
+        let text = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```"
+        let opened = try #require(text.range(of: "```drafts")).upperBound
+        for end in text.indices.dropFirst() where end >= opened {
+            let shown: String? = QuestionChat.Drafts.writing(String(text[..<end]), complete: false)
+            #expect(shown.map { "Hello there!".hasPrefix($0) && !$0.isEmpty } ?? true, "\(text[..<end].debugDescription): \(String(describing: shown))")
+        }
+        let all: String? = QuestionChat.Drafts.writing(text, complete: true)
+        #expect(all == "Hello there!")
+        let unclosed: String? = QuestionChat.Drafts.writing(String(text.dropLast(4)), complete: true)
+        #expect(unclosed == "Hello there!")
+    }
+
     // MARK: - The prompt
 
     /// @question asks for the block when the user writes something to send, none for a question; its facts and

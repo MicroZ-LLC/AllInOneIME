@@ -39,7 +39,8 @@ extension QuestionChat.Drafts {
     ///    is, whatever is cut off after it.
     /// 7. While the answer comes in, its last line, not ended yet, waits where it may still turn into a line of another
     ///    kind (`mayChange`): backticks alone (the block's end may yet be a version's "```swift"), "```dr" in the answer,
-    ///    "-" to "---" in the block. Read all in, or once it has ended, it is what it is.
+    ///    "-" to "---" in the block, and in an AI command's answer with no block, read as versions with no fence around
+    ///    them (`unfenced`, `lastMayChange`). Read all in, or once it has ended, it is what it is.
     ///
     /// Written back (`text`), a version with a line that reads otherwise in the block goes in a code block whose fence is
     /// longer than any in it, so that reading it again gives the same versions.
@@ -175,25 +176,45 @@ extension QuestionChat.Drafts {
     }
 
     /// `lines` (an answer with no block) read as versions with no fence around them (an AI command's, `AICommand.round`):
-    /// as in a block whose fence none of them closes, every fence in them a code block's. Its lines' places are one on.
+    /// as in a block whose fence none of them closes (`opening`), every fence in them a code block's. Its lines' places
+    /// are one on.
     static func unfenced(_ lines: [String], limit: Int = limit) -> Block {
-        let opening = String(repeating: "`", count: fenceLength(around: lines)) + tag
-        return scan([opening] + lines, limit: limit).blocks.first ?? Block(start: 0)
+        scan([opening(around: lines)] + lines, limit: limit).blocks.first ?? Block(start: 0)
+    }
+
+    /// The opening fence of a block around `lines` that none of them closes: longer than any fence in them.
+    static func opening(around lines: [String]) -> String {
+        String(repeating: "`", count: fenceLength(around: lines)) + tag
+    }
+
+    /// Whether the last of `lines`, an answer still coming in, waits (rule 7): read where the lines before it leave it,
+    /// and, `unfenced` (an AI command's answer, `AICommand.round`) with no block before it, as a line of versions with
+    /// no fence around them too (`unfenced`: a "-" there may be the start of the line between two; review of #308).
+    static func lastMayChange(_ lines: [String], unfenced: Bool) -> Bool {
+        guard let last = lines.last else { return false }
+        let before = Array(lines.dropLast())
+        if Scanner.reading(before).mayChange(last) { return true }
+        guard unfenced, scan(before).blocks.isEmpty else { return false }
+        return Scanner.reading([opening(around: lines)] + before).mayChange(last)
     }
 
     /// `lines` as far as they can be read: all of them once the answer is all in (`complete`); while it comes in, without
-    /// a last line that may yet read otherwise (`Scanner.mayChange`), nor the blank lines before it.
-    static func settled(_ lines: [String], complete: Bool) -> [String] {
-        guard !complete, let last = lines.last, Scanner.reading(lines.dropLast()).mayChange(last) else { return lines }
+    /// a last line that may yet read otherwise (`lastMayChange`, `unfenced` as it has it), nor the blank lines before it.
+    static func settled(_ lines: [String], complete: Bool, unfenced: Bool = false) -> [String] {
+        guard !complete, lastMayChange(lines, unfenced: unfenced) else { return lines }
         var settled = Array(lines.dropLast())
         while settled.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { settled.removeLast() }
         return settled
     }
 
     /// The places in `lines` of the blocks read out of them, fences and all (`Converter.lines` keeps those fences): each
-    /// block closed, and, still coming in (not `complete`), the last one so far.
-    static func blockLines(_ lines: [String], complete: Bool) -> Set<Int> {
-        scan(lines).blocks.reduce(into: Set<Int>()) { kept, block in
+    /// block closed, and, still coming in (not `complete`), the last one so far. `unfenced` (an AI command's answer) with
+    /// no block: every line, its versions' code fences too, which reading them as versions with no fence drops (`unfenced`;
+    /// review of #308: a "---" in their code split a version).
+    static func blockLines(_ lines: [String], complete: Bool, unfenced: Bool = false) -> Set<Int> {
+        let blocks = scan(lines).blocks
+        if unfenced, blocks.isEmpty { return Set(lines.indices) }
+        return blocks.reduce(into: Set<Int>()) { kept, block in
             guard let end = block.end ?? (complete ? nil : lines.count - 1) else { return }
             kept.formUnion(block.start...end)
         }

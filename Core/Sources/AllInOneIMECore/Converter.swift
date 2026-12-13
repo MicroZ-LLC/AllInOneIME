@@ -252,7 +252,7 @@ public final class Converter: Sendable {
         }
         let stream = self.stream(protected, route, drafts: ai)
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: command == .question || ai, complete: complete)
+            let lines = Self.lines(text, drafts: command == .question || ai, unfenced: ai, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""
@@ -292,7 +292,7 @@ public final class Converter: Sendable {
                               continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: true, complete: complete)
+            let lines = Self.lines(text, drafts: true, unfenced: ai, complete: complete)
             return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
         }
         var text = ""

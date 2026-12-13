@@ -331,8 +331,11 @@ struct AIChoiceTests {
     /// Review of 0.7.8: a block of versions the session writes for a writing task anyway (a CLAUDE.md that asks for one)
     /// never shows: the text is the block's first version, without its fences, its "---" or the sentence about it. The
     /// task's message has no drafts rule. Not an AI command's (`@improve`, `@translate`, a prompt command), which asks
-    /// for the block: `withNoFastAIWritingGoesToTheCLIsSessionAndAutocompleteIsOff`.
-    @Test func aWritingTaskFromTheSessionNeverShowsABlockOfVersions() async throws {
+    /// for the block: `withNoFastAIWritingGoesToTheCLIsSessionAndAutocompleteIsOff`. Its opening fence read as the
+    /// converter reads it, controls gone (review of #308, 3).
+    @Test(arguments: ["I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```",
+                      "I fixed the greeting.\n\u{2066}```drafts\u{2069}\nHello there!\n---\nHi there!\n```"])
+    func aWritingTaskFromTheSessionNeverShowsABlockOfVersions(_ written: String) async throws {
         var config = Config.default
         config.ai = .provider(.openai)
         config.ai = .cli(.claude)
@@ -342,8 +345,6 @@ struct AIChoiceTests {
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let process = try #require(fake.last)
         #expect(!(process.messages.first ?? "").contains(Prompt.draftsRule))
-        // Its closing fence's line ended: until then a bare "```" still coming in may yet be "```swift" (`Drafts.Scanner`).
-        let written = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```\n"
         process.started()
         process.text(written)
         process.done(written)

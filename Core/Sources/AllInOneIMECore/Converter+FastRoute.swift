@@ -102,7 +102,8 @@ extension Converter {
     /// selection, a message), which could tell the agent to send it somewhere. Both go with the request as it is made
     /// (`ClaudeSessionManager.ask(_:in:)`), however long it waits behind a question being answered. A block of versions
     /// the agent wrote anyway (`QuestionChat.Drafts`: an @question's, which nothing reads here) never shows: the text is
-    /// its first version (`Drafts.writing`); not for an AI command's request (`drafts`), which asks for one.
+    /// its first version (`Drafts.writing`, on the lines as cleaned: `cleaned`), nothing new while it has none yet; not
+    /// for an AI command's request (`drafts`), which asks for one.
     static func sessionStream(_ request: ConverseRequest, session: ClaudeSessionManager,
                               drafts: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         AsyncThrowingStream { continuation in
@@ -110,10 +111,12 @@ extension Converter {
                 do {
                     var text = "", sent = ""
                     for try await more in session.ask(sessionMessage(request), in: .oneOff) {
-                        (text, sent) = (more, drafts ? more : QuestionChat.Drafts.writing(more, complete: false))
+                        text = more
+                        guard let shown = drafts ? more : QuestionChat.Drafts.writing(cleanedText(more), complete: false) else { continue }
+                        sent = shown
                         continuation.yield(.textReplaced(sent))
                     }
-                    let all = drafts ? text : QuestionChat.Drafts.writing(text, complete: true)
+                    let all = drafts ? text : QuestionChat.Drafts.writing(cleanedText(text), complete: true) ?? ""
                     if all != sent { continuation.yield(.textReplaced(all)) }
                     continuation.yield(.messageStop(reason: "end_turn"))
                     continuation.finish()
@@ -125,6 +128,11 @@ extension Converter {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// `text` as `Drafts.writing` reads it (`sessionStream`): its lines as cleaned (`cleaned`).
+    private static func cleanedText(_ text: String) -> String {
+        cleaned(text).joined(separator: "\n")
     }
 
     /// A request as one message to a CLI's session: its instructions (what a provider gets as the system prompt), then

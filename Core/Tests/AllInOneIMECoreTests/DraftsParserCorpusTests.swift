@@ -21,7 +21,7 @@ struct DraftsCase: Sendable, CustomTestStringConvertible {
 /// Where a bare "```" in a "```drafts" block is meant as code, the block ends there (Markdown's reading, rule 3); the same
 /// answer with a "````drafts" block reads the code as code.
 struct DraftsParserCorpusTests {
-    static let corpus: [DraftsCase] = blockNeverClosed + codeInAVersion + cutOff + codeAfterTheBlock + fences
+    static let corpus: [DraftsCase] = blockNeverClosed + codeInAVersion + cutOff + codeAfterTheBlock + fences + reviewOf308
 
     /// The first review's finding 2: a block never closed (the model forgot the fence, or ran out in its only version).
     static let blockNeverClosed = [
@@ -143,19 +143,41 @@ struct DraftsParserCorpusTests {
         DraftsCase(name: "rule 3: code in a version closes only with a fence as long as its own",
                    text: "```drafts\nA:\n````md\n```\nx\n```\n````\n---\nB\n```",
                    versions: ["A:\n```\nx\n```", "B"], question: ["A:\n```\nx\n```", "B"]),
+        // An AI command's answer with no block is versions with no fence around them: its code's lines are a version's
+        // as they are (rule 3), as in a block (review of #308: the converter keeps its fences for that reading).
         DraftsCase(name: "rule 2: \"```drafts\" in a code block of the answer is its code",
                    text: "Example:\n````markdown\n```drafts\nA\n```\n````",
-                   versions: ["Example:\nA"], question: []),
+                   versions: ["Example:\n```drafts\nA\n```"], question: []),
         DraftsCase(name: "rule 3: a longer bare fence closes the block", text: "```drafts\nOne\n---\nTwo\n`````\nAfter.",
                    versions: ["One", "Two"], answer: "After.", question: ["One", "Two"]),
         DraftsCase(name: "rule 2: the tag in any case, spaces around the fences", text: "Done.\n  ```` Drafts \nOne\n---\nTwo\n  ````  ",
                    versions: ["One", "Two"], answer: "Done.", question: ["One", "Two"]),
     ]
 
+    /// The review of #308: versions with no block whose code has a "---" in it (its finding 2), and an opening fence the
+    /// converter reads only once its controls are gone (its finding 3).
+    static let reviewOf308 = [
+        DraftsCase(name: "#308 review 2: no block, a --- in a version's code is the code's",
+                   text: "label: Config\n```yaml\na: 1\n---\nb: 2\n```",
+                   versions: ["label: Config\na: 1\n---\nb: 2"], question: []),
+        DraftsCase(name: "#308 review 2: no block, a version with code, then another",
+                   text: "label: Config\n```yaml\na: 1\n---\nb: 2\n```\n---\nlabel: Other\nSecond",
+                   versions: ["label: Config\na: 1\n---\nb: 2", "label: Other\nSecond"], question: []),
+        DraftsCase(name: "#308 review 2: the same cut off, the last version goes",
+                   text: "label: Config\n```yaml\na: 1\n---\nb: 2\n```\n---\nlabel: Other\nSecond", stop: "max_tokens",
+                   versions: ["label: Config\na: 1\n---\nb: 2"]),
+        DraftsCase(name: "#308 review 3: an opening fence in directional isolates, never closed",
+                   text: "Intro:\n\u{2066}```drafts\u{2069}\nlabel: A\nOne\n---\nlabel: B\nTwo",
+                   versions: ["label: A\nOne", "label: B\nTwo"], answer: "Intro:", question: []),
+        DraftsCase(name: "#308 review 3: the same cut off, the last version goes",
+                   text: "Intro:\n\u{2066}```drafts\u{2069}\nlabel: A\nOne\n---\nlabel: B\nTwo", stop: "max_tokens",
+                   versions: ["label: A\nOne"], answer: "Intro:"),
+    ]
+
     /// An AI command's answer as the provider's is read all in (`Converter.runCommand`: `whole`, then `lines`), then as
     /// the conversation reads it.
     static func aiRound(_ text: String, stop: String?) -> QuestionChat.Round {
-        let kept = Converter.whole(text, ai: true, stopReason: stop).map { Converter.lines($0, drafts: true, complete: true) } ?? ""
+        let kept = Converter.whole(text, ai: true, stopReason: stop).map { Converter.lines($0, drafts: true, unfenced: true) } ?? ""
         return AICommand.round(question: "q", written: kept, complete: true)
     }
 
@@ -180,13 +202,16 @@ struct DraftsParserCorpusTests {
         #expect(again.versions == round.versions && again.answer == round.answer, "\(item.name): \(again)")
         if !round.versions.isEmpty { #expect(QuestionChat.Drafts.parse(round.written) == (round.answer, round.versions)) }
         for complete in [true, false] {
-            let lines = Converter.lines(item.text, drafts: true, complete: complete)
-            #expect(Converter.lines(lines, drafts: true, complete: complete) == lines, "\(item.name), complete: \(complete)")
+            for unfenced in [false, true] {
+                let lines = Converter.lines(item.text, drafts: true, unfenced: unfenced, complete: complete)
+                #expect(Converter.lines(lines, drafts: true, unfenced: unfenced, complete: complete) == lines, "\(item.name), complete: \(complete)")
+            }
         }
         var shownAI = false, shownQuestion = false
         for end in item.text.indices.dropFirst() {
             let lines = Converter.lines(String(item.text[..<end]), drafts: true, complete: false)
-            let ai = AICommand.round(question: "q", written: lines, complete: false).versions
+            let ai = AICommand.round(question: "q", written: Converter.lines(String(item.text[..<end]), drafts: true, unfenced: true, complete: false),
+                                     complete: false).versions
             let question = QuestionChat.Drafts.parse(lines, complete: false).versions
             #expect(!shownAI || !ai.isEmpty, "\(item.name): AI versions went at \(item.text[..<end].debugDescription)")
             #expect(!shownQuestion || !question.isEmpty, "\(item.name): versions went at \(item.text[..<end].debugDescription)")
@@ -194,6 +219,18 @@ struct DraftsParserCorpusTests {
             let inBlock = !QuestionChat.Drafts.scan(QuestionChat.Drafts.lines(lines)).blocks.isEmpty
             shownAI = shownAI || inBlock && !ai.isEmpty
             shownQuestion = shownQuestion || !question.isEmpty
+        }
+    }
+
+    /// Review of #308 (5): versions with no block coming in, a "---" not yet ended waits as it does in a block: the
+    /// version before it never shows a "-" or "--" that is the separator's start.
+    @Test func aSeparatorComingInWithNoBlockWaits() {
+        for text in ["A\n-", "A\n--", "A\n---", "A\n---\n", "A\n---\nB"] {
+            let round = AICommand.round(question: "q", written: text, complete: false)
+            #expect(round.versions.first == "A", "\(text.debugDescription): \(round.versions)")
+            let converted = Converter.lines(text, drafts: true, unfenced: true, complete: false)
+            let shown = AICommand.round(question: "q", written: converted, complete: false)
+            #expect(shown.versions.first == "A", "\(converted.debugDescription): \(shown.versions)")
         }
     }
 }

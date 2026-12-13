@@ -83,7 +83,7 @@ extension Composer {
             engine.clearComposition()
             engineState = engine.snapshot()
         }
-        (refineText, replyState.linePasted, replyState.linePastedSites) = ("", false, [])
+        (refineText, replyState.linePasted) = ("", false)
     }
 
     /// Level two shows a saved answer (picked from the recent questions), not one just asked for; ⌘R asks again.
@@ -307,7 +307,7 @@ extension Composer {
         }
         refinements.removeLast()
         result = last.answer
-        (refineText, replyState.linePastedSites) = (last.instruction, [])  // what was pasted on the line goes with it
+        refineText = last.instruction
         handoffRequested = false
         return runRefine(fresh: true)
     }
@@ -321,7 +321,7 @@ extension Composer {
         refineRequest = .command(command, input: first)
         refinements = turns
         result = ConversionResult(versions: [CandidateLine(latest, isComplete: true)])
-        (refineText, replyState.linePasted, replyState.linePastedSites) = ("", false, [])
+        (refineText, replyState.linePasted) = ("", false)
         refineError = nil
         handoffRequested = false
         questionConversation = QuestionConversation(web: .only([]))

@@ -114,24 +114,6 @@ public enum SessionWeb: Hashable, Sendable {
         var seen = Set<String>()
         return urls.compactMap { $0.host?.lowercased() }.filter { seen.insert($0).inserted }
     }
-
-    /// The web addresses in `text`, in order, each once: http(s) ones, and www. ones (as https); the punctuation after
-    /// one isn't part of it.
-    public static func addresses(in text: String) -> [URL] {
-        guard let pattern = try? NSRegularExpression(pattern: #"(?i)\b(?:https?://|www\.)[^\s<>"'`，。、；：！？（）「」『』【】《》]+"#)
-        else { return [] }
-        let range = NSRange(text.startIndex..., in: text)
-        var found: [URL] = []
-        for match in pattern.matches(in: text, range: range) {
-            guard let span = Range(match.range, in: text) else { continue }
-            var address = String(text[span])
-            while let last = address.last, ".,;:!?)]}'\"".contains(last) { address.removeLast() }
-            if address.lowercased().hasPrefix("www.") { address = "https://" + address }
-            guard let url = URL(string: address), url.host?.isEmpty == false, !found.contains(url) else { continue }
-            found.append(url)
-        }
-        return found
-    }
 }
 
 /// What a question session says of a question as it answers it (`ClaudeSessionManager.answer`): the answer so far, and

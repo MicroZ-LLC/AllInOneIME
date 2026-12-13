@@ -63,9 +63,9 @@ extension Converter {
 
     /// An answer's text once it is all in: nil when there is none; an AI command's (`ai`) with its block closed where the
     /// answer ended in it, and cut off at the token limit (`stopReason`) without the version it was writing then where
-    /// one before it is finished (`AICommand.whole`).
+    /// one before it is finished (`AICommand.whole`), read on its lines as cleaned (`cleaned`).
     static func whole(_ text: String, ai: Bool, stopReason: String?) -> String? {
-        let kept = ai ? AICommand.whole(text, cutOff: stopReason == "max_tokens") : text
+        let kept = ai ? AICommand.whole(cleaned(text).joined(separator: "\n"), cutOff: stopReason == "max_tokens") : text
         return kept.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : kept
     }
 }

@@ -52,7 +52,7 @@ extension Composer {
         case .enter, .keypadEnter:
             return .consumed(runRefine())  // ⇧⏎; while one runs: nothing yet (the line waits for its results)
         case .escape:
-            (refineText, replyState.linePasted, replyState.linePastedSites) = ("", false, [])
+            (refineText, replyState.linePasted) = ("", false)
             return .consumed([.showPanel])
         case .backspace:
             refineEditor.deleteBackward()  // the selection, else the character before the caret

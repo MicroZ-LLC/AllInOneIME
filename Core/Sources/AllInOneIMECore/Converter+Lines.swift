@@ -7,16 +7,13 @@ extension Converter {
     /// `drafts`: an @question's answer, whose block of versions to insert keeps its fences (`QuestionChat.Drafts`: the
     /// panel reads it out of the answer shown), the fences of the code in its versions and every line between them too,
     /// read as the panel reads them (`Drafts.Scanner`, on the lines as cleaned); once it is all in (`complete`), a block
-    /// never closed is no block, and its fences go as any other. Still coming in, a last line that has ended (the text's
-    /// own last one dropped, or blank) and that the panel would hold back as not ended (`Drafts.Scanner.mayChange`: the
-    /// block's "```") keeps its line break.
-    static func lines(_ text: String, drafts: Bool = false, complete: Bool = true) -> String {
-        // Its lines as `QuestionChat.Drafts` reads them, the same on every platform.
-        let lines = QuestionChat.Drafts.lines(text).map { line -> String in
-            let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))
-            return String(cleaned.reversed().drop(while: { $0 == " " }).reversed())
-        }
-        let blocks = drafts ? QuestionChat.Drafts.blockLines(lines, complete: complete) : []
+    /// never closed is no block, and its fences go as any other. `unfenced` too: an AI command's, whose answer with no
+    /// block is its versions with no fence around them (`AICommand.round`), every fence of their code kept for it. Still
+    /// coming in, a last line that has ended (the text's own last one dropped, or blank) and that the panel would hold
+    /// back as not ended (`Drafts.lastMayChange`: the block's "```", a "---") keeps its line break.
+    static func lines(_ text: String, drafts: Bool = false, unfenced: Bool = false, complete: Bool = true) -> String {
+        let lines = cleaned(text)
+        let blocks = drafts ? QuestionChat.Drafts.blockLines(lines, complete: complete, unfenced: unfenced) : []
         var out: [String] = [], lastKept = false
         for (index, line) in lines.enumerated() {
             if line.trimmingCharacters(in: .whitespaces).hasPrefix("```"), !blocks.contains(index) { continue }
@@ -25,9 +22,19 @@ extension Converter {
             lastKept = index == lines.count - 1 && !line.isEmpty
         }
         while out.last?.isEmpty == true { out.removeLast() }
-        let ended = drafts && !complete && !lastKept
-            && out.last.map(QuestionChat.Drafts.Scanner.reading(out.dropLast()).mayChange) == true
+        let ended = drafts && !complete && !lastKept && QuestionChat.Drafts.lastMayChange(out, unfenced: unfenced)
         return out.joined(separator: "\n") + (ended ? "\n" : "")
+    }
+
+    /// `text`'s lines as `QuestionChat.Drafts` reads them (the same on every platform), cleaned as `lines` has them:
+    /// controls gone, tabs as 4 spaces, no spaces at their ends. Whatever reads a block of versions in an answer before
+    /// `lines` does (`whole`, `sessionStream`) reads these, so that each finds the fences it finds (review of #308: a
+    /// fence in directional isolates was a fence only once they were gone).
+    static func cleaned(_ text: String) -> [String] {
+        QuestionChat.Drafts.lines(text).map { line -> String in
+            let cleaned = CandidateParser.stripControls(line.replacingOccurrences(of: "\t", with: "    "))
+            return String(cleaned.reversed().drop(while: { $0 == " " }).reversed())
+        }
     }
 
     /// When the model hit the token limit, its last line was cut off mid-sentence: drop it rather

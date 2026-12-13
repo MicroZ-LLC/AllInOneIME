@@ -87,6 +87,25 @@ struct DraftsParserPropertyTests {
         }
     }
 
+    /// Versions with no block (an AI command's from a model that left it out: `AICommand.round`) coming in, read as they
+    /// are and as the provider's path gives them (`Converter.lines`): the finished ones, the last a start of its own (a
+    /// "---" not yet ended waits: review of #308, 5).
+    @Test func versionsWithNoBlockStreamedInReadAsPartOfTheWhole() {
+        for sample in Self.samples(120, seed: 308) {
+            let versions = sample.filter { QuestionChat.Drafts.written($0) == $0 }  // no line that would read otherwise
+            guard !versions.isEmpty else { continue }
+            let text = versions.joined(separator: "\n---\n")
+            for end in text.indices.dropFirst() {
+                let prefix = String(text[..<end])
+                for written in [prefix, Converter.lines(prefix, drafts: true, unfenced: true, complete: false)] {
+                    let ai = AICommand.round(question: "q", written: written, complete: false).versions
+                    #expect(ai.count <= versions.count && ai.dropLast() == versions.prefix(max(0, ai.count - 1)), "\(written.debugDescription): \(ai)")
+                    if let last = ai.last { #expect(versions[ai.count - 1].hasPrefix(last), "\(written.debugDescription): \(last.debugDescription)") }
+                }
+            }
+        }
+    }
+
     /// Cut off at the token limit anywhere in a version after a finished one: only the finished ones are offered (a cut
     /// that leaves a line "---", of "--- not a separator", ends that version there, as the rules read it all in). All in
     /// with no closing fence (end_turn): every version is.
