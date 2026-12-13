@@ -10,13 +10,15 @@ import AllInOneIMETestSupport
 struct OneAtZhuyinFluencyTests {
     /// rime-bopomofo's `bopomofo` schema on the Standard (Daqian) keys with its `fluency_editor`, as librime has it: a key
     /// that starts a syllable or a tone after a key that isn't one (Space ˉ too) goes on with the reading; Space after a
-    /// tone picks the candidate highlighted, and Space on a pick takes it back, its highlight where it was; a pick (Space,
-    /// `selectCandidate`) stays composed, shown in the line in its characters, the rest composed after it with candidates
+    /// tone picks the candidate highlighted, and Space on a pick takes it back, its highlight where it was; ⇧1–⇧0 pick by
+    /// place, a tone typed or not; a pick (Space, ⇧1–⇧0, `selectCandidate`) stays composed, shown in the line in its characters, the rest composed after it with candidates
     /// of its own (none once all is picked); ⏎ and `commitComposition` put it all in, the open part as highlighted.
     final class FluencyBopomofoEngine: PinyinEngine {
         static let keys = Array("1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/- 6347")
         static let symbols = Array("ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˉˊˇˋ˙")
         static let tones = Set(" 6347")
+        /// ⇧1–⇧0, as librime gets them (the shifted characters, with Shift).
+        static let picks = Array("!@#$%^&*()")
 
         var dictionary: [String: [String]] = [
             "su3cl3": ["你好", "妳好"],
@@ -78,6 +80,8 @@ struct OneAtZhuyinFluencyTests {
                     return true
                 }
             }
+            if mask == RimeKey.shiftMask, !open.isEmpty, let scalar = Unicode.Scalar(UInt32(keycode)),
+               let place = Self.picks.firstIndex(of: Character(scalar)) { return pick(place) }
             guard composing else { return false }
             switch keycode {
             case RimeKey.returnKey:
@@ -128,6 +132,12 @@ struct OneAtZhuyinFluencyTests {
         c.commands = Command.builtins
         c.pinyinScheme = .zhuyin
         return (c, engine)
+    }
+
+    /// ⇧ and a digit (⇧1: `place` 1), which picks the candidate at that place.
+    static func shiftDigit(_ place: Int) -> KeyEvent {
+        let digit = String(place % 10), shifted = String(FluencyBopomofoEngine.picks[(place + 9) % 10])
+        return KeyEvent(keyCode: 0, characters: shifted, charactersIgnoringModifiers: digit, modifiers: .shift)
     }
 
     func type(_ s: String, _ c: Composer) {
@@ -231,6 +241,79 @@ struct OneAtZhuyinFluencyTests {
             #expect(host.composer.selectionPending, "\(mark): the read still awaited")
             host.answerFieldReads()
             #expect(host.composer.selection?.text == "hello there", "\(mark): \(String(describing: host.composer.selection))")
+        }
+    }
+
+    /// What is picked is no command's name, its keys still composed though (#298 review): `@j` ⇧1 (無) then `s` (ㄋ)
+    /// lists no `@js`, and Space after it is ㄋ's first tone, the pick kept; `@i` ⇧1 (喔) then `m` (ㄩ) isn't `@improve`'s
+    /// name either.
+    @Test func whatIsPickedNamesNoCommand() {
+        let (c, engine) = composer()
+        engine.dictionary["j"] = ["無", "五"]
+        engine.dictionary["s"] = ["呢", "那"]
+        type("@j", c)
+        _ = c.handleKeyDown(Self.shiftDigit(1))
+        type("s", c)
+        #expect(engine.rawInput == "js" && c.oneAt?.text == "無呢", "\(engine.rawInput) \(String(describing: c.oneAt))")
+        #expect(c.oneAt?.letters == nil, "\(String(describing: c.oneAt))")
+        #expect(!c.oneAtRows.contains(.command(.js)), "\(c.oneAtRows.map(\.id))")
+        _ = c.handleKeyDown(spaceKey)
+        #expect(c.draft == "@" && engine.rawInput == "js " && c.oneAt?.text.hasPrefix("無") == true,
+                "\(c.draft) | \(engine.rawInput) | \(String(describing: c.oneAt))")
+
+        let (other, its) = composer()
+        its.dictionary["i"] = ["喔"]
+        its.dictionary["m"] = ["魚"]
+        type("@i", other)
+        _ = other.handleKeyDown(Self.shiftDigit(1))
+        type("m", other)
+        #expect(its.rawInput == "im" && other.oneAt?.text == "喔魚", "\(its.rawInput) \(String(describing: other.oneAt))")
+        #expect(other.oneAt?.letters == nil && !other.oneAtRows.contains(.command(.improve)), "\(other.oneAtRows.map(\.id))")
+    }
+
+    /// A digit after a pick is Zhuyin's (a tone, an initial), not a name going on (`@base64`): `@b` ⇧1 (日) then `ase6`
+    /// keeps 日 composed, the 6 a tone. Nothing picked, the digit still goes on the name.
+    @Test func aDigitAfterAPickIsZhuyins() {
+        let (c, engine) = composer()
+        c.commands = Command.builtins + [Command(name: "base64", kind: .run)]
+        engine.dictionary["b"] = ["日"]
+        type("@b", c)
+        _ = c.handleKeyDown(Self.shiftDigit(1))
+        type("ase6", c)
+        #expect(c.draft == "@" && engine.rawInput == "base6", "\(c.draft) | \(engine.rawInput)")
+        #expect(c.oneAt?.text.hasPrefix("日") == true, "\(String(describing: c.oneAt))")
+
+        let (named, its) = composer()
+        named.commands = Command.builtins + [Command(name: "base64", kind: .run)]
+        type("@base6", named)
+        #expect(named.draft == "@base6" && its.rawInput.isEmpty, "\(named.draft) | \(its.rawInput)")
+    }
+
+    /// All of it picked, nothing left to pick (Zhuyin's picks stay composed until ⏎), the text is settled as pinyin's is
+    /// once Space has put it in: Spotlight's names are looked for it (`oneAtFileQuery`); not while a reading is open.
+    @Test func allPickedLooksForFiles() {
+        let (c, engine) = composer()
+        engine.dictionary["1l4el4"] = ["報告", "抱告"]
+        type("@1l4el4", c)
+        #expect(c.oneAt?.text == "報告" && c.oneAtFileQuery == nil, "\(String(describing: c.oneAt))")
+        _ = c.handleKeyDown(spaceKey)
+        #expect(c.engineState.isComposing && c.engineState.candidates.isEmpty && c.oneAt?.text == "報告")
+        #expect(c.oneAtFileQuery == "報告", "\(String(describing: c.oneAtFileQuery))")
+    }
+
+    /// All of it picked, nothing left to pick: the keys under the list say no "Space picks a word" (Space takes the pick
+    /// back), as the candidates line is gone; Esc still gives the keys back.
+    @Test func noSpacePicksOnceAllIsPicked() async {
+        await withInterfaceLanguage("en") {
+            let (c, engine) = composer()
+            type("@su3cl3", c)
+            let presenter = PanelPresenter(config: .default, language: "en")
+            #expect(presenter.model(for: c).footer.contains("Space picks a word"), "\(presenter.model(for: c).footer)")
+            _ = c.handleKeyDown(spaceKey)
+            #expect(engine.rawInput == "su3cl3" && c.engineState.isComposing && c.engineState.candidates.isEmpty)
+            let model = presenter.model(for: c)
+            #expect(!model.footer.contains("Space"), "\(model.footer)")
+            #expect(model.hints.contains { $0.key == "Esc" }, "\(model.hints)")
         }
     }
 }
