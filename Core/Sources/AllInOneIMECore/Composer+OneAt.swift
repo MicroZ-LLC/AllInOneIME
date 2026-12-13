@@ -21,10 +21,16 @@ extension Composer {
             return (String(after), name ? String(after) : nil)
         }
         let state = engineState
-        let candidate = state.candidates.indices.contains(state.highlighted) ? state.candidates[state.highlighted].text : engine.rawInput
+        // What is picked and still composed comes first (its characters at the start of the line: Zhuyin's picks stay
+        // composed until ⏎, its fluency editor's, #298); all of it picked, no candidates: the line.
+        let picked = PinyinLine.Whole(state.preedit).picked
+        let candidate = state.candidates.indices.contains(state.highlighted) ? picked + state.candidates[state.highlighted].text
+            : picked.isEmpty ? engine.rawInput : state.preedit
         let at = after.count - cursorTailCount
         let text = String(after.prefix(at)) + candidate + String(after.dropFirst(at))
         let letters = after.isEmpty ? engine.rawInput.filter { $0.isASCII && ($0.isLetter || $0.isNumber) } : nil
+        // Zhuyin's keys that aren't letters or digits (- ㄦ, ; ㄤ, Space's first tone) spell no command's name.
+        if typesZhuyin, letters?.count != engine.rawInput.count || engine.rawInput.first?.isLetter != true { return (text, nil) }
         return (text, letters?.isEmpty == false ? letters : nil)
     }
 
@@ -463,9 +469,9 @@ extension Composer {
     }
 
     /// How `event` goes while the selection after the "@" key is being read (nil: none is). Draft edits are the letters
-    /// and digits typed into it, ⌫ and ↑↓. Parked: ⏎, ⇧⏎, Esc, the action key, and Tab, each where the list takes it
-    /// with a selection and without one; right after the magic key Tab isn't the list's where it has no rows without a
-    /// selection (the key goes on to the app), and then it settles the read instead.
+    /// and digits typed into it (Zhuyin's keys too: - ㄦ, , ㄝ…, #298), ⌫ and ↑↓. Parked: ⏎, ⇧⏎, Esc, the action key,
+    /// and Tab, each where the list takes it with a selection and without one; right after the magic key Tab isn't the
+    /// list's where it has no rows without a selection (the key goes on to the app), and then it settles the read instead.
     func whileSelectionIsRead(_ event: KeyEvent) -> SelectionReadKey? {
         guard selectionPending, draft.hasPrefix(commandTrigger) else { return nil }
         guard oneAt != nil, parkedForSelection == nil else { return .settles }
@@ -490,7 +496,7 @@ extension Composer {
             return listsKey ? .parks : .settles
         default:
             guard modifiers.subtracting(.shift).isEmpty, let text = event.printableText, !text.isEmpty,
-                  text.allSatisfy({ $0.isLetter || $0.isNumber }) else { return .settles }
+                  text.allSatisfy({ $0.isLetter || $0.isNumber || typesZhuyin && PinyinScheme.zhuyinInitials.contains($0) }) else { return .settles }
             return .edits
         }
     }

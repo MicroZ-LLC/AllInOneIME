@@ -3542,10 +3542,11 @@ public final class Composer {
     private static let maxPicks = 16
 
     /// Picks the highlighted candidate as Space would until no pinyin is left (a long input can take
-    /// several picks); the words go to the draft.
+    /// several picks); the words go to the draft. Zhuyin's Space is a key of its own (the first tone, or a pick its
+    /// fluency editor takes back on the next, never putting it in, #298): its composition goes in as ⏎ puts it, as shown.
     func convertComposition(_ engine: PinyinEngine) -> [Effect] {
         var effects: [Effect] = []
-        for _ in 0..<Self.maxPicks {
+        for _ in 0..<(typesZhuyin ? 0 : Self.maxPicks) {
             let before = engine.snapshot()
             guard before.isComposing else { break }
             _ = engine.processKey(RimeKey.space, mask: 0)
