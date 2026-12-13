@@ -11,8 +11,14 @@ import AppKit
 enum ClipboardHistoryShared {
     /// The recorder, over the general pasteboard and the user's file (the self-test's never touches either: it gives its
     /// sessions a history of its own).
-    static let recorder = ClipboardRecorder(source: SystemClipboard(), store: ClipboardHistoryStore(), secureInput: { SecureInput.isOn },
-                                            frontmostApp: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier })
+    /// What was copied is read off the main thread (`ClipboardRecorder.readLimit`): Excel, a remote desktop or a large
+    /// image hand their data over only as it is read, and can take seconds to.
+    static let recorder: ClipboardRecorder = {
+        let recorder = ClipboardRecorder(source: SystemClipboard(), store: ClipboardHistoryStore(), secureInput: { SecureInput.isOn },
+                                         frontmostApp: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier })
+        recorder.readLimit = 3
+        return recorder
+    }()
     /// Where the first showing's note is remembered (the input method's defaults).
     static let noteShownKey = "clipboardHistoryNoteShown"
     /// System Settings → Privacy & Security → Paste from Other Apps.
