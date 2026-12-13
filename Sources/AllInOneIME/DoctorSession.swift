@@ -219,8 +219,11 @@ enum DoctorSession {
         case .enableInputMethod:
             typealias R = InputSourceRegistrar
             _ = R.register()
-            if let source = R.waitForSource(timeout: 2), !R.bool(source, kTISPropertyInputSourceIsEnabled) { _ = TISEnableInputSource(source) }
-            if R.waitUntilEnabled(timeout: 2) { _ = R.updateUserList { InputSourceList.adding(R.bundleID, to: $0) } }
+            // Waited for with the main thread free (Text Input Sources stays on it): up to 4 s.
+            Task { @MainActor in
+                if let source = await R.waitForSource(timeout: 2), !R.bool(source, kTISPropertyInputSourceIsEnabled) { _ = TISEnableInputSource(source) }
+                if await R.waitUntilEnabled(timeout: 2) { _ = R.updateUserList { InputSourceList.adding(R.bundleID, to: $0) } }
+            }
         case let .openPrivacy(pane):
             NSWorkspace.shared.open(pane.url)
         case let .downloadPack(language):
