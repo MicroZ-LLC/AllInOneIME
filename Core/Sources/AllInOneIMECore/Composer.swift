@@ -2504,9 +2504,9 @@ public final class Composer {
             let effects = startAction().effects
             return phase == .idle ? effects : [.updateMarkedText, .showPanel] + effects
         }
-        // A script extension that takes no input runs when the action key picks it (or asks first); Tab and
-        // Space only complete its name.
-        if run, command.script?.input == ScriptCommand.Input.none, !nested {
+        // A script extension that takes no input runs when the action key picks it (or asks first), and so does
+        // `@reportissue` (its sentence is optional: the report starts with none); Tab and Space only complete its name.
+        if run, command.script?.input == ScriptCommand.Input.none || command.kind == .report, !nested {
             draft = "\(commandTrigger)\(command.name) "
             paletteHighlight = 0
             setLevelOnePhase()
