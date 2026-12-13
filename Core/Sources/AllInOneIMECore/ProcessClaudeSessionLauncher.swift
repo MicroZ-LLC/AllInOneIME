@@ -1,0 +1,184 @@
+import Foundation
+
+/// Starts `claude` with the core's `ProcessLauncher` (`Platform.current.processes`): its standard input and output
+/// piped, the output read line by line on a thread of its own; its end told by its termination handler
+/// (`LaunchSpec.onExit`), never `waitUntilExit` on a dispatch thread, which sometimes never returns (a program that
+/// exited would count as running: a sign-in check found signed out, a question waiting for a process long gone).
+/// Its end (`exited`) is told once it has ended and its output has been read to its end; once it was killed (SIGKILL
+/// to its group, `ClaudeSessionProcess.kill`; one asked to end is, after `ClaudeSessionManager.handOffGrace`, unless by
+/// then its end was told and nothing of its group runs), as soon as it has ended itself: something it started that left
+/// its group may hold its output open for as long as it runs, which the signal doesn't reach (`PipedEnd`).
+/// `executable`: where `claude` is (nil: not installed); `environment`: what it runs with (on the Mac the login shell's);
+/// `processes`: nil, the platform's as it starts. One found that won't launch (gone since, not executable) throws
+/// `ClaudeSessionError.cannotLaunch`, saying why (`launchFailure`).
+public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
+    public var processes: (any ProcessLauncher)?
+    public var executable: @Sendable () -> URL?
+    public var environment: @Sendable () -> [String: String]
+
+    public init(processes: (any ProcessLauncher)? = nil, executable: @escaping @Sendable () -> URL?,
+                environment: @escaping @Sendable () -> [String: String]) {
+        self.processes = processes
+        self.executable = executable
+        self.environment = environment
+    }
+
+    public func installed() -> Bool { (processes ?? Platform.current.processes).canLaunch && executable() != nil }
+
+    public func startEnvironment() -> [String: String] { environment() }
+
+    public func start(_ arguments: [String], in directory: URL, output: @escaping @Sendable (Data) -> Void,
+                      exited: @escaping @Sendable (Int32, String) -> Void) throws -> any ClaudeSessionProcess {
+        let processes = processes ?? Platform.current.processes
+        guard processes.canLaunch, let executable = executable() else { throw ClaudeSessionError.notInstalled }
+        let input = Pipe(), out = Pipe(), errors = Pipe()
+        let errorTail = Locked(initialState: Data())
+        let errorsRead = DispatchSemaphore(value: 0)
+        let end = PipedEnd { status, givenUp in
+            // Its output given up, standard error likely is too (held open by the same process): what it said by now.
+            _ = errorsRead.wait(timeout: .now() + (givenUp ? 0.1 : 2))
+            let message = String(decoding: errorTail.withLock { $0 }, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            exited(status, String(message.split(whereSeparator: \.isNewline).last ?? ""))
+        }
+        let launched: any LaunchedProcess
+        do {
+            launched = try processes.launch(LaunchSpec(executable: executable, arguments: arguments, environment: environment(),
+                                                       directory: directory, standardInput: .pipe(input),
+                                                       standardOutput: .pipe(out), standardError: .pipe(errors),
+                                                       onExit: { end.processEnded(status: $0.terminationStatus) }))
+        } catch {
+            throw ClaudeSessionError.cannotLaunch(Self.launchFailure(executable, error))
+        }
+        // Threads of their own: each blocks reading for as long as the process runs (a session's, many minutes). Once
+        // its output is given up (`PipedEnd`), what they still read is dropped and they stop at their next read's end;
+        // the pipes are left to them, never closed under a read (the descriptor could be another file's by then).
+        Thread.detachNewThread {
+            let handle = errors.fileHandleForReading
+            while !end.givenUp, case let chunk = handle.availableData, !chunk.isEmpty {
+                errorTail.withLock { $0 = ($0 + chunk).suffix(600) }
+            }
+            errorsRead.signal()
+        }
+        Thread.detachNewThread {
+            let handle = out.fileHandleForReading
+            var buffer = Data()
+            while !end.givenUp, case let chunk = handle.availableData, !chunk.isEmpty {
+                buffer.append(chunk)
+                while let newline = buffer.firstIndex(of: 0x0A) {
+                    let line = buffer[buffer.startIndex..<newline]
+                    buffer.removeSubrange(buffer.startIndex...newline)
+                    if !line.isEmpty, !end.givenUp { output(Data(line)) }
+                }
+            }
+            end.outputEnded()
+        }
+        return PipedClaudeProcess(process: launched, input: input.fileHandleForWriting, end: end)
+    }
+
+    /// Why `executable` didn't launch (`error`, the launcher's): not there, not executable, else what the launcher said
+    /// (Foundation's `Process` says a file that is there but not executable "doesn't exist").
+    static func launchFailure(_ executable: URL, _ error: Error) -> String {
+        let path = executable.path
+        if !FileManager.default.fileExists(atPath: path) { return tr("找不到程序 \(path)", "Program not found: \(path)") }
+        if !FileManager.default.isExecutableFile(atPath: path) { return tr("\(path) 没有执行权限", "\(path) isn't executable") }
+        return error.localizedDescription
+    }
+}
+
+/// How a process `ProcessClaudeSessionLauncher` started has ended, told once (its `exited`): once the process has ended
+/// and its output was read to its end; once it was killed (`killed`), as soon as the process itself has ended (its
+/// termination handler ran: it was reaped), whatever still holds its output open: something it started that left its
+/// group, which the SIGKILL didn't reach and which may run for ever. Its output (and standard error) is given up then:
+/// not read any further.
+private final class PipedEnd: @unchecked Sendable {
+    private struct State {
+        var status: Int32?
+        var outputEnded = false
+        var killed = false
+        var told = false
+        var givenUp = false
+    }
+
+    private let state = Locked(initialState: State())
+    /// Tells it (on a thread of its own): its exit status, and whether its output was given up.
+    private let tell: @Sendable (_ status: Int32, _ givenUp: Bool) -> Void
+
+    init(tell: @escaping @Sendable (_ status: Int32, _ givenUp: Bool) -> Void) {
+        self.tell = tell
+    }
+
+    /// Its end is told already.
+    var told: Bool { state.withLock { $0.told } }
+    /// Its output (and standard error) isn't read any more: its end was told before they ended.
+    var givenUp: Bool { state.withLock { $0.givenUp } }
+
+    /// The process itself ended (its termination handler), with `status`.
+    func processEnded(status: Int32) { update { $0.status = status } }
+    /// Its output was read to its end.
+    func outputEnded() { update { $0.outputEnded = true } }
+    /// It was killed, with what it started (SIGKILL to its group).
+    func killed() { update { $0.killed = true } }
+
+    private func update(_ change: (inout State) -> Void) {
+        let told = state.withLock { state -> (status: Int32, givenUp: Bool)? in
+            change(&state)
+            guard !state.told, let status = state.status, state.outputEnded || state.killed else { return nil }
+            state.told = true
+            state.givenUp = !state.outputEnded
+            return (status, state.givenUp)
+        }
+        guard let told else { return }
+        Thread.detachNewThread { [tell] in tell(told.status, told.givenUp) }
+    }
+}
+
+private final class PipedClaudeProcess: ClaudeSessionProcess, @unchecked Sendable {
+    let process: any LaunchedProcess
+    let input: FileHandle
+    private let end: PipedEnd
+    private let lock = NSLock()
+    private var closed = false
+
+    init(process: any LaunchedProcess, input: FileHandle, end: PipedEnd) {
+        self.process = process
+        self.input = input
+        self.end = end
+    }
+
+    func send(_ line: Data) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !closed else { throw CocoaError(.fileWriteUnknown) }
+        try input.write(contentsOf: line)
+    }
+
+    func closeInput() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !closed else { return }
+        closed = true
+        try? input.close()
+    }
+
+    /// Asked to end (SIGTERM to its group); killed after `ClaudeSessionManager.handOffGrace` unless by then its end was
+    /// told and nothing of its group runs. Its end not told: it may have ended at once while something it started that
+    /// left its group holds its output open, and its end, which waits for that output's end until it is killed
+    /// (`PipedEnd`), would never be told. Its end told: something in its group that ignores SIGTERM may still run after
+    /// it ended (`isRunning`, its group's). The one timer that kills it: the manager starts none.
+    func terminate() {
+        closeInput()
+        process.terminate()
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + ClaudeSessionManager.handOffGrace) { [self] in
+            if !end.told || isRunning { kill() }
+        }
+    }
+
+    /// Killed with what is in its group (SIGKILL); its end is told as soon as it has ended itself (`PipedEnd`).
+    func kill() {
+        closeInput()
+        process.kill()
+        end.killed()
+    }
+
+    var isRunning: Bool { process.treeIsRunning }
+}
