@@ -20,9 +20,11 @@ extension PanelPresenter {
         model.rows = rows
         // None while the next question's line is selected (`Composer.chatHighlight`).
         model.highlighted = composer.chatHighlight.flatMap { rowOf[$0] }
+        // With text selected in a message ⇧⏎ inserts that: no row is marked (review of 0.7.8).
+        let inserts = composer.chatSelected == nil ? composer.chatInsertChoice.flatMap { rowOf[$0] } : nil
         model.chat = PanelModel.Chat(title: chatTitle(composer), current: current,
                                      earlier: rounds.count > 1 ? "↑ " + roundName(rounds.count - 1) : nil,
-                                     inserts: composer.chatInsertChoice.flatMap { rowOf[$0] }, insertKey: terms.shiftEnter,
+                                     inserts: inserts, insertKey: terms.shiftEnter,
                                      placeholder: t.tr("继续说…", "Continue…"),
                                      selection: composer.chatSelected.flatMap { Self.stillSelected($0, in: rows) })
         // The values hidden from the AI, and an answer whose placeholder it changed past telling.

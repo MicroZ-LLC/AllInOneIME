@@ -101,10 +101,11 @@ public enum SessionWeb: Hashable, Sendable {
         self = untrusted ? .only(Self.addresses(in: typed)) : .open
     }
 
-    /// The same, with the addresses in `typed` (a follow-up the user typed) too.
-    public func allowing(_ typed: String) -> SessionWeb {
+    /// The same, with the addresses in `typed` (a follow-up the user typed) too, but for those on the sites in `pasted`
+    /// (lowercased hosts of addresses pasted on its line, not typed: `Composer.followUpPasted`).
+    public func allowing(_ typed: String, except pasted: Set<String> = []) -> SessionWeb {
         guard case let .only(urls) = self else { return self }
-        return .only(urls + Self.addresses(in: typed).filter { !urls.contains($0) })
+        return .only(urls + Self.addresses(in: typed).filter { !urls.contains($0) && !pasted.contains($0.host?.lowercased() ?? "") })
     }
 
     /// The sites (lowercased hosts) of `only`'s addresses, each once, in order; none for `open`.

@@ -398,6 +398,18 @@ struct ReplyState {
     var followUpRecognition: Int?
     /// The follow-up's screenshot as it was sent last: back on the line if that follow-up fails (`popRound`).
     var sentFollowUp: (text: ScreenText, image: PromptImage?)?
+    /// The sites (lowercased hosts) of the addresses pasted on the next question's line in this draft's conversation
+    /// (`Composer.followUpPasted`): never taken for ones the user typed (`SessionWeb.allowing`), whatever is typed around
+    /// them, nor after that follow-up failed and is back on the line (review of 0.7.8: a pasted address was reached).
+    /// They go with the conversation (`Composer.resetRefine`).
+    var pastedSites: Set<String> = []
+    /// Text was pasted on the next question's line since it was last sent (`Composer.followUpPasted`), and on the one
+    /// sent last, or it was a saved question asked again (back on the line with it if that follow-up fails:
+    /// `Composer.refineFailed`): none of its addresses is taken for typed (`Composer.followUpWeb`), which of its
+    /// characters were typed isn't known (review of 0.7.8: "https://" typed, the rest pasted). The line set anew, with
+    /// nothing to undo (`dropNextQuestion`, `previousResults`, `resetRefine`, `loadThread`), has nothing pasted on it.
+    var linePasted = false
+    var sentLinePasted = false
     var seesImages: () -> Bool = { false }
     /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
     /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
@@ -437,6 +449,7 @@ struct ReplyState {
         context = nil
         image = nil
         escapedPrompt = nil
+        (pastedSites, linePasted, sentLinePasted) = ([], false, false)
         followUpEnded()
     }
 
