@@ -5,16 +5,19 @@ import Foundation
 /// it there and clicks Submit (or doesn't): no account or key of theirs is used, and nothing is sent by the input
 /// method itself.
 ///
-/// The body asks what happened and what was expected, and carries a few diagnostics (`Diagnostics`): versions, the
-/// languages, which kind of AI provider (and a public model by its id, `publicModel`, else "custom") and the action
-/// key, and how many commands of each kind there are. Nothing personal: no file paths, no text typed but the title,
-/// no keys, profile names or addresses, no names of the user's commands, plugins or extensions. `lines` is what the panel shows before the page is opened.
+/// The body says what happened, the steps to reproduce it and what was expected: the AI's draft (`written`, 0.7.8:
+/// `IssueDraft`), else the template, the sentence as what happened and the event trace as the steps. Under it a few
+/// diagnostics (`Diagnostics`): versions, the languages and the input scheme, which kind of AI provider (and a public model
+/// by its id, `publicModel`, else "custom") and the action key, and how many commands of each kind there are; then the
+/// app it was started in and the recent problems (`facts`), and the event trace (`trace`, `ReportTrace`). Nothing
+/// personal: no file paths, no text typed but the user's own sentence, no keys, profile names or addresses, no names of
+/// the user's commands, plugins or extensions. `lines` is what the panel shows before the page is opened.
 public struct IssueReport: Equatable, Sendable {
     /// Where new issues are written.
     public static let newIssueAddress = "https://github.com/MicroZ-LLC/AllInOneIME/issues/new"
     /// The longest address made: GitHub answers 414 (URI too long) past about 8000 characters, and browsers vary;
-    /// the diagnostics are cut first, then the title. (No `labels`: GitHub answers 404 when the user may not label
-    /// issues, as anyone outside the project may not.)
+    /// the trace is cut first, then the diagnostics, then the body, then the title. (No `labels`: GitHub answers 404
+    /// when the user may not label issues, as anyone outside the project may not.)
     public static let maxURLLength = 6000
     /// The longest title kept, in Characters (GitHub's own limit is 256).
     public static let maxTitleLength = 200
@@ -46,6 +49,9 @@ public struct IssueReport: Equatable, Sendable {
         public var appProfiles = 0
         /// Whether sensitive values are hidden from the AI (`Config.redaction`): on or off, nothing of what it hides.
         public var redaction: Bool
+        /// How Chinese is typed and in which characters (`inputScheme(_:)`): "shuangpin (Microsoft), simplified"; nil: not
+        /// said (made without the settings).
+        public var inputScheme: String?
 
         public init(appVersion: String, macOS: String, architecture: String, interfaceLanguage: String,
                     inputLanguages: [String], languagePacks: [String], provider: String, model: String?, actionKey: String,
@@ -83,27 +89,79 @@ public struct IssueReport: Equatable, Sendable {
                       actionKey: actionKey, customCommands: config.customCommands.count, plugins: plugins, extensions: extensions,
                       redaction: config.redaction.enabled)
             appProfiles = config.appProfiles.values.filter { !$0.isEmpty }.count
+            inputScheme = Self.inputScheme(config)
+        }
+
+        /// The scheme Chinese is typed with (pinyin, shuangpin with its layout's name, zhuyin, wubi 86, quick) and the
+        /// characters (simplified, or traditional with whose), as the settings have them: "shuangpin (Xiaohe),
+        /// traditional (Taiwan)". Shape codes typed after "`" too, when they are on.
+        public static func inputScheme(_ config: Config) -> String {
+            let scheme = config.typedPinyin
+            let name: String
+            switch scheme {
+            case .full: name = "pinyin"
+            case .zhuyin: name = "zhuyin"
+            case .wubi: name = "wubi 86"
+            case .quick: name = "quick (sucheng)"
+            default: name = "shuangpin (\(scheme.shuangpinName(in: "en")))"
+            }
+            let characters: String
+            switch config.typedChinese {
+            case .simplified: characters = "simplified"
+            case .taiwan: characters = "traditional (Taiwan)"
+            case .hongkong: characters = "traditional (Hong Kong)"
+            }
+            return name + ", " + characters + (config.typedShapeCode.map { ", shape codes \($0.rawValue)" } ?? "")
         }
     }
 
-    /// One line, without control characters, at most `maxTitleLength` (the text after `@reportissue`).
+    /// One line, without control characters, at most `maxTitleLength` (the text after `@reportissue`, or the AI's).
     public var title: String
     public var diagnostics: Diagnostics
+    /// The user's own sentence (the text after `@reportissue`), trimmed: what happened in the template; with the AI's
+    /// draft, kept under "Reporter's words" when it isn't English (`IssueDraft.isEnglish`).
+    public var sentence: String
+    /// The AI's draft (`IssueDraft`): its sections, Markdown, without its title. Nil: the template.
+    public var written: String?
+    /// More facts under the diagnostics, a line each: the app the report was started in, the recent problems.
+    public var facts: [String] = []
+    /// The event trace (`ReportTrace.lines`), oldest first: the steps in the template, else under the diagnostics.
+    public var trace: [String] = []
 
+    /// `title` is also the sentence (the template's what happened).
     public init(title: String, diagnostics: Diagnostics) {
+        self.init(title: title, sentence: title, diagnostics: diagnostics)
+    }
+
+    public init(title: String, sentence: String, diagnostics: Diagnostics, written: String? = nil, facts: [String] = [],
+                trace: [String] = []) {
         self.title = Self.oneLine(title)
+        self.sentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
         self.diagnostics = diagnostics
+        self.written = written
+        self.facts = facts
+        self.trace = trace
+    }
+
+    /// What goes with the issue besides its title and body, as the panel and Settings' sheet list it before it opens: the
+    /// diagnostics (`lines`), the facts, and how many lines of the event trace there are (kinds only, no text).
+    public func filledIn(_ t: InterfaceWords) -> [String] {
+        let traced = trace.isEmpty ? [] : [t.tr("事件记录：\(trace.count) 条（只有种类，没有文字）", "Event trace: \(trace.count) lines (kinds only, no text)")]
+        return lines + facts + traced
     }
 
     /// The diagnostics as the body lists them, and as the panel shows them first.
     public var lines: [String] {
         let d = diagnostics
-        let lines: [String] = [
+        var lines: [String] = [
             "AllInOneIME: \(d.appVersion)",
             "macOS: \(d.macOS) (\(d.architecture))",
             "Interface language: \(d.interfaceLanguage)",
             "Input languages: " + (d.inputLanguages.isEmpty ? "-" : d.inputLanguages.joined(separator: ", ")),
             "Language packs: " + (d.languagePacks.isEmpty ? "none" : d.languagePacks.joined(separator: ", ")),
+        ]
+        if let scheme = d.inputScheme { lines.append("Input scheme: " + scheme) }
+        lines += [
             "AI provider: \(d.provider)" + (d.model.map { " (\($0))" } ?? ""),
             "Hide sensitive info: " + (d.redaction ? "on" : "off"),
             "Action key: \(d.actionKey)",
@@ -112,38 +170,84 @@ public struct IssueReport: Equatable, Sendable {
         return d.appProfiles > 0 ? lines + ["Apps with their own settings: \(d.appProfiles)"] : lines
     }
 
-    /// The issue's text: what happened and what was expected (for the user to write), then `lines`, or as many of
-    /// them as fit (`url`).
+    /// The issue's text with all of `trace` and `written`, and the diagnostics `lines` (as many of them as fit: `url`).
     public func body(lines: [String]) -> String {
-        """
-        ### What happened
-
-        <!-- What did you type or do, and what went wrong? A screenshot helps. -->
-
-
-        ### What you expected
-
-
-
-        ### Diagnostics
-
-        <!-- Added by AllInOneIME: no text you typed, no paths, keys or names of your commands. -->
-        \(lines.map { "- " + $0 }.joined(separator: "\n"))
-        """
+        body(Cut(trace: trace, lines: lines, written: written ?? sentence, words: sentence))
     }
 
-    /// The new-issue page with the title and the body in it, no longer than `maxURLLength`: diagnostics are cut
-    /// from the end first ("- …" says so), then the title.
+    /// What of the report goes in the body, after the cuts `url` made (`cut…`: something was, "…" says so).
+    struct Cut {
+        var trace: [String]
+        var traceCut = false
+        var lines: [String]
+        var linesCut = false
+        /// The AI's draft, or the template's sentence; with the AI's, the user's own words (`sentence`) under it.
+        var written: String
+        var writtenCut = false
+        var words: String
+    }
+
+    /// The template (`written` nil): what happened (the sentence, else a hint to write it), the trace as the steps,
+    /// what was expected; or the AI's draft, the user's words under it when they aren't English, the trace with the
+    /// diagnostics. Then the diagnostics: `lines` (the diagnostics' and the facts').
+    func body(_ cut: Cut) -> String {
+        let trace = (cut.traceCut ? ["…"] : []) + cut.trace
+        let text = cut.written + (cut.writtenCut ? "…" : "")
+        var sections: [String]
+        if written == nil {
+            sections = [
+                "### What happened\n\n" + (text.isEmpty ? "<!-- What did you type or do, and what went wrong? A screenshot helps. -->" : text),
+                "### Steps to reproduce\n\n" + (trace.isEmpty ? "<!-- What to do to see it again. -->"
+                    : trace.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")),
+                "### What you expected\n\n<!-- What should have happened instead? -->",
+            ]
+        } else {
+            sections = [text]
+            if !cut.words.isEmpty, !IssueDraft.isEnglish(sentence) {
+                sections.append("### Reporter's words\n\n" + cut.words.split(separator: "\n", omittingEmptySubsequences: false)
+                    .map { "> " + $0 }.joined(separator: "\n") + (cut.words.count < sentence.count ? "…" : ""))
+            }
+        }
+        var diagnostics = (cut.lines + (cut.linesCut ? ["…"] : [])).map { "- " + $0 }
+        if written != nil, !trace.isEmpty {
+            diagnostics.append("- Event trace (oldest first, seconds before the report):")
+            diagnostics += trace.map { "  - " + $0 }
+        }
+        sections.append("""
+            ### Diagnostics
+
+            <!-- Added by AllInOneIME: no other text you typed, no paths, keys or names of your commands. -->
+            \(diagnostics.joined(separator: "\n"))
+            """)
+        return sections.joined(separator: "\n\n")
+    }
+
+    /// The new-issue page with the title and the body in it, no longer than `maxURLLength`: the trace is cut first (its
+    /// oldest events), then the diagnostics (from the end), then the body (the user's words under the AI's draft, then
+    /// the draft, from their ends), then the title; "…" says where.
     public var url: URL {
-        var kept = lines, title = self.title, cut = false
+        var cut = Cut(trace: trace, lines: lines + facts, written: written ?? sentence, words: sentence), title = self.title
         func address() -> String {
-            Self.newIssueAddress + "?title=" + LinkTemplate.encode(title)
-                + "&body=" + LinkTemplate.encode(body(lines: cut ? kept + ["…"] : kept))
+            Self.newIssueAddress + "?title=" + LinkTemplate.encode(title) + "&body=" + LinkTemplate.encode(body(cut))
         }
         var made = address()
-        while made.count > Self.maxURLLength, !kept.isEmpty {
-            kept.removeLast()
-            cut = true
+        while made.count > Self.maxURLLength, !cut.trace.isEmpty {
+            cut.trace.removeFirst(max(1, cut.trace.count / 8))
+            cut.traceCut = true
+            made = address()
+        }
+        while made.count > Self.maxURLLength, !cut.lines.isEmpty {
+            cut.lines.removeLast()
+            cut.linesCut = true
+            made = address()
+        }
+        while made.count > Self.maxURLLength, written != nil, !cut.words.isEmpty {  // the user's words under the AI's draft
+            cut.words = String(cut.words.dropLast(max(1, cut.words.count / 8)))
+            made = address()
+        }
+        while made.count > Self.maxURLLength, !cut.written.isEmpty {
+            cut.written = String(cut.written.dropLast(max(1, cut.written.count / 8)))
+            cut.writtenCut = true
             made = address()
         }
         while made.count > Self.maxURLLength, !title.isEmpty {

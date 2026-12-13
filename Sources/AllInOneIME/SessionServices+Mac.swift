@@ -64,6 +64,10 @@ extension SessionServices {
         services.issueDiagnostics = { config, plugins, extensions in
             MainActor.assumeIsolated { IssueReporting.diagnostics(config: config, plugins: plugins, extensions: extensions) }
         }
+        // `@reportissue`: the process's trace and problems, in memory only; the screenshot, never asking for a permission.
+        services.reportTrace = .shared
+        services.recentProblems = { RecentProblems.shared.withLock { $0.lines(now: Date()) } }
+        services.reportScreenshot = { typed in MainActor.assumeIsolated { ReportPictures.availability(typed: typed) } }
         services.needsTheUser = { error in
             switch error {
             case NotesBridge.NotesError.notPermitted, RemindersBridge.RemindersError.notPermitted,

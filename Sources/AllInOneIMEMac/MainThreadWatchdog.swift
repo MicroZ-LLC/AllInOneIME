@@ -48,17 +48,19 @@ public final class MainThreadWatchdog: Sendable {
     private let timer: DispatchSourceTimer
     private let clock: @Sendable () -> TimeInterval
     private let report: @Sendable (String) -> Void
+    private let stalled: @Sendable ([String]) -> Void
     private let stack: MainThreadStack
 
     /// Starts watching; made on the main thread (`MainThreadStack` takes its stack from the thread it is made on).
-    /// `report` gets each line to log, on the watchdog's queue or (a stall's end) the main thread.
+    /// `report` gets each line to log, on the watchdog's queue or (a stall's end) the main thread; `stalled` each stall
+    /// told, with the main thread's frames as it waits, on the watchdog's queue (`@reportissue`'s recent problems).
     @MainActor
     public init(limit: TimeInterval = 2, every interval: TimeInterval = 1,
                 clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                report: @escaping @Sendable (String) -> Void) {
+                report: @escaping @Sendable (String) -> Void, stalled: @escaping @Sendable ([String]) -> Void = { _ in }) {
         watch = OSAllocatedUnfairLock(initialState: StallWatch(limit: limit))
         timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.allinoneime.inputmethod.main-watchdog", qos: .utility))
-        (self.clock, self.report, stack) = (clock, report, MainThreadStack())
+        (self.clock, self.report, self.stalled, stack) = (clock, report, stalled, MainThreadStack())
         // A quarter of the tick's leeway (250 ms on the 1 s tick): the system can wake it with others, and a stall is
         // still told within its limit and a tick.
         timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(Int(interval * 250)))
@@ -83,6 +85,7 @@ public final class MainThreadWatchdog: Sendable {
         report(Self.line(event))
         let frames = MainThreadStack.symbols(stack.addresses())
         for chunk in ExceptionLog.chunked(["main thread stack while stalled (\(frames.count) frames):"] + frames) { report(chunk) }
+        stalled(frames)
     }
 
     static func line(_ event: StallWatch.Event) -> String {

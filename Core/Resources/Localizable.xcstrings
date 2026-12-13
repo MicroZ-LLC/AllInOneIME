@@ -5372,6 +5372,53 @@
         }
       }
     },
+    "%@ is writing the report…" : {
+      "comment" : "%@ 在写问题报告…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ schreibt den Bericht …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está escribiendo el informe…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rédige le rapport…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ がレポートを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 보고서 작성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está escrevendo o relatório…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 正在寫問題報告⋯"
+          }
+        }
+      }
+    },
     "%@ is writing…" : {
       "comment" : "%@ 在写…",
       "localizations" : {
@@ -6499,6 +6546,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 在瀏覽器中打開，在 GitHub 上提交 · Esc 返回"
+          }
+        }
+      }
+    },
+    "%@ opens it in the browser once written · Esc back" : {
+      "comment" : "写好后 %@ 在浏览器打开 · Esc 返回",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn fertig: %@ öffnet es im Browser · Esc zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando esté listo, %@ lo abre en el navegador · Esc volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois rédigé, %@ l’ouvre dans le navigateur · Esc retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作成後 %@ でブラウザで開く · Esc 戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작성되면 %@ 브라우저에서 열기 · Esc 뒤로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando pronto, %@ abre no navegador · Esc voltar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "寫好後按 %@ 在瀏覽器中打開 · Esc 返回"
           }
         }
       }
@@ -13222,6 +13316,7 @@
     },
     "Also filled in (no other text you typed, no paths, keys or command names):" : {
       "comment" : "会一起填进去（不含你打的其他字、路径、密钥和命令名）：",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16627,6 +16722,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AWS profile 的 source_profile 形成迴圈：%@"
+          }
+        }
+      }
+    },
+    "back" : {
+      "comment" : "返回",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "뒤로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "voltar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
           }
         }
       }
@@ -25289,6 +25431,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "旁邊一直有人說話或開著電視也會到時結束；聽到的內容照常插入。"
+          }
+        }
+      }
+    },
+    "Event trace: %@ lines (kinds only, no text)" : {
+      "comment" : "事件记录：%@ 条（只有种类，没有文字）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ereignisverlauf: %@ Zeilen (nur Arten, kein Text)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de eventos: %@ líneas (solo tipos, sin texto)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi des événements : %@ lignes (types seulement, aucun texte)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イベントの記録：%@ 行（種類のみ、テキストなし）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이벤트 기록: %@줄 (종류만, 텍스트 없음)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de eventos: %@ linhas (só os tipos, sem texto)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "事件紀錄：%@ 行（只有種類，沒有文字）"
           }
         }
       }
@@ -35721,6 +35910,53 @@
         }
       }
     },
+    "No screenshot: screen recording isn't allowed" : {
+      "comment" : "没有截图：没有屏幕录制权限",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Bildschirmfoto: Bildschirmaufnahme ist nicht erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin captura: la grabación de pantalla no está permitida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de capture : l’enregistrement de l’écran n’est pas autorisé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリーンショットなし：画面収録が許可されていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크린샷 없음: 화면 기록이 허용되지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem captura: a gravação de tela não está permitida"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有截圖：沒有螢幕錄製權限"
+          }
+        }
+      }
+    },
     "no style called “%@”" : {
       "comment" : "没有「%@」这个风格",
       "extractionState" : "stale",
@@ -37843,6 +38079,100 @@
         }
       }
     },
+    "Nothing is sent until you click Submit on GitHub" : {
+      "comment" : "在 GitHub 上点「Submit」之前，什么都不会发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wird gesendet, bevor du auf GitHub auf „Submit“ klickst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envía nada hasta que hagas clic en Submit en GitHub"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est envoyé tant que vous ne cliquez pas sur Submit sur GitHub"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubで「Submit」を押すまで何も送信されません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub에서 Submit을 누르기 전에는 아무것도 전송되지 않습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é enviado até você clicar em Submit no GitHub"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 GitHub 上按「Submit」之前，什麼都不會傳送"
+          }
+        }
+      }
+    },
+    "Nothing is sent until you click Submit on GitHub. Also filled in:" : {
+      "comment" : "在 GitHub 上点「Submit」之前，什么都不会发送。会一起填进去：",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wird gesendet, bevor du auf GitHub auf „Submit“ klickst. Ebenfalls ausgefüllt:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envía nada hasta que hagas clic en Submit en GitHub. También se rellena:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est envoyé tant que vous ne cliquez pas sur Submit sur GitHub. Également renseigné :"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubで「Submit」を押すまで何も送信されません。あわせて入力される情報："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub에서 Submit을 누르기 전에는 아무것도 전송되지 않습니다. 함께 입력되는 정보:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é enviado até você clicar em Submit no GitHub. Também preenchido:"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 GitHub 上按「Submit」之前，什麼都不會傳送。也會一併填入："
+          }
+        }
+      }
+    },
     "Nothing leaves this Mac" : {
       "comment" : "不出这台 Mac",
       "localizations" : {
@@ -39776,6 +40106,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在瀏覽器中打開："
+          }
+        }
+      }
+    },
+    "open on GitHub" : {
+      "comment" : "在 GitHub 打开",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "auf GitHub öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abrir en GitHub"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ouvrir sur GitHub"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub에서 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "abrir no GitHub"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 GitHub 打開"
           }
         }
       }
@@ -49779,6 +50156,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "截圖（沒有文字）· 圖片傳給 AI"
+          }
+        }
+      }
+    },
+    "Screenshot copied: press %@ on the GitHub page (it replaces the clipboard)" : {
+      "comment" : "截图已复制：在 GitHub 页面上按 %@（会替换剪贴板）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirmfoto kopiert: auf der GitHub-Seite %@ drücken (ersetzt die Zwischenablage)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura copiada: pulsa %@ en la página de GitHub (reemplaza el portapapeles)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture copiée : appuyez sur %@ sur la page GitHub (elle remplace le presse-papiers)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリーンショットをコピー済み：GitHubのページで %@ を押して貼り付け（クリップボードは置き換わります）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크린샷 복사됨: GitHub 페이지에서 %@ 누르기 (클립보드를 대체함)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura copiada: pressione %@ na página do GitHub (substitui a área de transferência)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖已拷貝：在 GitHub 頁面上按 %@（會取代剪貼簿）"
           }
         }
       }
@@ -68478,6 +68902,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寫下要提醒的事，例如「明天下午 3 點打電話給小明」"
+          }
+        }
+      }
+    },
+    "Writing the title…" : {
+      "comment" : "正在写标题…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel wird geschrieben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribiendo el título…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rédaction du titre…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제목 작성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escrevendo o título…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在寫標題⋯"
           }
         }
       }

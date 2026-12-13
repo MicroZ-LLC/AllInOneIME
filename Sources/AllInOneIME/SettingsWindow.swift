@@ -2247,11 +2247,11 @@ struct SettingsView: View {
             }
             // GitHub's page for a new issue, with the versions and settings that help; `@reportissue` does the same.
             LabeledContent {
-                Button(tr("报告问题…", "Report an Issue…")) { IssueReporting.open(config: model.config) }
+                ReportIssueButton(config: model.config)  // the draft in a sheet, then the page (ReportIssueSheet.swift)
             } label: {
                 titled(tr("反馈", "Feedback"),
-                       tr("在浏览器里打开 GitHub 的新问题页，附上版本、语言和设置的种类，不含你打的字、路径、密钥和命令名；你看过再提交。",
-                          "Opens a new GitHub issue in the browser with the versions, languages and kinds of settings, never your text, paths, keys or command names; you submit it."))
+                       tr("AI 按你刚才做的（只有按键和事件的种类，不含你打的字）、版本和设置的种类写一份问题草稿，在浏览器里打开 GitHub 的新问题页；不含路径、密钥和命令名，你看过再提交。",
+                          "The AI drafts an issue from what you just did (kinds of keys and events, never your text), the versions and kinds of settings, and opens it on GitHub in the browser; no paths, keys or command names. You submit it."))
             }
             .settingsRow(.reportIssue, shown: model.spot)
         }
