@@ -66,8 +66,8 @@ struct PresetNamePluginTests {
 
     /// What is sent for `@improve @translate hello` with the plugin installed is what is sent without it: both presets
     /// on "hello", "@translate" not left in the text.
-    @Test func theRequestReadsTheOtherPresetByTheNameTheListGivesIt() async {
-        await withInterfaceLanguage("en") {
+    @Test func theRequestReadsTheOtherPresetByTheNameTheListGivesIt() async throws {
+        try await withInterfaceLanguage("en") {
             let plainModel = StubAppleModel(answer: ["x"]), clashModel = StubAppleModel(answer: ["x"])
             let plain = host([:], plugins: [], stub: plainModel)
             let clash = host(Self.renamed, plugins: [Self.fix], stub: clashModel)
@@ -76,8 +76,8 @@ struct PresetNamePluginTests {
                 host.press(FakeHost.enter)
                 #expect(host.settle { host.composer.phase == .choosing }, "\(host.composer.phase)")
             }
-            let sent = try? #require(clashModel.requests.first), expected = try? #require(plainModel.requests.first)
-            #expect(sent?.prompt.contains("@translate") == false, "\(sent?.prompt ?? "")")
+            let sent = try #require(clashModel.requests.first), expected = try #require(plainModel.requests.first)
+            #expect(!sent.prompt.contains("@translate"), "\(sent.prompt)")
             #expect(sent == expected)
             // The conversation's header names what it translates into, as without the plugin.
             let title = clash.panel?.chat?.title ?? ""
@@ -90,6 +90,29 @@ struct PresetNamePluginTests {
             }
             #expect(clashModel.requests.count == 2 && clashModel.requests.last == plainModel.requests.last,
                     "\(clashModel.requests.last?.prompt ?? "") vs \(plainModel.requests.last?.prompt ?? "")")
+        }
+    }
+
+    /// A preset renamed to the plugin's name and run on its own (`@translate hello`, `@improve hello`) is asked by the
+    /// name the list gives it: the request is the one sent without the plugin, never naming `@fix`.
+    @Test func aRenamedPresetRunAloneIsAskedByTheNameTheListGivesIt() async throws {
+        try await withInterfaceLanguage("en") {
+            for preset in PresetCommand.allCases {
+                let plainModel = StubAppleModel(answer: ["x"]), clashModel = StubAppleModel(answer: ["x"])
+                let plain = host([:], plugins: [], stub: plainModel)
+                let clash = host([preset.rawValue: PresetOverride(name: "fix")], plugins: [Self.fix], stub: clashModel)
+                for host in [plain, clash] {
+                    host.press(FakeHost.at)
+                    host.type(preset.defaultName)
+                    host.press(FakeHost.tab)
+                    host.type("hello")
+                    host.press(FakeHost.enter)
+                    #expect(host.settle { host.composer.phase == .choosing }, "\(preset): \(host.composer.phase)")
+                }
+                let sent = try #require(clashModel.requests.first), expected = try #require(plainModel.requests.first)
+                #expect(!sent.instructions.contains("@fix"), "\(preset): \(sent.instructions)")
+                #expect(sent == expected, "\(preset)")
+            }
         }
     }
 }

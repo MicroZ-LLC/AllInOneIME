@@ -15,10 +15,12 @@ extension Converter {
     }
 
     /// An AI command's spec (`AICommand.Spec`) on `text`: a preset's in `mode` (`aiText`), with the user's jargon list when
-    /// `@improve`'s prompt asks for it (less the entries `redaction` hides), or a prompt command's.
-    func aiSpec(_ command: Command, _ text: String, mode: WritingMode?, config: Config, redaction: Redaction?) -> AICommand.Spec {
+    /// `@improve`'s prompt asks for it (less the entries `redaction` hides), or a prompt command's. A preset is named as
+    /// the command list names it, the plugins `plugins` installed (`aiText`).
+    func aiSpec(_ command: Command, _ text: String, mode: WritingMode?, config: Config, redaction: Redaction?,
+                plugins: [String] = []) -> AICommand.Spec {
         guard command.preset != nil, let mode else { return AICommand.spec(command, text: text, config: config) }
-        return AICommand.spec(mode, text: text, config: config) { [loadJargon] config in
+        return AICommand.spec(mode, text: text, config: config, plugins: plugins) { [loadJargon] config in
             loadJargon(config).filter { redaction?.allows($0) ?? true }
         }
     }

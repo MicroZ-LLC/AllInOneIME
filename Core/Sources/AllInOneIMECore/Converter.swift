@@ -206,7 +206,7 @@ public final class Converter: Sendable {
         }
         let (sent, lastMessage) = (texts.sent, texts.last)
         let (hidden, images) = Self.hiddenAndImages(redaction, command == .question || ai ? conversation : nil)
-        let spec = ai ? aiSpec(command, input, mode: parsedMode, config: config, redaction: redaction) : nil
+        let spec = ai ? aiSpec(command, input, mode: parsedMode, config: config, redaction: redaction, plugins: plugins) : nil
         // A custom command's instruction is part of the key: editing it asks again; an AI command's whole spec.
         let key = "@\(command.name)|\(spec?.key ?? command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion).\(AICommand.version)|\(input)"
             + (turns.isEmpty ? "" : "|" + (chat ? QuestionChat.turnsKey(turns) : Prompt.turnsKey(turns))) + Self.imagesKey(images)
