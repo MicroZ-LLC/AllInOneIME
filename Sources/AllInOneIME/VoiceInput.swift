@@ -175,7 +175,13 @@ final class DictationSession: @unchecked Sendable {
 
     private let lock = NSLock()
     private let engine = AVAudioEngine()
+    /// Where every call on `engine` is made, one after another, never the main thread: starting or stopping it waits for
+    /// the audio hardware (seconds, as a Bluetooth headset switches to its microphone).
+    private let audioQueue = DispatchQueue(label: "com.allinoneime.inputmethod.voice-audio", qos: .userInitiated)
+    /// The microphone's tap is on (`audioQueue` only).
     private var tapInstalled = false
+    /// The recording was stopped (`stopAudio`): a microphone not started yet never is.
+    private var audioStopped = false
     private var continuation: AsyncStream<AnalyzerInput>.Continuation?
     private var inputFormat: AVAudioFormat?
     private var targetFormat: AVAudioFormat?
@@ -205,14 +211,16 @@ final class DictationSession: @unchecked Sendable {
         VoiceLevel.heard(nil)
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         self.continuation = continuation
-        do {
-            switch source {
-            case .microphone: try startMicrophone()
-            case let .file(url, speed): try startFile(url, speed: speed)
+        switch source {
+        case .microphone:
+            audioQueue.async { [self] in startMicrophone() }
+        case let .file(url, speed):
+            do {
+                try startFile(url, speed: speed)
+            } catch {
+                finish(.failure(error))
+                return
             }
-        } catch {
-            finish(.failure(error))
-            return
         }
         Task { await run(stream) }
     }
@@ -317,17 +325,25 @@ final class DictationSession: @unchecked Sendable {
 
     // MARK: Audio
 
-    private func startMicrophone() throws {
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceError.noMicrophone }
-        lock.withLock { inputFormat = format }
-        input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
-            self?.feed(buffer)
+    /// On `audioQueue`: the microphone started, unless the recording was stopped first. One that can't start ends the
+    /// recording: nothing to recognize, the recognizer's input ends with the failure.
+    private func startMicrophone() {
+        guard !lock.withLock({ audioStopped }) else { return }
+        do {
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceError.noMicrophone }
+            lock.withLock { inputFormat = format }
+            input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
+                self?.feed(buffer)
+            }
+            tapInstalled = true
+            engine.prepare()
+            try engine.start()
+        } catch {
+            finish(.failure(error))
+            endInput()
         }
-        lock.withLock { tapInstalled = true }
-        engine.prepare()
-        try engine.start()
     }
 
     private func startFile(_ url: URL, speed: Double) throws {
@@ -347,25 +363,21 @@ final class DictationSession: @unchecked Sendable {
         lock.withLock { feeder = task }
     }
 
-    /// Stops the microphone / file once, whichever thread gets here first; the engine itself is
-    /// only touched on the main thread.
+    /// Stops the microphone / file once, whichever thread gets here first; the engine itself only on `audioQueue`, after
+    /// its start (one not started yet never starts).
     private func stopAudio() {
-        let (tap, feeder) = lock.withLock { () -> (Bool, Task<Void, Never>?) in
-            defer {
-                tapInstalled = false
-                self.feeder = nil
-            }
-            return (tapInstalled, self.feeder)
+        let feeder = lock.withLock { () -> Task<Void, Never>? in
+            defer { (audioStopped, self.feeder) = (true, nil) }
+            return self.feeder
         }
         feeder?.cancel()
         VoiceLevel.heard(nil)
-        guard tap else { return }
-        let engine = self.engine
-        let teardown = {
+        audioQueue.async { [self] in
+            guard tapInstalled else { return }
+            tapInstalled = false
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
         }
-        if Thread.isMainThread { teardown() } else { DispatchQueue.main.async(execute: teardown) }
     }
 
     private func feed(_ buffer: AVAudioPCMBuffer) {
