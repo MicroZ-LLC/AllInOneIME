@@ -54,7 +54,8 @@ struct QuestionDraftsTests {
         let text = Self.written.split(separator: "\n", omittingEmptySubsequences: false).joined(separator: end)
         let answer = "Here are three versions of your note."
         #expect(QuestionChat.Drafts.parse(text) == (answer, Self.versions))
-        #expect(QuestionChat.Drafts.parse(text, complete: false) == (answer, Self.versions))
+        // Still coming in, the closing fence counts once its line has ended (a bare "```" may yet be "```swift").
+        #expect(QuestionChat.Drafts.parse(text + end, complete: false) == (answer, Self.versions))
         #expect(QuestionChat.Drafts.parse("Done." + end + "```drafts" + end + "One", complete: false) == ("Done.", []))
         #expect(Converter.lines(text, drafts: true) == Converter.lines(Self.written, drafts: true))
         // A "\r" before a "\r\n": two line ends, as Apple's Foundation reads them.
@@ -293,7 +294,8 @@ struct QuestionDraftsTests {
         let half = String(Self.written.prefix(70))
         _ = c.receive(ConversionResult(versions: [CandidateLine(half, isComplete: false)]), isFinal: false, id: 1)
         #expect(c.chatRounds.last?.versions == [] && c.chatRounds.last?.answer == "Here are three versions of your note.")
-        _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written, isComplete: false)]), isFinal: false, id: 1)
+        // The closing fence's line ended (until then a bare "```" may yet be "```swift": `Drafts.Scanner`, rule 7).
+        _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written + "\n", isComplete: false)]), isFinal: false, id: 1)
         #expect(c.chatPicks.map(\.text) == Self.versions && !c.chatPicks.contains(where: Composer.picks) && c.choices.isEmpty)
         _ = c.handleKeyDown(downKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine(Self.written)]), isFinal: true, id: 1)

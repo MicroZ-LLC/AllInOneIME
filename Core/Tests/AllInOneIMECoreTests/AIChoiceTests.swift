@@ -342,7 +342,8 @@ struct AIChoiceTests {
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let process = try #require(fake.last)
         #expect(!(process.messages.first ?? "").contains(Prompt.draftsRule))
-        let written = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```"
+        // Its closing fence's line ended: until then a bare "```" still coming in may yet be "```swift" (`Drafts.Scanner`).
+        let written = "I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```\n"
         process.started()
         process.text(written)
         process.done(written)
