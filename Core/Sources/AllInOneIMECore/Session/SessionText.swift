@@ -81,9 +81,13 @@ public enum SessionText {
     // MARK: - Inserting after a selection
 
     /// What of `text` goes in after `selection` and where (at the selection's end, in UTF-16), when `text` starts with
-    /// it and the field told where it is; nil otherwise (it's replaced).
+    /// it and the field told where it is; nil otherwise (it's replaced). It starts with it in its very UTF-16 units, as
+    /// well as at a character's end: `hasPrefix` alone compares by canonical equivalence, so a selection in another
+    /// normalization form (Finder's NFD names, Hangul as jamo) would be cut by a length that isn't the result's, inside
+    /// a character or past its end (an NSRangeException).
     public static func afterSelection(_ text: String, _ selection: Composer.Selection) -> (text: String, at: Int)? {
-        guard let range = selection.range, !selection.text.isEmpty, text.hasPrefix(selection.text) else { return nil }
+        guard let range = selection.range, !selection.text.isEmpty, text.hasPrefix(selection.text),
+              text.utf16.starts(with: selection.text.utf16) else { return nil }
         let rest = (text as NSString).substring(from: (selection.text as NSString).length)
         guard !rest.isEmpty else { return nil }
         return (rest, range.upperBound)
