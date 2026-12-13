@@ -21,10 +21,17 @@ extension Composer {
             return (String(after), name ? String(after) : nil)
         }
         let state = engineState
-        let candidate = state.candidates.indices.contains(state.highlighted) ? state.candidates[state.highlighted].text : engine.rawInput
+        // What is picked and still composed comes first (its characters at the start of the line: Zhuyin's picks stay
+        // composed until ⏎, its fluency editor's, #298); all of it picked, no candidates: the line.
+        let picked = PinyinLine.Whole(state.preedit).picked
+        let candidate = state.candidates.indices.contains(state.highlighted) ? picked + state.candidates[state.highlighted].text
+            : picked.isEmpty ? engine.rawInput : state.preedit
         let at = after.count - cursorTailCount
         let text = String(after.prefix(at)) + candidate + String(after.dropFirst(at))
-        let letters = after.isEmpty ? engine.rawInput.filter { $0.isASCII && ($0.isLetter || $0.isNumber) } : nil
+        // Something picked (still composed: Zhuyin's), its keys are no name any more (`@j` ⇧1 無 then `s` isn't `@js`).
+        let letters = after.isEmpty && picked.isEmpty ? engine.rawInput.filter { $0.isASCII && ($0.isLetter || $0.isNumber) } : nil
+        // Zhuyin's keys that aren't letters or digits (- ㄦ, ; ㄤ, Space's first tone) spell no command's name.
+        if typesZhuyin, letters?.count != engine.rawInput.count || engine.rawInput.first?.isLetter != true { return (text, nil) }
         return (text, letters?.isEmpty == false ? letters : nil)
     }
 
@@ -164,8 +171,9 @@ extension Composer {
     /// pinyin is composed (a selection as it is), and gives the magic key alone up; a digit that goes on
     /// a name composed after the key is part of it (`@base64`); → at the end of the text leaves it as typed and
     /// moves on in the app. Right after the magic key a space or a mark leaves it as typed (`@ ` is an at sign); letters,
-    /// digits and "(" start the text. While the letters composed are a command's whole name, Space picks the command, as
-    /// `@name ` writes it. Nil: the key acts as usual (into the text, the engine, ⌫).
+    /// digits, "(" and Zhuyin's keys start the text (composed as pinyin is, #298). While the letters composed are a
+    /// command's whole name, Space picks the command, as `@name ` writes it. Nil: the key acts as usual (into the text,
+    /// the engine, ⌫).
     func handleOneAtKey(_ event: KeyEvent, composing: Bool) -> Response? {
         guard oneAt != nil else { return nil }
         let modifiers = event.modifiers.subtracting(.capsLock)
@@ -208,10 +216,11 @@ extension Composer {
             break
         }
         // A digit that goes on the name composed right after the key (`@base6`) is part of it, as in 0.6.9: the letters
-        // leave the engine, as typed; any other digit picks a candidate.
+        // leave the engine, as typed; any other digit picks a candidate (or, after a pick, goes on in Zhuyin).
         if composing, draft == commandTrigger, plain, let engine, let text = event.printableText, text.count == 1,
            let c = text.first, c.isASCII, c.isNumber, case let name = engine.rawInput.lowercased() + text,
-           name.first?.isLetter == true, commands.contains(where: { $0.name.hasPrefix(name) }) {
+           name.first?.isLetter == true, commands.contains(where: { $0.name.hasPrefix(name) }),
+           PinyinLine.Whole(engineState.preedit).picked.isEmpty {
             let letters = engine.rawInput
             engine.clearComposition()
             engineState = engine.snapshot()
@@ -226,7 +235,8 @@ extension Composer {
             || !modifiers.isDisjoint(with: [.control, .command]) { return commitPalette(then: event) }
         if event.key == .space { return plain ? commitPalette(then: event) : nil }
         guard plain, let text = event.printableText, let c = text.first, text.count == 1 else { return nil }
-        if c.isLetter || c.isNumber || c == "(" || !c.isASCII { return nil }
+        // Zhuyin's marks start a syllable as letters do (- ㄦ, , ㄝ: `zhuyinInitials`), as they start a follow-up's.
+        if c.isLetter || c.isNumber || c == "(" || !c.isASCII || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) { return nil }
         return commitPalette(then: event)
     }
 
@@ -406,7 +416,10 @@ extension Composer {
     /// name a file (two characters or more, a few words, no sum or web address), or a path ("~/Downloads/", however
     /// long: its folder is listed, off the key's thread), not while pinyin is composed nor on a selection. Nil: none.
     public var oneAtFileQuery: String? {
-        guard let (text, _) = oneAt, selection == nil, !engineState.isComposing else { return nil }
+        // All of it picked, nothing left to pick (Zhuyin's picks stay composed until ⏎, #298): as settled as pinyin's text
+        // once Space has put it in.
+        let line = engineState.preedit, allPicked = engineState.candidates.isEmpty && !line.isEmpty && PinyinLine.Whole(line).picked == line
+        guard let (text, _) = oneAt, selection == nil, !engineState.isComposing || allPicked else { return nil }
         let query = text.trimmingCharacters(in: .whitespaces)
         let path = query.hasPrefix("/") || query.hasPrefix("~")
         guard FileSearchRanking.searchesAsYouType(query), path || query.count <= 40 && query.split(separator: " ").count <= 3,
@@ -461,9 +474,9 @@ extension Composer {
     }
 
     /// How `event` goes while the selection after the "@" key is being read (nil: none is). Draft edits are the letters
-    /// and digits typed into it, ⌫ and ↑↓. Parked: ⏎, ⇧⏎, Esc, the action key, and Tab, each where the list takes it
-    /// with a selection and without one; right after the magic key Tab isn't the list's where it has no rows without a
-    /// selection (the key goes on to the app), and then it settles the read instead.
+    /// and digits typed into it (Zhuyin's keys too: - ㄦ, , ㄝ…, #298), ⌫ and ↑↓. Parked: ⏎, ⇧⏎, Esc, the action key,
+    /// and Tab, each where the list takes it with a selection and without one; right after the magic key Tab isn't the
+    /// list's where it has no rows without a selection (the key goes on to the app), and then it settles the read instead.
     func whileSelectionIsRead(_ event: KeyEvent) -> SelectionReadKey? {
         guard selectionPending, draft.hasPrefix(commandTrigger) else { return nil }
         guard oneAt != nil, parkedForSelection == nil else { return .settles }
@@ -488,7 +501,7 @@ extension Composer {
             return listsKey ? .parks : .settles
         default:
             guard modifiers.subtracting(.shift).isEmpty, let text = event.printableText, !text.isEmpty,
-                  text.allSatisfy({ $0.isLetter || $0.isNumber }) else { return .settles }
+                  text.allSatisfy({ $0.isLetter || $0.isNumber || typesZhuyin && PinyinScheme.zhuyinInitials.contains($0) }) else { return .settles }
             return .edits
         }
     }

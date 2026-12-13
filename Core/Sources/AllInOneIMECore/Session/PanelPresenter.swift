@@ -502,9 +502,9 @@ public struct PanelPresenter {
 
     /// Pinyin composed with rows that aren't its candidates (one @'s after the magic key; the results, or a conversation,
     /// a follow-up is typed after): its candidates on a line of their own, which the shells draw on the side of the panel
-    /// nearest the caret, and what Space does at its end.
+    /// nearest the caret, and what Space does at its end. None while it has no candidates (Zhuyin's, all of it picked).
     func candidatesLine(_ composer: Composer, into model: inout PanelModel) {
-        guard composer.engineState.isComposing, composer.oneAt != nil || composer.refineIsComposing else { return }
+        guard composer.engineState.isComposing, !composer.engineState.candidates.isEmpty, composer.oneAt != nil || composer.refineIsComposing else { return }
         model.candidates = composer.engineState.candidates.map { "\($0.label) \($0.text)" }.joined(separator: "   ")
         model.candidatesHighlighted = composer.engineState.highlighted
         model.candidatesHint = PanelModel.Hint(t.tr("空格", "Space"), t.tr("选词", "picks a word"))

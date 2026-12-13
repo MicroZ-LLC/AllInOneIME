@@ -16,7 +16,9 @@ extension PanelPresenter {
             model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) types it as typed · Esc cancel")
                 : t.tr("\(enter) 原样输入 · Esc 原样输入", "\(enter) types it as typed · Esc as typed")
         } else if composer.engineState.isComposing {
-            model.footer = t.tr("空格 选词 · \(enter) 执行选中的一行 · ↑↓ 选择", "Space picks a word · \(enter) do the highlighted row · ↑↓ choose")
+            // Space picks a word while there are words to pick (all of Zhuyin's picked, still composed: it takes one back).
+            model.footer = composer.engineState.candidates.isEmpty ? t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
+                : t.tr("空格 选词 · \(enter) 执行选中的一行 · ↑↓ 选择", "Space picks a word · \(enter) do the highlighted row · ↑↓ choose")
             // While pinyin is composed → is the engine's: Esc gives the keys back.
             model.hints = [PanelModel.Hint("Esc", t.tr("交还给 App", "back to the app"))]
         } else if composer.selection != nil {
