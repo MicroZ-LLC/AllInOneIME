@@ -371,8 +371,8 @@ public struct PanelPresenter {
             if let command = composer.draftCommand {
                 // Pinyin (or Hindi) in an @ command: the action key converts it and runs the command.
                 // Japanese pasted into it is no input language: told by the text itself (`Language.isJapanese`).
-                let action = t.action(command, input: composer.textLanguage(config: config), config: config, draft: composer.draft,
-                                      terms: terms, text: Language.isJapanese(composer.sentText) ? composer.sentText : nil)
+                let action = t.action(command, input: composer.textLanguage(config: config), config: config, draft: composer.draft, terms: terms,
+                                      text: Language.isJapanese(composer.sentText) ? composer.sentText : nil, commands: composer.commands)
                 model.footer = t.tr("空格 选词 · \(name(key)) \(action)", "Space picks · \(name(key)) to \(action)")
             } else {
                 model.footer = SessionText.translateModeFooter(composer, language: language, terms: terms)
@@ -492,9 +492,9 @@ public struct PanelPresenter {
 
     /// Pinyin composed with rows that aren't its candidates (one @'s after the magic key; the results, or a conversation,
     /// a follow-up is typed after): its candidates on a line of their own, which the shells draw on the side of the panel
-    /// nearest the caret, and what Space does at its end.
+    /// nearest the caret, and what Space does at its end. None while it has no candidates (Zhuyin's, all of it picked).
     func candidatesLine(_ composer: Composer, into model: inout PanelModel) {
-        guard composer.engineState.isComposing, composer.oneAt != nil || composer.refineIsComposing else { return }
+        guard composer.engineState.isComposing, !composer.engineState.candidates.isEmpty, composer.oneAt != nil || composer.refineIsComposing else { return }
         model.candidates = composer.engineState.candidates.map { "\($0.label) \($0.text)" }.joined(separator: "   ")
         model.candidatesHighlighted = composer.engineState.highlighted
         model.candidatesHint = PanelModel.Hint(t.tr("空格", "Space"), t.tr("选词", "picks a word"))

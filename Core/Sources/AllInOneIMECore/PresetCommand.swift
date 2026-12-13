@@ -127,13 +127,14 @@ public struct ResolvedPreset: Equatable, Sendable {
 }
 
 extension Config {
-    /// `preset` as it is now, its texts in the interface language `language`.
-    public func preset(_ preset: PresetCommand, language: String = UIText.language) -> ResolvedPreset {
+    /// `preset` as it is now, its texts in the interface language `language`, its name the one it answers to with the
+    /// plugins `plugins` (their names) installed.
+    public func preset(_ preset: PresetCommand, language: String = UIText.language, plugins: [String] = []) -> ResolvedPreset {
         let entry = presetCommands[preset.rawValue] ?? PresetOverride()
         let summary = entry.summary.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         let prompt = entry.prompt.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         let migrated = preset == .improve ? migratedImprovePrompt(language: language) : nil
-        return ResolvedPreset(preset: preset, name: presetName(preset), summary: summary ?? preset.defaultSummary(language: language, config: self),
+        return ResolvedPreset(preset: preset, name: presetName(preset, plugins: plugins), summary: summary ?? preset.defaultSummary(language: language, config: self),
                               prompt: prompt ?? migrated ?? preset.defaultPrompt(language: language), deleted: entry.deleted == true,
                               edited: !entry.isDefault || migrated != nil)
     }

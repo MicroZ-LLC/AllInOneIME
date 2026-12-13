@@ -93,27 +93,21 @@ struct AICommandsMigrationAcceptanceTests {
         }
     }
 
+    /// Settings' "Restore default" on a prompt migrated from the old styles: the default prompt again, and the old
+    /// styles (the jargon one) don't come back. (Was: the file edited by hand and "jargon" looked for in lower case,
+    /// which the migrated "Jargon" never matched, and `restorePreset` never called.)
     @Test func rule19_restoreDefaultCannotReviveOldStyles() throws {
         let url = try temporary(#"{"rewriteStyles":["黑话"]}"#)
         defer { try? FileManager.default.removeItem(at: url) }
         #expect(try Config.writeRewriteStyleMigration(at: url))
-        _ = try Config.change(at: url) { config in
-            // The settings action removes the override; this compares its resulting on-disk shape.
-            config.uiLanguage = "en"
-        }
-        var json = try object(url)
-        var presets = try #require(json["presetCommands"] as? [String: Any])
-        presets.removeValue(forKey: "improve")
-        json["presetCommands"] = presets
-        try JSONSerialization.data(withJSONObject: json).write(to: url)
+        let migrated = try Config.load(from: url)
+        try #require(migrated.improveAsksForJargon, "the premise: the migrated prompt asks for jargon")
+        SettingsStore(configURL: url).restorePreset(.improve)
         let restored = try Config.load(from: url)
-        let request = try awaitSent(restored)
-        #expect(!request.contains("jargon"))
-    }
-
-    // A synchronous request seam keeps the restore test independent of the provider's asynchronous response.
-    private func awaitSent(_ config: Config) throws -> String {
-        Prompt.request(for: "plain text", config: config).system.map(\.text).joined(separator: "\n")
+        let prompt = restored.preset(.improve, language: AICommand.promptLanguage).prompt
+        #expect(prompt == PresetCommand.improve.defaultPrompt(language: AICommand.promptLanguage), "\(prompt)")
+        #expect(!restored.improveAsksForJargon)
+        #expect(prompt.range(of: "jargon", options: .caseInsensitive) == nil && !prompt.contains("黑话"), "\(prompt)")
     }
 
     @Test func rules13and20_editedTranslateStillGetsTargetsAndJargonRequiresAnExplicitPrompt() async throws {

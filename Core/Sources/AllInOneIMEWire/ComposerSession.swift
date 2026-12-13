@@ -349,7 +349,8 @@ public final class ComposerSession: @unchecked Sendable {
         host.perform(.notice(notice), in: self)
         switch effect {
         case let .startCommand(_, _, id), let .search(_, id), let .listAgents(id), let .previewReminder(_, id),
-             let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id):
+             let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
+             let .startRefine(_, id):
             return map(composer.fail(notice, id: id), from: origin)
         case let .readClipboard(id):
             return map(composer.pasted(nil, id: id), from: origin)
@@ -369,16 +370,29 @@ public final class ComposerSession: @unchecked Sendable {
     /// so every new effect is classified on purpose.
     static func isPrivileged(_ effect: Composer.Effect) -> Bool {
         switch effect {
+        case let .startRefine(refinement, _):
+            return isConversationRound(refinement)
         case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueClaudeSession,
              .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
              .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
              .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
              .recognizeText, .startVoice, .armVoice, .report:
             return true
-        case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion, .startRefine,
+        case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion,
              .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
              .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
             return false
+        }
+    }
+
+    /// Whether `refinement` is a conversation's next round, as the converter runs it (`Converter.runCommand`): an AI
+    /// command's (a preset's, the `writing` request's too) or `@question`'s. Since 0.7.8 it goes where `@question` goes
+    /// (the CLI's session, with the web and its MCP servers), so it is privileged as `@question` is (`startCommand`);
+    /// a command's refine (`@reply`'s) stays the client's own text rewritten.
+    static func isConversationRound(_ refinement: Refinement) -> Bool {
+        switch refinement.request {
+        case .writing: return true
+        case let .command(command, _): return command == .question || command.isAICommand
         }
     }
 

@@ -276,6 +276,34 @@ struct QuestionChatTests {
         #expect(sent[0].system == Prompt.commandSystem(.question))
     }
 
+    /// A conversation too long for a provider's model whose context the code doesn't know (`defaultContextSize`): what is
+    /// sent, its system prompt and messages by the estimate the fitting uses, leaves the room it asks for the answer
+    /// (`max_tokens`) within the context; leaving out a round or two isn't enough (`Review078GapsAcceptanceTests`' r8
+    /// holds which rounds go, not that the rest fits).
+    @Test func whatIsSentForALongConversationFitsTheContextWithRoomForTheAnswer() async throws {
+        let host = "fit-\(UUID().uuidString.lowercased()).test"
+        var config = Config.default
+        config.provider = .anthropic
+        config.anthropic = ProviderSettings(model: "test-model", baseURL: "https://\(host)")
+        let fixed = config
+        let converter = Converter(client: BedrockClient(session: RAStubProtocol.session()), loadConfig: { fixed },
+                                  loadKey: { provider, _ in provider == .anthropic ? "sk-test" : nil }, loadJargon: { _ in [] })
+        RAStubProtocol.enqueue(host, .answer("Fine."))
+        let long = String(repeating: "This answer goes on at length about the question. ", count: 480)  // ~8,000 tokens
+        let turns = (1...7).map { Refinement.Turn(answer: answer("Answer \($0). " + long), instruction: "question \($0 + 1)") }
+        var last: ConversionUpdate?
+        for try await update in converter.generate(.question, input: "question 1", turns: turns) { last = update }
+        #expect(last?.isFinal == true && last?.shortened == true)
+        let body = try #require(RAStubProtocol.bodies(host).first)
+        let sent = try RASent(body)
+        let users = sent.messages.filter { $0.role == "user" }.map(\.text)
+        #expect(users.first == "question 1" && users.last == "question 8" && users.count < 8, "\(users)")
+        let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let answerRoom = try #require(json["max_tokens"] as? Int)
+        let tokens = AppleModel.estimatedTokens(sent.system) + sent.messages.reduce(0) { $0 + AppleModel.estimatedTokens($1.text) }
+        #expect(tokens + answerRoom <= QuestionChat.defaultContextSize, "\(tokens) tokens sent, \(answerRoom) asked for the answer")
+    }
+
     @Test func valuesHiddenFromTheAIAreHiddenInEveryRound() async throws {
         var config = Config.default
         config.provider = .apple

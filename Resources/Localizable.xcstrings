@@ -43050,6 +43050,7 @@
     },
     "Use letters only for the name, one no other command has, and write a prompt." : {
       "comment" : "名字只用英文字母，不能和别的命令重名；提示词不能空着。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

@@ -71,10 +71,15 @@ extension QuestionChat {
         }
 
         /// `answer` and `versions` as the model wrote them (`parse` the other way round): what an earlier round is in the
-        /// request, and what a saved conversation goes on from.
+        /// request, and what a saved conversation goes on from. A version with a line of `separator` (one of a code block
+        /// in it, whose fences `scan` dropped: YAML front matter) goes back in a code block of its own, so that reading
+        /// it again (`Composer.loadThread`) doesn't split it there.
         public static func text(_ answer: String, versions: [String]) -> String {
             guard !versions.isEmpty else { return answer }
-            let block = "```\(tag)\n" + versions.joined(separator: "\n\(separator)\n") + "\n```"
+            let fenced = versions.map { version in
+                lines(version).contains { $0.trimmingCharacters(in: .whitespacesAndNewlines) == separator } ? "```text\n\(version)\n```" : version
+            }
+            let block = "```\(tag)\n" + fenced.joined(separator: "\n\(separator)\n") + "\n```"
             return answer.isEmpty ? block : answer + "\n\n" + block
         }
 
@@ -154,13 +159,17 @@ extension QuestionChat {
             return blocks
         }
 
-        /// Whether the last line so far (`line`, `before` it the others) may be the start of the opening fence, still
-        /// coming in: "`", "``", "```d" … "```draft", or "```" where it would open a fence (not close one: an even
-        /// number of fences before it).
+        /// Whether the last line so far (`line`, `before` it the others) may be the start of an opening fence, still
+        /// coming in: "`", "``", "```d" … "```draft", or "```" where it would open a fence (an even number of fences
+        /// before it), or where a version starts (after the block's opening fence or a separator, blank lines aside):
+        /// there it is more likely a version's "```swift" coming in than the block's end (review of 0.7.8: taken for the
+        /// end, the versions so far showed, then went again with the next character).
         private static func mayOpen(_ line: String, after before: ArraySlice<String>) -> Bool {
             let line = line.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             guard !line.isEmpty, ("```" + tag).hasPrefix(line), line != "```" + tag else { return false }
             guard line == "```" else { return true }
+            let previous = before.last { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            if let previous, isOpening(previous) || previous.trimmingCharacters(in: .whitespacesAndNewlines) == separator { return true }
             return before.filter { $0.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("```") }.count % 2 == 0
         }
 

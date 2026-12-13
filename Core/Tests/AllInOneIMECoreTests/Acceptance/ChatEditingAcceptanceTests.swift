@@ -33,6 +33,12 @@ struct ChatEditingAcceptanceTests {
     private func chat(_ name: String = "question", engine: FakeEngine = FakeEngine()) -> Composer {
         let composer = Composer(engine: engine, actionKey: .enter)
         composer.setInputMode(.english)
+        ask(name, in: composer)
+        return composer
+    }
+
+    /// `@name made up source` asked in `composer`, and answered.
+    private func ask(_ name: String = "question", in composer: Composer) {
         _ = composer.handleKeyDown(at)
         type(name, in: composer)
         _ = composer.handleKeyDown(tab)
@@ -48,7 +54,6 @@ struct ChatEditingAcceptanceTests {
         _ = composer.receive(ConversionResult(versions: [CandidateLine(answer, isComplete: true)]),
                              isFinal: true, id: id ?? 1)
         #expect(composer.isQuestionChat && composer.phase == .choosing)
-        return composer
     }
 
     private func selectedRow(_ composer: Composer, text: String = "First line\nSecond line") -> Int {
@@ -243,9 +248,12 @@ struct ChatEditingAcceptanceTests {
         type("private draft", in: closed)
         _ = closed.handleKeyDown(escKey)
         #expect(!closed.isQuestionChat)
-        let fresh = chat()
-        #expect(fresh.handleKeyDown(shortcut("z")).handled && fresh.refineText.isEmpty)
-        #expect(fresh.handleKeyDown(shortcut("z", [.command, .shift])).handled && fresh.refineText.isEmpty)
+        // The next conversation in the same field: nothing of the closed one's line comes back with ⌘Z or ⌘⇧Z. (Was: a
+        // new composer, whose history is empty whatever closing does.)
+        ask(in: closed)
+        #expect(closed.refineText.isEmpty)
+        #expect(closed.handleKeyDown(shortcut("z")).handled && closed.refineText.isEmpty, "\(closed.refineText)")
+        #expect(closed.handleKeyDown(shortcut("z", [.command, .shift])).handled && closed.refineText.isEmpty, "\(closed.refineText)")
     }
 
     @Test func r10_pinyinCandidatesAndEditingShortcuts() {

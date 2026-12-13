@@ -35,7 +35,7 @@ extension PanelPresenter {
     func aiTargets(_ composer: Composer) -> [OutputLanguage] {
         guard let command = composer.activeCommand, let preset = command.preset else { return [] }
         var (mode, text) = WritingMode.parse(command, composer.sentText, trigger: config.commandTrigger,
-                                             offered: config.offeredPresetName(preset.other))
+                                             offered: Command.preset(preset.other, in: composer.commands)?.name)
         if mode == .improve, config.improveTranslates { mode = .both }
         guard mode != .improve else { return [] }
         return AICommand.targets(mode, text: composer.selectionInUse ?? text, config: config)
