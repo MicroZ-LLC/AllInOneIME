@@ -294,6 +294,22 @@ struct ChatEditingTests {
         #expect(composer.handleKeyDown(shortcut("z")).handled && composer.chatSelection == nil && composer.refineText.isEmpty)
     }
 
+    /// Esc closes a conversation with an edit on its line to undo and one to redo: at once, before another question is
+    /// asked (asking one empties the line whatever closing did, so `ChatEditingAcceptanceTests`' r9 can't tell), the line
+    /// is empty with nothing to undo or redo.
+    @Test func closingAConversationLeavesNothingOnItsLineToUndoOrRedo() throws {
+        let composer = chat()
+        type("ab", in: composer)
+        _ = composer.handleKeyDown(arrow(VirtualKey.left))
+        type("c", in: composer)
+        _ = composer.handleKeyDown(shortcut("z"))
+        try #require(composer.refineText == "ab" && composer.refineEditor.canUndo && composer.refineEditor.canRedo)
+        _ = composer.handleKeyDown(escKey)
+        try #require(!composer.isQuestionChat, "Esc didn't close the conversation")
+        #expect(composer.refineText.isEmpty, "the line: \(composer.refineText)")
+        #expect(!composer.refineEditor.canUndo && !composer.refineEditor.canRedo, "the closed line's history is kept")
+    }
+
     // MARK: - The session
 
     /// R12, G1: ⌥⌫ and ⌘⌫ in a conversation are the session's (what the Mac's key tap asks for every key while the panel

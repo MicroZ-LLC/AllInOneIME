@@ -20,6 +20,12 @@ struct FileOpenVolumeTests {
         return file
     }
 
+    /// `name` on a server's share, named as a file without asking the disk what is there: `URL(fileURLWithPath:)` alone
+    /// looks, and on a mounted share that is a request to its server, before `readsMetadata` is read.
+    private static func onServer(_ name: String, in share: String = "/Volumes/share") -> URL {
+        URL(fileURLWithPath: "\(share)/\(name)", isDirectory: false)
+    }
+
     @Test func theVolumesThatMakeUpTheirPermissionsAreNamed() {
         for type in ["exfat", "msdos", "smbfs", "afpfs", "webdav", "ntfs", "ExFAT"] {
             #expect(!FileOpenPolicy.honoursExecuteBit(volumeType: type), "\(type)")
@@ -72,14 +78,21 @@ struct FileOpenVolumeTests {
     @Test(arguments: ["zsh", "bash", "pl", "py", "rb", "jar", "command", "tool", "sh", "terminal", "term"])
     func aScriptOnAServerIsShownInFinderByItsNameAlone(_ ext: String) {
         for name in ["run.\(ext)", "RUN.\(ext.uppercased())"] {
-            let url = URL(fileURLWithPath: "/Volumes/share/\(name)")
-            #expect(FileOpenPolicy.action(for: url, readsMetadata: false) == .reveal, "\(name)")
+            #expect(FileOpenPolicy.action(for: Self.onServer(name), readsMetadata: false) == .reveal, "\(name)")
         }
     }
 
     @Test func aDocumentOnAServerOpensByItsNameAlone() {
         for name in ["notes.txt", "report.pdf"] {
-            #expect(FileOpenPolicy.action(for: URL(fileURLWithPath: "/Volumes/share/\(name)"), readsMetadata: false) == .open, "\(name)")
+            #expect(FileOpenPolicy.action(for: Self.onServer(name), readsMetadata: false) == .open, "\(name)")
+        }
+    }
+
+    /// The server's files above are named without a look at the disk: a folder at such a path still names a file.
+    @Test func aFileOnAServerIsNamedWithoutLookingAtTheDisk() throws {
+        try inScratch { folder in
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent("run.py"), withIntermediateDirectories: false)
+            #expect(!Self.onServer("run.py", in: folder.path).hasDirectoryPath, "the disk was asked")
         }
     }
 
