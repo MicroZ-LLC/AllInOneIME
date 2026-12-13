@@ -134,8 +134,6 @@ struct IssueDraftTests {
         let report = IssueDraft.template(sentence: "slow", context: IssueDraft.Context(trace: trace, frontApp: "com.example.editor"),
                                          diagnostics: diagnostics)
         // Too long only with the trace: its oldest go, the latest stay, "…" says so; the diagnostics are whole.
-        var shortTrace = report
-        shortTrace.trace = Array(trace.prefix(48))
         var big = report
         big.diagnostics.languagePacks = (1...30).map { "pack-\($0) 1.0.0" }
         let url = big.url
@@ -156,7 +154,6 @@ struct IssueDraftTests {
         #expect(written.url.absoluteString.count <= IssueReport.maxURLLength && query(written.url)["title"] == "Long")
         #expect(writtenBody.contains("…\n\n### Diagnostics") && writtenBody.hasSuffix("- …") && !writtenBody.contains("letter ×"))
         #expect(!writtenBody.contains("- AllInOneIME: 0.7.8"))  // the diagnostics went before the body was cut
-        _ = shortTrace
         // The user's own words under the AI's draft go last of the body.
         let wordy = try #require(IssueDraft.written("Title: Long\n\n### What happened\n\nIt broke.", onto: IssueDraft.template(
             sentence: String(repeating: "面板卡住了", count: 600), context: IssueDraft.Context(), diagnostics: diagnostics)))
@@ -402,8 +399,12 @@ struct IssueDraftSessionTests {
         let trace = ReportTraceRecorder()
         let host = host(StubAppleModel(hangs: true), trace)
         trace.panel(shown: true, at: 0, paused: false)  // a panel of ours up (a list, candidates)
+        let start = host.outputs.count
         host.type("@")
-        #expect(host.outputs.first { if case .platform = $0 { return true } else { return false } } == .platform(.reportPicture(.keepPanel)))
+        let typed = Array(host.outputs[start...])
+        // Kept first: before anything shows the command list in the panel's place.
+        let kept = try #require(typed.firstIndex(of: .platform(.reportPicture(.keepPanel))), "\(typed)")
+        #expect(kept < (typed.firstIndex { if case .panel = $0 { return true } else { return false } } ?? typed.endIndex), "\(typed)")
         host.type("reportissue x")
         host.press(enterKey)
         let id = try #require(requestID(host))

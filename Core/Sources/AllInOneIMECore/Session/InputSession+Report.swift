@@ -68,10 +68,16 @@ extension InputSession {
     /// and `outputs` with the panel's picture kept first when the command trigger was typed (`ReportPicture.keepPanel`).
     func traced(_ event: SessionEvent, _ before: TraceState, _ outputs: [SessionOutput]) -> [SessionOutput] {
         let trace = services.reportTrace, now = services.uptime()
-        let paused = nothingLeavesDevice() || !composer.aiAllowed() || Self.toldSecure(event)
+        let paused = tracePaused(event)
         let after = traceState
         var outputs = outputs
         if paused { trace.record(.paused, at: now) }
+        // The trigger typed (the draft just its trigger: not Translate as You Type's draft, nor one put back), before its
+        // own key: what led to it is kept as it is; the panel's picture kept first, as it is before the command list
+        // takes its place (if shown).
+        if !before.drafting, composer.draft == composer.commandTrigger, trace.triggered(at: now, paused: paused) {
+            outputs.insert(.platform(.reportPicture(.keepPanel)), at: 0)
+        }
         switch event {
         case let .key(key, _):
             trace.keyDown()
@@ -89,22 +95,21 @@ extension InputSession {
         default:
             break
         }
-        // The trigger typed: the panel's picture kept first, as it is before the command list takes its place (if shown).
-        if !before.drafting, after.drafting, trace.triggered(at: now, paused: paused) {
-            outputs.insert(.platform(.reportPicture(.keepPanel)), at: 0)
-        }
         if !paused { recordChanges(before, after, outputs, at: now) }
         for case let .panel(model) in outputs { trace.panel(shown: model != nil, at: now, paused: paused) }
         return outputs
     }
 
-    /// Whether `event` says secure input is on in the field's app (a key's or a modifier change's context: `secureKey`
-    /// is over by the time the trace sees it).
-    private static func toldSecure(_ event: SessionEvent) -> Bool {
-        switch event {
-        case let .key(_, context), let .modifiers(_, context): return context.secure
-        default: return false
-        }
+    /// Whether nothing of what `event` did is kept: nothing may leave the device, secure input is on in the field's app as
+    /// the event tells it (`secureKey` is over by the time the trace sees it), or the app has No AI: the app of the field
+    /// the event came for (a key's or a modifier change's, maybe before its focus is told: `keyField`), else the focused
+    /// one's.
+    private func tracePaused(_ event: SessionEvent) -> Bool {
+        var told: FieldContext?
+        if case let .key(_, context) = event { told = context }
+        if case let .modifiers(_, context) = event { told = context }
+        if told?.secure == true || nothingLeavesDevice() { return true }
+        return !aiAllowedNow(in: (told?.field ?? keyField ?? field).app)
     }
 
     /// A key's class, and the candidate it picked (a digit, Space, on level one's candidates).

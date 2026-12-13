@@ -159,24 +159,33 @@ public struct ReportTrace: Equatable, Sendable {
 
     /// Oldest first.
     public private(set) var entries: [Entry] = []
+    /// The entries as they were when the command trigger was last typed (`triggerTyped`, `markTrigger`): what led to it,
+    /// kept apart from the ring so the command's own typing after it, however long, can't push them out. Nil: no trigger
+    /// typed since the trace began.
+    private var beforeTrigger: [Entry]?
 
     public init() {}
 
     /// Keeps `event`, the oldest going past `capacity`. "paused" only once for a span: again only after another event.
     public mutating func record(_ event: Event, at time: TimeInterval) {
         if event == .paused, entries.last?.event == .paused { return }
+        if event == .triggerTyped { markTrigger() }
         entries.append(Entry(event, at: time))
         if entries.count > Self.capacity { entries.removeFirst(entries.count - Self.capacity) }
     }
 
-    public mutating func clear() { entries.removeAll() }
+    /// The command trigger typed: the entries so far are what led to it (`lines(at:beforeTrigger:)`). Where nothing is
+    /// kept ("paused") the trigger itself isn't either.
+    mutating func markTrigger() { beforeTrigger = entries }
+
+    public mutating func clear() { (entries, beforeTrigger) = ([], nil) }
 
     /// The events as a report lists them, oldest first, at `now` (seconds on the same clock): how long before `now`,
-    /// then the event; a run of the same event is one line with how many ("-12.3s letter ×5"). `beforeTrigger`: only those
-    /// before the last trigger typed (a report started by typing its command: what led to it, not the typing of it).
+    /// then the event; a run of the same event is one line with how many ("-12.3s letter ×5"). `beforeTrigger`: those
+    /// before the trigger was last typed, as they were then (a report started by typing its command: what led to it, not
+    /// the typing of it, which can't push them out); all of them when none was.
     public func lines(at now: TimeInterval, beforeTrigger: Bool = false) -> [String] {
-        var kept = entries[...]
-        if beforeTrigger, let last = kept.lastIndex(where: { $0.event == .triggerTyped }) { kept = kept[..<last] }
+        let kept = beforeTrigger ? self.beforeTrigger ?? entries : entries
         var lines: [String] = []
         var run: (entry: Entry, count: Int)?
         func flush() {
@@ -259,11 +268,11 @@ public final class ReportTraceRecorder: Sendable {
         }
     }
 
-    /// The command trigger typed at `time` (kept unless `paused`): whether the panel is shown, before the command list
-    /// takes its place, for the shell to keep its picture (not while `paused`).
+    /// The command trigger typed at `time` (kept unless `paused`; what led to it kept either way: `markTrigger`): whether
+    /// the panel is shown, before the command list takes its place, for the shell to keep its picture (not while `paused`).
     func triggered(at time: TimeInterval, paused: Bool) -> Bool {
         state.withLock { state in
-            if !paused { state.trace.record(.triggerTyped, at: time) }
+            if paused { state.trace.markTrigger() } else { state.trace.record(.triggerTyped, at: time) }
             state.pictureKept = state.panelShown && !paused
             return state.pictureKept
         }

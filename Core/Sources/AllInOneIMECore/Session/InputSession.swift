@@ -218,7 +218,7 @@ public final class InputSession {
         }
         // One @: the app counted for, whether it has AI, a time read as `@reminder` reads it.
         composer.appInUse = { [weak self] in self?.app }
-        composer.aiAllowed = { [weak self] in self?.aiAllowedNow() ?? true }
+        composer.aiAllowed = { [weak self] in self.map { $0.aiAllowedNow(in: $0.app) } ?? true }
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
         composer.selectionFollows = { [weak self] in
             guard let self, let context = keyContext, context.read.contains(.selection), context.selectionFollows else { return false }
@@ -1068,9 +1068,10 @@ public final class InputSession {
         return composer.tookModifierChange
     }
 
-    /// Whether AI may run in the app typed in (`Config.allowsAI`), read once a turn (`turn`): one @ asks on each read of
-    /// its rows, several times a key, and each read of the settings looks at the config file's date.
-    private func aiAllowedNow() -> Bool {
+    /// Whether AI may run in `app` (the app typed in: `app`; the trace's: `tracePaused`) by `Config.allowsAI`, read once a
+    /// turn (`turn`): one @ asks on each read of its rows, several times a key, and each read of the settings looks at the
+    /// config file's date.
+    func aiAllowedNow(in app: String?) -> Bool {
         if let read = aiAllowedRead, read.turn == turn, read.app == app { return read.allowed }
         let allowed = services.loadSettings().allowsAI(in: app)
         aiAllowedRead = (turn, app, allowed)

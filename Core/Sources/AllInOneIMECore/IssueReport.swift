@@ -143,6 +143,13 @@ public struct IssueReport: Equatable, Sendable {
         self.trace = trace
     }
 
+    /// What goes with the issue besides its title and body, as the panel and Settings' sheet list it before it opens: the
+    /// diagnostics (`lines`), the facts, and how many lines of the event trace there are (kinds only, no text).
+    public func filledIn(_ t: InterfaceWords) -> [String] {
+        let traced = trace.isEmpty ? [] : [t.tr("事件记录：\(trace.count) 条（只有种类，没有文字）", "Event trace: \(trace.count) lines (kinds only, no text)")]
+        return lines + facts + traced
+    }
+
     /// The diagnostics as the body lists them, and as the panel shows them first.
     public var lines: [String] {
         let d = diagnostics

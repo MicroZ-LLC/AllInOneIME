@@ -34,10 +34,8 @@ extension PanelPresenter {
             return
         }
         if let issue = composer.pendingIssue {
-            let trace = issue.trace.isEmpty ? [] : [t.tr("事件记录：\(issue.trace.count) 条（只有种类，没有文字）",
-                                                        "Event trace: \(issue.trace.count) lines (kinds only, no text)")]
             model.status = .list(t.tr("在 GitHub 上点「Submit」之前，什么都不会发送。会一起填进去：",
-                                      "Nothing is sent until you click Submit on GitHub. Also filled in:"), items: issue.lines + issue.facts + trace)
+                                      "Nothing is sent until you click Submit on GitHub. Also filled in:"), items: issue.filledIn(t))
         }
         model.note = screenshot
         model.hints = [PanelModel.Hint(enter, t.tr("在 GitHub 打开", "open on GitHub")), back]
