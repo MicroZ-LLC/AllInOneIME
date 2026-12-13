@@ -23,7 +23,7 @@ enum ConversationReader {
         // Never the input method's own windows (its AI conversation, Settings): Accessibility asked of this process
         // runs here, off the main thread, inside SwiftUI's view graph, and the main thread then waits on its lock.
         guard let app, !FrontContextReader.isOwn(app), AXIsProcessTrusted(), !SecureInput.isOn,
-              let pid = FocusedField.process(of: app), pid != getpid() else { return read }
+              let pid = FocusedField.process(of: app), !FocusedField.isOwn(pid) else { return read }
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         PageContextReader.boundCalls()  // an element not bounded here waits a quarter of a second at most
         let application = AXUIElementCreateApplication(pid)

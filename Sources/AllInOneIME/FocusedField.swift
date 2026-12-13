@@ -5,8 +5,17 @@ import os
 /// The focused element as Accessibility tells it, where this app may use Accessibility already (never asked for here): a
 /// quarter of a second at most per call. Nil where it can't be told: not allowed, nothing focused, no answer in time.
 enum FocusedField {
+    /// Whether `pid` is this input method's own process (its AI window, Settings in it, its panels): never asked through
+    /// Accessibility. Asked of this process, Accessibility runs in it, on the asking thread, inside SwiftUI's view graph,
+    /// and the main thread waits on SwiftUI's lock meanwhile (the AI window froze, 2026-12-13). Any thread.
+    static func isOwn(_ pid: pid_t) -> Bool { pid == getpid() }
+
+    /// Whether this input method's own app is the one in front (its AI window): the system-wide focused element is
+    /// its own then (`isOwn`). Any thread (`NSRunningApplication` is thread-safe).
+    static var ownAppInFront: Bool { NSRunningApplication.current.isActive }
+
     static func element() -> AXUIElement? {
-        guard AXIsProcessTrusted() else { return nil }
+        guard AXIsProcessTrusted(), !ownAppInFront else { return nil }
         return focusedElement(of: AXUIElementCreateSystemWide())
     }
 
@@ -27,7 +36,7 @@ enum FocusedField {
     /// focused element may still be the app's before, and what it says isn't this field's. Nil where it can't be told:
     /// `element`'s reasons, no app told, or none running by that id.
     static func element(in app: String?) -> AXUIElement? {
-        guard AXIsProcessTrusted(), let pid = process(of: app) else { return nil }
+        guard AXIsProcessTrusted(), let pid = process(of: app), !isOwn(pid) else { return nil }
         return focusedElement(of: AXUIElementCreateApplication(pid))
     }
 
@@ -38,7 +47,8 @@ enum FocusedField {
     /// (no field focused) is asked once: no read waits on it again (an "@" parks the keys after it until it is read).
     /// Anywhere else `element(in:)`. Never woken while secure input is on. Never on the main thread: it may wait.
     static func element(in app: String?, chromium: Bool) -> AXUIElement? {
-        guard chromium, AXIsProcessTrusted(), !SecureInput.isOn, let running = running(app) else { return element(in: app) }
+        guard chromium, AXIsProcessTrusted(), !SecureInput.isOn, let running = running(app), !isOwn(running.processIdentifier)
+        else { return element(in: app) }
         let deadline = wake(running) + wakeTime
         let application = AXUIElementCreateApplication(running.processIdentifier)
         while true {
@@ -100,6 +110,7 @@ enum FocusedField {
     static func systemWideElement(of app: String?) -> AXUIElement? {
         guard let element = element() else { return nil }
         guard let pid = process(of: app) else { return element }
+        guard !isOwn(pid) else { return nil }
         var told: pid_t = 0
         return AXUIElementGetPid(element, &told) == .success && told == pid ? element : nil  // no message to the app
     }
@@ -206,7 +217,7 @@ enum FocusedField {
     /// most. Nil: Accessibility not allowed (never asked for here), no window told. Any thread (the panel's anchor reads
     /// it off the main one).
     static func windowFrame(pid: pid_t, top: CGFloat, timeout: Float = 0.05) -> (frame: CGRect?, timedOut: Bool)? {
-        guard AXIsProcessTrusted() else { return nil }
+        guard AXIsProcessTrusted(), !isOwn(pid) else { return nil }
         let application = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(application, timeout)
         var found: CFTypeRef?
@@ -229,7 +240,7 @@ enum FocusedField {
     /// `top`: `screenTop`. Any thread (the panel's anchor reads it off the main one).
     static func caret(pid: pid_t, page: Bool, top: CGFloat, timeout: Float = 0.05,
                       budget: TimeInterval = 0.1) -> PanelAnchor.Accessibility? {
-        guard AXIsProcessTrusted() else { return nil }
+        guard AXIsProcessTrusted(), !isOwn(pid) else { return nil }
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         var read = PanelAnchor.Accessibility()
         // Every element asked waits `timeout` at most (set on each: the system-wide element's would be every call's).

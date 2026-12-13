@@ -26,6 +26,7 @@ enum PageContextReader {
     /// over only when it was surely off: on already, or not readable, it's left alone. All on one serial queue, in the
     /// order asked; who wants it is counted at once, under `lock`.
     static func wake(pid: pid_t) {
+        guard !FocusedField.isOwn(pid) else { return }
         lock.lock()
         wanted[pid, default: 0] += 1
         lock.unlock()
@@ -133,7 +134,7 @@ enum PageContextReader {
     /// the web area's. Blocks for at most about `budget` seconds: run it off the main thread.
     static func read(pid: pid_t, pointer: CGPoint, budget: TimeInterval = PageContextReader.budget,
                      namedByWindow: Bool = false) -> PageContext? {
-        guard pid != getpid() else { return nil }  // never this process: its own Accessibility runs on this thread
+        guard !FocusedField.isOwn(pid) else { return nil }
         let deadline = Date().addingTimeInterval(budget)
         boundCalls()
         let app = AXUIElementCreateApplication(pid)
