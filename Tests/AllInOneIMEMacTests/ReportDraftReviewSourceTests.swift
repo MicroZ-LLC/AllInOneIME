@@ -55,6 +55,18 @@ struct ReportDraftReviewSourceTests {
         #expect(rest.contains("ReportPictures.whenTaken"), "the page opens before the front window is taken")
     }
 
+    /// A report's front window taken after a later report has put its picture (or none) isn't put over it (the third
+    /// review). Read, not run: taking a window needs screen recording allowed and a real window.
+    @Test func anEarlierReportsLateWindowIsNotCopiedOverALaterOnes() throws {
+        let copy = try Self.body("copy", in: "ReportPictures.swift")
+        let counted = try #require(copy.range(of: "copyReport += 1"), "copy doesn't count its reports")
+        let firstReturn = try #require(copy.range(of: "return "))
+        #expect(counted.lowerBound < firstReturn.lowerBound, "a later report's panel, or no picture, isn't counted")
+        let check = try #require(copy.range(of: "report == copyReport"), "a late window is put over a later report's picture")
+        let put = try #require(copy.range(of: "what: \"the front window\""))
+        #expect(check.lowerBound < put.lowerBound)
+    }
+
     /// Settings' sheet lists what goes with the issue as the panel does, the event trace's line too (`IssueReport.filledIn`).
     @Test func settingsSheetListsWhatThePanelLists() throws {
         #expect(try Self.source("ReportIssueSheet.swift").contains(".filledIn("), "the sheet's list isn't the panel's")

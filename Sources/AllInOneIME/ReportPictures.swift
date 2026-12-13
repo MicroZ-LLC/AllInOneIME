@@ -15,6 +15,8 @@ enum ReportPictures {
     private static var kept: NSBitmapImageRep?
     /// The front window being taken (`copy`): the page opens once it is on the clipboard (`whenTaken`).
     private static var taking: Task<Void, Never>?
+    /// Which report `copy` was last called for: an earlier report's window, taken late, isn't put over a later one's.
+    private static var copyReport = 0
     /// The page waiting for it (`whenTaken`), opened once: when it's taken, or `takingWait` seconds on.
     private static var waiting: (@MainActor () -> Void)?
     /// Which report's page `waiting` is: an earlier report's window taken, or its wait over, opens no later one's.
@@ -42,6 +44,8 @@ enum ReportPictures {
     /// window in front of the app typed in (`app`, its process), as it is now.
     static func copy(panel: Bool, app: pid_t?) {
         defer { kept = nil }
+        copyReport += 1
+        let report = copyReport
         // The self-test's sessions (`ClipboardHistoryShared.isolated`): the user's clipboard is left alone.
         guard !ClipboardHistoryShared.isolated else { return log.notice("@reportissue: no screenshot in the self-test") }
         if panel, let png = kept?.representation(using: .png, properties: [:]) { return put(png, what: "the panel") }
@@ -50,6 +54,7 @@ enum ReportPictures {
         taking = Task { @MainActor in
             do {
                 guard let png = try await frontWindow(of: app) else { return log.notice("@reportissue: no window to take") }
+                guard report == copyReport else { return log.notice("@reportissue: an earlier report's window, not copied") }
                 put(png, what: "the front window")
             } catch {
                 log.error("@reportissue: the screenshot failed: \(String(describing: type(of: error)), privacy: .public)")

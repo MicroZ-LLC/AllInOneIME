@@ -326,18 +326,21 @@ extension AllInOneIMEInputController {
     /// The input menu's "Report an Issue…": `@reportissue` with nothing after it (0.7.8), in this field: what was typed
     /// goes in first, then the draft shows in the panel (the AI's, where AI may run here), and ⏎ opens it on GitHub. With
     /// no text field being typed in here (the desktop, a window without one: no caret for the panel, no keys for it),
-    /// Settings → About's sheet instead, as its button opens it (ReportIssueSheet.swift).
+    /// Settings → About's sheet instead, as its button opens it (ReportIssueSheet.swift). A field is typed in here only
+    /// if this is the controller typed in last (one no longer focused may still hold a stale client) and it has a client
+    /// now: `activateServer(nil)`, or the focus gone from a field with no `deactivateServer`, leaves the active one none,
+    /// and a draft started then would be asked for out of sight, its panel never shown.
     @objc func reportIssue(_ sender: Any?) {
         MainActor.assumeIsolated {
-            guard Self.activeController === self else {
+            guard Self.activeController === self, let target = clientOverride ?? client() else {
                 log.notice("Report an Issue…: no text field being typed in, Settings' sheet")
                 // The app the report is started in (its No AI too): the one in front, read before Settings comes in front.
                 let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
                 SettingsWindow.shared.show(page: SettingsSpot.reportIssue.page, spot: .reportIssue)
                 return SettingsReportDraft.shared.start(config: services.loadSettings(), frontApp: front)
             }
-            perform(composer.commitAll(), client: nil)
-            perform(composer.reportIssue(), client: nil)
+            perform(composer.commitAll(), client: target)
+            perform(composer.reportIssue(), client: target)
         }
     }
 

@@ -1,7 +1,8 @@
 // The ways of ReportDraftReviewControllerTests in the child process of Review076SecondPassChild (compiled into it after
 // key sync's, and asked by that suite's dispatch for a way none of the others knows): what the second review of
 // `@reportissue`'s draft (PR #307) found in the input method's own code. Settings' sheet started for the app in front,
-// and two reports' pages each waiting for its own front window. Nothing is sent: no key in the keychain (in memory), the
+// two reports' pages each waiting for its own front window, and (the third review) the input menu's report in a field
+// only where the controller typed in last has a client. Nothing is sent: no key in the keychain (in memory), the
 // provider's address this Mac's.
 
 enum ReportDraftReviewChild {
@@ -51,9 +52,41 @@ enum ReportDraftReviewChild {
             say("opened", pages.opened.joined(separator: ","))
         }
 
+        /// The input menu's "Report an Issue…" (`reportIssue`) on a controller activated in a field (`activateServer`),
+        /// `field` its client then (nil: none, as `activateServer(nil)` leaves it); `active`: still the one typed in last,
+        /// else another controller activated since (its own client, this one's stale). Told: whether it is the active one,
+        /// whether the panel's draft started (the composer's) and whether Settings' sheet's did.
+        static func reportMenu(active: Bool, field: P2Field?) {
+            _ = NSApplication.shared
+            SettingsModel.looksUpKeys = false
+            UpdateController.shared.checksInBackground = false  // a field's activation asks allinoneime.com nothing
+            make()
+            var config = controller.services.loadSettings()
+            config.uiLanguage = "en"
+            config.ai = .provider(.openai)
+            config.openai.baseURL = "http://127.0.0.1:9/v1"  // never asked (no key): nothing leaves the Mac
+            write(config, to: home.appendingPathComponent("config.json"))
+            controller.services.loadSettings = { config }
+            controller.applySettings()
+            controller.activateServer(field)
+            let other = AllInOneIMEInputController(server: nil, delegate: nil, client: nil)
+            if !active { other?.activateServer(P2Field()) }
+            controller.clientOverride = field
+            controller.reportIssue(nil)
+            pump(0.3)
+            say("active", AllInOneIMEInputController.activeController === controller)
+            say("panelDraft", controller.composer.isComposing)
+            say("sheetDraft", SettingsReportDraft.shared.report != nil)
+            SettingsReportDraft.shared.cancel()
+        }
+
         static func reportDraftReview(_ way: String) -> Bool {
             switch way {
             case "report-sheet-for-app": reportSheetForApp()
+            case "report-menu-in-field": reportMenu(active: true, field: P2Field())
+            // The third review: the controller typed in last, no client now (activated with none).
+            case "report-menu-no-client": reportMenu(active: true, field: nil)
+            case "report-menu-not-active": reportMenu(active: false, field: P2Field())
             // The first's page opened (its window taken), its 2 s wait still to end when the second starts.
             case "report-pages-wait-ends": reportPagesWaiting(first: 0.2, gap: 1.5)
             // The first's page opened at its 2 s, its window taken only after the second started.
