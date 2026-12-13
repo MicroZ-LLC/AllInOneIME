@@ -108,6 +108,10 @@ enum LiveConfig {
     /// 100, a history turned off would record again). That goes by `currentIfValid`, and does nothing while it is nil.
     static var current: Config { currentIfValid ?? .default }
 
+    /// A larger file than this (its learned words, removed candidates, many commands) that changed is read off the main
+    /// thread (`readLater`), the settings as last read given meanwhile: decoding it would hold the key up.
+    static let parsedOnKeyBytes: Int64 = 64 * 1024
+
     /// The config as the file has it; nil while it doesn't parse. The input menu must still report a broken file and
     /// disable actions that would overwrite it; what deletes, trims or records anything waits for the file to parse.
     /// Read anew and parsing (fixed in an editor, say), it says so (`parsedAnew`).
@@ -115,10 +119,37 @@ enum LiveConfig {
         let url = Config.defaultURL
         let date = modificationDate(url)
         if let cached, cached.url == url, cached.date == date { return cached.config }
+        if let cached, cached.url == url, FileDate.size(url.path) ?? 0 > parsedOnKeyBytes {
+            readLater(url)
+            return cached.config
+        }
         let config = try? Config.load(from: url)
         cached = (url, date, config)
         if config != nil { parsedAnew() }
         return config
+    }
+
+    /// A read of the file off the main thread is under way (`readLater`).
+    private static var readingLater = false
+
+    /// The file at `url` read off the main thread and taken (`take`) once it is in; one that doesn't parse, as such
+    /// (`currentIfValid` nil), unless it changed since. One read at a time: a key meanwhile gets the settings as they were.
+    private static func readLater(_ url: URL) {
+        guard !readingLater else { return }
+        readingLater = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let date = modificationDate(url)
+            let read = read(url)
+            DispatchQueue.main.async {
+                readingLater = false
+                if let read {
+                    take(read)
+                    parsedAnew()
+                } else if modificationDate(url) == date {
+                    cached = (url, date, nil)
+                }
+            }
+        }
     }
 
     /// Told on the main thread each time the file is read anew and parses: the input method's English words whose
@@ -142,37 +173,42 @@ enum LiveConfig {
     fileprivate static func modificationDate(_ url: URL) -> Date? { FileDate.own(url.path) }
 }
 
-/// The user's jargon list (for explaining the terms a jargon (黑话) line uses), re-read when the file changes.
+/// The user's jargon list (for explaining the terms a jargon (黑话) line uses), read again when the file changes: its date
+/// looked at off the main thread at most every 2 seconds, never with a key (`FileFollower`: the file may be on a network
+/// volume or in iCloud Drive); no entries until the first read is in (at launch: `LaunchWarmUp`, `take`).
 enum LiveJargon {
-    private static var cached: (url: URL, date: Date?, entries: [JargonEntry])?
+    private static let follower = FileFollower<[JargonEntry]>(every: 2, date: { FileDate.own($0.path) }) { url in
+        FileDate.own(url.path) == nil ? [] : JargonLibrary.load(from: url)
+    }
 
     static func entries(for config: Config) -> [JargonEntry] {
-        let url = config.jargonURL
-        let date = LiveConfig.modificationDate(url)
-        if let cached, cached.url == url, cached.date == date { return cached.entries }
-        let entries = date == nil ? [] : JargonLibrary.load(from: url)
-        cached = (url, date, entries)
-        return entries
+        follower.value(config.jargonURL) ?? []
     }
 
     /// What was read of the list at `url` elsewhere (`date`: the file's modification date then; off the main thread at
     /// launch, `LaunchWarmUp`), as the list now, unless the file changed since: the first key doesn't read it again.
     static func take(url: URL, date: Date?, entries: [JargonEntry]) {
-        guard LiveConfig.modificationDate(url) == date else { return }
-        cached = (url, date, entries)
+        follower.take(url, date: date, value: entries)
     }
 }
 
 /// A file's modification date as `FileManager.attributesOfItem` gives it (a symbolic link's own, not its target's), from
 /// a single `lstat`: that dictionary of every attribute, the owner's and group's names looked up, takes about 50 times as
-/// long. For the files read again only when they change, several of them on each key (the config, the jargon list, the
-/// recent questions, an extension source's statuses, an extension's image).
+/// long. For the files read again only when they change, several of them on each key (the config, the recent questions,
+/// an extension source's statuses, an extension's image), and the jargon list's, off the main thread (`LiveJargon`).
 enum FileDate {
     static func own(_ path: String) -> Date? {
         var info = stat()
         guard lstat(path, &info) == 0 else { return nil }
         let time = info.st_mtimespec
         return Date(timeIntervalSince1970: TimeInterval(time.tv_sec) + TimeInterval(time.tv_nsec) / 1_000_000_000)
+    }
+
+    /// The file's size in bytes, from `lstat` too (a symbolic link's own); nil where there is none.
+    static func size(_ path: String) -> Int64? {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return nil }
+        return Int64(info.st_size)
     }
 }
 
