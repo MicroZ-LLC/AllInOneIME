@@ -133,6 +133,7 @@ enum PageContextReader {
     /// the web area's. Blocks for at most about `budget` seconds: run it off the main thread.
     static func read(pid: pid_t, pointer: CGPoint, budget: TimeInterval = PageContextReader.budget,
                      namedByWindow: Bool = false) -> PageContext? {
+        guard pid != getpid() else { return nil }  // never this process: its own Accessibility runs on this thread
         let deadline = Date().addingTimeInterval(budget)
         boundCalls()
         let app = AXUIElementCreateApplication(pid)
