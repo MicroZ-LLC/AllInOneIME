@@ -3,14 +3,15 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// Settings → About's "Report an Issue…" (0.7.8): `@reportissue`'s flow with nothing written, where no text field has
-/// the focus (no panel at a caret): the same draft (`IssueDraft`: the trace, the input scheme, this app, the recent
+/// Settings → About's "Report an Issue…" (0.7.8), and the input menu's where no text field is being typed in
+/// (`reportIssue`): `@reportissue`'s flow with nothing written, where no text field has the focus (no panel at a caret): the same draft (`IssueDraft`: the trace, the input scheme, this app, the recent
 /// problems, the diagnostics; the AI's where AI may run in AllInOneIME's own windows, else the template, within
 /// `IssueDraft.timeout`), shown in a sheet; Open on GitHub puts a picture of this window on the clipboard (our own: no
 /// permission) and opens the new-issue page, where the user submits it. Cancel opens nothing.
 struct ReportIssueButton: View {
     let config: Config
-    @StateObject private var draft = SettingsReportDraft()
+    /// The one the input menu starts too, where no text field is being typed in (`reportIssue`).
+    @ObservedObject private var draft = SettingsReportDraft.shared
 
     var body: some View {
         Button(tr("报告问题…", "Report an Issue…")) { draft.start(config: config) }
@@ -23,6 +24,8 @@ struct ReportIssueButton: View {
 /// The draft being written or shown (`ReportIssueButton`).
 @MainActor
 final class SettingsReportDraft: ObservableObject {
+    static let shared = SettingsReportDraft()
+
     /// The issue as it is now: the template, then the AI's draft as it comes; nil: none started.
     @Published private(set) var report: IssueReport?
     /// The AI's draft so far, while it's written (nil: not writing).
@@ -37,8 +40,9 @@ final class SettingsReportDraft: ObservableObject {
                                          problems: RecentProblems.shared.withLock { $0.lines(now: Date()) })
         let template = IssueDraft.template(sentence: "", context: context, diagnostics: IssueReporting.current(config: config))
         report = template
-        // The AI only where it may run in this app (its No AI), through the user's own provider, as any AI command.
-        guard config.allowsAI(in: app) else { return }
+        // The AI only where it may run in this app (its No AI), through the user's own provider, as any AI command; never
+        // while secure input is on (nothing is sent to a model then: SecureInput), the template then, as in the panel.
+        guard !SecureInput.isOn, config.allowsAI(in: app) else { return }
         writing = ""
         let stream = sharedConverter.generate(.reportIssue, input: IssueDraft.prompt(for: template), app: app)
         task = Task { @MainActor [weak self] in
@@ -113,7 +117,7 @@ struct ReportIssueSheet: View {
                 Text(report.title.isEmpty ? tr("（标题在 GitHub 上写）", "(write the title on GitHub)") : report.title).font(.headline)
                 lines(report.written.map { IssueDraft.firstLines(of: $0) } ?? [])
                 Text(tr("会一起填进去：", "Also filled in:")).font(.callout)
-                lines(report.lines + report.facts)
+                lines(report.filledIn(InterfaceWords(language: UIText.language)))  // as the panel lists it
             }
             Divider()
             Text(tr("在 GitHub 上点「Submit」之前，什么都不会发送", "Nothing is sent until you click Submit on GitHub")).font(.callout)

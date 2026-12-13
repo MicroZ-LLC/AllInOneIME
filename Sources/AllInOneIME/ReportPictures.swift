@@ -6,12 +6,19 @@ import ScreenCaptureKit
 /// `@reportissue`'s screenshot on this Mac (0.7.8, `ReportPicture`): the candidate panel kept as it was when the command
 /// trigger was typed (drawn from our own window: no permission needed), put on the clipboard on ⏎ just before the
 /// new-issue page opens; with no panel then, the front window, only where screen recording is allowed already
-/// (`CGPreflightScreenCaptureAccess`, which never asks). The previous clipboard item is recorded into clipboard history
-/// first (`ClipboardHistoryShared.tick`). Nothing is written to disk; the kept picture goes once used.
+/// (`CGPreflightScreenCaptureAccess`, which never asks), the page waiting for it (`whenTaken`). The previous clipboard
+/// item is recorded into clipboard history first (`ClipboardHistoryShared.tick`). Nothing is written to disk; the kept
+/// picture goes once used.
 @MainActor
 enum ReportPictures {
     /// The panel as it was when the trigger was last typed; nil: it wasn't shown then.
     private static var kept: NSBitmapImageRep?
+    /// The front window being taken (`copy`): the page opens once it is on the clipboard (`whenTaken`).
+    private static var taking: Task<Void, Never>?
+    /// The page waiting for it (`whenTaken`), opened once: when it's taken, or `takingWait` seconds on.
+    private static var waiting: (@MainActor () -> Void)?
+    /// The longest the page waits for the front window.
+    private static let takingWait: TimeInterval = 2
 
     /// The panel drawn as it is now, before the command list takes its place; nothing kept when it isn't shown.
     static func keepPanel() {
@@ -38,7 +45,7 @@ enum ReportPictures {
         if panel, let png = kept?.representation(using: .png, properties: [:]) { return put(png, what: "the panel") }
         guard CGPreflightScreenCaptureAccess() else { return log.notice("@reportissue: no screenshot (screen recording not allowed)") }
         guard let app else { return log.notice("@reportissue: no screenshot (no app in front)") }
-        Task { @MainActor in
+        taking = Task { @MainActor in
             do {
                 guard let png = try await frontWindow(of: app) else { return log.notice("@reportissue: no window to take") }
                 put(png, what: "the front window")
@@ -48,7 +55,29 @@ enum ReportPictures {
         }
     }
 
-    /// The largest window `app` shows on screen at the normal level, drawn by ScreenCaptureKit, as PNG.
+    /// `open` (the new-issue page) once the front window being taken is on the clipboard, at once when none is, and at
+    /// most `takingWait` seconds later: opened first, the page comes in front of what is reported (in a browser typed in,
+    /// its new tab would be taken instead).
+    static func whenTaken(_ open: @escaping @MainActor () -> Void) {
+        guard let task = taking else { return open() }
+        openWaiting()  // a report's page still waiting from before: now
+        (taking, waiting) = (nil, open)
+        Task { @MainActor in
+            await task.value
+            openWaiting()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + takingWait) { MainActor.assumeIsolated { openWaiting() } }
+    }
+
+    /// The page waiting for the front window (`whenTaken`), opened if it still is.
+    private static func openWaiting() {
+        let open = waiting
+        waiting = nil
+        open?()
+    }
+
+    /// The largest window `app` shows on screen at the normal level, drawn by ScreenCaptureKit, as PNG (made off the main
+    /// thread: a whole window at the screen's scale takes a while to encode).
     private static func frontWindow(of app: pid_t) async throws -> Data? {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         let windows = content.windows.filter { $0.owningApplication?.processID == app && $0.windowLayer == 0 && $0.isOnScreen }
@@ -58,7 +87,9 @@ enum ReportPictures {
         (configuration.width, configuration.height) = (Int(window.frame.width * scale), Int(window.frame.height * scale))
         let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window),
                                                                configuration: configuration)
-        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        return await Task.detached(priority: .userInitiated) {
+            NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        }.value
     }
 
     /// `png` on the clipboard, what was there recorded into clipboard history first (as before any write of ours).

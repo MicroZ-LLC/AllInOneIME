@@ -324,9 +324,16 @@ extension AllInOneIMEInputController {
     }
 
     /// The input menu's "Report an Issue…": `@reportissue` with nothing after it (0.7.8), in this field: what was typed
-    /// goes in first, then the draft shows in the panel (the AI's, where AI may run here), and ⏎ opens it on GitHub.
+    /// goes in first, then the draft shows in the panel (the AI's, where AI may run here), and ⏎ opens it on GitHub. With
+    /// no text field being typed in here (the desktop, a window without one: no caret for the panel, no keys for it),
+    /// Settings → About's sheet instead, as its button opens it (ReportIssueSheet.swift).
     @objc func reportIssue(_ sender: Any?) {
         MainActor.assumeIsolated {
+            guard Self.activeController === self else {
+                log.notice("Report an Issue…: no text field being typed in, Settings' sheet")
+                SettingsWindow.shared.show(page: SettingsSpot.reportIssue.page, spot: .reportIssue)
+                return SettingsReportDraft.shared.start(config: services.loadSettings())
+            }
             perform(composer.commitAll(), client: nil)
             perform(composer.reportIssue(), client: nil)
         }

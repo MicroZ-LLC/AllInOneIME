@@ -90,9 +90,10 @@ final class AllInOneIMEInputController: IMKInputController {
     /// Keeps the app a text field became active in, for Settings → Apps' "Add App…" (the self-test keeps none).
     var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) } }
     /// Opens an `@open` result: a web address in the default browser, anything else as a file, or shown in Finder where
-    /// opening would run it (`FileOpenPolicy`; the self-test opens nothing).
+    /// opening would run it (`FileOpenPolicy`; the self-test opens nothing). Once `@reportissue`'s screenshot of the
+    /// front window is on the clipboard (`ReportPictures.whenTaken`): its page, opened first, would come in front of it.
     var openItem: (String) -> Void = { path in
-        MainActor.assumeIsolated { FileOpenPolicy.open(path) }
+        MainActor.assumeIsolated { ReportPictures.whenTaken { FileOpenPolicy.open(path) } }
     }
     /// Opens a background `@agent` task (Claude Code's) in Terminal.
     var openAgent: (String) -> Void = { id in MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
