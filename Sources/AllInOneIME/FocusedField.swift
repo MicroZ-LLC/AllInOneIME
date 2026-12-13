@@ -10,6 +10,11 @@ enum FocusedField {
     /// and the main thread waits on SwiftUI's lock meanwhile (the AI window froze, 2026-12-13). Any thread.
     static func isOwn(_ pid: pid_t) -> Bool { pid == getpid() }
 
+    /// Whether `app` (a bundle id: the app being typed in) is this input method's own (`FrontContextReader.isOwn`): a
+    /// panel's field, the dashboard's search, may be focused without making this app the active one, and the system-wide
+    /// focused element asked then is this process's own. Refused before any call is made. Any thread.
+    static func isOwn(app: String?) -> Bool { app.map(FrontContextReader.isOwn) ?? false }
+
     /// Whether this input method's own app is the one in front (its AI window): the system-wide focused element is
     /// its own then (`isOwn`). Any thread (`NSRunningApplication` is thread-safe).
     static var ownAppInFront: Bool { NSRunningApplication.current.isActive }
@@ -112,7 +117,7 @@ enum FocusedField {
     /// isn't this one. Where no process is found for `app` (none told, none running by that id), as it is: there is
     /// nothing to check it against. Any thread.
     static func systemWideElement(of app: String?) -> AXUIElement? {
-        guard let element = element() else { return nil }
+        guard !isOwn(app: app), let element = element() else { return nil }
         guard let pid = process(of: app) else { return element }
         guard !isOwn(pid) else { return nil }
         var told: pid_t = 0
@@ -143,6 +148,7 @@ enum FocusedField {
     /// `isSecure` has it: never "no password field" then); whether any element was told at all (`FieldRead.told`) tells
     /// none told (Obsidian's tree asleep) from one told that is no field. Any thread but the main one.
     static func identity(in app: String? = nil, chromium: Bool = false) -> FieldRead {
+        guard !isOwn(app: app) else { return FieldRead(field: nil, told: false) }
         guard let element = chromium ? element(in: app, chromium: true) ?? systemWideElement(of: app) : element() else {
             return FieldRead(field: nil, told: false)
         }
