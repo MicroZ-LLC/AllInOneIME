@@ -107,7 +107,11 @@ struct AICommandsAcceptanceTests {
         #expect(rig.panel.rows.contains { $0.text.contains("Short version.") })
         #expect(!rig.panel.rows.contains { $0.label == "0" && $0.text.contains("rough words") && $0.chatLine == .version })
         let sent = try #require(rig.requests.last)
-        #expect(sent.body.contains("shorter") && sent.body.contains("rough words"))
+        // Round 1's text, its versions, then the instruction: as messages, not words found anywhere in the body.
+        #expect(sent.messages.map(\.role) == ["user", "assistant", "user"], "\(sent.messages.map(\.role))")
+        #expect(sent.messages.first?.text.contains("rough words") == true, "\(sent.messages.first?.text ?? "none")")
+        #expect(sent.messages.dropFirst().first?.text.contains("First version.") == true, "\(sent.messages.map(\.text))")
+        #expect(sent.lastUser.contains("shorter"), "\(sent.lastUser)")
         #expect(sent.system.lowercased().contains("polish"))
         await rig.key(shiftReturn)
         #expect(rig.committed == ["Short version."])
@@ -120,7 +124,7 @@ struct AICommandsAcceptanceTests {
         let sent = try #require(rig.requests.first)
         let system = sent.system.lowercased()
         #expect(system.contains("meaning") && system.contains("language"))
-        #expect(system.contains("formal") && system.contains("short"))
+        #expect(sent.system.contains("2. More formal") && sent.system.contains("3. Shorter"), "\(sent.system)")
         #expect(system.contains("drafts"))
         #expect(sent.lastUser.contains("這個方案很實用"))
     }
@@ -173,8 +177,12 @@ struct AICommandsAcceptanceTests {
         await run("improve", input: "你好", rig: both)
         let combined = try #require(both.requests.first)
         #expect(combined.system.lowercased().contains("polish"))
-        #expect(combined.system.lowercased().contains("english"))
+        #expect(combined.system.contains("Target language: English"), "\(combined.system)")
         #expect(both.requestCount == 1)
+        let alone = QCRig { $0.outputLanguages = [.english]; $0.improveTranslates = false }
+        await run("improve", input: "你好", rig: alone)
+        let improved = try #require(alone.requests.first)
+        #expect(!improved.system.contains("Target language"), "\(improved.system)")
     }
 
     @Test func rules13and14_oneTargetAsksForThreeAndEitherCommandOrderRunsOnce() async throws {
@@ -182,7 +190,7 @@ struct AICommandsAcceptanceTests {
         await run("translate", input: "hello", rig: one)
         let oneRequest = try #require(one.requests.first)
         #expect(oneRequest.system.lowercased().contains("french"))
-        #expect(oneRequest.system.contains("3") || oneRequest.system.lowercased().contains("three"))
+        #expect(oneRequest.system.contains("Target language: French. Give 3 versions in French."), "\(oneRequest.system)")
 
         for first in ["translate", "improve"] {
             let second = first == "translate" ? "improve" : "translate"

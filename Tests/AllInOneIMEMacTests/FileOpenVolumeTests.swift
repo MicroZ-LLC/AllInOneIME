@@ -20,6 +20,12 @@ struct FileOpenVolumeTests {
         return file
     }
 
+    /// `name` on a server's share, named as a file without asking the disk what is there: `URL(fileURLWithPath:)` alone
+    /// looks, and on a mounted share that is a request to its server, before `readsMetadata` is read.
+    private static func onServer(_ name: String, in share: String = "/Volumes/share") -> URL {
+        URL(fileURLWithPath: "\(share)/\(name)", isDirectory: false)
+    }
+
     @Test func theVolumesThatMakeUpTheirPermissionsAreNamed() {
         for type in ["exfat", "msdos", "smbfs", "afpfs", "webdav", "ntfs", "ExFAT"] {
             #expect(!FileOpenPolicy.honoursExecuteBit(volumeType: type), "\(type)")
@@ -63,6 +69,30 @@ struct FileOpenVolumeTests {
         try inScratch { folder in
             let program = try file(name, in: folder, mode: 0o755)
             #expect(FileOpenPolicy.action(for: program, volumeHonoursExecuteBit: { _ in false }, openingAppID: { _ in nil }) == .reveal)
+        }
+    }
+
+    /// A file on a server that mustn't be asked anything (`readsMetadata` false: judged by its name alone, its type and
+    /// the app that opens it never looked up): what opening would run is shown in Finder, the kinds 0.7.8 added (shell,
+    /// Perl, Python and Ruby scripts, Java archives) too, in either case; a document opens.
+    @Test(arguments: ["zsh", "bash", "pl", "py", "rb", "jar", "command", "tool", "sh", "terminal", "term"])
+    func aScriptOnAServerIsShownInFinderByItsNameAlone(_ ext: String) {
+        for name in ["run.\(ext)", "RUN.\(ext.uppercased())"] {
+            #expect(FileOpenPolicy.action(for: Self.onServer(name), readsMetadata: false) == .reveal, "\(name)")
+        }
+    }
+
+    @Test func aDocumentOnAServerOpensByItsNameAlone() {
+        for name in ["notes.txt", "report.pdf"] {
+            #expect(FileOpenPolicy.action(for: Self.onServer(name), readsMetadata: false) == .open, "\(name)")
+        }
+    }
+
+    /// The server's files above are named without a look at the disk: a folder at such a path still names a file.
+    @Test func aFileOnAServerIsNamedWithoutLookingAtTheDisk() throws {
+        try inScratch { folder in
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent("run.py"), withIntermediateDirectories: false)
+            #expect(!Self.onServer("run.py", in: folder.path).hasDirectoryPath, "the disk was asked")
         }
     }
 
