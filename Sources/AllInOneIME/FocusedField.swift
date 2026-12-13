@@ -21,12 +21,16 @@ enum FocusedField {
 
     /// The focused element `root` tells (the system-wide element: whichever app's is in front just now; an app's: its
     /// own), a quarter of a second at most.
+    /// Nil where the element told is this process's own (`isOwn`: a panel's field focused without making this app the
+    /// active one, the dashboard's search field): nothing further is asked of it.
     private static func focusedElement(of root: AXUIElement) -> AXUIElement? {
         AXUIElementSetMessagingTimeout(root, 0.25)
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
         let element = focused as! AXUIElement  // checked just above
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, !isOwn(pid) else { return nil }  // no message to the app
         AXUIElementSetMessagingTimeout(element, 0.25)
         return element
     }
