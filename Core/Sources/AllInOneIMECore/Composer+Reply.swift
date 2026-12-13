@@ -402,6 +402,12 @@ struct ReplyState {
     /// (`Composer.followUpPasted`): never taken for ones the user typed (`SessionWeb.allowing`), whatever is typed around
     /// them, nor after that follow-up failed and is back on the line (review of 0.7.8: a pasted address was reached).
     var pastedSites: Set<String> = []
+    /// Text was pasted on the next question's line since it was last sent (`Composer.followUpPasted`), and on the one
+    /// sent last (back on the line with it if that follow-up fails: `Composer.refineFailed`): none of its addresses is
+    /// taken for typed (`Composer.followUpWeb`), which of its characters were typed isn't known (review of 0.7.8:
+    /// "https://" typed, the rest pasted).
+    var linePasted = false
+    var sentLinePasted = false
     var seesImages: () -> Bool = { false }
     /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
     /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
@@ -441,7 +447,7 @@ struct ReplyState {
         context = nil
         image = nil
         escapedPrompt = nil
-        pastedSites = []
+        (pastedSites, linePasted, sentLinePasted) = ([], false, false)
         followUpEnded()
     }
 

@@ -375,4 +375,103 @@ struct ConversationReviewTests {
         #expect(german.phase == us.phase && german.draft == us.draft && german.isQuestionChat == us.isQuestionChat,
                 "⌥L: \(german.phase) \(german.draft); ⇧2: \(us.phase) \(us.draft)")
     }
+
+    // MARK: - Third review of the fixes above
+
+    // MARK: 16. Cut off at the token limit: what comes before is kept, what was being written goes
+
+    /// The block closed with both versions, then a note after it cut off at the token limit: both versions are whole.
+    @Test func aNoteCutOffAfterAClosedBlockKeepsItsVersions() {
+        let text = "```drafts\nlabel: Formal\nVersion A.\n---\nlabel: Casual\nVersion B.\n```\nI kept both versions short because you asked for"
+        let parsed = round(text, stopReason: "max_tokens")
+        #expect(parsed.versions == ["label: Formal\nVersion A.", "label: Casual\nVersion B."], "\(parsed)")
+    }
+
+    /// A block closed, then a second one cut off in its version B: B isn't offered as finished.
+    @Test func aSecondBlockCutOffOffersNoHalfVersion() {
+        let text = "```drafts\nOld version.\n```\n```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nHalf written"
+        let parsed = round(text, stopReason: "max_tokens")
+        #expect(!parsed.versions.contains("label: B\nHalf written"), "\(parsed)")
+        #expect(parsed.versions == ["label: A\nVersion A."], "\(parsed)")
+    }
+
+    /// Version B with a whole code block with no language, then a second one cut off with a `---` in it: B isn't offered.
+    @Test func aSecondBareCodeBlockCutOffIsNotTheBlocksEnd() {
+        let text = "```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nFirst:\n```\nls\n```\nSecond:\n```\n---\nkey: val"
+        let parsed = round(text, stopReason: "max_tokens")
+        #expect(parsed.versions == ["label: A\nVersion A."], "\(parsed)")
+    }
+
+    // MARK: 17. Code blocks with no language after the block, and in its last version
+
+    /// A block closed, then a note and a code block with no language with a `---` in it, or an empty one: the code block
+    /// is the answer's, as it always was.
+    @Test func aBareCodeBlockAfterTheBlockStaysOutOfItWhateverIsInIt() {
+        for (code, note) in [("---\nkey: value", "Or use this config:"), ("", "Or leave it blank:")] {
+            let text = "```drafts\nSend this.\n```\n\(note)\n```\n" + (code.isEmpty ? "" : code + "\n") + "```"
+            let parsed = round(text)
+            #expect(parsed.versions == ["Send this."], "\(parsed)")
+            #expect(parsed.answer.contains(note), "\(parsed)")
+            let question = QuestionChat.Drafts.parse(text)
+            #expect(question.versions == ["Send this."], "\(question)")
+            #expect(question.answer == note + "\n```\n" + (code.isEmpty ? "" : code + "\n") + "```", "\(question)")
+        }
+    }
+
+    /// The last (or only) version with a code block with no language and a line after it: all of it is the version, the
+    /// block closed or not.
+    @Test func aBareCodeBlockInTheLastVersionKeepsTheLineAfterIt() {
+        let closed = "```drafts\nlabel: Command\nRun this:\n```\nls -la\n```\nthen tell me.\n```"
+        let parsed = round(closed)
+        #expect(parsed.versions == ["label: Command\nRun this:\nls -la\nthen tell me."], "\(parsed)")
+        #expect(parsed.answer.isEmpty, "\(parsed)")
+        #expect(QuestionChat.Drafts.parse(closed).versions == ["label: Command\nRun this:\nls -la\nthen tell me."])
+        let open = "```drafts\nlabel: A\nVersion A.\n---\nlabel: B\nRun:\n```\nls\n```\nthen tell me."
+        #expect(round(open).versions == ["label: A\nVersion A.", "label: B\nRun:\nls\nthen tell me."], "\(round(open))")
+    }
+
+    // MARK: 18. An address made with pasted text
+
+    /// An AI command on pasted text, then a follow-up whose address is partly pasted (its host and path pasted after
+    /// "https://" or "www." typed, or "https://" and the rest pasted one after the other): it isn't one the user typed,
+    /// sent or sent again after it failed.
+    @Test func anAddressMadeWithPastedTextIsNotTaken() {
+        for (typed, pastes) in [("see https://", ["outside.example/test"]), ("see www.", ["outside.example/test"]),
+                                ("see ", ["https://", "outside.example/test"])] {
+            let composer = composer()
+            pick("translate", composer)
+            _ = composer.pasted(.text("Bonjour à tous"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+            let id = started(composer.handleKeyDown(enterKey).effects) ?? 0
+            _ = composer.receive(line("```drafts\nHello everyone.\n```"), isFinal: true, id: id)
+            type(typed, composer)
+            for piece in pastes { _ = composer.pasted(.text(piece), id: clipboardRead(composer.handleKeyDown(paste).effects)) }
+            #expect(composer.refineText.hasSuffix("outside.example/test"), "\(composer.refineText)")
+            let next = started(composer.handleKeyDown(enterKey).effects) ?? 0
+            #expect(next != 0 && composer.questionConversation?.web == .only([]),
+                    "\(typed) \(pastes): \(String(describing: composer.questionConversation?.web))")
+            _ = composer.fail("boom", id: next)
+            #expect(composer.refineText.hasSuffix("outside.example/test"))
+            #expect(started(composer.handleKeyDown(enterKey).effects) != nil && composer.questionConversation?.web == .only([]))
+        }
+    }
+
+    /// A question about a selection (only the addresses typed are reached), with an address pasted in the draft: it
+    /// isn't one the user typed.
+    @Test func aQuestionAboutASelectionReachesNoAddressPastedInIt() {
+        let composer = composer()
+        composer.readSelection = { Composer.Selection(text: "Text from another app", range: 0..<21) }
+        pick("question", composer)
+        type("summarize ", composer)
+        _ = composer.pasted(.text("https://outside.example/test"), id: clipboardRead(composer.handleKeyDown(paste).effects))
+        #expect(composer.draft.hasSuffix("summarize https://outside.example/test"), "\(composer.draft)")
+        #expect(started(composer.handleKeyDown(enterKey).effects) != nil)
+        #expect(composer.questionConversation?.web == .only([]), "\(String(describing: composer.questionConversation?.web))")
+        // Typed, as before: reached.
+        let typed = self.composer()
+        typed.readSelection = { Composer.Selection(text: "Text from another app", range: 0..<21) }
+        pick("question", typed)
+        type("summarize https://swift.org", typed)
+        _ = typed.handleKeyDown(enterKey)
+        #expect(typed.questionConversation?.web == .only(SessionWeb.addresses(in: "https://swift.org")))
+    }
 }

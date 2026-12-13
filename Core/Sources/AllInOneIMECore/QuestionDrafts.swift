@@ -113,43 +113,29 @@ extension QuestionChat {
 
         /// The places in `lines` (an answer all in) of the "```" alone that open a code block in a version (review of
         /// 0.7.8: a code block with no language closed the block at its first fence, the rest of it shown as the answer).
-        /// How many a block has up to the next block doesn't tell which closes it (a code block after it has them too:
-        /// its text was taken into the last version). They pair up as code in its versions only up to the last pair
-        /// after which the block plainly goes on: to another version (a `separator` line before the next bare fence),
-        /// or to its end (nothing at all before the next one, nor before the next block or the answer's end: an empty
-        /// code block, or one opened with nothing after it, is none). Else the first closes it, as while it comes in;
-        /// one that never closes is the model's forgetting (`AICommand.closingBlock`).
-        static func bareOpenings(_ lines: [String]) -> Set<Int> {
-            var openings: Set<Int> = [], bare: [Int] = [], goesOn: [Bool] = [], tagged = false, inBlock = false
-            // What is after the last bare fence so far: a separator line (not in code with a language), anything at all.
-            var separated = false, empty = true
-            func endFence() {
-                if !bare.isEmpty { goesOn.append(separated || empty) }
-                (separated, empty) = (false, true)
-            }
-            func endBlock() {
-                endFence()
-                // Pair k is bare[2k] and bare[2k + 1], the block going on after it where goesOn[2k + 1] says so.
-                let pairs = stride(from: 1, to: bare.count, by: 2).filter { goesOn[$0] }.last.map { ($0 + 1) / 2 } ?? 0
-                openings.formUnion((0..<pairs).map { bare[2 * $0] })
-                (bare, goesOn) = ([], [])
-            }
+        /// What comes after one doesn't tell whether it opens code in a version or closes the block (a code block after
+        /// the block looks the same, a `---` or nothing in it too: its text was taken into the last version, review of
+        /// 0.7.8); what comes before it does. It opens code only where the version's line before it says code follows (it
+        /// ends with a colon: "Run this:") and a "```" after it in the block can close that (`cutOff`: an answer cut off at
+        /// the token limit, which may end in that code, needs none); any other closes the block, as it always did.
+        static func bareOpenings(_ lines: [String], cutOff: Bool = false) -> Set<Int> {
+            var openings: Set<Int> = [], inBlock = false, inCode = false, introduced = false
             for (index, line) in lines.enumerated() {
                 let line = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                if isOpening(line) {
-                    endBlock()
-                    (tagged, inBlock) = (false, true)
-                } else if inBlock, line == "```", !tagged {
-                    endFence()
-                    bare.append(index)
-                } else if inBlock {
-                    // A fence of a code block with a language ("```swift") and the one closing it are no bare pair.
-                    if line.hasPrefix("```") { tagged = line != "```" }
-                    empty = empty && line.isEmpty
-                    separated = separated || !tagged && line == separator
+                if !inBlock {
+                    (inBlock, inCode, introduced) = (isOpening(line), false, false)
+                } else if inCode {
+                    inCode = line != "```"  // a fence with a language in it doesn't close it, as `isNested` reads it
+                } else if line.hasPrefix("```") {
+                    // A fence with a language ("```swift") opens code, as `isNested` reads it.
+                    let opens = line != "```" || introduced
+                        && (cutOff || lines[(index + 1)...].prefix { !isOpening($0) }.contains(where: isClosing))
+                    if opens, line == "```" { openings.insert(index) }
+                    (inBlock, inCode, introduced) = (opens, opens, false)
+                } else if !line.isEmpty {
+                    introduced = line.hasSuffix(":") || line.hasSuffix("：")
                 }
             }
-            endBlock()
             return openings
         }
 
@@ -162,10 +148,11 @@ extension QuestionChat {
 
         /// The blocks in `lines`, in order: each split at the `separator` lines into its versions, each trimmed, the empty
         /// ones left out, at most `limit` (an AI command's: `AICommand.limit`); a code block in a version (`isNested`)
-        /// neither closes it nor splits it, one with no language too once the answer is all in (`complete`: `bareOpenings`).
-        static func scan(_ lines: [String], limit: Int = limit, complete: Bool = false) -> [Block] {
+        /// neither closes it nor splits it, one with no language too once the answer is all in (`complete`: `bareOpenings`,
+        /// `cutOff` as it says).
+        static func scan(_ lines: [String], limit: Int = limit, complete: Bool = false, cutOff: Bool = false) -> [Block] {
             var blocks: [Block] = [], index = 0
-            let openings = complete ? bareOpenings(lines) : []
+            let openings = complete ? bareOpenings(lines, cutOff: cutOff) : []
             while index < lines.count {
                 guard isOpening(lines[index]) else {
                     index += 1
