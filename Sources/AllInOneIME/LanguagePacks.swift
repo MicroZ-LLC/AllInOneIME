@@ -56,6 +56,32 @@ final class LanguagePackManager: ObservableObject {
         }
     }
 
+    /// Each installed pack's size on disk as last measured, with its record then (`sizeText`).
+    @Published private var sizes: [String: (record: LanguagePackRecord, bytes: Int64)] = [:]
+    private var measuring: Set<String> = []
+
+    /// An installed pack's size on disk, as Settings shows it: measured off the main thread (`LanguagePackStore.size`
+    /// walks the pack's thousands of files, and a view's body asks each time it is drawn), once per installed version;
+    /// "…" until it is.
+    func sizeText(_ pack: LanguagePack) -> String {
+        guard case let .installed(record) = state(pack) else { return "…" }
+        if let size = sizes[pack.id], size.record == record { return ByteCountFormatter.string(fromByteCount: size.bytes, countStyle: .file) }
+        guard !measuring.contains(pack.id) else { return "…" }
+        measuring.insert(pack.id)
+        let store = store
+        DispatchQueue.global(qos: .utility).async {
+            let bytes = store.size(pack)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let packs = LanguagePackManager.shared
+                    packs.measuring.remove(pack.id)
+                    packs.sizes[pack.id] = (record, bytes)
+                }
+            }
+        }
+        return "…"
+    }
+
     func isInstalled(_ pack: LanguagePack) -> Bool {
         // The self-test's own data (`--rime-data`) stands in for the Chinese pack.
         if pack == .chinesePinyin, RimeDirectories.override != nil { return true }
