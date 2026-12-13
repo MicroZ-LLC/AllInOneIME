@@ -95,6 +95,8 @@ final class ICloudSyncController: ObservableObject {
     private var rimeWanted = false
     /// Whether Rime's `sync_dir` may be ours (nil: not known yet, at start): taken out once sync or the learned words go off.
     private var rimeSyncDirSet: Bool?
+    /// The learned words' folder is being looked at on the sync queue (`syncLearnedWords`).
+    private var lookingForLearnedWords = false
     /// Shown, not live: the settings images (`show`).
     private var sample = false
 
@@ -272,15 +274,38 @@ final class ICloudSyncController: ObservableObject {
 
     // API keys and passwords through iCloud Keychain (`applyKeySync`, its marker): ICloudSyncController+Keys.swift.
 
-    /// The learned words: Rime's sync into the shared folder's `rime/`, the other Macs' snapshots downloaded first.
+    /// The learned words: Rime's sync into the shared folder's `rime/`, once the other Macs' snapshots are all on this
+    /// one. The folder is looked at, made and its files asked for on the sync queue (iCloud Drive may be slow to answer);
+    /// Rime's sync, which drops every Chinese session until it ends and would wait there for each file still in iCloud,
+    /// starts back on the main thread only when none had to be asked for. Else the learned words stay wanted, and the
+    /// timer tries again a minute later (`rimeIfDue`).
     func syncLearnedWords() {
-        guard !sample else { return }
+        guard !sample, !lookingForLearnedWords else { return }
         let on = settings
-        guard on.enabled, on.learnedWords, engine.folder.isAvailable else { return }
-        let folder = engine.folder
-        try? FileManager.default.createDirectory(at: rimeFolder, withIntermediateDirectories: true)
-        folder.downloadAll(in: ICloudSync.rimeFolder)
-        rimeSyncDirSet = true
+        guard on.enabled, on.learnedWords else { return }
+        lookingForLearnedWords = true
+        let (folder, rimeFolder) = (engine.folder, rimeFolder)
+        queue.async {
+            let available = folder.isAvailable
+            if available { try? FileManager.default.createDirectory(at: rimeFolder, withIntermediateDirectories: true) }
+            let asked = available ? folder.downloadAll(in: ICloudSync.rimeFolder) : nil
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.lookingForLearnedWords = false
+                    guard let asked else { return }
+                    self.rimeSyncDirSet = true
+                    guard asked == 0 else {
+                        self.rimeWanted = true
+                        return log.notice("iCloud sync: learned words wait for \(asked, privacy: .public) file(s) to come from iCloud")
+                    }
+                    self.syncRimeNow()
+                }
+            }
+        }
+    }
+
+    /// Rime's sync of the learned words, every file of the other Macs' here (`syncLearnedWords`).
+    private func syncRimeNow() {
         if UserDefaults.standard.bool(forKey: Self.rimeResetKey), RimeService.shared.userDataDir != nil {
             resetRimeInstallation()
             UserDefaults.standard.removeObject(forKey: Self.rimeResetKey)
