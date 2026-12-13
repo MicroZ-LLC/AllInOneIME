@@ -108,6 +108,7 @@ enum ClipboardHistoryShared {
             },
             openPermission: { MainActor.assumeIsolated { openPrivacyPage() } },
             imageData: { id in MainActor.assumeIsolated { recorder.store.imageData(id) } },
+            imageFile: { id in MainActor.assumeIsolated { recorder.store.imageFile(id) } },
             clipboardIsNewest: { MainActor.assumeIsolated { recorder.clipboardIsNewest } })
     }
 

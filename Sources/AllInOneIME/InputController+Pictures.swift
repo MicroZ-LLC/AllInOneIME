@@ -7,24 +7,35 @@ import InputMethodKit
 /// InputController.swift, which may not grow), and `@reportissue`'s screenshot (`ReportPictures`).
 extension AllInOneIMEInputController {
     /// Clipboard history's kept image `id` (0.6.8.2), once the key being answered is done: pasted with the app's own paste
-    /// key where Accessibility lets it be posted; else put on the clipboard, for the user's own ⌘V (the row said so).
+    /// key where Accessibility lets it be posted; else put on the clipboard, for the user's own ⌘V (the row said so). Its
+    /// PNG is read off the main thread, the paste made once it is in.
     @MainActor
     func pasteKeptImage(_ id: String, into target: IMKTextInput?) {
-        guard let png = services.clipboardHistory.imageData(id) else {
-            log.notice("clipboard history: a kept image is gone")
-            showNotice(composer.messages.nothingToPaste, client: target)
-            return
+        guard let file = services.clipboardHistory.imageFile(id) else { return keptImageGone(target) }
+        let (controlV, passes, paste) = (Self.pastesOnControlV(target), services.clipboardHistory.canPassPasteKey(), pasteImage)
+        let (box, held) = (WeakBox(self), MainThreadBox(target))
+        Task { @MainActor in
+            let read = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: file) }.value
+            guard let png = read else {
+                box.value?.keptImageGone(held.value)
+                return
+            }
+            guard passes else {
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                pasteboard.setData(png, forType: .png)
+                log.notice("clipboard history: a kept image put on the clipboard (no Accessibility to paste it)")
+                return
+            }
+            await paste(png, controlV)
         }
-        let controlV = Self.pastesOnControlV(target)
-        guard services.clipboardHistory.canPassPasteKey() else {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setData(png, forType: .png)
-            log.notice("clipboard history: a kept image put on the clipboard (no Accessibility to paste it)")
-            return
-        }
-        let paste = pasteImage
-        Task { @MainActor in await paste(png, controlV) }
+    }
+
+    /// A kept image chosen is gone (deleted since): said so.
+    @MainActor
+    private func keptImageGone(_ target: IMKTextInput?) {
+        log.notice("clipboard history: a kept image is gone")
+        showNotice(composer.messages.nothingToPaste, client: target)
     }
 
     /// `@reportissue`'s screenshot (`ReportPicture`): the panel kept as the command trigger is typed; on ⏎, the picture
