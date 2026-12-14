@@ -65,9 +65,10 @@ extension PageContext {
     ///   bare links: `composerThread`). Then a list of other things before a short branch with text of its own beyond a
     ///   label, summed over the branch's levels (`listBeside`: a new chat's heading beside a few chats' names), makes the
     ///   branch the box's own pane.
-    /// - Above the thread: the levels while they add at most a quarter more (`threadGrowth`) or only headings and short
-    ///   labels (`labelsOnly`), or the thread's earlier messages (`earlierMessages`: a reply box in the last message's
-    ///   container), and no pane and no list of other things (`isListPane`) is beside them.
+    /// - Above the thread: the levels while they add at most a quarter more than the thread's own text (`threadGrowth`)
+    ///   or only headings and short labels (`labelsOnly`), or, right above it, the thread's earlier messages
+    ///   (`earlierMessages`: a reply box in the last message's container), and no pane and no list of other things
+    ///   (`isListPane`) is beside them.
     static func scope(in page: PageNode, viewport: CGRect?) -> Scope? {
         guard let way = indexPath(to: { $0.focused && $0.isField }, in: page) else { return nil }
         var nodes = [page]  // the page down to the box
@@ -113,6 +114,7 @@ extension PageContext {
             if let dialog = dialog() { return scope(dialog, thread: textBefore(from: dialog) >= threadBefore) }
             // `shown`: the text the branch shows before the box outside its own form, panes left out (`isLoose`).
             var before = 0, shown = (headings: 0, labels: 0), visible = 0, found: (level: Int, visible: Int)?
+            var above = -1  // the level right above the thread first found: the only one its earlier messages may be at
             for level in stride(from: nodes.count - 2, through: 0, by: -1) {
                 let node = nodes[level], at = way[level]
                 // While no thread is found, the list right before the composer is none of the panes beside the branch.
@@ -124,9 +126,9 @@ extension PageContext {
                 visible += counts.reduce(0, +)
                 if let thread = found {
                     guard !web, !beside, !others.contains(where: { isListPane($0, viewport) }) else { break }
-                    if earlierMessages(level) { found = (level, visible); continue }  // they are the thread's
+                    // The quarter is the thread's own text's, its earlier messages taken or not: never compounding.
                     guard Double(visible) <= Double(thread.visible) * threadGrowth || labelsOnly(others, viewport)
-                    else { break }
+                          || (level == above && earlierMessages(level)) else { break }
                     found = (level, thread.visible)
                     continue
                 }
@@ -135,7 +137,7 @@ extension PageContext {
                 if beside { return boundary(level, own: own, below: below) }
                 if web { return level > 0 ? scope(level, thread: before >= threadBefore) : nil }  // a frame's: the frame
                 guard level < form else { continue }
-                if before >= threadBefore, own > 0 { found = (level, visible); continue }  // the thread first
+                if before >= threadBefore, own > 0 { (found, above) = ((level, visible), level - 1); continue }  // the thread first
                 if isLoose(shown), listBeside(level) { return scope(level + 1, thread: false) }
                 let labels = labelCounts(node.children[..<at].filter { !isPane($0, viewport) }, viewport)
                 shown = (shown.headings + labels.headings, shown.labels + labels.labels)
@@ -200,15 +202,36 @@ extension PageContext {
             return own >= threadBefore ? scope(level, thread: true) : scope(level + 1, thread: below >= threadBefore)
         }
 
-        /// Whether what lies beside the box's branch at `level`, above the thread, is the thread's earlier messages, the box
-        /// in the last one's container (a mail app's inline reply under the latest message): two or more children showing
-        /// text, all before the branch and of its role, nothing showing text after it. The level is the thread then,
-        /// whatever it adds; the limit on its text cuts the oldest first (`nearBox`).
+        /// Whether what lies beside the box's branch at `level`, right above the thread (the branch), is the thread's
+        /// earlier messages, the box in the last one's container (a mail app's inline reply under the latest message): two
+        /// or more children showing text, all before the branch and of its role, nothing showing text after it; each more
+        /// than a label (`labelsAtMost`: never a strip of names) and laid out as the branch, the box's part left out (an
+        /// expanded message), or as another of them (collapsed messages' rows) (`layout`: never a header beside a card);
+        /// no heading in any of them or in the branch (a heading titles a thing of its own: a post, a card, another
+        /// conversation; a thread's subject is above its messages). In Chromium almost every div is an AXGroup: a shared
+        /// role alone tells nothing. The level is the thread then, whatever it adds; the limit on its text cuts the oldest
+        /// first (`nearBox`).
         func earlierMessages(_ level: Int) -> Bool {
-            let node = nodes[level], at = way[level], role = nodes[level + 1].role
+            let node = nodes[level], at = way[level], branch = nodes[level + 1]
             let before = node.children[..<at].filter { visibleCount($0, viewport) > 0 }
-            return before.count >= 2 && before.allSatisfy { $0.role == role }
-                && !node.children[(at + 1)...].contains { visibleCount($0, viewport) > 0 }
+            guard before.count >= 2,
+                  before.allSatisfy({ $0.role == branch.role && visibleCount($0, viewport) > labelsAtMost }),
+                  !node.children[(at + 1)...].contains(where: { visibleCount($0, viewport) > 0 }) else { return false }
+            let own = layout(branch, leaving: way[level + 1]), layouts = before.map { layout($0) }
+            return !(layouts + [own]).contains { $0.contains("AXHeading") } && layouts.indices.allSatisfy { index in
+                layouts[index] == own || layouts.indices.contains { $0 != index && layouts[$0] == layouts[index] }
+            }
+        }
+
+        /// How `node` is laid out: its role, then how each of its children showing text is (`leaving` that one out), in
+        /// order, a run of children laid out alike told once (a message's paragraphs, however many).
+        func layout(_ node: PageNode, leaving: Int? = nil) -> String {
+            var parts: [String] = []
+            for index in node.children.indices where index != leaving && visibleCount(node.children[index], viewport) > 0 {
+                let part = layout(node.children[index])
+                if part != parts.last { parts.append(part) }
+            }
+            return parts.isEmpty ? node.role : "\(node.role)(\(parts.joined(separator: ",")))"
         }
 
         /// Whether a list of other things (`isListPane`, no pane: a plain list, not navigation) before the box's branch at
