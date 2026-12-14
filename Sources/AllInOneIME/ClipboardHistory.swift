@@ -32,11 +32,16 @@ enum ClipboardHistoryShared {
     static var keptLater: () -> Void = {}
     /// The switch and the limit last applied.
     private static var applied: (on: Bool, limit: Int)?
+    /// Whether the config `LiveConfig.currentIfValid` gives is the file as it is now: not while a change to a large one
+    /// is still being read off the main thread (`start`'s `settled`).
+    private static var settingsSettled: () -> Bool = { true }
 
     /// Starts looking, once a second, at launch; and at each paste of ours (`TerminalPaste`): before its write, and its
-    /// put back marked as looked at (`ClipboardRecorder.putBack`).
-    static func start() {
+    /// put back marked as looked at (`ClipboardRecorder.putBack`). `settled`: whether the config file as last read is
+    /// the file as it is now (the input method's `LiveConfig.latest`; always, by default).
+    static func start(settled: @escaping () -> Bool = { true }) {
         guard timer == nil else { return }
+        settingsSettled = settled
         TerminalPaste.lookBeforeWrite = { tick() }
         TerminalPaste.didPutBack = { recorder.putBack(at: $0, asAt: $1) }
         recorder.keptLater = { keptLater() }
@@ -52,11 +57,16 @@ enum ClipboardHistoryShared {
     /// defaults would trim the history to 20, or turn on one the user turned off. Its file is written off the main thread,
     /// an image made ready there. `quick`: for ⌃V's panel, which never waits for it (`ClipboardRecorder.poll(limit:quick:)`:
     /// an image ready by then kept at once; one still being made ready kept, and the panel shown anew, once it is).
+    /// While a change to the config file is still being read (`settingsSettled`), the settings as they were may be the
+    /// ones the user has just changed (the history turned off in Settings, which applied that at once): nothing is
+    /// applied or recorded by them, a copy made meanwhile is looked at once the file is in (`ClipboardRecorder.poll`'s
+    /// `waiting`), one during secure input skipped as ever.
     static func tick(quick: Bool = false) {
         guard let config = LiveConfig.currentIfValid else { return }
-        apply(config)
-        guard config.clipboardHistoryOn else { return }
-        if recorder.poll(limit: config.clipboardHistoryKept, quick: quick) == .recorded {
+        let settled = settingsSettled()
+        if settled { apply(config) }
+        guard config.clipboardHistoryOn || !settled else { return }
+        if recorder.poll(limit: config.clipboardHistoryKept, quick: quick, waiting: !settled) == .recorded {
             log.debug("clipboard history: a copy recorded (\(recorder.store.items.count, privacy: .public) kept)")
         }
     }

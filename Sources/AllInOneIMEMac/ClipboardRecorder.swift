@@ -98,6 +98,8 @@ public final class ClipboardRecorder {
         case same
         /// Being read off the main thread (`readLimit`): recorded, or skipped, once it is.
         case reading
+        /// Not looked at yet: the settings are being read anew (`poll`'s `waiting`); looked at by a look after.
+        case waiting
     }
 
     /// What a look read of a copy (`read`): what it is, as `poll` goes by it.
@@ -181,22 +183,40 @@ public final class ClipboardRecorder {
     /// and kept once it is (`imageQueued` until then). `quick`: the look of a panel about to show (⌃V), which never waits: images made ready
     /// by then, their turn on the main thread not come yet, kept now; one still being made ready is kept, and the panel
     /// shown anew, once it is (`keptLater`): meanwhile the panel offers the image on the clipboard.
+    ///
+    /// A change seen while a read is under way, or while the settings are being read anew (`waiting`: the history may
+    /// just have been turned off), is looked at by a later look; but one made during secure input or in a password
+    /// manager is skipped at once, at the first look that sees it, as ever: looked at later, it would go by whether secure
+    /// input is on then.
     @discardableResult
-    public func poll(limit: Int, quick: Bool = false) -> Outcome {
+    public func poll(limit: Int, quick: Bool = false, waiting: Bool = false) -> Outcome {
         let secure = secureInput()
         let inPasswordManager = PasswordManagers.contains(frontmostApp())
         looking = true
         defer { (wasSecure, wasInPasswordManager, looking) = (secure, inPasswordManager, false) }
         let count = source.changeCount
-        guard count != seen, !reading else {
+        guard count != seen else {
             if quick { addReady() }
             return reading ? .reading : .unchanged
         }
-        seen = count
-        access = source.access
-        guard access == .allowed else { return .notAllowed }
-        guard !secure, !wasSecure else { return .secureInput }
-        guard !inPasswordManager, !wasInPasswordManager else { return .passwordManager }
+        let later = reading || waiting
+        if !later {
+            seen = count
+            access = source.access
+            guard access == .allowed else { return .notAllowed }
+        }
+        guard !secure, !wasSecure else {
+            seen = count
+            return .secureInput
+        }
+        guard !inPasswordManager, !wasInPasswordManager else {
+            seen = count
+            return .passwordManager
+        }
+        guard !later else {
+            if quick { addReady() }
+            return reading ? .reading : .waiting
+        }
         guard let readLimit else { return record(Self.read(source), count: count, date: nil, limit: limit, quick: quick) }
         readOffMain(count: count, limit: limit, within: readLimit)
         return .reading
@@ -225,7 +245,8 @@ public final class ClipboardRecorder {
             if record(copied, count: count, date: date, limit: limit, quick: false) == .recorded, case .text = copied { keptLater?() }
         }
         ClipboardReader.queue.async {
-            let copied = Self.read(source.value)
+            // Its time ran out before its turn (a read before it still running): never read, as one not read in time.
+            let copied = Date() <= deadline ? Self.read(source.value) : nil
             let inTime = Date() <= deadline
             DispatchQueue.main.async { recorded.value(inTime ? copied : nil) }
         }
