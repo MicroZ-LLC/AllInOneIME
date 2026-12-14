@@ -82,22 +82,14 @@ public struct ProcessGitRunner: GitRunning {
         let captured = Captured()
         for (pipe, isError) in [(out, false), (err, true)] {
             reading.enter()
+            // As it comes, not to the end of the pipe first: something git starts in the background (a credential
+            // cache's daemon) may hold the pipe open long after git has exited, and what git printed is kept even so.
             Self.onThreadOfItsOwn {
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                captured.set(data, error: isError)
+                captured.read(pipe.fileHandleForReading, error: isError)
                 reading.leave()
             }
         }
-        let exited = DispatchSemaphore(value: 0)
-        let exit = ExitStatus()
-        let child = pid
-        Self.onThreadOfItsOwn {
-            var status: Int32 = 0
-            var result = waitpid(child, &status, 0)
-            while result == -1, errno == EINTR { result = waitpid(child, &status, 0) }
-            if result == -1 { exit.fail(errno) } else { exit.set(status) }
-            exited.signal()
-        }
+        let (exited, exit) = waitForExit(pid)
         if exited.wait(timeout: .now() + timeout) == .timedOut {
             // Its whole group (ssh and whatever else it started).
             kill(-pid, SIGTERM)
@@ -108,14 +100,29 @@ public struct ProcessGitRunner: GitRunning {
             _ = reading.wait(timeout: .now() + 1)
             throw ExtensionSourceError.timedOut(timeout)
         }
-        _ = reading.wait(timeout: .now() + 5)
-        let (output, errors) = captured.get()
+        // The pipes end at once, unless something git left running holds them: then what was read is what git printed.
+        _ = reading.wait(timeout: .now() + Self.pipesAfterExit)
+        let (output, errors) = captured.take()
         if let failure = exit.failure() {
             throw ExtensionSourceError.git("Couldn't wait for \(executable.lastPathComponent): \(String(cString: strerror(failure)))")
         }
         let raw = exit.get()
         let status = (raw & 0x7f) == 0 ? (raw >> 8) & 0xff : 128 + (raw & 0x7f)
         return GitResult(status: status, output: String(decoding: output, as: UTF8.self), errors: String(decoding: errors, as: UTF8.self))
+    }
+
+    /// `child`'s exit waited for on a thread of its own: signalled once it has ended, with how.
+    private static func waitForExit(_ child: pid_t) -> (DispatchSemaphore, ExitStatus) {
+        let exited = DispatchSemaphore(value: 0)
+        let exit = ExitStatus()
+        onThreadOfItsOwn {
+            var status: Int32 = 0
+            var result = waitpid(child, &status, 0)
+            while result == -1, errno == EINTR { result = waitpid(child, &status, 0) }
+            if result == -1 { exit.fail(errno) } else { exit.set(status) }
+            exited.signal()
+        }
+        return (exited, exit)
     }
 
     /// `work`, which waits (for git, its output, its exit), on a thread of its own, not one of GCD's: a process gets 64 of
@@ -127,12 +134,35 @@ public struct ProcessGitRunner: GitRunning {
         thread.start()
     }
 
-    /// What the two pipes held, read on two threads.
+    /// How long the pipes are read once git has exited before what was read is all it printed (`ProcessOutput`'s rule).
+    static let pipesAfterExit: TimeInterval = 1
+
+    /// What the two pipes held, read on two threads as it comes. Once taken, what they still read (a background job
+    /// left holding them) is dropped.
     private final class Captured: @unchecked Sendable {
         private let lock = NSLock()
         private var output = Data(), errors = Data()
-        func set(_ data: Data, error: Bool) { lock.withLock { if error { errors = data } else { output = data } } }
-        func get() -> (Data, Data) { lock.withLock { (output, errors) } }
+        private var taken = false
+        /// `handle` (standard output, or standard error: `error`) read to its end, a chunk at a time.
+        func read(_ handle: FileHandle, error: Bool) {
+            while true {
+                let chunk = handle.availableData
+                if chunk.isEmpty { return }
+                add(chunk, error: error)
+            }
+        }
+        func add(_ data: Data, error: Bool) {
+            lock.withLock {
+                guard !taken else { return }
+                if error { errors.append(data) } else { output.append(data) }
+            }
+        }
+        func take() -> (Data, Data) {
+            lock.withLock {
+                taken = true
+                return (output, errors)
+            }
+        }
     }
 
     /// How it ended: its wait status, or the error waiting for it gave (errno).
