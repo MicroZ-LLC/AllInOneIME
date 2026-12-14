@@ -424,6 +424,7 @@ extension AllInOneIMEInputController {
         ghostFieldAsked += 1
         if let fieldFrame { return ghostField = .some(fieldFrame()) }
         ghostField = .some(nil)
+        guard !FocusedField.isOwn(app: client.bundleIdentifier()) else { return }  // never this process's own field
         let asked = ghostFieldAsked
         let (box, held, top, read) = (WeakBox(self), MainThreadBox(client), FocusedField.screenTop, Self.focusedFieldReaders.frame)
         DispatchQueue.global(qos: .userInitiated).async {

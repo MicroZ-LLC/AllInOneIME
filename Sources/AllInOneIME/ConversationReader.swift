@@ -7,9 +7,9 @@ import InputMethodKit
 /// What Accessibility tells of the conversation a field is in (`SessionOutput.readConversation`, `AutoLanguage`): the
 /// focused window's title, and, in any app that shows them to Accessibility, the last messages above the field and the
 /// conversation's name (`ConversationWalk`): only where the focused element is a field text is typed in and no search
-/// field, toolbar's field or item of a list, and what was read looks like a conversation's (`ConversationShape`). Where
-/// this app may use Accessibility already (`AXIsProcessTrusted`: never asked for here), never in or around a password
-/// field, never during secure input, within `budget` seconds all told: each call bounded by what is left of it just
+/// field, toolbar's field or item of a list, and what was read looks like a conversation's (`ConversationShape`). Never
+/// in the input method's own apps (`FrontContextReader.isOwn`). Where this app may use Accessibility already
+/// (`AXIsProcessTrusted`: never asked for here), never in or around a password field, never during secure input, within `budget` seconds all told: each call bounded by what is left of it just
 /// before it is made (`string`, `element`, `children`, `selectsText` here), none made once it is spent. Off the main
 /// thread: it waits on the app. Nothing of it is kept or logged here (the rule that refused it at most).
 enum ConversationReader {
@@ -20,7 +20,10 @@ enum ConversationReader {
     /// (the input controller reads that through the field itself). Any thread but the main one.
     static func read(app: String?, parts: ConversationRead.Parts) -> ConversationRead {
         var read = ConversationRead()
-        guard AXIsProcessTrusted(), !SecureInput.isOn, let pid = FocusedField.process(of: app) else { return read }
+        // Never the input method's own windows (its AI conversation, Settings): Accessibility asked of this process
+        // runs here, off the main thread, inside SwiftUI's view graph, and the main thread then waits on its lock.
+        guard let app, !FrontContextReader.isOwn(app), AXIsProcessTrusted(), !SecureInput.isOn,
+              let pid = FocusedField.process(of: app), !FocusedField.isOwn(pid) else { return read }
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         PageContextReader.boundCalls()  // an element not bounded here waits a quarter of a second at most
         let application = AXUIElementCreateApplication(pid)
