@@ -274,11 +274,13 @@ public struct PersonalDictionaryStore: Sendable {
     /// say nothing readable, kept.
     private func tablesSay() -> State {
         var found: [(stored: Stored, written: Date)] = [], kept: [String] = []
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [], writing = Self.writing.withLock { $0 }
         for name in names.sorted() where name.hasSuffix(".dict.yaml") {
             let token = String(name.dropLast(".dict.yaml".count))
             let table = folder.appendingPathComponent(name)
-            guard Self.isToken(token), (try? checkRegular(table)) != nil, let handle = try? FileHandle(forReadingFrom: table) else { continue }
+            // An import's table not listed yet (`writing`): its import may still fail, and takes it away then.
+            guard Self.isToken(token), !writing.contains(token), (try? checkRegular(table)) != nil,
+                  let handle = try? FileHandle(forReadingFrom: table) else { continue }
             let head = (try? handle.read(upToCount: 4096)) ?? Data()
             try? handle.close()
             let lines = String(decoding: head, as: UTF8.self).split(separator: "\n", maxSplits: 2, omittingEmptySubsequences: false)
@@ -530,10 +532,10 @@ public struct PersonalDictionaryStore: Sendable {
                 if let data = originals[index] { try? data.write(to: changes[index].url, options: .atomic) }
                 else { try? fm.removeItem(at: changes[index].url) }
             }
-            if !hadFolder, needsFolder { try? fm.removeItem(at: folder) }
-            if !hadUserDirectory, (try? fm.contentsOfDirectory(atPath: userDirectory.path).isEmpty) == true {
-                try? fm.removeItem(at: userDirectory)
-            }
+            // Only where nothing is in them, in one step: an import writing its table outside the lock may have put its
+            // own in meanwhile, or another committed there.
+            if !hadFolder, needsFolder { SystemFileOps.removeIfEmpty(folder) }
+            if !hadUserDirectory { SystemFileOps.removeIfEmpty(userDirectory) }
             throw error
         }
     }
