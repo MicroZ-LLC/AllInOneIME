@@ -123,9 +123,10 @@ public enum PanelAnchor {
     /// (`AXSelectedTextRange`'s `location` and `length`) and the bounds it tells for a range (`bounds`,
     /// `AXBoundsForRange`): the selection's last character where there is one; else the caret's own (an empty range's,
     /// more than a point high), or right after the character before it. Nil where none is told, or where the range
-    /// doesn't add up (a buggy app's: a location negative or near Int.max), whose offsets would trap.
+    /// doesn't add up (a buggy app's: a location negative or near Int.max, whose offsets would trap; a negative length),
+    /// as a field's range that doesn't is none (`FieldReading.range`).
     public static func accessibilityCaret(location: Int, length: Int, bounds: (_ location: Int, _ length: Int) -> CGRect?) -> CGRect? {
-        guard location >= 0, length <= Int.max - location else { return nil }
+        guard location >= 0, length >= 0, length <= Int.max - location else { return nil }
         if length > 0 { return bounds(location + length - 1, 1) }
         if let caret = bounds(location, 0), caret.height > 1 { return caret }
         // No rect for an empty range: right after the character before.

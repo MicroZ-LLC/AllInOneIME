@@ -21,9 +21,10 @@ struct AccessibilityCaretTests {
         }
     }
 
-    /// A location negative as an Int (2^63 and up as a CFIndex an app meant unsigned) or a selection past Int.max: no
-    /// caret, and nothing asked of the field. (Before the fix, `location + length - 1` and `location - 1` trapped.)
-    @Test(arguments: [(Int.min, 0), (Int.min, 5), (-1, 0), (Int.max - 1, 5), (Int.max, 1), (3, Int.max)])
+    /// A location negative as an Int (2^63 and up as a CFIndex an app meant unsigned), a selection past Int.max, or a
+    /// negative length: no caret, and nothing asked of the field. (Before the fix, `location + length - 1` and
+    /// `location - 1` trapped.)
+    @Test(arguments: [(Int.min, 0), (Int.min, 5), (-1, 0), (Int.max - 1, 5), (Int.max, 1), (3, Int.max), (3, -1)])
     func aRangeThatDoesntAddUpIsNoCaret(_ location: Int, _ length: Int) {
         let field = Field()
         #expect(PanelAnchor.accessibilityCaret(location: location, length: length, bounds: field.bounds) == nil)
@@ -53,11 +54,5 @@ struct AccessibilityCaretTests {
     @Test func aCaretAtTheStartWithoutARectIsNone() {
         let field = Field(emptyRangeHeight: 0)
         #expect(PanelAnchor.accessibilityCaret(location: 0, length: 0, bounds: field.bounds) == nil)
-    }
-
-    /// A negative length (as before): not a selection, the caret at its location.
-    @Test func aNegativeLengthIsTheCaretAtItsLocation() {
-        let field = Field()
-        #expect(PanelAnchor.accessibilityCaret(location: 3, length: -1, bounds: field.bounds) == CGRect(x: 124, y: 500, width: 0, height: 18))
     }
 }
