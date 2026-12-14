@@ -79,6 +79,14 @@ public enum ExceptionLog {
                                 onMain: onMain, stack: stack(), uncaught: uncaught))
     }
 
+    /// An Objective-C exception AppKit catches (raised in an event, a timer, a run loop's source) crashes the process,
+    /// with a crash report, instead of being logged and run on from (0.7.8's audit, the owner's decision): what raised it
+    /// may have left a lock taken, and an input method run on with a lock taken freezes typing in every app. Registered
+    /// (never written to the user's defaults), before the application is made, which reads it.
+    public static func crashOnExceptions(_ defaults: UserDefaults = .standard) {
+        defaults.register(defaults: ["NSApplicationCrashOnExceptions": true])
+    }
+
     /// `lines` joined into messages of at most `limit` UTF-8 bytes each (the unified log cuts one at about 1 KB), a line
     /// longer than that cut to it.
     public static func chunked(_ lines: [String], limit: Int = 900) -> [String] {

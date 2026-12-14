@@ -120,6 +120,9 @@ private let terminationSignal: DispatchSourceSignal = {
 }()
 
 func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
+    // An Objective-C exception AppKit catches crashes the input method with a report, never runs on with a lock taken
+    // (`ExceptionLog.crashOnExceptions`): before the application, which reads it as it is made.
+    ExceptionLog.crashOnExceptions()
     let app = NSApplication.shared
     app.delegate = IMEAppDelegate.shared
     guard let name = Bundle.main.object(forInfoDictionaryKey: "InputMethodConnectionName") as? String,
@@ -216,28 +219,6 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     // A stall of the main thread and the Objective-C exceptions logged, with their threads and stacks (`HangLog`).
     withExtendedLifetime((server, localeChanged, HangLog.start())) { app.run() }
     exit(0)
-}
-
-/// Logs once when librime has finished deploying after launch (keys pass through until then).
-final class RimeReadinessLogger: NSObject {
-    static let shared = RimeReadinessLogger()
-    private let started = Date()
-
-    func start() {
-        Timer.scheduledTimer(timeInterval: 0.05, target: self, selector: #selector(check(_:)), userInfo: nil, repeats: true)
-    }
-
-    @objc private func check(_ timer: Timer) {
-        let elapsed = Date().timeIntervalSince(started)
-        if RimeService.shared.isReady {
-            timer.invalidate()
-            log.info("Rime ready \(elapsed, format: .fixed(precision: 2))s after launch")
-            MainActor.assumeIsolated { LaunchWarmUp.run() }
-        } else if elapsed > 300 {
-            timer.invalidate()
-            log.error("Rime still deploying after 300s")
-        }
-    }
 }
 
 /// Deploys the Chinese pack into the user's directory now, so the first keystroke after installing

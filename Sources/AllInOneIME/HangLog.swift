@@ -5,16 +5,26 @@ import Foundation
 /// Objective-C exception the system's frameworks swallowed had left taken, and nothing said which thread or why): a
 /// stall of the main thread, with its stack as it waits and the other threads' top frames (`MainThreadWatchdog`, the
 /// input method's watch: `StallWatch.standard`), and the Objective-C exceptions, with the thread and the stack it was
-/// raised on (`ExceptionLog`). Names, threads and stacks are public; the start of an exception's reason, which may quote
-/// a string, is private.
+/// raised on (`ExceptionLog`); and for `@reportissue`, the last crash (`CrashReports`). Names, threads and stacks are
+/// public; the start of an exception's reason, which may quote a string, is private.
 enum HangLog {
-    /// Starts both, on the main thread; the watchdog is kept for as long as the input method runs.
+    /// Starts both, on the main thread; the watchdog is kept for as long as the input method runs. The last crash's
+    /// report is read in the background.
     static func start() -> MainThreadWatchdog {
         ExceptionLog.install { tell($0) }
+        DispatchQueue.global(qos: .utility).async { recordLastCrash() }
         return MainActor.assumeIsolated {
             MainThreadWatchdog(watch: .standard, every: 0.25, report: { line in log.error("\(line, privacy: .public)") },
                                stalled: { frames in RecentProblems.shared.withLock { $0.record(.hang, stack: frames, at: Date()) } })
         }
+    }
+
+    /// The newest crash report macOS wrote for the input method, kept for `@reportissue` (its time, what it was and its
+    /// own frames: `RecentProblems`, which lists it only if it is of the last day). Off the main thread: it reads files.
+    private static func recordLastCrash() {
+        guard let crash = CrashReports.newest() else { return }
+        RecentProblems.shared.withLock { $0.record(.crash, name: crash.name, stack: crash.stack, at: crash.time) }
+        log.notice("the last crash: \(crash.name ?? "?", privacy: .public), \(crash.time, privacy: .public)")
     }
 
     /// An exception logged, and kept for `@reportissue` (`RecentProblems`: its name and own frames, never its reason).
