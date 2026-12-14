@@ -27,7 +27,9 @@ public enum JargonLibrary {
 
     /// Where the list is read from unless `Config.jargonFile` names another file.
     public static var defaultURL: URL {
-        CorePaths.configDir.appendingPathComponent("jargon.txt")
+        // A file's name, never looked up (`appendingPathComponent(_:)` asks the file system whether it is a folder), as
+        // `Config.jargonURL` is: asked on every key.
+        CorePaths.configDir.appendingPathComponent("jargon.txt", isDirectory: false)
     }
 
     /// Written when the user creates a list from the settings window: comments only, no entries.
