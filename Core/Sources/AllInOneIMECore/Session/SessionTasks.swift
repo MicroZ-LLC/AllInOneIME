@@ -120,13 +120,6 @@ public struct SaveOutcome: Sendable {
     }
 }
 
-/// An error already said in the interface language (`UIText.describe`), passed on as its message.
-public struct DescribedError: LocalizedError, Sendable {
-    public let message: String
-    public init(message: String) { self.message = message }
-    public var errorDescription: String? { message }
-}
-
 /// What a script extension's run tells the session of the field it belongs to.
 public enum ScriptRunEvent: Sendable {
     case update(CommandRunner.ScriptUpdate)
