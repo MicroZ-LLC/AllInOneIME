@@ -86,7 +86,7 @@ enum TerminalPaste {
 
     /// The app frontmost now (its process id): the one a key posted now goes to.
     @MainActor
-    private static var frontmost: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    static var frontmost: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
 
     /// How long a paste waits once a modifier held is let go before it looks which app is frontmost (`stillFront`): ⌘-Tab
     /// switches apps as ⌘ is let go, and the switch reaches this process a little after.
@@ -280,11 +280,15 @@ enum TerminalPaste {
     /// was on the clipboard before. Where what is on the clipboard can't be kept (`userClipboard`), it couldn't be put
     /// back: the image is put on it, as without Accessibility, and pasted (not once another app is frontmost: left there).
     @MainActor
-    static func pasteImage(_ png: Data, controlV: Bool) async {
+    static func pasteImage(_ png: Data, controlV: Bool) async { await pasteImage(png, controlV: controlV, into: frontmost) }
+
+    /// `pasteImage` into `app`, the one frontmost when the image was chosen (its file read since, off the main thread):
+    /// nothing pasted, the clipboard untouched, once another app is frontmost (`write`), never the image into that one.
+    @MainActor
+    static func pasteImage(_ png: Data, controlV: Bool, into app: pid_t?) async {
         let flags: CGEventFlags = controlV ? .maskControl : .maskCommand
         let provider = ImageProvider(png: png)
         providing = provider
-        let app = frontmost
         let written = await write(provider, for: [.png, .tiff], thenPost: flags, into: app)
         guard case .posted(let ours) = written else {
             providing = nil

@@ -86,6 +86,9 @@ public enum TaskUpdate: Sendable {
     /// The rows of clipboard history's panel `filter` keeps, by their place among those it opened with
     /// (`ClipboardFilter.Index`).
     case clipboardFiltered([Int], filter: String)
+    /// A kept image chosen in ⌃V's panel inside a command, read from its file for read `read`
+    /// (`InputSession.clipboardKeptImage`); nil: it couldn't be read.
+    case clipboardKeptImage(Data?, read: Int)
     /// A provider's connection may be opened now, by `head`, a HEAD made ready and not started (`Converter.warmHead`), as
     /// asked for `target` in the field's focus `focus`: checked again and started in one step (`InputSession.warmDue`).
     case warmDue(WarmHead, target: WarmTarget, focus: Int)
@@ -118,13 +121,6 @@ public struct SaveOutcome: Sendable {
             return (tr("没有存上，原文已复制到剪贴板。", "Not saved; the text is on the clipboard. ") + reason, true, text)
         }
     }
-}
-
-/// An error already said in the interface language (`UIText.describe`), passed on as its message.
-public struct DescribedError: LocalizedError, Sendable {
-    public let message: String
-    public init(message: String) { self.message = message }
-    public var errorDescription: String? { message }
 }
 
 /// What a script extension's run tells the session of the field it belongs to.

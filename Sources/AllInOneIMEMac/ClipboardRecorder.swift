@@ -65,6 +65,14 @@ private struct MainThreadOnly<Value>: @unchecked Sendable {
     init(_ value: Value) { self.value = value }
 }
 
+/// The clipboard source handed to the reader's queue for one read (`ClipboardRecorder.readOffMain`; unchecked: its copies
+/// are read there only, one read at a time, and meanwhile the main thread reads only its change count and access, which
+/// `SystemClipboard` asks AppKit for, never the reader's connection).
+private struct ReadElsewhere: @unchecked Sendable {
+    let value: ClipboardSource
+    init(_ value: ClipboardSource) { self.value = value }
+}
+
 /// Records each copy into `store` (`poll`, on a timer): an image where one was copied (`ClipboardSource.image`; one over
 /// `ClipboardHistoryImage.maxBytes` isn't), else the text copied, as `ClipboardSource.text` reads it, unless
 /// reading it would ask the user (`access` not `.allowed`: nothing is read then, only the change count and the access,
@@ -88,6 +96,17 @@ public final class ClipboardRecorder {
         case notSaved
         /// The newest kept already (a copy of it again).
         case same
+        /// Being read off the main thread (`readLimit`): recorded, or skipped, once it is.
+        case reading
+        /// Not looked at yet: the settings are being read anew (`poll`'s `waiting`); looked at by a look after.
+        case waiting
+    }
+
+    /// What a look read of a copy (`read`): what it is, as `poll` goes by it.
+    enum Copied: Sendable {
+        case marked, notText
+        case image(ClipboardImage)
+        case text(String)
     }
 
     /// Never recorded (nspasteboard.org's markers, which password managers and clipboard tools set, and the older ones of
@@ -115,9 +134,15 @@ public final class ClipboardRecorder {
             DispatchQueue.main.async { main.value(prepared) }
         }
     }
-    /// Told on the main thread when an image made ready off it is kept after the look that found it returned: an open ⌃V
-    /// panel shows its row anew (the input method's `ClipboardHistoryShared`).
+    /// Told on the main thread when a copy read off it (`readLimit`), or an image made ready off it, is kept after the look
+    /// that found it returned: an open ⌃V panel shows its row anew (the input method's `ClipboardHistoryShared`).
     public var keptLater: (() -> Void)?
+    /// How long a copy may take to be read, off the main thread (`ClipboardReader`: one read at a time): an app hands its
+    /// data over only when it is read, and may be slow to (Excel, a remote desktop, a large image), which the main thread
+    /// would wait for. Not read within it, the copy isn't recorded. Nil: read at once, on the calling thread (tests).
+    public var readLimit: TimeInterval?
+    /// A read off the main thread is under way (`readLimit`): a later change waits for it, then is looked at.
+    private var reading = false
     /// A look is under way (`poll`): an image kept within it (made ready at once, or ready as ⌃V looks) isn't told as kept
     /// later.
     private var looking = false
@@ -151,15 +176,20 @@ public final class ClipboardRecorder {
         access = source.access
     }
 
-    /// A look at the clipboard: a change since the last recorded (`limit`: how many are kept), read here, on the main
-    /// thread, as every use of the general pasteboard in the input method is (one object for every thread: read off it
-    /// while `TerminalPaste` wrote it, AppKit crashed); its file written off the main thread after
-    /// (`ClipboardHistoryStore`). An image copied is made ready off the main thread (`imageWork`) and kept once it is
-    /// (`imageQueued` until then). `quick`: the look of a panel about to show (⌃V), which never waits: images made ready
+    /// A look at the clipboard: a change since the last recorded (`limit`: how many are kept), its change count and access
+    /// looked at here, what was copied read off the main thread with `readLimit` (`ClipboardReader`, never AppKit's object
+    /// for the pasteboard, which isn't safe from two threads; `reading` until it is in), else here; its file written off
+    /// the main thread after (`ClipboardHistoryStore`). An image copied is made ready off the main thread (`imageWork`)
+    /// and kept once it is (`imageQueued` until then). `quick`: the look of a panel about to show (⌃V), which never waits: images made ready
     /// by then, their turn on the main thread not come yet, kept now; one still being made ready is kept, and the panel
     /// shown anew, once it is (`keptLater`): meanwhile the panel offers the image on the clipboard.
+    ///
+    /// A change seen while a read is under way, or while the settings are being read anew (`waiting`: the history may
+    /// just have been turned off), is looked at by a later look; but one made during secure input or in a password
+    /// manager is skipped at once, at the first look that sees it, as ever: looked at later, it would go by whether secure
+    /// input is on then.
     @discardableResult
-    public func poll(limit: Int, quick: Bool = false) -> Outcome {
+    public func poll(limit: Int, quick: Bool = false, waiting: Bool = false) -> Outcome {
         let secure = secureInput()
         let inPasswordManager = PasswordManagers.contains(frontmostApp())
         looking = true
@@ -167,16 +197,70 @@ public final class ClipboardRecorder {
         let count = source.changeCount
         guard count != seen else {
             if quick { addReady() }
-            return .unchanged
+            return reading ? .reading : .unchanged
         }
-        seen = count
-        access = source.access
-        guard access == .allowed else { return .notAllowed }
-        guard !secure, !wasSecure else { return .secureInput }
-        guard !inPasswordManager, !wasInPasswordManager else { return .passwordManager }
-        guard Set(source.types).isDisjoint(with: Self.neverRecorded) else { return .marked }
-        if let image = source.image() {
-            let (store, date, generation) = (store, now(), store.generation)
+        let later = reading || waiting
+        if !later {
+            seen = count
+            access = source.access
+            guard access == .allowed else { return .notAllowed }
+        }
+        guard !secure, !wasSecure else {
+            seen = count
+            return .secureInput
+        }
+        guard !inPasswordManager, !wasInPasswordManager else {
+            seen = count
+            return .passwordManager
+        }
+        guard !later else {
+            if quick { addReady() }
+            return reading ? .reading : .waiting
+        }
+        guard let readLimit else { return record(Self.read(source), count: count, date: nil, limit: limit, quick: quick) }
+        readOffMain(count: count, limit: limit, within: readLimit)
+        return .reading
+    }
+
+    /// What was copied, as a look reads it from `source`: its types first (a marked copy's text is never read), then an
+    /// image, then its text.
+    static func read(_ source: ClipboardSource) -> Copied {
+        guard Set(source.types).isDisjoint(with: neverRecorded) else { return .marked }
+        if let image = source.image() { return .image(image) }
+        return source.text().map(Copied.text) ?? .notText
+    }
+
+    /// The copy at change count `count` read off the main thread (on `ClipboardReader`'s queue), then recorded on it as
+    /// `poll` records one, as copied now; not where it wasn't read within `seconds`, something else was copied meanwhile
+    /// (the next look reads that one), or the history was cleared or turned off. A text kept is told as kept later
+    /// (`keptLater`; an image is as it is kept). `reading` until the read ends, in time or not: a look meanwhile starts no
+    /// other read behind it (an app that never hands its data over would pile them up).
+    private func readOffMain(count: Int, limit: Int, within seconds: TimeInterval) {
+        reading = true
+        let (source, date, generation, deadline) = (ReadElsewhere(source), now(), store.generation, Date().addingTimeInterval(seconds))
+        let recorded = MainThreadOnly { [weak self] (copied: Copied?) in
+            guard let self else { return }
+            reading = false
+            guard let copied, self.source.changeCount == count, store.generation == generation else { return }
+            if record(copied, count: count, date: date, limit: limit, quick: false) == .recorded, case .text = copied { keptLater?() }
+        }
+        ClipboardReader.queue.async {
+            // Its time ran out before its turn (a read before it still running): never read, as one not read in time.
+            let copied = Date() <= deadline ? Self.read(source.value) : nil
+            let inTime = Date() <= deadline
+            DispatchQueue.main.async { recorded.value(inTime ? copied : nil) }
+        }
+    }
+
+    /// `copied` (at change count `count`) recorded, as `poll` records a copy: as copied at `date`, or now.
+    private func record(_ copied: Copied, count: Int, date: Date?, limit: Int, quick: Bool) -> Outcome {
+        switch copied {
+        case .marked:
+            return .marked
+        case .notText:
+            return .notText
+        case let .image(image):
+            let (store, date, generation) = (store, date ?? now(), store.generation)
             let preparing = PreparingImage()
             preparing.add = { [weak self] prepared in
                 guard let self else { return .imageQueued }
@@ -187,12 +271,12 @@ public final class ClipboardRecorder {
             imageWork({ preparing.prepared(store.prepare(image)) }) { preparing.added($0) }
             if quick { addReady() }
             return preparing.outcome
+        case let .text(text):
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .blank }
+            guard text.utf16.count <= ClipboardHistoryItem.maxLength * 4, text.count <= ClipboardHistoryItem.maxLength else { return .tooLong }
+            newestSeen = count
+            return store.record(text, at: date ?? now(), limit: limit) ? .recorded : .same
         }
-        guard let text = source.text() else { return .notText }
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .blank }
-        guard text.utf16.count <= ClipboardHistoryItem.maxLength * 4, text.count <= ClipboardHistoryItem.maxLength else { return .tooLong }
-        newestSeen = count
-        return store.record(text, at: now(), limit: limit) ? .recorded : .same
     }
 
     /// An image made ready off the main thread, copied at `date` (change count `count`), kept (`limit` at most), unless the

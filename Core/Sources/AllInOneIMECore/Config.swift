@@ -319,7 +319,9 @@ public struct Config: Codable, Equatable, Sendable {
         #else
         let path = typed
         #endif
-        return URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        // A file's name, never looked up: whether it is a folder is asked of the file system otherwise, on every key (the
+        // jargon list followed, `LiveJargon`), where the file may be on a network volume.
+        return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: false)
     }
 
     public init(

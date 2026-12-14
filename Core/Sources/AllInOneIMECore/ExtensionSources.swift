@@ -952,10 +952,10 @@ public struct ExtensionSourceManager: Sendable {
         }
     }
 
+    /// Staging removed once nothing is in it, in one step (`SystemFileOps.removeIfEmpty`): a clone started meanwhile on
+    /// another thread (an add from Settings while the cleanup at launch runs off the main thread) is never deleted with it.
     private func removeStagingIfEmpty() {
-        if (try? FileManager.default.contentsOfDirectory(atPath: stagingFolder.path))?.isEmpty == true {
-            try? FileManager.default.removeItem(at: stagingFolder)
-        }
+        SystemFileOps.removeIfEmpty(stagingFolder)
     }
 
     /// Looks for what's new: fetches the branch, and lists the commits after the clone's (`updates`); whether Update can

@@ -286,12 +286,12 @@ extension SelfTest {
         keptImages.recordImage(shot, at: now - 120, limit: 20)
         controller.services.clipboardHistory = ClipboardHistoryServices(
             state: { .recording }, items: { keptImages.items }, canPassPasteKey: { true }, firstShowing: { false }, now: { now },
-            imageData: { keptImages.imageData($0) }, clipboardIsNewest: { true })
+            imageData: { keptImages.imageData($0) }, imageFile: { keptImages.imageFile($0) }, clipboardIsNewest: { true })
         // The image just copied is on the clipboard still: its kept row stands for it, first.
         controller.peekClipboard = { .image(Data([0x89, 0x50, 0x4E, 0x47])) }
         var imagesPasted: [(Data, Bool)] = []
         let savedImagePaste = controller.pasteImage
-        controller.pasteImage = { imagesPasted.append(($0, $1)) }
+        controller.pasteImage = { png, controlV, _ in imagesPasted.append((png, controlV)) }
         // Its larger picture beside the panel (0.7.0), from the self-test's history.
         let preview = ImagePreview.shared
         let savedKeptImage = preview.keptImage

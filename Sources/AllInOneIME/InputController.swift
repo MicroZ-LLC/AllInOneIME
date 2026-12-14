@@ -127,14 +127,14 @@ final class AllInOneIMEInputController: IMKInputController {
         get { leftovers.copyText }
         set { leftovers.copyText = newValue }
     }
-    /// ⌘V or ⌃V in a draft: what the clipboard has for it (`clipboardContent`: its text, else an image), read only once
-    /// the key is answered and never during secure input (the self-test supplies its own and never reads the real
-    /// clipboard).
-    var readClipboard: () -> ClipboardContent = { AllInOneIMEInputController.clipboardContent(NSPasteboard.general) }
+    /// ⌘V or ⌃V in a draft: what the clipboard has for it (`SystemClipboard.content`: its text, else an image), read off
+    /// the main thread once the key is answered, never during secure input (`readClipboardAfterKey`). The self-test's own
+    /// here, used instead (it never reads the real clipboard).
+    var readClipboard: (() -> ClipboardContent)?
     /// ⌃V opening clipboard history (a read with an id below 0): the clipboard's text, or that it has an image, told by its
     /// types (`.image` with no data: the panel's first row says so, and what is chosen there never needs it; in a command
-    /// that row reads the clipboard again, with `readClipboard`). The self-test supplies its own.
-    var peekClipboard: () -> ClipboardContent = { AllInOneIMEInputController.clipboardContent(NSPasteboard.general, imageData: false) }
+    /// that row reads the clipboard again, as `readClipboard`). The self-test's own here, used instead.
+    var peekClipboard: (() -> ClipboardContent)?
     /// Whether a draft started with an image on the clipboard warms Vision up (`warmUpScreenshotReading`; not in the
     /// self-test: it would look at the real clipboard's types).
     var warmsUpVision = true
@@ -377,7 +377,7 @@ final class AllInOneIMEInputController: IMKInputController {
     var keysReachField: (@MainActor (IMKTextInput) -> Bool)?
     /// A kept image pasted with the app's paste key, the clipboard put back after (`TerminalPaste.pasteImage`; the
     /// self-test records it instead).
-    var pasteImage: @MainActor (Data, Bool) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1) }
+    var pasteImage: @MainActor (Data, Bool, pid_t?) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1, into: $2) }
 
     /// Whether the app's own paste key in `client` is ⌃V (a terminal, a code editor: its terminal's Claude Code takes
     /// images on it, its Vim mode selects a block), not ⌘V (0.6.8.2, clipboard history's image and ⌃V again).
@@ -748,16 +748,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 copyText(text)
             case let .readClipboard(id):
                 if id < 0 { opensHistory = true }
-                // After the key has been answered: if macOS asks whether this may read the clipboard, the app isn't left
-                // waiting for the key (and doesn't paste on its own meanwhile).
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    // Nothing is read during secure input.
-                    let content = self.services.secureInputActive() ? .none : id < 0 ? self.peekClipboard() : self.readClipboard()
-                    // Only how much: never the text or the image itself.
-                    log.notice("clipboard for \(id < 0 ? "clipboard history" : "a command", privacy: .public): \(Self.logged(content), privacy: .public)")
-                    self.received(.clipboard(content, id: id))
-                }
+                readClipboardAfterKey(id: id)
             case .keyboardLayout:
                 applyKeyboardLayout(client: target)
                 // The menu bar icon shows Code's mark while the field being typed in is in Code.

@@ -2270,8 +2270,8 @@ struct SettingsView: View {
             Button(tr("保留", "Keep"), role: .cancel) { packToRemove = nil }
         } message: {
             if let pack = packToRemove {
-                Text(tr("占用 \(ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file))；以后用 ＋ 加回来时要重新下载。",
-                        "It takes \(ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file)); adding the language back with + downloads it again."))
+                Text(tr("占用 \(packs.sizeText(pack))；以后用 ＋ 加回来时要重新下载。",
+                        "It takes \(packs.sizeText(pack)); adding the language back with + downloads it again."))
             }
         }
         .confirmationDialog(packToDelete.map { tr("移除\($0.name.text(chinese: true))语言包？", "Remove the \($0.name.en) language pack?") } ?? "",
@@ -2283,8 +2283,8 @@ struct SettingsView: View {
             Button(tr("取消", "Cancel"), role: .cancel) { packToDelete = nil }
         } message: {
             if let pack = packToDelete {
-                Text(tr("\(pack.name.text(chinese: true))也会从输入语言里移除。占用 \(ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file))；以后用 ＋ 加回来时要重新下载。",
-                        "\(pack.name.en) is removed from your input languages too. It takes \(ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file)); adding it back with + downloads it again."))
+                Text(tr("\(pack.name.text(chinese: true))也会从输入语言里移除。占用 \(packs.sizeText(pack))；以后用 ＋ 加回来时要重新下载。",
+                        "\(pack.name.en) is removed from your input languages too. It takes \(packs.sizeText(pack)); adding it back with + downloads it again."))
             }
         }
     }
@@ -2575,7 +2575,7 @@ struct SettingsView: View {
     /// What a language's chip says about its pack: the version, its size, where it came from, and Remove….
     @ViewBuilder private func packInfo(_ pack: LanguagePack) -> some View {
         if case let .installed(record) = packs.state(pack) {
-            let size = ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file)
+            let size = packs.sizeText(pack)
             LabeledContent {
                 Button(tr("移除…", "Remove…")) { packToDelete = pack }
             } label: {

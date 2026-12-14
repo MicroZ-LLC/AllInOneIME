@@ -28,38 +28,34 @@ public struct ClipboardSnapshot: Sendable {
 
     /// `take`, read off the main thread, which never waits on it: nil also where it isn't all read within `limit` (an
     /// app's data handed over only when read, and slow to come: a busy app; it is left to come on its own), or where
-    /// something else was copied meanwhile.
+    /// something else was copied meanwhile. Read on the clipboard reader's queue through a connection of its own
+    /// (`ClipboardReader`), never AppKit's object for `pasteboard`, which the main thread may use meanwhile.
     @MainActor
     public static func take(_ pasteboard: NSPasteboard, access: ClipboardAccess, within limit: TimeInterval) async -> ClipboardSnapshot? {
         guard canTake(pasteboard, access: access) else { return nil }
-        let was = pasteboard.changeCount
-        let snapshot = await withCheckedContinuation { continuation in
-            let read = Read(pasteboard, continuation)
-            DispatchQueue.global(qos: .userInitiated).async { read.answer(take(read.pasteboard, access: access)) }
-            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + limit) { read.answer(nil) }
-        }
-        return pasteboard.changeCount == was ? snapshot : nil
+        let (was, name) = (pasteboard.changeCount, pasteboard.name)
+        let snapshot = await ClipboardReader.read(within: limit) { read(name) }
+        return pasteboard.changeCount == was ? snapshot ?? nil : nil
     }
 
-    /// A read of a pasteboard on another thread, answered once: with what it read, or nil at its time limit, whichever
-    /// comes first.
-    private final class Read: @unchecked Sendable {
-        let pasteboard: NSPasteboard
-        private let lock = NSLock()
-        private var continuation: CheckedContinuation<ClipboardSnapshot?, Never>?
-
-        init(_ pasteboard: NSPasteboard, _ continuation: CheckedContinuation<ClipboardSnapshot?, Never>) {
-            self.pasteboard = pasteboard
-            self.continuation = continuation
-        }
-
-        func answer(_ snapshot: ClipboardSnapshot?) {
-            let waiting = lock.withLock {
-                defer { continuation = nil }
-                return continuation
+    /// The pasteboard named `name` as it is now: each item's types, in its order, with their data (`take`, on the
+    /// reader's queue). Nil where any of it can't be read (an item or its types not listed, a type's data not given):
+    /// put back without it, the user's clipboard would lose it.
+    static func read(_ name: NSPasteboard.Name) -> ClipboardSnapshot? {
+        guard let connection = PasteboardConnection(name), connection.complete else { return nil }
+        var items: [[(type: NSPasteboard.PasteboardType, data: Data)]] = []
+        for item in connection.items {
+            var kept: [(type: NSPasteboard.PasteboardType, data: Data)] = []
+            for type in item.types {
+                guard let data = connection.data(item, type) else {
+                    fieldLog.notice("clipboard: not kept to put back after our paste, a type of it can't be read")
+                    return nil
+                }
+                kept.append((NSPasteboard.PasteboardType(type), data))
             }
-            waiting?.resume(returning: snapshot)
+            items.append(kept)
         }
+        return ClipboardSnapshot(items: items)
     }
 
     /// Put back on `pasteboard`, in its order.
