@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AVFoundation
 import Foundation
 import Speech
@@ -183,10 +184,8 @@ final class DictationSession: @unchecked Sendable {
     /// The recording was stopped (`stopAudio`): a microphone not started yet never is.
     private var audioStopped = false
     private var continuation: AsyncStream<AnalyzerInput>.Continuation?
-    private var inputFormat: AVAudioFormat?
-    private var targetFormat: AVAudioFormat?
-    private var converter: AVAudioConverter?
-    private var pending: [AVAudioPCMBuffer] = []
+    /// The audio converted to the analyzer's format (`lock`).
+    private let audio = DictationAudio()
     private var inputEnded = false
     private var cancelled = false
     private var finished = false
@@ -333,7 +332,7 @@ final class DictationSession: @unchecked Sendable {
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceError.noMicrophone }
-            lock.withLock { inputFormat = format }
+            lock.withLock { audio.input(format) }
             input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
                 self?.feed(buffer)
             }
@@ -348,7 +347,7 @@ final class DictationSession: @unchecked Sendable {
 
     private func startFile(_ url: URL, speed: Double) throws {
         let file = try AVAudioFile(forReading: url)
-        lock.withLock { inputFormat = file.processingFormat }
+        lock.withLock { audio.input(file.processingFormat) }
         let task = Task.detached { [weak self] in
             let chunk: AVAudioFrameCount = 4096
             while !Task.isCancelled, let self {
@@ -388,11 +387,7 @@ final class DictationSession: @unchecked Sendable {
             loudness += (level - loudness) * (level > loudness ? 0.6 : 0.25)
             VoiceLevel.heard(loudness)
         }
-        if let targetFormat {
-            if let converted = convert(buffer, to: targetFormat) { continuation?.yield(AnalyzerInput(buffer: converted)) }
-        } else if let copy = buffer.copy() as? AVAudioPCMBuffer {
-            pending.append(copy)  // the tap reuses its buffers
-        }
+        if let converted = audio.add(buffer) { continuation?.yield(AnalyzerInput(buffer: converted)) }
     }
 
     /// How loud `buffer` is, 0…1: its first channel's RMS, from −50 dBFS (a quiet room) to −10 dBFS (speaking up close).
@@ -411,14 +406,7 @@ final class DictationSession: @unchecked Sendable {
     private func setTargetFormat(_ format: AVAudioFormat) {
         lock.lock()
         defer { lock.unlock() }
-        targetFormat = format
-        if let inputFormat, inputFormat != format {
-            converter = AVAudioConverter(from: inputFormat, to: format)
-        }
-        for buffer in pending {
-            if let converted = convert(buffer, to: format) { continuation?.yield(AnalyzerInput(buffer: converted)) }
-        }
-        pending.removeAll()
+        for converted in audio.setTarget(format) { continuation?.yield(AnalyzerInput(buffer: converted)) }
         if inputEnded {
             drainConverter()
             continuation?.finish()
@@ -433,7 +421,7 @@ final class DictationSession: @unchecked Sendable {
         // Audio queued before the format was known is flushed by setTargetFormat first.
         if cancelled {
             continuation?.finish()
-        } else if targetFormat != nil {
+        } else if audio.target != nil {
             drainConverter()
             continuation?.finish()
         }
@@ -441,37 +429,6 @@ final class DictationSession: @unchecked Sendable {
 
     /// The sample-rate converter holds back a few milliseconds; hand them over at the end. Caller holds the lock.
     private func drainConverter() {
-        guard let converter, let targetFormat,
-              let output = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: 4096) else { return }
-        var error: NSError?
-        let status = converter.convert(to: output, error: &error) { _, inputStatus in
-            inputStatus.pointee = .endOfStream
-            return nil
-        }
-        if status != .error, output.frameLength > 0 { continuation?.yield(AnalyzerInput(buffer: output)) }
-    }
-
-    /// Converts to the analyzer's format (sample rate, sample type, channels). Caller holds the lock.
-    private func convert(_ buffer: AVAudioPCMBuffer, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
-        guard let converter else {
-            // Same format: still copy, the tap reuses its buffers.
-            return buffer.format == format ? buffer.copy() as? AVAudioPCMBuffer : nil
-        }
-        let ratio = format.sampleRate / buffer.format.sampleRate
-        let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 32
-        guard let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
-        var supplied = false
-        var error: NSError?
-        let status = converter.convert(to: output, error: &error) { _, inputStatus in
-            if supplied {
-                inputStatus.pointee = .noDataNow
-                return nil
-            }
-            supplied = true
-            inputStatus.pointee = .haveData
-            return buffer
-        }
-        guard status != .error, error == nil, output.frameLength > 0 else { return nil }
-        return output
+        if let output = audio.drain() { continuation?.yield(AnalyzerInput(buffer: output)) }
     }
 }
