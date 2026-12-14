@@ -1,3 +1,4 @@
+import AllInOneIMEMac
 import AppKit
 import ApplicationServices
 import os
@@ -15,6 +16,12 @@ import os
 /// when it didn't (the controller answers the same key handed over again by the app as it did here: `KeyEchoes`). Every
 /// app, whatever it's built with, the same.
 ///
+/// The tap runs on a thread of its own (0.7.8, the owner's decision after the input method froze a Mac: on the main run
+/// loop, every key of every app waited on this process's main thread). Its callback answers each key at once from what
+/// the main thread publishes (`KeyTapState`: whether something of ours that takes keys shows, the keys taken), and hands
+/// the main thread only a key that something may want, and ⌃V, waiting at most `askLimit` for it to get to the key
+/// (`MainQueueAsk`): a main thread that doesn't is behind, and keys go on to the app unasked until it answers again.
+///
 /// The tap is on only while this input method is in use (a field of its own attached): with another input method no key
 /// of any app waits on this process.
 ///
@@ -26,23 +33,34 @@ final class KeyGuard {
     static let shared = KeyGuard()
     private let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "KeyGuard")
 
+    /// How long the tap's thread waits for the main thread to get to a key it asked about: well under the time macOS
+    /// gives a tap's callback before it turns the tap off, well over what a key takes the main thread when it isn't
+    /// held up.
+    nonisolated static let askLimit: TimeInterval = 0.5
+
     private var tap: CFMachPort?
-    /// Keys whose key down the tap took: their key up is taken too.
-    private var takenKeys: Set<Int64> = []
     /// Asked for each key down: nil, not one for the input method now (it goes on untouched); true, the input method took
     /// it (it goes no further); false, the input method had it and left it to the app.
     private var handler: ((CGEvent) -> Bool?)?
+    /// Whether something of `owner`'s that takes keys at the tap shows now (`KeyTapState.wantsKeys`).
+    private var wantsKeys: (() -> Bool)?
     private var saidUntrusted = false
     private weak var owner: AnyObject?
+    /// Tells the tap's thread what shows each time the main run loop has done a round of work (`publish`).
+    private var publisher: CFRunLoopObserver?
 
     /// Off for the self-test: its controller drives fake fields, and the user's real keys meanwhile are no keys for it.
     var disabled = false
 
     /// `owner`'s handler, from its field's activation: the tap made first if it isn't yet and Accessibility allows it.
-    func attach(_ owner: AnyObject, handler: @escaping (CGEvent) -> Bool?) {
+    /// `wantsKeys`: whether a key down may be `handler`'s now (asked on the main thread as it goes idle).
+    func attach(_ owner: AnyObject, wantsKeys: @escaping () -> Bool, handler: @escaping (CGEvent) -> Bool?) {
         guard !disabled else { return }
         self.owner = owner
         self.handler = handler
+        self.wantsKeys = wantsKeys
+        keyTap.state.withLock { $0.attach() }
+        publish()
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) } else { makeTap() }
     }
 
@@ -55,9 +73,23 @@ final class KeyGuard {
         guard self.owner === owner else { return }
         self.owner = nil
         handler = nil
-        takenKeys.removeAll()
+        wantsKeys = nil
+        keyTap.state.withLock { $0.detach() }
         // Off while another input method (or none) is in use: no key of any app waits on this process then.
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+    }
+
+    /// What the tap's thread reads: whether something that takes keys shows now.
+    func publish() {
+        let wanted = handler != nil && wantsKeys?() == true
+        keyTap.state.withLock { if $0.attached { $0.wantsKeys = wanted } }
+    }
+
+    /// The main thread's answer to a key down the tap's thread asked about: whether the input method took it. What shows
+    /// after it is told the tap's thread before its next key (⌃V opened clipboard history: the ↓ after it is the panel's).
+    fileprivate func answer(_ event: CGEvent) -> Bool {
+        defer { publish() }
+        return handler?(event) == true
     }
 
     private func makeTap() {
@@ -75,10 +107,23 @@ final class KeyGuard {
             return
         }
         tap = made
-        let source = CFMachPortCreateRunLoopSource(nil, made, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        keyTap.port = made
+        keyTap.start(CFMachPortCreateRunLoopSource(nil, made, 0))
+        publishEachRound()
         CGEvent.tapEnable(tap: made, enable: true)
-        log.notice("the key tap is on: keys a panel takes are kept from every app")
+        log.notice("the key tap is on, on a thread of its own: keys a panel takes are kept from every app")
+    }
+
+    /// `publish` each time the main run loop has done a round of work (a key handed over by an app, a panel shown or
+    /// hidden by a timer or an answer that came), before it waits or starts the next: an observer of this run loop (made
+    /// on the main thread), not the tap's source.
+    private func publishEachRound() {
+        let activities = CFRunLoopActivity([.beforeTimers, .beforeWaiting]).rawValue
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { _, _ in
+            MainActor.assumeIsolated { KeyGuard.shared.publish() }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetCurrent(), observer, .commonModes)
+        publisher = observer
     }
 
     /// Marked text had to keep a key from an app (a Chromium page, a terminal): the tap isn't on. Made now where
@@ -94,30 +139,78 @@ final class KeyGuard {
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
         log.notice("Accessibility asked for, once: keys a panel takes are kept from apps by marked text until it's allowed")
     }
+}
 
-    /// The tap turned off by macOS (a callback too slow, or secure input's user input): on again, while it's wanted.
-    fileprivate func reenable() {
-        if let tap, handler != nil { CGEvent.tapEnable(tap: tap, enable: true) }
+/// A key's event handed to the main thread: only read there while the tap's thread waits for its answer.
+private final class TapEvent: @unchecked Sendable {
+    let event: CGEvent
+    init(_ event: CGEvent) { self.event = event }
+}
+
+/// The tap's side: its thread, and what the main thread publishes for it (`KeyTapState`).
+private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the main thread, before the thread starts
+    let state = OSAllocatedUnfairLock(initialState: KeyTapState())
+    var port: CFMachPort?
+    private let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "KeyGuard")
+
+    /// The tap's thread: `source` on its own run loop, run for as long as the input method runs.
+    func start(_ source: CFRunLoopSource?) {
+        let thread = Thread {
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+            CFRunLoopRun()
+        }
+        thread.name = "com.allinoneime.key-tap"
+        thread.qualityOfService = .userInteractive
+        thread.start()
     }
 
-    /// Whether the tap takes `event` (true: it goes no further).
-    fileprivate func takes(_ type: CGEventType, _ event: CGEvent) -> Bool {
-        if TerminalPaste.passesTap(type, event) { return false }
-        guard let handler else { return false }
+    /// On the tap's thread: what becomes of `event`.
+    func callback(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+        let pass = Unmanaged.passUnretained(event)
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            // macOS turned the tap off: a key waited too long (the main thread didn't answer in time, or this thread
+            // didn't get to it), or secure input's user input. On again, while it's wanted.
+            if type == .tapDisabledByTimeout { log.error("the key tap timed out: macOS turned it off, on again") }
+            if let port, state.withLock(\.attached) { CGEvent.tapEnable(tap: port, enable: true) }
+            return pass
+        }
+        if PostedKeys.isMarked(event) {
+            // A key we posted: on untouched; its time noted on the main thread, for when the app hands it over.
+            if type == .keyDown, let copy = event.copy() {
+                let posted = TapEvent(copy)
+                DispatchQueue.main.async { MainActor.assumeIsolated { _ = TerminalPaste.passesTap(.keyDown, posted.event) } }
+            }
+            return pass
+        }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
-        if type == .keyUp { return takenKeys.remove(code) != nil }
-        guard type == .keyDown, let took = handler(event) else { return false }
-        if took { takenKeys.insert(code) }
+        switch state.withLock({ $0.route(keyDown: type == .keyDown, keyCode: code, flags: event.flags.rawValue) }) {
+        case .pass: return pass
+        case .take: return nil
+        case .askMain: return ask(event, code: code) ? nil : pass
+        }
+    }
+
+    /// Whether the main thread took the key down `event`; false when it didn't get to it within `askLimit`, which leaves
+    /// it behind until it does.
+    private func ask(_ event: CGEvent, code: Int64) -> Bool {
+        let key = TapEvent(event), asked = ProcessInfo.processInfo.systemUptime
+        let late: @Sendable @MainActor () -> Void = { [log] in
+            let seconds = ProcessInfo.processInfo.systemUptime - asked
+            log.notice("the main thread got to a key at the key tap \(seconds, format: .fixed(precision: 1), privacy: .public) s late")
+        }
+        guard let took = MainQueueAsk.ask(within: KeyGuard.askLimit, late: late, { KeyGuard.shared.answer(key.event) }) else {
+            state.withLock { $0.mainDidNotAnswer() }
+            // Run after the ask it didn't get to: from then on the main thread is asked again.
+            DispatchQueue.main.async { [state] in state.withLock { $0.mainAnswers() } }
+            log.error("the key tap passed a key on: the main thread didn't get to it in \(KeyGuard.askLimit, privacy: .public) s")
+            return false
+        }
+        if took { state.withLock { $0.took(keyCode: code) } }
         return took
     }
 }
 
-/// The tap's callback (a C function: no captures). It runs on the main run loop, where the tap's source is.
-private let keyGuardCallback: CGEventTapCallBack = { _, type, event, _ in
-    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-        MainActor.assumeIsolated { KeyGuard.shared.reenable() }
-        return Unmanaged.passUnretained(event)
-    }
-    let taken = MainActor.assumeIsolated { KeyGuard.shared.takes(type, event) }
-    return taken ? nil : Unmanaged.passUnretained(event)
-}
+private let keyTap = KeyTap()
+
+/// The tap's callback (a C function: no captures). It runs on the tap's own thread (`KeyTap.start`).
+private let keyGuardCallback: CGEventTapCallBack = { _, type, event, _ in keyTap.callback(type, event) }
