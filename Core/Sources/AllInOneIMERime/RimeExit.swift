@@ -11,6 +11,16 @@ extension RimeService {
     /// handlers run in the reverse order of their registration.
     static let endsAtExit: Void = { _ = atexit { RimeService.endAtExit() } }()
 
+    /// How long an exit waits for librime, all told (a start under way, the learned words' sync, the deployment and the
+    /// finalizing), before it ends the process at once (`_exit(0)`: its static destructors not run, as SIGTERM's), so a
+    /// librime that stays busy can't keep the process, and every app's typing with it, waiting; nil: as long as they take.
+    public static var exitWaitLimit: TimeInterval? {
+        get { exitWaitLock.withLock { exitWait } }
+        set { exitWaitLock.withLock { exitWait = newValue } }
+    }
+    private static let exitWaitLock = NSLock()
+    private nonisolated(unsafe) static var exitWait: TimeInterval?
+
     /// The mark of librime's deployment thread (`markDeploymentThread`): an exit from it can't wait for itself.
     private static let deploymentThreadKey = "AllInOneIME.rimeDeploymentThread"
 
@@ -30,15 +40,47 @@ extension RimeService {
         guard Thread.current.threadDictionary[deploymentThreadKey] == nil else {
             return log.error("exit called on librime's deployment thread: librime not ended first")
         }
-        service.startLock.lock(); defer { service.startLock.unlock() }
-        guard service.isStarted else { return }
         let began = Date()
-        while service.isSyncing { Thread.sleep(forTimeInterval: 0.01) }  // swiftlint:disable:this blocking_call (exiting, any thread)
+        let deadline = exitWaitLimit.map { began.addingTimeInterval($0) }
+        if let deadline {
+            guard service.startLock.lock(before: deadline) else { return endNow("a start under way", since: began) }
+        } else {
+            service.startLock.lock()
+        }
+        defer { service.startLock.unlock() }
+        guard service.isStarted else { return }
+        while service.isSyncing {
+            if let deadline, Date() >= deadline { return endNow("the learned words' sync", since: began) }
+            Thread.sleep(forTimeInterval: 0.01)  // swiftlint:disable:this blocking_call (exiting, any thread)
+        }
         trail.step("exit: join deployment, finalize")
-        service.api.pointee.join_maintenance_thread()
-        service.api.pointee.finalize()
+        let api = service.api
+        if let deadline {
+            // On a thread of its own, waited for until the deadline: librime's join can't be given one.
+            let ended = DispatchSemaphore(value: 0)
+            Thread.detachNewThread {
+                api.pointee.join_maintenance_thread()
+                api.pointee.finalize()
+                ended.signal()
+            }
+            // swiftlint:disable:next blocking_call (exiting, any thread; until the deadline)
+            guard ended.wait(timeout: .now() + max(0, deadline.timeIntervalSinceNow)) == .success else {
+                return endNow("the deployment", since: began)
+            }
+        } else {
+            api.pointee.join_maintenance_thread()
+            api.pointee.finalize()
+        }
         log.notice(String(format: "librime ended at exit after waiting %.2f s for its deployment", Date().timeIntervalSince(began)))
         trail.step("ended at exit")
         trail.flush()  // the process ends next: lines written down on the main thread may still be queued
+    }
+
+    /// The exit's wait for librime over (`exitWaitLimit`): the process ends at once, librime's destructors not run (they
+    /// crash under a deployment still running). The exit's own status is lost to its handlers: 0, as a quit's.
+    private static func endNow(_ waitedFor: String, since began: Date) {
+        log.error(String(format: "exit: %@ still running after %.2f s: ended without librime ended first", waitedFor,
+                         Date().timeIntervalSince(began)))
+        _exit(0)
     }
 }

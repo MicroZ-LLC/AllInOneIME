@@ -80,6 +80,10 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // Until the process is gone every app's typing waits for it: a hard exit armed, as SIGTERM's is
+        // (`terminationSignal`), in case what follows hangs (a file write, the week's counts' queue `flushNow` waits for) or
+        // `exit`'s wait for librime runs long (`RimeService.exitWaitLimit`).
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { _exit(0) }
         MainActor.assumeIsolated { SettingsWindow.shared.save() }  // what was typed in Settings without ⏎
         // What script extensions started, and the questions' sessions (each agent's process and what it started), don't
         // outlive the input method: stopped side by side, half a second at most.
@@ -131,6 +135,9 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     }
     log.info("IMKServer started: \(name, privacy: .public)")
     terminationSignal.resume()
+    // Quitting (an update, Quit, logging out: `exit`) waits a second at most for librime's deployment or the learned
+    // words' sync, then ends without them (`RimeService.exitWaitLimit`).
+    RimeService.exitWaitLimit = 1
     // What every field's panel shares, wired once (`SessionServices.wireUI`), before the first field's session.
     MainActor.assumeIsolated { SessionServices.wireUI() }
     // The login shell's PATH, read once in the background: a script extension's first run doesn't wait for it, and the
