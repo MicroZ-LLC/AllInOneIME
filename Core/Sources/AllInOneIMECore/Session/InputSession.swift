@@ -1572,6 +1572,8 @@ public final class InputSession {
             pluginsScanned()
         case let .clipboardFiltered(rows, filter):
             clipboardFound(rows, filter: filter)
+        case let .clipboardKeptImage(data, read):
+            clipboardKeptImageRead(data, read: read)
         }
     }
 

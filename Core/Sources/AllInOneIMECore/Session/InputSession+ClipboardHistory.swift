@@ -396,13 +396,7 @@ extension InputSession {
             case let .keptImage(image, _)? where command:
                 // As ⌃V pastes an image into a command: `@reply` reads it as a screenshot.
                 log.notice("clipboard history: a kept image, into a command")
-                if let data = services.clipboardHistory.imageData(image.id) {
-                    countClipboardPaste()
-                    perform(composer.pasteAnywhere(.image(data)) ?? [.showPanel])
-                } else {
-                    emit(.panel(composer.wantsPanel ? panelModel() : nil))
-                    say(composer.messages.nothingToPaste)
-                }
+                clipboardKeptImage(image.id)
             case let .keptImage(image, _)?:
                 emit(.panel(nil))
                 log.notice("clipboard history: a kept image pasted (\(image.bytes) bytes)")
@@ -444,6 +438,35 @@ extension InputSession {
         lastTyped.forget()
         suggestionsBoundary()
         emit(.panel(nil))
+    }
+
+    /// A kept image chosen inside a command (`clipboardPut`): its file (`ClipboardHistoryServices.imageFile`) read off the
+    /// session's thread, the Mac's main one (megabytes, the home folder maybe on a network volume), then put in as ⌃V
+    /// puts the clipboard's image (`clipboardKeptImageRead`), awaited as ⌃V's read of the clipboard is (`reading`: a key
+    /// meanwhile drops it). Gone: said so.
+    private func clipboardKeptImage(_ id: String) {
+        guard let file = services.clipboardHistory.imageFile(id) else { return clipboardNothingToPaste() }
+        clipboard.reads += 1
+        let read = -clipboard.reads
+        clipboard.reading = (read, true)
+        tasks.start(nil) { post in post(.clipboardKeptImage(try? Data(contentsOf: file), read: read)) }
+    }
+
+    /// The kept image `clipboardKeptImage` read (nil: it couldn't be): into the command, unless a key came meanwhile or
+    /// the command is gone.
+    func clipboardKeptImageRead(_ data: Data?, read: Int) {
+        guard let reading = clipboard.reading, reading.id == read else { return }
+        clipboard.reading = nil
+        guard clipboardOpensIn() == true else { return }
+        guard let data else { return clipboardNothingToPaste() }
+        countClipboardPaste()
+        perform(composer.pasteAnywhere(.image(data)) ?? [.showPanel])
+    }
+
+    /// The row chosen had nothing to put in (a kept image gone): the panel as the composer wants it, and a notice.
+    private func clipboardNothingToPaste() {
+        emit(.panel(composer.wantsPanel ? panelModel() : nil))
+        say(composer.messages.nothingToPaste)
     }
 
     /// `text` without the line breaks at its end: a line copied with its own.
