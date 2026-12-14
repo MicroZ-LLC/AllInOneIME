@@ -115,24 +115,32 @@ enum LiveConfig {
     /// The config as the file has it; nil while it doesn't parse. The input menu must still report a broken file and
     /// disable actions that would overwrite it; what deletes, trims or records anything waits for the file to parse.
     /// Read anew and parsing (fixed in an editor, say), it says so (`parsedAnew`).
-    static var currentIfValid: Config? { latest.config }
+    static var currentIfValid: Config? {
+        let url = Config.defaultURL
+        let date = modificationDate(url)
+        settled = true
+        if let cached, cached.url == url, cached.date == date { return cached.config }
+        if let cached, cached.url == url, FileDate.size(url.path) ?? 0 > parsedOnKeyBytes {
+            readLater(url)
+            settled = false
+            return cached.config
+        }
+        let config = try? Config.load(from: url)
+        cached = (url, date, config)
+        if config != nil { parsedAnew() }
+        return config
+    }
+
+    /// Whether what `currentIfValid` gave last is the file as it is now (`latest`).
+    private static var settled = true
 
     /// `currentIfValid`, and whether it is the file as it is now: not while a change to it is still being read off the
     /// main thread (`readLater`), the settings as they were given meanwhile. What must never go by settings the user has
     /// just changed (key sync turned off: where a key is saved; clipboard history turned off: recording; Rime's sync)
     /// waits for it (`whenRead`).
     static var latest: (config: Config?, settled: Bool) {
-        let url = Config.defaultURL
-        let date = modificationDate(url)
-        if let cached, cached.url == url, cached.date == date { return (cached.config, true) }
-        if let cached, cached.url == url, FileDate.size(url.path) ?? 0 > parsedOnKeyBytes {
-            readLater(url)
-            return (cached.config, false)
-        }
-        let config = try? Config.load(from: url)
-        cached = (url, date, config)
-        if config != nil { parsedAnew() }
-        return (config, true)
+        let config = currentIfValid
+        return (config, settled)
     }
 
     /// A read of the file off the main thread is under way (`readLater`).
