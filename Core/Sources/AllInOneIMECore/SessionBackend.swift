@@ -197,11 +197,18 @@ final class ClaudeStreamDriver: SessionDriver {
         return [ClaudeSession.interrupt(requestID: "interrupt-\(interrupts)")]
     }
 
+    /// A line that isn't stream-json (not a JSON object with a `type`: a log line) is nothing, as an ACP agent's line that
+    /// isn't JSON-RPC is: it doesn't keep a stalled answer going (`ClaudeSessionManager.answerIdleTimeout`).
     func received(_ line: Data) -> (events: [ClaudeSession.Event], replies: [Data]) {
         let event = ClaudeSession.event(line)
+        if event == .other, !Self.isStreamJSON(line) { return ([], []) }
         if case let .permissionRequest(id) = event { return ([event], [ClaudeSession.deny(requestID: id)]) }
         // The turn's tokens before its end.
         if case .result = event, let tokens = ClaudeSession.usage(line) { return ([.usage(tokens), event], []) }
         return ([event], [])
+    }
+
+    private static func isStreamJSON(_ line: Data) -> Bool {
+        (try? JSONSerialization.jsonObject(with: line) as? [String: Any])?["type"] is String
     }
 }
