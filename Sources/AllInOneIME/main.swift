@@ -144,9 +144,8 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     // Older versions kept their sentence mode switch here (first as aiEnabled); nothing reads it now.
     for key in ["sentenceMode", "aiEnabled"] { UserDefaults.standard.removeObject(forKey: key) }
     // Background @agent tasks: notifications, and tasks from before a restart watched again.
-    MainActor.assumeIsolated { AgentMonitor.shared.setUp() }
-    // Which of this app's own windows is key, for never reading this process through Accessibility (`FocusedField`).
-    MainActor.assumeIsolated { FocusedField.trackOwnKeyWindow() }
+    // And which of this app's own windows is key, for never reading this process through Accessibility (`FocusedField`).
+    MainActor.assumeIsolated { AgentMonitor.shared.setUp(); FocusedField.trackOwnKeyWindow() }
     // Chrome's page tree turned on by an earlier run that didn't turn it off (a crash, a reinstall): off again.
     PageContextReader.releaseLeftOver()
     // The menu bar icon (on by default) and its panel, once the server and Rime are up. The notes @note
