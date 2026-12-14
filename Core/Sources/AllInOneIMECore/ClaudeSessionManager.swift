@@ -2,7 +2,8 @@ import Foundation
 
 /// A running `claude` process of the input method's session, as `ClaudeSessionManager` drives it.
 public protocol ClaudeSessionProcess: AnyObject, Sendable {
-    /// Writes one stream-json line to its standard input.
+    /// Writes one stream-json line to its standard input, never waiting for it to be read (the manager sends from the
+    /// thread that reads its output, and from the main thread on Esc).
     func send(_ line: Data) throws
     /// Closes its standard input: nothing more is written (a command that reads it to its end goes on).
     func closeInput()

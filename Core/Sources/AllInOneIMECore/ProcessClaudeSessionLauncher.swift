@@ -132,33 +132,27 @@ private final class PipedEnd: @unchecked Sendable {
     }
 }
 
+/// Its standard input is written on a queue of its own (`PipeWriter`), never on the thread that sends: a process that
+/// doesn't read it (stuck; or writing output while the thread that reads that output is the one sending, an ACP agent's
+/// queued prompt) holds neither that thread up, nor `terminate` and `kill`, which never wait for a write.
 private final class PipedClaudeProcess: ClaudeSessionProcess, @unchecked Sendable {
     let process: any LaunchedProcess
-    let input: FileHandle
+    private let input: PipeWriter
     private let end: PipedEnd
-    private let lock = NSLock()
-    private var closed = false
 
     init(process: any LaunchedProcess, input: FileHandle, end: PipedEnd) {
         self.process = process
-        self.input = input
+        self.input = PipeWriter(input)
         self.end = end
     }
 
+    /// Queued; throws once its input is closed. A write that fails (it ended, or closed its input) ends it: its exit
+    /// says the rest (`ClaudeSessionManager`'s `exited`, with its status and what it said on stderr).
     func send(_ line: Data) throws {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !closed else { throw CocoaError(.fileWriteUnknown) }
-        try input.write(contentsOf: line)
+        guard input.write(line, failed: { [weak self] in self?.terminate() }) else { throw CocoaError(.fileWriteUnknown) }
     }
 
-    func closeInput() {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !closed else { return }
-        closed = true
-        try? input.close()
-    }
+    func closeInput() { input.close() }
 
     /// Asked to end (SIGTERM to its group); killed after `ClaudeSessionManager.handOffGrace` unless by then its end was
     /// told and nothing of its group runs. Its end not told: it may have ended at once while something it started that
