@@ -330,6 +330,13 @@ public struct FieldInfo: Equatable, Sendable {
     /// where "@" and the command trigger would otherwise never take the selection (0.7.6).
     static let appsTellingNoField: Set<String> = ["com.tencent.xinwechat"]
 
+    /// Whether the app is a Chromium browser (`ChromiumBrowsers`: Chrome, Edge, Brave, Arc …), which builds its pages'
+    /// accessibility tree only for an assistive app: while it is asleep the shell can't tell whether a page's field is a
+    /// password field (unknown), and its read of the window wakes it and reads nothing unless the focused element is
+    /// surely none (the Mac's `FrontContextReader`). There unknown doesn't keep the window from being asked for
+    /// (`InputSession.frontMayBeRead`); the selection and the text around the caret still aren't read.
+    public var chromiumBrowser: Bool { app.map(ChromiumBrowsers.contains) ?? false }
+
     /// Whether `other` is this field as far as either tells: the same app's, a terminal's or not. Not by `secure`, which
     /// is what is told of a field (a password field), not which one it is.
     func isSameField(as other: FieldInfo) -> Bool { app == other.app && terminal == other.terminal }

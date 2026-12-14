@@ -72,9 +72,10 @@ extension InputSession {
     /// Whether the composer may ask for the window in front (`Composer.readsFrontContext`): the switch on
     /// (`Config.agentPageContext`), and a field that may be read as the selection may (`fieldMayNotBeRead`: secure input
     /// off, a field known to be no password field; one not asked about yet is asked now, and the window is asked for once it
-    /// is told), whose text doesn't stay here (a terminal, a password manager).
+    /// is told), or a browser's the read tells (`readTellsField`), whose text doesn't stay here (a terminal, a password
+    /// manager).
     func frontMayBeRead() -> Bool {
-        agentPageContext && !fieldTextStaysHere && fieldMayBeReadOrAsks()
+        agentPageContext && !fieldTextStaysHere && (fieldMayBeReadOrAsks() || readTellsField)
     }
 
     /// The window in front asked for by the composer (`Composer.Effect.readFrontContext`): the shell's reader
@@ -82,10 +83,18 @@ extension InputSession {
     /// for the app, and a field that may not be read now (`frontMayBeRead`), answer nothing readable at once: nothing waits
     /// for a read that won't come.
     func readFront(_ id: Int) {
-        guard !fieldMayNotBeRead(), !fieldTextStaysHere, let reader = services.frontContext?(app) else {
+        guard !fieldMayNotBeRead() || readTellsField, !fieldTextStaysHere, let reader = services.frontContext?(app) else {
             return perform(composer.frontContextRead(nil, id: id))
         }
         tasks.readFront(reader, id: id)
+    }
+
+    /// Whether the field is a Chromium browser's that the shell couldn't tell apart from a password field, secure input
+    /// off (`FieldInfo.chromiumBrowser`: its page's tree asleep): the shell's read of the window wakes the tree and tells
+    /// the focused element itself before anything is read, so the window may be asked for there. Never a field told to be
+    /// a password field, nor one not told yet.
+    private var readTellsField: Bool {
+        !secureInputActive() && passwordField == .unknown && (keyContext?.field ?? keyField ?? field).chromiumBrowser
     }
 
     /// The window's read answered (`TaskUpdate.front`): to the composer, or, not read in time, why not (and whether

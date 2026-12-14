@@ -48,12 +48,18 @@ enum FrontContextReader {
     static func read(app: String, pid: pid_t, pointer: CGPoint) -> FrontContext? {
         guard !SecureInput.isOn else { return nil }
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? app
-        let deadline = ProcessInfo.processInfo.systemUptime + budget
+        // A Chromium browser tells no field of its page until its tree is woken (its password check answers unknown
+        // then: `FieldInfo.chromiumBrowser`): woken first, as for `@agent` (only where it was off, counted with
+        // `@agent`'s wake), its focused element waited for as the tree is built, and let go after the read.
+        let browser = ChromiumApps.isBrowser(app)
+        if browser { PageContextReader.wake(pid: pid) }
+        defer { if browser { PageContextReader.release(pid: pid) } }
+        let deadline = ProcessInfo.processInfo.systemUptime + (browser ? wokenBudget : budget)
         PageContextReader.boundCalls()
         let application = AXUIElementCreateApplication(pid)
         // An Electron app tells nothing until its tree is woken: woken (once per process) and its focused element asked.
         let electron = wakesTree(app)
-        let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
+        let woken = electron ? FocusedField.element(in: app, chromium: true) : browser ? builtFocus(application, by: deadline) : nil
         // The wake takes time, and the focus may move between the key and the read: secure input is asked again.
         guard !SecureInput.isOn,
               let focused = woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
@@ -61,8 +67,9 @@ enum FrontContextReader {
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
             source = conversation(above: focused, deadline: deadline)
-        } else if ChromiumApps.isBrowser(app) {
-            source = page(pid: pid, pointer: pointer)
+        } else if browser {
+            source = PageContextReader.read(pid: pid, pointer: pointer, budget: wokenBudget, namedByWindow: true)
+                .map(FrontContext.Source.page)
         } else if app == safari || electron {
             source = PageContextReader.read(pid: pid, pointer: pointer, namedByWindow: true).map(FrontContext.Source.page)
         } else if app == finder {
@@ -104,13 +111,19 @@ enum FrontContextReader {
 
     // MARK: A browser's page
 
-    /// The page in front, its visible part (`PageContextReader.read`): a Chromium browser's tree woken first (as for
-    /// `@agent`: only where it was off, counted with `@agent`'s wake) and let go after, whatever happens to the draft.
-    static func page(pid: pid_t, pointer: CGPoint) -> FrontContext.Source? {
-        PageContextReader.wake(pid: pid)
-        defer { PageContextReader.release(pid: pid) }
-        return PageContextReader.read(pid: pid, pointer: pointer, budget: wokenBudget, namedByWindow: true)
-            .map(FrontContext.Source.page)
+    /// The focused element of a Chromium browser (`application`) whose tree is being woken (`PageContextReader.wake`):
+    /// none is told until the tree is built (1 to 4 s), so it is asked again every 0.1 s until `deadline`. Nil: none by
+    /// then (nothing is read).
+    static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {
+        while true {
+            if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25) {
+                return focused
+            }
+            guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
+            // The reader's own thread, never the main one (`SessionTasks.readFront` runs it off the pool).
+            // swiftlint:disable:next blocking_call
+            Thread.sleep(forTimeInterval: 0.1)
+        }
     }
 
     // MARK: Finder's selection
