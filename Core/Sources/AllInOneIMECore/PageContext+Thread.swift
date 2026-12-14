@@ -66,7 +66,8 @@ extension PageContext {
     ///   label, summed over the branch's levels (`listBeside`: a new chat's heading beside a few chats' names), makes the
     ///   branch the box's own pane.
     /// - Above the thread: the levels while they add at most a quarter more (`threadGrowth`) or only headings and short
-    ///   labels (`labelsOnly`), and no pane and no list of other things (`isListPane`) is beside them.
+    ///   labels (`labelsOnly`), or the thread's earlier messages (`earlierMessages`: a reply box in the last message's
+    ///   container), and no pane and no list of other things (`isListPane`) is beside them.
     static func scope(in page: PageNode, viewport: CGRect?) -> Scope? {
         guard let way = indexPath(to: { $0.focused && $0.isField }, in: page) else { return nil }
         var nodes = [page]  // the page down to the box
@@ -122,8 +123,9 @@ extension PageContext {
                 let own = counts[..<at].reduce(0, +)
                 visible += counts.reduce(0, +)
                 if let thread = found {
-                    guard !web, !beside, !others.contains(where: { isListPane($0, viewport) }),
-                          Double(visible) <= Double(thread.visible) * threadGrowth || labelsOnly(others, viewport)
+                    guard !web, !beside, !others.contains(where: { isListPane($0, viewport) }) else { break }
+                    if earlierMessages(level) { found = (level, visible); continue }  // they are the thread's
+                    guard Double(visible) <= Double(thread.visible) * threadGrowth || labelsOnly(others, viewport)
                     else { break }
                     found = (level, thread.visible)
                     continue
@@ -196,6 +198,17 @@ extension PageContext {
         func boundary(_ level: Int, own: Int, below: Int) -> Scope {
             if own < threadBefore, let main = mainThread(level) { return scope(level + 1, thread: true, main: main) }
             return own >= threadBefore ? scope(level, thread: true) : scope(level + 1, thread: below >= threadBefore)
+        }
+
+        /// Whether what lies beside the box's branch at `level`, above the thread, is the thread's earlier messages, the box
+        /// in the last one's container (a mail app's inline reply under the latest message): two or more children showing
+        /// text, all before the branch and of its role, nothing showing text after it. The level is the thread then,
+        /// whatever it adds; the limit on its text cuts the oldest first (`nearBox`).
+        func earlierMessages(_ level: Int) -> Bool {
+            let node = nodes[level], at = way[level], role = nodes[level + 1].role
+            let before = node.children[..<at].filter { visibleCount($0, viewport) > 0 }
+            return before.count >= 2 && before.allSatisfy { $0.role == role }
+                && !node.children[(at + 1)...].contains { visibleCount($0, viewport) > 0 }
         }
 
         /// Whether a list of other things (`isListPane`, no pane: a plain list, not navigation) before the box's branch at
