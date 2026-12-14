@@ -3,11 +3,11 @@ import os
 
 /// When the main thread stops answering, and when it answers again: what `MainThreadWatchdog` decides on each tick, by
 /// the times it is given (any clock that only goes forward). One ping in flight at a time; a stall is told when the ping
-/// has waited more than `limit`, again past each of `again` (its stack then may show what it waits on by now), and its
+/// reaches a stage (`limit`, then each of `again`: its stack then may show what it waits on by now), and its
 /// end once, when that ping is answered; a ping answered after `brief` or more, never told as a stall, is told as slow.
 public struct StallWatch: Sendable, Equatable {
     public enum Event: Sendable, Equatable {
-        /// No answer for `seconds` (more than `limit`, or one of `again`), the ping still waiting.
+        /// No answer for `seconds`, the ping still waiting.
         case stalled(seconds: TimeInterval)
         /// Answered again after `seconds` without answering.
         case recovered(seconds: TimeInterval)
@@ -20,13 +20,15 @@ public struct StallWatch: Sendable, Equatable {
     public let again: [TimeInterval]
     /// The shortest wait told as slow; nil: none is.
     public let brief: TimeInterval?
-    /// When the ping waiting for its answer was sent; nil: none waiting.
+    /// Last progress on the main thread while awake. Nil while the run loop waits for input.
+    fileprivate var busySince: TimeInterval?
+    /// Start of the current wait, including work already in progress when the ping was sent.
     public private(set) var sent: TimeInterval?
     /// How many of the stall's stages (`limit`, then `again`'s) were told for the wait for `sent`.
     public private(set) var stagesTold = 0
 
-    /// The input method's (0.7.8's audit, after a freeze): a wait of a quarter second told as slow, a stall told past
-    /// 1 s, and again past 10 and 30 s.
+    /// The input method's (0.7.8's audit, after a freeze): a wait of a quarter second told as slow, a stall told at
+    /// 1 s, and again at 10 and 30 s.
     public static let standard = StallWatch(limit: 1, again: [10, 30], brief: 0.25)
 
     public init(limit: TimeInterval, again: [TimeInterval] = [], brief: TimeInterval? = nil) {
@@ -39,14 +41,18 @@ public struct StallWatch: Sendable, Equatable {
     /// A tick at `now`: whether to send a ping (none waiting), and the stall to tell (once per stage).
     public mutating func tick(now: TimeInterval) -> (send: Bool, event: Event?) {
         guard let sent else {
-            self.sent = now
+            self.sent = busySince ?? now
             return (true, nil)
         }
         let stages = [limit] + again
-        guard stagesTold < stages.count, now - sent > stages[stagesTold] else { return (false, nil) }
-        // Each stage passed is told once: ticks late (a Mac asleep) tell the stall once, not once per stage passed.
-        while stagesTold < stages.count, now - sent > stages[stagesTold] { stagesTold += 1 }
-        return (false, .stalled(seconds: now - sent))
+        // The original single limit allowed an answer exactly at the limit. Stages are deadlines.
+        let elapsed = now - sent, previous = stagesTold
+        while stagesTold < stages.count {
+            let stage = stages[stagesTold]
+            guard again.isEmpty ? elapsed > stage : elapsed >= stage else { break }
+            stagesTold += 1
+        }
+        return (false, stagesTold > previous ? .stalled(seconds: elapsed) : nil)
     }
 
     /// The ping answered at `now`: the stall's end if one was told, else a slow answer if it took `brief` or more.
@@ -89,6 +95,7 @@ public final class MainThreadWatchdog: Sendable {
         timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(Int(interval * 250)))
         // Sendable: made here on the main actor, an isolated closure would trap on the watchdog's queue.
         timer.setEventHandler { @Sendable [weak self] in self?.tick() }
+        if watch.brief != nil { observeProgress() }
         timer.resume()
     }
 
@@ -104,6 +111,19 @@ public final class MainThreadWatchdog: Sendable {
 
     deinit { timer.cancel() }
 
+    /// A ping can land near the end of a short stall. Count from the last sign of progress in the current
+    /// run-loop turn, excluding idle time. Once a ping is pending its start is fixed until the answer comes.
+    @MainActor
+    private func observeProgress() {
+        watch.withLock { $0.busySince = clock() }
+        let activities: CFRunLoopActivity = [.entry, .beforeSources, .beforeWaiting, .afterWaiting, .exit]
+        let observer = CFRunLoopObserverCreateWithHandler(nil, activities.rawValue, true, 0) { [weak self] observer, phase in
+            guard let self else { return CFRunLoopObserverInvalidate(observer) }
+            self.watch.withLock { $0.busySince = phase == .beforeWaiting ? nil : self.clock() }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetCurrent(), observer, .commonModes)
+    }
+
     /// On the watchdog's queue: a ping sent, or a stall told.
     private func tick() {
         let (send, event, first) = watch.withLock { watch in
@@ -113,8 +133,13 @@ public final class MainThreadWatchdog: Sendable {
         }
         if send {
             DispatchQueue.main.async { [weak self] in
-                guard let self, let event = self.watch.withLock({ $0.answered(now: self.clock()) }) else { return }
-                self.report(Self.line(event))
+                guard let self else { return }
+                let event = self.watch.withLock { watch in
+                    let now = self.clock()
+                    if watch.brief != nil { watch.busySince = now }
+                    return watch.answered(now: now)
+                }
+                if let event { self.report(Self.line(event)) }
             }
         }
         guard let event else { return }

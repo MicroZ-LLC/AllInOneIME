@@ -1,0 +1,202 @@
+import Foundation
+import Testing
+
+/// Drive the real tap callback with local CGEvents. No system event tap, posted keys or visible windows.
+@Suite(.serialized)
+struct AuditEKeyTapCallbackTests {
+    @Test func aStallCannotSendReturnOrFollowingPanelKeysToTheApp() throws {
+        let report = try ControllerOffMainChild.run("tap-stall")
+        #expect(report["finished"] == "true", "the tap waited on the held main thread")
+        #expect(report["passed"] == "0", "panel keys reached the app: \(report)")
+        #expect(report["handled"] == "0", "an expired request ran after recovery")
+        #expect(report["recovered"] == "true")
+    }
+
+    @Test func aStuckClientCannotHoldTheTapOrReleaseReturnToTheApp() throws {
+        let report = try ControllerOffMainChild.run("tap-client")
+        #expect(report["bounded"] == "true", "the tap waited for the client: \(report)")
+        #expect(report["handled"] == "1", "a second request ran while the first was stuck")
+        #expect(report["passed"] == "0", "Return or ⌃V reached the app: \(report)")
+    }
+
+    @Test func aRequestWaitingForTheMainThreadCannotMoveWithFocus() throws {
+        let report = try ControllerOffMainChild.run("tap-queued")
+        #expect(report["asked"] == "true")
+        #expect(report["old"] == "0" && report["new"] == "0", "the request outlived its field: \(report)")
+        #expect(report["passed"] == "0", "Return escaped during the switch")
+        #expect(report["staleUp"] == "false", "the new field inherited the old key")
+    }
+
+    @Test func changingFocusInsideTheHandlerDoesNotGiveTheNextFieldAKeyUp() throws {
+        let report = try ControllerOffMainChild.run("tap-started")
+        #expect(report["old"] == "1" && report["new"] == "0")
+        #expect(report["passed"] == "0")
+        #expect(report["staleUp"] == "false", "an old answer registered a release in the new field")
+    }
+
+    @Test func aKeyImmediatelyAfterShowingAPanelOrSuggestionIsRoutedBeforeTheRunLoopTurns() throws {
+        let report = try ControllerOffMainChild.run("tap-show")
+        for window in ["panel", "ghost"] {
+            #expect(report[window] == "true", "the child's \(window) didn't show")
+            #expect(report[window + "Key"] == "true", "the first key passed: \(report)")
+            #expect(report[window + "Hidden"] == "true", "still intercepting after hide: \(report)")
+        }
+    }
+
+    @Test func theTapRecordsAMarkedKeyBeforePassingItOn() throws {
+        let report = try ControllerOffMainChild.run("tap-posted")
+        #expect(report["passed"] == "true")
+        #expect(report["first"] == "true" && report["duplicate"] == "true", "lost a posted ⌃V: \(report)")
+    }
+
+    /// Give the child access to the file-private callback. The signal lets the test change focus precisely after
+    /// routing and before the main queue answers, without guessing how long to sleep on a busy test machine.
+    static func copyGuard(_ source: URL, to directory: URL) throws -> String {
+        let copy = directory.appendingPathComponent(source.lastPathComponent)
+        let code = try String(contentsOf: source, encoding: .utf8)
+        try (code + "\n" + harness).write(to: copy, atomically: true, encoding: .utf8)
+        return copy.path
+    }
+
+    static let harness = #"""
+    import AllInOneIMECore
+
+    private func AXIsProcessTrusted() -> Bool { false }
+
+    private enum MainQueueAsk {
+        static let asked = DispatchSemaphore(value: 0)
+
+        static func ask<T: Sendable>(within limit: TimeInterval, late: @escaping @Sendable @MainActor () -> Void = {},
+                                     _ work: @escaping @Sendable @MainActor () -> T) -> T? {
+            asked.signal()
+            return AllInOneIMEMac.MainQueueAsk.ask(within: limit, late: late, work)
+        }
+    }
+
+    @MainActor
+    enum TapCheck {
+        static let first = NSObject(), second = NSObject()
+
+        nonisolated static func took(_ key: CGKeyCode, down: Bool = true, flags: CGEventFlags = []) -> Bool {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down) else { exit(3) }
+            event.flags = flags
+            return keyTap.callback(down ? .keyDown : .keyUp, event) == nil
+        }
+
+        static func run(_ way: String) {
+            OffMain.make()
+            KeyGuard.shared.disabled = false
+            switch way {
+            case "tap-show": show()
+            case "tap-stall": stall()
+            case "tap-client": stuckClient()
+            case "tap-posted": posted()
+            case "tap-queued", "tap-started": focus(queued: way == "tap-queued")
+            default: exit(3)
+            }
+        }
+
+        // The mark at the tap is the only evidence of this post. Deliver the app's restamped copy
+        // immediately, before anything enqueued on the main thread can run.
+        static func posted() {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true) else { exit(3) }
+            event.flags = .maskControl
+            // A synthetic event can start at zero. Use the posting clock before the app restamps it.
+            event.timestamp = UInt64(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+            event.setIntegerValueField(.eventSourceUserData, value: PostedKeys.marker)
+            OffMain.say("passed", keyTap.callback(.keyDown, event) != nil)
+            guard let data = event.data, let copy = CGEvent(withDataAllocator: nil, data: data),
+                  !PostedKeys.isMarked(copy) else { exit(3) }
+            copy.timestamp += 30_000_000
+            guard let key = NSEvent(cgEvent: copy) else { exit(3) }
+            OffMain.say("first", TerminalPaste.isOurs(key))
+            _ = OffMain.pump(0.05)
+            OffMain.say("duplicate", TerminalPaste.isOurs(key))
+        }
+
+        // The client starts handling Return, then hangs until the tap has answered both key presses.
+        // Its eventual false answer comes too late for the tap to pass Return on.
+        static func stuckClient() {
+            let counts = OffMainCount()
+            let done = DispatchSemaphore(value: 0)
+            KeyGuard.shared.attach(first, wantsKeys: { true }) { _ in
+                counts.add("handled")
+                if counts.get("handled") == 1 {
+                    OffMain.say("bounded", done.wait(timeout: .now() + 1.5) == .success)
+                }
+                return false
+            }
+            Thread {
+                for down in [true, false] where !took(36, down: down) { counts.add("passed") }
+                for down in [true, false] where !took(9, down: down, flags: .maskControl) { counts.add("passed") }
+                done.signal()
+                counts.add("finished")
+            }.start()
+            guard OffMain.pump(5, until: { counts.get("finished") == 1 }) else { exit(3) }
+            for key in ["passed", "handled"] { OffMain.say(key, counts.get(key)) }
+        }
+
+        static func stall() {
+            let counts = OffMainCount()
+            KeyGuard.shared.attach(first, wantsKeys: { true }) { _ in counts.add("handled"); return true }
+            let done = DispatchSemaphore(value: 0)
+            Thread {
+                for code: CGKeyCode in [36, 125, 48, 53] {
+                    if !took(code) { counts.add("passed") }
+                    if !took(code, down: false) { counts.add("passed") }
+                }
+                done.signal()
+            }.start()
+            OffMain.say("finished", done.wait(timeout: .now() + 1.5) == .success)
+            OffMain.say("passed", counts.get("passed"))
+            let recovered = OffMain.pump(2) { !keyTap.state.withLock { $0.mainBehind } }
+            OffMain.say("handled", counts.get("handled"))
+            OffMain.say("recovered", recovered && took(36) && counts.get("handled") == 1)
+        }
+
+        static func focus(queued: Bool) {
+            let counts = OffMainCount()
+            @MainActor func switchFields() {
+                KeyGuard.shared.detach(first)
+                KeyGuard.shared.attach(second, wantsKeys: { true }) { _ in counts.add("new"); return true }
+            }
+            KeyGuard.shared.attach(first, wantsKeys: { true }) { _ in
+                counts.add("old")
+                if !queued { switchFields() }
+                return true
+            }
+            Thread {
+                if !took(36) { counts.add("passed") }
+                counts.add("done")
+            }.start()
+            if queued {
+                OffMain.say("asked", MainQueueAsk.asked.wait(timeout: .now() + 3) == .success)
+                switchFields()
+            }
+            guard OffMain.pump(3, until: { counts.get("done") == 1 }) else { exit(3) }
+            for key in ["passed", "old", "new"] { OffMain.say(key, counts.get(key)) }
+            OffMain.say("staleUp", took(36, down: false))
+        }
+
+        static func show() {
+            let panel = CandidatePanel.shared, ghost = GhostOverlay.shared
+            panel.alphaValue = 0
+            panel.ignoresMouseEvents = true
+            GhostOverlay.watchesPointer = false
+            KeyGuard.shared.attach(OffMain.controller, wantsKeys: { OffMain.controller.wantsKeysAtTap }) { _ in true }
+            let line = NSRect(x: 120, y: 320, width: 1, height: 18)
+            panel.take(by: OffMain.controller, .session({ _ in }))
+            panel.show(.notice("test"), anchor: line)
+            OffMain.say("panel", panel.isShowing)
+            OffMain.say("panelKey", took(36) && took(36, down: false))
+            panel.hide()
+            OffMain.say("panelHidden", !took(36))
+            ghost.owner = OffMain.controller
+            OffMain.say("ghost", ghost.show("suggestion", at: .init(line: line, x: line.minX, font: nil)))
+            OffMain.say("ghostKey", took(48) && took(48, down: false))
+            ghost.hide()
+            OffMain.say("ghostHidden", !took(48))
+        }
+    }
+    """#
+}

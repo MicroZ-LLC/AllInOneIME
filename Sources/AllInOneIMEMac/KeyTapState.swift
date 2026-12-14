@@ -6,7 +6,7 @@ import CoreGraphics
 /// shows (`wantsKeys`: a panel, the field's autocomplete suggestion, a command that takes ⌘V), and the keys whose key
 /// down it took (their key up is taken too). Asked only for a key down one of those may want, and ⌃V (which opens
 /// clipboard history); never while the main thread is behind (it didn't answer the last key asked in time), until it
-/// answers again.
+/// answers again. Until then those keys and their releases stay here.
 public struct KeyTapState: Sendable, Equatable {
     public enum Route: Sendable, Equatable {
         /// On to the app, untouched.
@@ -17,6 +17,8 @@ public struct KeyTapState: Sendable, Equatable {
         case askMain
     }
 
+    /// Each activation gets its own identity, even when IMK reuses the controller.
+    public private(set) var generation: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
     public private(set) var takenKeys: Set<Int64> = []
@@ -29,11 +31,17 @@ public struct KeyTapState: Sendable, Equatable {
     public init() {}
 
     /// A field of this input method's in use: its keys may be ours.
-    public mutating func attach() { attached = true }
+    public mutating func attach(wantsKeys: Bool = false) {
+        generation &+= 1
+        attached = true
+        self.wantsKeys = wantsKeys
+        takenKeys.removeAll()
+        mainBehind = false
+    }
 
     /// None in use: every key goes on, the keys taken and what showed forgotten.
     public mutating func detach() {
-        (attached, wantsKeys) = (false, false)
+        (attached, wantsKeys, mainBehind) = (false, false, false)
         takenKeys.removeAll()
     }
 
@@ -41,9 +49,11 @@ public struct KeyTapState: Sendable, Equatable {
     public mutating func route(keyDown: Bool, keyCode: Int64, flags: UInt64) -> Route {
         guard attached else { return .pass }
         guard keyDown else { return takenKeys.remove(keyCode) != nil ? .take : .pass }
-        guard !mainBehind else { return .pass }
         let controlV = keyCode == Self.v && flags & Self.held == CGEventFlags.maskControl.rawValue
-        return wantsKeys || controlV ? .askMain : .pass
+        guard wantsKeys || controlV else { return .pass }
+        guard mainBehind else { return .askMain }
+        took(keyCode: keyCode)
+        return .take
     }
 
     /// The main thread took `keyCode`'s key down: its key up is taken too.
@@ -51,7 +61,7 @@ public struct KeyTapState: Sendable, Equatable {
         if attached { takenKeys.insert(keyCode) }
     }
 
-    /// The main thread didn't answer a key in time: keys go on without asking it until it answers again.
+    /// The main thread didn't answer a key in time: route keys without asking it until it answers again.
     public mutating func mainDidNotAnswer() { mainBehind = true }
 
     /// The main thread got to what it was asked: it is asked again.

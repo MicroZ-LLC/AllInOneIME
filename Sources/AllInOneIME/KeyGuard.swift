@@ -19,8 +19,8 @@ import os
 /// The tap runs on a thread of its own (0.7.8, the owner's decision after the input method froze a Mac: on the main run
 /// loop, every key of every app waited on this process's main thread). Its callback answers each key at once from what
 /// the main thread publishes (`KeyTapState`: whether something of ours that takes keys shows, the keys taken), and hands
-/// the main thread only a key that something may want, and ⌃V, waiting at most `askLimit` for it to get to the key
-/// (`MainQueueAsk`): a main thread that doesn't is behind, and keys go on to the app unasked until it answers again.
+/// the main thread only a key that something may want, and ⌃V, waiting at most `askLimit` for its answer
+/// (`MainQueueAsk`). Until it catches up the tap swallows those keys, including the one that timed out.
 ///
 /// The tap is on only while this input method is in use (a field of its own attached): with another input method no key
 /// of any app waits on this process.
@@ -33,7 +33,7 @@ final class KeyGuard {
     static let shared = KeyGuard()
     private let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "KeyGuard")
 
-    /// How long the tap's thread waits for the main thread to get to a key it asked about: well under the time macOS
+    /// How long the tap's thread waits for the main thread to answer a key: well under the time macOS
     /// gives a tap's callback before it turns the tap off, well over what a key takes the main thread when it isn't
     /// held up.
     nonisolated static let askLimit: TimeInterval = 0.5
@@ -46,6 +46,8 @@ final class KeyGuard {
     private var wantsKeys: (() -> Bool)?
     private var saidUntrusted = false
     private weak var owner: AnyObject?
+    /// AppKit can run the loop again while ordering a window in, before isVisible changes.
+    private var presenting = false
     /// Tells the tap's thread what shows each time the main run loop has done a round of work (`publish`).
     private var publisher: CFRunLoopObserver?
 
@@ -59,8 +61,12 @@ final class KeyGuard {
         self.owner = owner
         self.handler = handler
         self.wantsKeys = wantsKeys
-        keyTap.state.withLock { $0.attach() }
-        publish()
+        CandidatePanel.publishKeys = { preparing in
+            KeyGuard.shared.presenting = preparing
+            KeyGuard.shared.publish()
+        }
+        let wanted = presenting || wantsKeys()
+        keyTap.state.withLock { $0.attach(wantsKeys: wanted) }
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) } else { makeTap() }
     }
 
@@ -79,15 +85,16 @@ final class KeyGuard {
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
     }
 
-    /// What the tap's thread reads: whether something that takes keys shows now.
-    func publish() {
-        let wanted = handler != nil && wantsKeys?() == true
+    /// Publish before ordering a window in: the next key may arrive while AppKit is still showing it.
+    private func publish() {
+        let wanted = handler != nil && (presenting || wantsKeys?() == true)
         keyTap.state.withLock { if $0.attached { $0.wantsKeys = wanted } }
     }
 
     /// The main thread's answer to a key down the tap's thread asked about: whether the input method took it. What shows
     /// after it is told the tap's thread before its next key (⌃V opened clipboard history: the ↓ after it is the panel's).
-    fileprivate func answer(_ event: CGEvent) -> Bool {
+    fileprivate func answer(_ event: CGEvent, generation: UInt64) -> Bool {
+        guard owner != nil, keyTap.state.withLock({ $0.attached && $0.generation == generation }) else { return true }
         defer { publish() }
         return handler?(event) == true
     }
@@ -141,7 +148,7 @@ final class KeyGuard {
     }
 }
 
-/// A key's event handed to the main thread: only read there while the tap's thread waits for its answer.
+/// Retain the event for the main thread even if its handler outlives the tap's wait.
 private final class TapEvent: @unchecked Sendable {
     let event: CGEvent
     init(_ event: CGEvent) { self.event = event }
@@ -174,38 +181,41 @@ private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the
             if let port, state.withLock(\.attached) { CGEvent.tapEnable(tap: port, enable: true) }
             return pass
         }
-        if PostedKeys.isMarked(event) {
-            // A key we posted: on untouched; its time noted on the main thread, for when the app hands it over.
-            if type == .keyDown, let copy = event.copy() {
-                let posted = TapEvent(copy)
-                DispatchQueue.main.async { MainActor.assumeIsolated { _ = TerminalPaste.passesTap(.keyDown, posted.event) } }
-            }
-            return pass
+        if TerminalPaste.passesTap(type, event) { return pass }
+        let code = event.getIntegerValueField(.keyboardEventKeycode), flags = event.flags.rawValue
+        let (route, generation) = state.withLock {
+            ($0.route(keyDown: type == .keyDown, keyCode: code, flags: flags), $0.generation)
         }
-        let code = event.getIntegerValueField(.keyboardEventKeycode)
-        switch state.withLock({ $0.route(keyDown: type == .keyDown, keyCode: code, flags: event.flags.rawValue) }) {
+        switch route {
         case .pass: return pass
         case .take: return nil
-        case .askMain: return ask(event, code: code) ? nil : pass
+        case .askMain: return ask(event, code: code, generation: generation) ? nil : pass
         }
     }
 
-    /// Whether the main thread took the key down `event`; false when it didn't get to it within `askLimit`, which leaves
-    /// it behind until it does.
-    private func ask(_ event: CGEvent, code: Int64) -> Bool {
+    /// A key routed to a panel stays with it on timeout or a change of field. Only that field can keep its release.
+    private func ask(_ event: CGEvent, code: Int64, generation: UInt64) -> Bool {
         let key = TapEvent(event), asked = ProcessInfo.processInfo.systemUptime
         let late: @Sendable @MainActor () -> Void = { [log] in
             let seconds = ProcessInfo.processInfo.systemUptime - asked
             log.notice("the main thread got to a key at the key tap \(seconds, format: .fixed(precision: 1), privacy: .public) s late")
         }
-        guard let took = MainQueueAsk.ask(within: KeyGuard.askLimit, late: late, { KeyGuard.shared.answer(key.event) }) else {
-            state.withLock { $0.mainDidNotAnswer() }
-            // Run after the ask it didn't get to: from then on the main thread is asked again.
-            DispatchQueue.main.async { [state] in state.withLock { $0.mainAnswers() } }
-            log.error("the key tap passed a key on: the main thread didn't get to it in \(KeyGuard.askLimit, privacy: .public) s")
-            return false
+        let answer = MainQueueAsk.ask(within: KeyGuard.askLimit, late: late) {
+            KeyGuard.shared.answer(key.event, generation: generation)
         }
-        if took { state.withLock { $0.took(keyCode: code) } }
+        let took = state.withLock { state in
+            guard state.attached, state.generation == generation else { return true }
+            if answer == nil { state.mainDidNotAnswer() }
+            if answer != false { state.took(keyCode: code) }
+            return answer != false
+        }
+        if answer == nil {
+            // Queued behind the request, including one still inside a synchronous call to the client.
+            DispatchQueue.main.async { [state] in
+                state.withLock { if $0.generation == generation { $0.mainAnswers() } }
+            }
+            log.error("the key tap kept a key: no answer in \(KeyGuard.askLimit, privacy: .public) s")
+        }
         return took
     }
 }

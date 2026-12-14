@@ -162,6 +162,21 @@ struct AuditECrashReportTests {
         #expect(CrashReports.newest(in: folder, process: "Mail") == nil)
     }
 
+    @Test func fiveLaterNonCrashReportsDoNotHideTheLastCrash() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AuditECrashReports-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let now = Date()
+        for index in 0...5 {
+            let file = folder.appendingPathComponent("AllInOneIME-\(index).ips")
+            let text = Self.report(bugType: index == 0 ? "309" : "288")
+            try text.write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(Double(index - 5))],
+                                                  ofItemAtPath: file.path)
+        }
+        #expect(CrashReports.newest(in: folder)?.stack == Self.faultingStack)
+    }
+
     @Test func noReportIsNothing() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AuditECrashReports-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -186,34 +201,5 @@ struct AuditECrashReportTests {
         #expect(defaults.bool(forKey: key))
         #expect(defaults.volatileDomain(forName: UserDefaults.registrationDomain)[key] as? Bool == true, "not registered")
         #expect(defaults.persistentDomain(forName: suite)?[key] == nil, "written to the user's defaults, not registered")
-    }
-
-    // MARK: - The input method's sources
-
-    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-
-    /// The Swift source at `path` without comments.
-    func code(_ path: String) throws -> String {
-        try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { line in line.range(of: "//").map { line[..<$0.lowerBound] } ?? line }
-            .joined(separator: "\n")
-    }
-
-    /// Registered before the application is made, at the input method's start.
-    @Test func theInputMethodCrashesOnExceptionsFromItsStart() throws {
-        let main = try code("Sources/AllInOneIME/main.swift")
-        let start = try #require(main.range(of: "func runServer("), "no runServer in main.swift")
-        let end = main[start.upperBound...].range(of: "\n}\n")?.lowerBound ?? main.endIndex
-        let runServer = main[start.lowerBound..<end]
-        let crash = try #require(runServer.range(of: "ExceptionLog.crashOnExceptions()"), "runServer doesn't register it")
-        let app = try #require(runServer.range(of: "NSApplication.shared"), "runServer makes no application")
-        #expect(crash.lowerBound < app.lowerBound, "registered after the application is made")
-    }
-
-    @Test func theNewestCrashReportIsRecordedAtLaunch() throws {
-        let hangLog = try code("Sources/AllInOneIME/HangLog.swift")
-        #expect(hangLog.contains("CrashReports.newest("), "HangLog doesn't read the newest crash report")
-        #expect(hangLog.contains("record(.crash"), "HangLog doesn't record a crash into RecentProblems")
     }
 }

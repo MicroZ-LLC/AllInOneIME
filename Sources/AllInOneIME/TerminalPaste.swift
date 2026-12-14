@@ -1,6 +1,7 @@
 import AllInOneIMEMac
 import AppKit
 import ApplicationServices
+import os
 
 /// Pastes into the frontmost app by posting its paste key (Accessibility), the clipboard put back after: line breaks into
 /// a terminal (text an input method inserts reaches a terminal as typed keys, so a line break there is Return: the shell
@@ -14,7 +15,7 @@ import ApplicationServices
 enum TerminalPaste {
     /// The V keys posted here, each remembered as it is posted, so the input method lets it through at the key tap
     /// (`passesTap`) and as the app hands it over (`isOurs`), where its mark is gone (`PostedKeys`).
-    @MainActor private static var posted = PostedKeys()
+    private static let posted = OSAllocatedUnfairLock(initialState: PostedKeys())
 
     /// Whether text can be pasted: the clipboard can be read without macOS asking, to be put back after (Paste from Other
     /// Apps: Allow, told without asking; not a copy from an iPhone or another Mac: `ClipboardSnapshot.canTake`), and
@@ -39,16 +40,18 @@ enum TerminalPaste {
     @MainActor
     static func isOurs(_ event: NSEvent) -> Bool {
         let marked = event.cgEvent.map(PostedKeys.isMarked) ?? false
-        return posted.handedOver(PostedKeys.Key(event), marked: marked, now: ProcessInfo.processInfo.systemUptime)
+        let key = PostedKeys.Key(event)
+        return posted.withLock { $0.handedOver(key, marked: marked, now: ProcessInfo.processInfo.systemUptime) }
     }
 
     /// Whether `event` at the key tap is a key posted here (marked: `PostedKeys.isMarked`), to go on untouched; a key down
     /// so is known by its time when the app hands it over (`isOurs`).
-    @MainActor
     static func passesTap(_ type: CGEventType, _ event: CGEvent) -> Bool {
         guard PostedKeys.isMarked(event) else { return false }
-        if type == .keyDown, let key = NSEvent(cgEvent: event) {  // its time as the app's NSEvent has it
-            _ = posted.atTap(PostedKeys.Key(key), marked: true, now: ProcessInfo.processInfo.systemUptime)
+        if type == .keyDown {
+            let key = PostedKeys.Key(keyCode: UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)),
+                                     modifiers: event.flags.rawValue, timestamp: TimeInterval(event.timestamp) / 1_000_000_000)
+            _ = posted.withLock { $0.atTap(key, marked: true, now: ProcessInfo.processInfo.systemUptime) }
         }
         return true
     }
@@ -113,7 +116,7 @@ enum TerminalPaste {
                      tap: CGEventTapLocation = .cgSessionEventTap) {
         let source = CGEventSource(stateID: .privateState)
         for _ in 0..<max(times, 0) {
-            posted.posting(keyCode: keyCode, modifiers: UInt64(flags.rawValue), now: ProcessInfo.processInfo.systemUptime)
+            posted.withLock { $0.posting(keyCode: keyCode, modifiers: flags.rawValue, now: ProcessInfo.processInfo.systemUptime) }
             for down in [true, false] {
                 let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: down)
                 event?.flags = flags

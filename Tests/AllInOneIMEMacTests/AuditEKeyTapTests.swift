@@ -91,20 +91,18 @@ struct AuditEKeyTapTests {
         #expect(state.route(keyDown: false, keyCode: Self.down, flags: 0) == .pass, "a second key up of it")
     }
 
-    /// The main thread didn't answer in time: no key waits on it again until it answers; the key ups of keys taken
-    /// before are still taken.
-    @Test func whileTheMainThreadIsBehindKeysPassWithoutAskingItUntilItAnswers() {
+    /// While the main thread catches up, panel keys still belong to the panel, including their releases.
+    @Test func whileTheMainThreadIsBehindPanelKeysAreTakenWithoutAskingIt() {
         var state = Self.attached(wantsKeys: true)
         state.took(keyCode: Self.escape)
         state.mainDidNotAnswer()
         #expect(state.mainBehind)
-        for key in Self.keys {
-            for flags in [0, Self.control, Self.command] {
-                #expect(state.route(keyDown: true, keyCode: key, flags: flags) == .pass, "key \(key) flags \(flags)")
-            }
+        for key in [Self.down, Self.up, Self.right, Self.returnKey, Self.tab] {
+            #expect(state.route(keyDown: true, keyCode: key, flags: 0) == .take)
+            #expect(state.route(keyDown: false, keyCode: key, flags: 0) == .take)
         }
         state.wantsKeys = false
-        #expect(state.route(keyDown: true, keyCode: Self.v, flags: Self.control) == .pass, "⌃V while the main thread is behind")
+        #expect(state.route(keyDown: true, keyCode: Self.returnKey, flags: 0) == .pass, "nothing shown")
         #expect(state.route(keyDown: false, keyCode: Self.escape, flags: 0) == .take, "the key up of a key taken before")
         state.mainAnswers()
         #expect(!state.mainBehind)
@@ -175,25 +173,23 @@ struct AuditEKeyTapTests {
         #expect(after.work == 0, "the work ran after the ask gave up on it")
     }
 
-    /// Work the main thread started in time is waited for, however long it takes, and runs once. (The main thread is
-    /// shared with the other tests of this process: a try where another held it past the limit is a try where the work
-    /// must not run, and the next is made.)
-    @Test func workTheMainThreadStartedInTimeIsWaitedForAndRunsOnce() async throws {
+    /// A synchronous call to the client gets stuck after the main thread has begun handling the key. The asking
+    /// thread must be able to return before that call finishes. Another test can hold the main thread before entry.
+    @Test func startingTheWorkDoesNotRemoveTheDeadline() async throws {
         for _ in 0..<20 {
             let asked = OSAllocatedUnfairLock(initialState: Asked())
+            let release = DispatchSemaphore(value: 0)
             let (answer, seconds) = await Self.askFromAThread(within: 0.1, late: { asked.withLock { $0.late += 1 } }) {
                 asked.withLock { $0.work += 1 }
-                Thread.sleep(forTimeInterval: 0.5)
+                _ = release.wait(timeout: .now() + 1)
                 return 7
             }
-            try await Task.sleep(for: .milliseconds(700))  // a second run, or `late`, would have come by now
+            release.signal()
+            await MainActor.run {}
             let ran = asked.withLock { $0 }
-            guard let answer else {
-                #expect(ran.work == 0, "not answered, yet the work ran \(ran.work) times")
-                continue
-            }
-            #expect(answer == 7)
-            #expect(seconds >= 0.45, "answered after \(seconds) s, before the work finished")
+            guard ran.work > 0 else { continue }
+            #expect(answer == nil)
+            #expect(seconds < 0.7, "the tap waited \(seconds) s despite a 0.1 s deadline")
             #expect(ran.work == 1 && ran.late == 0, "\(ran)")
             return
         }

@@ -26,9 +26,9 @@ struct AuditEWatchdogTests {
         #expect(watch.limit == 1 && watch.again == [10, 30] && watch.brief == 0.25)
     }
 
-    /// Ticks a quarter second apart through a 40 s stall: told just past 1, 10 and 30 s, three times, never more; its
+    /// Ticks a quarter second apart through a 40 s stall: told at 1, 10 and 30 s, three times, never more; its
     /// end with the whole wait.
-    @Test func theStandardWatchTellsAStallPastOneTenAndThirtySecondsOnceEach() {
+    @Test func theStandardWatchTellsAStallAtOneTenAndThirtySecondsOnceEach() {
         var watch = StallWatch.standard
         #expect(watch.tick(now: 0) == (true, nil))
         var told: [StallWatch.Event] = []
@@ -37,24 +37,21 @@ struct AuditEWatchdogTests {
             #expect(!send, "a second ping sent at \(Double(step) * 0.25) s while one waits")
             if let event { told.append(event) }
         }
-        #expect(told == [.stalled(seconds: 1.25), .stalled(seconds: 10.25), .stalled(seconds: 30.25)])
+        #expect(told == [.stalled(seconds: 1), .stalled(seconds: 10), .stalled(seconds: 30)])
         #expect(watch.answered(now: 40) == .recovered(seconds: 40))
         #expect(watch.answered(now: 41) == nil, "nothing waiting")
         #expect(watch.tick(now: 41) == (true, nil))
         #expect(watch.tick(now: 42.5) == (false, .stalled(seconds: 1.5)), "the next stall is told again from its start")
     }
 
-    @Test func aStageIsToldPastItsTimeNotAtIt() {
+    @Test func aStageIsToldAtItsTimeAndOnlyOnce() {
         var watch = StallWatch.standard
         _ = watch.tick(now: 0)
-        #expect(watch.tick(now: 1) == (false, nil), "one second is the limit, not past it")
-        #expect(watch.tick(now: 1.5) == (false, .stalled(seconds: 1.5)))
-        #expect(watch.tick(now: 2) == (false, nil))
-        #expect(watch.tick(now: 10) == (false, nil), "ten seconds is the next stage, not past it")
-        #expect(watch.tick(now: 10.5) == (false, .stalled(seconds: 10.5)))
-        #expect(watch.tick(now: 11) == (false, nil))
-        #expect(watch.tick(now: 30) == (false, nil))
-        #expect(watch.tick(now: 30.5) == (false, .stalled(seconds: 30.5)))
+        for time in [1.0, 10.0, 30.0] {
+            #expect(watch.tick(now: time - 0.01) == (false, nil))
+            #expect(watch.tick(now: time) == (false, .stalled(seconds: time)))
+            #expect(watch.tick(now: time + 0.01) == (false, nil))
+        }
         for now in stride(from: 31.0, through: 600, by: 0.5) {
             #expect(watch.tick(now: now) == (false, nil), "told again at \(now) s, past the last stage")
         }
@@ -246,42 +243,6 @@ struct AuditEWatchdogTests {
         #expect(stages.count == 1, "a 2.5 s hold told \(stages.count) times with the input method's watch: \(lines)")
         let seconds = stages.first.flatMap { Self.seconds($0, after: Self.stalledPrefix) }
         #expect(seconds.map { $0 >= 1 && $0 < 10 } == true, "\(stages)")
-    }
-
-    // MARK: - The input method's watchdog, in its sources
-
-    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-
-    /// The Swift source at `path` without comments.
-    func code(_ path: String) throws -> String {
-        try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { line in line.range(of: "//").map { line[..<$0.lowerBound] } ?? line }
-            .joined(separator: "\n")
-    }
-
-    /// The text of the first call of `name` in `code`: from its name to its closing parenthesis.
-    static func call(_ name: String, in code: String) -> String? {
-        guard let start = code.range(of: name + "(") else { return nil }
-        var depth = 0
-        for index in code[start.upperBound...].indices {
-            switch code[index] {
-            case "(": depth += 1
-            case ")" where depth == 0: return String(code[start.lowerBound...index])
-            case ")": depth -= 1
-            default: break
-            }
-        }
-        return nil
-    }
-
-    /// HangLog makes the input method's watchdog from `StallWatch.standard` (its defaults are the old watch's), with
-    /// ticks a quarter second apart.
-    @Test func theInputMethodsWatchdogIsMadeFromTheStandardWatch() throws {
-        let hangLog = try code("Sources/AllInOneIME/HangLog.swift")
-        let made = try #require(Self.call("MainThreadWatchdog", in: hangLog), "HangLog makes no MainThreadWatchdog")
-        #expect(made.contains(".standard"), "the watchdog isn't made from StallWatch.standard: \(made)")
-        #expect(made.contains("every: 0.25"), "the watchdog doesn't tick every quarter second: \(made)")
     }
 
     // MARK: - Helpers

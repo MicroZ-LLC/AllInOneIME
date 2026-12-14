@@ -19,31 +19,40 @@ public enum CrashReports {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
     }
 
-    /// The most reports looked at, the newest first, for one that is a crash (others, such as a hang's, are .ips too).
-    static let looked = 5
-
     /// The crash report of `process` in `folder` modified last; nil when there is none (or no folder). File reads: never
-    /// on the main thread.
-    public static func newest(in folder: URL = folder, process: String = "AllInOneIME") -> CrashReport? {
+    /// on the main thread. At launch, defer an older result while a newer file may still be written.
+    public static func newest(in folder: URL = folder, process: String = "AllInOneIME",
+                              skipIncomplete: Bool = true) -> CrashReport? {
         let keys: Set<URLResourceKey> = [.contentModificationDateKey]
         guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))
         else { return nil }
         let reports = files.filter { $0.pathExtension == "ips" && $0.lastPathComponent.hasPrefix(process + "-") }
             .map { file in (file, (try? file.resourceValues(forKeys: keys))?.contentModificationDate ?? .distantPast) }
             .sorted { $0.1 > $1.1 }
-        for (file, _) in reports.prefix(looked) {
-            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { continue }
-            if let report = parse(String(decoding: data, as: UTF8.self)) { return report }
+        for (file, _) in reports {
+            // Stackshots and analytics are .ips too. Only decode the body of a crash.
+            if let data = try? Data(contentsOf: file, options: .mappedIfSafe), let parts = split(data) {
+                guard parts.header["bug_type"] as? String == "309" else { continue }
+                if let report = parse(parts.header, body: parts.body) { return report }
+            }
+            if !skipIncomplete { return nil }
         }
         return nil
     }
 
     /// The crash `text` (an .ips file's) reports; nil when it isn't a crash report.
     public static func parse(_ text: String) -> CrashReport? {
-        guard let newline = text.firstIndex(of: "\n"),
-              let header = object(text[..<newline]), header["bug_type"] as? String == "309",
-              let stamp = header["timestamp"] as? String, let time = date(stamp),
-              let body = object(text[text.index(after: newline)...]) else { return nil }
+        guard let parts = split(Data(text.utf8)), parts.header["bug_type"] as? String == "309" else { return nil }
+        return parse(parts.header, body: parts.body)
+    }
+
+    private static func split(_ data: Data) -> (header: [String: Any], body: Data)? {
+        guard let newline = data.firstIndex(of: 0x0A), let header = object(data[..<newline]) else { return nil }
+        return (header, data[(newline + 1)...])
+    }
+
+    private static func parse(_ header: [String: Any], body data: Data) -> CrashReport? {
+        guard let stamp = header["timestamp"] as? String, let time = date(stamp), let body = object(data) else { return nil }
         let exception = body["exception"] as? [String: Any]
         let name = (exception?["type"] as? String).map { type in
             (exception?["signal"] as? String).map { type + ":" + $0 } ?? type
@@ -55,8 +64,8 @@ public enum CrashReports {
         return CrashReport(time: time, name: name, stack: frames.map { frame($0, images: images) })
     }
 
-    private static func object(_ text: Substring) -> [String: Any]? {
-        (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
+    private static func object(_ data: Data) -> [String: Any]? {
+        (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
     /// "2026-12-13 10:12:13.00 +0800" to the second (its fraction, of any length, left out).

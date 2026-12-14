@@ -26,13 +26,13 @@ extension AllInOneIMEInputController {
     }
 
     /// Whether a key down may be `keyAtTap`'s now, whatever the key (⌃V always may: `KeyTapState`): the key tap's thread
-    /// hands the main thread a key only then (0.7.8). Asked each time the main run loop has done a round of work, so
-    /// cheap: any command not run yet stands for one that takes ⌘V (`pastesIntoCommand` ranks the commands), its other
-    /// keys handed over for nothing, as every key was before.
+    /// hands the main thread a key only then. Keep a visible panel protected on timeout even while a row is
+    /// temporarily marked. When responsive, `keyAtTap` still leaves a marked key to IMK. Any draft stands for a
+    /// command that takes ⌘V here because `pastesIntoCommand` ranks the commands.
     @MainActor
     var wantsKeysAtTap: Bool {
         let ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
-        return !hasMarkedText && (CandidatePanel.shared.isShowing || ghost) || composer.isCommandDraft
+        return CandidatePanel.shared.isShowing || ghost || composer.isCommandDraft
     }
 
     /// This controller's `keyAtTap` the one the key tap asks: from its field's activation, and from a key it is handed

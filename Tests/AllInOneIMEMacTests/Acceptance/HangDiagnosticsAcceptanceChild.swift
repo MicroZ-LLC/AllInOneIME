@@ -65,6 +65,17 @@ enum HangDiagnosticsAcceptanceChild {
 
     /// The child run in `way`, given at most `timeout` seconds.
     static func run(_ way: String, timeout: TimeInterval = 120) async throws -> Outcome {
+        let (status, said) = try await invoke(way, timeout: timeout)
+        guard let line = said.split(separator: "\n").last(where: { $0.hasPrefix("RESULT ") }) else {
+            throw Failure(description: "the child (\(way)) told no result, \(status):\n\(said)")
+        }
+        return try JSONDecoder().decode(Outcome.self, from: Data(line.dropFirst("RESULT ".count).utf8))
+    }
+
+    static func invoke(_ way: String, timeout: TimeInterval = 30) async throws -> (Int32, String) {
+        let home = TestScratch.temporary("hang-home-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
         let executable = try compiled.get()
         let output = TestScratch.temporary("hang-diagnostics-\(way)-\(UUID().uuidString).log")
         // A file, not a pipe: what the child prints can fill a pipe's buffer.
@@ -79,7 +90,7 @@ enum HangDiagnosticsAcceptanceChild {
         process.arguments = [way]
         process.currentDirectoryURL = repository
         process.environment = ProcessInfo.processInfo.environment.merging([
-            "AWS_CONFIG_FILE": "/nonexistent", "AWS_SHARED_CREDENTIALS_FILE": "/nonexistent",
+            "CFFIXED_USER_HOME": home.path, "AWS_CONFIG_FILE": "/nonexistent", "AWS_SHARED_CREDENTIALS_FILE": "/nonexistent",
         ]) { $1 }
         process.standardOutput = handle
         process.standardError = handle
@@ -93,11 +104,8 @@ enum HangDiagnosticsAcceptanceChild {
         }
         try handle.synchronize()
         let said = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
-        let status = process.isRunning ? "still running after \(Int(timeout)) s" : "status \(process.terminationStatus)"
-        guard let line = said.split(separator: "\n").last(where: { $0.hasPrefix("RESULT ") }) else {
-            throw Failure(description: "the child (\(way)) told no result, \(status):\n\(said)")
-        }
-        return try JSONDecoder().decode(Outcome.self, from: Data(line.dropFirst("RESULT ".count).utf8))
+        guard !process.isRunning else { throw Failure(description: "child timed out in \(way)") }
+        return (process.terminationReason == .uncaughtSignal ? -process.terminationStatus : process.terminationStatus, said)
     }
 
     static func compile() throws -> URL {
@@ -110,7 +118,8 @@ enum HangDiagnosticsAcceptanceChild {
                                 log: scratch.appendingPathComponent("clang.log"), timeout: 120)
         guard clang.status == 0 else { throw Failure(description: "compiling Raise.m:\n\(clang.output)") }
         let main = scratch.appendingPathComponent("Main.swift")
-        try program.write(to: main, atomically: true, encoding: .utf8)
+        let child = try program + "\nfunc prepareApp() {\n" + appStartup() + "\n}\n"
+        try child.write(to: main, atomically: true, encoding: .utf8)
         let hangLog = repository.appendingPathComponent("Sources/AllInOneIME/HangLog.swift").path
         let executable = scratch.appendingPathComponent("hang-diagnostics")
         let swiftc = try SourceCompiler.compile(repository: repository, sources: [hangLog, main.path],
@@ -144,7 +153,8 @@ enum HangDiagnosticsAcceptanceChild {
     /// swallows one does; and one nothing catches, as far as the program goes: handed to the uncaught exception handler,
     /// as the runtime does before it ends the process (which this leaves out).
     static let raiseSource = #"""
-    #import <Foundation/Foundation.h>
+    #import <AppKit/AppKit.h>
+    \#(appKitSource)
 
     __attribute__((noinline, visibility("default")))
     int aio_acceptance_raise_and_catch(const char *name, const char *reason, void (*caught)(void)) {
@@ -170,6 +180,7 @@ enum HangDiagnosticsAcceptanceChild {
 
     static let program = #"""
     import AllInOneIMEMac
+    import AllInOneIMECore
     import Foundation
     import OSLog
 
@@ -226,6 +237,8 @@ enum HangDiagnosticsAcceptanceChild {
         }
     }
 
+    \#(auditProgram)
+
     @main enum HangDiagnosticsChild {
         static func main() {
             switch CommandLine.arguments.dropFirst().first ?? "" {
@@ -234,6 +247,10 @@ enum HangDiagnosticsAcceptanceChild {
             case "reasons": reasons()
             case "chain": chain()
             case "hanglog": hangLog()
+            case "slow": briefStall()
+            case "late": lateCrash()
+            case "appkit": prepareApp(); appKitEvent()
+            case "control": appKitEvent()
             default:
                 print("no such way: \(CommandLine.arguments)")
                 exit(2)
@@ -283,7 +300,7 @@ enum HangDiagnosticsAcceptanceChild {
         }
 
         /// The input method's start (`HangLog.start()`), then an exception swallowed on a thread of its own, its reason
-        /// quoting what stands for typed text; then the main thread held until the stall is in the log, and let go. The
+        /// quoting what stands for typed text; then the main thread held for three seconds and let go. The
         /// main thread runs its run loop, as the input method's does (`dispatchMain()` would end the main thread and
         /// leave the main queue to another, whose stack the watchdog doesn't read).
         static func hangLog() {
@@ -319,11 +336,12 @@ enum HangDiagnosticsAcceptanceChild {
                 // Told by the main thread itself as it stops: the stall's lines are timed from here.
                 log.error("\(holding, privacy: .public)")
                 held.signal()
-                gate.wait()
+                _ = gate.wait(timeout: .now() + 6)
                 Seen.shared.set("mainWentOn", "true")
             }
             _ = held.wait(timeout: .now() + 60)
-            Seen.shared.set("stallSeen", "\(waitForEntry(after: holding, since: since, timeout: 60))")
+            // Reading OSLogStore can take longer than the watchdog's next stage. Release first.
+            Thread.sleep(forTimeInterval: 3)
             log.error("\(lettingGo, privacy: .public)")
             gate.signal()
             Seen.shared.set("endSeen", "\(waitForEntry(after: lettingGo, since: since, timeout: 60))")
@@ -332,11 +350,14 @@ enum HangDiagnosticsAcceptanceChild {
             let all = entries(since: since)
             let heldAt = all.first { $0.1 == holding }?.0 ?? Date.distantFuture
             var phase = "before"
+            var stallSeen = false
             for (date, message) in all {
                 if message == holding { phase = "held"; continue }
                 if message == lettingGo { phase = "after"; continue }
+                if phase == "held" { stallSeen = true }
                 Seen.shared.entry(phase, message, at: date.timeIntervalSince(heldAt))
             }
+            Seen.shared.set("stallSeen", "\(stallSeen)")
             Seen.shared.set("controlVisible", "\(all.contains { $0.1.contains(control) })")
         }
 

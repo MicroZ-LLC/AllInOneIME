@@ -14,15 +14,25 @@ enum HangLog {
         ExceptionLog.install { tell($0) }
         DispatchQueue.global(qos: .utility).async { recordLastCrash() }
         return MainActor.assumeIsolated {
-            MainThreadWatchdog(watch: .standard, every: 0.25, report: { line in log.error("\(line, privacy: .public)") },
+            // Even with timer leeway, ping during a quarter-second stall.
+            MainThreadWatchdog(watch: .standard, every: 0.125, report: { line in log.error("\(line, privacy: .public)") },
                                stalled: { frames in RecentProblems.shared.withLock { $0.record(.hang, stack: frames, at: Date()) } })
         }
     }
 
     /// The newest crash report macOS wrote for the input method, kept for `@reportissue` (its time, what it was and its
     /// own frames: `RecentProblems`, which lists it only if it is of the last day). Off the main thread: it reads files.
-    private static func recordLastCrash() {
-        guard let crash = CrashReports.newest() else { return }
+    private static func recordLastCrash(retryAfter delay: Int = 1) {
+        // macOS can relaunch us before it finishes writing the report. Recheck after 1, 2 and 4 seconds,
+        // falling back to the last complete report only on the final scan.
+        let finalScan = delay > 4
+        guard let crash = CrashReports.newest(skipIncomplete: finalScan) else {
+            guard !finalScan else { return }
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(delay)) {
+                recordLastCrash(retryAfter: delay * 2)
+            }
+            return
+        }
         RecentProblems.shared.withLock { $0.record(.crash, name: crash.name, stack: crash.stack, at: crash.time) }
         log.notice("the last crash: \(crash.name ?? "?", privacy: .public), \(crash.time, privacy: .public)")
     }

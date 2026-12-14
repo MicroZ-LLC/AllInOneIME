@@ -17,6 +17,9 @@ final class CandidatePanel: NSPanel {
     /// can be seen (`checkPresence`).
     static var invisible = false
 
+    /// Tell the tap before showing the panel (true), then refresh its state after showing or hiding it (false).
+    static var publishKeys: ((_ preparing: Bool) -> Void)?
+
     /// What it asks of the app and of the window server: AppKit's and the window server's own; a stand-in's in the tests.
     static var surroundings = Surroundings()
 
@@ -129,6 +132,7 @@ final class CandidatePanel: NSPanel {
     func show(_ model: PanelModel, anchor: NSRect) {
         // Coming up (not changing with a key while up): it fades in as it does.
         let appearing = !isShowing
+        if appearing { Self.publishKeys?(true) }
         pendingHide?.cancel()
         pendingHide = nil
         // No taller than the screen it's on (a conversation, half of it): its rows scroll beyond (`CandidateView.maxHeight`).
@@ -158,6 +162,7 @@ final class CandidatePanel: NSPanel {
         }
         if appearing, restoreLostAlpha() { Self.log.fault("candidate box not on screen: alpha 0; made visible again") }
         if appearing, alphaValue > 0 { animateAppearance(from: side) }
+        Self.publishKeys?(false)
         onPresent?()
         if appearing { checkPresence() }
     }
@@ -194,19 +199,10 @@ final class CandidatePanel: NSPanel {
         guard !isVisible, hiddenPresentation == nil else { return }
         view.model = PanelModel(rows: [PanelModel.Row(label: "1", text: "你好 AllInOneIME", kind: .candidate)])
         setFrame(NSRect(origin: frame.origin, size: view.contentSize), display: false)
-        hiddenPresentation = (alphaValue, ignoresMouseEvents)
-        alphaValue = 0
-        ignoresMouseEvents = true
+        scheduleHide()
         orderFrontRegardless()
         display()
         view.model = PanelModel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.isShowing else { return }
-            self.orderOut(nil)
-            self.pendingHide = nil
-        }
-        pendingHide = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
     }
 
     /// Whether `show(model, anchor:)` would change nothing: up already, with this model, where `anchor` puts it.
@@ -226,6 +222,12 @@ final class CandidatePanel: NSPanel {
         contentView?.layer?.removeAnimation(forKey: "appear")
         // No stale candidates or invisible hit target. Reuse the ordered window during a burst of typing:
         // ordering it out on every commit can stall the IME on a WindowServer fence in the client app.
+        scheduleHide()
+        Self.publishKeys?(false)
+        onPresent?()
+    }
+
+    private func scheduleHide() {
         hiddenPresentation = (alphaValue, ignoresMouseEvents)
         alphaValue = 0
         ignoresMouseEvents = true
@@ -236,7 +238,6 @@ final class CandidatePanel: NSPanel {
         }
         pendingHide = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
-        onPresent?()
     }
 
     // MARK: - Seen as it shows (GitHub #61)
