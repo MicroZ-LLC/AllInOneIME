@@ -1113,14 +1113,16 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     }
 
     /// A line of the process's output: what it says (`SessionDriver.received`), and the lines written back. Each line
-    /// while a turn answers puts its `answerIdleTimeout` off.
+    /// the driver makes something of while a turn answers puts its `answerIdleTimeout` off; one it drops (not the
+    /// protocol's, another session's) doesn't: an agent stuck writing those would keep the turn answering for ever.
     private func received(_ line: Data, generation: Int) {
         let actions = state.withLock { state -> [Action] in
             guard let running = state.running, running.generation == generation else { return [] }
             let (events, replies) = running.driver.received(line)
             let actions = replies.map { .send(running.process, $0) }
                 + events.flatMap { handle($0, generation: generation, &state) }
-            if let turn = state.turns.first, turn.sent, turn.answering, !turn.done { turn.since = mark() }
+            let said = !events.isEmpty || !replies.isEmpty
+            if said, let turn = state.turns.first, turn.sent, turn.answering, !turn.done { turn.since = mark() }
             return actions
         }
         perform(actions)

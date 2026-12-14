@@ -265,7 +265,8 @@ final class CodexDriver: SessionDriver {
                 return [.result(error: false, interrupted: false, text: "", status: nil)]
             }
         default:
-            return []
+            // Of its turn (a tool's progress, an item done): a sign the turn goes on (`answerIdleTimeout`).
+            return [.other]
         }
     }
 
