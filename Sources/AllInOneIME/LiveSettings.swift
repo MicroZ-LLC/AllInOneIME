@@ -115,22 +115,37 @@ enum LiveConfig {
     /// The config as the file has it; nil while it doesn't parse. The input menu must still report a broken file and
     /// disable actions that would overwrite it; what deletes, trims or records anything waits for the file to parse.
     /// Read anew and parsing (fixed in an editor, say), it says so (`parsedAnew`).
-    static var currentIfValid: Config? {
+    static var currentIfValid: Config? { latest.config }
+
+    /// `currentIfValid`, and whether it is the file as it is now: not while a change to it is still being read off the
+    /// main thread (`readLater`), the settings as they were given meanwhile. What must never go by settings the user has
+    /// just changed (key sync turned off: where a key is saved; clipboard history turned off: recording; Rime's sync)
+    /// waits for it (`whenRead`).
+    static var latest: (config: Config?, settled: Bool) {
         let url = Config.defaultURL
         let date = modificationDate(url)
-        if let cached, cached.url == url, cached.date == date { return cached.config }
+        if let cached, cached.url == url, cached.date == date { return (cached.config, true) }
         if let cached, cached.url == url, FileDate.size(url.path) ?? 0 > parsedOnKeyBytes {
             readLater(url)
-            return cached.config
+            return (cached.config, false)
         }
         let config = try? Config.load(from: url)
         cached = (url, date, config)
         if config != nil { parsedAnew() }
-        return config
+        return (config, true)
     }
 
     /// A read of the file off the main thread is under way (`readLater`).
     private static var readingLater = false
+    /// What waits for it to be in (`whenRead`).
+    private static var afterRead: [() -> Void] = []
+
+    /// `body` on the main thread once the read of the file under way off it is in (taken, or not: the file changed again
+    /// meanwhile, which `latest` then says); at once where none is.
+    static func whenRead(_ body: @escaping () -> Void) {
+        guard readingLater else { return body() }
+        afterRead.append(body)
+    }
 
     /// The file at `url` read off the main thread and taken (`take`) once it is in; one that doesn't parse, as such
     /// (`currentIfValid` nil), unless it changed since. One read at a time: a key meanwhile gets the settings as they were.
@@ -148,6 +163,9 @@ enum LiveConfig {
                 } else if modificationDate(url) == date {
                     cached = (url, date, nil)
                 }
+                let waiting = afterRead
+                afterRead = []
+                waiting.forEach { $0() }
             }
         }
     }
