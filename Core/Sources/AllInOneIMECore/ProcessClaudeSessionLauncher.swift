@@ -27,6 +27,13 @@ public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
 
     public func startEnvironment() -> [String: String] { environment() }
 
+    public func resolved() -> ProcessClaudeSessionLauncher {
+        let (environment, executable) = (environment(), executable())
+        var copy = self
+        (copy.environment, copy.executable) = ({ environment }, { executable })
+        return copy
+    }
+
     public func start(_ arguments: [String], in directory: URL, output: @escaping @Sendable (Data) -> Void,
                       exited: @escaping @Sendable (Int32, String) -> Void) throws -> any ClaudeSessionProcess {
         let processes = processes ?? Platform.current.processes
