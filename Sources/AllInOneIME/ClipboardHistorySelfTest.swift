@@ -291,7 +291,7 @@ extension SelfTest {
         controller.peekClipboard = { .image(Data([0x89, 0x50, 0x4E, 0x47])) }
         var imagesPasted: [(Data, Bool)] = []
         let savedImagePaste = controller.pasteImage
-        controller.pasteImage = { imagesPasted.append(($0, $1)) }
+        controller.pasteImage = { png, controlV, _ in imagesPasted.append((png, controlV)) }
         // Its larger picture beside the panel (0.7.0), from the self-test's history.
         let preview = ImagePreview.shared
         let savedKeptImage = preview.keptImage

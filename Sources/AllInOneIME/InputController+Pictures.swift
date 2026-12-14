@@ -8,11 +8,13 @@ import InputMethodKit
 extension AllInOneIMEInputController {
     /// Clipboard history's kept image `id` (0.6.8.2), once the key being answered is done: pasted with the app's own paste
     /// key where Accessibility lets it be posted; else put on the clipboard, for the user's own ⌘V (the row said so). Its
-    /// PNG is read off the main thread, the paste made once it is in.
+    /// PNG is read off the main thread, the paste made once it is in, into the app in front as it was chosen: never
+    /// another one brought to the front meanwhile (`TerminalPaste.pasteImage(_:controlV:into:)`).
     @MainActor
     func pasteKeptImage(_ id: String, into target: IMKTextInput?) {
         guard let file = services.clipboardHistory.imageFile(id) else { return keptImageGone(target) }
         let (controlV, passes, paste) = (Self.pastesOnControlV(target), services.clipboardHistory.canPassPasteKey(), pasteImage)
+        let app = TerminalPaste.frontmost
         let (box, held) = (WeakBox(self), MainThreadBox(target))
         Task { @MainActor in
             let read = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: file) }.value
@@ -27,7 +29,7 @@ extension AllInOneIMEInputController {
                 log.notice("clipboard history: a kept image put on the clipboard (no Accessibility to paste it)")
                 return
             }
-            await paste(png, controlV)
+            await paste(png, controlV, app)
         }
     }
 

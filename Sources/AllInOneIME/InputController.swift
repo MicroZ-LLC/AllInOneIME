@@ -377,7 +377,7 @@ final class AllInOneIMEInputController: IMKInputController {
     var keysReachField: (@MainActor (IMKTextInput) -> Bool)?
     /// A kept image pasted with the app's paste key, the clipboard put back after (`TerminalPaste.pasteImage`; the
     /// self-test records it instead).
-    var pasteImage: @MainActor (Data, Bool) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1) }
+    var pasteImage: @MainActor (Data, Bool, pid_t?) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1, into: $2) }
 
     /// Whether the app's own paste key in `client` is ⌃V (a terminal, a code editor: its terminal's Claude Code takes
     /// images on it, its Vim mode selects a block), not ⌘V (0.6.8.2, clipboard history's image and ⌃V again).
