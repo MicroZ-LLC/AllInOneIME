@@ -1,9 +1,9 @@
 import Foundation
 
 /// Starts `claude` with the core's `ProcessLauncher` (`Platform.current.processes`): its standard input and output
-/// piped, the output read line by line on a thread of its own; its end told by its termination handler
-/// (`LaunchSpec.onExit`), never `waitUntilExit` on a dispatch thread, which sometimes never returns (a program that
-/// exited would count as running: a sign-in check found signed out, a question waiting for a process long gone).
+/// piped, the output read line by line on a queue of its own (`StoppablePipeReader`); its end told by its termination
+/// handler (`LaunchSpec.onExit`), never `waitUntilExit` on a dispatch thread, which sometimes never returns (a program
+/// that exited would count as running: a sign-in check found signed out, a question waiting for a process long gone).
 /// Its end (`exited`) is told once it has ended and its output has been read to its end; once it was killed (SIGKILL
 /// to its group, `ClaudeSessionProcess.kill`; one asked to end is, after `ClaudeSessionManager.handOffGrace`, unless by
 /// then its end was told and nothing of its group runs), as soon as it has ended itself: something it started that left
@@ -41,9 +41,12 @@ public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
         let input = Pipe(), out = Pipe(), errors = Pipe()
         let errorTail = Locked(initialState: Data())
         let errorsRead = DispatchSemaphore(value: 0)
+        let readers = Locked<[StoppablePipeReader]>(initialState: [])
         let end = PipedEnd { status, givenUp in
             // Its output given up, standard error likely is too (held open by the same process): what it said by now.
             _ = errorsRead.wait(timeout: .now() + (givenUp ? 0.1 : 2))
+            // Told: nothing of it is read any more, our ends of its pipes closed, whatever still holds them open.
+            for reader in readers.withLock({ $0 }) { reader.stop() }
             let message = String(decoding: errorTail.withLock { $0 }, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             exited(status, String(message.split(whereSeparator: \.isNewline).last ?? ""))
         }
@@ -56,28 +59,27 @@ public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
         } catch {
             throw ClaudeSessionError.cannotLaunch(Self.launchFailure(executable, error))
         }
-        // Threads of their own: each blocks reading for as long as the process runs (a session's, many minutes). Once
-        // its output is given up (`PipedEnd`), what they still read is dropped and they stop at their next read's end;
-        // the pipes are left to them, never closed under a read (the descriptor could be another file's by then).
-        Thread.detachNewThread {
-            let handle = errors.fileHandleForReading
-            while !end.givenUp, case let chunk = handle.availableData, !chunk.isEmpty {
+        // Read as they come, no thread waiting in a read (`StoppablePipeReader`), for as long as the process runs (a
+        // session's, many minutes); stopped once its end is told (`PipedEnd`), what is read meanwhile dropped: something
+        // it started that left its group may hold them open for as long as it runs.
+        let buffer = Locked(initialState: Data())
+        readers.withLock { readers in
+            readers.append(StoppablePipeReader(errors.fileHandleForReading, read: { chunk in
                 errorTail.withLock { $0 = ($0 + chunk).suffix(600) }
-            }
-            errorsRead.signal()
-        }
-        Thread.detachNewThread {
-            let handle = out.fileHandleForReading
-            var buffer = Data()
-            while !end.givenUp, case let chunk = handle.availableData, !chunk.isEmpty {
-                buffer.append(chunk)
-                while let newline = buffer.firstIndex(of: 0x0A) {
-                    let line = buffer[buffer.startIndex..<newline]
-                    buffer.removeSubrange(buffer.startIndex...newline)
-                    if !line.isEmpty, !end.givenUp { output(Data(line)) }
+            }, ended: { errorsRead.signal() }))
+            readers.append(StoppablePipeReader(out.fileHandleForReading, read: { chunk in
+                guard !end.givenUp else { return }
+                let lines = buffer.withLock { buffer -> [Data] in
+                    buffer.append(chunk)
+                    var lines: [Data] = []
+                    while let newline = buffer.firstIndex(of: 0x0A) {
+                        lines.append(Data(buffer[buffer.startIndex..<newline]))
+                        buffer.removeSubrange(buffer.startIndex...newline)
+                    }
+                    return lines
                 }
-            }
-            end.outputEnded()
+                for line in lines where !line.isEmpty && !end.givenUp { output(line) }
+            }, ended: { end.outputEnded() }))
         }
         return PipedClaudeProcess(process: launched, input: input.fileHandleForWriting, end: end)
     }

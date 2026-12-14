@@ -26,7 +26,7 @@ extension ClaudeSessionProcess {
 /// Starts the session's process: the real one (`ProcessClaudeSessionLauncher`), or a test's.
 public protocol ClaudeSessionLauncher: Sendable {
     /// Starts `claude` with `arguments` in `directory`. Each line it writes to its standard output goes to `output`, in
-    /// order, on one thread; then `exited`, once, with its status and the end of what it wrote to standard error.
+    /// order, one at a time; then `exited`, once, with its status and the end of what it wrote to standard error.
     /// Throws `ClaudeSessionError.notInstalled` when there is no `claude`, `.cannotLaunch` when it is there but couldn't
     /// be launched.
     func start(_ arguments: [String], in directory: URL, output: @escaping @Sendable (Data) -> Void,
