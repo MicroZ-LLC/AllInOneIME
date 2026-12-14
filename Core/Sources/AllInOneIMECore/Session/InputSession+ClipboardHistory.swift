@@ -469,7 +469,8 @@ extension InputSession {
     func clipboardKeptImageRead(_ data: Data?, read: Int) {
         guard let reading = clipboard.reading, reading.id == read else { return }
         clipboard.reading = nil
-        guard clipboardOpensIn() == true else { return }
+        // The command gone meanwhile: ⌃V's rows still shown are no longer this session's: the panel as it is now.
+        guard clipboardOpensIn() == true else { return emit(.panel(composer.wantsPanel ? panelModel() : nil)) }
         guard let data else { return clipboardNothingToPaste() }
         countClipboardPaste()
         perform(composer.pasteAnywhere(.image(data)) ?? [.showPanel])

@@ -277,8 +277,9 @@ enum TerminalPaste {
     /// code editor, where Claude Code takes an image on it; else ⌘V), then puts the clipboard back 1.5 seconds after the
     /// app first read it (Claude Code reads it twice, with other programs: macOS asks the provider only the first time),
     /// or after 3 seconds if it never does (0.6.8.2, clipboard history): a slow reader still gets the image, never what
-    /// was on the clipboard before. Where what is on the clipboard can't be kept (`userClipboard`), it couldn't be put
-    /// back: the image is put on it, as without Accessibility, and pasted (not once another app is frontmost: left there).
+    /// was on the clipboard before. Where what is on the clipboard can't be read (`userClipboard`), it couldn't be put
+    /// back: the image is put on it, as without Accessibility, and pasted (not once another app is frontmost: left there);
+    /// where it can be read but not all of it, it is left as it is and nothing is pasted.
     @MainActor
     static func pasteImage(_ png: Data, controlV: Bool) async { await pasteImage(png, controlV: controlV, into: frontmost) }
 
@@ -294,6 +295,13 @@ enum TerminalPaste {
             providing = nil
             guard case .notKept = written else { return }  // nothing pasted (`write`)
             let pasteboard = NSPasteboard.general
+            // It could be read but not all of it (a type its app never handed over, a read not in time): left as it
+            // is, never replaced by the image (it couldn't be put back whole), nothing pasted, and a beep says so.
+            // Where it can't be read at all (Paste from Other Apps not allowed, another device's), as before.
+            guard !ClipboardSnapshot.canTake(pasteboard, access: SystemClipboard().access) else {
+                log.notice("a kept image not pasted: the clipboard couldn't be kept whole to put back")
+                return NSSound.beep()
+            }
             pasteboard.clearContents()
             pasteboard.setData(png, forType: .png)
             if await stillFront(app) { postV(flags) }
