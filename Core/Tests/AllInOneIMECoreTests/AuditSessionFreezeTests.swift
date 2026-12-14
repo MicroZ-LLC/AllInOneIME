@@ -226,10 +226,10 @@ struct AuditSessionFreezeTests {
         let children = folder.appendingPathComponent("children")
         let program = try AuditChild.script(in: folder, "claude", """
             set -m
-            /bin/sleep 30 &
+            /bin/sleep 120 &
             echo $! >> '\(children.path)'
             echo $$ >> '\(pids.path)'
-            exec /bin/sleep 30
+            exec /bin/sleep 120
             """)
         defer {
             AuditChild.endAll(listedIn: children)
@@ -241,6 +241,9 @@ struct AuditSessionFreezeTests {
         let process = try launcher.start([], in: folder, output: { _ in },
                                          exited: { status, _ in told.withLock { $0 = status } })
         let child = try #require(await AuditChild.firstPID(in: children), "the child never started")
+        let pid = try #require(await AuditChild.firstPID(in: pids), "the program never started")
+        // Outside the group the kill reaches: else its pipes would end with it, an ordinary end of output.
+        try #require(getpgid(child) != getpgid(pid), "the child didn't leave the program's process group")
         // Our ends of its output and standard error, which the child holds too.
         let ours = try #require(AuditPipes.peers(of: child, descriptors: [1, 2]), "the child's output isn't a pipe")
         try #require(AuditPipes.held(ours).count == 2, "this process doesn't hold the pipes' read ends")
@@ -248,6 +251,7 @@ struct AuditSessionFreezeTests {
         #expect(await Timing.eventually(within: 15) { told.withLock { $0 } != nil }, "its end was never told")
         #expect(await Timing.eventually(within: 10) { AuditPipes.held(ours).isEmpty },
                 "its pipes are still held open here (\(AuditPipes.held(ours).count) of 2) after it ended: their readers wait for the child")
+        #expect(AuditChild.running(child), "the child ended: it wasn't the pipes let go that ended their readers' wait")
     }
     #endif
 }
