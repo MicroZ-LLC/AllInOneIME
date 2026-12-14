@@ -7,8 +7,12 @@ section: Fixed
 - Typing no longer freezes while the input method waits for files, the clipboard or the audio hardware. Clipboard
   history and `⌃V` read the clipboard in the background, so a copy from Excel, a remote desktop or a very large image
   no longer holds up every app; one that takes longer than a few seconds isn't recorded. Pasting an image kept in
-  clipboard history reads it in the background too, and a key typed after `⏎` in a long history's filter waits half
-  a second at most for its rows.
+  clipboard history reads it in the background too, also into a command such as `@reply`, and a key typed after `⏎`
+  in a long history's filter waits half a second at most for its rows: if they aren't in by then, that `⏎` puts
+  nothing in, and the rows show once they are.
+- A multi-line answer pasted into a terminal puts back what was on the clipboard only when all of it could be read;
+  otherwise the answer goes in on one line and the clipboard is left as it was, never put back with part of it
+  missing.
 - Voice input starts and stops the microphone in the background: switching to a Bluetooth headset's microphone no
   longer freezes typing.
 - Your jargon list's file is checked in the background, at most every 2 seconds, instead of on every key (it may be
@@ -28,7 +32,9 @@ section: Fixed
 ## zh-CN
 
 - 输入法等文件、剪贴板或音频设备时，打字不再卡住。剪贴板历史和 `⌃V` 改在后台读剪贴板，从 Excel、远程桌面复制的内容或很大的图片不再拖住所有
-  App；几秒内读不完的那次复制不记录。粘贴剪贴板历史里保存的图片也改在后台读取；在很长的历史里筛选、按 `⏎` 后接着打的键，最多等半秒结果。
+  App；几秒内读不完的那次复制不记录。粘贴剪贴板历史里保存的图片也改在后台读取，粘贴到 `@reply` 等命令里时也一样；在很长的历史里筛选、按 `⏎`
+  后接着打的键，最多等半秒结果：半秒内没出来，这次 `⏎` 不放入任何内容，结果出来后照常显示。
+- 往终端里粘贴多行回答时，只有剪贴板原来的内容能完整读出，才会在粘贴后放回去；否则回答改为放在一行里输入，剪贴板保持原样，不会放回缺了一部分的内容。
 - 语音输入改在后台打开和关闭麦克风：切换到蓝牙耳机的麦克风时不再卡住打字。
 - 黑话词表文件改在后台检查，最多每 2 秒一次，不再每按一个键都检查（它可能放在网络磁盘上）；改动在 2 秒内生效。你改过的、超过 64 KB 的
   `config.json` 也改在后台读取，读完之前沿用原来的设置。
