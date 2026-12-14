@@ -433,14 +433,20 @@ public struct Config: Codable, Equatable, Sendable {
         region = try c.decodeIfPresent(String.self, forKey: .region) ?? d.region
         modelId = try c.decodeIfPresent(String.self, forKey: .modelId) ?? d.modelId
         // 1000 was the default before 0.6.7, and every config written until then holds it (the default is written too):
-        // it is the old default, not a limit the user chose, and reads as today's. Any other value stays as it is.
-        maxTokens = try c.decodeIfPresent(Int.self, forKey: .maxTokens).flatMap { $0 == Self.oldDefaultMaxTokens ? nil : $0 }
-            ?? d.maxTokens
+        // it is the old default, not a limit the user chose, and reads as today's. Any other value stays as it is, at most
+        // Int32.max either side of 0: the Claude API's and Gemini's requests add room for thinking to it
+        // (`HTTPProviders.thinkingHeadroom`), which past Int.max would trap, and a follow-up question's fit takes it from
+        // the context (`QuestionChat.fitting`), which below Int.min would. One below 1 stays so, for Doctor to report.
+        maxTokens = try c.decodeIfPresent(Int.self, forKey: .maxTokens)
+            .flatMap { $0 == Self.oldDefaultMaxTokens ? nil : min(max($0, -Int(Int32.max)), Int(Int32.max)) } ?? d.maxTokens
         // An explicit `null` disables temperature; an absent key keeps the default.
         temperature = c.contains(.temperature)
             ? try c.decodeIfPresent(Double.self, forKey: .temperature)
             : d.temperature
-        timeoutSeconds = try c.decodeIfPresent(Double.self, forKey: .timeoutSeconds) ?? d.timeoutSeconds
+        // A day at most either way: a hand-edited number no Int or Duration holds (1e300) would trap where it is used
+        // (Settings shows it as an Int, the on-device model's watchdog makes a Duration of it). Doctor still reports one
+        // not above 0.
+        timeoutSeconds = try c.decodeIfPresent(Double.self, forKey: .timeoutSeconds).map { min(max($0, -86_400), 86_400) } ?? d.timeoutSeconds
         rewriteStyles = try c.decodeIfPresent([String].self, forKey: .rewriteStyles) ?? d.rewriteStyles
         // A file from before languages could be added had both, in the menu and on Shift: it keeps them.
         outputLanguages = try c.decodeIfPresent([OutputLanguage].self, forKey: .outputLanguages) ?? [.english, .chinese]
