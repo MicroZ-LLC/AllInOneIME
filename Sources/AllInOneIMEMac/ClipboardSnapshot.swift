@@ -39,12 +39,23 @@ public struct ClipboardSnapshot: Sendable {
     }
 
     /// The pasteboard named `name` as it is now: each item's types, in its order, with their data (`take`, on the
-    /// reader's queue).
+    /// reader's queue). Nil where any of it can't be read (an item or its types not listed, a type's data not given):
+    /// put back without it, the user's clipboard would lose it.
     static func read(_ name: NSPasteboard.Name) -> ClipboardSnapshot? {
-        guard let connection = PasteboardConnection(name) else { return nil }
-        return ClipboardSnapshot(items: connection.items.map { item in
-            item.types.compactMap { type in connection.data(item, type).map { (NSPasteboard.PasteboardType(type), $0) } }
-        })
+        guard let connection = PasteboardConnection(name), connection.complete else { return nil }
+        var items: [[(type: NSPasteboard.PasteboardType, data: Data)]] = []
+        for item in connection.items {
+            var kept: [(type: NSPasteboard.PasteboardType, data: Data)] = []
+            for type in item.types {
+                guard let data = connection.data(item, type) else {
+                    fieldLog.notice("clipboard: not kept to put back after our paste, a type of it can't be read")
+                    return nil
+                }
+                kept.append((NSPasteboard.PasteboardType(type), data))
+            }
+            items.append(kept)
+        }
+        return ClipboardSnapshot(items: items)
     }
 
     /// Put back on `pasteboard`, in its order.

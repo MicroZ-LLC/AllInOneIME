@@ -23,11 +23,15 @@ public enum ClipboardReader {
     }
 
     /// `body` run on the reader's queue, and `done` told once, from another thread: with what it returned, or nil at
-    /// `limit` if it isn't done by then.
+    /// `limit` if it isn't done by then. Not run at all where `limit` passed before its turn (a read before it still
+    /// running): its caller has had its nil, and nobody waits for what it would read.
     public static func read<T: Sendable>(within limit: TimeInterval, _ body: @escaping @Sendable () -> T,
                                          then done: @escaping @Sendable (T?) -> Void) {
         let once = Once(done)
-        queue.async { once.give(body()) }
+        queue.async {
+            guard !once.isDone else { return }
+            once.give(body())
+        }
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + limit) { once.give(nil) }
     }
 
@@ -37,6 +41,9 @@ public enum ClipboardReader {
         private var done: (@Sendable (T?) -> Void)?
 
         init(_ done: @escaping @Sendable (T?) -> Void) { self.done = done }
+
+        /// Whether it has been told.
+        var isDone: Bool { lock.withLock { done == nil } }
 
         func give(_ value: T?) {
             let waiting = lock.withLock {
@@ -79,6 +86,9 @@ struct PasteboardConnection {
 
     private let pasteboard: Pasteboard
     let items: [Item]
+    /// Whether every item and every item's types could be listed: not where the pasteboard's count, an item's id or its
+    /// types couldn't be had (those items left out, or listed without types).
+    let complete: Bool
     /// What the system keeps beside UTF-8 text, made from it.
     static let besideText: Set<String> = ["com.apple.traditional-mac-plain-text", "public.utf16-plain-text"]
 
@@ -91,14 +101,21 @@ struct PasteboardConnection {
         self.pasteboard = pasteboard
         var count = 0
         guard PasteboardGetItemCount(pasteboard, &count) == noErr else {
-            items = []
+            (items, complete) = ([], false)
             return
         }
+        var complete = true
         items = (0..<count).compactMap { index -> Item? in
             var found: PasteboardItemID?
-            guard PasteboardGetItemIdentifier(pasteboard, index + 1, &found) == noErr, let id = found else { return nil }
+            guard PasteboardGetItemIdentifier(pasteboard, index + 1, &found) == noErr, let id = found else {
+                complete = false
+                return nil
+            }
             var listed: CFArray?
-            guard PasteboardCopyItemFlavors(pasteboard, id, &listed) == noErr else { return Item(id: id, types: [], offered: []) }
+            guard PasteboardCopyItemFlavors(pasteboard, id, &listed) == noErr else {
+                complete = false
+                return Item(id: id, types: [], offered: [])
+            }
             let offered = (listed as? [String]) ?? []
             let types = offered.filter { type in
                 var flags = PasteboardFlavorFlags()
@@ -110,6 +127,7 @@ struct PasteboardConnection {
             let own = types.contains("public.utf8-plain-text") ? types.filter { !Self.besideText.contains($0) } : types
             return Item(id: id, types: own, offered: offered)
         }
+        self.complete = complete
     }
 
     /// Every item's types, in order (the first item's first: what `NSPasteboard.types` begins with).
