@@ -16,6 +16,8 @@ public final class ProgramAvailability {
     private var looking: Set<String> = []
     /// Whether `changed` waits for the shell to answer.
     private var waiting = false
+    /// How many times it was told to `forget`: a lookup started before the last one answers what may have changed since.
+    private var forgotten = 0
     /// What showed an answer given before the shell answered asks again.
     private let changed: @MainActor () -> Void
 
@@ -25,9 +27,12 @@ public final class ProgramAvailability {
     }
 
     /// Looked up again from now on: off the main thread (`installed(_:lookUpOffMain:)`), the answers known given meanwhile.
+    /// A lookup under way started before this: its answer is never kept, and the next ask starts one anew.
     public func forget() {
         given.merge(found) { $1 }
         found = [:]
+        looking = []
+        forgotten += 1
     }
 
     /// `program` taken as installed or not, until `forget` (the self-test's).
@@ -56,18 +61,21 @@ public final class ProgramAvailability {
         guard !looking.contains(program) else { return answer }
         looking.insert(program)
         // Asked before the lookup: one made on the fallback PATH is never kept.
-        let ready = readiness.isReady
+        let (ready, forgotten) = (readiness.isReady, forgotten)
         DispatchQueue.global(qos: .userInitiated).async {
             let installed = lookUp()
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.lookedUp(program, installed: installed, ready: ready, given: answer) }
+                MainActor.assumeIsolated {
+                    self.lookedUp(program, installed: installed, ready: ready, given: answer, forgotten: forgotten)
+                }
             }
         }
         return answer
     }
 
-    /// `program`'s lookup off the main thread answered `installed`.
-    private func lookedUp(_ program: String, installed: Bool, ready: Bool, given answer: Bool) {
+    /// `program`'s lookup off the main thread answered `installed`; not taken where `forget` was told since it started.
+    private func lookedUp(_ program: String, installed: Bool, ready: Bool, given answer: Bool, forgotten: Int) {
+        guard forgotten == self.forgotten else { return }
         looking.remove(program)
         given[program] = installed
         if ready { found[program] = installed } else { waitForTheShell() }
