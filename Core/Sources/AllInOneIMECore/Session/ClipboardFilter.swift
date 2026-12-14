@@ -84,8 +84,9 @@ enum ClipboardFilter {
         /// session's place (typed after ⏎ while they are on their way: `InputSession.clipboardBeforeKey`). Worked out
         /// off it as ever, so no longer than they'd have taken to come; the keys most likely by now, from when the panel
         /// opened. Never longer than `waitLimit` (the session's thread is the Mac's main one, and the task finding them
-        /// may not even start while the system's threads for tasks are all busy): none then, the work stopped.
-        func rowsNow(_ filter: String) -> [Int] {
+        /// may not even start while the system's threads for tasks are all busy): nil then, this work stopped (the
+        /// session's own search for them goes on).
+        func rowsNow(_ filter: String) -> [Int]? {
             let found = Locked<[Int]>(initialState: []), done = DispatchSemaphore(value: 0)
             let work = Task.detached(priority: .userInitiated) {
                 let rows = await self.rows(filter) ?? []
@@ -94,7 +95,7 @@ enum ClipboardFilter {
             }
             guard done.wait(timeout: .now() + Self.waitLimit) == .success else {
                 work.cancel()
-                return []
+                return nil
             }
             return found.withLock { $0 }
         }

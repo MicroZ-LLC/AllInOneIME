@@ -89,7 +89,7 @@ struct AuditCClipboardFilterTests {
         #expect(index.rowsNow("nihao") == [1])
         #expect(index.rowsNow("nhsj") == [1])
         #expect(index.rowsNow("STATUS") == [3])
-        #expect(index.rowsNow("zz").isEmpty)
+        #expect(index.rowsNow("zz") == [])
     }
 
     /// Every cooperative thread blocked elsewhere: the task that finds the rows can't run, and `rowsNow`, called on a

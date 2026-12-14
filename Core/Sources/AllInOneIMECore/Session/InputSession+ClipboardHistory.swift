@@ -274,10 +274,22 @@ extension InputSession {
     /// for them (`clipboardBeforeKey`). No longer than they'd have taken to come (`ClipboardFilter.Index.rowsNow`); they
     /// are as `clipboardFound` has them.
     private func clipboardFoundNow() {
-        tasks.cancel(.clipboardFilter)  // the same rows, which would come after
         let filter = clipboard.filter
         // An index always: a short history's rows are in on the key (`clipboardFiltered`), never waited for.
-        clipboardFound(clipboard.index?.rowsNow(filter) ?? [], filter: filter)
+        guard let found = clipboard.index.map({ $0.rowsNow(filter) }) ?? [] else { return clipboardNotFoundInTime() }
+        tasks.cancel(.clipboardFilter)  // the same rows, which would come after
+        clipboardFound(found, filter: filter)
+    }
+
+    /// ⏎'s rows not found within `ClipboardFilter.Index.waitLimit` for a key that can't be held for them (the task
+    /// finding them got no thread: the system's are all busy): nothing goes in for the ⏎, and the key goes on now, after
+    /// the keys held since the ⏎; the rows show as they come, never "no match" meanwhile.
+    private func clipboardNotFoundInTime() {
+        log.notice("clipboard history: ⏎'s rows not found in time, nothing put in")
+        clipboard.putOnFound = false
+        let held = clipboard.held
+        clipboard.held = []
+        clipboardHandOn(held)
     }
 
     /// The keys that type held while ⏎ or Tab waited for its rows (`ClipboardHistoryField.held`), now that it is done, in
