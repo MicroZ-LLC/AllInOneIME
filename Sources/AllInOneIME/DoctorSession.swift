@@ -59,6 +59,7 @@ enum DoctorSession {
         var pluginsIn = false
         await withTaskGroup(of: Part.self) { group in
             group.addTask(priority: .userInitiated) {
+                // swiftlint:disable:next main_actor_blocking_call - a task group's child: off the main thread
                 let data = try? Data(contentsOf: url)
                 let config = Result { try Config.load(from: url) }
                 // As Settings and the Assistant's requests see them (the item's attributes: no key read, no prompt).
@@ -201,6 +202,7 @@ enum DoctorSession {
             .filter { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) > weekAgo }
         var lines: [String] = []
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            // swiftlint:disable:next main_actor_blocking_call - nonisolated, run by a task group's child: off the main thread
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
             lines += text.split(separator: "\n").suffix(200).map(String.init)
         }
