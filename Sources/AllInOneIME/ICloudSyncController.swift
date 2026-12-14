@@ -277,9 +277,9 @@ final class ICloudSyncController: ObservableObject {
     /// The learned words: Rime's sync into the shared folder's `rime/`, once the other Macs' snapshots are all on this
     /// one. The folder is looked at, made and its files asked for on the sync queue (iCloud Drive may be slow to answer);
     /// Rime's sync, which drops every Chinese session until it ends and would wait there for each file still in iCloud,
-    /// starts back on the main thread only when none had to be asked for, and only if it is still wanted then (`synced`).
-    /// Else the learned words stay wanted, and the timer tries again a minute later (`rimeIfDue`). `timed`: the timer's,
-    /// which waits for a pause in typing.
+    /// starts back on the main thread only when none had to be asked for, and only if it is still wanted then
+    /// (`stillWanted`) and nothing is being composed. Else the learned words stay wanted, and the timer tries again a
+    /// minute later (`rimeIfDue`). `timed`: the timer's, which waits for a pause in typing.
     func syncLearnedWords(timed: Bool = false) {
         guard !sample, !lookingForLearnedWords else { return }
         let on = settings
@@ -291,35 +291,39 @@ final class ICloudSyncController: ObservableObject {
             if available { try? FileManager.default.createDirectory(at: rimeFolder, withIntermediateDirectories: true) }
             let asked = available ? folder.downloadAll(in: ICloudSync.rimeFolder) : nil
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.synced(folder.url, asked: asked, timed: timed) }
+                MainActor.assumeIsolated {
+                    self.lookingForLearnedWords = false
+                    guard let asked, self.stillWanted(folder.url) else { return }
+                    self.rimeSyncDirSet = true
+                    // A word being composed (Rime's sync drops every Chinese session), or for the timer typing again:
+                    // the timer tries again.
+                    guard asked == 0, !self.composing(), !timed || self.secondsSinceKey() >= Self.rimeIdle else {
+                        self.rimeWanted = true
+                        if asked > 0 { log.notice("iCloud sync: learned words wait for \(asked, privacy: .public) file(s) to come from iCloud") }
+                        return
+                    }
+                    self.syncRimeNow()
+                }
             }
         }
     }
 
-    /// The learned words' folder `folder` looked at (`syncLearnedWords`), `asked` files of it asked for from iCloud (nil:
-    /// iCloud Drive not there): Rime's sync now, unless what was looked at is no longer what is wanted. Sync or the learned
-    /// words turned off meanwhile (Remove from iCloud… turns sync off first), or the folder another: nothing; a change to
-    /// the config still being read, or a word being composed (Rime's sync drops every Chinese session), or for the timer
-    /// typing again: the timer tries again (`rimeWanted`).
-    private func synced(_ folder: URL, asked: Int?, timed: Bool) {
-        lookingForLearnedWords = false
-        guard let asked else { return }
+    /// Whether the learned words of the folder at `folder` are still to be synced, now that iCloud has answered
+    /// (`syncLearnedWords`): not where sync or the learned words were turned off meanwhile (Remove from iCloud… turns sync
+    /// off first), as the config file has it now, nor where the folder is another. A change to the config still being
+    /// read off the main thread: not now, the timer tries again (`rimeWanted`).
+    private func stillWanted(_ folder: URL) -> Bool {
         let (now, settled) = engine.configURL == Config.defaultURL ? LiveConfig.latest : (config, true)
         guard settled else {
             rimeWanted = true
-            return
+            return false
         }
         let on = (now ?? .default).iCloudSync
         guard on.enabled, on.learnedWords, engine.folder.url == folder else {
-            return log.notice("iCloud sync: learned words not synced: turned off, or the folder changed, meanwhile")
+            log.notice("iCloud sync: learned words not synced: turned off, or the folder changed, meanwhile")
+            return false
         }
-        rimeSyncDirSet = true
-        guard asked == 0, !composing(), !timed || secondsSinceKey() >= Self.rimeIdle else {
-            rimeWanted = true
-            if asked > 0 { log.notice("iCloud sync: learned words wait for \(asked, privacy: .public) file(s) to come from iCloud") }
-            return
-        }
-        syncRimeNow()
+        return true
     }
 
     /// Rime's sync of the learned words, every file of the other Macs' here (`syncLearnedWords`).
