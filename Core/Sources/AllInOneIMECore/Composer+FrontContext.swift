@@ -2,8 +2,8 @@ import Foundation
 
 // MARK: - The window in front, read for a request that points at it
 
-/// "@translate 这个", "@reply 这个怎么回", "@improve 上面的": a command that works on a text, typed with a request that points
-/// at what is in front of the user (`FrontPointer`), takes the text of the window the field is in (`FrontContext`), read by
+/// "@translate 这个", "@improve 上面的": a command that works on a text, typed with a request that points at what is in
+/// front of the user (`FrontPointer`; `@reply` always), takes the text of the window the field is in (`FrontContext`), read by
 /// the shell on request, without copy and paste. It is one more attachment (`Attachment.front`), the third source after the
 /// selection and what is pasted (⌃V): the first that exists wins, never two. It is asked for once a draft, as soon as the
 /// text typed points at the window, while the user types on (`Effect.readFrontContext`, answered by `frontContextRead`); the
@@ -226,14 +226,17 @@ extension Composer {
         guard !draft.isEmpty, !replyState.frontDone, attachment == nil, selection == nil, !selectionPending, !isLevelTwo,
               voice == .off, frontTaken else { return false }
         let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? frontRequest
-        guard !text.isEmpty, pointsAtFront(text, final: final || paused) else { return false }
+        // `@reply` with nothing typed asks for it at the action key: what it answers (`pointsAtFront`).
+        guard !text.isEmpty || final && draftCommand == .reply, pointsAtFront(text, final: final || paused) else { return false }
         return readsFrontContext() && aiAllowed() && !secureInputActive()
     }
 
     /// Whether `text` points at the window: a word that ends it counts at the action key (`final`), or once typing paused
-    /// on this very text (`frontPaused`).
+    /// on this very text (`frontPaused`). `@reply`'s always does: the window is the message it answers, and what is typed
+    /// says how to reply ("@reply 婉拒"; the owner, 2026-12-14).
     private func pointsAtFront(_ text: String, final: Bool) -> Bool {
-        FrontPointer.points(at: text, final: final || replyState.frontPaused == text, converts: draftCommand?.kind == .convert)
+        draftCommand == .reply
+            || FrontPointer.points(at: text, final: final || replyState.frontPaused == text, converts: draftCommand?.kind == .convert)
     }
 
     /// Whether the draft takes the window by the pointer's rule: a command that does (`takesFrontContext`), but `@question`,
