@@ -299,7 +299,6 @@ enum TerminalPaste {
             // is, never replaced by the image (it couldn't be put back whole), nothing pasted, and a beep says so.
             // Where it can't be read at all (Paste from Other Apps not allowed, another device's), as before.
             guard !ClipboardSnapshot.canTake(pasteboard, access: SystemClipboard().access) else {
-                log.notice("a kept image not pasted: the clipboard couldn't be kept whole to put back")
                 return NSSound.beep()
             }
             pasteboard.clearContents()
