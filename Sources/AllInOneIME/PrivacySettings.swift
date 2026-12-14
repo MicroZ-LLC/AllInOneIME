@@ -2,9 +2,9 @@ import AllInOneIMECore
 import SwiftUI
 
 /// Settings → Privacy: sensitive values hidden from the AI before a request is sent (`Redaction`: one switch, and the
-/// user's own words), the apps without AI, what `@agent` takes from Chrome, the English words learned, what else this
-/// Mac learned (Learned…), and the install ID the update check sends. The recent questions kept are `@question`'s, on
-/// the AI page (owner, 0.7.5).
+/// user's own words), the apps without AI, what `@agent` takes from Chrome, the user's name (said with the window in
+/// front), the English words learned, what else this Mac learned (Learned…), and the install ID the update check sends.
+/// The recent questions kept are `@question`'s, on the AI page (owner, 0.7.5).
 struct PrivacySection: View {
     @ObservedObject var model: SettingsModel
     /// The words field, as typed (`SettingsModel.wordsField`): saved on Return, when it or the window loses the focus,
@@ -75,6 +75,14 @@ struct PrivacySection: View {
                 titled(.pageContext)
             }
             .settingsRow(.pageContext, shown: model.spot)
+            // Said with the window in front, so the AI tells the user's own messages in it from the others'
+            // (`Prompt.yourName`); empty by default: nothing is filled in for the user. Not a row of the search's own:
+            // the switch's, whose words find it (`SettingsSpot.pageContext`), as the setting it goes with.
+            TextField(text: $model.config.yourName, prompt: Text(tr("例如：张伟, zhangwei", "e.g. Alex Chen, alexc"))) {
+                titled(tr("你的名字", "Your name"),
+                       tr("读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。",
+                          "Used to tell which messages in the window in front are yours, so replies and summaries don't mix you up with others. Sent only with requests that take the window in front; leave it empty to send nothing."))
+            }
             // The words themselves are in the English chip (Chinese's without English), General → Input languages.
             Toggle(isOn: $model.config.learnsEnglishWords) {
                 titled(.learnEnglishWords)
@@ -89,6 +97,7 @@ struct PrivacySection: View {
         }
         .disabled(!model.canSave)
         .onChange(of: model.config.learnsEnglishWords) { model.save() }
+        .onChange(of: model.config.yourName) { model.save() }
         Section {
             // In the update check's request (`UpdateController.installID`); off forgets the ID kept.
             Toggle(isOn: $model.config.sendsInstallID) {

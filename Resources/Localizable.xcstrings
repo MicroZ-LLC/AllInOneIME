@@ -16343,6 +16343,53 @@
         }
       }
     },
+    "e.g. Alex Chen, alexc" : {
+      "comment" : "例如：张伟, zhangwei",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "z. B. Alex Chen, alexc"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ej., Alex Chen, alexc"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ex. Alex Chen, alexc"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例：Alex Chen, alexc"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예: Alex Chen, alexc"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ex.: Alex Chen, alexc"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如：張偉, zhangwei"
+          }
+        }
+      }
+    },
     "e.g. translate into Japanese and English" : {
       "comment" : "例如：翻译成日语和英语",
       "extractionState" : "stale",
@@ -43143,6 +43190,53 @@
         }
       }
     },
+    "Used to tell which messages in the window in front are yours, so replies and summaries don't mix you up with others. Sent only with requests that take the window in front; leave it empty to send nothing." : {
+      "comment" : "读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit lässt sich im Fenster im Vordergrund erkennen, welche Nachrichten von dir sind, sodass Antworten und Zusammenfassungen dich nicht mit anderen verwechseln. Wird nur mit Anfragen gesendet, die das Fenster im Vordergrund mitnehmen; leer lassen, um nichts zu senden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sirve para saber qué mensajes de la ventana en primer plano son tuyos, para que las respuestas y los resúmenes no te confundan con otras personas. Solo se envía con las solicitudes que llevan la ventana en primer plano; déjalo vacío para no enviar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sert à reconnaître vos messages dans la fenêtre au premier plan, pour que les réponses et les résumés ne vous confondent pas avec d'autres personnes. Envoyé seulement avec les requêtes qui prennent la fenêtre au premier plan ; laissez vide pour ne rien envoyer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手前のウインドウでどのメッセージがあなたのものかを見分け、返信や要約で他の人と取り違えないようにします。手前のウインドウの内容を付けたリクエストにだけ添えて送ります。空欄なら何も送りません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞에 있는 창에서 어떤 메시지가 내가 보낸 것인지 구분해, 답장과 요약에서 다른 사람과 헷갈리지 않게 합니다. 앞에 있는 창을 함께 보내는 요청에만 포함되며, 비워 두면 아무것도 보내지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serve para saber quais mensagens da janela em primeiro plano são suas, para que respostas e resumos não confundam você com outras pessoas. Enviado só com pedidos que levam a janela em primeiro plano; deixe vazio para não enviar nada."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀眼前的內容時用來分清哪些訊息是你發的，回覆和摘要才不會弄反。只隨帶上眼前內容的請求傳送；不填就不傳送。"
+          }
+        }
+      }
+    },
     "Uses the model built into this Mac (macOS 26 and later): no API key, no cost, and nothing leaves the Mac. It is a small model: about %@ tokens of context, fewer languages, and results below the cloud models'." : {
       "comment" : "用这台 Mac 自带的模型（macOS 26 起）：不用 API key，不花钱，文字不离开这台 Mac。模型较小：上下文约 %@ tokens，支持的语言少一些，效果不如云端的模型。",
       "extractionState" : "stale",
@@ -44560,6 +44654,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的指令"
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "comment" : "你的名字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu nombre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre nom"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたの名前"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 이름"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu nome"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的名字"
           }
         }
       }

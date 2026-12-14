@@ -22,10 +22,13 @@ extension SessionTasks {
         public var replyContext: ReplyContext?
         /// `@question`'s conversation in the panel (`Composer.questionConversation`).
         public var conversation: QuestionConversation?
+        /// Who the user is in the window in front whose text `@translate` or `@improve` works on
+        /// (`Composer.yourNameForText`): said in its instructions (`Converter.told`).
+        public var yourName: String
 
         public init(input: String, escapedLayers: [NSRange] = [], command: Command? = nil, plan: CommandPlan? = nil,
                     fresh: Bool = false, replyPage: String = "", replyPageEscapedLayers: [NSRange] = [],
-                    replyContext: ReplyContext? = nil, conversation: QuestionConversation? = nil) {
+                    replyContext: ReplyContext? = nil, conversation: QuestionConversation? = nil, yourName: String = "") {
             self.input = input
             self.escapedLayers = escapedLayers
             self.command = command
@@ -35,6 +38,7 @@ extension SessionTasks {
             self.replyPageEscapedLayers = replyPageEscapedLayers
             self.replyContext = replyContext
             self.conversation = conversation
+            self.yourName = yourName
         }
     }
 

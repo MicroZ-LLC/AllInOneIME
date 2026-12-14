@@ -899,8 +899,8 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
     installed and the coding language library), then the action key.
   - **Suggestions**: their switch, with Insert and "In these apps" under More… (open by itself once either is set).
   - **Privacy**: hiding sensitive information before sending, the words to hide (while it's on), Apps without AI, "@ reads
-    the window in front and the Chrome page", learning English words, Learned…, and sending an anonymous install ID with
-    the daily update check.
+    the window in front and the Chrome page", Your name, learning English words, Learned…, and sending an anonymous
+    install ID with the daily update check.
   - **Interface and sync**: Show in Menu Bar, the interface language, Show key hints (the keys explained at the bottom
     of the candidate box; off for a smaller box once you know them) and Sync through iCloud.
   - **Advanced**: typing results out (speed, typos), Previous per-app settings (only while an app has one), the config
@@ -1054,7 +1054,7 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
   recent apps, window state, Autocomplete (its switch and each app's choice: each Mac's own), Suggestions' switches (More Settings → Suggestions' and each app's), the plugins'
   completions turned on and their preferences (`completionSources`, `pluginPreferences`), the custom commands from
   another Mac still awaiting Allow (`unconfirmedCommands`), clipboard history and its settings (`clipboardHistory`,
-  `clipboardHistoryLimit`), and the sync switches themselves (each Mac's own). What a
+  `clipboardHistoryLimit`), your name (`yourName`), and the sync switches themselves (each Mac's own). What a
   suggestion row inserts and Code's language do sync, with the settings.
 - Turning it off stops syncing and leaves everything as it is, on this Mac and in iCloud. **Remove from iCloud…** in the ⋯
   menu takes all of it out of iCloud: its confirmation lists what goes (the settings, custom commands and jargon list,
@@ -1721,6 +1721,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `agent` | The coding agent `@agent` hands the text to (Settings → Commands): `claude` (Claude Code), `gemini` (Gemini CLI), `kiro` (Kiro CLI) or `custom` | `claude` |
 | `agentCommand` | The custom agent's command, what you typed added as its last argument, e.g. `["muse", "--"]` | `[]` |
 | `agentPageContext` | `@agent` in Google Chrome takes the page along (the field, its form or section, the selection, the visible text, or, with the caret in a message or reply box, only that box's thread or pane; never a password) | `true` |
+| `yourName` | Your names as others see them, separated by commas (display names in Slack, WeChat, mail: `"Alex Chen, alexc"`): told to the AI only with a request that takes the window in front, so it can tell your messages there from the others' (see Privacy). Never synced | not set (nothing sent) |
 | `claudeInBackground` | `@agent` with Claude Code runs in the background and notifies you (other agents always open in Terminal) | `true` |
 | `rememberQuestions` | Keep your last 5 `@question`s and their answers on this Mac, listed under `@question` (see Recent questions) | `true` |
 | `questionContinueIn` | Where an `@question` conversation can continue, in order, the first the default: `agent` (whatever `@agent` hands to, in place of that agent's own entry), `claudeCode`, `geminiCLI`, `kiroCLI`, `customAgent` (the agents, each only if installed), `claudeWeb`, `chatgpt`, `gemini`, `copy` | `agent`, the other agents installed, Claude, ChatGPT, copy |
@@ -1788,6 +1789,15 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   network volume isn't opened. A pause or a read under way is dropped when you leave the field or the Mac locks or
   sleeps. AllInOneIME keeps nothing of it and logs only its kind and length; a CLI answering questions keeps it in that
   CLI's own session history, as it keeps the questions.
+- Your name (Settings → More Settings → Privacy → "Your name", `yourName`; empty by default, never filled in for you, never
+  synced): once you set it, a request that takes the window in front ("Ask AI · with what's in front"; `@translate`,
+  `@improve`, `@reply` and your prompt commands when they point at it; the Chrome page `@agent` and `@reply` take) also
+  says "The user is: <your names>. Messages signed with any of these names are the user's own." (for `@translate` and
+  `@improve`, in the instructions, not in the text they rewrite), so the AI can tell your messages there from the
+  others'. It goes only with those requests, where they go, with sensitive information hidden as for the rest of them (a
+  name among your words to hide goes as its placeholder, the same one as in the window's text). No other request carries
+  it: not "Ask AI", a selection, something pasted with ⌃V, autocomplete or Translate as You Type. Left empty, nothing is
+  sent.
 - Hide sensitive information (Settings → More Settings → Privacy; on by default for new installs since 0.7.6, while an install from before keeps its setting, off unless you turned it on): before any request goes out (`@improve`, `@translate`, `@question`, your prompt commands and prompt plugins, with every provider including AllInOneIME Cloud), email addresses, phone numbers, payment card numbers (Luhn-checked), API keys and tokens (`sk-`, `sk-ant-`, `AKIA…`, `ghp_`, `xox…` and long random strings), IP addresses and your own words (a codename, a name) are replaced on the Mac with placeholders such as `[EMAIL_1]`, `[PHONE_1]`, `[ITEM_1]`; the same value gets the same placeholder. The model's results get the real values back before they're shown or inserted, and the panel says "2 items hidden from the AI". A result whose placeholder the model changed beyond recognition is shown as written, marked "⚠ placeholder changed". Jargon list entries holding a hidden value aren't sent. Each kind can be left out in the config (`"phones": false`). Full-width forms (`zhang＠example.com`, `１３８…`) are found too, and a value or phrase may be split by a line break. Your own words containing `&`, `<`, `>` or `"` (such as `AT&T` or `R&D`) are also hidden inside escaped context layers (`@reply`, screenshots, pages, the window in front) and restored unescaped, while literal HTML entities in text you typed keep their spelling. One-off writing commands routed through a CLI (`@improve`, `@translate`, `@reply`) use an isolated redaction table separate from `@question` sessions. It recognizes formatted values like emails, numbers and keys; it can't recognize names or addresses (add those as your own words), nor look-alike letters from other alphabets. Applies to requests to your AI service; `@agent` (with the Chrome page it takes along), plugins that fetch from a website (`@stock`) or open one (`@x`) and script extensions send text as typed. In the config: `redaction` (`enabled`, `emails`, `phones`, `cards`, `keys`, `ips`, `customWords`).
 - Autocomplete (off by default) reads the text around the caret after each pause (up to 1,500 characters before it and
   200 after it, never during secure input, in a password field it can tell (without Accessibility a few aren't told:

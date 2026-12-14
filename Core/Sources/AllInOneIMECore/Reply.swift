@@ -44,6 +44,8 @@ public struct ReplyContext: Equatable, Sendable {
     public var field: FieldText?
     /// The reply's language by its English name ("Japanese"); nil: the other party's, as the prompt says.
     public var language: String?
+    /// Who the user is in the window (`FrontContext.yourName`): said with it (`Prompt.yourName`), never without it.
+    public var yourName = ""
 
     public init(intent: String = "", selection: String? = nil, message: String? = nil, screenshot: String? = nil,
                 window: String? = nil, field: FieldText? = nil, language: String? = nil) {
@@ -252,6 +254,7 @@ extension Prompt {
         }
         if !context.intent.isEmpty { appendEscaped(context.intent, open: "<intent>", close: "</intent>") }
         if let language = context.language { appendSeparator(); out += "<reply_language>\(language)</reply_language>" }
+        if context.window != nil, let names = yourName(context.yourName) { appendSeparator(); out += names }
         for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),
                             ("screenshot", context.screenshot), ("window", context.window),
                             ("field_before_caret", context.field?.before),
@@ -268,10 +271,11 @@ extension Prompt {
         replyMessageWithLayers(PromptText(message), page: page).text
     }
 
-    /// `@reply`'s message with the Chrome page it was typed in (`PageContext`), keeping both parts' escaped-layer ranges.
+    /// `@reply`'s message with the Chrome page it was typed in (`PageContext`), after who the user is on it
+    /// (`Prompt.yourName`), keeping both parts' escaped-layer ranges.
     public static func replyMessageWithLayers(_ message: PromptText, page: PageContext) -> PromptText {
         var out = message
-        out.text += "\n<page>\n"
+        out.text += (yourName(page.yourName).map { "\n" + $0 } ?? "") + "\n<page>\n"
         out.append(page.layersWithRanges(separator: "\n"))
         out.text += "\n</page>"
         return out
