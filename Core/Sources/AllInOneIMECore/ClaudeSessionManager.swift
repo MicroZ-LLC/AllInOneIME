@@ -250,6 +250,9 @@ public final class ClaudeSessionManager: @unchecked Sendable {
         /// The processes started before the agent was found signed in again after it wasn't (`generation` up to this)
         /// are started again by the next question (`follow`): theirs may be the sign-in from before.
         var staleThrough = 0
+        /// `stop`s so far: a start that was reading what it needs as one came (`launch`) starts nothing after it; what
+        /// it read may be what the stop was for (an MCP server unchecked), and what is asked since reads its own.
+        var stops = 0
     }
 
     /// What is done once the lock is let go (finishing a stream runs its consumer's code).
@@ -259,8 +262,8 @@ public final class ClaudeSessionManager: @unchecked Sendable {
         case finish(AsyncThrowingStream<SessionReply, Error>.Continuation, Error?)
         /// Ended, and its conversation's lock let go once it has (`start`'s `exited`; at once if it has).
         case terminate(any ClaudeSessionProcess, HeldLock?)
-        /// A process is to start: what that reads read first, the lock let go (`launch`).
-        case launch
+        /// A process is to start, with the web tools wanted: what that reads read first, the lock let go (`launch`).
+        case launch(SessionWeb)
     }
 
     // MARK: - What it's asked
@@ -612,6 +615,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             state.idle?.cancel()
             state.idle = nil
             state.prewarmWaiting = false
+            state.stops += 1
             let turns = state.turns
             state.turns = []
             for turn in turns { turn.watchdog?.cancel() }
@@ -668,14 +672,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     /// the folder and its provider settings are written first. Its exit status and output: `backend.signedIn`.
     public func authStatusArguments() -> [String] {
         try? store.prepare()
-        return backend.availabilityArguments(settings: providerSettings(backend.usesProviderSettings ? userSettings() : nil))
-    }
-
-    /// The user's provider settings (`user`, `userSettings`'s) written into the session's folder, nil when there are none
-    /// (or the agent takes none).
-    private func providerSettings(_ user: URL?) -> URL? {
-        guard backend.usesProviderSettings else { return nil }
-        return user.flatMap { store.writeProviderSettings(from: $0) }
+        return backend.availabilityArguments(settings: providerSettings())
     }
 
     // MARK: - What the session was told
@@ -841,11 +838,12 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     /// Starts the process (with `--resume` once the session has a conversation), and what it is sent first (an ACP
     /// handshake), with the web tools `wanted` (as for `follow`); one whose agent can't be kept to them isn't started
     /// (`notWebOnly`: the provider answers). Its conversation's lock is held until it ends (`ConversationLocks`). Nil when
-    /// none runs and what starting one reads wasn't read yet (`inputs`): read first, with the lock let go (`.launch`).
+    /// none runs and what starting one reads wasn't read yet (`inputs`; its MCP servers, for open web tools): read first,
+    /// with the lock let go (`.launch`).
     private func start(_ state: inout State, web wanted: SessionWeb, _ inputs: LaunchInputs?) throws -> (Running, opening: [Action])? {
         if let running = state.running { return (running, []) }
         guard let web = backend.effective(wanted) else { throw ClaudeSessionError.notWebOnly }
-        guard let inputs else { return nil }
+        guard let inputs, web != .open || inputs.mcp != nil else { return nil }
         let held = HeldLock()
         do {
             try store.prepare()
@@ -854,10 +852,10 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             let resume = store.resumable
             state.generation += 1
             let generation = state.generation
-            let servers = web == .open ? inputs.mcp : .none
+            let servers = web == .open ? inputs.mcp ?? .none : .none
             try store.writeMCP(backend.mcpFiles(servers))
-            let arguments = backend.arguments(sessionID: id, resume: resume, settings: providerSettings(inputs.userSettings), web: web,
-                                              mcp: servers, directory: store.directory)
+            let arguments = backend.arguments(sessionID: id, resume: resume, settings: inputs.settings, web: web, mcp: servers,
+                                              directory: store.directory)
             let driver = backend.driver(sessionID: id, agentSessionID: store.agentSessionID(), resume: resume,
                                         directory: store.directory, web: web, mcp: servers)
             let process = try inputs.launcher.start(arguments, in: store.directory, extraEnvironment: backend.environment(for: web),
@@ -919,7 +917,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             return moved + turns.filter { !$0.done }.flatMap { finish($0, failure) }
         }
         // None runs, and what starting it reads wasn't read yet: read with the lock let go, then here again (`launch`).
-        guard let (running, opening) = started else { return moved + [.launch] }
+        guard let (running, opening) = started else { return moved + [.launch(web)] }
         state.idle?.cancel()
         state.idle = nil
         turn.sent = true
@@ -1309,8 +1307,8 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             case let .terminate(process, lock):
                 process.terminate()
                 if !process.isRunning { lock?.release() }
-            case .launch:
-                perform(launch())
+            case let .launch(web):
+                perform(launch(web))
             }
         }
     }
@@ -1322,107 +1320,55 @@ extension ClaudeSessionManager {
     /// What starting a process reads that may take long, read before the state's lock is taken, never under it: a caller
     /// on the main thread (Esc, `stop`, Settings' `availability`) waits for that lock. The launcher with its environment
     /// and program found (`ClaudeSessionLauncher.resolved`: on the Mac the login shell's, waited for until it has
-    /// answered, up to 10 s), the MCP servers checked (`mcp`: the agent's config read), the user's provider settings.
+    /// answered, up to 10 s), the MCP servers checked (`mcp`: the agent's config read), the user's provider settings
+    /// (their file read, and written into the folder: `providerSettings`).
     private struct LaunchInputs {
         var launcher: any ClaudeSessionLauncher
-        var mcp: SessionMCP
-        var userSettings: URL?
+        /// Nil: not read, the web tools not open (only a process whose web tools are open gets MCP servers).
+        var mcp: SessionMCP?
+        var settings: URL?
     }
 
-    private func launchInputs() -> LaunchInputs {
-        LaunchInputs(launcher: launcher.resolved(), mcp: mcp(), userSettings: backend.usesProviderSettings ? userSettings() : nil)
+    private func launchInputs(_ wanted: SessionWeb) -> LaunchInputs {
+        LaunchInputs(launcher: launcher.resolved(), mcp: backend.effective(wanted) == .open ? mcp() : nil,
+                     settings: providerSettings())
     }
 
-    /// `.launch`: what a start reads read with the lock let go, then, under it, the process started with it: a prewarm's
-    /// (`startPrewarmed`) while it still waits for it and no question came, else the first question's (`pump`).
-    private func launch() -> [Action] {
-        let inputs = launchInputs()
+    /// The user's provider settings written into the session's folder, nil when there are none (or the agent takes none).
+    /// Their file is read, never under the state's lock (`LaunchInputs`).
+    private func providerSettings() -> URL? {
+        guard backend.usesProviderSettings else { return nil }
+        return userSettings().flatMap { store.writeProviderSettings(from: $0) }
+    }
+
+    /// `.launch`: what a start with the web tools `wanted` reads read with the lock let go, then, under it, the process
+    /// started with it: a prewarm's (`startPrewarmed`) while it still waits for it and no question came, else the first
+    /// question's (`pump`). None once `stop` came meanwhile (`State.stops`).
+    private func launch(_ wanted: SessionWeb) -> [Action] {
+        let stops = state.withLock { $0.stops }
+        let inputs = launchInputs(wanted)
         return state.withLock { state in
+            guard state.stops == stops else { return [] }
             if state.prewarmWaiting, state.turns.isEmpty, state.retiring.isEmpty { return startPrewarmed(&state, inputs) }
             return pump(&state, inputs)
         }
     }
 
     /// `prewarm`'s process started, unless one runs (its idle time counted from now); what that reads not read yet
-    /// (`inputs` nil), read first (`.launch`), the prewarm waiting for it.
+    /// (`start`), read first (`.launch`), the prewarm waiting for it.
     private func startPrewarmed(_ state: inout State, _ inputs: LaunchInputs? = nil) -> [Action] {
-        state.prewarmWaiting = state.running == nil && inputs == nil
-        if state.prewarmWaiting { return [.launch] }
+        state.prewarmWaiting = false
         var actions: [Action] = []
         if state.running == nil {
-            guard let (_, opening) = try? start(&state, web: .open, inputs) else { return [] }
+            let started: (Running, opening: [Action])?
+            do { started = try start(&state, web: .open, inputs) } catch { return [] }
+            guard let (_, opening) = started else {
+                state.prewarmWaiting = true
+                return [.launch(.open)]
+            }
             actions = opening
         }
         scheduleIdle(&state)
         return actions
-    }
-}
-
-/// One run of a session's sign-in check (`ClaudeSessionManager.signInCheck`): what says first counts (a line of its
-/// output, its exit, the timeout), and the command is ended then.
-private final class SignInCheck: @unchecked Sendable {
-    private struct State {
-        var continuation: CheckedContinuation<ClaudeSession.Availability, Never>?
-        var process: (any ClaudeSessionProcess)?
-        var output = Data()
-        var timer: Task<Void, Never>?
-    }
-
-    private let backend: any SessionBackend
-    private let state: Locked<State>
-
-    init(backend: any SessionBackend, continuation: CheckedContinuation<ClaudeSession.Availability, Never>) {
-        self.backend = backend
-        state = Locked(initialState: State(continuation: continuation))
-    }
-
-    /// The command started: ended at once if it already said.
-    func started(_ process: any ClaudeSessionProcess) {
-        let said = state.withLock { state -> Bool in
-            if state.continuation != nil { state.process = process }
-            return state.continuation == nil
-        }
-        if said { process.terminate() }
-    }
-
-    /// What ends it after `ClaudeSessionManager.checkTimeout` (cancelled at once if it already said).
-    func timeout(_ timer: Task<Void, Never>) {
-        let said = state.withLock { state -> Bool in
-            state.timer = timer
-            return state.continuation == nil
-        }
-        if said { timer.cancel() }
-    }
-
-    func line(_ line: Data) {
-        if let signedIn = backend.signedIn(line: line) { return finish(signedIn ? .ready : .signedOut) }
-        state.withLock { state in
-            state.output.append(line)
-            state.output.append(0x0A)
-        }
-    }
-
-    func exited(_ status: Int32) {
-        let output = state.withLock { $0.output }
-        finish(backend.signedIn(status: status, output: output) == true ? .ready : .signedOut)
-    }
-
-    /// Ended now (the input method quits): the command asked to end, returned (nil: none running).
-    func end() -> (any ClaudeSessionProcess)? {
-        let process = state.withLock { $0.process }
-        finish(.unknown)
-        return process
-    }
-
-    func finish(_ availability: ClaudeSession.Availability) {
-        let said = state.withLock { state -> State in
-            let said = state
-            (state.continuation, state.process, state.timer) = (nil, nil, nil)
-            return said
-        }
-        guard let continuation = said.continuation else { return }
-        said.timer?.cancel()
-        if let process = said.process { process.terminate() }
-        continuation.resume(returning: availability)
     }
 }
