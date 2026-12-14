@@ -277,9 +277,10 @@ final class ICloudSyncController: ObservableObject {
     /// The learned words: Rime's sync into the shared folder's `rime/`, once the other Macs' snapshots are all on this
     /// one. The folder is looked at, made and its files asked for on the sync queue (iCloud Drive may be slow to answer);
     /// Rime's sync, which drops every Chinese session until it ends and would wait there for each file still in iCloud,
-    /// starts back on the main thread only when none had to be asked for. Else the learned words stay wanted, and the
-    /// timer tries again a minute later (`rimeIfDue`).
-    func syncLearnedWords() {
+    /// starts back on the main thread only when none had to be asked for, and only if it is still wanted then (`synced`).
+    /// Else the learned words stay wanted, and the timer tries again a minute later (`rimeIfDue`). `timed`: the timer's,
+    /// which waits for a pause in typing.
+    func syncLearnedWords(timed: Bool = false) {
         guard !sample, !lookingForLearnedWords else { return }
         let on = settings
         guard on.enabled, on.learnedWords else { return }
@@ -290,18 +291,35 @@ final class ICloudSyncController: ObservableObject {
             if available { try? FileManager.default.createDirectory(at: rimeFolder, withIntermediateDirectories: true) }
             let asked = available ? folder.downloadAll(in: ICloudSync.rimeFolder) : nil
             DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    self.lookingForLearnedWords = false
-                    guard let asked else { return }
-                    self.rimeSyncDirSet = true
-                    guard asked == 0 else {
-                        self.rimeWanted = true
-                        return log.notice("iCloud sync: learned words wait for \(asked, privacy: .public) file(s) to come from iCloud")
-                    }
-                    self.syncRimeNow()
-                }
+                MainActor.assumeIsolated { self.synced(folder.url, asked: asked, timed: timed) }
             }
         }
+    }
+
+    /// The learned words' folder `folder` looked at (`syncLearnedWords`), `asked` files of it asked for from iCloud (nil:
+    /// iCloud Drive not there): Rime's sync now, unless what was looked at is no longer what is wanted. Sync or the learned
+    /// words turned off meanwhile (Remove from iCloud… turns sync off first), or the folder another: nothing; a change to
+    /// the config still being read, or a word being composed (Rime's sync drops every Chinese session), or for the timer
+    /// typing again: the timer tries again (`rimeWanted`).
+    private func synced(_ folder: URL, asked: Int?, timed: Bool) {
+        lookingForLearnedWords = false
+        guard let asked else { return }
+        let (now, settled) = engine.configURL == Config.defaultURL ? LiveConfig.latest : (config, true)
+        guard settled else {
+            rimeWanted = true
+            return
+        }
+        let on = (now ?? .default).iCloudSync
+        guard on.enabled, on.learnedWords, engine.folder.url == folder else {
+            return log.notice("iCloud sync: learned words not synced: turned off, or the folder changed, meanwhile")
+        }
+        rimeSyncDirSet = true
+        guard asked == 0, !composing(), !timed || secondsSinceKey() >= Self.rimeIdle else {
+            rimeWanted = true
+            if asked > 0 { log.notice("iCloud sync: learned words wait for \(asked, privacy: .public) file(s) to come from iCloud") }
+            return
+        }
+        syncRimeNow()
     }
 
     /// Rime's sync of the learned words, every file of the other Macs' here (`syncLearnedWords`).
@@ -324,7 +342,7 @@ final class ICloudSyncController: ObservableObject {
         guard on.enabled, on.learnedWords else { return }
         let due = rimeWanted || lastRimeSync.map { Date().timeIntervalSince($0) >= Self.rimeInterval } ?? true
         guard due, secondsSinceKey() >= Self.rimeIdle, !composing() else { return }
-        syncLearnedWords()
+        syncLearnedWords(timed: true)
     }
 
     /// "Remove from iCloud…" (confirmed in Settings, which turns sync off first): API keys and passwords off at once with it
