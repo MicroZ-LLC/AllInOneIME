@@ -29,6 +29,7 @@ extension AllInOneIMEInputController {
                 log.notice("clipboard history: a kept image put on the clipboard (no Accessibility to paste it)")
                 return
             }
+            if TerminalPaste.frontmost != app { log.notice("clipboard history: a kept image not pasted, another app came to the front as it was read") }
             await paste(png, controlV, app)
         }
     }

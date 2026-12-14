@@ -292,10 +292,7 @@ enum TerminalPaste {
         let written = await write(provider, for: [.png, .tiff], thenPost: flags, into: app)
         guard case .posted(let ours) = written else {
             providing = nil
-            guard case .notKept = written else {  // nothing pasted (`write`)
-                if frontmost != app { log.notice("terminal paste: a kept image not pasted, another app is in front now") }
-                return
-            }
+            guard case .notKept = written else { return }  // nothing pasted (`write`)
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             pasteboard.setData(png, forType: .png)
