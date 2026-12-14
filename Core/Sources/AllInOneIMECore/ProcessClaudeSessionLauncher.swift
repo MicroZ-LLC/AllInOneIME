@@ -39,14 +39,17 @@ public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
         let processes = processes ?? Platform.current.processes
         guard processes.canLaunch, let executable = executable() else { throw ClaudeSessionError.notInstalled }
         let input = Pipe(), out = Pipe(), errors = Pipe()
+        let writer = PipeWriter(input.fileHandleForWriting)
         let errorTail = Locked(initialState: Data())
         let errorsRead = DispatchSemaphore(value: 0)
         let readers = Locked<[StoppablePipeReader]>(initialState: [])
         let end = PipedEnd { status, givenUp in
             // Its output given up, standard error likely is too (held open by the same process): what it said by now.
             _ = errorsRead.wait(timeout: .now() + (givenUp ? 0.1 : 2))
-            // Told: nothing of it is read any more, our ends of its pipes closed, whatever still holds them open.
+            // Told: nothing of it is read or written any more, our ends of its pipes closed, whatever still holds them
+            // open, what was still to be written to it dropped.
             for reader in readers.withLock({ $0 }) { reader.stop() }
+            writer.stop()
             let message = String(decoding: errorTail.withLock { $0 }, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             exited(status, String(message.split(whereSeparator: \.isNewline).last ?? ""))
         }
@@ -81,7 +84,7 @@ public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
                 for line in lines where !line.isEmpty && !end.givenUp { output(line) }
             }, ended: { end.outputEnded() }))
         }
-        return PipedClaudeProcess(process: launched, input: input.fileHandleForWriting, end: end)
+        return PipedClaudeProcess(process: launched, input: writer, end: end)
     }
 
     /// Why `executable` didn't launch (`error`, the launcher's): not there, not executable, else what the launcher said
@@ -143,20 +146,22 @@ private final class PipedEnd: @unchecked Sendable {
 
 /// Its standard input is written on a queue of its own (`PipeWriter`), never on the thread that sends: a process that
 /// doesn't read it (stuck; or writing output while the thread that reads that output is the one sending, an ACP agent's
-/// queued prompt) holds neither that thread up, nor `terminate` and `kill`, which never wait for a write.
+/// queued prompt) holds neither that thread up, nor `terminate` and `kill`, which never wait for a write. Once its end is
+/// told, what is still to be written is dropped (`PipedEnd`).
 private final class PipedClaudeProcess: ClaudeSessionProcess, @unchecked Sendable {
     let process: any LaunchedProcess
     private let input: PipeWriter
     private let end: PipedEnd
 
-    init(process: any LaunchedProcess, input: FileHandle, end: PipedEnd) {
+    init(process: any LaunchedProcess, input: PipeWriter, end: PipedEnd) {
         self.process = process
-        self.input = PipeWriter(input)
+        self.input = input
         self.end = end
     }
 
-    /// Queued; throws once its input is closed. A write that fails (it ended, or closed its input) ends it: its exit
-    /// says the rest (`ClaudeSessionManager`'s `exited`, with its status and what it said on stderr).
+    /// Queued; throws once its input is closed. A write that fails (it ended, or closed its input; or it left
+    /// `PipeWriter.maxWaiting` writes unread) ends it: its exit says the rest (`ClaudeSessionManager`'s `exited`, with
+    /// its status and what it said on stderr).
     func send(_ line: Data) throws {
         guard input.write(line, failed: { [weak self] in self?.terminate() }) else { throw CocoaError(.fileWriteUnknown) }
     }

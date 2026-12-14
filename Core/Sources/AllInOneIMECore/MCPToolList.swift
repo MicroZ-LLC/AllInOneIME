@@ -95,11 +95,12 @@ public enum MCPToolList {
             throw MCPToolListError.failed
         }
         // Written on a queue of its own (`PipeWriter`), never in the conversation's task: a server that stops reading
-        // its input would hold a write there, and the timeout, which waits for that task, would never end it.
+        // its input would hold a write there, and the timeout, which waits for that task, would never end it. At the
+        // end what is still to be written is dropped: something the server started may hold its input, never reading.
         let writer = PipeWriter(input.fileHandleForWriting)
         defer {
             output.fileHandleForReading.readabilityHandler = nil
-            writer.close()
+            writer.stop()
             process.kill()
         }
         let send: @Sendable (Data) -> Void = { line in writer.write(line + Data("\n".utf8)) }
