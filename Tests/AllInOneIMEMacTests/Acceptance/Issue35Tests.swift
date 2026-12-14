@@ -17,7 +17,8 @@ import Testing
 // Allow, Accessibility is granted, the keys TerminalPaste posts never leave the child (a ⌘V or ⌃V has the terminal read
 // the clipboard, as another app), the child's home is a folder of the test's (the history's file is never the user's),
 // and the stand-ins are those of the input method's own files not compiled in: whether secure input is on (SecureInput),
-// the config as the file has it (LiveConfig, the history on), the log.
+// the config as the file has it (LiveConfig, the history on), the log. A look reads what was copied off the main thread,
+// as the input method's does: the history is read once that read is in.
 
 struct Issue35Tests {
     /// A token, copied in a terminal with Secure Keyboard Entry on.
@@ -280,8 +281,20 @@ struct Issue35Main {
         let answer = "first line\nsecond line"
         var report = Issue35Report()
         func items() -> [String] { ClipboardHistoryShared.recorder.store.items.map { $0.image != nil ? "<image>" : $0.text } }
-        func look(_ step: String) {
+        // A copy a look finds is read off the main thread (`ClipboardRecorder.readLimit`), recorded once that read is in:
+        // the history is read only after it, waited for past the limit, so a slow read is never taken for a copy not
+        // recorded. A look meanwhile reads nothing more, only says it is still reading.
+        func readIn() async {
+            let recorder = ClipboardHistoryShared.recorder, config = LiveConfig.config
+            let deadline = Date().addingTimeInterval((recorder.readLimit ?? 0) + 1)
+            while config.clipboardHistoryOn, Date() < deadline,
+                  recorder.poll(limit: config.clipboardHistoryKept) == .reading {
+                try? await Task.sleep(nanoseconds: 20_000_000)
+            }
+        }
+        func look(_ step: String) async {
             ClipboardHistoryShared.tick()
+            await readIn()
             report.steps.append("\(step): \(items())")
         }
         ClipboardHistoryShared.start()  // as at launch: a look now, then each second
@@ -291,10 +304,10 @@ struct Issue35Main {
             // Copied in a terminal with Secure Keyboard Entry on: not recorded.
             SecureInput.isOn = true
             Issue35Clipboard.copy(token)
-            look("the token copied during secure input")
+            await look("the token copied during secure input")
             // Another terminal: secure input off.
             SecureInput.isOn = false
-            look("secure input off")
+            await look("secure input off")
             if scenario == "secure-text" {
                 await TerminalPaste.paste(answer)
             } else {
@@ -305,7 +318,7 @@ struct Issue35Main {
             report.steps.append("pasted: \(items())")
         default:
             Issue35Clipboard.copy(copied)
-            look("copied")
+            await look("copied")
             await TerminalPaste.paste(answer)
             // Before the clipboard is put back (half a second after the terminal read it).
             if scenario == "clear" {
@@ -315,17 +328,19 @@ struct Issue35Main {
                 // Settings: the history turned off, then on again.
                 LiveConfig.config.clipboardHistory = false
                 ClipboardHistoryShared.apply(LiveConfig.config)
-                look("turned off")
+                await look("turned off")
                 LiveConfig.config.clipboardHistory = true
                 ClipboardHistoryShared.apply(LiveConfig.config)
-                look("turned on")
+                await look("turned on")
             }
         }
-        // The clipboard put back meanwhile; the history looking as it does.
+        // The clipboard put back meanwhile; the history looking as it does, a read its last look started in before it is
+        // read.
         for _ in 0..<12 {
             try? await Task.sleep(nanoseconds: 250_000_000)
             ClipboardHistoryShared.tick()
         }
+        await readIn()
         report.steps.append("put back: \(items())")
         report.terminalGot = Issue35Clipboard.terminalGot
         report.clipboardText = pasteboard.string(forType: .string)
@@ -334,7 +349,7 @@ struct Issue35Main {
         let bytes = (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         report.fileMentionsIt = bytes.contains(scenario.hasPrefix("secure") ? token : copied)
         Issue35Clipboard.copy("a later copy")
-        look("a later copy")
+        await look("a later copy")
         report.final = items()
         let json = try! JSONEncoder().encode(report)
         print("REPORT " + String(decoding: json, as: UTF8.self))
