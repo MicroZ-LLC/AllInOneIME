@@ -1773,8 +1773,9 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   method's own session, whose history holds it, isn't offered then (its agent is started afresh in its place where it
   has one: Claude Code, Kiro CLI). `@reply` reads it whatever you type after it (it is the
   message answered), `@translate`, `@improve` and your prompt commands only when their request points at what is in
-  front (`@translate 这个`; see [One @](#one--say-what-you-want-new)); they send it only after the panel has named it. `@agent` and `@reply` in Google Chrome take the page as described
-  there. What is read: a chat app's conversation above the field (only the messages of the pane the field is in, never a
+  front (`@translate 这个`; see [One @](#one--say-what-you-want-new)); they send it only after the panel has named it. `@agent` in Google Chrome takes the page as described
+  there, and `@reply` where the window gave nothing: once you took the window off with ⌫, no page
+  goes in its place. What is read: a chat app's conversation above the field (only the messages of the pane the field is in, never a
   sidebar's other conversations, a tab rail, or a header's toolbar or tabs; where that can't be read, nothing of the
   chat app's window), a browser's page (what the window shows of it and the selection; with the caret in a message or
   reply box, only what it shows of the thread that box belongs to, or, with too little above the box to be a thread, of
