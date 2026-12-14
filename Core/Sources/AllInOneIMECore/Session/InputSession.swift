@@ -1570,10 +1570,8 @@ public final class InputSession {
             warmDue(head, target: target, focus: focus)
         case .pluginsScanned:
             pluginsScanned()
-        case let .clipboardFiltered(rows, filter):
-            clipboardFound(rows, filter: filter)
-        case let .clipboardKeptImage(data, read):
-            clipboardKeptImageRead(data, read: read)
+        case let .clipboardFiltered(rows, filter): clipboardFound(rows, filter: filter)
+        case let .clipboardKeptImage(data, read): clipboardKeptImageRead(data, read: read)
         }
     }
 
