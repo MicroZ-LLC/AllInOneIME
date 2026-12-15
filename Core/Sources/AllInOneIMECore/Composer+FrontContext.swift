@@ -337,6 +337,14 @@ extension Composer {
         return built.text
     }
 
+    /// Who the user is in the window (`FrontContext.yourName`) where its text is what `@translate` or `@improve` works on
+    /// ("@translate 这个"): their request's instructions say it (`Converter.told`), its text being what is rewritten. Empty
+    /// otherwise: a request that takes the window as context says it with it (`Prompt.withFrontContext`, `@reply`'s).
+    public var yourNameForText: String {
+        guard activeCommand?.kind == .convert, case let .front(.ready(front))? = attachment else { return "" }
+        return front.yourName
+    }
+
     /// The window's text for `command` at the action key (nil: none attached, or the command doesn't take it).
     func frontText(for command: Command) -> String? {
         guard case let .front(.ready(front))? = attachment, Self.takesFrontContext(command) else { return nil }

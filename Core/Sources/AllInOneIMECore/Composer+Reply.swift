@@ -225,8 +225,9 @@ extension Composer {
         // Snippets inside what is typed (`@sig`) are put in at once (`innerPlan`): the intent is the text with them.
         let (plan, snippets, codeLeft) = innerPlan(typed)
         let intent = plan.isEmpty ? plan.input(outputs: []) : typed
-        let context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
+        var context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
                                         window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
+        if case let .front(.ready(read))? = attachment { context.yourName = read.yourName }
         if context.isEmpty, !pageContextApplies() { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         let built = Prompt.replyMessageWithLayers(context)

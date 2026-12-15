@@ -70,7 +70,8 @@ public enum ICloudSync {
     /// autocomplete's switch (`autocomplete`: it sends text to the provider picked once it's turned on, on this Mac), and so
     /// is its choice for an app (`thisMacsOwnAppFields`); `typeOutSpeed` is only read (from older files); `outputLanguage` and
     /// `defaultInput` come with their lists. `@agent`'s agent and its program are what this Mac has installed, and
-    /// whether it takes Chrome's page is this Mac's choice (as they always were: never synced). Suggestions' switch, the
+    /// whether it takes Chrome's page is this Mac's choice (as they always were: never synced), and so is the name said with
+    /// the window in front (`yourName`: as the switch that reads it, and a name stays off iCloud). Suggestions' switch, the
     /// completion sources approved and those turned off, the plugins found here and their preferences are this Mac's
     /// plugins' and extensions' (`suggestions`, `completionSources`, `completionSourcesOff`, `pluginsSeen`,
     /// `pluginPreferences`), and so is Suggestions' choice for an app (`thisMacsOwnAppFields`); and so
@@ -86,7 +87,7 @@ public enum ICloudSync {
     public static let neverSynced: Set<String> = [
         "extensionSources", "extensionFolders", "hiddenExtensionFolders", "findRaycastScripts", "disabledExtensions",
         "hiddenFromCommandList", "extensionPreferences", "jargonFile", "iCloudSync", "typeOutSpeed", "outputLanguage",
-        "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "autocomplete",
+        "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "yourName", "autocomplete",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
         "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles",
     ]

@@ -80,6 +80,9 @@ public struct PageContext: Sendable, Equatable {
     /// The caret is in a message box (`scope`): only its thread or pane goes, in place of the visible page, even where
     /// it shows nothing; never the visible page or the window's text then (`FrontContextWays`).
     public var scoped: Bool
+    /// Who the user is on it (`Config.yourName`, as the session had it when it was read): said with it, by `@agent`
+    /// (`prompt`) and `@reply` (`Prompt.replyMessage(_:page:)`). Empty: nothing said.
+    public var yourName = ""
 
     public init(url: String, title: String, field: String? = nil, surrounding: String? = nil, underPointer: String? = nil,
                 selection: String? = nil, visible: String? = nil, thread: String? = nil, threadBox: Range<Int>? = nil,
@@ -131,9 +134,17 @@ public struct PageContext: Sendable, Equatable {
         return context
     }
 
-    /// The prompt `@agent` sends: what was typed, then the page's layers as tags (empty ones left out).
+    /// The page with who the user is on it (`yourName`).
+    public func with(yourName: String) -> PageContext {
+        var page = self
+        page.yourName = yourName
+        return page
+    }
+
+    /// The prompt `@agent` sends: what was typed, then who the user is (`Prompt.yourName`) and the page's layers as tags
+    /// (empty ones left out).
     public func prompt(request: String) -> String {
-        var layers = self.layers()
+        var layers = [Prompt.yourName(yourName)].compactMap { $0 } + self.layers()
         let spot = field != nil ? "in the field marked ★ (<you_are_here>)"
             : underPointer != nil ? "with the mouse pointer over <under_pointer>" : "on this page"
         layers.append("<note>The user typed the request \(spot). It may be about that spot, about the whole page, or "

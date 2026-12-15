@@ -20,3 +20,11 @@ extension Config {
         if !textReplacements { try c.encode(textReplacements, forKey: .textReplacements) }
     }
 }
+
+/// The candidate panel's layout for a word being typed (`Config.candidateLayout`).
+public enum CandidateArrangement: String, Codable, CaseIterable, Sendable {
+    /// One under the other, numbered on the left (↑↓ move, -/= turn the page): what 0.6.2 and earlier showed.
+    case vertical
+    /// Side by side, as macOS's own panel (← → move, ↑↓ or -/= turn the page): the default.
+    case horizontal
+}

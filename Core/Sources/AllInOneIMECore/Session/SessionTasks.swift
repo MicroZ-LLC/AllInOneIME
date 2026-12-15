@@ -308,7 +308,7 @@ public final class SessionTasks {
             // converter's to read (`Converter.aiText`); no command, @improve.
             return command.map {
                 converter.generate($0, input: input, app: app, fresh: fresh, conversation: conversationOf($0),
-                                   escapedLayers: prompt.escapedLayers, plugins: plugins)
+                                   escapedLayers: prompt.escapedLayers, plugins: plugins, yourName: $0 == request.command ? request.yourName : "")
             } ?? converter.convert(input, mode: .improve, app: app)
         }
         let command = request.command
