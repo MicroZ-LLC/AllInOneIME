@@ -360,12 +360,12 @@ public final class InputSession {
         autocompleteFollow(output)  // what goes into the field, for a kept suggestion on the key
     }
 
-    /// The app of the key being handled, else the field's.
-    var app: String? { keyContext?.field?.app ?? field.app }
-    var terminal: Bool { keyContext?.field?.terminal ?? field.terminal }
+    /// The app the keys came for, even before activation (`currentField`).
+    var app: String? { currentField.app }
+    var terminal: Bool { currentField.terminal }
     /// Whether the text of the field of the key being handled (else the focused one's) stays on this device: a terminal, a
     /// password manager (`FieldInfo.textStaysHere`). No command reads its selection, its text or its page.
-    var fieldTextStaysHere: Bool { (keyContext?.field ?? field).textStaysHere }
+    var fieldTextStaysHere: Bool { currentField.textStaysHere }
 
     /// `text` as it goes into the field: into a terminal, line breaks, tabs and other control characters only as a paste
     /// (`Composer.actsInTerminal`: a line break typed there is Return, the shell runs the line; a tab is completion, ^D

@@ -58,17 +58,34 @@ extension SessionTasks {
     /// The window in front for request `id` (`SessionServices.frontContext`). `read` blocks (Accessibility, up to seconds):
     /// it runs off the pool (`offThePool`), waited for at most `FrontContext.timeout`, a screenshot's rule (one not over by
     /// then is left to end on its own). The answer: `TaskUpdate.front`. Only its kind and length are logged, never its text.
-    public func readFront(_ read: @escaping @Sendable () -> FrontContext?, id: Int) {
+    public func readFront(_ read: @escaping @Sendable () throws -> FrontContext?, id: Int, focus: Int = 0) {
         let started = Date()
         start(nil) { post in
             do {
-                let context = try await ScreenText.firstOf(seconds: FrontContext.timeout) { await Self.offThePool(read) }
-                let length = context?.text(limit: .max).count ?? 0, seconds = String(format: "%.2f", Date().timeIntervalSince(started))
-                Self.log.notice("front context \(id): \(context?.kind ?? "nothing readable"), \(length) chars in \(seconds)s")
-                post(.front(context, timedOut: false, request: id))
+                let outcome = try await ScreenText.firstOf(seconds: FrontContext.timeout) {
+                    await Self.offThePool { () -> Result<FrontContext?, FrontContextRefusal> in
+                        do {
+                            return .success(try read())
+                        } catch let refusal as FrontContextRefusal {
+                            return .failure(refusal)
+                        } catch {
+                            return .failure(.privateField)
+                        }
+                    }
+                }
+                let seconds = String(format: "%.2f", Date().timeIntervalSince(started))
+                switch outcome {
+                case let .success(context):
+                    let length = context?.text(limit: .max).count ?? 0
+                    Self.log.notice("front context \(id): \(context?.kind ?? "nothing readable"), \(length) chars in \(seconds)s")
+                    post(.front(.read(context), request: id, focus: focus))
+                case let .failure(refusal):
+                    Self.log.notice("front context \(id): refused in \(seconds)s")
+                    post(.front(.refused(refusal), request: id, focus: focus))
+                }
             } catch {
                 Self.log.notice("front context \(id): not read in time")
-                post(.front(nil, timedOut: true, request: id))
+                post(.front(.timedOut, request: id, focus: focus))
             }
         }
     }

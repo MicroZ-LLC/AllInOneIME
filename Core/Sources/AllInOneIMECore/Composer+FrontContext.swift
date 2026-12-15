@@ -83,6 +83,28 @@ extension Composer {
         return forField(effects + startAction().effects)
     }
 
+    /// The window read for request `id` was refused for privacy (`FrontContextRefusal`): no attachment, and a `@reply`
+    /// draft won't independently retry reading the browser page (`replyState.frontRefused`). In a confirmed password
+    /// field (or while secure input is active), a held action key does not auto-send typed text to AI.
+    public func frontContextRefused(_ refusal: FrontContextRefusal, id: Int) -> [Effect] {
+        if let ahead = aheadRead(nil, id: id) { return ahead }
+        guard replyState.frontID == id, front == .reading else { return [] }
+        replyState.frontID = nil
+        replyState.frontRefused = true
+        let held = replyState.frontHeld
+        (replyState.startWhenRead, replyState.frontHeld) = (false, false)
+        setFront(nil, inUse: false)
+        var effects: [Effect] = [.updateMarkedText, .showPanel]
+        if refusal == .passwordField || secureInputActive() {
+            if held { effects.insert(.notice(messages.secureInputCommand), at: 0) }
+            return forField(effects)
+        }
+        effects.insert(.notice(FrontContext.nothingReadable(InterfaceWords(language: messages.language))), at: 0)
+        guard held, replyState.frontHeldOn == heldDraft, !isLevelTwo, draftCommand != nil else { return forField(effects) }
+        setLevelOnePhase()
+        return forField(effects + startAction().effects)
+    }
+
     /// The read of request `id` failed (`message` says why: it took longer than `FrontContext.timeout`): the attachment
     /// goes, and a request waiting for it isn't sent, as for a screenshot that couldn't be read. It isn't asked for again
     /// in this draft (the same read would take as long, and its thread may still wait on the app or a disk): the next

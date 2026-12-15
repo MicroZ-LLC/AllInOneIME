@@ -6,6 +6,9 @@ import Foundation
 /// learned and where the shell tells it so (`FieldContext.passwordFieldFollows`); and with each read autocomplete's pause
 /// makes.
 extension InputSession {
+    /// The field the password check belongs to. A key can precede activation, and its typing pause can outlive the key.
+    var currentField: FieldInfo { keyContext?.field ?? keyField ?? field }
+
     /// A key or a modifier change may arrive for another field before activate; stop carrying private text, rows, a
     /// completion or what was told of the field before into it (`anotherField`). Then what its own read says of the
     /// field is taken (`takePasswordField`), and only then is the text read with it kept (`fieldText`, what `@reply`
@@ -76,7 +79,7 @@ extension InputSession {
     /// an app that tells no field (`FieldInfo.tellsNoField`: WeChat), where unknown is all the shell can ever answer,
     /// reads as one told none (`mayBeRead`).
     func fieldMayNotBeRead() -> Bool {
-        secureInputActive() || !Self.mayBeRead(passwordField, in: keyContext?.field ?? keyField ?? field)
+        secureInputActive() || !Self.mayBeRead(passwordField, in: currentField)
     }
 
     /// Whether a command may read the field once `context` (a key's reads so far) is taken (`takePasswordField`): told
@@ -223,7 +226,8 @@ extension InputSession {
         guard before != .yes, passwordField == .yes else { return }
         autocompleteLeft(.unseen)
         suggestionsSecure()
-        if composer.oneAt != nil { perform([.showPanel]) }
+        let ahead = composer.aheadGateChanged()
+        if !ahead.isEmpty { perform(ahead) } else if composer.oneAt != nil { perform([.showPanel]) }
     }
 
     /// Whether the shell was asked about this field (`askPasswordField`: as it took the focus, mostly) and hasn't

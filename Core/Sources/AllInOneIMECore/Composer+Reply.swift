@@ -73,7 +73,8 @@ extension Composer {
     /// (`pageContextApplies`), where the window in front gave nothing. Not once the window was taken off with ⌫
     /// (`pageOff`): what the user took off never goes back in another form.
     public var replyTakesPage: Bool {
-        draftCommand == .reply && selectionInUse == nil && attachment == nil && !replyState.pageOff
+        draftCommand == .reply && selectionInUse == nil && attachment == nil && !replyState.frontRefused
+            && !replyState.pageOff
     }
 
     /// A screenshot's text was read for recognition `id` (`Effect.recognizeText`): the attachment is ready. The AI's
@@ -228,7 +229,7 @@ extension Composer {
         var context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
                                         window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
         if case let .front(.ready(read))? = attachment { context.yourName = read.yourName }
-        if context.isEmpty, !pageContextApplies() { return .consumed([.notice(messages.reply.hint)]) }
+        if context.isEmpty, !(pageContextApplies() && !replyState.frontRefused) { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         let built = Prompt.replyMessageWithLayers(context)
         replyState.escapedPrompt = built
@@ -421,6 +422,8 @@ struct ReplyState {
     var readsWindow: () -> Bool = { true }
     var frontID: Int?
     var frontDone = false
+    /// Reading the window in front was refused for privacy in this draft: `@reply` won't independently retry the page.
+    var frontRefused = false
     /// The window taken off with ⌫ in this draft: `@reply` adds no web page in its place (`replyTakesPage`).
     var pageOff = false
     /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
@@ -447,6 +450,7 @@ struct ReplyState {
         attachment = nil
         frontID = nil
         frontDone = false
+        frontRefused = false
         pageOff = false
         frontAside = nil
         (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, ahead) = (nil, nil, false, false, false, Composer.FrontAhead())

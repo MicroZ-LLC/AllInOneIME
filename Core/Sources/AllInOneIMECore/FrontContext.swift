@@ -1,5 +1,21 @@
 import Foundation
 
+/// Why reading the window in front was refused for privacy rather than finding nothing readable
+/// (`SessionServices.frontContext`): the focused field turned out to be a password field once the
+/// browser's tree woke (the session marks that field as a password field too), or the privacy check
+/// refused the read (secure input started, focus moved, or the field couldn't be verified).
+public enum FrontContextRefusal: Error, Equatable, Sendable {
+    case passwordField
+    case privateField
+}
+
+/// How reading the window in front ended (`SessionTasks.readFront`).
+public enum FrontContextOutcome: Equatable, Sendable {
+    case read(FrontContext?)
+    case refused(FrontContextRefusal)
+    case timedOut
+}
+
 /// The text of what is in front of the user, the window the field is in, read on request: when a request typed after @
 /// points at it (`FrontPointer`), with nothing selected and nothing attached (Composer+FrontContext.swift). The shell only
 /// reads (the Mac: Accessibility, never the screen); everything else is here, the same on every platform: what it is
