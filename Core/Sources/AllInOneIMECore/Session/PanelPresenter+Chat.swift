@@ -70,11 +70,13 @@ extension PanelPresenter {
     }
 
     /// The conversation's button for `target` (`PanelModel.Chat.ContinueButton`): "↗ 在 Claude 中继续" by the session's
-    /// short name, as the title says it, a coding agent's or the web's name (⌘⏎'s list's); copying says so.
+    /// short name, as the title says it, a coding agent's or the web's name (⌘⏎'s list's), a coding app's by what it
+    /// opens (the Claude app's Claude Code, Codex); copying says so.
     func continueButton(_ target: ChatHandoff.Destination, _ composer: Composer) -> PanelModel.Chat.ContinueButton {
         let session = composer.questionSessionAgent
         let full = SessionText.shortName(target, picked: agent, custom: agentCommand, session: session, language: language)
-        let name = target == .claudeSession ? session.shortName : target.agent?.displayName(custom: agentCommand) ?? full
+        let app = [ChatHandoff.Destination.claudeApp: AgentKind.claude.displayName(), .codexApp: SessionAgent.codex.displayName][target]
+        let name = target == .claudeSession ? session.shortName : app ?? target.agent?.displayName(custom: agentCommand) ?? full
         let said = target == .copy ? t.tr("复制对话", "Copy the conversation") : t.tr("在 \(name) 中继续", "Continue in \(name)")
         let all = terms.command(terms.enter)
         let hint = t.tr("\(full) · \(all) 看所有可以接着聊的地方", "\(full) · \(all) for every place to continue")

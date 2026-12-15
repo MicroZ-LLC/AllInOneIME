@@ -443,10 +443,11 @@ struct ChatPanelLayoutTests {
                                                hint: chinese ? "Claude Code（接着这个会话） · ⌘⏎ 看所有可以接着聊的地方"
                                                    : "Claude Code (this session) · ⌘⏎ for every place to continue")
             }
+            // A Claude model's answer goes on in Claude Code (owner 2026-12-15: the model's maker's CLI).
             let provider = { (chinese: Bool) in
-                PanelModel.Chat.ContinueButton(label: chinese ? "↗ 在 ChatGPT 中继续" : "↗ Continue in ChatGPT",
-                                               accessibilityLabel: chinese ? "在 ChatGPT 中继续" : "Continue in ChatGPT",
-                                               hint: chinese ? "ChatGPT · ⌘⏎ 看所有可以接着聊的地方" : "ChatGPT · ⌘⏎ for every place to continue")
+                PanelModel.Chat.ContinueButton(label: chinese ? "↗ 在 Claude Code 中继续" : "↗ Continue in Claude Code",
+                                               accessibilityLabel: chinese ? "在 Claude Code 中继续" : "Continue in Claude Code",
+                                               hint: chinese ? "Claude Code · ⌘⏎ 看所有可以接着聊的地方" : "Claude Code · ⌘⏎ for every place to continue")
             }
             let cases: [(String, PanelModel)] = [
                 ("continue-session-zh", continuing("Claude · 第 2 轮", chinese: true, rounds: 2, button: session(true))),

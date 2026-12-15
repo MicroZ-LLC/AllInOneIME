@@ -183,7 +183,7 @@ public final class InputSession {
     /// (`applyChatSettings`), as last made, with the language and the terms they were made for: both run with each key
     /// with nothing composed, and these are made again only when those change, or the settings are taken over.
     private var agentMessages: (language: String, terms: PlatformTerms, openedTerminal: String, secureInputTerminal: String)?
-    private var chatMessages: (language: String, messages: Composer.ChatMessages)?
+    var chatMessages: (language: String, messages: Composer.ChatMessages)?
     /// What the shell is to do, gathered while an event is handled.
     private var outputs: [SessionOutput] = []
     private var depth = 0
@@ -742,28 +742,6 @@ public final class InputSession {
         return (base.openedTerminal, base.secureInputTerminal)
     }
 
-    /// An `@question` conversation's settings: where it can go on (`ChatHandoff`): the agents installed, the one `@agent`
-    /// hands to first; what the hand-off says in the interface language.
-    private func applyChatSettings(_ config: Config) {
-        let installed = services.agentInstalled
-        let choices = ChatHandoff.choices(config.questionContinueIn, picked: config.agent, installed: { installed($0, config.agentCommand) })
-        // The questions go to the input method's session: going on in it offered first.
-        let sessionAgent = config.questionSessionAgent
-        composer.questionSession = sessionAgent.flatMap { services.converter.questionSessions[$0] } != nil
-        composer.questionSessionAgent = sessionAgent ?? .claude
-        composer.handoffChoices = composer.questionSession ? ChatHandoff.withSession(choices, agent: sessionAgent ?? .claude) : choices
-        composer.pickedAgent = installed(config.agent, config.agentCommand) ? config.agent : nil
-        composer.userGuidePath = services.converter.userGuideFile?.path
-        let language = UIText.language
-        if let made = chatMessages, made.language == language {
-            composer.chatMessages = made.messages
-        } else {
-            let messages = Composer.ChatMessages.make(language: language)
-            chatMessages = (language, messages)
-            composer.chatMessages = messages
-        }
-    }
-
     /// The plugins as last looked for; looked for again once a field takes the focus (one installed or removed shows up
     /// there): in the background where the shell can (`SessionServices.rescanPlugins`, once a focus), what it found taken
     /// in once it's done (`pluginsScanned`): the keys meanwhile have the commands as they were.
@@ -1270,10 +1248,9 @@ public final class InputSession {
                         self.say(UIText.describe(error))
                     }
                 }
-            case let .continueInClaudeCode(prompt):
-                handOff(prompt, to: .claude)
-            case let .continueInAgent(kind, prompt):
-                handOff(prompt, to: kind)
+            case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
+            case let .continueInAgent(kind, prompt): handOff(prompt, to: kind)
+            case let .continueInCodex(prompt): handOff(prompt, arguments: ChatHandoff.codexArguments, name: "codex")
             case let .continueClaudeSession(followUp):
                 // Off the key's thread: it waits for our process to end (on the task, holding no thread). A failure says
                 // why (`SessionHandOffError`).
@@ -1383,22 +1360,6 @@ public final class InputSession {
         case let .autoLanguage(token):
             autoLanguageTimer(token)
         case let .reportDraft(id): reportDraftTimedOut(id)
-        }
-    }
-
-    /// An `@question` conversation handed to `kind` (`ChatHandoff`): started in a terminal as `@agent` starts it, the
-    /// conversation its first message. A custom agent without a command isn't offered; one emptied meanwhile starts nothing.
-    private func handOff(_ prompt: String, to kind: AgentKind) {
-        guard let arguments = kind.terminalArguments(custom: agentCommand) else {
-            log.error("@question: no command for the custom agent")
-            return
-        }
-        do {
-            try services.continueInAgent(arguments, prompt)
-            log.notice("@question: conversation handed to \(kind.rawValue) (\(prompt.count) chars)")
-        } catch {
-            log.error("@question: could not start the terminal: \(String(describing: error))")
-            say(UIText.describe(error))
         }
     }
 

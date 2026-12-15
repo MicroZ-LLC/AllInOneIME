@@ -405,11 +405,12 @@ extension Composer {
         return .consumed([.showPanel])
     }
 
-    /// Where the conversation's button goes on (`PanelModel.Chat.continueButton`, owner 2026-12-15): ⌘⏎'s first, as shown
-    /// (`handoffShown`): the input method's session where the questions went to it, else `Config.questionContinueIn`'s
-    /// first offered. Nil outside a conversation and while an answer comes in (⌘⏎ does nothing then either).
+    /// Where the conversation's button goes on (`PanelModel.Chat.continueButton`, owner 2026-12-15): the input method's
+    /// session where the questions went to it (⌘⏎'s first, `handoffShown`); else the provider's model's maker's CLI, app
+    /// or web chat (`providerContinue`); else, a model of another maker's, `Config.questionContinueIn`'s first offered.
+    /// Nil outside a conversation and while an answer comes in (⌘⏎ does nothing then either).
     public var continueTarget: ChatHandoff.Destination? {
-        isQuestionChat && phase == .choosing ? handoffShown.first : nil
+        isQuestionChat && phase == .choosing ? (questionSession ? nil : providerContinue) ?? handoffShown.first : nil
     }
 
     /// Goes on where the choice `digit` (one-based: ⌥1, ⌥2 …) of those shown is: what its ⌥digit does, and a click on it
@@ -487,15 +488,20 @@ extension Composer {
                                               copied: ChatHandoff.copied(rounds, followUp: followUp, selection: selected,
                                                                          screenshot: screenshot),
                                               atAgent: pickedAgent) else { return [] }
+        // A coding agent reads files: for a conversation about AllInOneIME it is told where the user guide is.
+        func guided(_ sent: String) -> String {
+            let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")
+            return userGuidePath.flatMap { UserGuide.isAbout(asked) ? handoffPrompt(guide: $0) : nil } ?? sent
+        }
         let done = finish(committing: "", selection: .kept)
         switch action {
         case let .agent(agent, sent):
-            // A coding agent reads files: for a conversation about AllInOneIME it is told where the user guide is.
-            let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")
-            let prompt = userGuidePath.flatMap { UserGuide.isAbout(asked) ? handoffPrompt(guide: $0) : nil } ?? sent
+            let prompt = guided(sent)
             // Claude Code by its own effect (the one it always had); the others by theirs.
             let start: Effect = agent == .claude ? .continueInClaudeCode(prompt: prompt) : .continueInAgent(agent, prompt: prompt)
             return done + [start, .notice(messages.opened(agent))]
+        case let .codex(sent):
+            return done + [.continueInCodex(prompt: guided(sent)), .notice(messages.opened(named: SessionAgent.codex.displayName))]
         case let .open(url, clipboard?):
             return done + [.copy(clipboard), .openLink(url), .notice(chatMessages.pasteIt)]
         case let .open(url, nil):
@@ -504,4 +510,12 @@ extension Composer {
             return done + [.copy(text), .notice(chatMessages.copiedConversation)]
         }
     }
+}
+
+extension Composer.Messages {
+    /// The notice of a hand-off to `agent` (`openedAgent`).
+    public func opened(_ agent: AgentKind) -> String { opened(named: agentNames[agent] ?? agent.displayName()) }
+
+    /// The same, the CLI started by its `name` ("Codex").
+    public func opened(named name: String) -> String { openedAgent.replacingOccurrences(of: "{agent}", with: name) }
 }
