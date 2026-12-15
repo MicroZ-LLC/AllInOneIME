@@ -69,8 +69,7 @@ extension UIText {
             // The service's name says "sign in", which isn't why: its model's content filter refused it.
             case .refused(.hosted): return tr("AI 拒绝了这个请求", "The AI declined this request")
             case let .refused(p): return tr("\(name(p)) 拒绝了这个请求", "The \(name(p)) declined this request")
-            case let .invalidResponse(p, detail):
-                return tr("\(name(p)) 的响应无法解析：\(detail)", "Couldn't read the \(name(p)) response: \(detail)")
+            case let .invalidResponse(p, detail): return tr("\(name(p)) 的响应无法解析：\(detail)", "Couldn't read the \(name(p)) response: \(detail)")
             // With Apple Intelligence here, Settings → AI can switch to it; without, it would fail the same way.
             case .signedOut:
                 return AppleModel.system.availability == .available
