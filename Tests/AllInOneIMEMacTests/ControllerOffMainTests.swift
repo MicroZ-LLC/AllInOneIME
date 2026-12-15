@@ -200,9 +200,21 @@ enum ControllerOffMainChild {
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
         let mainFile = scratch.appendingPathComponent("main.swift")
         // KeptDraftControllerTests' ways run in the same child (one compile for both suites).
-        try (String(main[..<cut.upperBound]) + KeptDraftControllerTests.harness + harness).write(to: mainFile, atomically: true, encoding: .utf8)
+        let tap = """
+        if let way = arguments.first, way.hasPrefix("tap-") {
+            MainActor.assumeIsolated { TapCheck.run(way) }
+            exit(0)
+        }
+
+        """
+        try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + harness)
+            .write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
+            .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
+            .map { file in
+                file.lastPathComponent == "KeyGuard.swift"
+                    ? try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch) : file.path
+            }.sorted()
         let executable = scratch.appendingPathComponent("offmain")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
                                                executable: executable, timeout: 900)

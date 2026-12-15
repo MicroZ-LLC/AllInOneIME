@@ -12,8 +12,7 @@ import AppKit
 /// `window`: at the key tap the marked one, its time kept; handed over by the app, the one with that time (an event's
 /// copies keep it: `KeyEchoes`), or where the tap didn't see it or no time is told, the first posted like it, never a key
 /// from before it was posted. Each once: a key like it the user presses after is the user's (⌃V opens clipboard
-/// history), at the tap (no mark) and handed over (a time of its own). The input method keeps one, on the main thread
-/// (`TerminalPaste`), where its keys and posts all are.
+/// history), at the tap (no mark) and handed over (a time of its own). The tap and the main thread share one list (`TerminalPaste`).
 public struct PostedKeys: Sendable {
     /// The mark a posted key carries ("AIOI", its event's source user data): the key tap reads it.
     public static let marker: Int64 = 0x4149_4F49
@@ -86,7 +85,8 @@ public struct PostedKeys: Sendable {
         forget(now)
         if let index = posted.firstIndex(where: { !$0.seenAtTap && $0.isLike(key) }) {
             posted[index].seenAtTap = true
-            posted[index].time = key.timestamp
+            // Copies handed over by the app carry its time, even if the tap reported another one later.
+            if !posted[index].handedOver || posted[index].time == 0 { posted[index].time = key.timestamp }
         } else {
             posted.append(Posted(keyCode: key.keyCode, modifiers: key.modifiers, at: now, seenAtTap: true, time: key.timestamp))
         }

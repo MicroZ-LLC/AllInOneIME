@@ -78,8 +78,9 @@ struct HangLogAcceptanceTests {
     }
 
     /// `HangLog.start()` as the input method calls it: an exception swallowed on a thread of its own is logged with its
-    /// thread and stack, and without what was typed; a stall of the main thread (real time, the default limit) is
-    /// logged once, after more than 2 seconds, with the main thread's stack, and its end once.
+    /// thread and stack, and without what was typed; a stall of the main thread (real time, the input method's watch:
+    /// `StallWatch.standard`, audit E) is logged once, at the first one-second stage, with the main thread's stack, and its
+    /// end once. The child lets the main thread go after 3 s, before the next stage at 10 s.
     @Test func hangLogStartLogsSwallowedExceptionsAndStallsOfTheMainThread() async throws {
         let outcome = try await Child.run("hanglog", timeout: 240)
         let before = outcome.logs("before"), held = outcome.logs("held"), after = outcome.logs("after")
@@ -98,14 +99,14 @@ struct HangLogAcceptanceTests {
             print("HangLogAcceptanceTests: private values show in this Mac's log; the typed-text check was skipped")
         }
 
-        #expect(outcome.values["stallSeen"] == "true", "no stall logged with the main thread held a minute:\n\(summary)")
+        #expect(outcome.values["stallSeen"] == "true", "no stall logged with the main thread held for 3 s:\n\(summary)")
         let stalls = MainThreadWatchdogAcceptanceTests.durations(in: held)
         #expect(stalls.count == 1, "stall events while the main thread was held: \(stalls)\n\(summary)")
         let stall = try #require(stalls.first)
-        // Told to a tenth of a second: a stall told just past 2 s reads "2.0 s". When it was told is checked below.
-        #expect(stall >= 2, "a stall told at \(stall) s (more than 2 s)")
+        // Allow timer leeway and rounding, but the old two-second limit must fail both checks.
+        #expect(stall >= 1 && stall < 2, "first stall reported as \(stall) s")
         let firstHeld = try #require(outcome.logs.first { $0.phase == "held" })
-        #expect(firstHeld.at >= 1.9, "logged \(firstHeld.at) s after the main thread was held (the limit: 2 s)")
+        #expect(firstHeld.at >= 0.9 && firstHeld.at < 2, "logged \(firstHeld.at) s after the main thread was held")
         #expect(held.joined(separator: "\n").contains("semaphore"),
                 "the main thread's stack (held on a semaphore) isn't logged with the stall:\n\(summary)")
 

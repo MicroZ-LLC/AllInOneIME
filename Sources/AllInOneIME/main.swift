@@ -109,6 +109,9 @@ private let terminationSignal: DispatchSourceSignal = {
 }()
 
 func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
+    // An Objective-C exception AppKit catches crashes the input method with a report, never runs on with a lock taken
+    // (`ExceptionLog.crashOnExceptions`): before the application, which reads it as it is made.
+    ExceptionLog.crashOnExceptions()
     let app = NSApplication.shared
     app.delegate = IMEAppDelegate.shared
     guard let name = Bundle.main.object(forInfoDictionaryKey: "InputMethodConnectionName") as? String,

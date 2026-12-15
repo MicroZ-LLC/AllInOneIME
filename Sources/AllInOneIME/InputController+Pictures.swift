@@ -17,6 +17,7 @@ extension AllInOneIMEInputController {
         let app = TerminalPaste.frontmost
         let (box, held) = (WeakBox(self), MainThreadBox(target))
         Task { @MainActor in
+            // swiftlint:disable:next main_actor_blocking_call - read on a detached task, never the main thread
             let read = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: file) }.value
             guard let png = read else {
                 box.value?.keptImageGone(held.value)
