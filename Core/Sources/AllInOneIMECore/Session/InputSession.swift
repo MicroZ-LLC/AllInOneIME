@@ -205,7 +205,6 @@ public final class InputSession {
         composer.characterBeforeCaret = { [weak self] in self?.characterBeforeCaret() }
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
         composer.readFieldText = { [weak self] in self?.readFieldText() }
-        composer.pageContextApplies = { [weak self] in self.map { $0.agentPageContext && $0.pageSource() != nil } ?? false }
         connectFrontContext()  // whether the window in front may be read, and is (InputSession+FrontContext.swift)
         connectReport()  // `@reportissue`'s trace, AI and screenshot (InputSession+Report.swift)
         composer.finishesSuggestionPrefix = { [weak self] typed in self?.suggestionsPrefixFinished(by: typed) ?? false }

@@ -160,7 +160,9 @@ public enum ProviderError: Error, LocalizedError, Equatable {
             return "$\(variable) is sent only to \(p.ownHost), not this base URL: save a key for this service in the settings"
         case let .http(p, status, type, message): return "\(p.displayName) \(type ?? "HTTP \(status)"): \(message)"
         case let .stream(p, type, message): return "\(p.displayName) \(type): \(message)"
-        case let .refused(p): return p == .apple ? "Apple Intelligence declined this request" : "The \(p.displayName) declined this request"
+        case .refused(.apple): return "Apple Intelligence declined this request"
+        case .refused(.hosted): return "The AI declined this request"
+        case let .refused(p): return "The \(p.displayName) declined this request"
         case let .invalidResponse(p, detail): return "Couldn't read the \(p.displayName) response: \(detail)"
         case .signedOut, .quotaExhausted: return Self.hostedAdvice(self, onDevice: AppleModel.system.availability == .available)
         }

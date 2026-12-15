@@ -216,8 +216,8 @@ Chinese, Japanese or Korean text, makes it a request); without Accessibility per
 password field, a terminal, a password manager or an app with No AI; with the switch off (below); in an `@question`
 conversation once an answer is in (the next question goes on from what its first round sent, the window not read
 again). If the Mac can't tell whether the field is a password field, the row stays hidden. In Chromium browsers
-such as Chrome, the row can appear while the page's accessibility tree is asleep. The read wakes it and checks
-the field first. If that check fails, neither the page nor the window is read.
+such as Chrome, and in Electron apps such as Slack, the row can appear while the accessibility tree is asleep. The
+read wakes it and checks the field first. If that check fails, neither the page nor the window is read.
 A pause or a read under way is dropped when you leave the field or the Mac locks or sleeps.
 
 `@translate`, `@improve`, `@reply` and your prompt commands have no second row. `@reply` always takes the window, what you
@@ -1783,8 +1783,8 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   has one: Claude Code, Kiro CLI). `@reply` reads it whatever you type after it (it is the
   message answered), `@translate`, `@improve` and your prompt commands only when their request points at what is in
   front (`@translate 这个`; see [One @](#one--say-what-you-want-new)); they send it only after the panel has named it. `@agent` in Google Chrome takes the page as described
-  there, and `@reply` where the window gave nothing: once you took the window off with ⌫, no page
-  goes in its place. What is read: a chat app's conversation above the field (only the messages of the pane the field is in, never a
+  there; `@reply` takes a browser's page only as the window, named in the panel first: where the window gave nothing,
+  no page goes in its place. What is read: a chat app's conversation above the field (only the messages of the pane the field is in, never a
   sidebar's other conversations, a tab rail, or a header's toolbar or tabs; where that can't be read, nothing of the
   chat app's window), a browser's page (what the window shows of it and the selection; with the caret in a message or
   reply box, only what it shows of the thread that box belongs to, or, with too little above the box to be a thread, of

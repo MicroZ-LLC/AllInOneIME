@@ -124,6 +124,9 @@ extension SessionServices {
         // The window in front for a request that points at it ("@ 总结这个"): Accessibility only, off the main thread.
         services.frontContextAllowed = { AXIsProcessTrusted() }
         services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
+        // An Electron app's read wakes its tree and checks the focused field itself: a field its password check couldn't
+        // tell (asleep at the focus, as Slack's often is) doesn't keep the window from being asked for.
+        services.wakesTree = { app in app.map(FrontContextReader.wakesTree) ?? false }
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.
         // A row that opens an app, a folder or a file shows its own icon (`ItemIcons`): loaded off the main thread with the

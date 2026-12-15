@@ -40,6 +40,15 @@ extension Composer {
         set { replyState.readsFront = newValue }
     }
 
+    /// Whether the window may not be read only because the field isn't known to be no password field (set by the
+    /// session: not told yet, or the shell couldn't tell; never a password field, the switch off or no permission). The
+    /// action key on a draft that points at the window asks for it anyway (`heldForFront`): the session refuses it, and
+    /// the refusal says nothing is readable here, rather than the request going on without a word.
+    public var frontFieldUntold: () -> Bool {
+        get { replyState.frontUntold }
+        set { replyState.frontUntold = newValue }
+    }
+
     /// Whether the action key waits for the window being read (on the draft, not set aside).
     public var readingFrontContext: Bool { attachment == .front(.reading) }
 
@@ -194,7 +203,7 @@ extension Composer {
         if replyState.frontHeld, readingFrontContext { return holdWhileReading() }
         if frontTaken { replyState.frontPaused = frontRequest }
         followFrontUse(final: true)
-        if frontWanted(final: true) { return holdForFront([askFront()]) }
+        if frontWanted(final: true) || frontWanted(final: true, untold: true) { return holdForFront([askFront()]) }
         if !replyState.frontShown, frontOnDraft { return holdForFront([]) }
         return nil
     }
@@ -242,15 +251,16 @@ extension Composer {
     /// Whether the window is to be asked for now: an AI command's draft (not `@question`'s) whose text (`text`, else
     /// `frontRequest`) points at it (`FrontPointer`, `final` at the action key, `paused` as after a typing pause), with no
     /// selection (nor one being read) and nothing attached, not asked for (or taken away, or read too slowly) in this
-    /// draft yet; then the switch on, a field that may be read, AI here and no secure input.
-    func frontWanted(final: Bool, paused: Bool = false, text: String? = nil) -> Bool {
+    /// draft yet; then the switch on, a field that may be read (`untold`: one only not known to be no password field,
+    /// `frontFieldUntold`), AI here and no secure input.
+    func frontWanted(final: Bool, paused: Bool = false, text: String? = nil, untold: Bool = false) -> Bool {
         // The draft's own state first: this runs on every key (`forField`), the session's hooks only for a draft that points.
         guard !draft.isEmpty, !replyState.frontDone, attachment == nil, selection == nil, !selectionPending, !isLevelTwo,
               voice == .off, frontTaken else { return false }
         let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? frontRequest
         // `@reply` with nothing typed asks for it at the action key: what it answers (`pointsAtFront`).
         guard !text.isEmpty || final && draftCommand == .reply, pointsAtFront(text, final: final || paused) else { return false }
-        return readsFrontContext() && aiAllowed() && !secureInputActive()
+        return (untold ? frontFieldUntold() : readsFrontContext()) && aiAllowed() && !secureInputActive()
     }
 
     /// Whether `text` points at the window: a word that ends it counts at the action key (`final`), or once typing paused

@@ -74,7 +74,7 @@ extension Composer {
     /// (`pageOff`): what the user took off never goes back in another form.
     public var replyTakesPage: Bool {
         draftCommand == .reply && selectionInUse == nil && attachment == nil && !replyState.frontRefused
-            && !replyState.pageOff
+            && !replyState.pageOff && pageContextApplies()
     }
 
     /// A screenshot's text was read for recognition `id` (`Effect.recognizeText`): the attachment is ready. The AI's
@@ -418,6 +418,8 @@ struct ReplyState {
     /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
     /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
     var readsFront: () -> Bool = { false }
+    /// Whether it may not be read only because the field isn't known to be no password field (`Composer.frontFieldUntold`).
+    var frontUntold: () -> Bool = { false }
     /// Whether the shell reads windows at all (`Composer.readsWindow`).
     var readsWindow: () -> Bool = { true }
     var frontID: Int?

@@ -206,11 +206,18 @@ public enum HTTPProviders {
         if provider == .hosted, status == 402 { return .quotaExhausted }
         let object = try? JSONSerialization.jsonObject(with: Data(body)) as? [String: Any]
         let error = object?["error"] as? [String: Any]
+        if provider == .hosted, status == 502, let type = error.flatMap(errorType), hostedRefusals.contains(type) {
+            return .refused(.hosted)
+        }
         let message = error?["message"] as? String ?? object?["message"] as? String
             ?? String(decoding: body.prefix(500), as: UTF8.self)
         return .http(provider: provider, status: status, type: error.flatMap(errorType).map { BedrockClient.capped($0, 100) },
                      message: BedrockClient.capped(message))
     }
+
+    /// The types the hosted service names its model's content filter by when it refuses a request (502, or an error
+    /// event once streaming): the AI declined it, which no sign-in changes (`ProviderError.refused`).
+    static let hostedRefusals: Set<String> = ["OpenAIcontent_filter", "OpenAIBlocked", "GeminiBlocked"]
 
     static func errorType(_ error: [String: Any]) -> String? {
         error["type"] as? String ?? error["status"] as? String ?? (error["code"]).map { "\($0)" }
