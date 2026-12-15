@@ -87,6 +87,8 @@ extension Composer {
     /// draft won't independently retry reading the browser page (`replyState.frontRefused`). In a confirmed password
     /// field (or while secure input is active), a held action key does not auto-send typed text to AI.
     public func frontContextRefused(_ refusal: FrontContextRefusal, id: Int) -> [Effect] {
+        // Ask AI's rows' read refused is the draft's refusal too: no later path reads the window or the page in its place.
+        if replyState.ahead.reading?.id == id { replyState.frontRefused = true }
         if let ahead = aheadRead(nil, id: id) { return ahead }
         guard replyState.frontID == id, front == .reading else { return [] }
         replyState.frontID = nil
@@ -158,12 +160,14 @@ extension Composer {
     }
 
     /// The pause waited for (`Effect.frontPause`) while the request ends with a word that may still be being typed and
-    /// would point if it ended there ("summarize this"), the window then asked for or back from aside: a new one after
-    /// each key (the one before ends unheard); none, and the one waited for forgotten, once that isn't so.
+    /// would point if it ended there ("summarize this"), or `@reply` has nothing typed after it (so that one action key
+    /// sends it with the window), the window then asked for or back from aside: a new one after each key (the one before
+    /// ends unheard); none, and the one waited for forgotten, once that isn't so.
     private func frontPauseEffects() -> [Effect] {
         let text = frontRequest
-        guard frontTaken, !text.isEmpty, replyState.frontPaused != text, !pointsAtFront(text, final: false),
-              pointsAtFront(text, final: true),
+        let bareReply = text.isEmpty && draftCommand == .reply
+        guard frontTaken, replyState.frontPaused != text,
+              bareReply || !text.isEmpty && !pointsAtFront(text, final: false) && pointsAtFront(text, final: true),
               replyState.frontAside != nil || frontWanted(final: false, paused: true) else {
             replyState.frontPause = nil
             return []
@@ -241,15 +245,18 @@ extension Composer {
 
     /// Whether the window is to be asked for now: an AI command's draft (not `@question`'s) whose text (`text`, else
     /// `frontRequest`) points at it (`FrontPointer`, `final` at the action key, `paused` as after a typing pause), with no
-    /// selection (nor one being read) and nothing attached, not asked for (or taken away, or read too slowly) in this
-    /// draft yet; then the switch on, a field that may be read, AI here and no secure input.
+    /// selection (nor one being read) and nothing attached, not asked for (or taken away, or read too slowly, or refused)
+    /// in this draft yet; then the switch on, a field that may be read, AI here and no secure input.
     func frontWanted(final: Bool, paused: Bool = false, text: String? = nil) -> Bool {
         // The draft's own state first: this runs on every key (`forField`), the session's hooks only for a draft that points.
-        guard !draft.isEmpty, !replyState.frontDone, attachment == nil, selection == nil, !selectionPending, !isLevelTwo,
-              voice == .off, frontTaken else { return false }
+        guard !draft.isEmpty, !replyState.frontDone, !replyState.frontRefused, attachment == nil, selection == nil,
+              !selectionPending, !isLevelTwo, voice == .off, frontTaken else { return false }
         let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? frontRequest
-        // `@reply` with nothing typed asks for it at the action key: what it answers (`pointsAtFront`).
-        guard !text.isEmpty || final && draftCommand == .reply, pointsAtFront(text, final: final || paused) else { return false }
+        // `@reply` with nothing typed asks for it once typing pauses after it, or at the action key: what it answers
+        // (`pointsAtFront`).
+        let replyPaused = paused || replyState.frontPaused == text
+        guard !text.isEmpty || (final || replyPaused) && draftCommand == .reply,
+              pointsAtFront(text, final: final || paused) else { return false }
         return readsFrontContext() && aiAllowed() && !secureInputActive()
     }
 

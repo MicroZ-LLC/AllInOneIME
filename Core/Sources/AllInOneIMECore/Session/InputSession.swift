@@ -222,7 +222,7 @@ public final class InputSession {
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
         composer.selectionFollows = { [weak self] in
             guard let self, let context = keyContext, context.read.contains(.selection), context.selectionFollows else { return false }
-            return selectionMayBeRead()
+            return selectionMayBeReadAfterKey()
         }
         // The recipients in the address book as last read, on the key.
         composer.instantRecipients = { [weak self] query in
@@ -1087,10 +1087,10 @@ public final class InputSession {
     }
 
     /// The selection a draft starts on (`Composer.readSelection`), as the field said it with the key, where it may be read
-    /// (`selectionMayBeRead`).
+    /// (`selectionMayBeRead`; one read after the key, where that read may tell: `selectionMayBeReadAfterKey`).
     private func readSelection() -> Composer.Selection? {
-        guard let context = keyContext, context.read.contains(.selection), selectionMayBeRead() else { return nil }
-        guard let selection = context.selection else {
+        guard let context = keyContext, context.read.contains(.selection), selectionMayBeReadAfterKey() else { return nil }
+        guard let selection = context.selection, selectionMayBeRead() else {
             // Read after the key (`selectionFollows`): where the field's selection is now, as it reports it.
             if context.selectionFollows { selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
             return nil

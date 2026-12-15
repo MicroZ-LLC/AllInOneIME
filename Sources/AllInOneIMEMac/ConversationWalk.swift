@@ -38,6 +38,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     /// (`FrontContextReader`), which reads more.
     public let characters: Int, elements: Int
     private var pieces: [ConversationRows.Piece] = []
+    /// The frame of the list whose rows were read: where its texts are across it tells a bubble chat's sides, where the
+    /// walk tells them (`tellsSides`: the window in front's read does, `ConversationRows.messages`).
+    private var listFrame: CGRect?
+    public var tellsSides = true
     private var count = 0, visited = 0, nameVisited = 0, rowsMet = 0
     /// What the walk tells of the field and of what it read, and the form's fields met in the level being read.
     private var shape = ConversationShape(role: nil)
@@ -122,7 +126,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             refusal = refused
             return nil
         }
-        rows = listRead ? ConversationRows.messages(pieces) : nil
+        rows = listRead ? ConversationRows.messages(pieces, list: listFrame) : nil
         let lines = rows ?? pieces.reversed().map(\.text)
         return String(lines.joined(separator: "\n").suffix(characters))
     }
@@ -272,6 +276,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                 return
             }
             guard case let .told(items) = heed(tree.answer(childrenOf: element)) else { return }
+            if tellsSides { listFrame = tree.frame(of: element) }
             return collectRows(items, depth: depth, inPage: inPage)
         }
         guard case let .told(children) = heed(tree.answer(childrenOf: element)) else { return }
@@ -293,7 +298,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                                       in place: Place) -> Bool {
         if conversationPageSkippedRoles.contains(role) { return false }
         if role == kAXStaticTextRole as String, let text = tree.string(element, kAXValueAttribute) {
-            add(text, place)
+            add(text, place, of: element)
             return false
         }
         return depth == 0 || subrole.map(conversationNestedPaneSubroles.contains) != true
@@ -311,7 +316,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             return false
         }
         if conversationTextRoles.contains(role) || role == kAXButtonRole as String && depth > 0, let text = text(of: element) {
-            add(text, place)
+            add(text, place, of: element)
             return false
         }
         return true
@@ -375,8 +380,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         return subrole.map(conversationBesideSubroles.contains) == true
     }
 
-    private mutating func add(_ text: String, _ place: Place, label: Bool = false) {
-        pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label))
+    /// A piece read, of `element`: its frame too where it is a row's text (`ConversationRows.side`).
+    private mutating func add(_ text: String, _ place: Place, label: Bool = false, of element: Tree.Element? = nil) {
+        let frame = place.row == nil || label || !tellsSides ? nil : element.flatMap { tree.frame(of: $0) }
+        pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label, frame: frame))
         count += text.count
     }
 

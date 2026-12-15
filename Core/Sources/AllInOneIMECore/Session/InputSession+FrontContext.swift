@@ -92,7 +92,7 @@ extension InputSession {
     /// off (`FieldInfo.chromiumBrowser`: its page's tree asleep): the shell's read of the window wakes the tree and tells
     /// the focused element itself before anything is read, so the window may be asked for there. Never a field told to be
     /// a password field, nor one not told yet.
-    private var readTellsField: Bool {
+    var readTellsField: Bool {
         !secureInputActive() && passwordField == .unknown && currentField.chromiumBrowser
     }
 
