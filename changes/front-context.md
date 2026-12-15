@@ -36,10 +36,12 @@ section: Added
   input, in a password field (or one the Mac can't tell apart), a terminal, a password manager or an app with No AI; in
   an `@question` conversation once an answer is in (the next question goes on from what its first round sent, the window
   not read again). Leaving the field, or the Mac locking or going to sleep, drops a read that hasn't started or finished.
-- `@translate`, `@improve`, `@reply` and your prompt commands have no second row: they take the window when the request
-  points at it ("@translate 这个", "@translate 上面的，翻成日语", "@reply 这个怎么回"), named in the panel before
-  anything is sent ("Reading…" meanwhile); the action key that makes the request point, or comes while "Reading…"
-  shows, sends nothing, and ⏎ again sends it.
+- `@reply` always takes the window as the message you're answering, whatever you type after it: what you type says how
+  to reply (`@reply 婉拒`, `@reply say I'll be there tomorrow`); text selected, or a message or screenshot pasted with
+  ⌃V, goes instead. `@translate`, `@improve` and your prompt commands take it when the request points at it
+  ("@translate 这个", "@translate 上面的，翻成日语"). None of them has a second row: the window is named in the panel
+  before anything is sent ("Reading…" meanwhile); the action key that brings it (it makes the request point, or
+  `@reply` has nothing typed), or comes while "Reading…" shows, sends nothing, and ⏎ again sends it.
 - Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" (`agentPageContext`, on by
   default) turns it all off, the second row too; `@agent` and `@reply` then don't take the Chrome page either.
 
@@ -65,8 +67,9 @@ section: Added
 - 有选中的文字、或用 ⌃V 贴了截图或文字时（和以前一样，带的就是它们）；打的只是一个由拉丁字母、数字和标点组成的词时（`@john` 这样的提及、
   命令名、`@3*7`；加个空格，或打中文、日文、韩文，就是一句请求）；系统安全输入时、密码框（或 Mac 分不清是不是密码框的输入框）、终端、
   密码管理器和设了「不用 AI」的 App 里，`@question` 对话里答案出来以后（下一个问题接着第一轮发过的内容问，不再读窗口）：没有第二行，什么都不读。离开这个输入框、Mac 锁屏或睡眠时，还没开始或还没读完的都作废。
-- `@translate`、`@improve`、`@reply` 和你的提示词命令没有第二行：请求指着眼前的内容时带上窗口（「@translate 这个」
-  「@translate 上面的，翻成日语」「@reply 这个怎么回」），发送之前候选框先写明（读的时候显示「读取中…」）；按执行键才让请求指着窗口时、
-  或在「读取中…」时按执行键，这一下不发送，再按 ⏎ 才发送。
+- `@reply` 总是把眼前的窗口当成要回复的消息，后面打什么都一样：打的字只说怎么回（`@reply 婉拒`、`@reply say I'll be there
+  tomorrow`）；有选中的文字、或用 ⌃V 贴了消息或截图时，带的是它们。`@translate`、`@improve` 和你的提示词命令在请求指着眼前的内容时
+  带上窗口（「@translate 这个」「@translate 上面的，翻成日语」）。它们都没有第二行：发送之前候选框先写明带了窗口（读的时候显示「读取中…」）；
+  按执行键才带上窗口时（这一下才让请求指着窗口，或 `@reply` 后面没打字）、或在「读取中…」时按执行键，这一下不发送，再按 ⏎ 才发送。
 - 设置 →「更多设置」→「隐私」→「@ 读眼前的窗口和 Chrome 的网页」（`agentPageContext`，默认开）可以全部关掉，第二行也没有了；
   这时 `@agent` 和 `@reply` 也不带 Chrome 的网页。

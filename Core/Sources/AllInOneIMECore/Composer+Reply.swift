@@ -70,9 +70,10 @@ extension Composer {
     public var replyContext: ReplyContext? { replyState.context }
 
     /// `@reply` runs, or ran, with nothing selected, copied or pasted: the shell adds the web page, if it applies
-    /// (`pageContextApplies`).
+    /// (`pageContextApplies`), where the window in front gave nothing. Not once the window was taken off with ⌫
+    /// (`pageOff`): what the user took off never goes back in another form.
     public var replyTakesPage: Bool {
-        draftCommand == .reply && selectionInUse == nil && attachment == nil
+        draftCommand == .reply && selectionInUse == nil && attachment == nil && !replyState.pageOff
     }
 
     /// A screenshot's text was read for recognition `id` (`Effect.recognizeText`): the attachment is ready. The AI's
@@ -182,6 +183,7 @@ extension Composer {
     /// in front isn't asked for again in this draft). After one @'s magic key, a screenshot goes with the "@", as before.
     func removeAttachment() -> Bool {
         guard attachment != nil, let command = draftCommand, draft == "\(commandTrigger)\(command.name) " else { return false }
+        if case .front? = attachment { replyState.pageOff = true }
         attachment = nil
         (replyState.frontID, replyState.frontAside, replyState.frontHeld) = (nil, nil, false)
         replyState.recognitionID = nil
@@ -418,6 +420,8 @@ struct ReplyState {
     var readsWindow: () -> Bool = { true }
     var frontID: Int?
     var frontDone = false
+    /// The window taken off with ⌫ in this draft: `@reply` adds no web page in its place (`replyTakesPage`).
+    var pageOff = false
     /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
     var frontAside: Composer.Front?
     /// The typing pause waited for (`Composer.Effect.frontPause`) and the text it is for; the text typing paused on, or
@@ -442,6 +446,7 @@ struct ReplyState {
         attachment = nil
         frontID = nil
         frontDone = false
+        pageOff = false
         frontAside = nil
         (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, ahead) = (nil, nil, false, false, false, Composer.FrontAhead())
         recognitionID = nil

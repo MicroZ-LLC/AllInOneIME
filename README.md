@@ -98,7 +98,7 @@ commands below start with it (`~improve`), and so does the app's own text that n
 | `@improve` | Polish, a preset AI command: three versions in the sentence's own language (natural, more formal, shorter), 0 is the original; type what to change and ⏎ for another round, ⇧⏎ inserts. Its prompt is yours to edit, rename or delete in Settings → AI → AI commands. No translation; with "@improve also translates" on, it works like `@translate @improve`. See [AI commands](#ai-commands-new) |
 | `@translate` | Translate, a preset AI command, into the languages you added (Settings → Common → Translate to, drag to reorder): a row each, three versions with only one; the sentence's own language is skipped. `@translate @improve` together translates and polishes in one request |
 | `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Writing an email, a reply or a post, it offers 2–3 finished versions to pick. Type on and ⏎ asks a follow-up: the panel becomes a conversation, for as many rounds as you like, and ⌘⏎ continues it in Claude or another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
-| `@reply` | Writes three replies to the message you're answering, in the other party's language and the tone of the app (casual in chat apps, formal in mail, where each reply is a whole email body). Give it the message by selecting it, copying it and pressing ⌃V ⏎ in the draft, or taking a screenshot (⌃⇧⌘4, or WeChat's own) and pressing ⌃V ⏎; what you type after it says what to reply: `@reply politely decline`. ⌘R writes three more; see [Replying](#replying-with-reply-new) |
+| `@reply` | Writes three replies to the message you're answering, in the other party's language and the tone of the app (casual in chat apps, formal in mail, where each reply is a whole email body). It answers the window you're typing in (a chat app's conversation, the page, the window's text); to answer something else, select it, or copy it and press ⌃V ⏎ in the draft, or take a screenshot (⌃⇧⌘4, or WeChat's own) and press ⌃V ⏎; what you type after it says how to reply: `@reply politely decline`. ⌘R writes three more; see [Replying](#replying-with-reply-new) |
 | `@agent` | Hands the task to a coding agent on your Mac, picked in Settings → Commands → Agent (@agent): Claude Code (the default), Gemini CLI, Kiro CLI, or a command of your own (what you typed is added as its last argument). The page also shows whether each is installed and how it starts. Claude Code runs in the background by default, with a notification when it's done (click it to open the session in Terminal and go on), or see `@tasks`; turn off "Claude Code runs in the background and notifies me" there to open it in Terminal. The other agents open in Terminal with what you typed as their first message. Each uses its own sign-in and settings. In Google Chrome it takes the page along: the address and title, the field you typed in with its form or section (★ marks where you are), the selected text and what's visible in the window (with the caret in a message or reply box, only that box's thread, or its own pane where little comes above it, in its place) — never a password field, never the whole page — so `@agent why doesn't this work` in a sign-in form's username field is about that field, and `@agent why is this blocked` on a pipeline page is about that page; the agent judges which. The page's text goes to the agent as read, marked as coming from the web (not as instructions from you). It needs Accessibility; Chrome builds its page tree for it only while `@agent` is being written there, turned back off after (Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns it all off). The first time it opens Terminal, macOS asks whether AllInOneIME may control Terminal: click OK. (It was `@claude` before 0.6.4.) |
 | `@tasks` | Lists the background Claude tasks (working / done / waiting for you) with their last replies; ⏎ opens one in Terminal, ⌘C copies the reply. The list shows at once as last seen and is brought up to date as Claude Code answers |
 | `@settings` | Opens the settings window right away (picking it is enough) |
@@ -217,8 +217,8 @@ tell apart), a terminal, a password manager or an app with No AI; with the switc
 conversation once an answer is in (the next question goes on from what its first round sent, the window not read
 again). A pause or a read under way is dropped when you leave the field or the Mac locks or sleeps.
 
-`@translate`, `@improve`, `@reply` and your prompt commands have no second row: they take the window when the request
-points at it, and the panel names it before anything is sent ("Reading…" while it's read, as you type on).
+`@translate`, `@improve`, `@reply` and your prompt commands have no second row. `@reply` always takes the window, what you
+type saying how to reply ([Replying](#replying-with-reply-new)); the others take it when the request points at it. The panel names it before anything is sent ("Reading…" while it's read, as you type on).
 Only a short request whose words stand for the window counts: "this" as the whole request or right after what you ask done to it (`summarize this`, `总结一下这个`, `check
 this`, `explain this to me`), before page, message, email, file or text, or in "what does this mean" or "what is this";
 上面, 这个怎么回, 把这个…, これを要約して, 이거 요약해줘 (`@ I love this` and `@ 我很喜欢这个` are text); "that" (and eso, isso,
@@ -278,21 +278,25 @@ used again; Settings → More Settings → Privacy → Learned… lists it, and 
 `@reply` writes three replies you could send to the message you're answering. Give it the message in any of these ways,
 then press ⏎:
 
+- **The window in front**: type `@reply` in the window that shows it: a chat app's conversation, the page in a browser
+  (in Chrome as `@agent` takes it), a mail, any window's text, read on this Mac as for [One @](#one--say-what-you-want-new),
+  whatever you type after it. The panel names it before anything is sent ("Slack: conversation, 12 messages",
+  "Reading…" while it's read; ⏎ while "Reading…" shows, or with nothing typed, sends nothing, and ⏎ again sends it).
+  Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off; ⌫ with nothing
+  typed takes it off this time. For a window that can't be read, or another message, the ways below go instead of it.
 - **Select it** in the field, then type `@reply` (the reply you pick goes in after it, on a line of its own).
 - **Copy it**, type `@reply` and press ⌃V ⏎ (⌃V shows [clipboard history](#clipboard-history-new), what you copied last chosen first): the panel shows "Copied message · N characters", and the draft stays as it is.
 - **Take a screenshot** to the clipboard (⌃⇧⌘4, or WeChat's own screenshot), type `@reply` and press ⌃V ⏎: the panel
   shows "Screenshot · N lines (read on this Mac)". The screenshot is read on this Mac (Apple's Vision, the first time a
   little slower) and only its text is sent; the image goes nowhere and isn't kept. Lines on the left are the other
   party's and on the right yours, as chat apps show them; the times between messages are left out. Use it for WeChat,
-  whose window can't be read any other way.
+  whose window can't be read any other way ("Can't read this app" says so).
 
 Type what you want to say after it (`@reply politely decline`, `@reply 委婉拒绝`), or nothing for a sensible answer. The
 replies are in the other party's language unless you ask for another, and in the app's tone: casual in chat apps and
 formal in mail apps, where each reply is a whole email body. The text around the cursor goes along too (not in a password field, nor in a field the Mac can't tell is none, for instance without Accessibility: see [Privacy](#privacy)). ⌫ with nothing typed after `@reply` removes what was pasted. ⏎ or
 a digit inserts a reply; ⌘R writes three more (Esc brings these back), and typing an instruction refines them as for any
-AI result. In Google Chrome, with nothing selected or pasted, it takes the page along as `@agent` does (Settings →
-Privacy → "@ reads the window in front and the Chrome page"); `@reply 这个怎么回` anywhere takes the window in front (see
-[One @](#one--say-what-you-want-new)). With nothing to reply to and nothing typed, it says what it
+AI result. With nothing to reply to and nothing typed, it says what it
 needs. Hiding sensitive information covers the screenshot's text too; during secure input the clipboard isn't read
 and nothing is sent. A custom command you had named `reply` is now `@myreply`.
 
@@ -1767,10 +1771,11 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   that request, to the AI you chose; "Ask AI" and every other row send only what you typed. Continuing that conversation
   elsewhere (⌘⏎) sends your question as the panel shows it and the answers, never the window's text; the input
   method's own session, whose history holds it, isn't offered then (its agent is started afresh in its place where it
-  has one: Claude Code, Kiro CLI). `@translate`, `@improve`, `@reply` and your prompt commands read it only when their
-  request points at what is in front (`@translate 这个`, `@reply 这个怎么回`; see [One @](#one--say-what-you-want-new)),
-  and send it only after the panel has named it. `@agent` and `@reply` in Google Chrome take the page as described
-  there. What is read: a chat app's conversation above the field (only the messages of the pane the field is in, never a
+  has one: Claude Code, Kiro CLI). `@reply` reads it whatever you type after it (it is the
+  message answered), `@translate`, `@improve` and your prompt commands only when their request points at what is in
+  front (`@translate 这个`; see [One @](#one--say-what-you-want-new)); they send it only after the panel has named it. `@agent` in Google Chrome takes the page as described
+  there, and `@reply` where the window gave nothing: once you took the window off with ⌫, no page
+  goes in its place. What is read: a chat app's conversation above the field (only the messages of the pane the field is in, never a
   sidebar's other conversations, a tab rail, or a header's toolbar or tabs; where that can't be read, nothing of the
   chat app's window), a browser's page (what the window shows of it and the selection; with the caret in a message or
   reply box, only what it shows of the thread that box belongs to, or, with too little above the box to be a thread, of
