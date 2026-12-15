@@ -279,6 +279,35 @@ struct InstantFilesTests {
         await withCheckedContinuation { continuation in Thread { continuation.resume(returning: body()) }.start() }
     }
 
+    /// Whether this Mac's Spotlight answers now, as mdfind asks it in a process of its own: Calculator found in
+    /// /System/Applications, and what `keyword` names in each of `scopes` counted, within `seconds`.
+    static func spotlightAnswers(_ keyword: String, in scopes: [String], within seconds: Double = 30) -> Bool {
+        let searches = [["-count", "-onlyin", "/System/Applications", "-name", "Calculator"]]
+            + scopes.map { ["-count", "-onlyin", $0, "-name", keyword] }
+        let counts = (Spotlight(until: .now() + seconds).mdfind(each: searches) ?? [])
+            .map { Int(String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return counts.count == searches.count && !counts.contains(nil) && (counts[0] ?? 0) > 0
+    }
+
+    /// `body`, which asks this Mac's Spotlight: what it records is a failure while Spotlight answers mdfind
+    /// (`spotlightAnswers` for `keyword` in `scopes`, asked at the first issue), else a known issue, as the on-screen
+    /// tests are skipped while the screen is locked. The Mac mini's Spotlight stops answering for minutes when its disk is
+    /// nearly full ("the system urgently needs disk space" was logged during the CI runs these failed in, and an earlier
+    /// run of this suite alone then failed too) or its load is far past its cores: a query never ends ("Spotlight didn't
+    /// answer … in 60 s"), or ends at once with nothing (a search over before its cancel: "names == nil"). What these
+    /// tests check of `Spotlight` can't be told then.
+    func againstSpotlight(_ keyword: String = "calc", in scopes: [String] = [], _ body: () async throws -> Void) async rethrows {
+        let answers = Locked<Bool?>(initialState: nil)
+        try await withKnownIssue("this Mac's Spotlight doesn't answer mdfind either", isIntermittent: true) {
+            try await body()
+        } matching: { _ in
+            answers.withLock { known in
+                if known == nil { known = Self.spotlightAnswers(keyword, in: scopes) }
+                return known == false
+            }
+        }
+    }
+
     /// What `mdfind -name keyword -onlyin folder` prints, the paths.
     func mdfind(_ keyword: String, in folder: String) throws -> Set<String> {
         let process = Process()
@@ -294,34 +323,39 @@ struct InstantFilesTests {
     }
 
     @Test func namesAreFoundAsMdfindFindsThemWithTheirDates() async throws {
-        for keyword in ["calc", "Ca", "system"] {
-            let found = await names(keyword)
-            #expect(Set(found.map(\.path)) == (try mdfind(keyword, in: "/System/Applications")), "\(keyword): \(found.map(\.path))")
-        }
-        // The dates Spotlight keeps.
-        for found in await names("calc") {
-            let item = try #require(NSMetadataItem(url: URL(fileURLWithPath: found.path)))
-            #expect(found.lastUsed == item.value(forAttribute: "kMDItemLastUsedDate") as? Date, "\(found.path)")
-            #expect(found.modified == item.value(forAttribute: "kMDItemContentModificationDate") as? Date, "\(found.path)")
+        try await againstSpotlight {
+            for keyword in ["calc", "Ca", "system"] {
+                let found = await names(keyword)
+                #expect(Set(found.map(\.path)) == (try mdfind(keyword, in: "/System/Applications")), "\(keyword): \(found.map(\.path))")
+            }
+            // The dates Spotlight keeps.
+            for found in await names("calc") {
+                let item = try #require(NSMetadataItem(url: URL(fileURLWithPath: found.path)))
+                #expect(found.lastUsed == item.value(forAttribute: "kMDItemLastUsedDate") as? Date, "\(found.path)")
+                #expect(found.modified == item.value(forAttribute: "kMDItemContentModificationDate") as? Date, "\(found.path)")
+            }
         }
     }
 
     @Test func recentNamesAreTheAppsAndWhatWasUsedOrChangedLately() async {
-        // Every app, however long ago it was used.
-        let apps = Set(await names("a").map(\.path).filter { $0.hasSuffix(".app") })
-        let today = Set(await names("a", within: 0).map(\.path))
-        #expect(!apps.isEmpty && today.isSuperset(of: apps))
-        // Each file of the home folder used or changed in the last 29 days, before the test started (what changes while
-        // it runs may be found by one query and not the other).
-        let home = FileManager.default.homeDirectoryForCurrentUser.path, started = Date()
-        let recent = Set(await names("sa", in: [home], within: 30).map(\.path))
-        let all = await names("sa", in: [home])
-        let lately = all.filter { file in
-            file.latest.map { $0 > started.addingTimeInterval(-29 * 86_400) && $0 < started.addingTimeInterval(-60) } ?? false
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        await againstSpotlight("sa", in: [home]) {
+            // Every app, however long ago it was used.
+            let apps = Set(await names("a").map(\.path).filter { $0.hasSuffix(".app") })
+            let today = Set(await names("a", within: 0).map(\.path))
+            #expect(!apps.isEmpty && today.isSuperset(of: apps))
+            // Each file of the home folder used or changed in the last 29 days, before the test started (what changes
+            // while it runs may be found by one query and not the other).
+            let started = Date()
+            let recent = Set(await names("sa", in: [home], within: 30).map(\.path))
+            let all = await names("sa", in: [home])
+            let lately = all.filter { file in
+                file.latest.map { $0 > started.addingTimeInterval(-29 * 86_400) && $0 < started.addingTimeInterval(-60) } ?? false
+            }
+            #expect(lately.allSatisfy { recent.contains($0.path) || !FileManager.default.fileExists(atPath: $0.path) },
+                    "\(lately.map(\.path).filter { !recent.contains($0) })")
+            #expect(recent.count <= all.count + 10)
         }
-        #expect(lately.allSatisfy { recent.contains($0.path) || !FileManager.default.fileExists(atPath: $0.path) },
-                "\(lately.map(\.path).filter { !recent.contains($0) })")
-        #expect(recent.count <= all.count + 10)
     }
 
     @Test func aNameSearchAsksForMoreOnlyWhileWhatItFoundIsntEnough() async {
@@ -386,17 +420,19 @@ struct InstantFilesTests {
     }
 
     @Test func aNameSearchEndsAtOnceWhenCancelledWhileSpotlightLooks() async throws {
-        // Everything on the startup disk: some 440,000 items, 12 s on a Mac mini.
-        let spotlight = Spotlight(until: .now() + 60)
-        let found = timedNames(spotlight, "", in: ["/"])
-        #expect(await Timing.eventually { spotlight.isAsking })
-        try await Task.sleep(for: .milliseconds(5))
-        let cancelling = Date()
-        spotlight.cancel()
-        let (names, returned) = await found.value
-        #expect(names == nil)
-        #expect(returned.timeIntervalSince(cancelling) < 1, "\(returned.timeIntervalSince(cancelling)) s")
-        #expect(!spotlight.isAsking)
+        try await againstSpotlight {
+            // Everything on the startup disk: some 440,000 items, 12 s on a Mac mini.
+            let spotlight = Spotlight(until: .now() + 60)
+            let found = timedNames(spotlight, "", in: ["/"])
+            #expect(await Timing.eventually { spotlight.isAsking })
+            try await Task.sleep(for: .milliseconds(5))
+            let cancelling = Date()
+            spotlight.cancel()
+            let (names, returned) = await found.value
+            #expect(names == nil)
+            #expect(returned.timeIntervalSince(cancelling) < 1, "\(returned.timeIntervalSince(cancelling)) s")
+            #expect(!spotlight.isAsking)
+        }
         // Not started once cancelled.
         let cancelled = Spotlight(until: .now() + 10)
         cancelled.cancel()
@@ -406,33 +442,46 @@ struct InstantFilesTests {
 
     /// Under load Spotlight's own deliveries back the query's queue up (a loaded test run took 12.8 s to return after a
     /// cancel): a cancel and the time limit don't wait behind them, the query is stopped once they are through, and
-    /// nothing is read of a cancelled one. The queue held up here for 3 s once the query runs, as that backlog does (a
-    /// small query: what is held up is the queue, whatever Spotlight finds).
+    /// nothing is read of a cancelled one. The queue held up here once the query runs, as that backlog does (a small
+    /// query: what is held up is the queue, whatever Spotlight finds), until the test lets it go: a hold of its own time
+    /// (3 s) may run out before the cancel on a loaded Mac (a task's turn there has waited 15 s: the Makefile's
+    /// TEST_THREADS), and Spotlight then answers first. A wait for the queue is one for the hold (`Timing.longSleep` at
+    /// most), so what is timed is bound well before it.
     @Test func aCancelOrTheTimeLimitDoesntWaitForTheQueryToComeToIt() async throws {
-        let held = 3.0, scopes = ["/System/Applications"]
-        let asked = Locked<[Spotlight.Query]>(initialState: [])
-        let hold: @Sendable (Spotlight.Query) -> Void = { query in
-            asked.withLock { $0.append(query) }
-            query.queue.async { Thread.sleep(forTimeInterval: held) }
+        try await againstSpotlight {
+            let scopes = ["/System/Applications"]
+            let asked = Locked<[Spotlight.Query]>(initialState: [])
+            let release = DispatchSemaphore(value: 0), released = Locked(initialState: false)
+            // Each held queue let go, once: before the last check, or as the test ends early.
+            let letGo: @Sendable () -> Void = {
+                guard !released.withLock({ was in defer { was = true }; return was }) else { return }
+                for _ in asked.withLock({ $0 }) { release.signal() }
+            }
+            defer { letGo() }
+            let hold: @Sendable (Spotlight.Query) -> Void = { query in
+                asked.withLock { $0.append(query) }
+                query.queue.async { _ = release.wait(timeout: .now() + .seconds(Timing.longSleep)) }
+            }
+            let spotlight = Spotlight(until: .now() + 60)
+            spotlight.queryRuns = hold
+            let found = timedNames(spotlight, "", in: scopes)
+            #expect(await Timing.eventually { !asked.withLock { $0 }.isEmpty })
+            try await Task.sleep(for: .milliseconds(100))
+            let cancelling = Date()
+            spotlight.cancel()
+            let (names, returned) = await found.value
+            #expect(names == nil)
+            #expect(returned.timeIntervalSince(cancelling) < Timing.wellBeforeLongSleep, "\(returned.timeIntervalSince(cancelling)) s")
+            let limited = Spotlight(until: .now() + 0.3)
+            limited.queryRuns = hold
+            let started = Date()
+            let (some, ended) = await timedNames(limited, "", in: scopes).value
+            #expect(some != nil && ended.timeIntervalSince(started) < Timing.wellBeforeLongSleep, "\(ended.timeIntervalSince(started)) s")
+            // Once the queue comes to them: nothing was read of the cancelled one.
+            let cancelled = try #require(asked.withLock { $0 }.first)
+            letGo()
+            #expect(await inBackground { cancelled.queue.sync { cancelled.read } } == 0)
         }
-        let spotlight = Spotlight(until: .now() + 60)
-        spotlight.queryRuns = hold
-        let found = timedNames(spotlight, "", in: scopes)
-        #expect(await Timing.eventually { !asked.withLock { $0 }.isEmpty })
-        try await Task.sleep(for: .milliseconds(100))
-        let cancelling = Date()
-        spotlight.cancel()
-        let (names, returned) = await found.value
-        #expect(names == nil)
-        #expect(returned.timeIntervalSince(cancelling) < 2, "\(returned.timeIntervalSince(cancelling)) s")
-        let limited = Spotlight(until: .now() + 0.3)
-        limited.queryRuns = hold
-        let started = Date()
-        let (some, ended) = await timedNames(limited, "", in: scopes).value
-        #expect(some != nil && ended.timeIntervalSince(started) < 2, "\(ended.timeIntervalSince(started)) s")
-        // Once the queue comes to them: nothing was read of the cancelled one.
-        let cancelled = try #require(asked.withLock { $0 }.first)
-        #expect(await inBackground { cancelled.queue.sync { cancelled.read } } == 0)
     }
 
     @Test func aNameSearchEndsAtTheTimeLimitWithWhatItFound() async {

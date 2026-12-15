@@ -9,6 +9,8 @@ import Testing
 /// held for it, dropped as the field is left, stays dropped (R10.8); the row never names a read older than its bound: past
 /// it the row says "Reading…" though nothing is read until the text is edited (after a pause) or a key picks the row,
 /// which reads again first; a kept draft whose read was dropped is read again on its return.
+/// A read, or the row it names, is waited for up to `FakeHost.settle`'s 10 s: the session's work runs on dispatch's
+/// threads, which a loaded test run (the Mac mini's two runners at once) kept from it past the 2 s these once allowed.
 extension FrontContextAskRowsTests {
     static let window = FrontContext(app: "Slack", source: .conversation(name: "general", messages: ["Alice: lunch at 12?", "Bob: ok"]))
     /// Words of `window` that no question or answer below has.
@@ -94,7 +96,7 @@ extension FrontContextAskRowsTests {
         host.answerFieldReads()
         #expect(host.panel?.rows.first?.text == Self.secondRow && host.panel?.highlighted == 0,
                 "not redrawn at the answer: \(host.panel?.rows.map(\.text) ?? [])")
-        #expect(host.settle(timeout: 2) { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
+        #expect(host.settle { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
                 "not read after the answer: \(secondRow(host)?.comment ?? "no row")")
         #expect(reads.withLock { $0 } == 1)
     }
@@ -192,7 +194,7 @@ extension FrontContextAskRowsTests {
             return Self.window
         }
         host.type("@summarize this page")
-        #expect(host.settle(timeout: 2) { reads.withLock { $0 } == 1 }, "not read")
+        #expect(host.settle { reads.withLock { $0 } == 1 }, "not read")
         #expect(host.composer.oneAtRows.first == withFront && secondRow(host)?.comment == "Reading…")
         host.press(FakeHost.enter)  // held for the read
         host.send(.blur)
@@ -244,14 +246,14 @@ extension FrontContextAskRowsTests {
             return Self.window
         }
         host.type("@summarize briefly")
-        #expect(host.settle(timeout: 2) { reads.withLock { $0 } == 1 }, "not read")
+        #expect(host.settle { reads.withLock { $0 } == 1 }, "not read")
         host.send(.blur)
         first.signal()  // answers while the field is left: dropped
         _ = host.settle(timeout: 0.3) { false }
         host.focus()
         host.send(.passwordField(false, focus: host.session.fieldSession))
         #expect(secondRow(host)?.comment == "Reading…")
-        #expect(host.settle(timeout: 2) { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
+        #expect(host.settle { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
                 "not read again: read \(reads.withLock { $0 }) times; \(secondRow(host)?.comment ?? "no row")")
         #expect(reads.withLock { $0 } == 2)
     }
