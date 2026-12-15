@@ -128,7 +128,7 @@ extension PageContext {
                     guard !web, !beside, !others.contains(where: { isListPane($0, viewport) }) else { break }
                     // The quarter is the thread's own text's, its earlier messages taken or not: never compounding.
                     guard Double(visible) <= Double(thread.visible) * threadGrowth || labelsOnly(others, viewport)
-                          || (level == above && earlierMessages(level)) else { break }
+                          || (level == above && earlierMessages(level, counts: counts)) else { break }
                     found = (level, thread.visible)
                     continue
                 }
@@ -202,36 +202,43 @@ extension PageContext {
             return own >= threadBefore ? scope(level, thread: true) : scope(level + 1, thread: below >= threadBefore)
         }
 
-        /// Whether what lies beside the box's branch at `level`, right above the thread (the branch), is the thread's
-        /// earlier messages, the box in the last one's container (a mail app's inline reply under the latest message): two
-        /// or more children showing text, all before the branch and of its role, nothing showing text after it; each more
-        /// than a label (`labelsAtMost`: never a strip of names) and laid out as the branch, the box's part left out (an
-        /// expanded message), or as another of them (collapsed messages' rows) (`layout`: never a header beside a card);
-        /// no heading in any of them or in the branch (a heading titles a thing of its own: a post, a card, another
-        /// conversation; a thread's subject is above its messages). In Chromium almost every div is an AXGroup: a shared
-        /// role alone tells nothing. The level is the thread then, whatever it adds; the limit on its text cuts the oldest
-        /// first (`nearBox`).
-        func earlierMessages(_ level: Int) -> Bool {
+        /// An inline reply can make the last message look like the whole thread. Take the level right above it only
+        /// with an earlier expanded message whose header matches its own. Repeated rows alone could be an inbox.
+        /// A collapsed message shows just the row (sender, snippet, date). Allow short dividers between messages,
+        /// with one allowance for the whole level so a strip of names can't pass as dates.
+        func earlierMessages(_ level: Int, counts: [Int]) -> Bool {
             let node = nodes[level], at = way[level], branch = nodes[level + 1]
-            let before = node.children[..<at].filter { visibleCount($0, viewport) > 0 }
-            guard before.count >= 2,
-                  before.allSatisfy({ $0.role == branch.role && visibleCount($0, viewport) > labelsAtMost }),
-                  !node.children[(at + 1)...].contains(where: { visibleCount($0, viewport) > 0 }) else { return false }
-            let own = layout(branch, leaving: way[level + 1]), layouts = before.map { layout($0) }
-            return !(layouts + [own]).contains { $0.contains("AXHeading") } && layouts.indices.allSatisfy { index in
-                layouts[index] == own || layouts.indices.contains { $0 != index && layouts[$0] == layouts[index] }
+            guard !counts[(at + 1)...].contains(where: { $0 > 0 }),
+                  let header = messageHeader(branch.children[..<way[level + 1]]) else { return false }
+            var expanded = false, labels = 0
+            for index in 0..<at where counts[index] > 0 {
+                let child = node.children[index]
+                if child.role == branch.role {
+                    if messageHeader(child.children[...]) == header { expanded = true; continue }
+                    if messageRow(child) == header { continue }
+                }
+                labels += counts[index]
+                if labels > labelsAtMost { return false }
             }
+            return expanded
         }
 
-        /// How `node` is laid out: its role, then how each of its children showing text is (`leaving` that one out), in
-        /// order, a run of children laid out alike told once (a message's paragraphs, however many).
-        func layout(_ node: PageNode, leaving: Int? = nil) -> String {
-            var parts: [String] = []
-            for index in node.children.indices where index != leaving && visibleCount(node.children[index], viewport) > 0 {
-                let part = layout(node.children[index])
-                if part != parts.last { parts.append(part) }
-            }
-            return parts.isEmpty ? node.role : "\(node.role)(\(parts.joined(separator: ",")))"
+        /// An expanded message starts with a row of fields and has text below it. Only compare the row: the body
+        /// can contain its own headings, links, layout tables and attachments.
+        func messageHeader(_ children: ArraySlice<PageNode>) -> [String]? {
+            let shown = children.filter { visibleCount($0, viewport) > 0 }
+            guard shown.count > 1, let first = shown.first else { return nil }
+            return messageRow(first)
+        }
+
+        /// The roles of a row and its visible fields. Where frames are known the fields must share a line: a card's
+        /// name, bio and stats one below the other can have exactly the same roles.
+        func messageRow(_ node: PageNode) -> [String]? {
+            let fields = node.children.filter { visibleCount($0, viewport) > 0 }
+            guard fields.count > 1, !holdsHeading(node, viewport) else { return nil }
+            let frames = fields.compactMap(\.frame)
+            if let top = frames.map(\.minY).max(), let bottom = frames.map(\.maxY).min(), top >= bottom { return nil }
+            return [node.role] + fields.map(\.role)
         }
 
         /// Whether a list of other things (`isListPane`, no pane: a plain list, not navigation) before the box's branch at
