@@ -30,8 +30,8 @@ extension InputSession {
     /// ⏎ or Tab pressed while a longer history's rows for the filter are on their way (`putOnFound`) puts the first of
     /// them in before any key typed after it, whatever that key is: never a filter's key then. One that types (it has
     /// text: `KeyEvent.printableText`) is held, and follows once they are in (`clipboardFound`); any other the session
-    /// can't hand on to the app later (⏎ there, ⌫, an arrow, ⌘S): their rows are waited for now, and the key goes on as
-    /// it would after them (`clipboardFoundNow`).
+    /// can't hand on to the app later (⏎ there, ⌫, an arrow, ⌘S): their rows are found now if they can be without a wait,
+    /// and the key goes on as it would after them (`clipboardFoundNow`).
     func clipboardBeforeKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
         if clipboard.putOnFound {
             if event.printableText != nil {
@@ -270,9 +270,9 @@ extension InputSession {
         clipboardHandOn(held)
     }
 
-    /// The rows ⏎ or Tab waits for (`putOnFound`), waited for now, on the session's thread: a key came that can't be held
-    /// for them (`clipboardBeforeKey`). No longer than they'd have taken to come (`ClipboardFilter.Index.rowsNow`); they
-    /// are as `clipboardFound` has them.
+    /// The rows ⏎ or Tab waits for (`putOnFound`), found now, on the session's thread, never waited for: a key came that
+    /// can't be held for them (`clipboardBeforeKey`). Found once what they are found by is worked out
+    /// (`ClipboardFilter.Index.rowsNow`); they are as `clipboardFound` has them.
     private func clipboardFoundNow() {
         let filter = clipboard.filter
         // An index always: a short history's rows are in on the key (`clipboardFiltered`), never waited for.
@@ -281,9 +281,9 @@ extension InputSession {
         clipboardFound(found, filter: filter)
     }
 
-    /// ⏎'s rows not found within `ClipboardFilter.Index.waitLimit` for a key that can't be held for them (the task
-    /// finding them got no thread: the system's are all busy): nothing goes in for the ⏎, and the key goes on now, after
-    /// the keys held since the ⏎; the rows show as they come, never "no match" meanwhile.
+    /// ⏎'s rows not found yet for a key that can't be held for them (what they are found by still being worked out, off
+    /// the session's thread): nothing goes in for the ⏎, and the key goes on now, after the keys held since the ⏎; the
+    /// rows show as they come, never "no match" meanwhile.
     private func clipboardNotFoundInTime() {
         log.notice("clipboard history: ⏎'s rows not found in time, nothing put in")
         clipboard.putOnFound = false
