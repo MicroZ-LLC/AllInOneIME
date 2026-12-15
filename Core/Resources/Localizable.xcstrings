@@ -5414,7 +5414,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 正在寫問題報告⋯"
+            "value" : "%@ 正在撰寫問題回報⋯"
           }
         }
       }
@@ -50190,7 +50190,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "스크린샷 복사됨: GitHub 페이지에서 %@ 누르기 (클립보드를 대체함)"
+            "value" : "스크린샷 복사됨: GitHub 페이지에서 %@를 누르세요 (클립보드 내용이 바뀜)"
           }
         },
         "pt-BR" : {
@@ -65278,7 +65278,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe @ y el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de borrarlos."
+            "value" : "Escribe @ y el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de eliminarlos."
           }
         },
         "fr" : {
@@ -65308,7 +65308,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打 @ 加名字使用。預設的也可以改名字和提示詞，刪掉後還能加回來。"
+            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，刪除後還能加回來。"
           }
         }
       }
