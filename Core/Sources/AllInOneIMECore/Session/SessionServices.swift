@@ -160,6 +160,9 @@ public struct SessionServices {
     public var continueClaudeSession: (_ followUp: String) async throws -> Void
     /// Whether an agent is installed (a custom one by its command), for the `@question` hand-off's choices.
     public var agentInstalled: (AgentKind, _ custom: [String]) -> Bool
+    /// Whether the app with this bundle id is on this device (`ChatHandoff.claudeAppID` …), where the conversation's button
+    /// goes when its maker's CLI isn't (`ChatHandoff.continueDestination`).
+    public var appInstalled: (_ bundleID: String) -> Bool = { _ in false }
     /// A custom `terminal` command: runs its arguments in a terminal window.
     public var launchInTerminal: ([String]) throws -> Void
     /// Whether a command's program is installed (`@agent`'s agent, a custom command's `argv[0]`).

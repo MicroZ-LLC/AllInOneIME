@@ -25,6 +25,11 @@ public enum ChatHandoff {
         /// The input method's own Claude Code session (`ClaudeSession`), where the questions went, in Terminal with all of
         /// it (`claude --resume`): offered first when questions go to it (`withSession`), never part of the list set.
         case claudeSession
+        /// Only where the conversation's button goes after a provider's answer (`continueDestination`), never part of the
+        /// list set (`buttonOnly`): Codex CLI in Terminal, interactive, with the conversation as its first message
+        /// (`codexArguments`); the Claude desktop app's Claude Code and the Codex app (`claudeAppID`, `codexAppID`), by
+        /// their documented links, the conversation in their message box.
+        case codexCLI, claudeApp, codexApp
 
         /// The one that starts `agent` in Terminal.
         public init(agent: AgentKind) {
@@ -43,10 +48,59 @@ public enum ChatHandoff {
             case .geminiCLI: return .gemini
             case .kiroCLI: return .kiro
             case .customAgent: return .custom
-            case .atAgent, .claudeWeb, .chatgpt, .gemini, .copy, .claudeSession: return nil
+            case .atAgent, .claudeWeb, .chatgpt, .gemini, .copy, .claudeSession, .codexCLI, .claudeApp, .codexApp: return nil
             }
         }
+
+        /// The ones only the conversation's button goes to: never offered in ⌘⏎'s list or the settings.
+        public static let buttonOnly: Set<Destination> = [.codexCLI, .claudeApp, .codexApp]
     }
+
+    // MARK: - The button after a provider's answer
+
+    /// Who made the model a provider answers with (owner 2026-12-15): the conversation's button goes on in that maker's
+    /// coding CLI (`continueDestination`).
+    public enum Maker: Sendable {
+        case anthropic, openai, google
+    }
+
+    /// The maker of the model `config`'s provider answers with; nil for any other (DeepSeek, Nova, Apple's …).
+    /// AllInOneIME Cloud is taken for Claude (the owner: "AllInOneIME Cloud on Claude"); Bedrock, the Gemini API and an
+    /// OpenAI-compatible API by the model's name (`maker(ofModel:)`).
+    public static func maker(of config: Config) -> Maker? {
+        switch config.provider {
+        case .anthropic, .hosted: return .anthropic
+        case .apple: return nil
+        case .bedrock, .gemini, .openai: return maker(ofModel: config.settings(for: config.provider).model ?? "")
+        }
+    }
+
+    /// A model's maker by its name, in any case: "claude" Anthropic's, "gemini" Google's, GPT, OpenAI's o-models
+    /// ("o3", "o4-mini") and "openai/…" (OpenRouter's), "openai.…" (Bedrock's) OpenAI's.
+    static func maker(ofModel model: String) -> Maker? {
+        let name = model.lowercased()
+        if name.contains("claude") { return .anthropic }
+        if name.contains("gemini") { return .google }
+        let openAI = name.contains("gpt") || name.contains("openai") || name.range(of: #"(^|[/.])o[0-9]"#, options: .regularExpression) != nil
+        return openAI ? .openai : nil
+    }
+
+    /// Where the conversation's button goes after an answer from `maker`'s model: its coding CLI where `program` finds it
+    /// (Claude Code, Codex, Gemini CLI), else its coding desktop app where `app` finds its bundle id, else its web chat.
+    public static func continueDestination(_ maker: Maker, program: (String) -> Bool, app: (String) -> Bool) -> Destination {
+        switch maker {
+        case .anthropic: return program("claude") ? .claudeCode : app(claudeAppID) ? .claudeApp : .claudeWeb
+        case .openai: return program("codex") ? .codexCLI : app(codexAppID) ? .codexApp : .chatgpt
+        case .google: return program("gemini") ? .geminiCLI : .gemini
+        }
+    }
+
+    /// The bundle ids of the Claude desktop app and the Codex app (on some Macs named ChatGPT.app).
+    public static let claudeAppID = "com.anthropic.claudefordesktop"
+    public static let codexAppID = "com.openai.codex"
+    /// What runs Codex CLI in Terminal, interactive, without the prompt (appended as the last argument), as
+    /// `AgentKind.terminalArguments` has the others: "--", the prompt is the prompt, never a subcommand.
+    public static let codexArguments = ["codex", "--"]
 
     /// The list the choices come from when the config doesn't say: `@agent`'s agent, every agent, then Claude on the web,
     /// ChatGPT and copying. Gemini on the web can be added in the settings.
@@ -78,7 +132,8 @@ public enum ChatHandoff {
             if entry == .atAgent {
                 return installed(picked) && seen.insert(Destination(agent: picked)).inserted
             }
-            if entry == .claudeSession { return false }  // offered on its own (`withSession`), not from the list
+            // Offered on their own (`withSession`, the conversation's button), not from the list.
+            if entry == .claudeSession || Destination.buttonOnly.contains(entry) { return false }
             if let kind = entry.agent, (follows && kind == picked) || !installed(kind) { return false }
             return seen.insert(entry).inserted
         }
@@ -182,6 +237,8 @@ public enum ChatHandoff {
     public enum Action: Equatable, Sendable {
         /// Start `agent` in Terminal with `prompt` as its first message, as `@agent` starts it.
         case agent(AgentKind, prompt: String)
+        /// Start Codex CLI in Terminal the same way (`codexArguments`).
+        case codex(prompt: String)
         /// Open `url`; with `clipboard`, that text is put on the clipboard first, to paste there.
         case open(URL, clipboard: String?)
         /// Put `text` on the clipboard.
@@ -204,13 +261,19 @@ public enum ChatHandoff {
         case .copy: return .copy(copied)
         // The session has the conversation: nothing to take along but the next question (`Composer.handOff`).
         case .claudeSession: return nil
+        case .codexCLI: return .codex(prompt: prompt)
+        // Their documented links fill in the message box (the user sends it): Claude's opens its Claude Code.
+        case .claudeApp: return web("claude://code/new", prompt)
+        case .codexApp: return web("codex://threads/new", prompt, parameter: "prompt")
         }
     }
 
-    /// `base` with `?q=` and the text, when that is no longer than `maxURLLength`; else `base`, the text on the clipboard.
-    static func web(_ base: String, _ text: String) -> Action {
-        if let encoded = text.addingPercentEncoding(withAllowedCharacters: queryAllowed), base.count + 3 + encoded.count <= maxURLLength,
-           let url = URL(string: base + "?q=" + encoded) {
+    /// `base` with `?q=` (`parameter`) and the text, when that is no longer than `maxURLLength`; else `base`, the text on
+    /// the clipboard.
+    static func web(_ base: String, _ text: String, parameter: String = "q") -> Action {
+        let query = "?\(parameter)="
+        if let encoded = text.addingPercentEncoding(withAllowedCharacters: queryAllowed), base.count + query.count + encoded.count <= maxURLLength,
+           let url = URL(string: base + query + encoded) {
             return .open(url, clipboard: nil)
         }
         return .open(URL(string: base)!, clipboard: text)

@@ -267,6 +267,8 @@ public enum SessionText {
         case .chatgpt: return t.tr("ChatGPT 网页版", "ChatGPT (web)")
         case .gemini: return t.tr("Gemini 网页版", "Gemini (web)")
         case .copy: return t.tr("复制对话", "Copy the conversation")
+        case .codexCLI, .claudeApp, .codexApp:
+            return shortName(destination, picked: picked, custom: custom, session: session, language: language)
         }
     }
 
@@ -287,6 +289,9 @@ public enum SessionText {
         case .chatgpt: return "ChatGPT"
         case .gemini: return "Gemini"
         case .copy: return t.tr("复制", "Copy")
+        case .codexCLI: return SessionAgent.codex.displayName
+        case .claudeApp: return t.tr("Claude Code（Claude 桌面版）", "Claude Code (Claude app)")
+        case .codexApp: return t.tr("Codex 桌面版", "Codex app")
         }
     }
 

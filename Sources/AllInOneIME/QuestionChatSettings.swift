@@ -21,6 +21,7 @@ extension SettingsModel {
     var missingContinueChoices: [ChatHandoff.Destination] {
         let on = continueChoices, follows = continueList.contains(.atAgent)
         return ChatHandoff.Destination.allCases.filter { destination in
+            if ChatHandoff.Destination.buttonOnly.contains(destination) { return false }  // the conversation's button's only
             if destination == .atAgent { return !follows && agentInstalled(config.agent) }
             guard !on.contains(destination) else { return false }
             guard let kind = destination.agent else { return true }

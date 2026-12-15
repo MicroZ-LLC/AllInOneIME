@@ -26,7 +26,8 @@ extension PanelPresenter {
                                      earlier: rounds.count > 1 ? "↑ " + roundName(rounds.count - 1) : nil,
                                      inserts: inserts, insertKey: terms.shiftEnter,
                                      placeholder: t.tr("继续说…", "Continue…"),
-                                     selection: composer.chatSelected.flatMap { Self.stillSelected($0, in: rows) })
+                                     selection: composer.chatSelected.flatMap { Self.stillSelected($0, in: rows) },
+                                     continueButton: composer.showsHandoff ? nil : composer.continueTarget.map { continueButton($0, composer) })
         // The values hidden from the AI, and an answer whose placeholder it changed past telling.
         if hidden > 0 {
             let original = rounds.first?.question ?? ""
@@ -66,6 +67,20 @@ extension PanelPresenter {
     /// `selected` while its row's message still reads, there, what was selected (an answer coming in may change it).
     static func stillSelected(_ selected: ChatTextSelection, in rows: [PanelModel.Row]) -> ChatTextSelection? {
         rows.indices.contains(selected.row) && rows[selected.row].copiedText(selected.range) == selected.text ? selected : nil
+    }
+
+    /// The conversation's button for `target` (`PanelModel.Chat.ContinueButton`): "↗ 在 Claude 中继续" by the session's
+    /// short name, as the title says it, a coding agent's or the web's name (⌘⏎'s list's), a coding app's by what it
+    /// opens (the Claude app's Claude Code, Codex); copying says so.
+    func continueButton(_ target: ChatHandoff.Destination, _ composer: Composer) -> PanelModel.Chat.ContinueButton {
+        let session = composer.questionSessionAgent
+        let full = SessionText.shortName(target, picked: agent, custom: agentCommand, session: session, language: language)
+        let app = [ChatHandoff.Destination.claudeApp: AgentKind.claude.displayName(), .codexApp: SessionAgent.codex.displayName][target]
+        let name = target == .claudeSession ? session.shortName : app ?? target.agent?.displayName(custom: agentCommand) ?? full
+        let said = target == .copy ? t.tr("复制对话", "Copy the conversation") : t.tr("在 \(name) 中继续", "Continue in \(name)")
+        let all = terms.command(terms.enter)
+        let hint = t.tr("\(full) · \(all) 看所有可以接着聊的地方", "\(full) · \(all) for every place to continue")
+        return PanelModel.Chat.ContinueButton(label: target == .copy ? said : "↗ " + said, accessibilityLabel: said, hint: hint)
     }
 
     /// A round's name, as its start and the header say it: "第 2 轮", "Round 2" (`number` from 1, with no maximum).

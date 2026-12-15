@@ -372,8 +372,8 @@ public final class ComposerSession: @unchecked Sendable {
         switch effect {
         case let .startRefine(refinement, _):
             return isConversationRound(refinement)
-        case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueClaudeSession,
-             .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
+        case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex,
+             .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
              .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
              .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
              .recognizeText, .startVoice, .armVoice, .report:
@@ -399,8 +399,8 @@ public final class ComposerSession: @unchecked Sendable {
     /// Effects after which the engine's window or another program comes to the front (§6 `allowForeground`).
     static func takesForeground(_ effect: Composer.Effect) -> Bool {
         switch effect {
-        case .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueClaudeSession, .launchInTerminal, .openSettings,
-             .openSettingsAt:
+        case .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex, .continueClaudeSession,
+             .launchInTerminal, .openSettings, .openSettingsAt:
             return true
         default:
             return false
