@@ -43208,7 +43208,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sert à reconnaître vos messages dans la fenêtre au premier plan, pour que les réponses et les résumés ne vous confondent pas avec d'autres personnes. Envoyé seulement avec les requêtes qui prennent la fenêtre au premier plan ; laissez vide pour ne rien envoyer."
+            "value" : "Sert à reconnaître vos messages dans la fenêtre au premier plan, pour que les réponses et les résumés ne vous confondent pas avec d'autres personnes. Envoyé seulement avec les requêtes qui prennent la fenêtre au premier plan ; laissez vide pour ne rien envoyer."
           }
         },
         "ja" : {
