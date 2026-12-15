@@ -5,7 +5,7 @@
 553 Core/Sources/AllInOneIMECore/AIConfigPreview.swift
 592 Core/Sources/AllInOneIMECore/AWSCredentialResolver.swift
 929 Core/Sources/AllInOneIMECore/Autocomplete.swift
-427 Core/Sources/AllInOneIMECore/ClaudeSession.swift
+415 Core/Sources/AllInOneIMECore/ClaudeSession.swift
 977 Core/Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Core/Sources/AllInOneIMECore/Command.swift
 2485 Core/Sources/AllInOneIMECore/Composer.swift
