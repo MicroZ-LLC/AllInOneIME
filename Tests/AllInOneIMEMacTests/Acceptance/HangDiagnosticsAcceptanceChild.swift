@@ -250,6 +250,7 @@ enum HangDiagnosticsAcceptanceChild {
             case "slow": briefStall()
             case "late": lateCrash(partialAtLaunch: true)
             case "created": lateCrash(partialAtLaunch: false)
+            case "old": lateCrash(partialAtLaunch: false, arrives: false)
             case "appkit": prepareApp(); appKitEvent()
             case "control": appKitEvent()
             default:

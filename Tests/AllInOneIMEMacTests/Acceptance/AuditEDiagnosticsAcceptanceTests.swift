@@ -25,6 +25,12 @@ struct AuditEDiagnosticsAcceptanceTests {
         #expect(result.values["crash"] == "EXC_NEW", "\(result.values)")
     }
 
+    @Test func anOlderReportIsKeptExactlyOnceIfNoNewReportArrives() async throws {
+        let result = try await Child.run("old")
+        #expect(result.values["crash"] == "EXC_OLD", "\(result.values)")
+        #expect(result.values["count"] == "1", "\(result.values)")
+    }
+
     @Test func theApplicationTerminatesOnAnExceptionInAnEvent() async throws {
         let (control, normal) = try await Child.invoke("control")
         try #require(control == 0 && normal.contains("raising in sendEvent"), "\(control): \(normal)")
@@ -100,7 +106,7 @@ extension HangDiagnosticsAcceptanceChild {
         Seen.shared.finish()
     }
 
-    func lateCrash(partialAtLaunch: Bool) {
+    func lateCrash(partialAtLaunch: Bool, arrives: Bool = true) {
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
         guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
               folder.path.hasPrefix(home + "/") else { exit(4) }
@@ -121,7 +127,9 @@ extension HangDiagnosticsAcceptanceChild {
             if partialAtLaunch { try partial.write(to: new, atomically: true, encoding: .utf8) }
             let watchdog = HangLog.start()
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-            try (partial + "{\"type\":\"EXC_NEW\"}}").write(to: new, atomically: true, encoding: .utf8)
+            if arrives {
+                try (partial + "{\"type\":\"EXC_NEW\"}}").write(to: new, atomically: true, encoding: .utf8)
+            }
             let deadline = Date().addingTimeInterval(10)
             repeat {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.1))
@@ -129,6 +137,8 @@ extension HangDiagnosticsAcceptanceChild {
                 Seen.shared.set("crash", crash ?? "none")
                 if crash == "EXC_NEW" { break }
             } while Date() < deadline
+            let count = RecentProblems.shared.withLock { $0.problems.filter { $0.kind == .crash }.count }
+            Seen.shared.set("count", String(count))
             withExtendedLifetime(watchdog) {}
         } catch {
             Seen.shared.set("error", String(describing: error))
