@@ -71,7 +71,7 @@ enum FrontContextReader {
         }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
-            source = conversation(above: focused, deadline: deadline)
+            source = conversation(above: focused, app: app, deadline: deadline)
         } else if browser || app == safari || electron {
             source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: browser ? wokenBudget : budget,
                                                     windowFocus: focused).map(FrontContext.Source.page)
@@ -122,10 +122,12 @@ enum FrontContextReader {
     /// The messages above the focused field, as far as what goes (`ReplyContext.Limits.message`), and the conversation's
     /// name where the window shows one; nil where the field or what was read above it is no conversation's
     /// (`ConversationShape`: a search field, a toolbar's, an item in a list, too little to be a conversation's), or where
-    /// none were read: nothing readable then, never the window's text (`FrontContextWays`).
-    static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
+    /// none were read: nothing readable then, never the window's text (`FrontContextWays`). Its sides told only in a
+    /// bubble chat app (`app`: `ConversationRows.isBubbleChat`).
+    static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
+        walk.tellsSides = ConversationRows.isBubbleChat(app)
         let source = walk.source(above: focused)
         // Which rule, never what was read: how often a busy app leaves a read without an answer, measured in real apps.
         if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }

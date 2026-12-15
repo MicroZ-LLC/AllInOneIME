@@ -286,8 +286,8 @@ then press ⏎:
   whatever you type after it. The panel names it before anything is sent ("Slack: conversation, 12 messages",
   "Reading…" while it's read; with nothing typed, it's read once you pause after `@reply`; ⏎ while "Reading…" shows sends
   nothing, and ⏎ again sends it). Where its latest message is yours (it begins with a name in "Your name", see
-  [Privacy](#privacy), or it is on your side of a chat with bubbles), the replies follow it up, and the panel says "The
-  last message is yours: this is a follow-up".
+  [Privacy](#privacy), or it is on your side in WeChat, Messages, WhatsApp or Telegram), the replies follow it up, and
+  the panel says "The last message is yours: this is a follow-up".
   Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off; ⌫ with nothing
   typed takes it off this time. For a window that can't be read, or another message, the ways below go instead of it.
 - **Select it** in the field, then type `@reply` (the reply you pick goes in after it, on a line of its own).

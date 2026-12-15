@@ -59,7 +59,7 @@ struct AXTree: AccessibilityTree {
 
     func children(of element: AXUIElement) -> [AXUIElement] { ConversationReader.children(element, by: deadline) }
 
-    func frame(of element: AXUIElement) -> CGRect? { PageContextReader.frame(element) }
+    func frame(of element: AXUIElement) -> CGRect? { timeUp ? nil : PageContextReader.frame(element) }
 
     func visibleText(of element: AXUIElement) -> String? {
         var range: CFTypeRef?

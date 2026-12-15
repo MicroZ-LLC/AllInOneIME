@@ -42,18 +42,30 @@ public enum ConversationRows {
         }
     }
 
-    /// The side of a bubble chat a row's texts (not its labels) are on, by where they lie across `list`: the other
-    /// party's within its left part (from its first fifth, short of its last sixth), the user's reaching its right edge
-    /// from past its first fifth; else, and where frames aren't told, unknown (a layout of full-width rows, Slack's:
-    /// its texts all from the left).
+    /// The side of a bubble chat a row's texts (not its labels, nor its links': a time in the avatars' column) are on,
+    /// by where they lie across `list`: the other party's within its left part (from its first fifth, short of its last
+    /// sixth), the user's reaching its right edge from past its first fifth; else, and where frames aren't told, unknown
+    /// (a layout of full-width rows, Slack's: its texts all from the left).
     static func side(of row: [Piece], in list: CGRect?) -> ChatTranscript.Speaker {
-        let frames = row.filter { !$0.label }.compactMap(\.frame)
+        let frames = row.filter { !$0.label && !$0.link }.compactMap(\.frame)
         guard let list, list.width > 0, let first = frames.first else { return .unknown }
         let box = frames.dropFirst().reduce(first) { $0.union($1) }
         let (minX, maxX) = ((box.minX - list.minX) / list.width, (box.maxX - list.minX) / list.width)
         if minX >= 0.2, maxX >= 0.85 { return .me }
         return minX < 0.2 && maxX < 0.85 ? .them : .unknown
     }
+
+    /// Whether `app` (a bundle id, any case) shows a conversation in a native list as bubbles, the other party's on the
+    /// left and the user's on the right: WeChat, Messages, WhatsApp, Telegram. Only theirs are told apart by side
+    /// (`ConversationWalk.tellsSides`; a per-app rule, rule 1: the owner's decision of 2026-12-15): never Slack's or
+    /// another app's whose texts all start from the left, where a long message and a timestamp in the avatars' column
+    /// look like both sides.
+    public static func isBubbleChat(_ app: String) -> Bool { bubbleChats.contains(app.lowercased()) }
+
+    static let bubbleChats: Set<String> = [
+        "com.tencent.xinwechat", "com.apple.mobilesms", "net.whatsapp.whatsapp", "ru.keepcoder.telegram",
+        "org.telegram.desktop", "com.tdesktop.telegram",
+    ]
 
     private static func message(_ row: [Piece]) -> String? {
         var kept: [String] = []
