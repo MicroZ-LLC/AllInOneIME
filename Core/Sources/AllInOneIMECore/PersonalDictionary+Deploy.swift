@@ -64,4 +64,29 @@ extension PersonalDictionaryStore {
         }
         return nil
     }
+
+    // MARK: Names, and what Rime built
+
+    /// A dictionary's name as an import takes it: Latin letters, digits, "-", "_" and ".", at most 128 bytes, not "." or "..".
+    static func isName(_ name: String) -> Bool {
+        !name.isEmpty && name.utf8.count <= 128 && name != "." && name != ".."
+            && name.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || [45, 46, 95].contains($0) }
+    }
+
+    static func isToken(_ value: String) -> Bool {
+        value.hasPrefix("dict_") && value.utf8.count == 41
+            && value.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95 }
+    }
+
+    /// What Rime built of the wrapper (its words and rime-ice's, as large as rime-ice's own), once no dictionary is left:
+    /// nothing uses it any more, and Rime never removes it. Only the wrapper's files; a failure (one in use on Windows)
+    /// leaves them for the next time.
+    func removeBuiltDictionary() {
+        let build = userDirectory.appendingPathComponent("build", isDirectory: true)
+        for kind in ["table", "prism", "reverse"] {
+            let built = build.appendingPathComponent("\(Self.dictionaryName).\(kind).bin")
+            guard (try? checkRegular(built)) != nil else { continue }
+            try? FileManager.default.removeItem(at: built)
+        }
+    }
 }

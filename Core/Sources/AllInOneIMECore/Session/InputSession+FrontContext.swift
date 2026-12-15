@@ -90,8 +90,11 @@ extension InputSession {
 
     /// The window's read answered (`TaskUpdate.front`): to the composer, or, not read in time, why not (and whether
     /// something was waiting to be sent). Read, the end of the time it stands for the window (`Composer.aheadFor`) is told
-    /// as a pause's (`Composer.aheadStale`: Ask AI's rows' read no longer named once it is over).
+    /// as a pause's (`Composer.aheadStale`: Ask AI's rows' read no longer named once it is over). Read, it says who the
+    /// user is in it (`Config.yourName`), wherever it goes (`Prompt.yourName`).
     func frontAnswered(_ context: FrontContext?, timedOut: Bool, id: Int) -> [Composer.Effect] {
+        var context = context
+        context?.yourName = services.loadSettings().yourName
         if !timedOut, context != nil { tasks.frontPause(id, after: Composer.aheadFor) }
         guard timedOut else { return composer.frontContextRead(context, id: id) }
         let words = InterfaceWords(language: composer.messages.language)

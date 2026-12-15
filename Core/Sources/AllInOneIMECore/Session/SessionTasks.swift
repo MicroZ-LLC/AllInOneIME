@@ -86,6 +86,9 @@ public enum TaskUpdate: Sendable {
     /// The rows of clipboard history's panel `filter` keeps, by their place among those it opened with
     /// (`ClipboardFilter.Index`).
     case clipboardFiltered([Int], filter: String)
+    /// A kept image chosen in ⌃V's panel inside a command, read from its file for read `read`
+    /// (`InputSession.clipboardKeptImage`); nil: it couldn't be read.
+    case clipboardKeptImage(Data?, read: Int)
     /// A provider's connection may be opened now, by `head`, a HEAD made ready and not started (`Converter.warmHead`), as
     /// asked for `target` in the field's focus `focus`: checked again and started in one step (`InputSession.warmDue`).
     case warmDue(WarmHead, target: WarmTarget, focus: Int)
@@ -118,13 +121,6 @@ public struct SaveOutcome: Sendable {
             return (tr("没有存上，原文已复制到剪贴板。", "Not saved; the text is on the clipboard. ") + reason, true, text)
         }
     }
-}
-
-/// An error already said in the interface language (`UIText.describe`), passed on as its message.
-public struct DescribedError: LocalizedError, Sendable {
-    public let message: String
-    public init(message: String) { self.message = message }
-    public var errorDescription: String? { message }
 }
 
 /// What a script extension's run tells the session of the field it belongs to.
@@ -248,7 +244,7 @@ public final class SessionTasks {
         let (past, work) = (Locked(initialState: false), make())
         pastPause[slot] = past
         start(slot) { post in
-            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            if delay > 0 { await Self.wait(delay) }
             guard !Task.isCancelled else { return }
             past.withLock { $0 = true }
             await work(post)
@@ -312,7 +308,7 @@ public final class SessionTasks {
             // converter's to read (`Converter.aiText`); no command, @improve.
             return command.map {
                 converter.generate($0, input: input, app: app, fresh: fresh, conversation: conversationOf($0),
-                                   escapedLayers: prompt.escapedLayers, plugins: plugins)
+                                   escapedLayers: prompt.escapedLayers, plugins: plugins, yourName: $0 == request.command ? request.yourName : "")
             } ?? converter.convert(input, mode: .improve, app: app)
         }
         let command = request.command
@@ -613,7 +609,7 @@ public final class SessionTasks {
                     guard !Task.isCancelled, let output else { return }
                     post(.list(output, query: query))
                     guard case let .list(list) = output, let rerun = list.rerun else { return }
-                    try? await Task.sleep(nanoseconds: UInt64(rerun * 1_000_000_000))
+                    await Self.wait(rerun)
                 }
             }
         }

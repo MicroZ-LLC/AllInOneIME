@@ -1449,7 +1449,7 @@ public final class InputSession {
         }
         let request = SessionTasks.Request(input: input, escapedLayers: escapedLayers, command: command, plan: plan, fresh: fresh,
                                            replyPage: replyPage.text, replyPageEscapedLayers: replyPage.escapedLayers,
-                                           replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation)
+                                           replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation, yourName: composer.yourNameForText)
         tasks.convert(request, id: id, in: place(generates: command?.kind == .generate), services: services)
     }
 
@@ -1540,7 +1540,8 @@ public final class InputSession {
         case let .recipients(found, note, query):
             perform(composer.receiveRecipients(found, note: note, for: query))
         case let .page(context):
-            pageWaiters.removeValue(forKey: id)?(context)
+            // Who the user is on it (`Config.yourName`), said with it (`PageContext.prompt`, `Prompt.replyMessage(_:page:)`).
+            pageWaiters.removeValue(forKey: id)?(context?.with(yourName: services.loadSettings().yourName))
         case let .notice(text):
             say(text)
         case let .agentStarted(page):
@@ -1570,8 +1571,8 @@ public final class InputSession {
             warmDue(head, target: target, focus: focus)
         case .pluginsScanned:
             pluginsScanned()
-        case let .clipboardFiltered(rows, filter):
-            clipboardFound(rows, filter: filter)
+        case let .clipboardFiltered(rows, filter): clipboardFound(rows, filter: filter)
+        case let .clipboardKeptImage(data, read): clipboardKeptImageRead(data, read: read)
         }
     }
 
@@ -1767,33 +1768,6 @@ public final class InputSession {
     private var errorKinds: @Sendable (Error) -> String {
         let shell = services.errorKind
         return { shell($0) ?? Self.errorKind($0) }
-    }
-
-    /// How a save went, told where the user is: in this field while it's the one the save came from, else in the one being
-    /// typed in now, else near the pointer (`SessionOutput.noticeElsewhere`). A failed save loses nothing: its text is back
-    /// in the draft when nothing else is being typed here, else on the clipboard; on the clipboard as well when the user has
-    /// to fix something first (going to the settings takes the focus, which commits the draft).
-    private func saved(_ outcome: SaveOutcome) {
-        guard outcome.fieldSession == fieldSession else {
-            let (notice, long, copy) = outcome.elsewhere
-            if let copy { emit(.copy(copy)) }
-            emit(.noticeElsewhere(notice, long: long, endingHere: outcome.progress))
-            return
-        }
-        switch outcome.result {
-        case let .saved(notice):
-            say(notice)
-        case let .failed(reason, command, text, needsTheUser):
-            if let effects = composer.restoreDraft(command, text: text) {
-                perform(effects)
-                if needsTheUser { emit(.copy(text)) }
-                say(needsTheUser ? tr("原文也复制到了剪贴板。", "The text is on the clipboard too. ") + reason : reason, long: needsTheUser)
-            } else {
-                let (notice, long, copy) = outcome.elsewhere
-                if let copy { emit(.copy(copy)) }
-                say(notice, long: long)
-            }
-        }
     }
 
     // MARK: - The candidate panel and notices

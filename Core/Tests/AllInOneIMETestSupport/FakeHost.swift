@@ -182,7 +182,16 @@ public final class FakeHost: @unchecked Sendable {
                 return firstClipboardPanel
             },
             openPermission: { [unowned self] in permissionOpened += 1 }, now: { [unowned self] in clipboardNow },
-            imageData: { [unowned self] in clipboardImages[$0] }, clipboardIsNewest: { [unowned self] in clipboardIsNewest })
+            imageData: { [unowned self] in clipboardImages[$0] }, imageFile: { [unowned self] in clipboardImageFile($0) },
+            clipboardIsNewest: { [unowned self] in clipboardIsNewest })
+    }
+
+    /// Kept image `id`'s file, as the Mac's history keeps one (`ClipboardHistoryServices.imageFile`): `clipboardImages`'
+    /// data written to a file of the test's; nil for an id it hasn't.
+    private func clipboardImageFile(_ id: String) -> URL? {
+        guard let data = clipboardImages[id] else { return nil }
+        let file = TestScratch.temporary("fakehost-kept-image-\(UUID().uuidString).png")
+        return (try? data.write(to: file)) == nil ? nil : file
     }
 
     /// The kept images pasted (`PlatformAction.pasteImage`), their ids in order.

@@ -244,7 +244,7 @@ final class AssistantModel: ObservableObject {
         if preview.edits.isEmpty, preview.actions.isEmpty { applied = nil }
         if let provider = preview.needsKey { AIConfigSession.openKeyField(provider) }
         if preview.changesProvider { testConnection() }
-        reprobe()
+        DoctorSession.whenEnabled { [weak self] in self?.reprobe() }
     }
 
     /// "已改 2 项" / "Changed 2 settings".
@@ -502,7 +502,7 @@ final class AssistantModel: ObservableObject {
         lastProbe = nil
         // A moment for what it started (the input method enabled again, a download) before the probes look again.
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(0.5))
+            await DoctorSession.settle(moment: 0.5)
             self?.reprobe()
         }
     }

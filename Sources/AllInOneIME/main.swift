@@ -204,7 +204,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     // Sync through iCloud, if it is on: a first run in a moment, then as files change.
     MainActor.assumeIsolated { ICloudSyncController.shared.start() }
     // Clipboard history: a look at the clipboard's change count each second (⌃V lists what was copied).
-    MainActor.assumeIsolated { ClipboardHistoryShared.start() }
+    MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }) }
     // Without librime (no Chinese pack), what the first key and panel would wait for is made ready a moment after launch;
     // with it, once it is ready (`RimeReadinessLogger`).
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {

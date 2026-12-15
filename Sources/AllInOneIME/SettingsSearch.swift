@@ -222,7 +222,7 @@ extension SettingsSpot {
         case .wordsToHide: return "words codename names hide 词 代号 名字"
         case .appsWithoutAI: return "no ai apps off 不用 AI 关掉"
         case .pageContext:
-            return Features.frontContext ? "@agent @reply chrome page context window front this above accessibility 网页 窗口 这个 上面 辅助功能"
+            return Features.frontContext ? "@agent @reply chrome page context window front this above accessibility your name names profile signed 网页 窗口 这个 上面 辅助功能 你的名字 名字 署名"
                 : "@agent @reply chrome page context accessibility 网页 辅助功能"
         case .rememberQuestions: return "@question ai commands recent questions history forget 最近的问题 提问 记录 历史 忘掉 AI 命令"
         case .learnEnglishWords: return "learn english words 学习 英文词"

@@ -46,6 +46,16 @@ extension Converter {
             : Prompt.commandRefineRequest(command, input: input, config: config, turns: turns)
     }
 
+    /// `request` with who the user is in the window in front (`Prompt.yourName`) as the last of its instructions: for
+    /// `@translate` and `@improve` on the window's text ("@translate 这个"), which is what they rewrite, so the line can't
+    /// go in it. Hidden as a command's own prompt is (`runCommand`'s `hide`); no name, `request` as it is.
+    static func told(_ yourName: String, _ request: ConverseRequest) -> ConverseRequest {
+        guard let line = Prompt.yourName(yourName) else { return request }
+        var told = request
+        told.system.append(.init(line))
+        return told
+    }
+
     /// A command's own prompt, hidden as the text is (`runCommand`'s `hide`): a prompt command's, or the presets' a preset
     /// in `mode` runs, as the user wrote them (`AICommand.prompts`); none for any other command.
     static func ownPrompts(_ command: Command, mode: WritingMode?, config: Config) -> [String] {

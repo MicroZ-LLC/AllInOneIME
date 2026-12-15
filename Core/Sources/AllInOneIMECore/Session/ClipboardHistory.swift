@@ -163,6 +163,9 @@ public struct ClipboardHistoryServices {
     public var now: () -> Date
     /// A kept image's data (`ClipboardHistoryImage.id`), for a command (`@reply` reads it as a screenshot); nil: gone.
     public var imageData: (String) -> Data?
+    /// Where a kept image's data is, nothing of it read (the Mac pastes it, reading the file off its main thread); nil:
+    /// gone, or none (`imageData` then).
+    public var imageFile: (String) -> URL?
     /// Whether what's on the clipboard now is the history's newest (the copy recorded last, unchanged since): an image
     /// there then has its kept row only, not "Image on the clipboard" besides.
     public var clipboardIsNewest: () -> Bool
@@ -170,7 +173,8 @@ public struct ClipboardHistoryServices {
     public init(state: @escaping () -> ClipboardHistoryState = { .unavailable }, items: @escaping () -> [ClipboardHistoryItem] = { [] },
                 canPassPasteKey: @escaping () -> Bool = { false }, firstShowing: @escaping () -> Bool = { false },
                 openPermission: @escaping () -> Void = {}, now: @escaping () -> Date = { Platform.current.clock.now },
-                imageData: @escaping (String) -> Data? = { _ in nil }, clipboardIsNewest: @escaping () -> Bool = { false }) {
+                imageData: @escaping (String) -> Data? = { _ in nil }, imageFile: @escaping (String) -> URL? = { _ in nil },
+                clipboardIsNewest: @escaping () -> Bool = { false }) {
         self.state = state
         self.items = items
         self.canPassPasteKey = canPassPasteKey
@@ -178,6 +182,7 @@ public struct ClipboardHistoryServices {
         self.openPermission = openPermission
         self.now = now
         self.imageData = imageData
+        self.imageFile = imageFile
         self.clipboardIsNewest = clipboardIsNewest
     }
 }
