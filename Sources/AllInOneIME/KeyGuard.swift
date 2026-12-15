@@ -20,8 +20,8 @@ import os
 /// loop, every key of every app waited on this process's main thread). Its callback answers each key at once from what
 /// the main thread publishes (`KeyTapState`: whether something of ours that takes keys shows, the keys taken), and hands
 /// the main thread only a key that something may want, and ⌃V, waiting at most `askLimit` for its answer
-/// (`MainQueueAsk`). The tap keeps the key that timed out (its handler may have started), then only ⌃V and
-/// plain panel keys until the main thread catches up.
+/// (`MainQueueAsk`). The tap keeps the key that timed out (its handler may have started), then only ⌃V, ⌘V while
+/// something wants keys, and plain panel keys until the main thread catches up.
 ///
 /// The tap is on only while this input method is in use (a field of its own attached): with another input method no key
 /// of any app waits on this process.
@@ -179,10 +179,7 @@ private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the
             // macOS turned the tap off: a key waited too long (the main thread didn't answer in time, or this thread
             // didn't get to it), or secure input's user input. On again, while it's wanted.
             if type == .tapDisabledByTimeout { log.error("the key tap timed out: macOS turned it off") }
-            // Finish enabling before detach can clear attached and turn the tap off.
-            state.withLock {
-                if $0.attached, let port { CGEvent.tapEnable(tap: port, enable: true) }
-            }
+            reEnableIfAttached()
             return pass
         }
         if TerminalPaste.passesTap(type, event) { return pass }
@@ -194,6 +191,19 @@ private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the
         case .pass: return pass
         case .take: return nil
         case .askMain: return ask(event, code: code, generation: generation) ? nil : pass
+        }
+    }
+
+    /// Re-enable outside `state`'s lock so a stalled `CGEvent.tapEnable` can't block main-thread publication or
+    /// detachment, then reconcile if `attached` changed while enabling.
+    private func reEnableIfAttached() {
+        guard let port, state.withLock({ $0.attached }) else { return }
+        var desired = true
+        while true {
+            CGEvent.tapEnable(tap: port, enable: desired)
+            let attached = state.withLock { $0.attached }
+            guard attached != desired else { return }
+            desired = attached
         }
     }
 

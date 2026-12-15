@@ -133,6 +133,20 @@ struct AuditEKeyTapTests {
         #expect(state.route(keyDown: true, keyCode: Self.a, flags: 0) == .askMain)
     }
 
+    @Test func whileTheMainThreadIsBehindCommandVIsTakenOnlyWhenWantsKeys() {
+        var state = Self.attached(wantsKeys: true)
+        state.mainDidNotAnswer()
+        for flags in [Self.command, Self.command | Self.nonCoalesced, Self.command | Self.capsLock] {
+            #expect(state.route(keyDown: true, keyCode: Self.v, flags: flags) == .take, "⌘V down \(flags)")
+            #expect(state.route(keyDown: false, keyCode: Self.v, flags: flags) == .take, "⌘V up \(flags)")
+        }
+        for flags in [Self.command | Self.shift, Self.command | Self.option, Self.command | Self.control] {
+            #expect(state.route(keyDown: true, keyCode: Self.v, flags: flags) == .pass, "modified ⌘V \(flags)")
+        }
+        state.wantsKeys = false
+        #expect(state.route(keyDown: true, keyCode: Self.v, flags: Self.command) == .pass, "⌘V with nothing shown")
+    }
+
     @Test func detachForgetsTheKeysTakenAndThePanel() {
         var state = Self.attached(wantsKeys: true)
         state.took(keyCode: Self.down)
