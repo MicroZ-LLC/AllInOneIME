@@ -31,12 +31,14 @@ public enum FieldTextReading {
                             substring: (NSRange) -> String?) -> FieldText? {
         let (marked, selected) = (signals.marked, signals.selected)
         let around: NSRange
-        if marked.location != NSNotFound, marked.length > 0, marked.length != NSNotFound {
+        // Only a range that adds up (`FieldReading.range`): a buggy app's (a negative length or location, an end past
+        // Int.max) would trap in the offsets below. Marked text that doesn't is gone by, as none.
+        if marked.length > 0, FieldReading.range(marked) != nil {
             around = marked
-        } else if selected.location != NSNotFound, selected.length != NSNotFound {
+        } else if FieldReading.range(selected) != nil {
             around = selected
         } else {
-            return nil  // no caret: a field of its own drawing (a game), or no text field at all
+            return nil  // no caret (a field of its own drawing, a game; or no text field at all), or one that doesn't add up
         }
         // UTF-16 units, twice the characters kept: an emoji or a rare character takes two.
         let (span, afterSpan) = (beforeLimit * 2, afterLimit * 2)

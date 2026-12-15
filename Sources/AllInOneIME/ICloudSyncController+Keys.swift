@@ -12,11 +12,12 @@ extension ICloudSyncController {
 
     var keysSynced: KeysSynced? { KeySync.Marker.read(at: keysSyncedURL) }
 
-    /// The config as the file has it now, nil while it doesn't parse (`LiveConfig.currentIfValid`, which every key reads;
-    /// the self-test's own file read anew): what turning key sync off goes by on the main thread (`keySyncAtOnce`). A
-    /// file that doesn't parse changes nothing, as on the queue.
-    private var configIfValid: Config? {
-        engine.configURL == Config.defaultURL ? LiveConfig.currentIfValid : LiveConfig.read(engine.configURL)?.config
+    /// The config as the file has it now, nil while it doesn't parse (`LiveConfig.latest`, which every key reads; the
+    /// self-test's own file read anew), and whether it is: not while a change to a large file is still being read off
+    /// the main thread. What turning key sync off goes by on the main thread (`keySyncAtOnce`). A file that doesn't parse
+    /// changes nothing, as on the queue.
+    private var configIfValid: (config: Config?, settled: Bool) {
+        engine.configURL == Config.defaultURL ? LiveConfig.latest : (LiveConfig.read(engine.configURL)?.config, true)
     }
 
     /// The marker's file changed only under this lock: Remove… (`dropFromCopyBack`) may come from any thread.
@@ -152,7 +153,16 @@ extension ICloudSyncController {
         guard let keys else { return }
         Self.changedHere.withLock { $0.asked += 1 }
         keys.whenRemovedHere(Self.removedHere(markerURL: keysSyncedURL))
-        if configIfValid?.iCloudSync.syncsKeys == false { keys.turnOff() }
+        turnOffIfOff(keys)
+    }
+
+    /// Key sync turned off in the config: the routed store the login keychain's from now on. Never by the settings as
+    /// they were before a change the config file is still being read for (a large file, read off the main thread): that
+    /// change may be the one turning it off, so it is looked at again once the read is in.
+    private func turnOffIfOff(_ keys: KeySync.Stores) {
+        let (config, settled) = configIfValid
+        guard settled else { return LiveConfig.whenRead { [weak self] in self?.turnOffIfOff(keys) } }
+        if config?.iCloudSync.syncsKeys == false { keys.turnOff() }
     }
 
     /// `applyKeySync` with `keys`, the config file at `configURL` and the marker at `markerURL`: any thread. The key syncs

@@ -194,15 +194,30 @@ public struct LanguagePackStore: Sendable {
     }
 
     /// Deletes an installed pack, and what its automatic update kept (`LanguagePackAutoUpdate`). The engine may still
-    /// have it open: it keeps working until it's started anew.
+    /// have it open: it keeps working until it's started anew. Gone once this returns (its folder renamed away); its
+    /// files, thousands of them (Settings removes it on the main thread), are deleted after, off the calling thread.
     public func remove(_ pack: LanguagePack) throws {
         let folder = folder(pack)
         keepAutoUpdate(pack, nil)
         guard FileManager.default.fileExists(atPath: folder.path) else { return }
-        // Renamed away first, so the folder is gone in one step even if deleting the files takes a moment.
-        let trash = directory.appendingPathComponent(".\(pack.id).removing-\(UUID().uuidString)")
-        try FileManager.default.moveItem(at: folder, to: trash)
-        try? FileManager.default.removeItem(at: trash)
+        let away = try Self.moveAway(folder, id: pack.id, beside: directory)
+        DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: away) }
+    }
+
+    /// `folder` renamed away, so that it is gone in one step even if deleting its files takes a while: on the Mac into
+    /// the system's folder for items being replaced, on its volume, which the system empties in time if the app quits
+    /// first; else beside it (`directory`). What to delete then.
+    private static func moveAway(_ folder: URL, id: String, beside directory: URL) throws -> URL {
+        let fm = FileManager.default
+        #if canImport(Darwin)
+        if let replacing = try? fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: folder, create: true) {
+            if (try? fm.moveItem(at: folder, to: replacing.appendingPathComponent(id))) != nil { return replacing }
+            try? fm.removeItem(at: replacing)
+        }
+        #endif
+        let trash = directory.appendingPathComponent(".\(id).removing-\(UUID().uuidString)")
+        try fm.moveItem(at: folder, to: trash)
+        return trash
     }
 
     /// Installs `pack` from a data folder an earlier app bundled (`Contents/SharedSupport/rime`): copied

@@ -133,11 +133,12 @@ public final class Converter: Sendable {
     /// one is kept instead. With `turns`, a follow-up on the answer shown (`Refinement`): the whole answer again,
     /// revised as the last instruction asks. `conversation`: the `@question` conversation in the panel it is of, which a
     /// question session keeps in one conversation of its agent (`ClaudeSessionManager.request`); nil: the session's current
-    /// one. `plugins`: the installed plugins' names, as the command list was made with them (`aiText`).
+    /// one. `plugins`: the installed plugins' names, as the command list was made with them (`aiText`). `yourName`: who
+    /// the user is in the window in front whose text `@translate` or `@improve` works on (`told`).
     public func generate(_ command: Command, input: String, app: String? = nil, fresh: Bool = false,
                          turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
                          mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
-                         plugins: [String] = []) -> AsyncThrowingStream<ConversionUpdate, Error> {
+                         plugins: [String] = [], yourName: String = "") -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -148,7 +149,8 @@ public final class Converter: Sendable {
                         let prepared = Self.withScreenshotsAndLayers(turns, conversation)
                         try await self.runCommand(command, input: input, app: app, fresh: fresh, turns: prepared.turns,
                                                   conversation: conversation, mode: mode, escapedLayers: escapedLayers,
-                                                  turnEscapedLayers: prepared.escapedLayers, plugins: plugins, continuation: continuation)
+                                                  turnEscapedLayers: prepared.escapedLayers, plugins: plugins, yourName: yourName,
+                                                  continuation: continuation)
                     }
                     continuation.finish()
                 } catch {
@@ -161,7 +163,7 @@ public final class Converter: Sendable {
 
     private func runCommand(_ command: Command, input: String, app: String?, fresh: Bool = false, turns: [Refinement.Turn],
                             conversation: QuestionConversation?, mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
-                            turnEscapedLayers: [[NSRange]] = [], plugins: [String] = [],
+                            turnEscapedLayers: [[NSRange]] = [], plugins: [String] = [], yourName: String = "",
                             continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         let started = ContinuousClock.now
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
@@ -194,7 +196,7 @@ public final class Converter: Sendable {
         // a refine's turns (as for `convert`). For the session, numbered on from its earlier questions (one long
         // conversation: a placeholder never stands for two values), and the rounds it didn't see too.
         func hide(_ redaction: inout Redaction?) -> (sent: String, last: String, missing: [QuestionChat.Round]) {
-            Self.hideCommandInputs(input, inputLayers: inputLayers, ownPrompts: Self.ownPrompts(command, mode: parsedMode, config: config),
+            Self.hideCommandInputs(input, inputLayers: inputLayers, ownPrompts: Self.ownPrompts(command, mode: parsedMode, config: config) + [Prompt.yourName(yourName)].compactMap { $0 },
                                    turns: turns, turnEscapedLayers: turnEscapedLayers, missing: missing, chat: chat, redaction: &redaction)
         }
         var redaction: Redaction?
@@ -209,7 +211,7 @@ public final class Converter: Sendable {
         let spec = ai ? aiSpec(command, input, mode: parsedMode, config: config, redaction: redaction, plugins: plugins) : nil
         // A custom command's instruction is part of the key: editing it asks again; an AI command's whole spec.
         let key = "@\(command.name)|\(spec?.key ?? command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion).\(AICommand.version)|\(input)"
-            + Self.turnsKey(turns, chat: chat) + Self.imagesKey(images) + Self.layersKey([inputLayers] + turnEscapedLayers)
+            + Self.turnsKey(turns, chat: chat) + Self.imagesKey(images) + Self.layersKey([inputLayers] + turnEscapedLayers) + (Prompt.yourName(yourName) ?? "")
         // A question about AllInOneIME: the parts of its user guide that answer it best go with it (`UserGuide`); the
         // request for any other question is as it always was.
         let questions = chat ? QuestionChat.rounds(first: input, turns: turns, latest: nil).map(\.question) : [input]
@@ -237,7 +239,7 @@ public final class Converter: Sendable {
                 note = error.fallbackNote(for: session.backend.agent)
             }
         }
-        let request = Self.commandRequest(command, spec: spec, input: input, turns: turns, chat: chat, guide: guide, config: config)
+        let request = Self.told(yourName, Self.commandRequest(command, spec: spec, input: input, turns: turns, chat: chat, guide: guide, config: config))
         var protected = Self.attaching(images, to: redaction?.protect(request, sent: lastMessage) ?? request, config: config)
         // A conversation too long for the model's context is fitted into it (`fitted`), said for an answer from the cache too.
         var shortened = false

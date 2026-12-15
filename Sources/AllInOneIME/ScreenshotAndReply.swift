@@ -8,25 +8,50 @@ import InputMethodKit
 /// IMK, Vision warmed up when a draft starts with an image on the clipboard, and the custom commands a built-in took the
 /// name of, renamed once.
 extension AllInOneIMEInputController {
-    /// The clipboard as a draft takes it (`ClipboardContent`): its text first, else a PNG or TIFF image; nothing for what
-    /// password managers mark as concealed or transient (nspasteboard.org, and the older markers), and when pasting from
-    /// other apps is denied to this one. (Nothing is read during secure input: `Effect.readClipboard`.) Without
-    /// `imageData`, an image is told by the clipboard's types alone, its data never read (`.image` with none: clipboard
-    /// history's first row).
+    /// The clipboard as a draft takes it (`ClipboardContent`, `SystemClipboard.content`): its text first, else a PNG or
+    /// TIFF image; nothing for what password managers mark as concealed or transient, and when pasting from other apps is
+    /// denied to this one. Without `imageData`, an image is told by the clipboard's types alone, its data never read
+    /// (`.image` with none: clipboard history's first row). Read at once: the self-test's pasteboards; the input method
+    /// reads the clipboard off the main thread (`readClipboardAfterKey`).
     static func clipboardContent(_ pasteboard: NSPasteboard, imageData: Bool = true) -> ClipboardContent {
         if #available(macOS 15.4, *), pasteboard.accessBehavior == .alwaysDeny { return .none }
-        let types = pasteboard.types ?? []
-        let hidden = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType", "com.agilebits.onepassword",
-                      "de.petermaurer.TransientPasteboardType", "com.typeit4me.clipping", "Pasteboard generator type",
-                      "net.antelle.keeweb"].map { NSPasteboard.PasteboardType(rawValue: $0) }
-        guard hidden.allSatisfy({ !types.contains($0) }) else { return .none }
-        if types.contains(.string), let text = pasteboard.string(forType: .string) { return .text(text) }
-        for type in [NSPasteboard.PasteboardType.png, .tiff] where types.contains(type) {
-            guard imageData else { return .image(Data()) }
-            // Larger than a draft takes: the composer says so (`Composer.maxImageBytes`).
-            if let image = pasteboard.data(forType: type) { return .image(image) }
+        return SystemClipboard(name: pasteboard.name).content(imageData: imageData)
+    }
+
+    /// The longest ⌃V's read of the clipboard is waited for (macOS may ask the user first whether it may be read): past it,
+    /// nothing usable.
+    static let clipboardReadLimit: TimeInterval = 30
+
+    /// The clipboard for a draft (`Effect.readClipboard`; `id` below 0: ⌃V opening clipboard history, an image told by its
+    /// types alone), once the key has been answered: if macOS asks whether this may read the clipboard, the app isn't
+    /// left waiting for the key (and doesn't paste on its own meanwhile). Nothing is read during secure input, nor where
+    /// pasting from other apps is denied. Read off the main thread (`ClipboardReader`): an app may hand its data over only
+    /// as it is read, and slowly (Excel, a remote desktop, a large image). The self-test's own (`readClipboard`,
+    /// `peekClipboard`) at once.
+    @MainActor
+    func readClipboardAfterKey(id: Int) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            guard !services.secureInputActive() else { return clipboardRead(.none, id: id) }
+            if let own = id < 0 ? peekClipboard : readClipboard { return clipboardRead(own(), id: id) }
+            let clipboard = SystemClipboard()
+            guard clipboard.access != .denied else { return clipboardRead(.none, id: id) }
+            let box = WeakBox(self)
+            Task { @MainActor in
+                let content = await ClipboardReader.read(within: Self.clipboardReadLimit) { clipboard.content(imageData: id >= 0) }
+                guard let self = box.value else { return }
+                // Secure input on meanwhile (a password field focused): nothing.
+                self.clipboardRead(self.services.secureInputActive() ? .none : content ?? .none, id: id)
+            }
         }
-        return .none
+    }
+
+    /// The clipboard read for `id`, to the session.
+    @MainActor
+    private func clipboardRead(_ content: ClipboardContent, id: Int) {
+        // Only how much: never the text or the image itself.
+        log.notice("clipboard for \(id < 0 ? "clipboard history" : "a command", privacy: .public): \(Self.logged(content), privacy: .public)")
+        received(.clipboard(content, id: id))
     }
 
     /// What the log says of the clipboard read: only how much, never the text or the image.

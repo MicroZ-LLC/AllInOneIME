@@ -576,16 +576,17 @@ final class UpdateController: ObservableObject {
     }
 
     /// Updates staged by a helper that never ran (the Mac restarted in between): not a second copy of the apps.
-    /// Only those an hour old: macOS may start the input method while a helper is still at work on one.
+    /// Only those an hour old: macOS may start the input method while a helper is still at work on one. Deleted off the
+    /// main thread (each a copy of the apps; at launch, before the first key).
     private func clearLeftovers() {
-        let manager = FileManager.default
-        guard let folders = try? manager.contentsOfDirectory(at: locations.work, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
-        for folder in folders where folder.lastPathComponent.hasPrefix("update-") {
-            // One whose previous apps couldn't be put back is the user's to recover: kept (the result named it).
-            guard !BundleSwap.exists(folder.appendingPathComponent("previous")),
-                  let modified = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-                  now().timeIntervalSince(modified) > 3600 else { continue }
-            try? manager.removeItem(at: folder)
+        let (work, now, key) = (locations.work, now(), URLResourceKey.contentModificationDateKey)
+        DispatchQueue.global(qos: .utility).async {
+            for folder in (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: [key])) ?? [] where folder.lastPathComponent.hasPrefix("update-") {
+                // One whose previous apps couldn't be put back is the user's to recover: kept (the result named it).
+                guard !BundleSwap.exists(folder.appendingPathComponent("previous")),
+                      let modified = (try? folder.resourceValues(forKeys: [key]))?.contentModificationDate, now.timeIntervalSince(modified) > 3600 else { continue }
+                try? FileManager.default.removeItem(at: folder)
+            }
         }
     }
 

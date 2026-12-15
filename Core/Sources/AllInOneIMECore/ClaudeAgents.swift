@@ -37,11 +37,12 @@ public enum ClaudeAgents {
         CorePaths.home.appendingPathComponent(".claude/projects", isDirectory: true)
     }
 
-    /// The session's last reply (its last assistant text), from its transcript.
+    /// The session's last reply (its last assistant text), from the end of its transcript (its last
+    /// `AgentReplyCache.tailBytes`, as the menu bar panel reads it): never the whole file, which grows to many MB.
     public static func lastReply(sessionId: String, cwd: String?, root: URL = projectsRoot) -> String? {
-        guard let file = transcript(sessionId: sessionId, cwd: cwd, root: root),
-              let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
-        return lastReply(in: text)
+        transcript(sessionId: sessionId, cwd: cwd, root: root).flatMap {
+            AgentReplyCache.lastReply(tailOf: $0, bytes: AgentReplyCache.tailBytes)
+        }
     }
 
     /// The session's transcript: in the folder for its working directory, else in any of them (Claude

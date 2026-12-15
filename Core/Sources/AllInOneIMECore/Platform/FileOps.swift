@@ -208,6 +208,18 @@ public struct SystemFileOps: FileOps {
         #endif
     }
 
+    /// The folder at `url` removed where it is empty, in one step (`rmdir`; Windows: `RemoveDirectoryW`): never what
+    /// another writer put in it meanwhile, as a look that it is empty and then a removal (recursive) could. Whether it
+    /// was removed.
+    @discardableResult
+    public static func removeIfEmpty(_ url: URL) -> Bool {
+        #if os(Windows)
+        return path(url) { RemoveDirectoryW($0) }
+        #else
+        return url.withUnsafeFileSystemRepresentation { $0.map { rmdir($0) == 0 } ?? false }
+        #endif
+    }
+
     public func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws {
         if let staging {
             #if os(Windows)

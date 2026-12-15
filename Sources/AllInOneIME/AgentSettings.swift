@@ -110,8 +110,9 @@ enum AgentAvailability {
     }
 
     /// Whether `program` (`AgentKind.program`) is on this Mac, as the question sessions find it
-    /// (`ClaudeSessionMac.isInstalled`): an agent's CLI also where Terminal finds it or inside its desktop app.
+    /// (`ClaudeSessionMac.isInstalled`): an agent's CLI also where Terminal finds it or inside its desktop app. Looked up
+    /// off the main thread (a key may ask: the hand-off's choices), what was found given meanwhile.
     static func installed(program: String) -> Bool {
-        programs.installed(program) { ClaudeSessionMac.isInstalled(program) }
+        programs.installed(program, lookUpOffMain: { ClaudeSessionMac.isInstalled(program) })
     }
 }

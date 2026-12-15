@@ -400,6 +400,24 @@ struct FrontContextTests {
         #expect(c.replyContext?.window == "Alice: lunch at 12?\nBob: ok")
     }
 
+    /// `@reply` takes the window whatever is typed, what is typed its intent (the owner, 2026-12-14); with nothing typed,
+    /// the action key asks for it, sends nothing, and the next key sends it, as a key that makes a request point does.
+    @Test func replyTakesItWhateverIsTyped() throws {
+        let c = composer()
+        let id = try #require(asks(draft(c, "reply", "say no politely")).first)
+        _ = c.frontContextRead(slack, id: id)
+        let (_, input) = try #require(started(c.handleKeyDown(enterKey).effects))
+        #expect(input.contains("Alice: lunch at 12?") && input.contains("say no politely"))
+        let empty = composer()
+        #expect(asks(draft(empty, "reply", "")).isEmpty)  // nothing typed: not before the action key
+        let key = empty.handleKeyDown(enterKey).effects
+        let read = try #require(asks(key).first)
+        #expect(started(key) == nil)
+        _ = empty.frontContextRead(slack, id: read)
+        let (command, sent) = try #require(started(empty.handleKeyDown(enterKey).effects))
+        #expect(command == .reply && sent.contains("<window>\nAlice: lunch at 12?\nBob: ok\n</window>"))
+    }
+
     // MARK: - Nothing readable
 
     @Test func nothingReadableIsSaidOnceAndTheRequestGoesWithoutIt() throws {

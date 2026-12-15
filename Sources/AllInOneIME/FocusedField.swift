@@ -314,14 +314,7 @@ enum FocusedField {
         if let selected = value(focused, kAXSelectedTextRangeAttribute), CFGetTypeID(selected) == AXValueGetTypeID() {
             var range = CFRange()
             if AXValueGetValue(selected as! AXValue, .cfRange, &range) {  // checked just above
-                if range.length > 0 {
-                    read.caret = bounds(focused, range.location + range.length - 1, 1)
-                } else if let caret = bounds(focused, range.location, 0), caret.height > 1 {
-                    read.caret = caret
-                } else if let previous = bounds(focused, range.location - 1, 1) {
-                    // No rect for an empty range: right after the character before.
-                    read.caret = CGRect(x: previous.maxX, y: previous.minY, width: 0, height: previous.height)
-                }
+                read.caret = PanelAnchor.accessibilityCaret(location: range.location, length: range.length) { bounds(focused, $0, $1) }
             }
         }
         if page {

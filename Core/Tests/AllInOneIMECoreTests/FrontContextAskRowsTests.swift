@@ -570,7 +570,8 @@ struct FrontContextAskRowsTests {
 
     // MARK: - Other commands as before
 
-    /// `@translate`, `@improve` and `@reply` keep the pointer's rule and the chip (no second row there yet).
+    /// `@translate`, `@improve` and `@reply` keep the chip (no second row there yet); `@translate` and `@improve` the
+    /// pointer's rule, `@reply` takes the window whatever is typed (the owner, 2026-12-14).
     @Test func translateImproveAndReplyAreAsBefore() {
         for command in ["translate", "improve", "reply"] {
             let c = composer()
@@ -583,7 +584,11 @@ struct FrontContextAskRowsTests {
             var none = plain.handleKeyDown(at).effects
             none += type(command, plain) + plain.handleKeyDown(tab).effects
             none += type("hello world", plain)
-            #expect(asks(none).isEmpty && pauses(none).isEmpty && plain.attachment == nil, "@\(command)")
+            if command == "reply" {
+                #expect(asks(none).count == 1 && plain.attachment == .front(.reading), "@\(command)")
+            } else {
+                #expect(asks(none).isEmpty && pauses(none).isEmpty && plain.attachment == nil, "@\(command)")
+            }
         }
     }
 

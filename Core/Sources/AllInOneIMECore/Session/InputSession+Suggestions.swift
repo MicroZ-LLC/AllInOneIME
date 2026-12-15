@@ -914,10 +914,11 @@ extension InputSession {
         return keyHinted(PanelModel(rows: rows, highlighted: highlighted, footer: footer, detail: notice ?? detail))
     }
 
-    /// A list's age as the footer says it, once older than 10 minutes: "12 min ago", "2 h ago", "3 d ago".
+    /// A list's age as the footer says it, once older than 10 minutes: "12 min ago", "2 h ago", "3 d ago". None for an
+    /// age no Int holds: a source's `fetchedAt` is whatever its load says (-1e30), and making an Int of it would trap.
     static func listAge(_ madeAt: Date, now: Date, in t: InterfaceWords) -> String? {
         let seconds = now.timeIntervalSince(madeAt)
-        guard seconds >= 600 else { return nil }
+        guard seconds >= 600, seconds < Double(Int.max) else { return nil }
         let (minutes, hours, days) = (Int(seconds / 60), Int(seconds / 3600), Int(seconds / 86400))
         if hours < 1 { return t.tr("\(minutes) 分钟前", "\(minutes) min ago") }
         if days < 1 { return t.tr("\(hours) 小时前", "\(hours) h ago") }

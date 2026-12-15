@@ -122,7 +122,9 @@ extension RimeService {
     public func currentSchemaName() -> String? {
         guard let session = makeSession() else { return nil }
         var buffer = [CChar](repeating: 0, count: 256)
-        guard api.pointee.get_current_schema(session.id, &buffer, buffer.count) != 0 else { return nil }
+        // One byte short: librime copies the id with strncpy, which leaves no NUL after one that fills what it is told
+        // (String(cString:) of the buffer would trap); the last byte stays 0, and a longer id comes back cut.
+        guard api.pointee.get_current_schema(session.id, &buffer, buffer.count - 1) != 0 else { return nil }
         return String(cString: buffer)
     }
 }

@@ -123,9 +123,12 @@ public struct FieldReading {
         return FieldInfo(app: app, terminal: isTerminal(app))
     }
 
-    /// `range` as UTF-16 offsets; nil for a field that tells none.
+    /// `range` as UTF-16 offsets; nil for a field that tells none, or one that doesn't add up (a buggy app's: a negative
+    /// length, 0 - 1 as NSUInteger; a location negative as an Int; an end past Int.max): a Range of it would trap.
     nonisolated public static func range(_ range: NSRange) -> Range<Int>? {
-        range.location == NSNotFound || range.length == NSNotFound ? nil : range.location..<NSMaxRange(range)
+        guard range.location != NSNotFound, range.length != NSNotFound, range.location >= 0, range.length >= 0,
+              range.length <= Int.max - range.location else { return nil }
+        return range.location..<range.location + range.length
     }
 
     /// The length of the app's marked text, or nil when it reports none.
@@ -157,7 +160,8 @@ public struct FieldReading {
         // Our own marked text isn't a selection (a draft is never pending here, but a field may still report one).
         let marked = client.markedRange()
         let markedNow = marked.location != NSNotFound && marked.length > 0
-        guard range.location != NSNotFound, range.length != NSNotFound, range.length > 0, !markedNow else { return nil }
+        // Not one that doesn't add up (`range(_:)`): its Range, made of it as it's read, would trap.
+        guard Self.range(range) != nil, range.length > 0, !markedNow else { return nil }
         guard range.length <= maxSelection else {
             fieldLog.notice("selection not read: \(range.length) UTF-16 units, more than \(maxSelection)")
             return nil

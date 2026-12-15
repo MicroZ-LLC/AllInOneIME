@@ -83,17 +83,25 @@ enum ClipboardFilter {
         /// The rows `filter` keeps (`rows`), waited for on the calling thread: by a key that can't wait for them in the
         /// session's place (typed after ⏎ while they are on their way: `InputSession.clipboardBeforeKey`). Worked out
         /// off it as ever, so no longer than they'd have taken to come; the keys most likely by now, from when the panel
-        /// opened.
-        func rowsNow(_ filter: String) -> [Int] {
+        /// opened. Never longer than `waitLimit` (the session's thread is the Mac's main one, and the task finding them
+        /// may not even start while the system's threads for tasks are all busy): nil then, this work stopped (the
+        /// session's own search for them goes on).
+        func rowsNow(_ filter: String) -> [Int]? {
             let found = Locked<[Int]>(initialState: []), done = DispatchSemaphore(value: 0)
-            Task.detached(priority: .userInitiated) {
+            let work = Task.detached(priority: .userInitiated) {
                 let rows = await self.rows(filter) ?? []
                 found.withLock { $0 = rows }
                 done.signal()
             }
-            done.wait()
+            guard done.wait(timeout: .now() + Self.waitLimit) == .success else {
+                work.cancel()
+                return nil
+            }
             return found.withLock { $0 }
         }
+
+        /// The longest `rowsNow` waits.
+        static let waitLimit: TimeInterval = 0.5
     }
 
     /// What `row` is found by, its words in `language` (an image's); nil: never found.
