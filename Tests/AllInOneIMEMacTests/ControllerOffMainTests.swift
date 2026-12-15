@@ -214,14 +214,14 @@ enum ControllerOffMainChild {
     static let harness = #"""
 
     /// A text field that tells its text and caret `lag` seconds late (Chromium's), each change in the order made: what it
-    /// holds (`document`) at once, what it tells (`told`) later. Answering for its caret's line runs the run loop for
-    /// `spins` seconds (an app slow to answer over XPC). Counts what it is asked.
+    /// holds (`document`) at once, what it tells (`told`) later. Answering for its caret's line the first time runs the
+    /// run loop until `spun` (an app slow to answer over XPC), `spins` seconds at most. Counts what it is asked.
     final class OffMainField: NSObject, IMKTextInput {
         var document = ""
         private(set) var told = ""
         var lag: TimeInterval = 0
         var spins: TimeInterval = 0
-        var onSpin: (() -> Void)?
+        var spun: () -> Bool = { false }
         var rect = NSRect(x: 420, y: 560, width: 1, height: 18)
         var app = "com.example.offmain"
         var asked = 0
@@ -254,8 +254,9 @@ enum ControllerOffMainChild {
         func attributes(forCharacterIndex index: Int, lineHeightRectangle lineRect: UnsafeMutablePointer<NSRect>!) -> [AnyHashable: Any]! {
             asked += 1
             if spins > 0 {
-                onSpin?()
-                RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(spins))
+                let until = Date().addingTimeInterval(spins)
+                spins = 0
+                while !spun(), Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
             }
             lineRect?.pointee = rect
             return [:]
@@ -494,12 +495,14 @@ enum ControllerOffMainChild {
             AllInOneIMEInputController.anchorReaders = readers
             let field = OffMainField()
             field.rect = NSRect(x: 420, y: 560, width: 1, height: 18)
-            // The field answers for its line slowly the first time, running the run loop: the window's answer comes then.
+            // The field answers for its line slowly the first time, running the run loop until the window's answer is in
+            // (kept for the placement still asking): it comes then. Read off the main thread, the answer waits for a
+            // thread first, on a loaded Mac past the 50 ms this once allowed it ("missed its moment"): 10 s at most.
             var during = false
-            field.spins = 0.1
-            field.onSpin = {
-                field.spins = 0
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { during = count.get("window") > 0 }
+            field.spins = 10
+            field.spun = {
+                during = controller.anchorReads.window != nil
+                return during
             }
             _ = controller.anchor(field)
             pump(0.3)

@@ -149,15 +149,16 @@ struct Review078GapsTests {
     }
 
     /// A DAG of 17 levels (each object twice in the one above it: 2^18 objects as a tree), with time to spare: `toDictionary`
-    /// converts no more nodes than the budget, and fast.
+    /// converts no more nodes than the budget, and fast: in this thread's CPU time (`Timing`), which waiting for a turn
+    /// doesn't add to. On the wall clock some 0.5 s of CPU took up to 0.98 s with two CI test runs alongside on the Mac
+    /// mini, and core-test's 16 tests at once on GitHub's few cores missed the second.
     @Test func quickJSToDictionaryKeepsToTheNodeBudget() throws {
         let context = try Self.context(seconds: 5)
         let dag = try #require(context.evaluate("var o = {v: 1}; for (let i = 0; i < 17; i++) o = {l: o, r: o}; o"))
-        let start = Date()
-        let dict = try #require(dag.toDictionary())
-        let took = Date().timeIntervalSince(start)
+        let (converted, took) = Timing.cpuSeconds { dag.toDictionary() }
+        let dict = try #require(converted)
         let count = Self.nodes(dict)
         #expect(count > 1 && count <= 65_537, "converted \(count) nodes")
-        #expect(took < 1.0, "took \(took) s")
+        #expect(took < 1.0, "took \(took) s of CPU")
     }
 }

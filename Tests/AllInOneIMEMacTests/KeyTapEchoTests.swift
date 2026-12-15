@@ -32,11 +32,25 @@ struct KeyTapEchoTests {
     }
 
     /// What differs: the tap's event has lost 0x100; the key, what it types, repeat and time are the same.
-    @Test func theTapsEventLosesTheNonCoalescedBit() throws {
+    /// The flags are compared in a process of their own (an exit test) that has no `NSApplication`: `NSEvent(cgEvent:)`
+    /// keeps 0x100 in a process that has made `NSApplication.shared` (a window makes it too), and in a test run whether
+    /// one has depends on the tests that ran before this one (the Mac mini's "tap 256, app 256", alone it passed).
+    @Test func theTapsEventLosesTheNonCoalescedBit() async throws {
+        let flags = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
+            let told = await MainActor.run { () -> String in
+                guard let tap = (try? KeyTapEchoTests.keyboardMinus(at: 1000)).flatMap({ NSEvent(cgEvent: $0) }),
+                      let app = try? KeyTapEchoTests.handedOver(at: 1000) else { return "none" }
+                return "\(MacKeyEvents.echoKey(tap).modifiers) \(MacKeyEvents.echoKey(app).modifiers) \(NSApp != nil)"
+            }
+            print("FLAGS \(told)")
+        }
+        let told = String(decoding: flags?.standardOutputContent ?? [], as: UTF8.self)
+        let line = told.split(separator: "\n").first { $0.hasPrefix("FLAGS ") }?.split(separator: " ").dropFirst() ?? []
+        let (tapFlags, appFlags) = (line.first.flatMap { UInt($0) }, line.dropFirst().first.flatMap { UInt($0) })
+        #expect(tapFlags.map { $0 & 0x100 == 0 } == true && appFlags == 0x100, "tap, app, an application: \(told)")
         let tap = try #require(NSEvent(cgEvent: try Self.keyboardMinus(at: 1000)))
         let app = try Self.handedOver(at: 1000)
         let (tapKey, appKey) = (MacKeyEvents.echoKey(tap), MacKeyEvents.echoKey(app))
-        #expect(tapKey.modifiers & 0x100 == 0 && appKey.modifiers == 0x100, "tap \(tapKey.modifiers), app \(appKey.modifiers)")
         #expect(tapKey.keyCode == appKey.keyCode && tapKey.characters == appKey.characters && tapKey.isRepeat == appKey.isRepeat)
         #expect(abs(tapKey.timestamp - appKey.timestamp) < 1e-6)
     }
