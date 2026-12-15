@@ -212,10 +212,13 @@ and where your request points at the window, or you press a key on that row, the
 screenshot and press ⌃V to paste it"; "Ask AI" still sends what you typed. There is no second row, and nothing is read:
 with text selected, or a screenshot or text pasted with ⌃V (that is what goes, as before); while what you typed is a
 single word of Latin letters, digits and punctuation (a mention such as `@john`, a command's name, `@3*7`: a space, or
-Chinese, Japanese or Korean text, makes it a request); during secure input, in a password field (or one the Mac can't
-tell apart), a terminal, a password manager or an app with No AI; with the switch off (below); in an `@question`
+Chinese, Japanese or Korean text, makes it a request); without Accessibility permission, during secure input, in a
+password field, a terminal, a password manager or an app with No AI; with the switch off (below); in an `@question`
 conversation once an answer is in (the next question goes on from what its first round sent, the window not read
-again). A pause or a read under way is dropped when you leave the field or the Mac locks or sleeps.
+again). If the Mac can't tell whether the field is a password field, the row stays hidden. In Chromium browsers
+such as Chrome, the row can appear while the page's accessibility tree is asleep. The read wakes it and checks
+the field first. If that check fails, neither the page nor the window is read.
+A pause or a read under way is dropped when you leave the field or the Mac locks or sleeps.
 
 `@translate`, `@improve`, `@reply` and your prompt commands have no second row: they take the window when the request
 points at it, and the panel names it before anything is sent ("Reading…" while it's read, as you type on).

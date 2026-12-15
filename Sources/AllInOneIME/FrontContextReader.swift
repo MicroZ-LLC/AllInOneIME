@@ -59,23 +59,25 @@ enum FrontContextReader {
         let application = AXUIElementCreateApplication(pid)
         // An Electron app tells nothing until its tree is woken: woken (once per process) and its focused element asked.
         let electron = wakesTree(app)
-        let woken = electron ? FocusedField.element(in: app, chromium: true) : browser ? builtFocus(application, by: deadline) : nil
+        let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
+        let focused = browser ? builtFocus(application, by: deadline)
+            : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
         // The wake takes time, and the focus may move between the key and the read: secure input is asked again.
-        guard !SecureInput.isOn,
-              let focused = woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
-              isNoPassword(focused, by: deadline) else { return nil }
+        guard !SecureInput.isOn, let focused, isNoPassword(focused, by: deadline) else { return nil }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
             source = conversation(above: focused, deadline: deadline)
-        } else if browser {
-            source = PageContextReader.read(pid: pid, pointer: pointer, budget: wokenBudget, namedByWindow: true)
-                .map(FrontContext.Source.page)
-        } else if app == safari || electron {
-            source = PageContextReader.read(pid: pid, pointer: pointer, namedByWindow: true).map(FrontContext.Source.page)
+        } else if browser || app == safari || electron {
+            do {
+                source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: browser ? wokenBudget : budget,
+                                                        windowFocus: focused).map(FrontContext.Source.page)
+            } catch { return nil }
         } else if app == finder {
             source = files(in: application, deadline: deadline)
         }
-        return FrontContextWays.context(app: app, name: name, read: source) {
+        return FrontContextWays.context(app: app, name: name, read: source, mayReadWindow: {
+            (try? PageContextReader.checkedFocus(application, expected: focused)) != nil
+        }) {
             FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget).read(application)
         }
     }
@@ -83,7 +85,7 @@ enum FrontContextReader {
     /// Whether `element` is surely no password field: its role and subrole read in 0.25 s at most each (a busy Electron or
     /// Chromium app may miss 0.05 s), three ways (`FrontWindowNodes.isPassword(role:subrole:)`, as the window's walk takes
     /// either: revision 6); one that can't be told is taken for one (0.7.7, revision 5).
-    static func isNoPassword(_ element: AXUIElement, by deadline: TimeInterval) -> Bool {
+    static func isNoPassword(_ element: AXUIElement, by deadline: TimeInterval = .infinity) -> Bool {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return false }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.25, left))))
@@ -112,11 +114,14 @@ enum FrontContextReader {
     // MARK: A browser's page
 
     /// The focused element of a Chromium browser (`application`) whose tree is being woken (`PageContextReader.wake`):
-    /// none is told until the tree is built (1 to 4 s), so it is asked again every 0.1 s until `deadline`. Nil: none by
-    /// then (nothing is read).
+    /// a window, group or web area may have focus until the browser reports the field. Wait for the field itself
+    /// so a container's role can never stand in for its password check.
     static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {
         while true {
-            if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25) {
+            guard !SecureInput.isOn else { return nil }
+            if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
+               let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25),
+               PageNode.fieldRoles.contains(role) || role == kAXSecureTextFieldSubrole {
                 return focused
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }

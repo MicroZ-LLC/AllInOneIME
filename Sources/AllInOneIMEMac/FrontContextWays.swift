@@ -9,13 +9,14 @@ import AllInOneIMECore
 /// be the whole page, its other panes too (0.7.7, the page scope's second review).
 public enum FrontContextWays {
     /// What is read of the window in front of `app` (its bundle id), named `name`: `read` (what the app's way read), else
-    /// `window()` but in a chat app (`AppClass.chat`) or for a page read around a message box; nil where nothing has text
-    /// (nothing readable).
+    /// `window()` but in a chat app (`AppClass.chat`) or for a page read around a message box. The focus may have
+    /// changed while reading the page, so ask again before falling back to the window.
     public static func context(app: String, name: String, read: FrontContext.Source?,
+                               mayReadWindow: () -> Bool = { true },
                                window: () -> FrontContext.Source?) -> FrontContext? {
         if let context = nonEmpty(read, name) { return context }
         if case let .page(page)? = read, page.scoped { return nil }
-        guard AppClass(app: app) != .chat else { return nil }
+        guard AppClass(app: app) != .chat, mayReadWindow() else { return nil }
         return nonEmpty(window(), name)
     }
 
