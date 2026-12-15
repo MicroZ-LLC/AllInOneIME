@@ -65,8 +65,10 @@ extension PageContext {
     ///   bare links: `composerThread`). Then a list of other things before a short branch with text of its own beyond a
     ///   label, summed over the branch's levels (`listBeside`: a new chat's heading beside a few chats' names), makes the
     ///   branch the box's own pane.
-    /// - Above the thread: the levels while they add at most a quarter more (`threadGrowth`) or only headings and short
-    ///   labels (`labelsOnly`), and no pane and no list of other things (`isListPane`) is beside them.
+    /// - Above the thread: the levels while they add at most a quarter more than the thread's own text (`threadGrowth`)
+    ///   or only headings and short labels (`labelsOnly`), or, right above it, the thread's earlier messages
+    ///   (`earlierMessages`: a reply box in the last message's container), and no pane and no list of other things
+    ///   (`isListPane`) is beside them.
     static func scope(in page: PageNode, viewport: CGRect?) -> Scope? {
         guard let way = indexPath(to: { $0.focused && $0.isField }, in: page) else { return nil }
         var nodes = [page]  // the page down to the box
@@ -112,6 +114,7 @@ extension PageContext {
             if let dialog = dialog() { return scope(dialog, thread: textBefore(from: dialog) >= threadBefore) }
             // `shown`: the text the branch shows before the box outside its own form, panes left out (`isLoose`).
             var before = 0, shown = (headings: 0, labels: 0), visible = 0, found: (level: Int, visible: Int)?
+            var above = -1  // the level right above the thread first found: the only one its earlier messages may be at
             for level in stride(from: nodes.count - 2, through: 0, by: -1) {
                 let node = nodes[level], at = way[level]
                 // While no thread is found, the list right before the composer is none of the panes beside the branch.
@@ -122,9 +125,10 @@ extension PageContext {
                 let own = counts[..<at].reduce(0, +)
                 visible += counts.reduce(0, +)
                 if let thread = found {
-                    guard !web, !beside, !others.contains(where: { isListPane($0, viewport) }),
-                          Double(visible) <= Double(thread.visible) * threadGrowth || labelsOnly(others, viewport)
-                    else { break }
+                    guard !web, !beside, !others.contains(where: { isListPane($0, viewport) }) else { break }
+                    // The quarter is the thread's own text's, its earlier messages taken or not: never compounding.
+                    guard Double(visible) <= Double(thread.visible) * threadGrowth || labelsOnly(others, viewport)
+                          || (level == above && earlierMessages(level, counts: counts)) else { break }
                     found = (level, thread.visible)
                     continue
                 }
@@ -133,7 +137,7 @@ extension PageContext {
                 if beside { return boundary(level, own: own, below: below) }
                 if web { return level > 0 ? scope(level, thread: before >= threadBefore) : nil }  // a frame's: the frame
                 guard level < form else { continue }
-                if before >= threadBefore, own > 0 { found = (level, visible); continue }  // the thread first
+                if before >= threadBefore, own > 0 { (found, above) = ((level, visible), level - 1); continue }  // the thread first
                 if isLoose(shown), listBeside(level) { return scope(level + 1, thread: false) }
                 let labels = labelCounts(node.children[..<at].filter { !isPane($0, viewport) }, viewport)
                 shown = (shown.headings + labels.headings, shown.labels + labels.labels)
@@ -196,6 +200,45 @@ extension PageContext {
         func boundary(_ level: Int, own: Int, below: Int) -> Scope {
             if own < threadBefore, let main = mainThread(level) { return scope(level + 1, thread: true, main: main) }
             return own >= threadBefore ? scope(level, thread: true) : scope(level + 1, thread: below >= threadBefore)
+        }
+
+        /// An inline reply can make the last message look like the whole thread. Take the level right above it only
+        /// with an earlier expanded message whose header matches its own. Repeated rows alone could be an inbox.
+        /// A collapsed message shows just the row (sender, snippet, date). Allow short dividers between messages,
+        /// with one allowance for the whole level so a strip of names can't pass as dates.
+        func earlierMessages(_ level: Int, counts: [Int]) -> Bool {
+            let node = nodes[level], at = way[level], branch = nodes[level + 1]
+            guard !counts[(at + 1)...].contains(where: { $0 > 0 }),
+                  let header = messageHeader(branch.children[..<way[level + 1]]) else { return false }
+            var expanded = false, labels = 0
+            for index in 0..<at where counts[index] > 0 {
+                let child = node.children[index]
+                if child.role == branch.role {
+                    if messageHeader(child.children[...]) == header { expanded = true; continue }
+                    if messageRow(child) == header { continue }
+                }
+                labels += counts[index]
+                if labels > labelsAtMost { return false }
+            }
+            return expanded
+        }
+
+        /// An expanded message starts with a row of fields and has text below it. Only compare the row: the body
+        /// can contain its own headings, links, layout tables and attachments.
+        func messageHeader(_ children: ArraySlice<PageNode>) -> [String]? {
+            let shown = children.filter { visibleCount($0, viewport) > 0 }
+            guard shown.count > 1, let first = shown.first else { return nil }
+            return messageRow(first)
+        }
+
+        /// The roles of a row and its visible fields. Where frames are known the fields must share a line: a card's
+        /// name, bio and stats one below the other can have exactly the same roles.
+        func messageRow(_ node: PageNode) -> [String]? {
+            let fields = node.children.filter { visibleCount($0, viewport) > 0 }
+            guard fields.count > 1, !holdsHeading(node, viewport) else { return nil }
+            let frames = fields.compactMap(\.frame)
+            if let top = frames.map(\.minY).max(), let bottom = frames.map(\.maxY).min(), top >= bottom { return nil }
+            return [node.role] + fields.map(\.role)
         }
 
         /// Whether a list of other things (`isListPane`, no pane: a plain list, not navigation) before the box's branch at
