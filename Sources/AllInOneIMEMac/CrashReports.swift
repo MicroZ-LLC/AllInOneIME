@@ -20,18 +20,18 @@ public enum CrashReports {
     }
 
     /// The crash report of `process` in `folder` modified last; nil when there is none (or no folder). File reads: never
-    /// on the main thread. At launch, defer an older result while a newer file may still be written.
+    /// on the main thread. At launch, defer reports modified before `modifiedSince` while a newer file may arrive.
     public static func newest(in folder: URL = folder, process: String = "AllInOneIME",
-                              skipIncomplete: Bool = true) -> CrashReport? {
+                              skipIncomplete: Bool = true, modifiedSince: Date = .distantPast) -> CrashReport? {
         let keys: Set<URLResourceKey> = [.contentModificationDateKey]
         guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))
         else { return nil }
         let reports = files.filter { $0.pathExtension == "ips" && $0.lastPathComponent.hasPrefix(process + "-") }
             .map { file in (file, (try? file.resourceValues(forKeys: keys))?.contentModificationDate ?? .distantPast) }
             .sorted { $0.1 > $1.1 }
-        for (file, _) in reports {
-            // Stackshots and analytics are .ips too. Only decode the body of a crash.
-            if let data = try? Data(contentsOf: file, options: .mappedIfSafe), let parts = split(data) {
+        for (file, modified) in reports where modified >= modifiedSince {
+            // Read a copy: the writer may still truncate the file. Only decode the body of a crash.
+            if let data = try? Data(contentsOf: file), let parts = split(data) {
                 guard parts.header["bug_type"] as? String == "309" else { continue }
                 if let report = parse(parts.header, body: parts.body) { return report }
             }

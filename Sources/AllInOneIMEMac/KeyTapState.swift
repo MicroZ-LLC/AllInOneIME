@@ -1,3 +1,4 @@
+import AllInOneIMECore
 import CoreGraphics
 
 /// Where the key tap's thread sends each key (0.7.8, the owner's decision: the tap off the main run loop, so that a key
@@ -6,7 +7,7 @@ import CoreGraphics
 /// shows (`wantsKeys`: a panel, the field's autocomplete suggestion, a command that takes ⌘V), and the keys whose key
 /// down it took (their key up is taken too). Asked only for a key down one of those may want, and ⌃V (which opens
 /// clipboard history); never while the main thread is behind (it didn't answer the last key asked in time), until it
-/// answers again. Until then those keys and their releases stay here.
+/// answers again. Until then only ⌃V and plain panel keys are intercepted, along with releases of keys taken.
 public struct KeyTapState: Sendable, Equatable {
     public enum Route: Sendable, Equatable {
         /// On to the app, untouched.
@@ -25,6 +26,8 @@ public struct KeyTapState: Sendable, Equatable {
     public private(set) var mainBehind = false
 
     static let v: Int64 = 9
+    private static let panelKeys = Set([VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
+                                        VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.tab].map(Int64.init))
     /// ⌘ ⌥ ⌃ ⇧: of these, ⌃ alone is ⌃V (Caps Lock, a side's bit, non-coalesced aren't looked at).
     static let held = CGEventFlags([.maskShift, .maskControl, .maskAlternate, .maskCommand]).rawValue
 
@@ -49,9 +52,12 @@ public struct KeyTapState: Sendable, Equatable {
     public mutating func route(keyDown: Bool, keyCode: Int64, flags: UInt64) -> Route {
         guard attached else { return .pass }
         guard keyDown else { return takenKeys.remove(keyCode) != nil ? .take : .pass }
-        let controlV = keyCode == Self.v && flags & Self.held == CGEventFlags.maskControl.rawValue
+        let modifiers = flags & Self.held
+        let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
         guard wantsKeys || controlV else { return .pass }
         guard mainBehind else { return .askMain }
+        // A hung main thread can't publish a change of focus. Keep typing and system shortcuts working.
+        guard controlV || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
         took(keyCode: keyCode)
         return .take
     }

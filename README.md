@@ -1462,9 +1462,9 @@ suggestions use, and puts in the one you choose.
   page, not a terminal's shell, whatever the app is built with. Without Accessibility, apps built on Chromium or
   Electron and terminals are kept from them by marked text during the key instead (macOS asks for Accessibility once,
   the first time that's needed).
-  Suggestion rows are the same. With Accessibility allowed, the keyboard waits at most half a second for an answer.
-  If the input method stalls, the panel's keys still stay out of the app. You may need to press the key again after
-  the input method responds.
+  Suggestion rows work the same way. With Accessibility allowed, if the input method takes more than half a second
+  to answer, the app won't receive that key. Until the input method responds, it still intercepts ⌃V and the
+  panel keys listed above when pressed on their own. Typing and shortcuts like ⌘Tab go through.
 - **In a command:** ⌃V after `@improve ` (or any command) shows the history too, and the row you choose is appended to
   the command, as ⌃V appended the clipboard before: lines made one, up to 2000 characters; `@note` keeps them, up to
   20000. `@reply` takes it as the message to answer. ⌘V in a command is still a direct paste of the clipboard, in every app.
@@ -1746,8 +1746,9 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 ## Privacy
 
 - Keys (0.6.8.1, with Accessibility allowed): while AllInOneIME is the input method you type with, it looks at each key
-  press before the app does, to take the keys a panel uses (↓ ↑ → Esc ⏎ Tab) and ⌃V. If the input method stalls
-  with a panel or suggestion showing, it can discard other keys too until it responds. No key is saved, logged or
+  press before the app does. If a key times out after half a second, the app won't receive it. Until the input method
+  responds, it intercepts ⌃V. If a panel, suggestion or command draft is active, it also intercepts the panel keys
+  (↓ ↑ → Esc ⏎ Tab) pressed on their own. Typing and shortcuts like ⌘Tab go through. No key is saved, logged or
   sent anywhere. With another input method in use it looks at none.
 - Typing (English and pinyin) and the `@calculator` plugin's calculations are entirely local. Only when you press the action key on `@improve`, `@translate`, `@question` or another AI command is that sentence sent to the AI provider you chose (AllInOneIME Cloud, Apple Intelligence on this Mac, your own Bedrock, or the service whose key you added), with the command's prompt. While `@improve`'s prompt asks for jargon and a jargon list is set, the list is sent along with it. A follow-up (an instruction or a question typed in the conversation, then ⏎) sends the conversation so far with it, the AI command's prompt too; refining the rewrite of a selection (⇧⏎) sends the same request again with the result shown and your instruction.
 - So that the request after a pause doesn't wait for a new connection (0.7.0): when what you write becomes an AI command for a cloud provider of your own (Claude API, Gemini API, OpenAI, Amazon Bedrock; after `@`, once you've typed or selected something and the highlighted row is an AI one, never for `@` alone), or at the first key in a text field where autocomplete uses one, and nothing went to that provider in the last 90 seconds, the input method sends one HEAD request to the provider's address, `https://host/` only (Bedrock: its region's address): no key, no credentials, no body, any request to log in refused. Nothing you typed is sent before ⏎. Only to the provider's own address (`api.anthropic.com`, `generativelanguage.googleapis.com`, `api.openai.com`, `bedrock-runtime.<region>.amazonaws.com`), never to a base URL you set yourself (another service, a relay, a model on this Mac or your network, even another of these providers' addresses), and only once a real request has succeeded there: this Mac remembers which address and when, nothing else (in the app's caches, never in config.json), and forgets an address after 30 days without a success. Your keys and AWS files are never looked at for it. Never to AllInOneIME Cloud, never during secure input, never in an app with No AI; that, and that the provider and its address are still the same, is checked again right before it goes.

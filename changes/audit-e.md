@@ -4,18 +4,20 @@ section: Fixed
 
 ## en
 
-- Ordinary typing goes straight to the app when no panel or suggestion is showing. The keyboard waits at most half
-  a second for the input method to answer `⌃V` or a key a panel may take. If the input method stalls, those keys
-  stay out of the app, so pressing `Return` on a suggestion can't accidentally send a message or run a shell command.
-  Switching fields also drops pending panel keys.
+- If the input method stalls for half a second while handling a key, the app won't receive that key. You can keep
+  typing and shortcuts like `⌘Tab` still work. Until the input method responds, it intercepts `⌃V`. With a panel,
+  suggestion or command draft active, it also intercepts `↓` `↑` `→` `Esc` `Return` and `Tab` pressed on their own.
+  This keeps `Return` on a suggestion from sending a message or running a shell command. Switching fields drops
+  pending panel keys.
 - When the system catches an error inside the input method that could leave it stuck, the input method now quits with a
   crash report (macOS starts it again) instead of running on and freezing typing in every app. `@reportissue` lists
-  the last crash among the problems of the last 24 hours: when, what kind, and the input method's own function names.
+  the last crash among the problems of the last 24 hours, even if macOS writes the report shortly after relaunch.
+  It includes the time, the kind of crash and the input method's own function names.
 
 ## zh-CN
 
-- 没有显示面板或补全建议时，普通按键直接交给 App。按 `⌃V` 或面板可能用到的键时，最多等输入法半秒。
-  输入法卡住时，这些键也不会传给 App，按 `回车` 选建议不会误发消息或在终端里误执行命令。
-  切换输入框后，等待处理的面板按键也不会带到新的输入框。
+- 如果按键后等了半秒输入法还没响应，这次按键就不会传给 App。之后可以继续打字，`⌘Tab` 等快捷键也照常可用。
+  恢复前，输入法只拦住 `⌃V`，以及有面板、补全建议或命令草稿时单独按下的面板键（`↓` `↑` `→` `Esc` `回车` `Tab`）。
+  按 `回车` 选建议不会误发消息或在终端里误执行命令。切换输入框后，等待处理的面板按键也不会带到新的输入框。
 - 输入法内部出现系统捕获的错误、可能让它卡住时，输入法现在会带着崩溃报告退出（macOS 会再启动它），不再继续运行而让所有 App 都打不了字。
-  `@reportissue` 会把上一次崩溃列进最近 24 小时的问题：时间、种类和输入法自己的函数名。
+  即使 macOS 在输入法重启后几秒内才写好崩溃报告，`@reportissue` 也会把上一次崩溃的时间、种类和输入法自己的函数名列进最近 24 小时的问题。

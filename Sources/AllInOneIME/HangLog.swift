@@ -12,7 +12,8 @@ enum HangLog {
     /// report is read in the background.
     static func start() -> MainThreadWatchdog {
         ExceptionLog.install { tell($0) }
-        DispatchQueue.global(qos: .utility).async { recordLastCrash() }
+        let launch = Date()
+        DispatchQueue.global(qos: .utility).async { recordLastCrash(since: launch) }
         return MainActor.assumeIsolated {
             // Even with timer leeway, ping during a quarter-second stall.
             MainThreadWatchdog(watch: .standard, every: 0.125, report: { line in log.error("\(line, privacy: .public)") },
@@ -22,14 +23,14 @@ enum HangLog {
 
     /// The newest crash report macOS wrote for the input method, kept for `@reportissue` (its time, what it was and its
     /// own frames: `RecentProblems`, which lists it only if it is of the last day). Off the main thread: it reads files.
-    private static func recordLastCrash(retryAfter delay: Int = 1) {
-        // macOS can relaunch us before it finishes writing the report. Recheck after 1, 2 and 4 seconds,
-        // falling back to the last complete report only on the final scan.
+    private static func recordLastCrash(since launch: Date, retryAfter delay: Int = 1) {
+        // macOS can relaunch us before it even creates the file. A pre-launch report must not cancel
+        // the 1, 2 and 4 second retries. Fall back to it on the final scan, recording just one crash.
         let finalScan = delay > 4
-        guard let crash = CrashReports.newest(skipIncomplete: finalScan) else {
+        guard let crash = CrashReports.newest(skipIncomplete: finalScan, modifiedSince: finalScan ? .distantPast : launch) else {
             guard !finalScan else { return }
             DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(delay)) {
-                recordLastCrash(retryAfter: delay * 2)
+                recordLastCrash(since: launch, retryAfter: delay * 2)
             }
             return
         }

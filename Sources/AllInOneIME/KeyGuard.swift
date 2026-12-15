@@ -20,7 +20,8 @@ import os
 /// loop, every key of every app waited on this process's main thread). Its callback answers each key at once from what
 /// the main thread publishes (`KeyTapState`: whether something of ours that takes keys shows, the keys taken), and hands
 /// the main thread only a key that something may want, and ⌃V, waiting at most `askLimit` for its answer
-/// (`MainQueueAsk`). Until it catches up the tap swallows those keys, including the one that timed out.
+/// (`MainQueueAsk`). The tap keeps the key that timed out (its handler may have started), then only ⌃V and
+/// plain panel keys until the main thread catches up.
 ///
 /// The tap is on only while this input method is in use (a field of its own attached): with another input method no key
 /// of any app waits on this process.
@@ -177,8 +178,11 @@ private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             // macOS turned the tap off: a key waited too long (the main thread didn't answer in time, or this thread
             // didn't get to it), or secure input's user input. On again, while it's wanted.
-            if type == .tapDisabledByTimeout { log.error("the key tap timed out: macOS turned it off, on again") }
-            if let port, state.withLock(\.attached) { CGEvent.tapEnable(tap: port, enable: true) }
+            if type == .tapDisabledByTimeout { log.error("the key tap timed out: macOS turned it off") }
+            // Finish enabling before detach can clear attached and turn the tap off.
+            state.withLock {
+                if $0.attached, let port { CGEvent.tapEnable(tap: port, enable: true) }
+            }
             return pass
         }
         if TerminalPaste.passesTap(type, event) { return pass }
