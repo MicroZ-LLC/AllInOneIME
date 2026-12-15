@@ -119,7 +119,7 @@ public struct SessionServices {
     /// Ask AI with what's in front (Composer+AskRows.swift): a reader made now, on the session's thread, run off it (it
     /// may block for seconds), nil from it when nothing is readable. Nil: this shell reads no window (the default: Windows
     /// and the others answer "nothing readable" to a request that points, and never list Ask AI with what's in front).
-    public var frontContext: ((_ app: String?) -> (@Sendable () -> FrontContext?)?)?
+    public var frontContext: ((_ app: String?) -> (@Sendable () throws -> FrontContext?)?)?
     /// Whether the shell has permission to read windows, without making a reader or asking for permission.
     public var frontContextAllowed: () -> Bool = { true }
     /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be

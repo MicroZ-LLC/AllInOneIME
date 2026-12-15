@@ -53,8 +53,8 @@ extension InputSession {
             return composer.recognized(text, image: image, id: request)
         case let .recognitionFailed(error, request):
             return composer.recognitionFailed(composer.messages.reply.describe(failure: error), id: request)
-        case let .front(context, timedOut, request):
-            return frontAnswered(context, timedOut: timedOut, id: request)
+        case let .front(outcome, request, focus):
+            return frontAnswered(outcome, id: request, focus: focus)
         case let .frontPaused(request):
             return composer.frontPaused(id: request)
         default:
@@ -83,10 +83,9 @@ extension InputSession {
     /// for the app, and a field that may not be read now (`frontMayBeRead`), answer nothing readable at once: nothing waits
     /// for a read that won't come.
     func readFront(_ id: Int) {
-        guard frontMayBeRead(), let reader = services.frontContext?(app) else {
-            return perform(composer.frontContextRead(nil, id: id))
-        }
-        tasks.readFront(reader, id: id)
+        guard frontMayBeRead() else { return perform(composer.frontContextRefused(.privateField, id: id)) }
+        guard let reader = services.frontContext?(app) else { return perform(composer.frontContextRead(nil, id: id)) }
+        tasks.readFront(reader, id: id, focus: fieldSession)
     }
 
     /// Whether the field is a Chromium browser's that the shell couldn't tell apart from a password field, secure input
@@ -100,11 +99,18 @@ extension InputSession {
     /// The window's read answered (`TaskUpdate.front`): to the composer, or, not read in time, why not (and whether
     /// something was waiting to be sent). Read, the end of the time it stands for the window (`Composer.aheadFor`) is told
     /// as a pause's (`Composer.aheadStale`: Ask AI's rows' read no longer named once it is over).
-    func frontAnswered(_ context: FrontContext?, timedOut: Bool, id: Int) -> [Composer.Effect] {
-        if !timedOut, context != nil { tasks.frontPause(id, after: Composer.aheadFor) }
-        guard timedOut else { return composer.frontContextRead(context, id: id) }
-        let words = InterfaceWords(language: composer.messages.language)
-        return composer.frontContextFailed(FrontContext.timedOut(words, sending: composer.startsWhenFrontRead), id: id)
+    func frontAnswered(_ outcome: FrontContextOutcome, id: Int, focus: Int) -> [Composer.Effect] {
+        switch outcome {
+        case let .read(context):
+            if context != nil { tasks.frontPause(id, after: Composer.aheadFor) }
+            return composer.frontContextRead(context, id: id)
+        case let .refused(refusal):
+            if refusal == .passwordField { passwordFieldTold(true, focus: focus) }
+            return composer.frontContextRefused(refusal, id: id)
+        case .timedOut:
+            let words = InterfaceWords(language: composer.messages.language)
+            return composer.frontContextFailed(FrontContext.timedOut(words, sending: composer.startsWhenFrontRead), id: id)
+        }
     }
 
     /// Reads the browser page context (if `@reply` or `@agent` applies), passing the raw `PageContext` (or nil).

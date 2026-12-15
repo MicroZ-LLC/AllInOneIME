@@ -28,11 +28,11 @@ enum FrontContextReader {
     /// The reader for `app` (the app being typed in), made on the main thread, where the pointer is read; nil where
     /// nothing can be read (no Accessibility, no such process, the input method's own app).
     @MainActor
-    static func reader(for app: String?) -> (@Sendable () -> FrontContext?)? {
+    static func reader(for app: String?) -> (@Sendable () throws -> FrontContext?)? {
         guard let app, !isOwn(app), AXIsProcessTrusted(), let pid = FocusedField.process(of: app), pid != getpid() else { return nil }
         let mouse = NSEvent.mouseLocation, height = NSScreen.screens.first?.frame.height ?? 0
         let pointer = CGPoint(x: mouse.x, y: height - mouse.y)  // top-left origin, as Accessibility has it
-        return { read(app: app, pid: pid, pointer: pointer) }
+        return { try read(app: app, pid: pid, pointer: pointer) }
     }
 
     /// The input method's own apps (the input method, its settings, its installer): never read.
@@ -45,8 +45,8 @@ enum FrontContextReader {
 
     /// The window in front of `pid` (`app`), as `reader` says, named as the app is (its localized name). Any thread but
     /// the main one.
-    static func read(app: String, pid: pid_t, pointer: CGPoint) -> FrontContext? {
-        guard !SecureInput.isOn else { return nil }
+    static func read(app: String, pid: pid_t, pointer: CGPoint) throws -> FrontContext? {
+        guard !SecureInput.isOn else { throw FrontContextRefusal.privateField }
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? app
         // A Chromium browser tells no field of its page until its tree is woken (its password check answers unknown
         // then: `FieldInfo.chromiumBrowser`): woken first, as for `@agent` (only where it was off, counted with
@@ -63,36 +63,55 @@ enum FrontContextReader {
         let focused = browser ? builtFocus(application, by: deadline)
             : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
         // The wake takes time, and the focus may move between the key and the read: secure input is asked again.
-        guard !SecureInput.isOn, let focused, isNoPassword(focused, by: deadline) else { return nil }
+        guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
+        switch passwordState(focused, by: deadline) {
+        case false: break
+        case true: throw FrontContextRefusal.passwordField
+        case nil: throw FrontContextRefusal.privateField
+        }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
             source = conversation(above: focused, deadline: deadline)
         } else if browser || app == safari || electron {
-            do {
-                source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: browser ? wokenBudget : budget,
-                                                        windowFocus: focused).map(FrontContext.Source.page)
-            } catch { return nil }
+            source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: browser ? wokenBudget : budget,
+                                                    windowFocus: focused).map(FrontContext.Source.page)
         } else if app == finder {
             source = files(in: application, deadline: deadline)
         }
-        return FrontContextWays.context(app: app, name: name, read: source, mayReadWindow: {
-            (try? PageContextReader.checkedFocus(application, expected: focused)) != nil
+        var refusal: FrontContextRefusal?
+        let context = FrontContextWays.context(app: app, name: name, read: source, mayReadWindow: {
+            do {
+                _ = try PageContextReader.checkedFocus(application, expected: focused)
+                return true
+            } catch let error as FrontContextRefusal {
+                refusal = error
+                return false
+            } catch {
+                refusal = .privateField
+                return false
+            }
         }) {
             FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget).read(application)
         }
+        if let refusal { throw refusal }
+        return context
     }
 
-    /// Whether `element` is surely no password field: its role and subrole read in 0.25 s at most each (a busy Electron or
-    /// Chromium app may miss 0.05 s), three ways (`FrontWindowNodes.isPassword(role:subrole:)`, as the window's walk takes
-    /// either: revision 6); one that can't be told is taken for one (0.7.7, revision 5).
-    static func isNoPassword(_ element: AXUIElement, by deadline: TimeInterval = .infinity) -> Bool {
+    /// Whether `element` is a password field (`true`), surely not one (`false`), or unknown (`nil`): its role and
+    /// subrole read in 0.25 s at most each (`FrontWindowNodes.isPassword(role:subrole:)`).
+    static func passwordState(_ element: AXUIElement, by deadline: TimeInterval = .infinity) -> Bool? {
         let left = deadline - ProcessInfo.processInfo.systemUptime
-        guard left > 0 else { return false }
+        guard left > 0 else { return nil }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.25, left))))
         var role: CFTypeRef?, subrole: CFTypeRef?
         let roleRead = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
         let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
-        return FrontWindowNodes.isPassword(role: (roleRead, role), subrole: (subroleRead, subrole)) == false
+        return FrontWindowNodes.isPassword(role: (roleRead, role), subrole: (subroleRead, subrole))
+    }
+
+    /// Whether `element` is surely no password field: one that can't be told is taken for one (0.7.7, revision 5).
+    static func isNoPassword(_ element: AXUIElement, by deadline: TimeInterval = .infinity) -> Bool {
+        passwordState(element, by: deadline) == false
     }
 
     // MARK: A chat app's conversation

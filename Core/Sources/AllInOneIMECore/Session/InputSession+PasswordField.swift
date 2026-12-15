@@ -226,7 +226,8 @@ extension InputSession {
         guard before != .yes, passwordField == .yes else { return }
         autocompleteLeft(.unseen)
         suggestionsSecure()
-        if composer.oneAt != nil { perform([.showPanel]) }
+        let ahead = composer.aheadGateChanged()
+        if !ahead.isEmpty { perform(ahead) } else if composer.oneAt != nil { perform([.showPanel]) }
     }
 
     /// Whether the shell was asked about this field (`askPasswordField`: as it took the focus, mostly) and hasn't

@@ -134,13 +134,11 @@ enum PageContextReader {
         try? readPage(pid: pid, pointer: pointer, budget: budget, windowFocus: nil)
     }
 
-    private enum Refusal: Error { case privateField }
-
     /// A missing page may leave the window readable. A privacy refusal must stop the whole read, even if the
     /// focus moves again. For a window read, keep checking the field that authorized it (`windowFocus`)
     /// and take the window's title where the web area tells none (Safari).
     static func readPage(pid: pid_t, pointer: CGPoint, budget: TimeInterval, windowFocus: AXUIElement?) throws -> PageContext? {
-        guard !FocusedField.isOwn(pid) else { throw Refusal.privateField }
+        guard !FocusedField.isOwn(pid) else { throw FrontContextRefusal.privateField }
         let deadline = Date().addingTimeInterval(budget)
         boundCalls()
         let app = AXUIElementCreateApplication(pid)
@@ -184,11 +182,13 @@ enum PageContextReader {
         }
         var snapshot = Snapshot(focusPath: focusPath, focused: focusPath.first, pointer: hit, viewport: viewport, deadline: deadline)
         let page = snapshot.node(web)  // out of time: what was read by then
+        _ = try checkedFocus(app, expected: windowFocus ?? focused)
         let milliseconds = String(format: "%.0f", (budget - deadline.timeIntervalSinceNow) * 1000)
         let selection = focusPath.first.flatMap { string($0, kAXSelectedTextAttribute) } ?? string(web, kAXSelectedTextAttribute)
         let windowTitle = windowFocus != nil ? window.flatMap { string($0, kAXTitleAttribute) } : nil
         let title = FrontWindowNodes.pageTitle(web: string(web, kAXTitleAttribute), window: windowTitle)
         let context = PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection, viewport: viewport)
+        _ = try checkedFocus(app, expected: windowFocus ?? focused)
         // Counts only, never text: whether a read came too soon after the tree was woken (few elements, the focus not
         // in it yet) or ran out of time, and whether a message box's thread was taken.
         let ended = snapshot.cutShort ?? "all read", focus = focusPath.isEmpty ? "not in the page" : "in the page"
@@ -198,14 +198,17 @@ enum PageContextReader {
 
     /// Check each new focus while the tree is being built, including one outside the web area.
     static func checkedFocus(_ app: AXUIElement, expected: AXUIElement?) throws -> AXUIElement? {
-        guard !SecureInput.isOn else { throw Refusal.privateField }
+        guard !SecureInput.isOn else { throw FrontContextRefusal.privateField }
         guard let focused = element(app, kAXFocusedUIElementAttribute) else {
-            if expected != nil { throw Refusal.privateField }
+            if expected != nil { throw FrontContextRefusal.privateField }
             return nil
         }
-        if let expected, !CFEqual(focused, expected) { throw Refusal.privateField }
-        guard FrontContextReader.isNoPassword(focused) else { throw Refusal.privateField }
-        return focused
+        if let expected, !CFEqual(focused, expected) { throw FrontContextRefusal.privateField }
+        switch FrontContextReader.passwordState(focused) {
+        case false: return focused
+        case true: throw FrontContextRefusal.passwordField
+        case nil: throw FrontContextRefusal.privateField
+        }
     }
 
     /// The page's elements as `PageNode`s: only those inside the viewport, plus the way to the focused field.
