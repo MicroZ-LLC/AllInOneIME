@@ -66,7 +66,8 @@ private struct MainThreadOnly<Value>: @unchecked Sendable {
 }
 
 /// The clipboard source handed to the reader's queue for one read (`ClipboardRecorder.readOffMain`; unchecked: its copies
-/// are read there only, one read at a time, and meanwhile the main thread reads only its change count and access, which
+/// are read there only, each through a connection of its own (one read at a time, but for one beside a read past its
+/// time: `ClipboardReader`), and meanwhile the main thread reads only its change count and access, which
 /// `SystemClipboard` asks AppKit for, never the reader's connection).
 private struct ReadElsewhere: @unchecked Sendable {
     let value: ClipboardSource
@@ -141,7 +142,7 @@ public final class ClipboardRecorder {
     /// data over only when it is read, and may be slow to (Excel, a remote desktop, a large image), which the main thread
     /// would wait for. Not read within it, the copy isn't recorded. Nil: read at once, on the calling thread (tests).
     public var readLimit: TimeInterval?
-    /// A read off the main thread is under way (`readLimit`): a later change waits for it, then is looked at.
+    /// A read off the main thread is under way, its time not up (`readLimit`): a later change waits for it, then is looked at.
     private var reading = false
     /// A look is under way (`poll`): an image kept within it (made ready at once, or ready as ⌃V looks) isn't told as kept
     /// later.
@@ -233,22 +234,21 @@ public final class ClipboardRecorder {
     /// The copy at change count `count` read off the main thread (on `ClipboardReader`'s queue), then recorded on it as
     /// `poll` records one, as copied now; not where it wasn't read within `seconds`, something else was copied meanwhile
     /// (the next look reads that one), or the history was cleared or turned off. A text kept is told as kept later
-    /// (`keptLater`; an image is as it is kept). `reading` until the read ends, in time or not: a look meanwhile starts no
-    /// other read behind it (an app that never hands its data over would pile them up).
+    /// (`keptLater`; an image is as it is kept). `reading` until the read ends or its time is up: a look meanwhile starts
+    /// no other read behind it. One that hangs (a frozen app's) holds nothing up after that: a later copy is read beside
+    /// it (`ClipboardReader`), and what it reads at last is dropped.
     private func readOffMain(count: Int, limit: Int, within seconds: TimeInterval) {
         reading = true
-        let (source, date, generation, deadline) = (ReadElsewhere(source), now(), store.generation, Date().addingTimeInterval(seconds))
+        let (source, date, generation) = (ReadElsewhere(source), now(), store.generation)
         let recorded = MainThreadOnly { [weak self] (copied: Copied?) in
             guard let self else { return }
             reading = false
             guard let copied, self.source.changeCount == count, store.generation == generation else { return }
             if record(copied, count: count, date: date, limit: limit, quick: false) == .recorded, case .text = copied { keptLater?() }
         }
-        ClipboardReader.queue.async {
-            // Its time ran out before its turn (a read before it still running): never read, as one not read in time.
-            let copied = Date() <= deadline ? Self.read(source.value) : nil
-            let inTime = Date() <= deadline
-            DispatchQueue.main.async { recorded.value(inTime ? copied : nil) }
+        // What was read, or nil at `seconds` if it isn't by then (never read at all where its turn hadn't come).
+        ClipboardReader.read(within: seconds, { Self.read(source.value) }) { copied in
+            DispatchQueue.main.async { recorded.value(copied) }
         }
     }
 

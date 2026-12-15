@@ -222,7 +222,8 @@ final class LanguagePackManager: ObservableObject {
         if pack == .chinesePinyin { silentUpdate?.cancel() }
         do {
             try store.remove(pack)
-            (states[pack.id], sizes[pack.id], measuring[pack.id]) = (nil, nil, nil)
+            // Known gone: `state` answers so, never reading its install.json again on the main thread.
+            (states[pack.id], sizes[pack.id], measuring[pack.id]) = (.notInstalled, nil, nil)
             log.notice("language pack \(pack.id, privacy: .public) removed")
         } catch {
             states[pack.id] = .failed((error as? LocalizedError)?.errorDescription ?? "\(error)")

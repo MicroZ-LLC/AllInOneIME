@@ -609,20 +609,7 @@ public struct ClaudeSessionStore: Sendable {
         }
     }
 
-    /// The provider settings in `user` (the user's settings.json) written for `--settings`, readable by the user only
-    /// (an `env` may hold a key); nil, and no file, when there are none or `user` can't be read.
-    public func writeProviderSettings(from user: URL) -> URL? {
-        guard let settings = (try? Data(contentsOf: user)).flatMap(ClaudeSession.providerSettings),
-              (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
-            try? FileManager.default.removeItem(at: providerSettingsFile)
-            return nil
-        }
-        if (try? Data(contentsOf: providerSettingsFile)) != settings {
-            guard (try? settings.write(to: providerSettingsFile, options: .atomic)) != nil else { return nil }
-        }
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)
-        return providerSettingsFile
-    }
+    // The provider settings written for `--settings` (`writeProviderSettings`): ClaudeSession+UserSettings.swift.
 
     /// What the input method keeps of a session besides its id: the highest placeholder number given out per kind
     /// (`Redaction.Kind`), so that a value hidden in a later question never gets a placeholder an earlier one had (the
