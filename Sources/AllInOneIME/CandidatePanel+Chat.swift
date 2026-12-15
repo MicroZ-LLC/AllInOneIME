@@ -29,7 +29,7 @@ struct ChatPanelLook: CandidateChatLook {
     func beginFade(_ view: CandidateView) -> Bool { view.beginChatFade() }
     func endFade(_ view: CandidateView, _ begun: Bool) { view.endChatFade(begun) }
     func drawMarks(_ view: CandidateView, dark: Bool) { view.drawChatMarks(dark: dark) }
-    func mouse(_ view: CandidateView, _ event: NSEvent?) -> Bool { view.chatMouse(event) }
+    func mouse(_ view: CandidateView, _ event: NSEvent?) -> Bool { view.continueMouse(event) || view.chatMouse(event) }
 }
 
 extension CandidateView {
@@ -166,6 +166,7 @@ extension CandidateView {
     /// with the bottom of the panel.
     func fitChat(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {
         (rowsShift, rowsClip, overflow) = (0, nil, 0)
+        updateContinueToolTip(width: width)
         guard let chat = model.chat, rowsBottom > rowsTop else { return }
         let start = rowLayouts.indices.contains(chat.current) ? rowLayouts[chat.current].frame.minY : rowsTop
         let rows = rowsBottom - rowsTop
@@ -206,8 +207,8 @@ extension CandidateView {
 
     // MARK: - Strings
 
-    /// The header of a conversation: who answers, a little heavier, and the round ("Claude · 第 2 轮"), then the lines
-    /// above the rows (a selection's, a screenshot's).
+    /// The header of a conversation: who answers, a little heavier, and the round ("Claude · 第 2 轮"), room for its button
+    /// (`chatHeaderSpacer`), then the lines above the rows (a selection's, a screenshot's).
     func chatHeader(_ chat: PanelModel.Chat) -> NSAttributedString {
         let out = NSMutableAttributedString()
         let parts = chat.title.components(separatedBy: " · ")
@@ -217,6 +218,7 @@ extension CandidateView {
             out.append(NSAttributedString(string: "  ·  ", attributes: [.font: Fonts.comment, .foregroundColor: NSColor.tertiaryLabelColor]))
         }
         out.append(NSAttributedString(string: round, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor]))
+        if let spacer = chatHeaderSpacer(chat) { out.append(spacer) }
         if let lines = model.headerText {
             out.append(NSAttributedString(string: "\n" + lines, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor]))
         }
@@ -409,10 +411,12 @@ extension CandidateView {
         context.endTransparencyLayer()
     }
 
-    /// Over the rows: a hairline under the header; while earlier rounds are above the view, the name of the round just
-    /// above it on a pill at the top ("↑ 第 1 轮"), and a thin scroll indicator on the right while the rows don't all fit.
+    /// Over the rows: a hairline under the header, the button at its right end; while earlier rounds are above the view,
+    /// the name of the round just above it on a pill at the top ("↑ 第 1 轮"), and a thin scroll indicator on the right
+    /// while the rows don't all fit.
     func drawChatMarks(dark: Bool) {
         guard let chat = model.chat else { return }
+        drawContinueButton(dark: dark)
         let p = Metrics.padding, lineInset = p + Metrics.rowInsetX
         if let headerFrame, model.handoff == nil {
             Self.hairline(y: headerFrame.maxY + Metrics.rowInsetY - 0.5, from: lineInset, to: bounds.width - lineInset)

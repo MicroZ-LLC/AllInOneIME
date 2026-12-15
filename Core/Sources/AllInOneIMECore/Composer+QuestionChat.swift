@@ -405,9 +405,18 @@ extension Composer {
         return .consumed([.showPanel])
     }
 
+    /// Where the conversation's button goes on (`PanelModel.Chat.continueButton`, owner 2026-12-15): ⌘⏎'s first, as shown
+    /// (`handoffShown`): the input method's session where the questions went to it, else `Config.questionContinueIn`'s
+    /// first offered. Nil outside a conversation and while an answer comes in (⌘⏎ does nothing then either).
+    public var continueTarget: ChatHandoff.Destination? {
+        isQuestionChat && phase == .choosing ? handoffShown.first : nil
+    }
+
     /// Goes on where the choice `digit` (one-based: ⌥1, ⌥2 …) of those shown is: what its ⌥digit does, and a click on it
-    /// in the panel (`SessionEvent.handoff`). Nothing while they aren't shown, or past them.
+    /// in the panel (`SessionEvent.handoff`). Nothing while they aren't shown, or past them. `0`: the conversation's
+    /// button clicked, ⌘⏎'s first without the list (`continueTarget`); no key does that.
     public func handOff(digit: Int) -> [Effect] {
+        if digit == 0 { return continueTarget.map { handOff(to: $0) } ?? [] }
         let choices = handoffShown
         guard showsHandoff, choices.indices.contains(digit - 1) else { return [] }
         return handOff(to: choices[digit - 1])

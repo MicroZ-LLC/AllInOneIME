@@ -385,7 +385,10 @@ There is no round limit, with any AI. ⌘⏎ at any round shows where the conver
 and their number (the footer says "⌥+number continue"; while an answer is still coming in ⌘⏎ does nothing, and never
 reaches the app); ⌫ hides them again. What you type then is the first message there; only ⌥1, ⌥2 … send it (⏎ asks
 nothing more, and opens nothing). A question about selected text or a screenshot takes that text along (a screenshot's as
-it was read), quoted as a block of its own. The choices:
+it was read), quoted as a block of its own. With the mouse, one click on the button at the right end of the title line
+("↗ Continue in Claude", naming the place) goes straight to the first choice, without the list: the input method's own
+session resumed in Terminal when the questions went to it (see below), else the first of the list below. The button
+never takes the keys: ⏎, ⇧⏎, the digits and the arrows do what they did, and its tooltip names ⌘⏎. The choices:
 
 - **The coding agents installed** on this Mac, each by its name: the one `@agent` hands to first (⌥1), then the others
   (Claude Code, Gemini CLI, Kiro CLI, your own command from Settings → Commands → Agent). Each opens an interactive session in
@@ -453,7 +456,8 @@ typed or picked, or one @'s Ask AI row highlighted; not for the magic key alone,
 secure input), with a new conversation made ready then (Codex and the ACP agents open it in the process they have;
 Claude Code's process starts again on a new session id), so the answer doesn't wait; it ends after 15 idle minutes, and
 a follow-up after that resumes its conversation. As with any AI a conversation has no round limit, and ⌘⏎ offers continuing the
-same conversation in Terminal first (`claude --resume`, `codex resume`, `agy --conversation`, `kiro-cli chat --resume-id`);
+same conversation in Terminal first (`claude --resume`, `codex resume`, `agy --conversation`, `kiro-cli chat --resume-id`;
+one click on the title's "↗ Continue in Claude" does it at once);
 Start Over under the choice begins a new one. Never two processes on one conversation: ⌘⏎ ends the session's own
 process first and waits for it (killed if it hasn't ended within half a second), Terminal's CLI holds the conversation's
 lock while it runs (`lockf` on `<session folder>/locks/<id>.lock`, waiting for ours to be let go), and the conversation
