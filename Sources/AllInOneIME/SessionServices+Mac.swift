@@ -32,7 +32,7 @@ extension SessionServices {
         services.warmsConnections = true
         // librime's session once it has deployed; without the Chinese pack it never starts (Latin letters).
         services.levelOne = {
-            if let session = RimeService.shared.makeSession() { return .engine(session) }
+            if let session = RimeReadinessLogger.makeSession() { return .engine(session) }
             return RimeService.shared.isStarted ? .starting : .none
         }
         services.engineIsValid = { ($0 as? RimeSession)?.isValid ?? true }

@@ -217,8 +217,14 @@ public enum HTTPProviders {
     }
 }
 
-/// Reads a server-sent event stream: the `data:` lines, each turned into events by `HTTPProviders`.
+/// Reads a server-sent event stream: the `data:` lines, each turned into events by `HTTPProviders`. It ends with the
+/// connection, at `[DONE]`, at the Claude API's `message_stop`, or `afterStop` after the answer's stop.
 enum SSEStream {
+    /// How long a stream is read on after its answer's stop (a `.messageStop`: Claude's stop reason, Gemini's and the
+    /// OpenAI-compatible finish reason, the hosted service's stop) for what comes after it (the usage, `[DONE]`): a server,
+    /// or a proxy on the way, may keep the connection open after its last event, and the answer is over by then.
+    static let afterStop: TimeInterval = 1
+
     /// `warmth` told of an answer (`ConnectionWarmth.answered`). `throwingUnanswered`: an OpenAI-compatible stream in
     /// #248's pattern ends with `UnansweredStream` (asked again without streaming, `StreamingSupport`): one of Chat
     /// Completions chunks with no text in any, not with nothing; one with an error in an object outside the `data:` lines,
@@ -249,22 +255,8 @@ enum SSEStream {
                     // An OpenAI-compatible service's object outside the `data:` lines, after them or in their place: a
                     // problem object, or (sent as `application/json`) the whole answer, not streamed.
                     var check = StreamCheck(provider: provider, secret: secret, json: http.mimeType == "application/json")
-                    for try await line in bytes.lines {
-                        guard line.hasPrefix("data:") else {
-                            do {
-                                for event in try check.read(line: line) { continuation.yield(event) }
-                            } catch let problem as ProviderError where throwingUnanswered {
-                                throw UnansweredStream(problem: problem)
-                            }
-                            continue  // event names, comments, keep-alives
-                        }
-                        let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-                        if payload.isEmpty { continue }
-                        if payload == "[DONE]" { break }
-                        let events = try HTTPProviders.events(fromData: payload, provider: provider, hiding: secret)
-                        check.read(payload: payload, events: events)
-                        for event in events { continuation.yield(event) }
-                    }
+                    try await read(bytes, provider: provider, secret: secret, check: &check,
+                                   throwingUnanswered: throwingUnanswered, into: continuation)
                     if throwingUnanswered, check.unanswered { throw UnansweredStream() }
                     continuation.finish()
                 } catch {
@@ -273,5 +265,90 @@ enum SSEStream {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    static func shouldIgnore(_ error: any Error, ended: Bool) -> Bool {
+        ended && (error as? URLError)?.code == .cancelled
+    }
+
+    /// `bytes`' lines, their events yielded to `continuation`, until the stream's end: the connection's, `[DONE]`, the
+    /// Claude API's `message_stop`, or `afterStop` after the answer's stop (`StreamEnd`).
+    private static func read(_ bytes: HTTPStream.Body, provider: Provider, secret: String?, check: inout StreamCheck,
+                             throwingUnanswered: Bool,
+                             into continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation) async throws {
+        let stopped = StreamEnd(bytes)
+        defer { stopped.disarm() }
+        do {
+            for try await line in bytes.lines {
+                let events: [BedrockStreamEvent]
+                if line.hasPrefix("data:") {
+                    let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+                    if payload.isEmpty { continue }
+                    if payload == "[DONE]" { break }
+                    events = try HTTPProviders.events(fromData: payload, provider: provider, hiding: secret)
+                    check.read(payload: payload, events: events)
+                    if events.isEmpty, provider == .anthropic, HTTPProviders.isMessageStop(payload) { break }
+                } else {
+                    do {
+                        events = try check.read(line: line)
+                    } catch let problem as ProviderError where throwingUnanswered {
+                        throw UnansweredStream(problem: problem)
+                    }
+                }
+                for event in events { continuation.yield(event) }
+                if events.contains(where: \.isStop) { stopped.arm() }
+            }
+        } catch let error where shouldIgnore(error, ended: stopped.ended) {
+            // Its answer over, the connection left open: ended `afterStop` after its stop.
+        }
+    }
+}
+
+/// Ends a stream's request `SSEStream.afterStop` after its answer's stop (`arm`), unless it ended first (`disarm`):
+/// its reading then ends with `URLError(.cancelled)`, and `ended` says the stream is over.
+private final class StreamEnd: Sendable {
+    private let body: HTTPStream.Body
+    private let state = Locked<(timer: DispatchWorkItem?, ended: Bool)>(initialState: (nil, false))
+
+    init(_ body: HTTPStream.Body) {
+        self.body = body
+    }
+
+    var ended: Bool { state.withLock { $0.ended } }
+
+    func arm() {
+        state.withLock { state in
+            guard state.timer == nil else { return }
+            let timer = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.state.withLock { $0.ended = true }
+                self.body.cancel()
+            }
+            state.timer = timer
+            DispatchQueue.global().asyncAfter(deadline: .now() + SSEStream.afterStop, execute: timer)
+        }
+    }
+
+    func disarm() {
+        state.withLock {
+            $0.timer?.cancel()
+            $0.timer = nil
+        }
+    }
+}
+
+extension BedrockStreamEvent {
+    /// The answer's stop (`messageStop`).
+    var isStop: Bool {
+        if case .messageStop = self { return true }
+        return false
+    }
+}
+
+extension HTTPProviders {
+    /// The Claude API's last event (`{"type": "message_stop"}`): nothing comes after it.
+    static func isMessageStop(_ payload: String) -> Bool {
+        let object = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any]
+        return object?["type"] as? String == "message_stop"
     }
 }

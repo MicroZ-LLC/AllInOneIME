@@ -230,6 +230,9 @@ public struct Updater: Sendable {
     /// This Mac's install ID (`InstallID`), when it is sent: only the manifest's request carries it, in its User-Agent
     /// (`manifestUserAgent`). Nil (or not an install ID): every request as it always was.
     public var installID: String?
+    /// The most the manifest, and then its signature, each take to arrive (`fetch`), however slowly a server sends them:
+    /// a byte now and then keeps the request's own timeout from ever ending it, and the session's is the archive's hour.
+    public var manifestTimeout: TimeInterval = 60
 
     public init(manifestURL: URL, publicKey: Data = Updater.publicKey,
                 configuration: URLSessionConfiguration? = nil, currentVersion: String = AppVersion.string,
@@ -363,8 +366,29 @@ public struct Updater: Sendable {
 
     /// A small file (the manifest, its signature) of at most `limit` bytes: refused as soon as it's longer, as it
     /// comes, never read whole first. Redirects only to the same host or allinoneime.com (`ManifestRedirects`).
-    /// `userAgent`: the manifest's, with the install ID; nil leaves the system's.
+    /// `userAgent`: the manifest's, with the install ID; nil leaves the system's. Not there within `manifestTimeout`:
+    /// unreachable, as a request that timed out is.
     private func fetch(_ url: URL, limit: Int, userAgent: String? = nil) async throws -> Data {
+        let unreachable = UpdateError.unreachable(url.host ?? url.absoluteString)
+        let seconds = manifestTimeout
+        return try await withThrowingTaskGroup(of: Data?.self) { group in
+            group.addTask { try await self.read(url, limit: limit, userAgent: userAgent) }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+                return nil
+            }
+            defer { group.cancelAll() }
+            while let next = try await group.next() {
+                if let data = next { return data }
+                // The time is up; or the check was stopped, and the read says how it ended.
+                if !Task.isCancelled { throw unreachable }
+            }
+            throw unreachable
+        }
+    }
+
+    /// `fetch`'s request, read to its end.
+    private func read(_ url: URL, limit: Int, userAgent: String?) async throws -> Data {
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
         var data = Data()

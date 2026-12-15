@@ -46,7 +46,7 @@ public final class RimeService {
     /// it is no longer waiting, librime's maintenance for it is under way (or over), so librime is never found idle in
     /// between.
     public var isReady: Bool {
-        guard isStarted, !redeployPending, !isSyncing else { return false }
+        guard isStarted, !isShuttingDown, !redeployPending, !isSyncing else { return false }
         return api.pointee.is_maintenance_mode() == 0
     }
 
@@ -100,7 +100,7 @@ public final class RimeService {
     /// characters (nil: none, as before). Called again, or meanwhile on another thread, it returns once librime started.
     public func start(sharedDataDir: URL, userDataDir: URL, logDir: URL?, fullCheck: Bool = false, openCCDir: URL? = nil) throws {
         startLock.lock(); defer { startLock.unlock() }
-        guard !isStarted else { return }
+        guard !isStarted, !isShuttingDown else { return }
         try Self.prepareUserFolder(sharedDataDir: sharedDataDir, userDataDir: userDataDir, logDir: logDir, openCCDir: openCCDir)
         let trail = Self.trail
         trail.begin(in: logDir ?? userDataDir)
@@ -185,7 +185,7 @@ public final class RimeService {
     /// the last deployment is compiled anew, written in the second librime recorded or not (`datePatches`);
     /// `invalidateGeneratedSchema`: all of it, written since or not (the personal dictionaries').
     public func redeploy(invalidateGeneratedSchema: Bool = false) {
-        guard isStarted else { return }
+        guard isStarted, !isShuttingDown else { return }
         redeployLock.lock()
         redeployWanted = true
         invalidateSchemaWanted = invalidateSchemaWanted || invalidateGeneratedSchema
@@ -244,7 +244,7 @@ public final class RimeService {
             }
         }
         deployedSince = asked
-        generation += 1
+        bumpGeneration()
         api.pointee.cleanup_all_sessions()
         setDeploymentStatus(.deploying)
         beforeMaintenance?()
@@ -265,7 +265,7 @@ public final class RimeService {
     public func syncUserData(done: ((Bool) -> Void)? = nil) -> Bool {
         guard isReady else { return false }
         setSyncing(true)
-        generation += 1
+        bumpGeneration()
         api.pointee.cleanup_all_sessions()
         let api = self.api
         DispatchQueue.global(qos: .utility).async {
@@ -307,9 +307,6 @@ public final class RimeService {
         #endif
     }
 
-    /// Bumped by `redeploy()`; sessions from an older generation are invalid.
-    public private(set) var generation = 0
-
     /// Blocks until deployment finishes or the timeout passes. Returns `isReady`.
     @discardableResult
     public func waitUntilReady(timeout: TimeInterval) -> Bool {
@@ -322,20 +319,8 @@ public final class RimeService {
         return isReady
     }
 
-    public func makeSession() -> RimeSession? {
-        guard isReady else { return nil }
-        return RimeSession(api: api, generation: generation)
-    }
-
-    /// Schema in use for new sessions (for status output).
-    public func currentSchemaName() -> String? {
-        guard let session = makeSession() else { return nil }
-        var buffer = [CChar](repeating: 0, count: 256)
-        // One byte short: librime copies the id with strncpy, which leaves no NUL after one that fills what it is told
-        // (String(cString:) of the buffer would trap); the last byte stays 0, and a longer id comes back cut.
-        guard api.pointee.get_current_schema(session.id, &buffer, buffer.count - 1) != 0 else { return nil }
-        return String(cString: buffer)
-    }
+    let sessionState = Locked(initialState: SessionState())
+    let sessionCreateLock = NSLock()
 }
 
 /// One librime session per input controller.
@@ -351,7 +336,7 @@ public final class RimeSession: PinyinEngine {
         guard id != 0 else { return nil }
     }
 
-    private var isCurrentGeneration: Bool { generation == RimeService.shared.generation }
+    private var isCurrentGeneration: Bool { !RimeService.shared.isShuttingDown && generation == RimeService.shared.generation }
 
     deinit {
         // After a redeploy librime already destroyed this session and may have reused its id.

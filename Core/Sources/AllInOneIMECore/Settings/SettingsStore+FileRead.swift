@@ -34,4 +34,24 @@ extension SettingsStore {
         took(read.exists ? read.config : fresh.map { .success($0()) } ?? read.config, dated: read.date)
         return true
     }
+
+    /// Snapshot the unsaved fields on the window's thread. The returned work uses only values, so closing the
+    /// window needn't wait for disk access or notify any of the window's observers from a worker.
+    public func saveOnQuit(words: (field: String, shown: [String])? = nil) -> @Sendable () -> Void {
+        guard persists, canSave, let written else { return {} }
+        return { [config, configURL] in
+            do {
+                if config != written {
+                    try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL)
+                }
+                if let words {
+                    let current = SettingsStore(configURL: configURL)
+                    current.saveWords(field: words.field, shown: words.shown)
+                    if current.saveError != nil || !current.canSave { Self.log.error("Couldn't save hidden words on quit") }
+                }
+            } catch {
+                Self.log.error("Couldn't save settings on quit")
+            }
+        }
+    }
 }

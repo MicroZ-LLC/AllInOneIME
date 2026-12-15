@@ -110,13 +110,19 @@ extension Config {
 extension ScreenText {
     /// `recognize`, and the image made smaller for an AI that can see it (`PromptImage`; nil: none could be made). An
     /// image with no text in it (a chart, a photo) comes back without text, the image alone, where it could be made.
-    static func recognizeWithImage(_ image: Data, with recognizer: any TextRecognizer,
-                                   languages: [String]) async throws -> (ScreenText?, PromptImage?) {
-        let small = recognizer.downscaled(image, longSide: PromptImage.longSide)
-        do {
-            return (try await recognize(image, with: recognizer, languages: languages), small)
-        } catch Problem.noText where small != nil {
-            return (nil, small)
+    /// Both within `timeout`: the image is made smaller beside the reading, off the pool (it blocks), and a huge one that
+    /// takes long ends the read at its time (`Problem.timedOut`) as a slow reading does.
+    static func recognizeWithImage(_ image: Data, with recognizer: any TextRecognizer, languages: [String],
+                                   timeout: TimeInterval = ScreenText.timeout) async throws -> (ScreenText?, PromptImage?) {
+        try await firstOf(seconds: timeout) {
+            async let small = SessionTasks.offThePool { recognizer.downscaled(image, longSide: PromptImage.longSide) }
+            do {
+                let text = try await recognize(image, with: recognizer, languages: languages, timeout: timeout)
+                return (text, await small)
+            } catch Problem.noText {
+                guard let small = await small else { throw Problem.noText }
+                return (nil, small)
+            }
         }
     }
 }

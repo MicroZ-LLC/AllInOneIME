@@ -127,6 +127,12 @@ public enum HTTPStream {
             AsyncIterator(reader: reader)
         }
 
+        /// The request stopped before its end (the rest isn't wanted: a stream whose answer is over, its connection left
+        /// open): what arrived is still read, then `URLError(.cancelled)`. Nothing happens once it's done.
+        func cancel() {
+            reader.cancel()
+        }
+
         /// The body's lines (UTF-8).
         public var lines: Lines<Body> { Lines(self) }
     }
