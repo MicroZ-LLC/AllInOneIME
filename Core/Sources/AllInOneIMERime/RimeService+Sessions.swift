@@ -1,40 +1,120 @@
+import AllInOneIMECore
 import Foundation
 
 extension RimeService {
-    /// Called once by the input method on readiness. Helpers that only deploy need no session.
-    public func prewarmSession() {
-        guard isStarted, !prewarmsSessions else { return }
-        prewarmsSessions = true
-        prepareIfNeeded(generation)
+    struct SessionState {
+        var generation = 0
+        var lastDuration: TimeInterval = 0
+        var lastGeneration: Int?
+        var prewarms = false
+        var prepared: RimeSession?
+        var shuttingDown = false
     }
 
-    /// Create one session per generation ahead of typing. If a key got there first, it already made one.
-    func prepareIfNeeded(_ requested: Int) {
-        guard prewarmsSessions, requested == generation, lastSessionGeneration != requested else { return }
-        guard isReady else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                RimeService.shared.prepareIfNeeded(requested)
-            }
-            return
+    private static let prewarmQueue = DispatchQueue(label: "AllInOneIME.rimePrewarm", qos: .utility)
+
+    /// Bumped by redeploy and sync so older sessions are marked stale and prewarming runs for the new generation.
+    public var generation: Int { sessionState.withLock { $0.generation } }
+
+    /// Time spent creating the last session, including the first after a sync or redeploy.
+    var lastSessionDuration: TimeInterval { sessionState.withLock { $0.lastDuration } }
+
+    var isShuttingDown: Bool { sessionState.withLock { $0.shuttingDown } }
+
+    func bumpGeneration() {
+        let (stale, requested): (RimeSession?, Int?) = sessionState.withLock { state in
+            state.generation += 1
+            let previous = state.prepared
+            state.prepared = nil
+            return (previous, state.prewarms && !state.shuttingDown ? state.generation : nil)
         }
-        preparedSession = createSession()
+        _ = stale
+        if let requested { schedulePrepare(requested) }
+    }
+
+    /// Stops future prewarming and blocks new session creation while librime is shutting down.
+    func beginShutdown() {
+        sessionState.withLock { $0.shuttingDown = true }
+    }
+
+    /// Waits on the shutdown worker for any in-flight off-main `create_session()` before finalizing librime.
+    func waitForSessionCreation() {
+        sessionCreateLock.lock()
+        sessionCreateLock.unlock()
+    }
+
+    /// Called once by the input method on readiness. Helpers that only deploy need no session.
+    public func prewarmSession() {
+        guard isStarted else { return }
+        let requested: Int? = sessionState.withLock { state in
+            guard !state.prewarms, !state.shuttingDown else { return nil }
+            state.prewarms = true
+            return state.generation
+        }
+        if let requested { schedulePrepare(requested) }
+    }
+
+    private func schedulePrepare(_ requested: Int, after delay: TimeInterval = 0) {
+        let work = { RimeService.shared.prepareIfNeeded(requested) }
+        if delay > 0 {
+            Self.prewarmQueue.asyncAfter(deadline: .now() + delay, execute: work)
+        } else {
+            Self.prewarmQueue.async(execute: work)
+        }
+    }
+
+    /// Create one session per generation off the main thread. If a key got there first, it already made one.
+    func prepareIfNeeded(_ requested: Int) {
+        guard shouldPrepare(requested) else { return }
+        guard isReady else { return schedulePrepare(requested, after: 0.05) }
+        sessionCreateLock.lock()
+        guard shouldPrepare(requested) else { return sessionCreateLock.unlock() }
+        guard isReady else {
+            sessionCreateLock.unlock()
+            return schedulePrepare(requested, after: 0.05)
+        }
+        let session = createSession(for: requested)
+        let dropped: RimeSession? = sessionState.withLock { state in
+            guard let session, requested == state.generation, !state.shuttingDown, state.prepared == nil else {
+                return session
+            }
+            state.prepared = session
+            return nil
+        }
+        sessionCreateLock.unlock()
+        _ = dropped
+    }
+
+    private func shouldPrepare(_ requested: Int) -> Bool {
+        sessionState.withLock { state in
+            state.prewarms && !state.shuttingDown && requested == state.generation && state.lastGeneration != requested
+        }
     }
 
     public func makeSession() -> RimeSession? {
         guard isReady else { return nil }
-        if let prepared = preparedSession {
-            preparedSession = nil
-            if prepared.isValid { return prepared }
+        sessionCreateLock.lock()
+        defer { sessionCreateLock.unlock() }
+        guard isReady else { return nil }
+        if let prepared = sessionState.withLock({ state -> RimeSession? in
+            let session = state.prepared
+            state.prepared = nil
+            return session
+        }), prepared.isValid {
+            return prepared
         }
-        return createSession()
+        return createSession(for: generation)
     }
 
-    private func createSession() -> RimeSession? {
+    private func createSession(for requested: Int) -> RimeSession? {
         let start = DispatchTime.now().uptimeNanoseconds
-        let session = RimeSession(api: api, generation: generation)
-        lastSessionDuration = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000_000
-        lastSessionGeneration = generation
-        Self.log.info(String(format: "librime session creation took %.2f ms (generation %d)", lastSessionDuration * 1000, generation))
+        let session = RimeSession(api: api, generation: requested)
+        let duration = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000_000
+        sessionState.withLock { state in
+            state.lastDuration = duration
+            if session != nil { state.lastGeneration = requested }
+        }
+        Self.log.info(String(format: "librime session creation took %.2f ms (generation %d)", duration * 1000, requested))
         return session
     }
 

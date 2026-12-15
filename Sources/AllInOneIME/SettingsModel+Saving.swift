@@ -15,6 +15,7 @@ extension SettingsModel {
     /// AppKit closes the window after the reply to terminate. Its close and focus callbacks must not save again.
     func saveOnQuit() -> @Sendable () -> Void {
         quitting = true
+        if store.persists, store.canSave { WeekStatsShared.keepOwnCommands(from: config) }
         return store.saveOnQuit(words: wordsEdited ? (wordsField, wordsShown) : nil)
     }
 }

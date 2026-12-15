@@ -44,6 +44,13 @@ enum WeekStatsShared {
         store.stats.keepCommands(WeekStats.ownCommandNames(config), from: .own)
     }
 
+    /// Prunes deleted or renamed command names in memory against `config`, without reading disk or opening an unused
+    /// store (used when saving on quit).
+    static func keepOwnCommands(from config: Config) {
+        guard isUsers, let store = given else { return }
+        store.stats.keepCommands(WeekStats.ownCommandNames(config), from: .own)
+    }
+
     /// `week` as it is now, shown or copied (`keepOwnCommands` first).
     static func snapshot(_ week: WeekStats.Week) -> WeekStats.Snapshot {
         keepOwnCommands()

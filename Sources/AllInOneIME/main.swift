@@ -92,8 +92,8 @@ private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
     guard QuitCleanup.begin() else { return }
     QuitCleanup.run([
         { CommandRunner.stopAll() }, { sharedConverter.stopQuestionSessions() },
-        { _ = SessionServices.englishWordsWriter.drain(within: 0.5) },
-        { _ = ClipboardHistoryStore.drain(within: 0.5) }
+        { _ = SessionServices.englishWordsWriter.drain(within: 0.5) }, { _ = ClipboardHistoryStore.drain(within: 0.5) },
+        { RimeService.shutDownBeforeExit() }
     ], snapshot: {
         let stats = WeekStatsShared.given
         let save = SettingsWindow.shared.saveOnQuit()
