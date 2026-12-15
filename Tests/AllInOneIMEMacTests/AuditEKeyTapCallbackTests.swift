@@ -49,11 +49,17 @@ struct AuditEKeyTapCallbackTests {
         #expect(report["first"] == "true" && report["duplicate"] == "true", "lost a posted ⌃V: \(report)")
     }
 
+    @Test func aDisableNotificationCannotTurnTheTapBackOnAfterDetach() throws {
+        let report = try ControllerOffMainChild.run("tap-detach")
+        #expect(report["enabled"] == "false", "the callback enabled a detached tap: \(report)")
+    }
+
     /// Give the child access to the file-private callback. The signal lets the test change focus precisely after
     /// routing and before the main queue answers, without guessing how long to sleep on a busy test machine.
     static func copyGuard(_ source: URL, to directory: URL) throws -> String {
         let copy = directory.appendingPathComponent(source.lastPathComponent)
         let code = try String(contentsOf: source, encoding: .utf8)
+            .replacingOccurrences(of: "CGEvent.tapEnable(", with: "TestPort.tapEnable(")
         try (code + "\n" + harness).write(to: copy, atomically: true, encoding: .utf8)
         return copy.path
     }
@@ -62,6 +68,30 @@ struct AuditEKeyTapCallbackTests {
     import AllInOneIMECore
 
     private func AXIsProcessTrusted() -> Bool { false }
+
+    // Let detach overtake a pending enable if it can. If the two are serialized, finish the enable first.
+    private enum TestPort {
+        static let enabling = DispatchSemaphore(value: 0)
+        static let disabled = DispatchSemaphore(value: 0)
+        static let enabled = OSAllocatedUnfairLock(initialState: true)
+
+        static func tapEnable(tap: CFMachPort, enable: Bool) {
+            if enable {
+                enabling.signal()
+                _ = disabled.wait(timeout: .now() + 1)
+            }
+            enabled.withLock { $0 = enable }
+            if !enable { disabled.signal() }
+        }
+    }
+
+    private extension KeyGuard {
+        func installTestPort() {
+            guard let port = CFMachPortCreate(nil, { _, _, _, _ in }, nil, nil) else { exit(3) }
+            tap = port
+            keyTap.port = port
+        }
+    }
 
     private enum MainQueueAsk {
         static let asked = DispatchSemaphore(value: 0)
@@ -91,9 +121,27 @@ struct AuditEKeyTapCallbackTests {
             case "tap-stall": stall()
             case "tap-client": stuckClient()
             case "tap-posted": posted()
+            case "tap-detach": detach()
             case "tap-queued", "tap-started": focus(queued: way == "tap-queued")
             default: exit(3)
             }
+        }
+
+        static func detach() {
+            KeyGuard.shared.attach(first, wantsKeys: { true }) { _ in true }
+            KeyGuard.shared.installTestPort()
+            let done = DispatchSemaphore(value: 0)
+            Thread {
+                guard let event = CGEvent(source: nil) else { exit(3) }
+                _ = keyTap.callback(.tapDisabledByUserInput, event)
+                TestPort.enabling.signal()  // also allow a callback that queues re-enabling on the main thread
+                done.signal()
+            }.start()
+            guard TestPort.enabling.wait(timeout: .now() + 3) == .success else { exit(3) }
+            KeyGuard.shared.detach(first)
+            guard done.wait(timeout: .now() + 3) == .success else { exit(3) }
+            OffMain.pump(0.05)
+            OffMain.say("enabled", TestPort.enabled.withLock { $0 })
         }
 
         // The mark at the tap is the only evidence of this post. Deliver the app's restamped copy

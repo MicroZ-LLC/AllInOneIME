@@ -136,6 +136,17 @@ struct AuditECrashReportTests {
 
     // MARK: - The newest of a folder
 
+    /// A writer truncating a mapped report can kill the reader with SIGBUS. Check the read options directly
+    /// rather than racing the writer against the test process.
+    @Test func reportsStillBeingWrittenAreNeverMemoryMapped() throws {
+        let file = StringCatalogTests.root.appendingPathComponent("Sources/AllInOneIMEMac/CrashReports.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let code = source.replacingOccurrences(of: #"//.*"#, with: "", options: .regularExpression)
+        for option in [".mappedIfSafe", ".alwaysMapped"] {
+            #expect(!code.contains(option), "CrashReports requests \(option) for a live file")
+        }
+    }
+
     @Test func theNewestIsTheInputMethodsReportModifiedLast() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AuditECrashReports-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -245,6 +245,44 @@ struct AuditEWatchdogTests {
         #expect(seconds.map { $0 >= 1 && $0 < 10 } == true, "\(stages)")
     }
 
+    // MARK: - The input method's watchdog, in its sources
+
+    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    /// The Swift source at `path` without comments.
+    func code(_ path: String) throws -> String {
+        try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line in line.range(of: "//").map { line[..<$0.lowerBound] } ?? line }
+            .joined(separator: "\n")
+    }
+
+    /// The text of the first call of `name` in `code`: from its name to its closing parenthesis.
+    static func call(_ name: String, in code: String) -> String? {
+        guard let start = code.range(of: name + "(") else { return nil }
+        var depth = 0
+        for index in code[start.upperBound...].indices {
+            switch code[index] {
+            case "(": depth += 1
+            case ")" where depth == 0: return String(code[start.lowerBound...index])
+            case ")": depth -= 1
+            default: break
+            }
+        }
+        return nil
+    }
+
+    /// HangLog makes the input method's watchdog from `StallWatch.standard` (its defaults are the old watch's), with
+    /// ticks at most a quarter second apart so it can catch a brief wait.
+    @Test func theInputMethodsWatchdogIsMadeFromTheStandardWatch() throws {
+        let hangLog = try code("Sources/AllInOneIME/HangLog.swift")
+        let made = try #require(Self.call("MainThreadWatchdog", in: hangLog), "HangLog makes no MainThreadWatchdog")
+        #expect(made.contains(".standard"), "the watchdog isn't made from StallWatch.standard: \(made)")
+        let every = try #require(made.range(of: "every: "), "no explicit tick interval: \(made)")
+        let interval = try #require(Double(made[every.upperBound...].prefix { $0.isNumber || $0 == "." }))
+        #expect(interval > 0 && interval <= 0.25, "the watchdog can miss a quarter-second wait: \(made)")
+    }
+
     // MARK: - Helpers
 
     /// The lines told so far, once one starting with `prefix` is among them (or `seconds` passed).

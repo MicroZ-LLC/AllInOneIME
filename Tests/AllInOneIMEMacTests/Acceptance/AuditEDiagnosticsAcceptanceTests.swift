@@ -20,6 +20,11 @@ struct AuditEDiagnosticsAcceptanceTests {
         #expect(result.values["crash"] == "EXC_NEW", "\(result.values)")
     }
 
+    @Test func anOlderReportAtLaunchDoesNotHideOneCreatedAfterLaunch() async throws {
+        let result = try await Child.run("created")
+        #expect(result.values["crash"] == "EXC_NEW", "\(result.values)")
+    }
+
     @Test func theApplicationTerminatesOnAnExceptionInAnEvent() async throws {
         let (control, normal) = try await Child.invoke("control")
         try #require(control == 0 && normal.contains("raising in sendEvent"), "\(control): \(normal)")
@@ -95,7 +100,7 @@ extension HangDiagnosticsAcceptanceChild {
         Seen.shared.finish()
     }
 
-    func lateCrash() {
+    func lateCrash(partialAtLaunch: Bool) {
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
         guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
               folder.path.hasPrefix(home + "/") else { exit(4) }
@@ -111,8 +116,9 @@ extension HangDiagnosticsAcceptanceChild {
             let old = folder.appendingPathComponent("AllInOneIME-old.ips")
             let new = folder.appendingPathComponent("AllInOneIME-new.ips")
             try (header(-60) + "{\"exception\":{\"type\":\"EXC_OLD\"}}").write(to: old, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: old.path)
             let partial = header(-1) + "{\"exception\":"
-            try partial.write(to: new, atomically: true, encoding: .utf8)
+            if partialAtLaunch { try partial.write(to: new, atomically: true, encoding: .utf8) }
             let watchdog = HangLog.start()
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             try (partial + "{\"type\":\"EXC_NEW\"}}").write(to: new, atomically: true, encoding: .utf8)

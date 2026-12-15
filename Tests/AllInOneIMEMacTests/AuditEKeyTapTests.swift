@@ -91,6 +91,28 @@ struct AuditEKeyTapTests {
         #expect(state.route(keyDown: false, keyCode: Self.down, flags: 0) == .pass, "a second key up of it")
     }
 
+    /// A hung main thread cannot publish a new focus or close the panel. Typing and system shortcuts must
+    /// still work even if the last published panel stays around indefinitely.
+    @Test func whileTheMainThreadIsBehindKeysPassWithoutAskingItUntilItAnswers() {
+        var state = Self.attached(wantsKeys: true)
+        state.mainDidNotAnswer()
+        let space: Int64 = 49
+        let keys: [(Int64, UInt64)] = [
+            (Self.a, 0), (Self.a, Self.shift), (Self.v, 0), (space, 0),
+            (Self.tab, Self.command), (space, Self.control), (Self.escape, Self.option | Self.command),
+            (space, Self.command), (Self.a, Self.command), (Self.a, Self.control)
+        ]
+        for (key, flags) in keys {
+            for down in [true, false] {
+                #expect(state.route(keyDown: down, keyCode: key, flags: flags) == .pass,
+                        "key \(key) flags \(flags) down \(down)")
+            }
+        }
+        #expect(state.mainBehind && state.takenKeys.isEmpty)
+        state.mainAnswers()
+        #expect(state.route(keyDown: true, keyCode: Self.a, flags: 0) == .askMain)
+    }
+
     /// While the main thread catches up, panel keys still belong to the panel, including their releases.
     @Test func whileTheMainThreadIsBehindPanelKeysAreTakenWithoutAskingIt() {
         var state = Self.attached(wantsKeys: true)
