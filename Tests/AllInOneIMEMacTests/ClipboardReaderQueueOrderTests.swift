@@ -26,8 +26,9 @@ struct ClipboardReaderQueueOrderTests {
     @Test func aReadBehindAHungReadNeverRunsBesideOneOnTheNewQueue() async {
         let overlap = Overlap()
 
-        // X: runs 1.0 s, its limit is 0.3 s. It is on the queue first.
-        async let x: String? = ClipboardReader.read(within: 0.3) { overlap.run(sleeping: 1.0, returning: "X") }
+        // X: runs 1.0 s, its limit is 0.3 s. It is on the queue first. It is not counted: a read
+        // past its limit is meant to run on beside the reads on the new queue.
+        async let x: String? = ClipboardReader.read(within: 0.3) { Thread.sleep(forTimeInterval: 1.0); return "X" }
         try? await Task.sleep(for: .milliseconds(100))
 
         // W: queued right after X, so it waits on the old queue. Its limit is long.
