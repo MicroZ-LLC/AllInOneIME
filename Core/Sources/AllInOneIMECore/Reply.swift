@@ -196,6 +196,11 @@ extension Prompt {
     /// Bump when the wording of `replySystem` or `replyMessage` changes (part of `@reply`'s cache key).
     public static let replyVersion = 2
 
+    /// What `replyMessage` says when the window's latest message is the user's own (`ReplyContext.followUp`): the replies
+    /// follow it up, rather than answer the message before it again.
+    public static let replyFollowUp = "The latest message in <window> is the user's own: write 3 follow-ups to it, what "
+        + "the user would send next after it, not replies to the messages before it."
+
     /// The instructions of `@reply`: three replies, separated by "---", shaped for the kind of app (a chat message, an
     /// email body), in `tone`.
     public static func replySystem(tone: AppTone, appClass: AppClass) -> String {
