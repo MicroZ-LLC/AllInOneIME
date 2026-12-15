@@ -144,6 +144,10 @@ public struct Config: Codable, Equatable, Sendable {
     /// `@agent` typed in Chrome takes the page along (`PageContext`: the field, its form, the selection, the visible text),
     /// when the input method may use Accessibility. On by default.
     public var agentPageContext: Bool
+    /// Who the user is in the window in front (Settings → Privacy → Your name): their names as others see them there,
+    /// separated by commas (display names in Slack, WeChat, mail). Said to the AI only with a request that takes the
+    /// window (`Prompt.yourName`). Empty by default: nothing fills it in.
+    public var yourName: String = ""
     /// `@agent` with Claude Code runs as a Claude Code background session, with a notification when it's done
     /// (false: an interactive session in Terminal). Other agents always open in Terminal.
     public var claudeInBackground: Bool
@@ -403,13 +407,10 @@ public struct Config: Codable, Equatable, Sendable {
         timeoutSeconds: 15
     )
 
-    /// The default `maxTokens` before 0.6.7, which a config file of then holds: read as `Config.default`'s.
-    static let oldDefaultMaxTokens = 1000
-
     /// Every key a config file may hold (`allKeys`: what the Assistant's checks and changes know as the config's own).
     enum CodingKeys: String, CodingKey, CaseIterable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
-        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext
+        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext, yourName
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey
@@ -499,7 +500,7 @@ public struct Config: Codable, Equatable, Sendable {
         // A kind this version doesn't know (a later one's) is Claude Code, not an error.
         agent = (try? c.decodeIfPresent(AgentKind.self, forKey: .agent)).flatMap { $0 } ?? d.agent
         agentCommand = try c.decodeIfPresent([String].self, forKey: .agentCommand) ?? d.agentCommand
-        agentPageContext = try c.decodeIfPresent(Bool.self, forKey: .agentPageContext) ?? d.agentPageContext
+        (agentPageContext, yourName) = try Self.decodeFront(c, default: d)
         claudeInBackground = try c.decodeIfPresent(Bool.self, forKey: .claudeInBackground) ?? d.claudeInBackground
         rememberQuestions = try c.decodeIfPresent(Bool.self, forKey: .rememberQuestions) ?? d.rememberQuestions
         questionContinueIn = Self.questionContinueIn(in: c)
@@ -703,7 +704,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(extensionPreferences, forKey: .extensionPreferences)
         try c.encode(agent, forKey: .agent)
         try c.encode(agentCommand, forKey: .agentCommand)
-        try c.encode(agentPageContext, forKey: .agentPageContext)
+        try encodeFront(into: &c)
         try c.encode(claudeInBackground, forKey: .claudeInBackground)
         try encodeQuestions(into: &c)
         try c.encode(menuBarIcon, forKey: .menuBarIcon)
@@ -844,14 +845,6 @@ public struct Config: Codable, Equatable, Sendable {
     }
 }
 
-/// The candidate panel's layout for a word being typed (`Config.candidateLayout`).
-public enum CandidateArrangement: String, Codable, CaseIterable, Sendable {
-    /// One under the other, numbered on the left (↑↓ move, -/= turn the page): what 0.6.2 and earlier showed.
-    case vertical
-    /// Side by side, as macOS's own panel (← → move, ↑↓ or -/= turn the page): the default.
-    case horizontal
-}
-
 /// The key that switches the input language (`Config.switchKey`).
 public enum SwitchKey: String, Codable, CaseIterable, Sendable {
     /// A tap of Shift: the default.
@@ -881,6 +874,9 @@ extension Optional where Wrapped == String {
 
 extension Config {
     static let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "config")
+
+    /// The default `maxTokens` before 0.6.7, which a config file of then holds: read as `Config.default`'s.
+    static let oldDefaultMaxTokens = 1000
 }
 
 extension CustomCommand {

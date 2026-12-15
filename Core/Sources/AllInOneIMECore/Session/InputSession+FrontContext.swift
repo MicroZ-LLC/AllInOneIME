@@ -98,10 +98,12 @@ extension InputSession {
 
     /// The window's read answered (`TaskUpdate.front`): to the composer, or, not read in time, why not (and whether
     /// something was waiting to be sent). Read, the end of the time it stands for the window (`Composer.aheadFor`) is told
-    /// as a pause's (`Composer.aheadStale`: Ask AI's rows' read no longer named once it is over).
+    /// as a pause's (`Composer.aheadStale`: Ask AI's rows' read no longer named once it is over). Read, it says who the
+    /// user is in it (`Config.yourName`), wherever it goes (`Prompt.yourName`).
     func frontAnswered(_ outcome: FrontContextOutcome, id: Int, focus: Int) -> [Composer.Effect] {
         switch outcome {
-        case let .read(context):
+        case var .read(context):
+            context?.yourName = services.loadSettings().yourName
             if context != nil { tasks.frontPause(id, after: Composer.aheadFor) }
             return composer.frontContextRead(context, id: id)
         case let .refused(refusal):

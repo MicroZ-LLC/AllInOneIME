@@ -1449,7 +1449,7 @@ public final class InputSession {
         }
         let request = SessionTasks.Request(input: input, escapedLayers: escapedLayers, command: command, plan: plan, fresh: fresh,
                                            replyPage: replyPage.text, replyPageEscapedLayers: replyPage.escapedLayers,
-                                           replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation)
+                                           replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation, yourName: composer.yourNameForText)
         tasks.convert(request, id: id, in: place(generates: command?.kind == .generate), services: services)
     }
 
@@ -1540,7 +1540,8 @@ public final class InputSession {
         case let .recipients(found, note, query):
             perform(composer.receiveRecipients(found, note: note, for: query))
         case let .page(context):
-            pageWaiters.removeValue(forKey: id)?(context)
+            // Who the user is on it (`Config.yourName`), said with it (`PageContext.prompt`, `Prompt.replyMessage(_:page:)`).
+            pageWaiters.removeValue(forKey: id)?(context?.with(yourName: services.loadSettings().yourName))
         case let .notice(text):
             say(text)
         case let .agentStarted(page):
