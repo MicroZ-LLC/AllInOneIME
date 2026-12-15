@@ -34,24 +34,30 @@ enum AuditDeadline {
 // MARK: - H21: cancelling a language pack install stops tar
 
 struct AuditLanguagePackCancelAcceptanceTests {
-    /// Runs the given program in tar's place, with the launcher's own environment (tar's own 300 s timeout).
+    /// Lose the notification in one run. Keep that reproduction finite even if cancellation waits for tar's timeout.
     struct LongTar: ProcessLauncher {
         let executable: URL
+        let loseExit: Bool
         let base = FoundationProcessLauncher()
         var canLaunch: Bool { base.canLaunch }
-        var environment: [String: String] { base.environment.filter { $0.key != "ALLINONEIME_TAR_TIMEOUT" } }
+        var environment: [String: String] {
+            var environment = base.environment
+            environment["ALLINONEIME_TAR_TIMEOUT"] = loseExit ? "5" : nil
+            return environment
+        }
         var loginEnvironment: [String: String] { base.loginEnvironment }
         func isRunnable(_ program: URL) -> Bool { base.isRunnable(program) }
         func launch(_ spec: LaunchSpec) throws -> any LaunchedProcess {
             var redirected = spec
             redirected.executable = executable
+            if loseExit { redirected.onExit = nil }
             return try base.launch(redirected)
         }
     }
 
     #if !os(Windows)
-    @Test(.timeLimit(.minutes(1)))
-    func cancellingTheInstallStopsTarAndEndsTheUnpackAtOnce() async throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func cancellingTheInstallStopsTarAndEndsTheUnpackAtOnce(loseExit: Bool) async throws {
         let directory = TestScratch.temporary("audit-tar-cancel-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let pidFile = directory.appendingPathComponent("tar.pid")
@@ -68,7 +74,7 @@ struct AuditLanguagePackCancelAcceptanceTests {
             """
         try Data(script.utf8).write(to: tar)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tar.path)
-        let platform = Platform(processes: LongTar(executable: tar))
+        let platform = Platform(processes: LongTar(executable: tar, loseExit: loseExit))
         let archive = directory.appendingPathComponent("pack.tar.xz")
         let unpacked = directory.appendingPathComponent("data", isDirectory: true)
         try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
@@ -113,7 +119,7 @@ struct AuditLanguagePackCancelAcceptanceTests {
 final class AuditTrickleProtocol: URLProtocol, @unchecked Sendable {
     enum Answer: Sendable {
         case whole(Data)
-        case trickle
+        case trickle(Locked<Int>)
     }
 
     private static let answers = Locked(initialState: [String: Answer]())
@@ -145,12 +151,13 @@ final class AuditTrickleProtocol: URLProtocol, @unchecked Sendable {
         case let .whole(data):
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)
-        case .trickle:
+        case let .trickle(sent):
             let end = Date().addingTimeInterval(120)
             while Date() < end {
                 Thread.sleep(forTimeInterval: 0.2)
                 if isStopped.withLock({ $0 }) { return }
                 client?.urlProtocol(self, didLoad: Data(" ".utf8))
+                sent.withLock { $0 += 1 }
             }
             client?.urlProtocolDidFinishLoading(self)
         case nil:
@@ -176,7 +183,7 @@ struct AuditUpdateManifestTimeoutAcceptanceTests {
         return updater
     }
 
-    func expectFailsWithinTheManifestTimeout(_ updater: Updater, _ what: String) async {
+    func expectFailsWithinTheManifestTimeout(_ updater: Updater, _ what: String, sent: Locked<Int>) async {
         let started = Date()
         let check = Task { _ = try await updater.fetchManifest() }
         // The code as it was reads until the resource timeout: an hour.
@@ -189,7 +196,9 @@ struct AuditUpdateManifestTimeoutAcceptanceTests {
         case .success:
             Issue.record("a \(what) that never ended was taken as complete")
         case let .failure(error):
-            #expect(error is UpdateError, "\(error)")
+            #expect(error as? UpdateError == .unreachable("127.0.0.1"), "\(error)")
+            #expect(sent.withLock { $0 } >= 2, "the check never received a trickle from \(what)")
+            #expect(waited >= 0.9, "the check gave up on \(what) before manifestTimeout = 1")
             #expect(waited < 3, "the check took \(String(format: "%.1f", waited)) s to give up on \(what), with manifestTimeout = 1")
         }
     }
@@ -197,17 +206,19 @@ struct AuditUpdateManifestTimeoutAcceptanceTests {
     @Test(.timeLimit(.minutes(1)))
     func aManifestThatTricklesInFailsWithinManifestTimeout() async throws {
         let base = "http://127.0.0.1/audit-trickle-\(UUID().uuidString.prefix(8).lowercased())/"
-        AuditTrickleProtocol.serve(base + "update.json", .trickle)
+        let sent = Locked(initialState: 0)
+        AuditTrickleProtocol.serve(base + "update.json", .trickle(sent))
         AuditTrickleProtocol.serve(base + "update.json.sig", .whole(Data("c2lnbmF0dXJl".utf8)))
-        await expectFailsWithinTheManifestTimeout(try updater(base), "the manifest")
+        await expectFailsWithinTheManifestTimeout(try updater(base), "the manifest", sent: sent)
     }
 
     @Test(.timeLimit(.minutes(1)))
     func aSignatureThatTricklesInFailsWithinManifestTimeout() async throws {
         let base = "http://127.0.0.1/audit-trickle-\(UUID().uuidString.prefix(8).lowercased())/"
         AuditTrickleProtocol.serve(base + "update.json", .whole(Data(#"{"schema":1}"#.utf8)))
-        AuditTrickleProtocol.serve(base + "update.json.sig", .trickle)
-        await expectFailsWithinTheManifestTimeout(try updater(base), "the signature")
+        let sent = Locked(initialState: 0)
+        AuditTrickleProtocol.serve(base + "update.json.sig", .trickle(sent))
+        await expectFailsWithinTheManifestTimeout(try updater(base), "the signature", sent: sent)
     }
 }
 

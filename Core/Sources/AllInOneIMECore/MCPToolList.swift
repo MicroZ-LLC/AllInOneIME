@@ -181,21 +181,57 @@ public enum MCPToolList {
             for try await byte in body { data.append(byte) }
             return message(in: data)
         }
-        for try await line in body.lines where line.hasPrefix("data:") {
-            let event = Data(line.dropFirst(5).trimmingCharacters(in: .whitespaces).utf8)
-            guard let message = (try? JSONSerialization.jsonObject(with: event)) as? [String: Any], message["method"] == nil,
-                  message["id"] as? Int == id else { continue }
+        var stream = Events()
+        for try await byte in body {
+            guard let message = stream.read(byte), message["method"] == nil, message["id"] as? Int == id else { continue }
             return message
         }
-        return nil
+        guard let last = stream.finish(), last["method"] == nil, last["id"] as? Int == id else { return nil }
+        return last
     }
 
-    /// The JSON-RPC answer in a response: its body, or the last `data:` event of a server-sent events body.
+    /// The JSON-RPC answer in a response: its body, or the last message in a server-sent events body.
     static func message(in data: Data) -> [String: Any]? {
         if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { return object }
-        let events = String(decoding: data, as: UTF8.self).components(separatedBy: .newlines)
-            .filter { $0.hasPrefix("data:") }.map { String($0.dropFirst(5)).trimmingCharacters(in: .whitespaces) }
-        return events.reversed().lazy.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }.first
+        var stream = Events(), last: [String: Any]?
+        for byte in data {
+            if let message = stream.read(byte) { last = message }
+        }
+        return stream.finish() ?? last
+    }
+
+    /// HTTPStream.lines skips empty lines. SSE needs them: a blank line ends an event, whose data fields are
+    /// joined with LF. Recognize CR, LF and CRLF even across chunks, without waiting for a byte after a final CR.
+    private struct Events {
+        private var line = Data()
+        private var event = Data()
+        private var afterCR = false
+
+        mutating func read(_ byte: UInt8) -> [String: Any]? {
+            defer { afterCR = byte == 13 }
+            if byte == 10 && afterCR { return nil }
+            guard byte == 10 || byte == 13 else {
+                line.append(byte)
+                return nil
+            }
+            guard !line.isEmpty else {
+                defer { event = Data() }
+                guard !event.isEmpty else { return nil }
+                return try? JSONSerialization.jsonObject(with: event) as? [String: Any]
+            }
+            defer { line.removeAll(keepingCapacity: true) }
+            if line.starts(with: "data:".utf8) {
+                let value = line.dropFirst(5)
+                event.append(value.dropFirst(value.first == 32 ? 1 : 0))
+                event.append(10)
+            }
+            return nil
+        }
+
+        /// Some servers close the response without the last blank line.
+        mutating func finish() -> [String: Any]? {
+            read(13) ?? read(13)
+        }
     }
 
     static func withTimeout<T: Sendable>(_ timeout: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T {

@@ -42,8 +42,8 @@ public struct ProcessGitRunner: GitRunning {
         }
     }
 
-    private static func runNow(_ executable: URL, _ arguments: [String], directory: URL, environment: [String: String],
-                               timeout: TimeInterval) throws -> GitResult {
+    static func runNow(_ executable: URL, _ arguments: [String], directory: URL, environment: [String: String],
+                       timeout: TimeInterval, captured: Captured = Captured()) throws -> GitResult {
         let out = Pipe(), err = Pipe()
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
@@ -79,7 +79,6 @@ public struct ProcessGitRunner: GitRunning {
             throw ExtensionSourceError.git("Can't start \(executable.path): \(String(cString: strerror(spawned)))")
         }
         let reading = DispatchGroup()
-        let captured = Captured()
         for (pipe, isError) in [(out, false), (err, true)] {
             reading.enter()
             // As it comes, not to the end of the pipe first: something git starts in the background (a credential
@@ -91,6 +90,7 @@ public struct ProcessGitRunner: GitRunning {
         }
         let (exited, exit) = waitForExit(pid)
         if exited.wait(timeout: .now() + timeout) == .timedOut {
+            _ = captured.take()  // discard further output even while stopping the group
             // Its whole group (ssh and whatever else it started).
             kill(-pid, SIGTERM)
             if exited.wait(timeout: .now() + 1) == .timedOut {
@@ -139,7 +139,7 @@ public struct ProcessGitRunner: GitRunning {
 
     /// What the two pipes held, read on two threads as it comes. Once taken, what they still read (a background job
     /// left holding them) is dropped.
-    private final class Captured: @unchecked Sendable {
+    final class Captured: @unchecked Sendable {
         private let lock = NSLock()
         private var output = Data(), errors = Data()
         private var taken = false
@@ -160,6 +160,7 @@ public struct ProcessGitRunner: GitRunning {
         func take() -> (Data, Data) {
             lock.withLock {
                 taken = true
+                defer { (output, errors) = (Data(), Data()) }
                 return (output, errors)
             }
         }

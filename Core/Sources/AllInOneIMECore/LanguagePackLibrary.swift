@@ -188,14 +188,14 @@ public struct LanguagePackLibrary: Sendable {
 
     /// The system's tar (bsdtar): refuses entries with ".." or an absolute path and doesn't extract
     /// through links; no owners, extended attributes or Mac metadata. Blocks the calling thread (never the main one: an
-    /// install runs in a task) until tar has ended, `unpackTimeout` at most. `started` is told tar as soon as it runs.
+    /// install runs in a task) until tar has ended, `unpackTimeout` at most. `cancellation` can end the wait early.
     static func unpack(_ archive: URL, into folder: URL, processes: any ProcessLauncher = Platform.current.processes,
-                       started: ((any LaunchedProcess) -> Void)? = nil) throws {
+                       cancellation: ProcessOutput.Cancellation? = nil) throws {
         let timeout = processes.environment["ALLINONEIME_TAR_TIMEOUT"].flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
             ?? unpackTimeout
         let tar = try ProcessOutput.gather(systemTar, ["-x", "-J", "-f", archive.path, "-C", folder.path, "--no-same-owner",
                                                        "--no-xattrs", "--no-mac-metadata", "--no-acls", "--no-fflags"],
-                                           timeout: timeout, processes: processes, started: started)
+                                           timeout: timeout, processes: processes, cancellation: cancellation)
         guard !tar.timedOut else {
             throw LanguagePackError.unpack(ProcessOutput.TimedOut(program: systemTar.lastPathComponent, seconds: timeout).localizedDescription)
         }
@@ -210,36 +210,20 @@ public struct LanguagePackLibrary: Sendable {
     /// a slow disk, `unpackTimeout` at most).
     static func unpackUnlessCancelled(_ archive: URL, into folder: URL) async throws {
         let processes = Platform.current.processes  // the task's (a test's override), not the thread's
-        let tar = Locked<(process: (any LaunchedProcess)?, cancelled: Bool)>(initialState: (nil, false))
+        let cancellation = ProcessOutput.Cancellation()
         let unpacked: Result<Void, Error> = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 Thread.detachNewThread {
                     continuation.resume(returning: Result {
-                        try unpack(archive, into: folder, processes: processes) { process in
-                            let cancelled = tar.withLock { tar in
-                                tar.process = process
-                                return tar.cancelled
-                            }
-                            if cancelled { stop(process) }
-                        }
+                        try unpack(archive, into: folder, processes: processes, cancellation: cancellation)
                     })
                 }
             }
         } onCancel: {
-            let process = tar.withLock { tar in
-                tar.cancelled = true
-                return tar.process
-            }
-            if let process { stop(process) }
+            cancellation.cancel()
         }
         try stopIfCancelled()
         try unpacked.get()
-    }
-
-    /// tar and what it started asked to end, then killed if they haven't half a second later (`ProcessOutput`'s rule).
-    private static func stop(_ tar: any LaunchedProcess) {
-        guard tar.terminate() else { return }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { if tar.treeIsRunning { tar.kill() } }
     }
 
     /// /usr/bin/tar; on Windows (10 and later) its own bsdtar, in System32 (the variable's name in any case).

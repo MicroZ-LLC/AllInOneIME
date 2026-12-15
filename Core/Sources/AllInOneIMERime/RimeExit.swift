@@ -53,24 +53,28 @@ extension RimeService {
             if let deadline, Date() >= deadline { return endNow("the learned words' sync", since: began) }
             Thread.sleep(forTimeInterval: 0.01)  // swiftlint:disable:this blocking_call (exiting, any thread)
         }
-        trail.step("exit: join deployment, finalize")
-        let api = service.api
         if let deadline {
             // On a thread of its own, waited for until the deadline: librime's join can't be given one.
             let ended = DispatchSemaphore(value: 0)
             Thread.detachNewThread {
-                api.pointee.join_maintenance_thread()
-                api.pointee.finalize()
+                finalize(since: began)
                 ended.signal()
             }
             // swiftlint:disable:next blocking_call (exiting, any thread; until the deadline)
             guard ended.wait(timeout: .now() + max(0, deadline.timeIntervalSinceNow)) == .success else {
-                return endNow("the deployment", since: began)
+                return endNow("librime shutdown", since: began)
             }
         } else {
-            api.pointee.join_maintenance_thread()
-            api.pointee.finalize()
+            finalize(since: began)
         }
+    }
+
+    /// Both steps can wait for the disk off the main thread. Keep them and the flush inside the same deadline as librime.
+    private static func finalize(since began: Date) {
+        trail.step("exit: join deployment, finalize")
+        let api = shared.api
+        api.pointee.join_maintenance_thread()
+        api.pointee.finalize()
         log.notice(String(format: "librime ended at exit after waiting %.2f s for its deployment", Date().timeIntervalSince(began)))
         trail.step("ended at exit")
         trail.flush()  // the process ends next: lines written down on the main thread may still be queued

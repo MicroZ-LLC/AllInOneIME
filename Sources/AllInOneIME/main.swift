@@ -79,47 +79,32 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        // Until the process is gone every app's typing waits for it: a hard exit armed, as SIGTERM's is
-        // (`terminationSignal`), in case what follows hangs (a file write, the week's counts' queue `flushNow` waits for) or
-        // `exit`'s wait for librime runs long (`RimeService.exitWaitLimit`).
-        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { _exit(0) }
-        MainActor.assumeIsolated { SettingsWindow.shared.save() }  // what was typed in Settings without ⏎
-        // What script extensions started, and the questions' sessions (each agent's process and what it started), don't
-        // outlive the input method: stopped side by side, half a second at most.
-        DispatchQueue.concurrentPerform(iterations: 2) { $0 == 0 ? CommandRunner.stopAll() : sharedConverter.stopQuestionSessions() }
-        // The English words just learned and candidates removed into the file, and what clipboard history's files were
-        // still to have written or deleted (Clear History just before): side by side, half a second at most.
-        DispatchQueue.concurrentPerform(iterations: 2) { _ = $0 == 0 ? SessionServices.englishWordsWriter.drain(within: 0.5) : ClipboardHistoryStore.drain(within: 0.5) }
-        WeekStatsShared.store.flushNow()  // this week's counts not written yet
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        finishQuit {
+            // AppKit runs a modal loop while it waits for this reply.
+            RunLoop.main.perform(inModes: [.common, .modalPanel]) { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        return .terminateLater
     }
 }
 
-/// SIGTERM (an update, `make install`, logging out): what was typed in the settings window without ⏎ (a model ID, the
-/// region) is saved first, as closing the window saves it (`SettingsWindow.save`, on the main thread, waited for at
-/// most half a second), the programs running for script extensions and the questions' sessions' agents, and what they
-/// started, are stopped (`CommandRunner.stopAll`, `Converter.stopQuestionSessions`, side by side, at most half a
-/// second), the English words learned and the candidates removed not written yet go into the config file
-/// (`EnglishWords.Writer.drain`) and clipboard history's files are written or deleted as last asked
-/// (`ClipboardHistoryStore.drain`: Clear History just before), side by side, at most half a second, then the input
-/// method ends, as the signal's default would end it. Handled on a queue of its own, not in a signal handler and not on
-/// the main thread: a main thread that hangs doesn't keep it alive, and a hard exit is armed in case stopping hangs too.
+private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
+    guard QuitCleanup.begin() else { return }
+    QuitCleanup.run([
+        { CommandRunner.stopAll() }, { sharedConverter.stopQuestionSessions() },
+        { _ = SessionServices.englishWordsWriter.drain(within: 0.5) },
+        { _ = ClipboardHistoryStore.drain(within: 0.5) }
+    ], snapshot: {
+        let stats = WeekStatsShared.given
+        let save = SettingsWindow.shared.saveOnQuit()
+        return [{ save?() }, { stats?.flushNow() }]
+    }, completion: completion)
+}
+
 private let terminationSignal: DispatchSourceSignal = {
     signal(SIGTERM, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: DispatchQueue(label: "AllInOneIME.terminate"))
-    source.setEventHandler {
-        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { _exit(0) }
-        let saved = DispatchSemaphore(value: 0)
-        DispatchQueue.main.async {
-            MainActor.assumeIsolated { SettingsWindow.shared.save() }
-            saved.signal()
-        }
-        _ = saved.wait(timeout: .now() + 0.5)
-        DispatchQueue.concurrentPerform(iterations: 2) { $0 == 0 ? CommandRunner.stopAll() : sharedConverter.stopQuestionSessions() }
-        DispatchQueue.concurrentPerform(iterations: 2) { _ = $0 == 0 ? SessionServices.englishWordsWriter.drain(within: 0.5) : ClipboardHistoryStore.drain(within: 0.5) }
-        WeekStatsShared.store.flushNow()
-        _exit(0)
-    }
+    source.setEventHandler { finishQuit { _exit(0) } }
     return source
 }()
 

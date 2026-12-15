@@ -19,7 +19,7 @@ enum WeekStatsShared {
         }
         set { given = newValue }
     }
-    private static var given: WeekStatsStore?
+    private(set) static var given: WeekStatsStore?
     /// Settings → This Week's "Hide my command names in the image".
     static let preferences = WeekStatsPagePreferences()
 

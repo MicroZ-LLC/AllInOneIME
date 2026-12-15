@@ -143,15 +143,7 @@ final class SettingsModel: ObservableObject {
 
     var canSave: Bool { store.canSave }
 
-    /// Writes the settings changed in the window since the file was read or last written here, and only those
-    /// (`SettingsStore.save`), Words to hide typed in without ⏎ too (`flushWords`). Nothing is written when nothing
-    /// changed. The window then shows the file as it now is; a command of the user's deleted or renamed keeps no name in
-    /// this week's stats from then on (`WeekStatsShared.keepOwnCommands`).
-    func save() {
-        flushWords()
-        store.save()
-        WeekStatsShared.keepOwnCommands()
-    }
+    var quitting = false
 
     /// Reads the config file again if something else changed it, so the window shows it and its next save
     /// doesn't put back what was there before.
@@ -210,7 +202,7 @@ final class SettingsModel: ObservableObject {
     /// saved, which an edit is measured against; `wordsEdited`: typed in since it last showed the list. Not being
     /// edited, it follows the list.
     @Published private(set) var wordsField = ""
-    private var wordsShown: [String] = []
+    private(set) var wordsShown: [String] = []
     private(set) var wordsEdited = false
 
     /// The words field showing `list`, not edited.
@@ -231,14 +223,14 @@ final class SettingsModel: ObservableObject {
     /// the list as the file has it now (`saveWords`): the words taken out of the field go, the words put in are added;
     /// the others, a word added elsewhere since included, stay. The field then shows the list.
     func commitWords() {
-        guard wordsEdited else { return }
+        guard !quitting, wordsEdited else { return }
         showWords(saveWords(field: wordsField, shown: wordsShown))
     }
 
     /// Any other save (`save`): the field's edit applied as `commitWords` applies it, the field left as typed (it may
     /// still be typed in) and measured from now on against what it holds: a word typed halfway and saved goes once
     /// the rest of it is typed.
-    private func flushWords() {
+    func flushWords() {
         guard wordsEdited else { return }
         saveWords(field: wordsField, shown: wordsShown)
         wordsShown = RedactionSettings.words(from: wordsField)
@@ -2984,9 +2976,8 @@ final class SettingsWindow {
     /// Whether the window is open (an update opens it again once the input method restarts).
     var isVisible: Bool { window?.isVisible == true }
 
-    /// The window's settings saved as closing it saves them, the fields typed in without ⏎ (a model ID, the region)
-    /// too: before the input method ends (it quits for an update, SIGTERM). Nothing is written when nothing changed.
-    func save() { model?.save() }
+    /// Use only an existing model. Opening the settings for the first time here would read the file on main.
+    func saveOnQuit() -> (@Sendable () -> Void)? { model?.saveOnQuit() }
 
     /// Shows the window on `page` (already open: it turns to it), and outlines `spot` there if given (`SettingsModel.spot`);
     /// `card`, one of Settings → AI's choices, is pointed at among them (`SettingsModel.point`).

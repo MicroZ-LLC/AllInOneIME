@@ -307,8 +307,12 @@ public final class RimeService {
         #endif
     }
 
-    /// Bumped by `redeploy()`; sessions from an older generation are invalid.
-    public private(set) var generation = 0
+    /// Bumped by redeploy and sync. A waiting thread can start a redeploy, but only the main thread owns sessions.
+    public private(set) var generation = 0 {
+        didSet {
+            DispatchQueue.main.async { [generation] in RimeService.shared.prepareIfNeeded(generation) }
+        }
+    }
 
     /// Blocks until deployment finishes or the timeout passes. Returns `isReady`.
     @discardableResult
@@ -322,18 +326,11 @@ public final class RimeService {
         return isReady
     }
 
-    public func makeSession() -> RimeSession? {
-        guard isReady else { return nil }
-        return RimeSession(api: api, generation: generation)
-    }
-
-    /// Schema in use for new sessions (for status output).
-    public func currentSchemaName() -> String? {
-        guard let session = makeSession() else { return nil }
-        var buffer = [CChar](repeating: 0, count: 256)
-        guard api.pointee.get_current_schema(session.id, &buffer, buffer.count) != 0 else { return nil }
-        return String(cString: buffer)
-    }
+    /// Time spent creating the last session, including the first after a sync or redeploy.
+    var lastSessionDuration: TimeInterval = 0
+    var lastSessionGeneration: Int?
+    var prewarmsSessions = false
+    var preparedSession: RimeSession?
 }
 
 /// One librime session per input controller.
