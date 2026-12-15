@@ -152,8 +152,8 @@ extension SessionServices {
         services.continueInAgent = { try TerminalLauncher.agent($0, prompt: $1) }
         services.continueClaudeSession = { try await ClaudeSessionMac.handOff(followUp: $0) }
         services.agentInstalled = { kind, custom in MainActor.assumeIsolated { AgentAvailability.installed(kind, custom: custom) } }
-        // By bundle id (`ChatHandoff.claudeAppID` …), whatever the app is named (ChatGPT.app is Codex's), as Launch Services knows it.
-        services.appInstalled = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
+        // By bundle id (`ChatHandoff.claudeAppID` …), off the main thread (`AgentAvailability.installed(app:)`).
+        services.appInstalled = { id in MainActor.assumeIsolated { AgentAvailability.installed(app: id) } }
         services.launchInTerminal = { try TerminalLauncher.launch($0) }
         services.programInstalled = { program in
             if program.isEmpty { return false }  // a custom agent without a command
