@@ -199,7 +199,8 @@ struct AuditUpdateManifestTimeoutAcceptanceTests {
             #expect(error as? UpdateError == .unreachable("127.0.0.1"), "\(error)")
             #expect(sent.withLock { $0 } >= 2, "the check never received a trickle from \(what)")
             #expect(waited >= 0.9, "the check gave up on \(what) before manifestTimeout = 1")
-            #expect(waited < 3, "the check took \(String(format: "%.1f", waited)) s to give up on \(what), with manifestTimeout = 1")
+            // 6 s, not 3: a loaded CI runner took 3.3 s; the old bug waits an hour.
+            #expect(waited < 6, "the check took \(String(format: "%.1f", waited)) s to give up on \(what), with manifestTimeout = 1")
         }
     }
 
