@@ -139,6 +139,17 @@ public final class Converter: Sendable {
                          turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
                          mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
                          plugins: [String] = [], yourName: String = "") -> AsyncThrowingStream<ConversionUpdate, Error> {
+        // An answer of only control tags is none: asked again once, past any kept answer (`AnswerTags`).
+        AnswerTags.askingAgainOnce(request: [input] + turns.map(\.instruction)) { again in
+            self.attempt(command, input: input, app: app, fresh: fresh || again, turns: turns, conversation: conversation,
+                         mode: mode, escapedLayers: escapedLayers, plugins: plugins, yourName: yourName)
+        }
+    }
+
+    /// One asking of `generate`'s command.
+    private func attempt(_ command: Command, input: String, app: String?, fresh: Bool, turns: [Refinement.Turn],
+                         conversation: QuestionConversation?, mode: WritingMode?, escapedLayers: [NSRange],
+                         plugins: [String], yourName: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
