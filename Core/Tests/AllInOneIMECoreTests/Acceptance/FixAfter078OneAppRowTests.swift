@@ -9,42 +9,27 @@ import Testing
 // known at once (`OneAt.Input.instant`: the app index) and as the files Spotlight found (`OneAt.Input.files`).
 // Spec: app results never hold more than one row per bundle identifier.
 //
-// The copies here are real bundles in a scratch folder, each with its Contents/Info.plist (CFBundleIdentifier,
-// CFBundleName), as macOS keeps them; their rows are what the shell hands the one @ list for them. What the bundle
-// identifier is, is read from the bundle itself: the test sets nothing else on a result. (Which copy the one row opens,
-// and that for the input method's own identifier it is the running copy, `Bundle.main`, is the Mac shell's: not here.)
+// The rows are as the Mac shell hands them to the one @ list: each app's bundle identifier on it (`SearchResult.bundleID`,
+// read by the shell, never on the key here). Copies of one app are the same identifier and the same name; two apps that
+// share an identifier under other names (Xcode.app and Xcode-beta.app) are two apps the user tells apart, each its row.
+// (Which copy the one row opens, and that for the input method's own identifier it is the running copy, `Bundle.main`,
+// is the Mac shell's: not here.)
 struct FixAfter078OneAppRowTests {
-    /// A scratch folder with `.app` bundles in it.
-    final class Copies: @unchecked Sendable {
-        let root = TestScratch.temporary("fixafter078-apps-\(UUID().uuidString)", isDirectory: true)
-
-        init() throws { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
-
-        deinit { try? FileManager.default.removeItem(at: root) }
-
-        /// A bundle `name`.app in `folder` (under the scratch folder), identified as `identifier`: its row as the shell
-        /// lists it (the name without ".app").
-        func app(_ name: String, in folder: String, identifier: String) throws -> SearchResult {
-            let bundle = root.appendingPathComponent(folder, isDirectory: true).appendingPathComponent(name + ".app", isDirectory: true)
-            let contents = bundle.appendingPathComponent("Contents", isDirectory: true)
-            try FileManager.default.createDirectory(at: contents.appendingPathComponent("MacOS", isDirectory: true),
-                                                    withIntermediateDirectories: true)
-            let info: [String: Any] = ["CFBundleIdentifier": identifier, "CFBundleName": name, "CFBundleDisplayName": name,
-                                       "CFBundlePackageType": "APPL", "CFBundleExecutable": name]
-            let data = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
-            try data.write(to: contents.appendingPathComponent("Info.plist"))
-            return SearchResult(name: name, path: bundle.path)
-        }
+    /// The row of `name`.app in `folder`, identified as `identifier`, as the shell lists it (the name without ".app").
+    static func app(_ name: String, in folder: String, identifier: String) -> SearchResult {
+        var result = SearchResult(name: name, path: "/Users/someone/\(folder)/\(name).app")
+        result.bundleID = identifier
+        return result
     }
 
     static let settingsID = "com.allinoneime.settings"
 
-    /// The one @ list for "settings" (its letters name the Settings command too), with `instant` known at once and
-    /// `files` from Spotlight.
-    func rows(instant: [SearchResult], files: [SearchResult]) -> [OneAt.Action] {
+    /// The one @ list for `text` (its letters may name a command too), with `instant` known at once and `files` from
+    /// Spotlight.
+    func rows(_ text: String = "settings", instant: [SearchResult], files: [SearchResult]) -> [OneAt.Action] {
         let commands = Command.builtins
-        let named = Command.palette("settings", in: commands, usage: CommandUsage(), app: nil, limit: .max)
-        return OneAt.actions(OneAt.Input(text: "settings", letters: "settings", commands: commands, named: named,
+        let named = Command.palette(text, in: commands, usage: CommandUsage(), app: nil, limit: .max)
+        return OneAt.actions(OneAt.Input(text: text, letters: text, commands: commands, named: named,
                                          mainLanguage: .english, instant: { _ in instant }, files: files))
     }
 
@@ -55,11 +40,10 @@ struct FixAfter078OneAppRowTests {
 
     /// Three copies of AllInOneIME Settings.app: one known at once (an app folder's), two found by Spotlight (build
     /// folders'). One row opens it, not three.
-    @Test func threeCopiesOfOneAppAreOneRow() throws {
-        let copies = try Copies()
-        let installed = try copies.app("AllInOneIME Settings", in: "Applications", identifier: Self.settingsID)
-        let build1 = try copies.app("AllInOneIME Settings", in: "code/AllInOneIME/build/Release", identifier: Self.settingsID)
-        let build2 = try copies.app("AllInOneIME Settings", in: "workspace/old-checkout/build/Release", identifier: Self.settingsID)
+    @Test func threeCopiesOfOneAppAreOneRow() {
+        let installed = Self.app("AllInOneIME Settings", in: "Applications", identifier: Self.settingsID)
+        let build1 = Self.app("AllInOneIME Settings", in: "code/AllInOneIME/build/Release", identifier: Self.settingsID)
+        let build2 = Self.app("AllInOneIME Settings", in: "workspace/old-checkout/build/Release", identifier: Self.settingsID)
         let all = Set([installed.path, build1.path, build2.path])
         let shown = opened(rows(instant: [installed], files: [build1, build2]))
         #expect(shown.filter(all.contains).count == 1, "rows for the same app: \(shown)")
@@ -73,13 +57,23 @@ struct FixAfter078OneAppRowTests {
 
     /// Two apps with other bundle identifiers keep a row each, however alike their names: one row per identifier, not
     /// per name. A copy of either still adds none.
-    @Test func otherAppsKeepTheirRows() throws {
-        let copies = try Copies()
-        let settings = try copies.app("AllInOneIME Settings", in: "Applications", identifier: Self.settingsID)
-        let other = try copies.app("AllInOneIME Settings", in: "Downloads/Other", identifier: "com.example.other-settings")
-        let copy = try copies.app("AllInOneIME Settings", in: "code/build", identifier: Self.settingsID)
+    @Test func otherAppsKeepTheirRows() {
+        let settings = Self.app("AllInOneIME Settings", in: "Applications", identifier: Self.settingsID)
+        let other = Self.app("AllInOneIME Settings", in: "Downloads/Other", identifier: "com.example.other-settings")
+        let copy = Self.app("AllInOneIME Settings", in: "code/build", identifier: Self.settingsID)
         let shown = opened(rows(instant: [settings], files: [other, copy]))
         #expect(shown.contains(other.path), "another app (its own identifier) lost its row: \(shown)")
         #expect(shown.filter { $0 == settings.path || $0 == copy.path }.count == 1, "\(shown)")
+    }
+
+    /// Xcode.app and Xcode-beta.app share one bundle identifier but are two apps the user picks between by name: a row
+    /// each, wherever they were found.
+    @Test func appsSharingAnIdentifierUnderOtherNamesKeepTheirRows() {
+        let xcode = Self.app("Xcode", in: "Applications", identifier: "com.apple.dt.Xcode")
+        let beta = Self.app("Xcode-beta", in: "Applications", identifier: "com.apple.dt.Xcode")
+        for (instant, files) in [([xcode], [beta]), ([], [xcode, beta]), ([xcode, beta], [])] {
+            let shown = opened(rows("xcode", instant: instant, files: files))
+            #expect(shown.contains(xcode.path) && shown.contains(beta.path), "\(shown)")
+        }
     }
 }
