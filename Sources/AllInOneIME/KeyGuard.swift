@@ -236,7 +236,12 @@ private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the
         let key = TapEvent(event)
         DispatchQueue.main.async {
             guard !KeyGuard.shared.answer(key.event, generation: generation) else { return }
-            TerminalPaste.postCommandV()
+            // Once no modifier is held, and only if that field still has the focus (⌘-Tab switches apps as ⌘ is let go:
+            // `TerminalPaste.switchSettle`), as `passPasteKeyOnceDone`: never into another app.
+            Task { @MainActor in
+                if await TerminalPaste.modifiersUp() { try? await Task.sleep(nanoseconds: UInt64(TerminalPaste.switchSettle * 1e9)) }
+                if KeyGuard.shared.isField(generation) { TerminalPaste.postCommandV() }
+            }
         }
     }
 
