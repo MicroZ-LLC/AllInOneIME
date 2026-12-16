@@ -57,8 +57,8 @@ import Testing
 // 7. ⇧⏎ with a follow-up half typed inserts what ⇧⏎ on the empty line would: version 1, else the latest answer.
 // 8. Which row ↑ or ↓ lands on first, and how earlier rounds are reached, are the implementer's: these tests only
 //    require that a version is then highlighted and that ⇧⏎ inserts exactly that row.
-// 9. Footer (point 6): with three versions offered the English footer is exactly "⏎ send · ⇧⏎ insert · 1–3 pick · Esc
-//    close" (n = the rows offered); the Chinese one is short and names the same keys, its words not pinned.
+// 9. Footer (point 6): with three versions offered the English footer is exactly "⏎ ask · ⇧⏎ insert · 1–3 pick · Esc
+//    close" (n = the rows offered; "ask", not "send": owner, 0.7.8); the Chinese one is short and names the same keys, its words not pinned.
 // 10. The round label (points 8 and 10, "Claude · 第 N 轮") is the conversation's title (`PanelModel.Chat.title`):
 //    the AI's name as Settings name its model (the default config's is "Claude Haiku 4.5", so it says "Claude"; Gemini's
 //    "Gemini …") and, in Chinese, "第 N 轮" (spaces around N or not), in English N; N the round of the latest answer.
@@ -76,7 +76,7 @@ import Testing
 //    versions not dimmed. A row is told by its text's start (a version's first line, its first 20 characters), as a
 //    compact row may shorten the rest. Only the current round is in view: the shell's, not tested here (`transcript`
 //    stays true).
-// 13. The continue line's placeholder says 「继续说」 in Chinese (`PanelModel.Chat.placeholder`), its English not pinned.
+// 13. The continue line's placeholder says 「接着问」 in Chinese (owner, 0.7.8; was 「继续说」) (`PanelModel.Chat.placeholder`), its English not pinned.
 // 14. Only the latest round's versions carry a number ("1"…"n": digits pick only them). ↑ from its version 1 highlights an
 //    earlier round's version (the nearest above, not pinned which) and ↑ again reaches each of them; ↓ comes back. The
 //    ⇧⏎ tag (`Chat.inserts`, its text `Chat.insertKey` naming "⇧⏎") is on the row highlighted, or with none, on the
@@ -484,10 +484,11 @@ struct QuestionDraftsAcceptanceTests {
 
     // MARK: - Footer (point 6)
 
-    @Test(MacTerms()) func theFooterSaysSendInsertPickClose() {
+    @Test(MacTerms()) func theFooterSaysAskInsertPickClose() {
         let c = asked()
         let en = panel(c, "en").footer
-        #expect(en == "⏎ send · ⇧⏎ insert · 1–3 pick · Esc close", "\(en)")
+        // "ask", not "send", which reads as sending the app's message (owner, 0.7.8).
+        #expect(en == "⏎ ask · ⇧⏎ insert · 1–3 pick · Esc close", "\(en)")
         let zh = panel(c, "zh-Hans").footer
         let chinese = zh.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
         #expect(chinese && zh != en && zh.contains("⇧⏎") && zh.contains("1–3") && zh.contains("Esc"), "\(zh)")
@@ -794,7 +795,7 @@ struct QuestionDraftsAcceptanceTests {
                 #expect(!model.footer.isEmpty && model.highlighted == nil, "\(language)")
             }
             let chinese = panel(c, "zh-Hans").chat.map { String(describing: $0.placeholder) } ?? ""
-            #expect(chinese.contains("继续说"), "\(chinese)")
+            #expect(chinese.contains("接着问"), "\(chinese)")
             // What is typed goes on it, there.
             type("make it", c)
             let typing = panel(c)

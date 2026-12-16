@@ -689,9 +689,9 @@ final class CandidateView: NSView {
         /// Its number's keycap (or a mark's place); empty without one.
         var labelFrame: NSRect
         var iconFrame: NSRect?
-        /// A candidate in a row too long for its cell, drawn cut short with "…" (`layoutCells`); one that fits is drawn
-        /// as it is, without measuring it again.
-        var cut = false
+        /// A candidate in a row too long for its cell: the width it is drawn cut short to, with "…" (`layoutCells`); nil,
+        /// one that fits, drawn as it is, without measuring it again.
+        var cut: CGFloat?
         /// The middle of its first line, from the top: what is on its right is centered on it.
         var lineMidY: CGFloat
         /// The sentence as typed, drawn as a quiet line above the results (`isHeader`).
@@ -1063,15 +1063,15 @@ final class CandidateView: NSView {
         let font = Fonts.candidate
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
         let height = max(lineHeight, Metrics.keycapSize)
-        var labelWidths: [CGFloat] = [], textWidths: [CGFloat] = [], cuts: [Bool] = []
-        for row in model.rows {
+        var labelWidths: [CGFloat] = [], textWidths: [CGFloat] = [], cuts: [CGFloat?] = []
+        for (index, row) in model.rows.enumerated() {
             let text = rowText(row, header: false, selected: true)
             labelWidths.append(row.label.isEmpty ? 0 : Self.keycapWidth(row.label) + Metrics.cellLabelGap)
-            // A long one cut to fit, its cell as wide as what's left of it (no gap after the "…"); one that fits measured
-            // once, as the highlighted one is drawn (a little heavier: the others are as wide).
-            let width = ceil(text.size().width)
-            let cut = width > Metrics.maxCellTextWidth
-            textWidths.append((cut ? ceil(Self.fitted(text, width: Metrics.maxCellTextWidth).size().width) : width) + 1)
+            // A long one cut to fit (`cellTextLimit`), its cell as wide as what's left of it (no gap after the "…"); one
+            // that fits measured once, as the highlighted one is drawn (a little heavier: the others are as wide).
+            let width = ceil(text.size().width), limit = Self.cellTextLimit(index: index, label: labelWidths[index])
+            let cut = width > limit ? limit : nil
+            textWidths.append((cut.map { ceil(Self.fitted(text, width: $0).size().width) } ?? width) + 1)
             cuts.append(cut)
         }
         let sizes = zip(labelWidths, textWidths).map {
@@ -1269,8 +1269,10 @@ final class CandidateView: NSView {
         palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
         let shape = NSBezierPath(
             roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: Metrics.cornerRadius - 0.25, yRadius: Metrics.cornerRadius - 0.25)
-        if drawsBackground {
-            Self.background.setFill()
+        // In the dark, on the glass too, a base of the panel's color: over a white page the glass alone turns mid-gray
+        // and its gray words go faint (owner, 0.7.8). The light glass reads well as it is.
+        if drawsBackground || dark {
+            (drawsBackground ? Self.background : Self.glassBase).setFill()
             shape.fill()
         }
 
@@ -1363,8 +1365,8 @@ final class CandidateView: NSView {
         if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: dark) }
         let text = rowText(row, header: layout.header, selected: highlighted)
         // A candidate in a row keeps to its one line, cut short with "…" where it was measured too long (`layoutCells`).
-        if layout.cut {
-            Self.fitted(text, width: Metrics.maxCellTextWidth).draw(with: layout.textFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
+        if let cut = layout.cut {
+            Self.fitted(text, width: cut).draw(with: layout.textFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
         } else {
             text.draw(with: layout.textFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
         }

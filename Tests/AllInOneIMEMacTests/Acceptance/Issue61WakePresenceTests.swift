@@ -86,7 +86,7 @@ private enum Issue61PresenceChild {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let main = folder.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
-        let sources = ["CandidatePanel.swift", "CommandIcons.swift", "LiveSettings.swift"]
+        let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CommandIcons.swift", "LiveSettings.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = folder.appendingPathComponent("presence")
         let result = try SourceCompiler.compile(repository: repository, sources: sources + [main.path],

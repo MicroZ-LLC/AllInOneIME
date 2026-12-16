@@ -264,7 +264,7 @@ public struct PanelPresenter {
                     : command?.script != nil ? t.tr("运行中… · Esc 停止", "Running… · Esc stop")
                     : composer.isRefining ? t.tr("修改中… · 可以接着打下一步要求 · Esc 回到上一版",
                                                "Refining… · type the next step meanwhile · Esc previous results")
-                    : t.tr("生成中… · 0 原文 · Esc 返回", "Generating… · 0 original · Esc back")
+                    : loading + t.tr(" · 0 原文 · Esc 返回", " · 0 original · Esc back")  // the status's word (owner, 0.7.8)
             case .choosing where command?.kind == .message:
                 model.footer = t.tr("\(enter) 发送 · Esc 返回修改", "\(enter) send · Esc back to editing")
             case .choosing where composer.offersMoreReplies && composer.refineLine == nil && composer.refineError == nil:

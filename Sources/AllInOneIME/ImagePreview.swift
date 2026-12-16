@@ -339,8 +339,9 @@ final class ImagePreviewView: NSView {
         let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let radius = CandidateView.Metrics.cornerRadius
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: radius - 0.25, yRadius: radius - 0.25)
-        if drawsBackground {
-            CandidateView.background.setFill()
+        // On the glass in the dark, the panel's base under it too (`CandidateView.glassBase`): the panels look alike.
+        if drawsBackground || dark {
+            (drawsBackground ? CandidateView.background : CandidateView.glassBase).setFill()
             shape.fill()
         }
         if let image {

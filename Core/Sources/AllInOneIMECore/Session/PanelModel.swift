@@ -286,17 +286,20 @@ extension PanelModel {
     /// The footer as a shell draws it with keycaps: `hints` and `note` where the presenter chose them, else read from
     /// `footer`'s text: each of its parts (between " · ") that starts with a key, as that key ("⏎" for "空格 / ⏎ 上屏", "← →"
     /// for "← → 翻页") and the words after it; a part without one as its words (key ""), the first, when it says something
-    /// is going on ("生成中…"), as the note. Left out: ↑↓ and digits (every list moves and picks so), and Esc where another key is
-    /// said (it always backs out); three at most. None: the footer is only words, drawn as they are.
+    /// is going on ("生成中…"), as the note, unless the status says so already (`.loading`, as "AI 回答中…": the waiting is
+    /// said once, where the answer comes; owner, 0.7.8). Left out: ↑↓ and digits (every list moves and picks so), and Esc
+    /// only where three others fill the footer (it always backs out; with room it is said, in every panel alike: owner,
+    /// 0.7.8); three at most. None: the footer is only words, drawn as they are.
     public var footerHints: (note: String?, hints: [Hint]) {
         if !hints.isEmpty || note != nil { return (note, hints) }
-        var note: String?
+        var note: String?, waiting = false
+        if case .loading = status { waiting = true }
         var parts: [(hint: Hint, escape: Bool)] = []
         for (index, part) in footer.components(separatedBy: " · ").enumerated() {
             let words = part.split(separator: " ", omittingEmptySubsequences: true)
             guard let first = words.first else { continue }
             guard Self.isKey(first) else {
-                if index == 0, part.hasSuffix("…") { note = part } else { parts.append((Hint("", part), false)) }
+                if index == 0, part.hasSuffix("…") { note = waiting ? nil : part } else { parts.append((Hint("", part), false)) }
                 continue
             }
             // The keys at its start ("空格 / ⏎", "Tab 或 ⏎", "→ or Esc"): the action key's if there, else the first. "← →"
@@ -316,7 +319,7 @@ extension PanelModel {
             parts.append((Hint(String(key), rest.joined(separator: " ")), key == "Esc"))
         }
         guard parts.contains(where: { !$0.hint.key.isEmpty }) else { return (nil, []) }
-        if parts.contains(where: { !$0.hint.key.isEmpty && !$0.escape }) { parts.removeAll { $0.escape } }
+        if parts.filter({ !$0.escape }).count >= 3 { parts.removeAll { $0.escape } }
         return (note, parts.prefix(3).map(\.hint))
     }
 

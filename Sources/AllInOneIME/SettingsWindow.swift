@@ -1375,7 +1375,7 @@ struct SettingsView: View {
                 HStack(alignment: .top) {
                     titled(SettingsSpot.questionContinueIn.title,
                            model.triggered(tr("@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
-                                              "⌘⏎ in an @question or AI command conversation continues it in one of these; the first is the default.")))
+                                              "⌘⏎ in a conversation of @question or an AI command continues it in one of these; the first is the default.")))
                     Spacer()
                     let missing = model.missingContinueChoices
                     if !missing.isEmpty {

@@ -53,7 +53,7 @@ private enum PanelHeightChild {
                     .filter { $0.pathExtension == "o" }.map(\.path)
             }
         }
-        let sources = ["CandidatePanel.swift", "CommandIcons.swift", "LiveSettings.swift"]
+        let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CommandIcons.swift", "LiveSettings.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("height")
         let arguments = ["swiftc", "-swift-version", "5", "-parse-as-library", "-I", modules.path,

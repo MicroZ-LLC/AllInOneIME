@@ -12,8 +12,9 @@ extension PanelPresenter {
             // its candidates, and ⏎ converts it and asks.
             return (t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏 · Esc 关闭", "Space picks · \(enter) ask · \(shiftEnter) insert · Esc close"),
                     t.tr(" · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 关闭", " · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc close"),
-                    // An answer in (owner, 0.7.8): ⏎ sends the next question, ⇧⏎ inserts the latest (`Composer.chatHighlight`).
-                    t.tr("\(enter) 发送 · \(shiftEnter) 上屏 · \(pick) 选 · Esc 关闭", "\(enter) send · \(shiftEnter) insert · \(pick) pick · Esc close"))
+                    // An answer in (owner, 0.7.8): ⏎ asks the next question, ⇧⏎ inserts the latest (`Composer.chatHighlight`).
+                    // "ask", as every footer of a conversation says it: "send" reads as sending the app's message.
+                    t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · Esc 关闭", "\(enter) ask · \(shiftEnter) insert · \(pick) pick · Esc close"))
         }
         return (t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏答案 · Esc 返回",
                      "Space picks · \(enter) ask · \(shiftEnter) insert the answer · Esc back"),

@@ -21,7 +21,7 @@ extension ImagePreview {
     static func previewedText(of view: CandidateView, _ index: Int) -> String? {
         let rows = view.model.rows
         guard rows.indices.contains(index), let full = rows[index].fullText else { return nil }
-        let truncated = view.rowLayouts.indices.contains(index) && view.rowLayouts[index].cut
+        let truncated = view.rowLayouts.indices.contains(index) && view.rowLayouts[index].cut != nil
         return ClipboardTextPreview.applies(fullText: full, rowText: rows[index].text, truncated: truncated) ? full : nil
     }
 
