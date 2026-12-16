@@ -219,10 +219,7 @@ public final class InputSession {
         composer.appInUse = { [weak self] in self?.app }
         composer.aiAllowed = { [weak self] in self.map { $0.aiAllowedNow(in: $0.app) } ?? true }
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
-        composer.selectionFollows = { [weak self] in
-            guard let self, let context = keyContext, context.read.contains(.selection), context.selectionFollows else { return false }
-            return selectionMayBeReadAfterKey()
-        }
+        composer.selectionFollows = { [weak self] in self?.selectionFollowsKey() ?? false }
         // The recipients in the address book as last read, on the key.
         composer.instantRecipients = { [weak self] query in
             guard let self, let contacts = services.cachedContacts() else { return nil }
@@ -846,13 +843,16 @@ public final class InputSession {
         // caret, whoever typed it, and where the selection is, which wins over what was typed or put in; then the
         // selection, unless something is before it on its line ("bob@example.com"). A field not told yet is asked whether
         // it's a password field (a command run there must know), and its selection isn't read unless that says none
-        // (`fieldMayBeRead`). Where the field's text stays here (a terminal, a password manager) neither the character
-        // before the caret nor the selection is read: the command starts as in a terminal.
+        // (`fieldMayBeRead`); where the shell's read after the key tells it (Chrome's, its check unknown), where the
+        // selection is is read all the same, never its text (`selectionRangeMayBeRead`). Where the field's text stays here
+        // (a terminal, a password manager) neither the character before the caret nor the selection is read: the command
+        // starts as in a terminal.
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         if key.printableText == config.commandTrigger, !composer.isLevelTwo, composer.draft.isEmpty, let engine = composer.engine,
            !engine.snapshot().isComposing {
             let staysHere = (context.field ?? field).textStaysHere
-            if !staysHere { wants.formUnion(mayRead ? [.beforeCaret, .selectedRange] : .beforeCaret) }
+            let range = mayRead || selectionRangeMayBeRead(given: context)
+            if !staysHere { wants.formUnion(range ? [.beforeCaret, .selectedRange] : .beforeCaret) }
             if passwordField(for: context) == nil { wants.insert(.passwordField) }
             let notAtStart = context.read.contains(.beforeCaret) && !Composer.opensList(after: characterBeforeCaret(in: context, key: key))
             if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !notAtStart, !staysHere,
@@ -1066,10 +1066,10 @@ public final class InputSession {
     /// The selection a draft starts on (`Composer.readSelection`), as the field said it with the key, where it may be read
     /// (`selectionMayBeRead`; one read after the key, where that read may tell: `selectionMayBeReadAfterKey`).
     private func readSelection() -> Composer.Selection? {
-        guard let context = keyContext, context.read.contains(.selection), selectionMayBeReadAfterKey() else { return nil }
-        guard let selection = context.selection, selectionMayBeRead() else {
-            // Read after the key (`selectionFollows`): where the field's selection is now, as it reports it.
-            if context.selectionFollows { selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
+        guard let context = keyContext, selectionMayBeReadAfterKey() else { return nil }
+        guard context.read.contains(.selection), let selection = context.selection, selectionMayBeRead() else {
+            // Read after the key (`selectionFollowsKey`): where the field's selection is now, as it reports it.
+            if selectionFollowsKey() { selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
             return nil
         }
         selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : selection.range)

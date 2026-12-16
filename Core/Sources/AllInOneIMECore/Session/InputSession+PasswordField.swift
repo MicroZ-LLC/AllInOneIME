@@ -143,6 +143,23 @@ extension InputSession {
         selectionMayBeRead() || usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere && readTellsField
     }
 
+    /// Whether the selection is read after the "@" key being handled (`Composer.selectionFollows`), where it may be
+    /// (`selectionMayBeReadAfterKey`): the shell said so with the key (`FieldContext.selectionFollows`), or, in a field
+    /// whose read after the key tells it (`readTellsField`: Chrome's, its password check unknown), the key's read of where
+    /// the selection is (`selectionRangeMayBeRead`) found something selected. The draft waits for it in the panel then,
+    /// nothing marked over the selection.
+    func selectionFollowsKey() -> Bool {
+        guard let context = keyContext, selectionMayBeReadAfterKey() else { return false }
+        return context.read.contains(.selection) ? context.selectionFollows : readTellsField && context.selectedRange?.isEmpty == false
+    }
+
+    /// Whether a key's read of a field a command may not read (`fieldMayBeRead(given:)`) asks where its selection is all
+    /// the same, never its text: one the shell couldn't tell, in a browser whose read after the key tells it
+    /// (`readTellsField`), so that "@" on a selection there waits for that read (`selectionFollowsKey`).
+    func selectionRangeMayBeRead(given context: FieldContext) -> Bool {
+        passwordField(for: context) == .unknown && readTellsField
+    }
+
     /// `selected`, read after the "@" key, where the draft may take it (`selectionMayBeReadAfterKey`: a field told a
     /// password field meanwhile too).
     func usable(_ selected: Composer.Selection?) -> Composer.Selection? {
