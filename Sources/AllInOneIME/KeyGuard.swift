@@ -231,7 +231,7 @@ private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the
 
     /// ⌘V kept from the app while the main thread is behind (`KeyTapState.route`): handed to the main thread once it gets
     /// to it, in the field it was pressed in (a conversation's line, a command, take it there); else the app's then,
-    /// posted (marked as ours) as the key was: never lost.
+    /// posted (marked as ours) as the key was; dropped only where its field lost the focus meanwhile.
     private func answerLater(_ event: CGEvent, generation: UInt64) {
         let key = TapEvent(event)
         DispatchQueue.main.async {
