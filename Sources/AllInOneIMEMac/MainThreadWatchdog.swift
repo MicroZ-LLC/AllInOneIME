@@ -45,23 +45,25 @@ public struct StallWatch: Sendable, Equatable {
             return (true, nil)
         }
         let stages = [limit] + again
-        // The original single limit allowed an answer exactly at the limit. Stages are deadlines.
         let elapsed = now - sent, previous = stagesTold
-        while stagesTold < stages.count {
-            let stage = stages[stagesTold]
-            guard again.isEmpty ? elapsed > stage : elapsed >= stage else { break }
-            stagesTold += 1
-        }
+        while stagesTold < stages.count, reached(stages[stagesTold], after: elapsed) { stagesTold += 1 }
         return (false, stagesTold > previous ? .stalled(seconds: elapsed) : nil)
     }
 
-    /// The ping answered at `now`: the stall's end if one was told, else a slow answer if it took `brief` or more.
+    /// The ping answered at `now`: the stall's end if one was told, or if the wait reached `limit` before a tick told it
+    /// (by how long it took, not by the ticks); else a slow answer if it took `brief` or more.
     public mutating func answered(now: TimeInterval) -> Event? {
         guard let sent else { return nil }
         defer { (self.sent, stagesTold) = (nil, 0) }
-        if told { return .recovered(seconds: now - sent) }
+        if told || reached(limit, after: now - sent) { return .recovered(seconds: now - sent) }
         guard let brief, now - sent >= brief else { return nil }
         return .slow(seconds: now - sent)
+    }
+
+    /// Whether a wait of `elapsed` reached `stage`. The original single limit allowed an answer exactly at the limit;
+    /// stages are deadlines.
+    private func reached(_ stage: TimeInterval, after elapsed: TimeInterval) -> Bool {
+        again.isEmpty ? elapsed > stage : elapsed >= stage
     }
 }
 
