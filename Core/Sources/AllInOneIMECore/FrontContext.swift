@@ -252,10 +252,13 @@ extension Prompt {
 
     /// What a request that takes the window in front (or the Chrome page) says of who the user is in it, the names as
     /// entered (`Config.yourName`: one or more, separated by commas), so that the AI tells the user's own messages there
-    /// from the others'; nil without one. Never said with a request that doesn't take the window.
+    /// from the others', and speaks of the user as "you" (owner 2026-12-15: told only who the user is, it wrote "Alex Chen
+    /// shared…"); the text it translates, rewrites or quotes keeps the names (`@translate 这个` has the line too). Nil
+    /// without one. Never said with a request that doesn't take the window.
     public static func yourName(_ names: String) -> String? {
         let names = names.trimmingCharacters(in: .whitespacesAndNewlines)
-        return names.isEmpty ? nil : "The user is: \(names). Messages signed with any of these names are the user's own."
+        return names.isEmpty ? nil : "The user is: \(names). Messages signed with any of these names are the user's own. "
+            + "In your answer, call the user \"you\", never by these names (text you translate, rewrite or quote keeps them)."
     }
 
     /// A command's text (`@question`, a prompt command, a prompt plugin, one @'s Ask AI) with the window's text in front

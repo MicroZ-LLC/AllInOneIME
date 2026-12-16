@@ -443,12 +443,12 @@ extension Composer {
         return false
     }
 
-    /// Goes on with the conversation in `destination`: the selected text and the screenshot's text the first question was
-    /// about (if any), the rounds so far as they were shown, "Let's continue this discussion." and the next question
-    /// typed, if any (`ChatHandoff`); nothing of the window in front a question went with, the question as shown
-    /// (R10.11). The panel closes and nothing is inserted (a selection stays as it is). Only copying works during secure
-    /// input or in an app with no AI. `.atAgent` is the agent `@agent` hands to (`pickedAgent`); with none installed,
-    /// nothing happens.
+    /// Goes on with the conversation in `destination`: the selected text, the screenshot's text or the window in front's
+    /// the first question was about (if any: the window's as that request had it, never read again; owner 2026-12-15,
+    /// was R10.11's nothing of it), the rounds so far as they were shown, "Let's continue this discussion." and the next
+    /// question typed, if any (`ChatHandoff`). The panel closes and nothing is inserted (a selection stays as it is). Only
+    /// copying works during secure input or in an app with no AI. `.atAgent` is the agent `@agent` hands to
+    /// (`pickedAgent`); with none installed, nothing happens.
     public func handOff(to destination: ChatHandoff.Destination) -> [Effect] {
         guard isQuestionChat, phase == .choosing, destination != .claudeSession || !askedWithFront else { return [] }
         // Pinyin still being typed goes in the follow-up first.
@@ -468,9 +468,8 @@ extension Composer {
             return finish(committing: "", selection: .kept) + [.continueClaudeSession(followUp: followUp),
                                                                  .notice(chatMessages.opened(questionSessionAgent))]
         }
-        // A question about the selection or a screenshot: the selected text and the screenshot's text as blocks of their
-        // own, the question as the panel shows it (not the prompt it was sent in: `Prompt.withScreenshot`). One asked with
-        // the window in front: the question as shown, nothing of the window (`Prompt.withFrontContext`).
+        // A question about the selection, a screenshot or the window in front: their text as a block of its own, the
+        // question as the panel shows it (not the prompt it was sent in: `Prompt.withScreenshot`, `withFrontContext`).
         var rounds = sentRounds
         let selected = selectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
         // The screenshot attached, if the first question went with it (a saved one shown while it's attached didn't).
@@ -481,12 +480,16 @@ extension Composer {
             rounds[0].question = shown.question
         }
         let followUp = refineText
+        var front: FrontContext?
+        if case let .front(.ready(read))? = attachment { front = read }
+        let limit = FrontContext.limit(provider)  // as much of it as went (`frontText`)
         func handoffPrompt(guide: String? = nil) -> String {
-            ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, guide: guide)
+            ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, front: front, limit: limit,
+                               guide: guide)
         }
         guard let action = ChatHandoff.action(destination, prompt: handoffPrompt(),
                                               copied: ChatHandoff.copied(rounds, followUp: followUp, selection: selected,
-                                                                         screenshot: screenshot),
+                                                                         screenshot: screenshot, front: front, limit: limit),
                                               atAgent: pickedAgent) else { return [] }
         // A coding agent reads files: for a conversation about AllInOneIME it is told where the user guide is.
         func guided(_ sent: String) -> String {

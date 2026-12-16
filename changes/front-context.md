@@ -15,8 +15,9 @@ section: Added
   (picked then, the window is read again first). To say that, the window is read once you pause
   typing, whatever you typed, then not again for 10 seconds while you edit that request in the same app; nothing of it
   leaves your Mac unless you pick that row. Continuing such a conversation elsewhere with ⌘⏎ (copying it, claude.ai,
-  ChatGPT, Gemini, a coding agent in Terminal) sends your question as the panel shows it and the answers, never the
-  window's text; the input method's own session, whose history holds it, isn't offered then.
+  ChatGPT, Gemini, a coding agent in Terminal) sends the window's text as that request had it (never read again),
+  named as there ("Context (Slack: conversation)"), then your question as the panel shows it and the answers; the input
+  method's own session, whose history holds it, isn't offered then.
 - Your words only choose which of the two rows comes first: a request that points at what is in front ("@ 总结这个",
   "@ 总结下这个", "@ 这个怎么回", "@ what does this page say", "@ summarize the message above") puts "with what's in
   front" first and highlighted, "Ask AI" right after it; any other keeps the list's order (free text has "Ask AI"
@@ -55,7 +56,7 @@ section: Added
   读到的超过 10 秒也又显示「读取中…」（这时选它，先重新读一遍）。
   为了写明这一点，你停顿打字时窗口就读一下，不管你打的是什么，之后同一个 App 里改这条请求的 10 秒内不再读；不选这一行，
   读到的东西一点都不离开你的 Mac。这样的对话用 ⌘⏎ 换个地方接着聊（复制对话、claude.ai、ChatGPT、Gemini、终端里的编程 agent）时，
-  发过去的是候选框里显示的问题和回答，从不带窗口的文字；输入法自己的会话记录里有它，这时不提供在那个会话里接着聊。
+  发过去的是当时随请求发出的窗口文字（不会重读，标题和那时一样，如「Context (Slack: conversation)」），再是候选框里显示的问题和回答；输入法自己的会话记录里有它，这时不提供在那个会话里接着聊。
 - 你的话只决定这两行哪一行排第一：指着眼前内容的请求（「@ 总结这个」「@ 总结下这个」「@ 这个怎么回」「@ what does this page say」
   「@ summarize the message above」）把「带上眼前的内容」排第一并选中，「问 AI」紧跟其后；别的请求列表顺序不变（一般的文字「问 AI」排第一，
   然后是翻译和改写；你的命令、算式、网址、App、提醒照旧排第一，「问 AI」在它们后面），「带上眼前的内容」紧跟在「问 AI」后面。

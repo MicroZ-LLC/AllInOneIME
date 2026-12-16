@@ -100,13 +100,15 @@ enum TerminalLauncher {
     /// didn't answer in time whether its shell is ready (a query stopped after `Osascript.timeout`): nothing was typed
     /// into the window, so the command hasn't run, and the caller opens the script with Terminal instead.
     private static func runWhenReady(_ script: URL, marker: URL) -> Bool {
-        // Terminal opens a window of its own when it starts: that one is used, not a second.
+        // Terminal opens a window of its own when it starts: that one is used, not a second. Started by the first
+        // `activate` (asked by the input method, an app in the background), it stayed hidden behind the app in front
+        // (0.7.8 RC2, on screen): once it's up, it is told again, as a running one is.
         let terminalRunning = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Terminal").isEmpty == false
         let open = terminalRunning
             ? ["tell application \"Terminal\"", "activate", "do script \"\"", "return id of front window", "end tell"]
             : ["tell application \"Terminal\"", "activate",
                "repeat 50 times", "if (count of windows) > 0 then exit repeat", "delay 0.1", "end repeat",
-               "if (count of windows) = 0 then do script \"\"", "return id of front window", "end tell"]
+               "if (count of windows) = 0 then do script \"\"", "activate", "return id of front window", "end tell"]
         guard let window = osascript(open), let windowID = Int(window) else { return false }
         let tab = "selected tab of window id \(windowID)"
         let started = Date()
