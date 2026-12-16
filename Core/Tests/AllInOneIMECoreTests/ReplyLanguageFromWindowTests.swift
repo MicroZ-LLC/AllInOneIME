@@ -97,6 +97,51 @@ struct ReplyLanguageFromWindowTests {
         // The user's own draft before the caret names nothing.
         #expect(replyContext(field: FieldText(before: "金曜日の会議", after: "")).language == nil)
     }
+
+    // MARK: - Chinese in the window names Chinese, in the user's characters
+
+    /// Like `replyContext`, with a detector that answers `code` (0.9) for a text without kana, and the user's characters.
+    func chineseContext(code: String, chinese: ChineseCharacters, message: String? = nil, window: String? = nil,
+                        screen: ScreenText? = nil) -> ReplyContext {
+        var platform = Platform()
+        platform.languages = FixedLanguage(code: code)
+        return Platform.$override.withValue(platform) {
+            ReplyContext.make(intent: "", selection: nil, message: message, screen: screen, window: window,
+                              field: nil, provider: .bedrock, chinese: chinese)
+        }
+    }
+
+    @Test func aSimplifiedChineseWindowNamesSimplifiedChinese() {
+        let context = chineseContext(code: "zh-Hans", chinese: .simplified, window: "周五下午三点可以吗？")
+        #expect(context.language == "Simplified Chinese", "\(String(describing: context.language))")
+    }
+
+    @Test func aTraditionalChineseWindowNamesTheUsersTaiwanCharacters() {
+        let context = chineseContext(code: "zh-Hant", chinese: .taiwan, window: "週五下午三點可以嗎？")
+        #expect(context.language == "Traditional Chinese (Taiwan)", "\(String(describing: context.language))")
+    }
+
+    @Test func aSimplifiedChineseWindowStillNamesTheUsersTaiwanCharacters() {
+        let context = chineseContext(code: "zh-Hans", chinese: .taiwan, window: "周五下午三点可以吗？")
+        #expect(context.language == "Traditional Chinese (Taiwan)", "\(String(describing: context.language))")
+    }
+
+    @Test func aChineseScreenshotTextNamesChineseInTheUsersCharacters() {
+        let transcript = ChatTranscript(messages: [.init(speaker: .me, text: "周五可以吗")], labelled: true)
+        let context = chineseContext(code: "zh-Hans", chinese: .taiwan, screen: ScreenText(transcript: transcript))
+        #expect(context.language == "Traditional Chinese (Taiwan)", "\(String(describing: context.language))")
+    }
+
+    @Test func aJapaneseMessageBeatsAChineseWindow() {
+        let context = chineseContext(code: "zh-Hans", chinese: .simplified, message: "金曜日の会議、午後に変更できますか？",
+                                     window: "周五下午三点可以吗？")
+        #expect(context.language == "Japanese", "\(String(describing: context.language))")
+    }
+
+    @Test func aDutchWindowWithAChineseSettingNamesNothing() {
+        let context = chineseContext(code: "nl", chinese: .simplified, window: "Verzenden en ontvangen")
+        #expect(context.language == nil, "\(String(describing: context.language))")
+    }
 }
 
 /// Calls a window read Dutch, sure of it, as NaturalLanguage did on the Gmail pane; a text with kana Japanese, with
@@ -108,5 +153,14 @@ fileprivate struct WindowMisreadLanguages: LanguageIdentifier {
         if text.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) }) { return ("ja", 0.9) }
         if text.contains("Bonjour") { return ("fr", 0.9) }
         return ("en", 0.9)
+    }
+}
+
+/// Answers `code` (0.9) for any text with no kana; a text with kana is Japanese.
+fileprivate struct FixedLanguage: LanguageIdentifier {
+    let code: String
+    func dominantLanguage(of text: String, among candidates: [String]) -> (code: String, confidence: Double)? {
+        if text.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) }) { return ("ja", 0.9) }
+        return (code, 0.9)
     }
 }

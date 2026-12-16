@@ -67,7 +67,8 @@ public struct ReplyContext: Equatable, Sendable {
     /// text (`Platform.current.languages`, at least `languageConfidence` sure), Chinese in the characters the user types
     /// in (`chinese`, `Config.typedChinese`), whichever the other party writes. Never from a page or window read
     /// (`window`) or the screenshot's whole text: their menus, names and addresses made the guess misfire (Dutch for an
-    /// email in English and Chinese), and a wrong language named is worse than none.
+    /// email in English and Chinese), and a wrong language named is worse than none. Except Chinese: where nothing else
+    /// named a language and the read is Chinese, the user's characters are named, as for a message.
     public static func make(intent: String, selection: String?, message: String?, screen: ScreenText?, window: String? = nil,
                             field: FieldText?, provider: Provider, chinese: ChineseCharacters = .simplified) -> ReplyContext {
         func nonEmpty(_ text: String?) -> String? {
@@ -89,6 +90,13 @@ public struct ReplyContext: Equatable, Sendable {
         let them = transcript.map { $0.last(3).joined(separator: "\n") }
         let sources = [them, context.message, context.selection, context.field?.after]
         if let text = sources.lazy.compactMap(nonEmpty).first { context.language = language(of: text, chinese: chinese) }
+        // A page or window read names Chinese alone, in the user's characters (the reply is theirs to send): any other
+        // guess on its menus and names may be wrong.
+        let chineseName = chinese.language.promptName
+        if context.language == nil, let read = [context.screenshot, context.window].lazy.compactMap(nonEmpty).first,
+           language(of: read, chinese: chinese) == chineseName {
+            context.language = chineseName
+        }
         return context
     }
 
