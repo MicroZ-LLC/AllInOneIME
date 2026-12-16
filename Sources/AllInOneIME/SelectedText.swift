@@ -46,7 +46,29 @@ enum SelectedText {
     /// the "@" key (up to four calls of a quarter of a second each, and `FocusedField.wakeTime` at most for the tree of
     /// an Electron app just woken).
     static func readWithAccessibility(in app: String?, chromium: Bool) -> String? {
-        guard let element = focusedElement(in: app, chromium: chromium) else { return nil }
+        focusedElement(in: app, chromium: chromium).flatMap(selectedText(of:))
+    }
+
+    /// The selected text of the focused field of `app`, a Chromium browser, whose page tells no field until its tree is
+    /// woken (its password check answers unknown then: `FieldInfo.chromiumBrowser`): woken as the window in front's read
+    /// wakes it (`FrontContextReader.read`), the field waited for as the tree is built (`builtFocus`), read only once it
+    /// is told no password field with secure input off, and the page let go after. Off the main thread: up to
+    /// `FrontContextReader.wokenBudget`.
+    static func readInBrowser(_ app: String) -> String? {
+        guard let pid = FocusedField.process(of: app), pid != getpid() else { return nil }
+        PageContextReader.wake(pid: pid)
+        defer { PageContextReader.release(pid: pid) }
+        let deadline = ProcessInfo.processInfo.systemUptime + FrontContextReader.wokenBudget
+        PageContextReader.boundCalls()
+        // swiftlint:disable:next ax_element_outside_readers - another process's: `pid != getpid()` above
+        let application = AXUIElementCreateApplication(pid)
+        guard let focused = FrontContextReader.builtFocus(application, by: deadline),
+              FrontContextReader.passwordState(focused, by: deadline) == false, !SecureInput.isOn else { return nil }
+        return selectedText(of: focused)
+    }
+
+    /// The selected text of `element` (`readWithAccessibility`'s rule).
+    private static func selectedText(of element: AXUIElement) -> String? {
         // How long first: a huge selection isn't read at all.
         if let range = selectedRange(of: element), range.length > maxRead {
             log.notice("selection not read (AX): \(range.length) UTF-16 units, more than \(maxRead)")
@@ -75,7 +97,8 @@ enum SelectedText {
 extension AllInOneIMEInputController {
     /// The selection only Accessibility tells (`SessionOutput.readSelection`), read off the main thread once the "@" key is
     /// answered (the app answers it on its own main thread, free once the key is), of the app `target` is a field of (an
-    /// Electron app with a tree to wake, `wakesTree`, woken: `SelectedText.readWithAccessibility`), and
+    /// Electron app with a tree to wake, `wakesTree`, woken: `SelectedText.readWithAccessibility`; a Chromium browser's
+    /// page woken and its field told no password field first: `SelectedText.readInBrowser`), and
     /// handed back to the session as read `id` (`SessionEvent.selection`): a key parked for it is done then, and one that
     /// settled it as none dropped it. Only how long it is is logged.
     @MainActor
@@ -83,7 +106,12 @@ extension AllInOneIMEInputController {
         let (box, app) = (WeakBox(self), target?.bundleIdentifier())
         let chromium = wakesTree(app)
         DispatchQueue.global(qos: .userInitiated).async {
-            let text = SelectedText.readWithAccessibility(in: app, chromium: chromium)
+            // A Chromium browser's field: told no password field only once its page is woken (`readInBrowser`).
+            let text = if let app, ChromiumApps.isBrowser(app) {
+                SelectedText.readInBrowser(app)
+            } else {
+                SelectedText.readWithAccessibility(in: app, chromium: chromium)
+            }
             if let text { log.notice("selection read (AX, after the key, \(text.count) characters)") }
             let selection = text.map { Composer.Selection(text: $0) }
             DispatchQueue.main.async { MainActor.assumeIsolated { box.value?.received(.selection(selection, id: id)) } }

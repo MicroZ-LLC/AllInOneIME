@@ -60733,6 +60733,53 @@
         }
       }
     },
+    "The last message is yours: this is a follow-up" : {
+      "comment" : "最后一条是你发的：写的是跟进",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzte Nachricht ist von dir: Das ist ein Nachfassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El último mensaje es tuyo: esto es un seguimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dernier message est le vôtre : ceci est une relance"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のメッセージはあなたのものです：フォローアップを書きます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막 메시지는 내가 보낸 것입니다: 후속 메시지를 씁니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A última mensagem é sua: isto é um acompanhamento"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後一則是你傳的：寫的是跟進"
+          }
+        }
+      }
+    },
     "The last update didn't work" : {
       "comment" : "上次更新没有成功",
       "localizations" : {

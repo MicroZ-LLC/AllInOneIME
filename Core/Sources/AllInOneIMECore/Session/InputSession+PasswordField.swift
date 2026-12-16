@@ -135,10 +135,18 @@ extension InputSession {
         usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere && fieldMayBeReadOrAsks()
     }
 
-    /// `selected`, read after the "@" key, where the draft may take it (`selectionMayBeRead`: a field told a password field
-    /// meanwhile too).
+    /// Whether the selection may be read after the "@" key (`SessionOutput.readSelection`): where it may be read
+    /// (`selectionMayBeRead`), or in a Chromium browser's field its password check can't tell yet (`readTellsField`),
+    /// whose read wakes the page and reads only once the focused element is told no password field, as the window's
+    /// read does (#319).
+    func selectionMayBeReadAfterKey() -> Bool {
+        selectionMayBeRead() || usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere && readTellsField
+    }
+
+    /// `selected`, read after the "@" key, where the draft may take it (`selectionMayBeReadAfterKey`: a field told a
+    /// password field meanwhile too).
     func usable(_ selected: Composer.Selection?) -> Composer.Selection? {
-        guard let selected, !selected.text.isEmpty, selectionMayBeRead() else { return nil }
+        guard let selected, !selected.text.isEmpty, selectionMayBeReadAfterKey() else { return nil }
         return selected
     }
 

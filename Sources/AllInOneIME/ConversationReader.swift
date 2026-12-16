@@ -35,6 +35,7 @@ enum ConversationReader {
         if parts.contains(.messages), let focused = element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.1) {
             guard !isSecure(focused, by: deadline) else { return read }
             var walk = ConversationWalk(tree: AXTree(deadline: deadline))
+            walk.tellsSides = false  // the language the messages are in, never who wrote them
             read.messages = walk.messages(above: focused)
             read.name = walk.name
             // A search field, an item of a list, no field: as a toolbar's field to the session, nothing kept for it.

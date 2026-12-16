@@ -228,7 +228,7 @@ extension Composer {
         let intent = plan.isEmpty ? plan.input(outputs: []) : typed
         var context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
                                         window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
-        if case let .front(.ready(read))? = attachment { context.yourName = read.yourName }
+        if case let .front(.ready(read))? = attachment { (context.yourName, context.followUp) = (read.yourName, read.latestIsYours) }
         if context.isEmpty, !(pageContextApplies() && !replyState.frontRefused) { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         let built = Prompt.replyMessageWithLayers(context)
@@ -245,7 +245,10 @@ extension Composer {
             refineRequest = nil
             start = .startPlan(outer: command, plan: plan, id: id)
         }
-        return requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
+        var response = requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
+        // The window's latest message is the user's own: the panel says the replies follow it up.
+        if context.followUp { response.effects.append(.notice(FrontContext.followUp(InterfaceWords(language: messages.language)))) }
+        return response
     }
 
     /// The response to the action key once `start` is the request's effect (`beginRequest`): the panel shows it, each of

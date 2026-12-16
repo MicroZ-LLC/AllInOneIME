@@ -71,14 +71,14 @@ enum FrontContextReader {
         }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
-            source = conversation(above: focused, deadline: deadline)
+            source = conversation(above: focused, app: app, deadline: deadline)
         } else if browser || app == safari || electron {
             source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: browser ? wokenBudget : budget,
                                                     windowFocus: focused).map(FrontContext.Source.page)
         } else if app == finder {
             source = files(in: application, deadline: deadline)
         }
-        var refusal: FrontContextRefusal?
+        var refusal: FrontContextRefusal?, walked = false
         let context = FrontContextWays.context(app: app, name: name, read: source, mayReadWindow: {
             do {
                 _ = try PageContextReader.checkedFocus(application, expected: focused)
@@ -91,9 +91,12 @@ enum FrontContextReader {
                 return false
             }
         }) {
-            FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget).read(application)
+            walked = true
+            return FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget).read(application)
         }
         if let refusal { throw refusal }
+        // The walk takes time, and the focus may move during it: asked again before its text goes, as a page's is.
+        if walked { _ = try PageContextReader.checkedFocus(application, expected: focused) }
         return context
     }
 
@@ -119,10 +122,12 @@ enum FrontContextReader {
     /// The messages above the focused field, as far as what goes (`ReplyContext.Limits.message`), and the conversation's
     /// name where the window shows one; nil where the field or what was read above it is no conversation's
     /// (`ConversationShape`: a search field, a toolbar's, an item in a list, too little to be a conversation's), or where
-    /// none were read: nothing readable then, never the window's text (`FrontContextWays`).
-    static func conversation(above focused: AXUIElement, deadline: TimeInterval) -> FrontContext.Source? {
+    /// none were read: nothing readable then, never the window's text (`FrontContextWays`). Its sides told only in a
+    /// bubble chat app (`app`: `ConversationRows.isBubbleChat`).
+    static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
+        walk.tellsSides = ConversationRows.isBubbleChat(app)
         let source = walk.source(above: focused)
         // Which rule, never what was read: how often a busy app leaves a read without an answer, measured in real apps.
         if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
@@ -134,20 +139,32 @@ enum FrontContextReader {
 
     /// The focused element of a Chromium browser (`application`) whose tree is being woken (`PageContextReader.wake`):
     /// a window, group or web area may have focus until the browser reports the field. Wait for the field itself
-    /// so a container's role can never stand in for its password check.
+    /// so a container's role can never stand in for its password check; a content-editable editor is one too, of any
+    /// role, where it tells it is edited (`FrontWindowNodes.isFocusedField`, `isEdited`).
     static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {
         while true {
             guard !SecureInput.isOn else { return nil }
             if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
-               let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25),
-               PageNode.fieldRoles.contains(role) || role == kAXSecureTextFieldSubrole {
-                return focused
+               let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25) {
+                let subrole = ConversationReader.string(focused, kAXSubroleAttribute, by: deadline, perCall: 0.25)
+                if FrontWindowNodes.isFocusedField(role: role, subrole: subrole, editable: isEdited(focused, by: deadline)) { return focused }
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
             // The reader's own thread, never the main one (`SessionTasks.readFront` runs it off the pool).
             // swiftlint:disable:next blocking_call
             Thread.sleep(forTimeInterval: 0.1)
         }
+    }
+
+    /// Whether `element` tells it is edited: an editable ancestor (`AXEditableAncestor`, a content-editable's), a value
+    /// that can be set, or a selected text range. A quarter of a second at most per call.
+    static func isEdited(_ element: AXUIElement, by deadline: TimeInterval) -> Bool {
+        if ConversationReader.element(element, "AXEditableAncestor", by: deadline, perCall: 0.25) != nil { return true }
+        var settable: DarwinBoolean = false
+        if AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success, settable.boolValue {
+            return true
+        }
+        return ConversationReader.selectsText(element, by: deadline)
     }
 
     // MARK: Finder's selection

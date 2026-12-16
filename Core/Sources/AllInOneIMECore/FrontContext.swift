@@ -165,6 +165,25 @@ public struct FrontContext: Equatable, Sendable {
     /// The panel's line while it is read.
     public static func reading(_ t: InterfaceWords) -> String { t.tr("读取中…", "Reading…") }
 
+    /// The notice when `@reply` follows up the user's own latest message (`latestIsYours`).
+    public static func followUp(_ t: InterfaceWords) -> String {
+        t.tr("最后一条是你发的：写的是跟进", "The last message is yours: this is a follow-up")
+    }
+
+    /// Whether the conversation's latest message is the user's own: signed with one of their names (`yourName`, as a
+    /// whole word: "Alex Chen 10:32 …"), or on their side where the shell told the sides ("me: …" beside "them: …",
+    /// a bubble chat's, as a screenshot's transcript has them: `ChatTranscript`). `@reply` then writes a follow-up.
+    public var latestIsYours: Bool {
+        guard case let .conversation(_, read, _) = source else { return false }
+        let messages = Self.lines(read)
+        guard let last = messages.last else { return false }
+        if last.hasPrefix("me: "), messages.contains(where: { $0.hasPrefix("them: ") }) { return true }
+        return Prompt.names(yourName).contains { name in
+            guard let range = last.range(of: name, options: [.anchored, .caseInsensitive]) else { return false }
+            return last[range.upperBound...].first.map { !$0.isLetter && !$0.isNumber } ?? true
+        }
+    }
+
     /// The panel's line where Ask AI with what's in front can't take the window (nothing readable: an app that shows
     /// Accessibility nothing, as WeChat 4; a read past `timeout`), while the text points at it or after a key on the dimmed
     /// row (0.7.8, revision 10): "Can't read this app", and the existing way, a screenshot pasted, with the paste key as
@@ -254,8 +273,22 @@ extension Prompt {
     /// entered (`Config.yourName`: one or more, separated by commas), so that the AI tells the user's own messages there
     /// from the others'; nil without one. Never said with a request that doesn't take the window.
     public static func yourName(_ names: String) -> String? {
+        yourNameWithLayers(names)?.text
+    }
+
+    /// `yourName` together with the UTF-16 range of the names in it, escaped as the window's text is (a "</window>" in a
+    /// name can't close a tag).
+    public static func yourNameWithLayers(_ names: String) -> PromptText? {
         let names = names.trimmingCharacters(in: .whitespacesAndNewlines)
-        return names.isEmpty ? nil : "The user is: \(names). Messages signed with any of these names are the user's own."
+        guard !names.isEmpty else { return nil }
+        let head = "The user is: ", body = escaped(names)
+        return PromptText(head + body + ". Messages signed with any of these names are the user's own.",
+                          escapedLayers: [NSRange(location: (head as NSString).length, length: (body as NSString).length)])
+    }
+
+    /// The names in `yourName` (`Config.yourName`: separated by commas), trimmed.
+    static func names(_ yourName: String) -> [String] {
+        yourName.split { $0 == "," || $0 == "，" }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }
 
     /// A command's text (`@question`, a prompt command, a prompt plugin, one @'s Ask AI) with the window's text in front
@@ -271,7 +304,13 @@ extension Prompt {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         var out = typed.isEmpty ? "" : typed + "\n\n"
         var layers: [NSRange] = []
-        out += "\(frontContextRule)\n" + (yourName(front.yourName).map { $0 + "\n" } ?? "") + "<front_window app=\""
+        out += "\(frontContextRule)\n"
+        if let names = yourNameWithLayers(front.yourName) {
+            let start = (out as NSString).length
+            layers += names.escapedLayers.map { NSRange(location: start + $0.location, length: $0.length) }
+            out += names.text + "\n"
+        }
+        out += "<front_window app=\""
         let appStart = (out as NSString).length
         let app = escaped(front.app).replacingOccurrences(of: "\"", with: "&quot;")
         out += app
