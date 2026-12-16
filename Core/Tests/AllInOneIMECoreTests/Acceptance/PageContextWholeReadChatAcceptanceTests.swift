@@ -36,15 +36,17 @@ enum ChatWholeRig {
     static let containers = ["AXList", "AXGroup"]
 
     /// `count` messages of about 90 characters (`long`: those numbers, about 420), the first `pinned` scrolled away, in
-    /// a container of `container`'s role.
-    static func page(count: Int, pinned: Int, long: Set<Int> = [], container: String = "AXList") -> PageNode {
+    /// a container of `container`'s role, inside `wrappers` single-child groups (a scroller's) under the channel's group.
+    static func page(count: Int, pinned: Int, long: Set<Int> = [], container: String = "AXList",
+                     wrappers: Int = 0) -> PageNode {
         let top = PageColumn(x: 0, y: 50), left = PageColumn(x: 0, y: 130)
         let away = PageColumn.pinned(x: 500), shown = PageColumn(x: 500, y: 60)
         let heading = shown.heading("Channelword # offsite-planning")
         let items = (1...count).map { number in
             Gmail.wrap(Gmail.row([text(number, length: long.contains(number) ? 420 : 90)], number <= pinned ? away : shown))
         }
-        let list = Gmail.wrap(items, role: container, subrole: container == "AXList" ? "AXContentList" : nil)
+        var list = Gmail.wrap(items, role: container, subrole: container == "AXList" ? "AXContentList" : nil)
+        for _ in 0..<wrappers { list = Gmail.wrap([list]) }
         let composer = Gmail.wrap([shown.field("AXTextArea", "Message #offsite-planning", "Sounds good", focused: true)])
         let channels = PageNode(role: "AXList", children: ["general", "random", "offsite-planning", "design"].map {
             .group([left.link("\(Rig.navigation) \($0)")])
@@ -129,6 +131,30 @@ struct PageContextWholeReadChatAcceptanceTests {
             let text = FrontContext(app: Rig.app, source: .page(Chat.context(page))).text(limit: limit)
             expectNearest(text, count: 35, most: limit, "\(container): message \(long) long, \(pinned) away, at \(limit)")
         }
+    }
+
+    /// The Discord-like run of plain groups (no list role) inside one or two single-child wrappers (a scroller) under
+    /// the channel's group, a long old message further up, the start scrolled away: still the nearest part.
+    @Test(arguments: [(4, 15), (4, 30), (10, 25)], [1, 2])
+    func aLongOldMessageInWrappedPlainGroupsDoesNotDisplaceTheNearest(_ spot: (Int, Int), _ wrappers: Int) throws {
+        let (long, pinned) = spot
+        let page = Chat.page(count: 35, pinned: pinned, long: [long], container: "AXGroup", wrappers: wrappers)
+        let name = "\(wrappers) wrapper(s): message \(long) long, \(pinned) away"
+        let thread = try #require(Chat.context(page).thread, "\(name): no thread")
+        expectNearest(thread, count: 35, most: 2000, name)
+        #expect(!thread.contains(Chat.marker(long)), "\(name): the old long message is in it:\n\(thread)")
+        for limit in Rig.limits {
+            let text = FrontContext(app: Rig.app, source: .page(Chat.context(page))).text(limit: limit)
+            expectNearest(text, count: 35, most: limit, "\(name), at \(limit)")
+        }
+    }
+
+    /// The same with no long message: the nearest part, no "…".
+    @Test(arguments: [1, 2])
+    func shortMessagesInWrappedPlainGroupsKeepTheNearest(_ wrappers: Int) throws {
+        let page = Chat.page(count: 40, pinned: 25, container: "AXGroup", wrappers: wrappers)
+        let thread = try #require(Chat.context(page).thread, "\(wrappers) wrapper(s): no thread")
+        expectNearest(thread, count: 40, most: 2000, "\(wrappers) wrapper(s)")
     }
 
     // MARK: The earlier Gmail case (e), "scrolled", still means what it meant
