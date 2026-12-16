@@ -45,7 +45,8 @@ struct StartAndAutocompleteWiringTests {
         #expect(!window.contains("SettingsModel()"), "the start builds settings of its own")
         #expect(window.contains("SettingsWindow.shared.settings"), "the start doesn't take Settings' model")
         let settings = try code("Sources/AllInOneIME/SettingsWindow.swift")
-        let show = try block(settings, "private func show(opening page: SettingsPage?)")
+        // Its parameters after the page left open (it may take more: whether it activates, F2 of fixafter078).
+        let show = try block(settings, "private func show(opening page: SettingsPage?")
         #expect(show.components(separatedBy: "SettingsModel()").count == 1, "Settings builds a model beside the start's: \(show)")
     }
 
