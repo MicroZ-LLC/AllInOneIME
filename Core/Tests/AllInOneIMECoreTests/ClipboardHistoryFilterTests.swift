@@ -345,7 +345,8 @@ struct ClipboardHistoryFilterTests {
         try await withInterfaceLanguage("en") {
             let h = host((1...8).map { "memo \($0)" })
             #expect(h.panel?.footer == "⏎ inserts · ↑↓ to pick · ← → page · type to filter · ⇧↓ selects more · Esc hides")
-            #expect(h.panel?.footerHints.hints.map(\.key) == ["⏎", "← →", ""])
+            // Three keys drawn at most: Esc takes the place of "type to filter" (fixafter078 F4), which the footer's text says.
+            #expect(h.panel?.footerHints.hints == [PanelModel.Hint("⏎", "inserts"), PanelModel.Hint("← →", "page"), PanelModel.Hint("Esc", "hides")])
             h.type("memo")
             // More than a page with a filter typed: no page key is promised, → puts the filter in (#178).
             #expect(h.panel?.footer == "⏎ inserts · ↑↓ to pick · ⇧↓ selects more · → types the filter · Esc hides")

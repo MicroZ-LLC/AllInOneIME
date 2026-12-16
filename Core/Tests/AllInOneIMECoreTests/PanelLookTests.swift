@@ -132,7 +132,8 @@ struct PanelLookTests {
         _ = c.handleKeyDown(spaceKey)
         try #require(!c.engineState.isComposing)
         let picked = en.model(for: c)
-        #expect(picked.hints == hints([("→", "back to the app"), ("⌥+number", "pick")]) && picked.candidatesHint == nil)
+        // Esc too, with what it does here: the text goes in as typed (fixafter078 F4).
+        #expect(picked.hints == hints([("→", "back to the app"), ("⌥+number", "pick"), ("Esc", "as typed")]) && picked.candidatesHint == nil)
         #expect(picked.rows.contains { $0.action == "do it" }, "\(picked.rows.map(\.text))")
     }
 
@@ -143,7 +144,8 @@ struct PanelLookTests {
         let improve = try #require(model.rows.first { $0.text == "improve" })
         #expect(improve.commentDescribes && improve.comment == "Polish: a few ways to say it in the same language")
         #expect(improve.action == "choose")
-        #expect(model.hints == hints([("→", "back to the app"), ("⌥+number", "pick")]))
+        // Esc too, with what it does here: the magic key alone is given up (fixafter078 F4).
+        #expect(model.hints == hints([("→", "back to the app"), ("⌥+number", "pick"), ("Esc", "cancel")]))
     }
 
     @Test func aSumsResultHasItsSumBeforeIt() throws {
