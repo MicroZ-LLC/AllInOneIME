@@ -16,8 +16,8 @@ public struct FieldText: Equatable, Sendable {
 /// What `@reply` knows when it's sent, nearest first: what the user typed after it (`intent`), the text selected in the
 /// field, a message copied and pasted in (⌃V), a screenshot of the conversation (read on the device: `ScreenText`), the
 /// window the field is in (read for a request that points at it: `FrontContext`), the text around the caret, and the
-/// language to reply in, the other party's (`language`). The Chrome page, when it applies,
-/// is added by the shell (`Prompt.replyMessage(_:page:)`). Each layer is capped (`Limits`).
+/// language to reply in, the other party's, told from the message itself (`language`). The Chrome page, when it
+/// applies, is added by the shell (`Prompt.replyMessage(_:page:)`). Each layer is capped (`Limits`).
 public struct ReplyContext: Equatable, Sendable {
     public enum Limits {
         public static let intent = 2000
@@ -42,7 +42,8 @@ public struct ReplyContext: Equatable, Sendable {
     /// The window's text (`FrontContext.text(limit:)`, capped as the screenshot is).
     public var window: String?
     public var field: FieldText?
-    /// The reply's language by its English name ("Japanese"); nil: the other party's, as the prompt says.
+    /// The reply's language by its English name ("Japanese"); nil: the other party's, as the prompt says, the model
+    /// telling it from the content.
     public var language: String?
     /// Who the user is in the window (`FrontContext.yourName`): said with it (`Prompt.yourName`), never without it.
     public var yourName = ""
@@ -62,9 +63,11 @@ public struct ReplyContext: Equatable, Sendable {
     }
 
     /// The context from what the composer has, each layer capped; the language is told from the first of the other
-    /// party's last 3 messages, the screenshot, the window, the message, the selection and the field after the caret that
-    /// has text (`Platform.current.languages`, at least `languageConfidence` sure), Chinese in the characters the user
-    /// types in (`chinese`, `Config.typedChinese`), whichever the other party writes.
+    /// party's last 3 messages in the screenshot, the message, the selection and the field after the caret that has
+    /// text (`Platform.current.languages`, at least `languageConfidence` sure), Chinese in the characters the user types
+    /// in (`chinese`, `Config.typedChinese`), whichever the other party writes. Never from a page or window read
+    /// (`window`) or the screenshot's whole text: their menus, names and addresses made the guess misfire (Dutch for an
+    /// email in English and Chinese), and a wrong language named is worse than none.
     public static func make(intent: String, selection: String?, message: String?, screen: ScreenText?, window: String? = nil,
                             field: FieldText?, provider: Provider, chinese: ChineseCharacters = .simplified) -> ReplyContext {
         func nonEmpty(_ text: String?) -> String? {
@@ -84,7 +87,7 @@ public struct ReplyContext: Equatable, Sendable {
             if nonEmpty(before) != nil || nonEmpty(after) != nil { context.field = FieldText(before: before, after: after) }
         }
         let them = transcript.map { $0.last(3).joined(separator: "\n") }
-        let sources = [them, context.screenshot, context.window, context.message, context.selection, context.field?.after]
+        let sources = [them, context.message, context.selection, context.field?.after]
         if let text = sources.lazy.compactMap(nonEmpty).first { context.language = language(of: text, chinese: chinese) }
         return context
     }
