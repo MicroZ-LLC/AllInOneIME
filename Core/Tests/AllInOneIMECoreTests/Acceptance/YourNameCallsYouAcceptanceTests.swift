@@ -93,13 +93,18 @@ struct YourNameCallsYouAcceptanceTests {
         #expect(Self.missing(line).isEmpty, "missing \(Self.missing(line)): \(line)")
     }
 
-    /// `@reply` in a chat app and `@translate 这个`: the line once, saying to call the user "you".
+    /// `@reply` in a chat app and `@translate 这个`: the line once; `@reply`'s says to write the replies as the user (owner
+    /// 2026-12-15), `@translate`'s to call the user "you".
     @Test(arguments: Named.taking)
     func commandsThatTakeTheWindow_carryTheLineOnce(taking: Named.Taking) async throws {
-        let line = try #require(Prompt.yourName(Self.names))
+        let line = try #require(Prompt.yourName(Self.names, asReply: taking.asReply))
         let sent = try #require(await Named.send(taking, config: Named.config(Self.names)), "nothing sent")
         #expect(sent.prompt.contains(Named.Suite.marker), "the window's text didn't go: \(Named.shown(sent))")
         #expect(Named.occurrences(of: line, in: sent) == 1, "the line \(Named.occurrences(of: line, in: sent)) times: \(Named.shown(sent))")
-        #expect(Self.missing(line).isEmpty, "missing \(Self.missing(line)): \(line)")
+        if taking.asReply {
+            #expect(line.contains(Self.names) && line.contains("write the replies as the user") && !line.contains("\"you\""), "\(line)")
+        } else {
+            #expect(Self.missing(line).isEmpty, "missing \(Self.missing(line)): \(line)")
+        }
     }
 }

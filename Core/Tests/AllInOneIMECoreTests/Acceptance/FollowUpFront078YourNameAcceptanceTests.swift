@@ -58,7 +58,7 @@ struct FollowUpFront078YourNameAcceptanceTests {
     @Test func replysChromePageCarriesTheName() async throws {
         let sent = try #require(await Names.send(Self.replyWithThePage, config: Self.config(Self.name)), "@reply sent nothing")
         #expect(sent.prompt.contains(Suite.marker), "the page isn't in @reply's request: \(Names.shown(sent))")
-        #expect(Names.occurrences(of: Names.line(Self.name), in: sent) == 1, "the line in @reply's request: \(Names.shown(sent))")
+        #expect(Names.occurrences(of: Names.line(Self.name, asReply: true), in: sent) == 1, "the write-as-the-user line in @reply's request: \(Names.shown(sent))")
 
         let unnamed = try #require(await Chrome(page: FrontContextOffAcceptanceTests.article, config: Self.config(Self.name)).replyRequest(),
                                    "@reply with no chip sent nothing")
