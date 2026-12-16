@@ -332,10 +332,10 @@ public final class Converter: Sendable {
         }
         try Task.checkCancellation()
         let final = Self.whole(text, ai: ai, stopReason: cut ? "max_tokens" : nil).map { answer($0, complete: true) } ?? .empty
-        // An answer of only control tags is no round of the conversation (`AnswerTags`: asked again).
-        if !AnswerTags.isTagsOnly(text, request: tagsRequest) {
-            session.remember(rounds: told + [.init(question: question, answer: final.versions.first?.text ?? "")], for: request)
-        }
+        // An answer of only control tags is no round of the conversation (`AnswerTags`: asked again); the earlier rounds
+        // told with it were sent all the same.
+        let current = QuestionChat.Round(question: question, answer: final.versions.first?.text ?? "")
+        session.remember(rounds: told + (AnswerTags.isTagsOnly(text, request: tagsRequest) ? [] : [current]), for: request)
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
             hidden: hidden, shortened: shortened, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens))

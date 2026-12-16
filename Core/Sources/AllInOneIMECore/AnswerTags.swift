@@ -80,6 +80,9 @@ enum AnswerTags {
         "inner_monologue", "internal_monologue", "thinking_budget", "max_thinking_length",
     ]
 
+    /// The names of the tags an answer comes wrapped in: an answer whatever they hold (`<answer>42</answer>` for "6×7?").
+    static let answerNames: Set = ["answer", "final_answer", "result", "response", "output", "reply", "translation"]
+
     /// HTML's and SVG's elements: an answer of one alone (`<br />`, `<b>text</b>`), or any where the request is about
     /// markup (`markupWords`), is an answer.
     static let markupNames: Set = [
@@ -127,6 +130,7 @@ enum AnswerTags {
             if asked.contains("<" + name) { return false }
             if markupNames.contains(bare), markup || (final && elements.count == 1) { return false }
             if controlNames.contains(bare) { return true }
+            if answerNames.contains(bare) { return false }
             if !element.closed, final { return false }
             return isValue(element.content)
         }
