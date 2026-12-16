@@ -26,7 +26,7 @@ enum AIConfigSession {
     /// Settings → AI with `provider`'s key field focused (shown there even when another provider is in use, its card
     /// pointed at among the others, #161; the self-test records it).
     static var openKeyField: (Provider) -> Void = { provider in
-        SettingsWindow.shared.show(page: .ai, card: .provider(provider))
+        SettingsWindow.shared.show(page: .ai, card: .provider(provider), activating: true)
         // Once the page is up.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             NotificationCenter.default.post(name: .allInOneIMEFocusAPIKey, object: nil, userInfo: ["provider": provider.rawValue])

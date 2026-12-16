@@ -258,7 +258,7 @@ enum DoctorSession {
             NSWorkspace.shared.open(AppleModel.settingsURL)
         case .checkForUpdates:
             UpdateController.shared.check(userInitiated: true)
-            SettingsWindow.shared.show(page: .about)
+            SettingsWindow.shared.show(page: .about, activating: true)
         case let .copyCommand(command):
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(command, forType: .string)

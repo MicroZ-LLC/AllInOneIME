@@ -537,7 +537,7 @@ final class UpdateController: ObservableObject {
             log.notice("update notifications turned off (Don't Show Again)")
         }
         notifier.install = { [unowned self] in self.install() }
-        notifier.openAbout = { SettingsWindow.shared.show(page: .about) }
+        notifier.openAbout = { SettingsWindow.shared.show(page: .about, activating: true) }
         return notifier
     }()
 
