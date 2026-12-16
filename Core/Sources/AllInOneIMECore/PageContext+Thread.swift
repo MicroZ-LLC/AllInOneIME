@@ -277,30 +277,45 @@ extension PageContext {
     /// The scope's text (`scope`), read from its own start with the panes beside the box's branch left out, at most
     /// `Limits.visible` characters, what's nearest the box kept (`nearBox`), and where the box is in it. With `main`
     /// before it, main's text first, its own panes and tables left out at any depth. Never a button's label or a bar of
-    /// controls' text (`reading`'s `buttons`).
-    static func threadText(_ scope: Scope, viewport: CGRect?) -> (text: String, box: Range<Int>)? {
-        var read = reading(scope.node, viewport: viewport, limit: .max, field: scope.way, buttons: false)
+    /// controls' text (`reading`'s `buttons`). With `whole` (the scope's node read again whole, off-screen too:
+    /// `wholeRead`), its text in place of what was in view, and where the message the box answers starts in it (`start`:
+    /// its start is kept with its end when it doesn't fit).
+    static func threadText(_ scope: Scope, viewport: CGRect?, whole: PageNode? = nil) -> (text: String, box: Range<Int>, start: Int?)? {
+        let wholeRead = whole.flatMap(wholeRead)
+        var read = wholeRead?.read ?? reading(scope.node, viewport: viewport, limit: .max, field: scope.way, buttons: false)
+        var start = wholeRead?.start
         if let main = scope.main {
             // Read as the end of a way: its children that are panes left out, and every landmark and table below them.
             let lines = reading(main, viewport: viewport, limit: .max, field: [], panes: false, buttons: false).lines
             read = (lines + read.lines, read.box.map { $0.lowerBound + lines.count..<$0.upperBound + lines.count })
+            start = start.map { $0 + lines.count }
         }
         // A piece of text with line breaks of its own is as many lines of the text.
         let split = read.lines.map { $0.components(separatedBy: "\n") }
         func line(_ index: Int) -> Int { split[..<index].reduce(0) { $0 + $1.count } }
         let lines = split.flatMap { $0 }
-        let kept = nearBox(lines, box: read.box.map { line($0.lowerBound)..<line($0.upperBound) } ?? lines.count..<lines.count,
-                           limit: Limits.visible)
+        let box = read.box.map { line($0.lowerBound)..<line($0.upperBound) } ?? lines.count..<lines.count
+        let first = start.map(line)
+        let kept = nearBox(lines, box: box, limit: Limits.visible, start: first)
         let text = kept.lines.joined(separator: "\n")
-        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : (text, kept.box)
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        // Where the message starts among the lines kept: their first line where its start was left out.
+        return (text, kept.box, first.map { max(0, kept.box.lowerBound - (box.clamped(to: 0..<lines.count).lowerBound - $0)) })
     }
 
     /// At most `limit` characters of a thread's `lines`, those nearest the box kept: the box's own line (`box`; empty
     /// where the box is out of view: the place it would be), the lines before it back from it (the latest messages), then
     /// those after it, as room is left; and where the box is among those kept. The box is told by its place, never by
-    /// its text: page text can look like its line.
-    static func nearBox(_ lines: [String], box: Range<Int>, limit: Int) -> (lines: [String], box: Range<Int>) {
+    /// its text: page text can look like its line. With `start` (the line where the message the box answers starts),
+    /// a message that doesn't fit keeps its start too (`headAndEnd`).
+    static func nearBox(_ lines: [String], box: Range<Int>, limit: Int, start: Int? = nil) -> (lines: [String], box: Range<Int>) {
         let box = box.clamped(to: 0..<lines.count)
+        let near = nearest(lines, box: box, limit: limit)
+        return headAndEnd(lines, box: box, limit: limit, start: start, near: near) ?? near
+    }
+
+    /// `nearBox` without a message's start: the box's lines, those before it back from it, then those after it.
+    private static func nearest(_ lines: [String], box: Range<Int>, limit: Int) -> (lines: [String], box: Range<Int>) {
         guard lines.joined(separator: "\n").count > limit else { return (lines, box) }
         var kept = Array(lines[box]), total = kept.joined(separator: "\n").count
         if total > limit {

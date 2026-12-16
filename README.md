@@ -183,7 +183,8 @@ offered for an arbitrary sentence.
 what's in front" sends it with the text of the window you type in. A chat app gives its conversation (the messages of the pane you type in, a message a row;
 where the app doesn't tell where a message ends, its latest lines; where that pane can't be read, nothing), a browser
 its page (Chrome, Edge, Arc, Brave, the other Chromium browsers and Safari: what the window shows of it; with the caret
-in a message or reply box (a multi-line one: a one-line box is like any field), only that box's thread, its latest part,
+in a message or reply box (a multi-line one: a one-line box is like any field), only that box's thread (its part
+scrolled out of view too), its latest part (a message too long to go whole: its start and its end next to the box),
 or, with too little above the box to be a thread (a new chat, a short email, a compose form), the box's own pane; what
 the page marks as another pane beside it is left out: its landmarks (navigation, banner, sidebar, footer), its tables
 (the inbox beside an open email) and its lists of links (other chats or folders); a reply box after the page's main
@@ -1801,8 +1802,8 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
   no page goes in its place. What is read: a chat app's conversation above the field (only the messages of the pane the field is in, never a
   sidebar's other conversations, a tab rail, or a header's toolbar or tabs; where that can't be read, nothing of the
   chat app's window), a browser's page (what the window shows of it and the selection; with the caret in a message or
-  reply box, only what it shows of the thread that box belongs to, or, with too little above the box to be a thread, of
-  the box's own pane, leaving out what the page marks as another pane beside it (a landmark such as a site's navigation
+  reply box, only the thread that box belongs to (its part scrolled out of view too), or, with too little above the box
+  to be a thread, what it shows of the box's own pane, leaving out what the page marks as another pane beside it (a landmark such as a site's navigation
   or a sidebar, a table such as an inbox's other emails, a list of links such as other chats), and nothing where that
   shows nothing (never the rest of the window in its place); a page that gives no structure to tell by (no landmarks,
   tables or lists of links, under 200 characters before the box) gives what it shows, as a one-line box does; the same

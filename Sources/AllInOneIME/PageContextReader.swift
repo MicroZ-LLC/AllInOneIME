@@ -12,6 +12,8 @@ enum PageContextReader {
     /// The longest a page is read for, and the most elements read of it (the window in front's too: `FrontContextReader`).
     static let budget: TimeInterval = 3
     static let elementLimit = 6000
+    /// The longest a message box's thread is read again whole for (`readPage`), within `budget`.
+    static let wholeBudget: TimeInterval = 2
 
     /// Whether a page may be read for `app` now: the setting, a browser, Accessibility already allowed.
     static func applies(app: String?, enabled: Bool) -> Bool {
@@ -187,12 +189,25 @@ enum PageContextReader {
         let selection = focusPath.first.flatMap { string($0, kAXSelectedTextAttribute) } ?? string(web, kAXSelectedTextAttribute)
         let windowTitle = windowFocus != nil ? window.flatMap { string($0, kAXTitleAttribute) } : nil
         let title = FrontWindowNodes.pageTitle(web: string(web, kAXTitleAttribute), window: windowTitle)
-        let context = PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection, viewport: viewport)
+        // A message box's thread or pane is read again whole, what is scrolled out of view too (Chrome keeps it in the
+        // tree; the read above takes only what's on screen): a long mail's start above the reply box under it. The node
+        // `hops` levels above the box, on the way read to it; a second budget of its own, bounded by the first's end.
+        var whole = (count: 0, ended: "none")
+        let context = PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection,
+                                       viewport: viewport) { hops in
+            guard hops <= focusPath.count else { return nil }
+            let element = hops == focusPath.count ? web : focusPath[hops]
+            var full = Snapshot(focusPath: focusPath, focused: focusPath.first, pointer: nil, viewport: nil,
+                                deadline: min(deadline, Date().addingTimeInterval(wholeBudget)))
+            let node = full.node(element)
+            whole = (full.count, full.cutShort ?? "all read")
+            return node
+        }
         _ = try checkedFocus(app, expected: windowFocus ?? focused)
         // Counts only, never text: whether a read came too soon after the tree was woken (few elements, the focus not
-        // in it yet) or ran out of time, and whether a message box's thread was taken.
+        // in it yet) or ran out of time, and whether a message box's thread was taken (and read whole).
         let ended = snapshot.cutShort ?? "all read", focus = focusPath.isEmpty ? "not in the page" : "in the page"
-        log.notice("page context: \(snapshot.count) elements read in \(milliseconds, privacy: .public) ms (\(ended, privacy: .public)), focus \(focus, privacy: .public), thread \(context.thread?.count ?? 0) chars")
+        log.notice("page context: \(snapshot.count) elements read in \(milliseconds, privacy: .public) ms (\(ended, privacy: .public)), focus \(focus, privacy: .public), thread \(context.thread?.count ?? 0) chars, read whole: \(whole.count) elements (\(whole.ended, privacy: .public))")
         return context
     }
 
@@ -211,7 +226,8 @@ enum PageContextReader {
         }
     }
 
-    /// The page's elements as `PageNode`s: only those inside the viewport, plus the way to the focused field.
+    /// The page's elements as `PageNode`s: only those inside the viewport, plus the way to the focused field; with no
+    /// viewport, all of them (a message box's thread read whole).
     private struct Snapshot {
         let focusPath: [AXUIElement]
         let focused: AXUIElement?

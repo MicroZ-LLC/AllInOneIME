@@ -98,7 +98,8 @@ public struct FrontContext: Equatable, Sendable {
                 let room = limit - head.count - (head.isEmpty ? 0 : 1)
                 guard room > 0 else { return PageContext.clip(head, limit) }
                 let lines = thread.components(separatedBy: "\n")
-                let kept = PageContext.nearBox(lines, box: page.threadBox ?? lines.count..<lines.count, limit: room).lines
+                let kept = PageContext.nearBox(lines, box: page.threadBox ?? lines.count..<lines.count, limit: room,
+                                                 start: page.threadStart).lines
                 return (head.isEmpty ? "" : head + "\n") + kept.joined(separator: "\n")
             }
             let parts = [head, page.visible].compactMap { Self.nonEmpty($0) }
