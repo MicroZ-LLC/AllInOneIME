@@ -417,7 +417,10 @@ extension Converter {
         // Cut off at the token limit: the replies before the last one cut short.
         var final = replies(text, final: stopReason != "max_tokens")
         if stopReason == "max_tokens" { final.versions = final.versions.filter(\.isComplete) }
-        if !final.isEmpty, stopReason != "max_tokens" { cache.withLock { $0.set(key, final) } }
+        // Only control tags: no replies to keep (`AnswerTags`).
+        if !final.isEmpty, stopReason != "max_tokens", !AnswerTags.isTagsOnly(text, request: [input]) {
+            cache.withLock { $0.set(key, final) }
+        }
         continuation.yield(ConversionUpdate(result: final, rawText: text, isFinal: true, elapsed: elapsed(),
                                             firstTokenLatency: firstToken, fromCache: false, hidden: hidden))
     }

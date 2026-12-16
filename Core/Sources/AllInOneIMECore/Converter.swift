@@ -139,15 +139,27 @@ public final class Converter: Sendable {
                          turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
                          mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
                          plugins: [String] = [], yourName: String = "") -> AsyncThrowingStream<ConversionUpdate, Error> {
+        // An answer of only control tags is none: asked again once, past any kept answer (`AnswerTags`).
+        AnswerTags.askingAgainOnce(request: AnswerTags.request(command, input: input, turns: turns)) { again in
+            self.attempt(command, input: input, app: app, fresh: fresh, again: again, turns: turns, conversation: conversation,
+                         mode: mode, escapedLayers: escapedLayers, plugins: plugins, yourName: yourName)
+        }
+    }
+
+    /// One asking of `generate`'s command; `again`: once more after an answer of only control tags (`AnswerTags`).
+    private func attempt(_ command: Command, input: String, app: String?, fresh: Bool, again: Bool, turns: [Refinement.Turn],
+                         conversation: QuestionConversation?, mode: WritingMode?, escapedLayers: [NSRange],
+                         plugins: [String], yourName: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     if command == .reply {
-                        try await self.runReply(input: input, escapedLayers: escapedLayers, app: app, fresh: fresh,
+                        try await self.runReply(input: input, escapedLayers: escapedLayers, app: app, fresh: fresh || again,
                                                 turns: turns, continuation: continuation)
                     } else {
                         let prepared = Self.withScreenshotsAndLayers(turns, conversation)
-                        try await self.runCommand(command, input: input, app: app, fresh: fresh, turns: prepared.turns,
+                        try await self.runCommand(command, input: input, app: app, fresh: fresh || again, turns: prepared.turns,
+                                                  again: again,
                                                   conversation: conversation, mode: mode, escapedLayers: escapedLayers,
                                                   turnEscapedLayers: prepared.escapedLayers, plugins: plugins, yourName: yourName,
                                                   continuation: continuation)
@@ -162,6 +174,7 @@ public final class Converter: Sendable {
     }
 
     private func runCommand(_ command: Command, input: String, app: String?, fresh: Bool = false, turns: [Refinement.Turn],
+                            again: Bool = false,
                             conversation: QuestionConversation?, mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
                             turnEscapedLayers: [[NSRange]] = [], plugins: [String] = [], yourName: String = "",
                             continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
@@ -228,11 +241,12 @@ public final class Converter: Sendable {
             let told = QuestionChat.fitting(texts.missing, question: typed, contextSize: QuestionChat.contextSize(session.backend.agent))
             let question = ClaudeSession.message(typed, after: told.rounds)
             let noted = hidden > 0 ? question + "\n\n(" + Redaction.note + ")" : question
-            let message = Self.sessionMessage(spec, question: noted, redaction: redaction) ?? ClaudeSession.message(noted, guide: guide)
+            // Asked again after only tags: its conversation holds them, so it is told why (`AnswerTags.noted`).
+            let message = AnswerTags.noted(Self.sessionMessage(spec, question: noted, redaction: redaction) ?? ClaudeSession.message(noted, guide: guide), again: again)
             do {
                 try await runInSession(session, sessionRequest, message: message, images: images[turns.count].map { [$0] } ?? [],
                                        redaction: redaction, hidden: hidden, shortened: told.shortened, started: started, ai: ai,
-                                       told: missing, question: turns.last?.instruction ?? input, continuation: continuation)
+                                       told: missing, question: turns.last?.instruction ?? input, tagsRequest: AnswerTags.request(command, input: rawInput, turns: turns), continuation: continuation)
                 return
             } catch let error as ClaudeSessionError {
                 guard !route.slow else { throw ClaudeSessionError.failed(error.description(for: session.backend.agent)) }
@@ -274,7 +288,8 @@ public final class Converter: Sendable {
         // Cut off at the token limit, the text still reads as an answer: keep it (an AI command's without the version it
         // was writing then: `whole`), but don't cache it.
         let final = Self.whole(text, ai: ai, stopReason: stopReason).map { answer($0, complete: true) } ?? .empty
-        if !final.isEmpty, stopReason != "max_tokens" { cache.withLock { $0.set(key, final) } }
+        // Only control tags: no answer to keep (`AnswerTags`).
+        if !final.isEmpty, stopReason != "max_tokens", !AnswerTags.isTagsOnly(text, request: AnswerTags.request(command, input: rawInput, turns: turns)) { cache.withLock { $0.set(key, final) } }
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
             hidden: hidden, shortened: shortened, note: note, answeredBy: answeredBy))
@@ -291,7 +306,7 @@ public final class Converter: Sendable {
     private func runInSession(_ session: ClaudeSessionManager, _ request: ClaudeSessionManager.Request, message: String,
                               images: [PromptImage], redaction: Redaction?, hidden: Int, shortened: Bool,
                               started: ContinuousClock.Instant, ai: Bool, told: [QuestionChat.Round], question: String,
-                              continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
+                              tagsRequest: [String], continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         func answer(_ text: String, complete: Bool) -> ConversionResult {
             let lines = Self.lines(text, drafts: true, unfenced: ai, complete: complete)
@@ -317,7 +332,10 @@ public final class Converter: Sendable {
         }
         try Task.checkCancellation()
         let final = Self.whole(text, ai: ai, stopReason: cut ? "max_tokens" : nil).map { answer($0, complete: true) } ?? .empty
-        session.remember(rounds: told + [.init(question: question, answer: final.versions.first?.text ?? "")], for: request)
+        // An answer of only control tags is no round of the conversation (`AnswerTags`: asked again); the earlier rounds
+        // told with it were sent all the same.
+        let current = QuestionChat.Round(question: question, answer: final.versions.first?.text ?? "")
+        session.remember(rounds: told + (AnswerTags.isTagsOnly(text, request: tagsRequest) ? [] : [current]), for: request)
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
             hidden: hidden, shortened: shortened, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens))
