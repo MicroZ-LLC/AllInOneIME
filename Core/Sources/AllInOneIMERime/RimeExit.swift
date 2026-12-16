@@ -88,6 +88,13 @@ extension RimeService {
             }
             Thread.sleep(forTimeInterval: 0.01)  // swiftlint:disable:this blocking_call (quit worker or non-app exit)
         }
+        // A key still in librime (the main thread, on SIGTERM's quit): none starts now (`beginShutdown`).
+        while service.sessionCalls > 0 {
+            if let deadline, Date() >= deadline {
+                return finishTimedOut("a session's call", since: began, exitOnTimeout: exitOnTimeout)
+            }
+            Thread.sleep(forTimeInterval: 0.001)  // swiftlint:disable:this blocking_call (quit worker or non-app exit)
+        }
         if let deadline {
             // On a thread of its own, waited for until the deadline: librime's join can't be given one.
             let ended = DispatchSemaphore(value: 0)
