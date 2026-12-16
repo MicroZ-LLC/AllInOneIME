@@ -1,18 +1,20 @@
 import Foundation
 
 /// The problems the input method logged lately, for `@reportissue` (0.7.8): its main thread's stalls (the Mac's
-/// `MainThreadWatchdog`, "hang") and the Objective-C exceptions raised in its process (`ExceptionLog`, "exception"), each
-/// its kind, when, and the top frames of its stack that are the input method's own, by their symbol names: never a path,
-/// an address, an exception's reason, or anything typed. Kept in memory only (`shared`); a report lists those of the last
+/// `MainThreadWatchdog`, "hang"), the Objective-C exceptions raised in its process (`ExceptionLog`, "exception") and the
+/// last crash, read at launch from the report macOS wrote for it (the Mac's `CrashReports`, "crash"), each its kind,
+/// when, and the top frames of its stack that are the input method's own, by their symbol names: never a path, an
+/// address, an exception's reason, or anything typed. Kept in memory only (`shared`); a report lists those of the last
 /// `window`.
 public struct RecentProblems: Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case hang, exception
+        case hang, exception, crash
     }
 
     public struct Problem: Equatable, Sendable {
         public var kind: Kind
-        /// An exception's name ("NSInvalidArgumentException"), only when it is an identifier; nil for a hang.
+        /// An exception's name ("NSInvalidArgumentException") or a crash's ("EXC_CRASH:SIGABRT"), only when it is an
+        /// identifier; nil for a hang.
         public var name: String?
         public var time: Date
         /// The symbols of the top frames that are the input method's own (`ownFrames`), the top first.
@@ -57,9 +59,9 @@ public struct RecentProblems: Equatable, Sendable {
     public func lines(now: Date) -> [String] {
         let recent = problems.filter { now.timeIntervalSince($0.time) <= Self.window && $0.time <= now.addingTimeInterval(60) }
         guard !recent.isEmpty else { return [] }
-        let counts = [Kind.hang, .exception].compactMap { kind -> String? in
+        let counts = [Kind.hang, .exception, .crash].compactMap { kind -> String? in
             let count = recent.filter { $0.kind == kind }.count
-            return count == 0 ? nil : "\(count) \(kind.rawValue)\(count == 1 ? "" : "s")"
+            return count == 0 ? nil : "\(count) \(kind.rawValue)\(count == 1 ? "" : kind == .crash ? "es" : "s")"
         }
         var lines = ["Recent problems (24 h): " + counts.joined(separator: ", ")]
         for problem in recent.suffix(Self.listed).reversed() {

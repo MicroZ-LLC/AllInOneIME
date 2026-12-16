@@ -68,7 +68,7 @@ public enum TaskUpdate: Sendable {
     case recognized(ScreenText?, image: PromptImage?, request: Int)
     case recognitionFailed(any Error, request: Int)
     /// The window in front read for request `request` (`readFront`): nil, nothing readable; `timedOut`, not read in time.
-    case front(FrontContext?, timedOut: Bool, request: Int)
+    case front(FrontContextOutcome, request: Int, focus: Int)
     /// The typing pause `request` waited for is over (`frontPause`).
     case frontPaused(request: Int)
     /// The commands whose program isn't installed, by check `check` (`InputSession.setCommands`).

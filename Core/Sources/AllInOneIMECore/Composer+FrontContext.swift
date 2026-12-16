@@ -40,6 +40,15 @@ extension Composer {
         set { replyState.readsFront = newValue }
     }
 
+    /// Whether the window may not be read only because the field isn't known to be no password field (set by the
+    /// session: not told yet, or the shell couldn't tell; never a password field, the switch off or no permission). The
+    /// action key on a draft that points at the window asks for it anyway (`heldForFront`): the session refuses it, and
+    /// the refusal says nothing is readable here, rather than the request going on without a word.
+    public var frontFieldUntold: () -> Bool {
+        get { replyState.frontUntold }
+        set { replyState.frontUntold = newValue }
+    }
+
     /// Whether the action key waits for the window being read (on the draft, not set aside).
     public var readingFrontContext: Bool { attachment == .front(.reading) }
 
@@ -77,6 +86,30 @@ extension Composer {
             return forField(effects)
         }
         setFront(nil, inUse: false)
+        effects.insert(.notice(FrontContext.nothingReadable(InterfaceWords(language: messages.language))), at: 0)
+        guard held, replyState.frontHeldOn == heldDraft, !isLevelTwo, draftCommand != nil else { return forField(effects) }
+        setLevelOnePhase()
+        return forField(effects + startAction().effects)
+    }
+
+    /// The window read for request `id` was refused for privacy (`FrontContextRefusal`): no attachment, and a `@reply`
+    /// draft won't independently retry reading the browser page (`replyState.frontRefused`). In a confirmed password
+    /// field (or while secure input is active), a held action key does not auto-send typed text to AI.
+    public func frontContextRefused(_ refusal: FrontContextRefusal, id: Int) -> [Effect] {
+        // Ask AI's rows' read refused is the draft's refusal too: no later path reads the window or the page in its place.
+        if replyState.ahead.reading?.id == id { replyState.frontRefused = true }
+        if let ahead = aheadRead(nil, id: id) { return ahead }
+        guard replyState.frontID == id, front == .reading else { return [] }
+        replyState.frontID = nil
+        replyState.frontRefused = true
+        let held = replyState.frontHeld
+        (replyState.startWhenRead, replyState.frontHeld) = (false, false)
+        setFront(nil, inUse: false)
+        var effects: [Effect] = [.updateMarkedText, .showPanel]
+        if refusal == .passwordField || secureInputActive() {
+            if held { effects.insert(.notice(messages.secureInputCommand), at: 0) }
+            return forField(effects)
+        }
         effects.insert(.notice(FrontContext.nothingReadable(InterfaceWords(language: messages.language))), at: 0)
         guard held, replyState.frontHeldOn == heldDraft, !isLevelTwo, draftCommand != nil else { return forField(effects) }
         setLevelOnePhase()
@@ -136,12 +169,14 @@ extension Composer {
     }
 
     /// The pause waited for (`Effect.frontPause`) while the request ends with a word that may still be being typed and
-    /// would point if it ended there ("summarize this"), the window then asked for or back from aside: a new one after
-    /// each key (the one before ends unheard); none, and the one waited for forgotten, once that isn't so.
+    /// would point if it ended there ("summarize this"), or `@reply` has nothing typed after it (so that one action key
+    /// sends it with the window), the window then asked for or back from aside: a new one after each key (the one before
+    /// ends unheard); none, and the one waited for forgotten, once that isn't so.
     private func frontPauseEffects() -> [Effect] {
         let text = frontRequest
-        guard frontTaken, !text.isEmpty, replyState.frontPaused != text, !pointsAtFront(text, final: false),
-              pointsAtFront(text, final: true),
+        let bareReply = text.isEmpty && draftCommand == .reply
+        guard frontTaken, replyState.frontPaused != text,
+              bareReply || !text.isEmpty && !pointsAtFront(text, final: false) && pointsAtFront(text, final: true),
               replyState.frontAside != nil || frontWanted(final: false, paused: true) else {
             replyState.frontPause = nil
             return []
@@ -172,7 +207,7 @@ extension Composer {
         if replyState.frontHeld, readingFrontContext { return holdWhileReading() }
         if frontTaken { replyState.frontPaused = frontRequest }
         followFrontUse(final: true)
-        if frontWanted(final: true) { return holdForFront([askFront()]) }
+        if frontWanted(final: true) || frontWanted(final: true, untold: true) { return holdForFront([askFront()]) }
         if !replyState.frontShown, frontOnDraft { return holdForFront([]) }
         return nil
     }
@@ -219,16 +254,20 @@ extension Composer {
 
     /// Whether the window is to be asked for now: an AI command's draft (not `@question`'s) whose text (`text`, else
     /// `frontRequest`) points at it (`FrontPointer`, `final` at the action key, `paused` as after a typing pause), with no
-    /// selection (nor one being read) and nothing attached, not asked for (or taken away, or read too slowly) in this
-    /// draft yet; then the switch on, a field that may be read, AI here and no secure input.
-    func frontWanted(final: Bool, paused: Bool = false, text: String? = nil) -> Bool {
+    /// selection (nor one being read) and nothing attached, not asked for (or taken away, or read too slowly, or refused)
+    /// in this draft yet; then the switch on, a field that may be read (`untold`: one only not known to be no password
+    /// field, `frontFieldUntold`), AI here and no secure input.
+    func frontWanted(final: Bool, paused: Bool = false, text: String? = nil, untold: Bool = false) -> Bool {
         // The draft's own state first: this runs on every key (`forField`), the session's hooks only for a draft that points.
-        guard !draft.isEmpty, !replyState.frontDone, attachment == nil, selection == nil, !selectionPending, !isLevelTwo,
-              voice == .off, frontTaken else { return false }
+        guard !draft.isEmpty, !replyState.frontDone, !replyState.frontRefused, attachment == nil, selection == nil,
+              !selectionPending, !isLevelTwo, voice == .off, frontTaken else { return false }
         let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? frontRequest
-        // `@reply` with nothing typed asks for it at the action key: what it answers (`pointsAtFront`).
-        guard !text.isEmpty || final && draftCommand == .reply, pointsAtFront(text, final: final || paused) else { return false }
-        return readsFrontContext() && aiAllowed() && !secureInputActive()
+        // `@reply` with nothing typed asks for it once typing pauses after it, or at the action key: what it answers
+        // (`pointsAtFront`).
+        let replyPaused = paused || replyState.frontPaused == text
+        guard !text.isEmpty || (final || replyPaused) && draftCommand == .reply,
+              pointsAtFront(text, final: final || paused) else { return false }
+        return (untold ? frontFieldUntold() : readsFrontContext()) && aiAllowed() && !secureInputActive()
     }
 
     /// Whether `text` points at the window: a word that ends it counts at the action key (`final`), or once typing paused

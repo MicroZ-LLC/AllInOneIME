@@ -183,7 +183,7 @@ public final class InputSession {
     /// (`applyChatSettings`), as last made, with the language and the terms they were made for: both run with each key
     /// with nothing composed, and these are made again only when those change, or the settings are taken over.
     private var agentMessages: (language: String, terms: PlatformTerms, openedTerminal: String, secureInputTerminal: String)?
-    private var chatMessages: (language: String, messages: Composer.ChatMessages)?
+    var chatMessages: (language: String, messages: Composer.ChatMessages)?
     /// What the shell is to do, gathered while an event is handled.
     private var outputs: [SessionOutput] = []
     private var depth = 0
@@ -205,7 +205,6 @@ public final class InputSession {
         composer.characterBeforeCaret = { [weak self] in self?.characterBeforeCaret() }
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
         composer.readFieldText = { [weak self] in self?.readFieldText() }
-        composer.pageContextApplies = { [weak self] in self.map { $0.agentPageContext && $0.pageSource() != nil } ?? false }
         connectFrontContext()  // whether the window in front may be read, and is (InputSession+FrontContext.swift)
         connectReport()  // `@reportissue`'s trace, AI and screenshot (InputSession+Report.swift)
         composer.finishesSuggestionPrefix = { [weak self] typed in self?.suggestionsPrefixFinished(by: typed) ?? false }
@@ -220,10 +219,7 @@ public final class InputSession {
         composer.appInUse = { [weak self] in self?.app }
         composer.aiAllowed = { [weak self] in self.map { $0.aiAllowedNow(in: $0.app) } ?? true }
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
-        composer.selectionFollows = { [weak self] in
-            guard let self, let context = keyContext, context.read.contains(.selection), context.selectionFollows else { return false }
-            return selectionMayBeRead()
-        }
+        composer.selectionFollows = { [weak self] in self?.selectionFollowsKey() ?? false }
         // The recipients in the address book as last read, on the key.
         composer.instantRecipients = { [weak self] query in
             guard let self, let contacts = services.cachedContacts() else { return nil }
@@ -360,12 +356,12 @@ public final class InputSession {
         autocompleteFollow(output)  // what goes into the field, for a kept suggestion on the key
     }
 
-    /// The app of the key being handled, else the field's.
-    var app: String? { keyContext?.field?.app ?? field.app }
-    var terminal: Bool { keyContext?.field?.terminal ?? field.terminal }
+    /// The app the keys came for, even before activation (`currentField`).
+    var app: String? { currentField.app }
+    var terminal: Bool { currentField.terminal }
     /// Whether the text of the field of the key being handled (else the focused one's) stays on this device: a terminal, a
     /// password manager (`FieldInfo.textStaysHere`). No command reads its selection, its text or its page.
-    var fieldTextStaysHere: Bool { (keyContext?.field ?? field).textStaysHere }
+    var fieldTextStaysHere: Bool { currentField.textStaysHere }
 
     /// `text` as it goes into the field: into a terminal, line breaks, tabs and other control characters only as a paste
     /// (`Composer.actsInTerminal`: a line break typed there is Return, the shell runs the line; a tab is completion, ^D
@@ -742,28 +738,6 @@ public final class InputSession {
         return (base.openedTerminal, base.secureInputTerminal)
     }
 
-    /// An `@question` conversation's settings: where it can go on (`ChatHandoff`): the agents installed, the one `@agent`
-    /// hands to first; what the hand-off says in the interface language.
-    private func applyChatSettings(_ config: Config) {
-        let installed = services.agentInstalled
-        let choices = ChatHandoff.choices(config.questionContinueIn, picked: config.agent, installed: { installed($0, config.agentCommand) })
-        // The questions go to the input method's session: going on in it offered first.
-        let sessionAgent = config.questionSessionAgent
-        composer.questionSession = sessionAgent.flatMap { services.converter.questionSessions[$0] } != nil
-        composer.questionSessionAgent = sessionAgent ?? .claude
-        composer.handoffChoices = composer.questionSession ? ChatHandoff.withSession(choices, agent: sessionAgent ?? .claude) : choices
-        composer.pickedAgent = installed(config.agent, config.agentCommand) ? config.agent : nil
-        composer.userGuidePath = services.converter.userGuideFile?.path
-        let language = UIText.language
-        if let made = chatMessages, made.language == language {
-            composer.chatMessages = made.messages
-        } else {
-            let messages = Composer.ChatMessages.make(language: language)
-            chatMessages = (language, messages)
-            composer.chatMessages = messages
-        }
-    }
-
     /// The plugins as last looked for; looked for again once a field takes the focus (one installed or removed shows up
     /// there): in the background where the shell can (`SessionServices.rescanPlugins`, once a focus), what it found taken
     /// in once it's done (`pluginsScanned`): the keys meanwhile have the commands as they were.
@@ -869,13 +843,16 @@ public final class InputSession {
         // caret, whoever typed it, and where the selection is, which wins over what was typed or put in; then the
         // selection, unless something is before it on its line ("bob@example.com"). A field not told yet is asked whether
         // it's a password field (a command run there must know), and its selection isn't read unless that says none
-        // (`fieldMayBeRead`). Where the field's text stays here (a terminal, a password manager) neither the character
-        // before the caret nor the selection is read: the command starts as in a terminal.
+        // (`fieldMayBeRead`); where the shell's read after the key tells it (Chrome's, its check unknown), where the
+        // selection is is read all the same, never its text (`selectionRangeMayBeRead`). Where the field's text stays here
+        // (a terminal, a password manager) neither the character before the caret nor the selection is read: the command
+        // starts as in a terminal.
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         if key.printableText == config.commandTrigger, !composer.isLevelTwo, composer.draft.isEmpty, let engine = composer.engine,
            !engine.snapshot().isComposing {
             let staysHere = (context.field ?? field).textStaysHere
-            if !staysHere { wants.formUnion(mayRead ? [.beforeCaret, .selectedRange] : .beforeCaret) }
+            let range = mayRead || selectionRangeMayBeRead(given: context)
+            if !staysHere { wants.formUnion(range ? [.beforeCaret, .selectedRange] : .beforeCaret) }
             if passwordField(for: context) == nil { wants.insert(.passwordField) }
             let notAtStart = context.read.contains(.beforeCaret) && !Composer.opensList(after: characterBeforeCaret(in: context, key: key))
             if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !notAtStart, !staysHere,
@@ -1087,12 +1064,12 @@ public final class InputSession {
     }
 
     /// The selection a draft starts on (`Composer.readSelection`), as the field said it with the key, where it may be read
-    /// (`selectionMayBeRead`).
+    /// (`selectionMayBeRead`; one read after the key, where that read may tell: `selectionMayBeReadAfterKey`).
     private func readSelection() -> Composer.Selection? {
-        guard let context = keyContext, context.read.contains(.selection), selectionMayBeRead() else { return nil }
-        guard let selection = context.selection else {
-            // Read after the key (`selectionFollows`): where the field's selection is now, as it reports it.
-            if context.selectionFollows { selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
+        guard let context = keyContext, selectionMayBeReadAfterKey() else { return nil }
+        guard context.read.contains(.selection), let selection = context.selection, selectionMayBeRead() else {
+            // Read after the key (`selectionFollowsKey`): where the field's selection is now, as it reports it.
+            if selectionFollowsKey() { selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
             return nil
         }
         selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : selection.range)
@@ -1270,10 +1247,9 @@ public final class InputSession {
                         self.say(UIText.describe(error))
                     }
                 }
-            case let .continueInClaudeCode(prompt):
-                handOff(prompt, to: .claude)
-            case let .continueInAgent(kind, prompt):
-                handOff(prompt, to: kind)
+            case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
+            case let .continueInAgent(kind, prompt): handOff(prompt, to: kind)
+            case let .continueInCodex(prompt): handOff(prompt, arguments: ChatHandoff.codexArguments, name: "codex")
             case let .continueClaudeSession(followUp):
                 // Off the key's thread: it waits for our process to end (on the task, holding no thread). A failure says
                 // why (`SessionHandOffError`).
@@ -1383,22 +1359,6 @@ public final class InputSession {
         case let .autoLanguage(token):
             autoLanguageTimer(token)
         case let .reportDraft(id): reportDraftTimedOut(id)
-        }
-    }
-
-    /// An `@question` conversation handed to `kind` (`ChatHandoff`): started in a terminal as `@agent` starts it, the
-    /// conversation its first message. A custom agent without a command isn't offered; one emptied meanwhile starts nothing.
-    private func handOff(_ prompt: String, to kind: AgentKind) {
-        guard let arguments = kind.terminalArguments(custom: agentCommand) else {
-            log.error("@question: no command for the custom agent")
-            return
-        }
-        do {
-            try services.continueInAgent(arguments, prompt)
-            log.notice("@question: conversation handed to \(kind.rawValue) (\(prompt.count) chars)")
-        } catch {
-            log.error("@question: could not start the terminal: \(String(describing: error))")
-            say(UIText.describe(error))
         }
     }
 

@@ -5,6 +5,13 @@ import AppKit
 /// with an element for each row shown ("1 你好", the highlighted one selected), the status and the footer; and what
 /// changes said aloud: the highlighted row as ↑↓ move it or results stream in, once a burst of changes settles
 /// (`delay`), not at each.
+/// A panel's view that draws a button of its own (a conversation's: `PanelModel.Chat.continueButton`): where it is, and
+/// what a press does; nil while there is none. `PanelAccessibility` gives VoiceOver a button for it.
+@MainActor
+public protocol PanelAccessibilityButton: AnyObject {
+    var accessibilityButton: (frame: NSRect, press: @MainActor @Sendable () -> Void)? { get }
+}
+
 @MainActor
 public final class PanelAccessibility {
     /// How long the model stays as it is before what changed is said.
@@ -82,16 +89,24 @@ public final class PanelAccessibility {
             .joined(separator: "\n")
     }
 
-    /// The panel's children: a row element per row shown (`rowFrame`: its place in the view, nil where it isn't laid out),
-    /// then the status and the footer as text. A row nothing picks but that says why (`PanelModel.Row.saysWhy`: drawn
-    /// dimmed, an AI command where AI isn't used, Ask AI with what's in front where the window can't be read) is disabled,
-    /// so VoiceOver says it is dimmed, after its text and why.
+    /// The panel's children: a conversation's button first, where the view draws one (`PanelAccessibilityButton`; its
+    /// label and tooltip `PanelModel.Chat.continueButton`'s), a row element per row shown (`rowFrame`: its place in the
+    /// view, nil where it isn't laid out), then the status and the footer as text. A row nothing picks but that says why
+    /// (`PanelModel.Row.saysWhy`: drawn dimmed, an AI command where AI isn't used, Ask AI with what's in front where the
+    /// window can't be read) is disabled, so VoiceOver says it is dimmed, after its text and why.
     public func children(_ model: PanelModel, rowFrame: (Int) -> NSRect?, statusFrame: NSRect?, footerFrame: NSRect?) -> [Any] {
         guard let view else { return [] }
+        let button = (view as? PanelAccessibilityButton)?.accessibilityButton
         let rows = model.rows.indices.compactMap { index in rowFrame(index).map { (index, $0) } }
-        let key = rows.map(\.1) + [statusFrame ?? .zero, footerFrame ?? .zero, view.bounds]
+        let key = rows.map(\.1) + [statusFrame ?? .zero, footerFrame ?? .zero, view.bounds, button?.frame ?? .zero]
         if let elements, key == madeFor { return elements }
         var made: [NSAccessibilityElement] = []
+        if let button, let shown = model.chat?.continueButton {
+            let pressed = PressElement()
+            pressed.press = button.press
+            pressed.setAccessibilityHelp(shown.hint)
+            made.append(element(.button, shown.accessibilityLabel, frame: button.frame, in: view, made: pressed))
+        }
         for (index, frame) in rows {
             let row = model.rows[index]
             made.append(element(.row, Self.label(row), frame: frame, in: view, selected: index == model.highlighted, enabled: !row.saysWhy))
@@ -102,9 +117,8 @@ public final class PanelAccessibility {
         return made
     }
 
-    private func element(_ role: NSAccessibility.Role, _ label: String, frame: NSRect, in view: NSView,
-                         selected: Bool = false, enabled: Bool = true) -> NSAccessibilityElement {
-        let element = NSAccessibilityElement()
+    private func element(_ role: NSAccessibility.Role, _ label: String, frame: NSRect, in view: NSView, selected: Bool = false,
+                         enabled: Bool = true, made element: NSAccessibilityElement = NSAccessibilityElement()) -> NSAccessibilityElement {
         element.setAccessibilityRole(role)
         element.setAccessibilityLabel(label)
         element.setAccessibilityParent(view)
@@ -114,6 +128,17 @@ public final class PanelAccessibility {
         let y = view.isFlipped ? view.bounds.height - frame.maxY : frame.minY
         element.setAccessibilityFrameInParentSpace(NSRect(x: frame.minX, y: y, width: frame.width, height: frame.height))
         return element
+    }
+
+    /// A button VoiceOver presses (VO-Space): `press`.
+    private final class PressElement: NSAccessibilityElement {
+        var press: (@MainActor @Sendable () -> Void)?
+
+        override func accessibilityPerformPress() -> Bool {
+            guard let press else { return false }
+            MainActor.assumeIsolated { press() }
+            return true
+        }
     }
 
     /// Says `text` with VoiceOver, where it is on.

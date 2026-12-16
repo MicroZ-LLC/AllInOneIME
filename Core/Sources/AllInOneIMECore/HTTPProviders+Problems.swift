@@ -20,6 +20,7 @@ extension HTTPProviders {
     /// (else its title) and its detail (else its message, else its title), capped like the other errors.
     static func problem(in object: [String: Any], provider: Provider) -> ProviderError? {
         if let error = object["error"] as? [String: Any] {
+            if provider == .hosted, let type = errorType(error), hostedRefusals.contains(type) { return .refused(.hosted) }
             return .stream(provider: provider, type: BedrockClient.capped(errorType(error) ?? "error", 100),
                            message: BedrockClient.capped(error["message"] as? String ?? ""))
         }

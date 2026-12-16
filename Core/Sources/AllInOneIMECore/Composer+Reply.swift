@@ -73,7 +73,8 @@ extension Composer {
     /// (`pageContextApplies`), where the window in front gave nothing. Not once the window was taken off with ⌫
     /// (`pageOff`): what the user took off never goes back in another form.
     public var replyTakesPage: Bool {
-        draftCommand == .reply && selectionInUse == nil && attachment == nil && !replyState.pageOff
+        draftCommand == .reply && selectionInUse == nil && attachment == nil && !replyState.frontRefused
+            && !replyState.pageOff && pageContextApplies()
     }
 
     /// A screenshot's text was read for recognition `id` (`Effect.recognizeText`): the attachment is ready. The AI's
@@ -227,8 +228,8 @@ extension Composer {
         let intent = plan.isEmpty ? plan.input(outputs: []) : typed
         var context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
                                         window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
-        if case let .front(.ready(read))? = attachment { context.yourName = read.yourName }
-        if context.isEmpty, !pageContextApplies() { return .consumed([.notice(messages.reply.hint)]) }
+        if case let .front(.ready(read))? = attachment { (context.yourName, context.followUp) = (read.yourName, read.latestIsYours) }
+        if context.isEmpty, !(pageContextApplies() && !replyState.frontRefused) { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         let built = Prompt.replyMessageWithLayers(context)
         replyState.escapedPrompt = built
@@ -244,7 +245,10 @@ extension Composer {
             refineRequest = nil
             start = .startPlan(outer: command, plan: plan, id: id)
         }
-        return requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
+        var response = requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
+        // The window's latest message is the user's own: the panel says the replies follow it up.
+        if context.followUp { response.effects.append(.notice(FrontContext.followUp(InterfaceWords(language: messages.language)))) }
+        return response
     }
 
     /// The response to the action key once `start` is the request's effect (`beginRequest`): the panel shows it, each of
@@ -417,10 +421,14 @@ struct ReplyState {
     /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
     /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
     var readsFront: () -> Bool = { false }
+    /// Whether it may not be read only because the field isn't known to be no password field (`Composer.frontFieldUntold`).
+    var frontUntold: () -> Bool = { false }
     /// Whether the shell reads windows at all (`Composer.readsWindow`).
     var readsWindow: () -> Bool = { true }
     var frontID: Int?
     var frontDone = false
+    /// Reading the window in front was refused for privacy in this draft: `@reply` won't independently retry the page.
+    var frontRefused = false
     /// The window taken off with ⌫ in this draft: `@reply` adds no web page in its place (`replyTakesPage`).
     var pageOff = false
     /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
@@ -447,6 +455,7 @@ struct ReplyState {
         attachment = nil
         frontID = nil
         frontDone = false
+        frontRefused = false
         pageOff = false
         frontAside = nil
         (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, ahead) = (nil, nil, false, false, false, Composer.FrontAhead())

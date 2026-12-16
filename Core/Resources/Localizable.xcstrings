@@ -3064,6 +3064,53 @@
         }
       }
     },
+    "%@ · %@ for every place to continue" : {
+      "comment" : "%@ · %@ 看所有可以接着聊的地方",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ zeigt alle Orte zum Weitermachen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ para todos los lugares donde seguir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ pour tous les endroits où continuer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ で続けられる場所をすべて表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ 이어서 할 수 있는 곳 모두 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ para todos os lugares onde continuar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ 看所有可以接著聊的地方"
+          }
+        }
+      }
+    },
     "%@ (this session)" : {
       "comment" : "%@（接着这个会话）",
       "localizations" : {
@@ -5414,7 +5461,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 正在寫問題報告⋯"
+            "value" : "%@ 正在撰寫問題回報⋯"
           }
         }
       }
@@ -19510,6 +19557,53 @@
         }
       }
     },
+    "Claude Code (Claude app)" : {
+      "comment" : "Claude Code（Claude 桌面版）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code (Claude-App)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code (app de Claude)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code (app Claude)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code（Claude アプリ）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code (Claude 앱)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code (app do Claude)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code（Claude 桌面版）"
+          }
+        }
+      }
+    },
     "Claude Code (this session)" : {
       "comment" : "Claude Code（接着这个会话）",
       "extractionState" : "stale",
@@ -20121,6 +20215,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "程式碼（%@）"
+          }
+        }
+      }
+    },
+    "Codex app" : {
+      "comment" : "Codex 桌面版",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex-App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "app de Codex"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "app Codex"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex アプリ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 앱"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "app do Codex"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 桌面版"
           }
         }
       }
@@ -21284,6 +21425,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "繼續"
+          }
+        }
+      }
+    },
+    "Continue in %@" : {
+      "comment" : "在 %@ 中继续",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@ weitermachen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer dans %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ で続ける"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 이어서 하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar no %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 中繼續"
           }
         }
       }
@@ -50190,7 +50378,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "스크린샷 복사됨: GitHub 페이지에서 %@ 누르기 (클립보드를 대체함)"
+            "value" : "스크린샷 복사됨: GitHub 페이지에서 %@를 누르세요 (클립보드 내용이 바뀜)"
           }
         },
         "pt-BR" : {
@@ -57802,6 +57990,53 @@
         }
       }
     },
+    "The AI declined this request" : {
+      "comment" : "AI 拒绝了这个请求",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI hat diese Anfrage abgelehnt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA rechazó esta solicitud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA a refusé cette requête"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIがこのリクエストを拒否しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 이 요청을 거부함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA recusou esta solicitação"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 拒絕了這個要求"
+          }
+        }
+      }
+    },
     "The %@ language pack is damaged" : {
       "comment" : "%@语言包坏了",
       "localizations" : {
@@ -60494,6 +60729,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "語言套件庫裡還沒有更新的版本，裝著的這個照常用"
+          }
+        }
+      }
+    },
+    "The last message is yours: this is a follow-up" : {
+      "comment" : "最后一条是你发的：写的是跟进",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzte Nachricht ist von dir: Das ist ein Nachfassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El último mensaje es tuyo: esto es un seguimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dernier message est le vôtre : ceci est une relance"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後のメッセージはあなたのものです：フォローアップを書きます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막 메시지는 내가 보낸 것입니다: 후속 메시지를 씁니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A última mensagem é sua: isto é um acompanhamento"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後一則是你傳的：寫的是跟進"
           }
         }
       }
@@ -65278,7 +65560,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe @ y el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de borrarlos."
+            "value" : "Escribe @ y el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de eliminarlos."
           }
         },
         "fr" : {
@@ -65308,7 +65590,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打 @ 加名字使用。預設的也可以改名字和提示詞，刪掉後還能加回來。"
+            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，刪除後還能加回來。"
           }
         }
       }

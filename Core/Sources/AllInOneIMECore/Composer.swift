@@ -68,6 +68,8 @@ public final class Composer {
         case continueInClaudeCode(prompt: String)
         /// The same in another agent (Gemini CLI, Kiro CLI, the custom one), started as `@agent` starts it.
         case continueInAgent(AgentKind, prompt: String)
+        /// The same in Codex CLI (`ChatHandoff.codexArguments`), started the same way.
+        case continueInCodex(prompt: String)
         /// Go on in the input method's own Claude session in Terminal (`claude --resume`, `ChatHandoff.Destination
         /// .claudeSession`): our process ends first; `followUp` (the next question typed, maybe empty) is its first message.
         case continueClaudeSession(followUp: String)
@@ -304,10 +306,7 @@ public final class Composer {
             confirmScript.replacingOccurrences(of: "{title}", with: script.title).replacingOccurrences(of: "{key}", with: actionKeyName)
         }
 
-        /// The notice of a hand-off to `agent` (`openedAgent`).
-        public func opened(_ agent: AgentKind) -> String {
-            openedAgent.replacingOccurrences(of: "{agent}", with: agentNames[agent] ?? agent.displayName())
-        }
+        // `opened(_:)`: Composer+QuestionChat.swift.
 
         /// The notice of a switch of input language.
         public func mode(_ language: Language) -> String {
@@ -428,6 +427,10 @@ public final class Composer {
     /// The agent "@agent's agent" (`ChatHandoff.Destination.atAgent`) stands for: the one `@agent` hands to, when it's
     /// installed (set by the controller); nil: none, and a hand-off to `.atAgent` does nothing.
     public var pickedAgent: AgentKind?
+    /// Where the conversation's button goes when a provider answers (`ChatHandoff.continueDestination`, set by the
+    /// controller): its model's maker's coding CLI, app or web chat; nil: a model of another maker, or the questions go to
+    /// the input method's session (⌘⏎'s first then, `continueTarget`).
+    public var providerContinue: ChatHandoff.Destination?
     /// What the hand-off says, in the interface language (set by the controller).
     public var chatMessages = ChatMessages.chinese
     /// AllInOneIME's user guide as a file (`Converter.userGuideFile`, set by the controller; nil: none): a coding agent a

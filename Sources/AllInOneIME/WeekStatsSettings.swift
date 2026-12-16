@@ -19,7 +19,7 @@ enum WeekStatsShared {
         }
         set { given = newValue }
     }
-    private static var given: WeekStatsStore?
+    private(set) static var given: WeekStatsStore?
     /// Settings → This Week's "Hide my command names in the image".
     static let preferences = WeekStatsPagePreferences()
 
@@ -41,6 +41,13 @@ enum WeekStatsShared {
     /// gave.
     static func keepOwnCommands() {
         guard isUsers, let config = LiveConfig.currentIfValid else { return }
+        store.stats.keepCommands(WeekStats.ownCommandNames(config), from: .own)
+    }
+
+    /// Prunes deleted or renamed command names in memory against `config`, without reading disk or opening an unused
+    /// store (used when saving on quit).
+    static func keepOwnCommands(from config: Config) {
+        guard isUsers, let store = given else { return }
         store.stats.keepCommands(WeekStats.ownCommandNames(config), from: .own)
     }
 

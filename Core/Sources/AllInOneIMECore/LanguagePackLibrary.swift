@@ -159,7 +159,7 @@ public struct LanguagePackLibrary: Sendable {
 
         let unpacked = work.appendingPathComponent("data", isDirectory: true)
         try fm.createDirectory(at: unpacked, withIntermediateDirectories: false)
-        try Self.unpack(archive, into: unpacked)
+        try await Self.unpackUnlessCancelled(archive, into: unpacked)
         try? fm.removeItem(at: archive)
         try Self.stopIfCancelled()
         let size = LanguagePackStore.sizeOfFolder(unpacked)
@@ -188,22 +188,42 @@ public struct LanguagePackLibrary: Sendable {
 
     /// The system's tar (bsdtar): refuses entries with ".." or an absolute path and doesn't extract
     /// through links; no owners, extended attributes or Mac metadata. Blocks the calling thread (never the main one: an
-    /// install runs in a task) until tar has ended, `unpackTimeout` at most.
-    static func unpack(_ archive: URL, into folder: URL) throws {
-        let processes = Platform.current.processes
+    /// install runs in a task) until tar has ended, `unpackTimeout` at most. `cancellation` can end the wait early.
+    static func unpack(_ archive: URL, into folder: URL, processes: any ProcessLauncher = Platform.current.processes,
+                       cancellation: ProcessOutput.Cancellation? = nil) throws {
         let timeout = processes.environment["ALLINONEIME_TAR_TIMEOUT"].flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
             ?? unpackTimeout
-        let tar: ProcessOutput.Result
-        do {
-            tar = try ProcessOutput.run(systemTar, ["-x", "-J", "-f", archive.path, "-C", folder.path, "--no-same-owner", "--no-xattrs",
-                                                    "--no-mac-metadata", "--no-acls", "--no-fflags"],
-                                        timeout: timeout, processes: processes)
-        } catch let stuck as ProcessOutput.TimedOut {
-            throw LanguagePackError.unpack(stuck.localizedDescription)
+        let tar = try ProcessOutput.gather(systemTar, ["-x", "-J", "-f", archive.path, "-C", folder.path, "--no-same-owner",
+                                                       "--no-xattrs", "--no-mac-metadata", "--no-acls", "--no-fflags"],
+                                           timeout: timeout, processes: processes, cancellation: cancellation)
+        guard !tar.timedOut else {
+            throw LanguagePackError.unpack(ProcessOutput.TimedOut(program: systemTar.lastPathComponent, seconds: timeout).localizedDescription)
         }
-        guard tar.status == 0 else {
-            throw LanguagePackError.unpack(String(decoding: tar.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        guard tar.result.status == 0 else {
+            throw LanguagePackError.unpack(String(decoding: tar.result.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
+    }
+
+    /// `unpack` for an install's task, on a thread of its own (tar is waited for, which a task's thread mustn't be). The
+    /// task cancelled (Settings' Cancel, Remove, a download that starts the automatic update over), tar is stopped with
+    /// what it started and the unpack ends with `LanguagePackError.cancelled`, not when tar would have ended (a big pack on
+    /// a slow disk, `unpackTimeout` at most).
+    static func unpackUnlessCancelled(_ archive: URL, into folder: URL) async throws {
+        let processes = Platform.current.processes  // the task's (a test's override), not the thread's
+        let cancellation = ProcessOutput.Cancellation()
+        let unpacked: Result<Void, Error> = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                Thread.detachNewThread {
+                    continuation.resume(returning: Result {
+                        try unpack(archive, into: folder, processes: processes, cancellation: cancellation)
+                    })
+                }
+            }
+        } onCancel: {
+            cancellation.cancel()
+        }
+        try stopIfCancelled()
+        try unpacked.get()
     }
 
     /// /usr/bin/tar; on Windows (10 and later) its own bsdtar, in System32 (the variable's name in any case).
@@ -271,7 +291,9 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
                 if Task.isCancelled { download.fail(.cancelled, task) } else { task.resume() }
             }
         } onCancel: {
-            download.fail(.cancelled, task)
+            // Not on the thread that cancels (the main one: Settings' Cancel, Remove, a download started over the automatic
+            // update): `fail` takes the lock, which the delegate's queue holds while it writes a chunk to the disk.
+            DispatchQueue.global().async { download.fail(.cancelled, task) }
         }
     }
 

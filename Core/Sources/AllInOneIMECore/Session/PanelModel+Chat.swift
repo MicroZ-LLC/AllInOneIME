@@ -29,9 +29,12 @@ extension PanelModel {
         /// Part of a message dragged over with the mouse (`Composer.chatSelected`), drawn highlighted in its row: only while
         /// that part of the row still reads what was selected (an answer coming in). Nil: none.
         public var selection: ChatTextSelection?
+        /// At the title's right end: one click goes on where ⌘⏎'s first would (`Composer.continueTarget`, owner
+        /// 2026-12-15), for the mouse only: it never takes the keys. Nil: none (an answer coming in, ⌘⏎'s list shown).
+        public var continueButton: ContinueButton?
 
         public init(title: String, current: Int, earlier: String? = nil, inserts: Int? = nil, insertKey: String = "⇧⏎",
-                    placeholder: String = "", selection: ChatTextSelection? = nil) {
+                    placeholder: String = "", selection: ChatTextSelection? = nil, continueButton: ContinueButton? = nil) {
             self.title = title
             self.current = current
             self.earlier = earlier
@@ -39,6 +42,21 @@ extension PanelModel {
             self.insertKey = insertKey
             self.placeholder = placeholder
             self.selection = selection
+            self.continueButton = continueButton
+        }
+
+        /// The conversation's button (`continueButton`): what it says ("↗ 在 Claude 中继续"), what VoiceOver reads (no
+        /// arrow), and its tooltip, naming where it goes in full and ⌘⏎, the keys' way to every place.
+        public struct ContinueButton: Equatable, Sendable {
+            public var label: String
+            public var accessibilityLabel: String
+            public var hint: String
+
+            public init(label: String, accessibilityLabel: String, hint: String) {
+                self.label = label
+                self.accessibilityLabel = accessibilityLabel
+                self.hint = hint
+            }
         }
     }
 

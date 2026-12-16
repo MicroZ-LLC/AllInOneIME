@@ -3898,7 +3898,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "＋ 新しい AI コマンド"
+            "value" : "＋ 新しいAIコマンド"
           }
         },
         "ko" : {
@@ -3927,7 +3927,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ in einem Gespräch von @question oder einem KI-Befehl führt es an einem dieser Orte weiter; der erste ist der Standard."
+            "value" : "⌘⏎ in einer Unterhaltung von @question oder einem KI-Befehl setzt sie an einem dieser Orte fort; der erste ist der Standard."
           }
         },
         "es" : {
@@ -3945,7 +3945,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@question や AI コマンドの会話で ⌘⏎ を押すと、これらのどれかで続けます。最初のものがデフォルトです。"
+            "value" : "@question やAIコマンドの会話で ⌘⏎ を押すと、これらのどれかで続けます。最初のものがデフォルトです。"
           }
         },
         "ko" : {
@@ -3957,7 +3957,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ numa conversa do @question ou de um comando de IA a continua em um destes; o primeiro é o padrão."
+            "value" : "⌘⏎ em uma conversa do @question ou de um comando de IA a continua em um destes; o primeiro é o padrão."
           }
         },
         "zh-Hant" : {
@@ -6636,7 +6636,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tant qu’il n’est pas ajouté, AllInOneIME ne peut pas écrire, et vous seul pouvez l’ajouter. S'il n'apparaît pas sous Anglais, fermez d'abord la session ou redémarrez le Mac. Passez-y ensuite avec Ctrl+Espace ou la touche 🌐."
+            "value" : "Tant qu’il n’est pas ajouté, AllInOneIME ne peut pas écrire, et vous seul pouvez l’ajouter. S’il n’apparaît pas sous Anglais, fermez d’abord la session ou redémarrez le Mac. Passez-y ensuite avec Ctrl+Espace ou la touche 🌐."
           }
         },
         "ja" : {
@@ -16385,7 +16385,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "例如：張偉, zhangwei"
+            "value" : "例如：陳小明, alexc"
           }
         }
       }
@@ -16456,7 +16456,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque conversation @question est ici une nouvelle conversation, ses questions de suivi y restent. « Recommencer » en ouvre une nouvelle maintenant (l’ancienne reste dans l’historique de %@)."
+            "value" : "Chaque conversation @question est ici une nouvelle conversation, ses questions de suivi y restent. « Recommencer » en ouvre une nouvelle maintenant (l’ancienne reste dans l’historique de %@)."
           }
         },
         "ja" : {
@@ -20291,7 +20291,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elle se souvient de vos questions. « Recommencer » ouvre une nouvelle session qui ne s’en souvient pas (l’ancienne reste dans l’historique de %@)."
+            "value" : "Elle se souvient de vos questions. « Recommencer » ouvre une nouvelle session qui ne s’en souvient pas (l’ancienne reste dans l’historique de %@)."
           }
         },
         "ja" : {
@@ -33701,7 +33701,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancé sans entrée, il affiche tous les éléments : un par ligne, « correspondance⇥titre⇥url » (titre et url facultatifs), ou le JSON des plug-ins. Tapez le préfixe et les lignes qui correspondent s’affichent sous le curseur ; Tab insère. Jamais via un shell (pour en avoir un, écrivez zsh -c …) ; mettez entre guillemets les arguments avec des espaces."
+            "value" : "Lancé sans entrée, il affiche tous les éléments : un par ligne, « correspondance⇥titre⇥url » (titre et url facultatifs), ou le JSON des plug-ins. Tapez le préfixe et les lignes qui correspondent s’affichent sous le curseur ; Tab insère. Jamais via un shell (pour en avoir un, écrivez zsh -c …) ; mettez entre guillemets les arguments avec des espaces."
           }
         },
         "ja" : {
@@ -34174,7 +34174,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Écrivez « ceci », « ça » ou « ci-dessus » après @ (comme dans « @ résume ceci ») et le texte visible dans la fenêtre au premier plan est joint : la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app, affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
+            "value" : "Écrivez « ceci », « ça » ou « ci-dessus » après @ (comme dans « @ résume ceci ») et le texte visible dans la fenêtre au premier plan est joint : la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app, affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
           }
         },
         "ja" : {
@@ -34327,7 +34327,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "스크린샷 복사됨: GitHub 페이지에서 ⌘V 누르기 (클립보드를 대체함)"
+            "value" : "스크린샷 복사됨: GitHub 페이지에서 ⌘V를 누르세요 (클립보드 내용이 바뀜)"
           }
         },
         "pt-BR" : {
@@ -38067,13 +38067,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "直前の操作（キーとイベントの種類のみ、入力したテキストは含みません）、バージョン、設定の種類からAIがIssueの下書きを作り、ブラウザでGitHubに開きます。パス、キー、コマンド名は含みません。送信はご自身で。"
+            "value" : "直前の操作（キーとイベントの種類のみ、入力したテキストは含みません）、バージョン、設定の種類からAIがIssueの下書きを作り、ブラウザでGitHubに開きます。パス、キー、コマンド名は含みません。送信は自分で行います。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "방금 한 작업(키와 이벤트의 종류만, 입력한 텍스트는 제외), 버전, 설정 종류로 AI가 이슈 초안을 작성해 브라우저에서 GitHub로 엽니다. 경로, 키, 명령 이름은 포함하지 않습니다. 제출은 직접 하세요."
+            "value" : "방금 한 작업(키와 이벤트의 종류만, 입력한 텍스트는 제외), 버전, 설정 종류로 AI가 이슈 초안을 작성해 브라우저의 GitHub에서 엽니다. 경로, 키, 명령 이름은 포함하지 않습니다. 제출은 직접 하세요."
           }
         },
         "pt-BR" : {
@@ -38132,7 +38132,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI 正在寫問題報告⋯"
+            "value" : "AI 正在撰寫問題回報⋯"
           }
         }
       }
@@ -41591,7 +41591,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe @ y el nombre. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de borrarlos."
+            "value" : "Escribe @ y el nombre. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de eliminarlos."
           }
         },
         "fr" : {
@@ -41621,7 +41621,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打 @ 加名字使用。預設的也可以改名字和提示詞，刪掉後還能加回來。"
+            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，刪除後還能加回來。"
           }
         }
       }
@@ -43138,7 +43138,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "名字只用英文字母，不能和別的指令重名；提示詞不能空著。"
+            "value" : "名稱只能用英文字母，不可與其他指令重複；提示詞不可留空。"
           }
         }
       }
@@ -43208,7 +43208,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sert à reconnaître vos messages dans la fenêtre au premier plan, pour que les réponses et les résumés ne vous confondent pas avec d'autres personnes. Envoyé seulement avec les requêtes qui prennent la fenêtre au premier plan ; laissez vide pour ne rien envoyer."
+            "value" : "Sert à reconnaître vos messages dans la fenêtre au premier plan, pour que les réponses et les résumés ne vous confondent pas avec d’autres personnes. Envoyé seulement avec les requêtes qui prennent la fenêtre au premier plan ; laissez vide pour ne rien envoyer."
           }
         },
         "ja" : {
@@ -43226,7 +43226,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Serve para saber quais mensagens da janela em primeiro plano são suas, para que respostas e resumos não confundam você com outras pessoas. Enviado só com pedidos que levam a janela em primeiro plano; deixe vazio para não enviar nada."
+            "value" : "Serve para saber quais mensagens da janela em primeiro plano são suas, para que respostas e resumos não confundam você com outras pessoas. Enviado só com solicitações que levam a janela em primeiro plano; deixe vazio para não enviar nada."
           }
         },
         "zh-Hant" : {
@@ -44245,13 +44245,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mientras escribes después de @ o @question, este Mac lee el texto que ves en la ventana donde escribes (la conversación de un chat, una página web, los archivos seleccionados en Finder o la ventana de otra app), para que la lista ofrezca «Preguntar a la IA · con lo que tienes delante» y diga qué enviaría; solo sale del Mac si eliges esa fila. @translate, @improve, @reply y tus comandos de prompt lo llevan cuando dices «esto» o «arriba», y se muestra antes de enviar nada; @agent y @reply también llevan la página de Chrome. Solo lo visible, nunca un campo de contraseña, sin capturas de pantalla; necesita Accesibilidad."
+            "value" : "Mientras escribes después de @ o @question, este Mac lee el texto que ves en la ventana donde escribes (la conversación de un chat, una página web, los archivos seleccionados en Finder o la ventana de otra app), para que la lista ofrezca “Preguntar a la IA · con lo que tienes delante” y diga qué enviaría; solo sale del Mac si eliges esa fila. @translate, @improve, @reply y tus comandos de prompt lo llevan cuando dices “esto” o “arriba”, y se muestra antes de enviar nada; @agent y @reply también llevan la página de Chrome. Solo lo visible, nunca un campo de contraseña, sin capturas de pantalla; necesita Accesibilidad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pendant que vous tapez après @ ou @question, ce Mac lit le texte visible dans la fenêtre où vous tapez (la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app), pour que la liste propose « Demander à l'IA · avec ce qui est à l'écran » et indique ce qui serait envoyé ; il ne quitte le Mac que si vous choisissez cette ligne. @translate, @improve, @reply et vos commandes de prompt le joignent quand vous dites « ceci » ou « ci-dessus », affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
+            "value" : "Pendant que vous tapez après @ ou @question, ce Mac lit le texte visible dans la fenêtre où vous tapez (la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app), pour que la liste propose « Demander à l’IA · avec ce qui est à l’écran » et indique ce qui serait envoyé ; il ne quitte le Mac que si vous choisissez cette ligne. @translate, @improve, @reply et vos commandes de prompt le joignent quand vous dites « ceci » ou « ci-dessus », affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
           }
         },
         "ja" : {
@@ -44263,7 +44263,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@ 또는 @question 뒤에 입력하는 동안 이 Mac은 입력 중인 창에 보이는 텍스트(채팅의 대화, 웹 페이지, Finder에서 선택한 파일, 다른 앱의 창)를 읽어, 목록에 'AI에게 묻기 · 눈앞의 내용과 함께'를 보여 주고 무엇을 보낼지 표시합니다. 그 줄을 고를 때만 Mac 밖으로 나갑니다. @translate, @improve, @reply와 프롬프트 명령은 '이거', '위의'라고 쓰면 함께 보내며 보내기 전에 먼저 표시됩니다. @agent와 @reply는 Chrome 페이지도 함께 보냅니다. 보이는 부분만 읽고 암호 필드는 읽지 않으며 화면을 캡처하지 않습니다. 손쉬운 사용이 필요합니다."
+            "value" : "@ 또는 @question 뒤에 입력하는 동안 이 Mac은 입력 중인 창에 보이는 텍스트(채팅의 대화, 웹 페이지, Finder에서 선택한 파일, 다른 앱의 창)를 읽어, 목록에 ‘AI에게 묻기 · 눈앞의 내용과 함께’를 보여 주고 무엇을 보낼지 표시합니다. 그 줄을 고를 때만 Mac 밖으로 나갑니다. @translate, @improve, @reply와 프롬프트 명령은 ‘이거’, ‘위의’라고 쓰면 함께 보내며 보내기 전에 먼저 표시됩니다. @agent와 @reply는 Chrome 페이지도 함께 보냅니다. 보이는 부분만 읽고 암호 필드는 읽지 않으며 화면을 캡처하지 않습니다. 손쉬운 사용이 필요합니다."
           }
         },
         "pt-BR" : {
@@ -44275,7 +44275,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 @ 或 @question 後面打字時，這台 Mac 會讀取你打字的那個視窗裡看得到的文字（聊天的對話、網頁、Finder 裡選取的檔案，或其他 App 的視窗），列表裡多一行「問 AI · 帶上眼前的內容」，寫明會帶什麼；只有選這一行才會傳出去。@translate、@improve、@reply 和你的提示詞命令在你說「這個」「上面」時帶上它，傳送前先顯示；@agent 和 @reply 也帶上 Chrome 的網頁。只讀看得到的部分，不讀密碼框，不截圖；需要「輔助使用」權限。"
+            "value" : "在 @ 或 @question 後面打字時，這台 Mac 會讀取你打字的那個視窗裡看得到的文字（聊天的對話、網頁、Finder 裡選取的檔案，或其他 App 的視窗），列表裡多一行「問 AI · 帶上眼前的內容」，寫明會帶什麼；只有選這一行才會傳出去。@translate、@improve、@reply 和你的提示詞指令在你說「這個」「上面」時帶上它，傳送前先顯示；@agent 和 @reply 也帶上 Chrome 的網頁。只讀看得到的部分，不讀密碼框，不截圖；需要「輔助使用」權限。"
           }
         }
       }

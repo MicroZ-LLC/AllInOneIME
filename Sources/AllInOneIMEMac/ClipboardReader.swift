@@ -1,3 +1,4 @@
+import AllInOneIMECore
 import AppKit
 import UniformTypeIdentifiers
 
@@ -9,12 +10,22 @@ import UniformTypeIdentifiers
 /// (`PasteboardConnection`), never AppKit's `NSPasteboard` object, which the main thread goes on using: that object is
 /// one for every thread, and read from another while the main thread used it, it crashed (SIGSEGV in
 /// `-[NSPasteboard _updateTypeCacheIfNeeded]`, reproduced in a minute of reads beside the main thread's). Two reads at
-/// once through the Pasteboard Manager crashed too (in the table of translations HIServices makes on first use).
+/// once through the Pasteboard Manager crashed too (in the table of translations HIServices makes on first use). One
+/// exception: a read still running at its limit (an app that doesn't hand its data over: a frozen one, which macOS gives
+/// up on only after a minute) would hold every read after it for as long; those go on a new queue (`queue`), beside it.
+/// That is safe: the hung read is past its first use, waiting for the app (checked on a Mac: tens of thousands of reads
+/// beside one that hung for a minute, through its end, all came back, none failed).
 public enum ClipboardReader {
-    static let queue = DispatchQueue(label: "com.allinoneime.inputmethod.clipboard-reads", qos: .userInitiated)
+    /// The queue reads go on now: a new one once a read on it is still running at its limit.
+    static var queue: DispatchQueue { current.withLock { $0 } }
+    private static let current = Locked(initialState: newQueue())
+    private static func newQueue() -> DispatchQueue {
+        DispatchQueue(label: "com.allinoneime.inputmethod.clipboard-reads", qos: .userInitiated)
+    }
 
     /// `body` run on the reader's queue (after the reads before it), never on the calling thread: what it returned, or
-    /// nil where it isn't done within `limit` (it runs on: a read can't be stopped; the reads after it wait for it).
+    /// nil where it isn't done within `limit` (it runs on: a read can't be stopped; the reads after it go on a new queue,
+    /// `queue`, and what it returns is dropped).
     public static func read<T: Sendable>(within limit: TimeInterval, _ body: @escaping @Sendable () -> T) async -> T? {
         await withCheckedContinuation { continuation in
             let answer = Answer(continuation)
@@ -28,29 +39,58 @@ public enum ClipboardReader {
     public static func read<T: Sendable>(within limit: TimeInterval, _ body: @escaping @Sendable () -> T,
                                          then done: @escaping @Sendable (T?) -> Void) {
         let once = Once(done)
+        run(once, body, on: queue)
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + limit) {
+            guard once.give(nil), let ranOn = once.ranOn else { return }
+            // Still running: the reads after it go on a new queue, not behind it.
+            fieldLog.notice("clipboard: a read isn't done in time; the reads after it go beside it")
+            current.withLock { if $0 === ranOn { $0 = newQueue() } }
+        }
+    }
+
+    /// `body` run on `queue`, unless a hung read made a new queue the one in use since (`queue`): then on that one. A
+    /// read queued behind the hung one, its turn come once that one ended, never runs beside a read on the new queue.
+    private static func run<T: Sendable>(_ once: Once<T>, _ body: @escaping @Sendable () -> T, on queue: DispatchQueue) {
         queue.async {
-            guard !once.isDone else { return }
+            let now = Self.queue
+            guard now === queue else { return run(once, body, on: now) }
+            guard once.start(on: queue) else { return }
             once.give(body())
         }
-        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + limit) { once.give(nil) }
     }
 
     /// A callback called once, whichever of its callers comes first.
     private final class Once<T: Sendable>: @unchecked Sendable {
         private let lock = NSLock()
         private var done: (@Sendable (T?) -> Void)?
+        private var started = false
+        private var queue: DispatchQueue?
 
         init(_ done: @escaping @Sendable (T?) -> Void) { self.done = done }
 
-        /// Whether it has been told.
-        var isDone: Bool { lock.withLock { done == nil } }
+        /// The queue its read runs on, once started.
+        var ranOn: DispatchQueue? { lock.withLock { queue } }
 
-        func give(_ value: T?) {
-            let waiting = lock.withLock {
+        /// Its read starting on `queue`: false, not to be run, where it has been told already (its time was up before
+        /// its turn).
+        func start(on queue: DispatchQueue) -> Bool {
+            lock.withLock {
+                started = done != nil
+                if started { self.queue = queue }
+                return started
+            }
+        }
+
+        /// Told `value`, unless it has been already; whether its read was running then (started and not done: told at
+        /// its limit, it is still running).
+        @discardableResult
+        func give(_ value: T?) -> Bool {
+            let (waiting, running) = lock.withLock {
                 defer { done = nil }
-                return done
+                return (done, started && done != nil)
             }
             waiting?(value)
+            return running
         }
     }
 

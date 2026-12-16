@@ -852,10 +852,11 @@ public struct SearchResult: Equatable, Sendable {
     public static let agentPrefix = "claude-agent:"
     public var agentID: String? { path.hasPrefix(Self.agentPrefix) ? String(path.dropFirst(Self.agentPrefix.count)) : nil }
 
-    /// A web address in the list (`@open github.com`): opened in the default browser.
+    /// A web address in the list (`@open github.com`): opened in the default browser. A coding app's link a conversation
+    /// goes on by (`ChatHandoff`'s claude:// and codex://) is opened as a link too, never a file.
     public var webURL: URL? {
-        let scheme = path.prefix(8).lowercased()
-        guard scheme.hasPrefix("http://") || scheme.hasPrefix("https://") else { return nil }  // HTTPS:// too
+        let scheme = path.prefix(9).lowercased()
+        guard ["http://", "https://", "claude://", "codex://"].contains(where: scheme.hasPrefix) else { return nil }  // HTTPS:// too
         return URL(string: path)
     }
 }

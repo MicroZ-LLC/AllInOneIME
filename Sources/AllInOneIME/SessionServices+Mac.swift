@@ -32,7 +32,7 @@ extension SessionServices {
         services.warmsConnections = true
         // librime's session once it has deployed; without the Chinese pack it never starts (Latin letters).
         services.levelOne = {
-            if let session = RimeService.shared.makeSession() { return .engine(session) }
+            if let session = RimeReadinessLogger.makeSession() { return .engine(session) }
             return RimeService.shared.isStarted ? .starting : .none
         }
         services.engineIsValid = { ($0 as? RimeSession)?.isValid ?? true }
@@ -122,7 +122,11 @@ extension SessionServices {
         services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
         // The window in front for a request that points at it ("@ 总结这个"): Accessibility only, off the main thread.
+        services.frontContextAllowed = { AXIsProcessTrusted() }
         services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
+        // An Electron app's read wakes its tree and checks the focused field itself: a field its password check couldn't
+        // tell (asleep at the focus, as Slack's often is) doesn't keep the window from being asked for.
+        services.wakesTree = { app in app.map(FrontContextReader.wakesTree) ?? false }
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.
         // A row that opens an app, a folder or a file shows its own icon (`ItemIcons`): loaded off the main thread with the
@@ -152,6 +156,8 @@ extension SessionServices {
         services.continueInAgent = { try TerminalLauncher.agent($0, prompt: $1) }
         services.continueClaudeSession = { try await ClaudeSessionMac.handOff(followUp: $0) }
         services.agentInstalled = { kind, custom in MainActor.assumeIsolated { AgentAvailability.installed(kind, custom: custom) } }
+        // By bundle id (`ChatHandoff.claudeAppID` …), off the main thread (`AgentAvailability.installed(app:)`).
+        services.appInstalled = { id in MainActor.assumeIsolated { AgentAvailability.installed(app: id) } }
         services.launchInTerminal = { try TerminalLauncher.launch($0) }
         services.programInstalled = { program in
             if program.isEmpty { return false }  // a custom agent without a command

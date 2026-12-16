@@ -12,8 +12,10 @@ import AllInOneIMETestSupport
 //
 // Rewritten for 0.7.8 (spec revision 10: "The switch ships ON in 0.7.8"): (a) is now the privacy switch off, which must
 // still be 0.7.6 with the shell able to read the window (R10.5: nothing read, no second row); (b) and (d) say what ships:
-// One @'s two ask rows (FrontContextAskRowsRig.swift's readings) and the privacy switch's wider name. (c), `@agent` and
-// `@reply` in Chrome, is unchanged.
+// One @'s two ask rows (FrontContextAskRowsRig.swift's readings) and the privacy switch's wider name. (c), `@agent` in
+// Chrome, is unchanged; `@reply` there no longer takes a page no chip named (owner, 2026-12-15: the window or page in
+// front goes only once a chip in the panel names it), so with the window in front as shipped and no window read, it
+// sends what was typed and reads no page.
 
 struct FrontContextOffAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
@@ -172,7 +174,8 @@ struct FrontContextOffAcceptanceTests {
         #expect(Follows.rows(field).first?.contains("Ask AI") == true, "0.7.8: free text has Ask AI first: \(Follows.rows(field))")
     }
 
-    // MARK: - (c) @agent and @reply in Chrome take the page; with the caret in a reply box, only its thread
+    // MARK: - (c) @agent in Chrome takes the page (with the caret in a reply box, only its thread); @reply takes no
+    // page no chip named
 
     typealias Rig = PageScopeRig
 
@@ -248,29 +251,40 @@ struct FrontContextOffAcceptanceTests {
         #expect(field.pageReads.withLock { $0 } == 1, "the page was read \(field.pageReads.withLock { $0 }) times")
     }
 
-    @Test func c_replyInChromeTakesThePageAsIn076() async {
+    /// Rewritten (owner, 2026-12-15: the window or page in front is never sent before a chip in the panel names it; was:
+    /// @reply takes the page as in 0.7.6). The window in front as shipped, no window read (no chip): @reply still sends
+    /// what was typed, without the page, and the page isn't read for it.
+    @Test func c_replyInChromeSendsNoUnnamedPage() async throws {
         let field = ChromeField(page: Self.article)
-        let sent = await field.replyRequest()
-        #expect(sent?.contains(Suite.marker) == true, "the page isn't in @reply's request: \(sent ?? "nil")")
-        #expect(field.pageReads.withLock { $0 } == 1, "the page was read \(field.pageReads.withLock { $0 }) times")
+        let sent = try #require(await field.replyRequest(), "@reply sent nothing")
+        #expect(sent.contains("agree"), "what was typed isn't in @reply's request: \(sent)")
+        for text in [Suite.marker, "Quarterly results", "Revenue rose", Self.article.url] {
+            #expect(!sent.contains(text), "the page (\"\(text)\") went with no chip naming it: \(sent)")
+        }
+        #expect(field.pageReads.withLock { $0 } == 0, "the page was read \(field.pageReads.withLock { $0 }) times for @reply")
     }
 
-    /// The caret in a reply box of an open email: the thread, in one shape (`<thread>`, no `<visible>` page beside it),
-    /// and nothing of the inbox around it.
+    /// The caret in a reply box of an open email: @agent takes the thread, in one shape (`<thread>`, no `<visible>` page
+    /// beside it), and nothing of the inbox around it. Rewritten for @reply (owner, 2026-12-15): no chip named the page,
+    /// so nothing of it goes, the thread included, and it isn't read; what was typed still goes.
     @Test func c_withTheCaretInAReplyBoxOnlyItsThreadGoes() async throws {
         let page = Rig.context(Rig.measuredMailPage())
-        let agent = await ChromeField(page: page).agentPrompt()
-        let reply = await ChromeField(page: page).replyRequest()
-        for (name, sent) in [("@agent", agent), ("@reply", reply)] {
-            let text = try #require(sent, "\(name) sent nothing")
-            #expect(text.contains(Rig.subject), "\(name): the subject isn't in it: \(text)")
-            #expect(text.contains(Rig.body(4)), "\(name): the thread's message isn't in it: \(text)")
-            #expect(text.contains("<thread>"), "\(name): no <thread>: \(text)")
-            #expect(!text.contains("<visible>"), "\(name): the page's visible text goes beside the thread: \(text)")
-            for word in Rig.notTheThread {
-                #expect(!text.contains(word), "\(name): \"\(word)\" (outside the thread) is sent: \(text)")
-            }
+        let agent = try #require(await ChromeField(page: page).agentPrompt(), "@agent sent nothing")
+        #expect(agent.contains(Rig.subject), "@agent: the subject isn't in it: \(agent)")
+        #expect(agent.contains(Rig.body(4)), "@agent: the thread's message isn't in it: \(agent)")
+        #expect(agent.contains("<thread>"), "@agent: no <thread>: \(agent)")
+        #expect(!agent.contains("<visible>"), "@agent: the page's visible text goes beside the thread: \(agent)")
+        for word in Rig.notTheThread {
+            #expect(!agent.contains(word), "@agent: \"\(word)\" (outside the thread) is sent: \(agent)")
         }
+
+        let field = ChromeField(page: page)
+        let reply = try #require(await field.replyRequest(), "@reply sent nothing")
+        #expect(reply.contains("agree"), "@reply: what was typed isn't in it: \(reply)")
+        for text in [Rig.subject, Rig.body(4), "<thread>", "<visible>"] + Rig.notTheThread {
+            #expect(!reply.contains(text), "@reply: \"\(text)\" of the page went with no chip naming it: \(reply)")
+        }
+        #expect(field.pageReads.withLock { $0 } == 0, "the page was read \(field.pageReads.withLock { $0 }) times for @reply")
     }
 
     // MARK: - (d) The Settings document's privacy switch

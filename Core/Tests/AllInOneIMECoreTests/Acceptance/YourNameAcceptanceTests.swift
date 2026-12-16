@@ -32,8 +32,12 @@ struct YourNameAcceptanceTests {
     static let selected = "The board meets on Thursday."
 
     /// The spec's line for `names`.
-    static func line(_ names: String) -> String {
-        "The user is: \(names). Messages signed with any of these names are the user's own."
+    static func line(_ names: String, asReply: Bool = false) -> String {
+        if asReply {
+            return "The user is: \(names). Messages signed with any of these names are the user's own; write the replies as the user."
+        }
+        return "The user is: \(names). Messages signed with any of these names are the user's own. "
+            + "In your answer, call the user \"you\", never by these names (text you translate, rewrite or quote keeps them)."
     }
 
     /// The test settings with `yourName` set (nil: left as it is by default).
@@ -139,13 +143,15 @@ struct YourNameAcceptanceTests {
         var context: FrontContext
         var chip: String
         var app: String
+        /// `@reply` writes as the user (owner 2026-12-15): its line says so instead of "call the user you".
+        var asReply = false
         var testDescription: String { request.draft }
     }
 
     /// `@reply` in a chat app (the conversation as context) and `@translate 这个` (the window as the text worked on).
     static let taking = [
         Taking(request: Request("reply", "这个怎么回", pinyin: "zhegezenmehui"), context: Suite.conversation,
-               chip: "Slack: conversation, 3 messages", app: Suite.slackApp),
+               chip: "Slack: conversation, 3 messages", app: Suite.slackApp, asReply: true),
         Taking(request: Request("translate", "这个", pinyin: "zhege"), context: Suite.window, chip: Rig.windowChip, app: Suite.editor),
     ]
 
@@ -161,8 +167,11 @@ struct YourNameAcceptanceTests {
     func commandsThatTakeTheWindow_carryTheLineOnce(taking: Taking) async throws {
         let today = try #require(await Self.send(taking, config: Self.config(nil)), "no name: nothing sent")
         let named = try #require(await Self.send(taking, config: Self.config(Self.names)), "named: nothing sent")
-        let line = Self.line(Self.names)
+        let line = Self.line(Self.names, asReply: taking.asReply)
         #expect(named.prompt.contains(Suite.marker), "the window's text didn't go: \(Self.shown(named))")
+        if taking.asReply {
+            #expect(!named.prompt.contains("call the user \"you\""), "@reply says \"you\": \(Self.shown(named))")
+        }
         #expect(Self.occurrences(of: line, in: named) == 1, "the line \(Self.occurrences(of: line, in: named)) times: \(Self.shown(named))")
         #expect(Self.without(line, named) == Self.without(line, today),
                 "more changed than the line: \(Self.shown(named))\n=== with no name ===\n\(Self.shown(today))")

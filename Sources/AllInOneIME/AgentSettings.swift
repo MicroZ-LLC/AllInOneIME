@@ -115,4 +115,10 @@ enum AgentAvailability {
     static func installed(program: String) -> Bool {
         programs.installed(program, lookUpOffMain: { ClaudeSessionMac.isInstalled(program) })
     }
+
+    /// Whether the app `bundleID` is on this Mac, as Launch Services knows it, whatever it is named (ChatGPT.app is
+    /// Codex's): looked up off the main thread like a program (a key may ask: the continue button), kept until `forget`.
+    static func installed(app bundleID: String) -> Bool {
+        programs.installed("app:" + bundleID, lookUpOffMain: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil })
+    }
 }

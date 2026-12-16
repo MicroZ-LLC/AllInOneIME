@@ -53,6 +53,14 @@ struct ChatPanelLayoutTests {
         try Self.run("routed")
     }
 
+    /// Owner 2026-12-15: the conversation's button ("↗ Continue in Claude") at the right end of the title's line, clear of
+    /// the title, inside the panel; a click on it tells `handoff(0)` (⌘⏎'s first without the list) and picks no row; VoiceOver
+    /// has it as a button whose press does the same, its tooltip the hint; the panel never key. Rendered in Chinese and
+    /// English, light and dark (ALLINONEIME_RENDER_CHAT).
+    @Test func theContinueButtonSitsAtTheTitlesEndAndClicksThrough() throws {
+        try Self.run("continue")
+    }
+
     static let compiled: Result<URL, Error> = Result { try compile() }
 
     static func run(_ scenario: String) throws {
@@ -69,7 +77,7 @@ struct ChatPanelLayoutTests {
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
         let sources = ["CandidatePanel.swift", "CandidatePanel+Chat.swift", "CandidatePanel+ChatSelection.swift", "CommandIcons.swift",
-                       "LiveSettings.swift"]
+                       "LiveSettings.swift", "CandidatePanel+ChatContinue.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("chat")
         let swiftc = try SourceCompiler.compile(repository: repository, sources: sources + [main.path], executable: executable,
@@ -206,6 +214,7 @@ struct ChatPanelLayoutTests {
             case "gone": gone()
             case "keep": keep()
             case "routed": routed()
+            case "continue": continueButton(output)
             default: sizes(output)
             }
             print(failures == 0 ? "CHAT PASS \(scenario)" : "CHAT FAIL: \(failures)")
@@ -393,6 +402,99 @@ struct ChatPanelLayoutTests {
             send(.leftMouseUp, click)
             expect(told.picked == [second], "a click on version 2 picks it: \(told.picked)")
             expect(!panel.isKeyWindow && NSApp.keyWindow !== panel, "the panel never key")
+            panel.hide()
+        }
+
+        /// A conversation of `count` rounds as the presenter makes it in Chinese (`chinese`) or English, its title `title`,
+        /// its button `button` (the presenter's `PanelPresenter.continueButton`).
+        static func continuing(_ title: String, chinese: Bool, rounds count: Int, button: PanelModel.Chat.ContinueButton?) -> PanelModel {
+            let (you, asked, said) = chinese ? ("你", "问：", "答：") : ("You", "Q: ", "A: ")
+            let question = chinese ? "下周二的会改到几点比较好？" : "What time works best for next Tuesday's meeting?"
+            let answer = chinese ? "下午两点到四点之间最合适：上午大家多在处理邮件，傍晚又容易被别的事打断。"
+                : "Between 2 and 4 pm: mornings go to email, and late afternoon gets interrupted."
+            var rows: [Row] = []
+            for number in 1...count {
+                let kind: Row.Kind = number == count ? .translation : .original
+                let round = count > 1 ? (chinese ? "第 \(number) 轮" : "Round \(number)") : nil
+                rows.append(Row(label: "", text: asked + question, kind: kind, pickable: false,
+                                chatLine: .question(badge: you, prefix: asked, round: round)))
+                rows.append(Row(label: "\(number)", text: said + answer, kind: kind, chatLine: .answer(badge: "AI", prefix: said)))
+            }
+            let footer = chinese ? "⏎ 发送 · ⇧⏎ 上屏 · 1–\(count) 选 · Esc 关闭" : "⏎ send · ⇧⏎ insert · 1–\(count) pick · Esc close"
+            var model = PanelModel(rows: rows, input: PanelModel.Input(text: "", caret: 0), footer: footer, detail: "1.2s", transcript: true)
+            model.chat = PanelModel.Chat(title: title, current: rows.count - 2, earlier: nil, inserts: rows.count - 1,
+                                         placeholder: chinese ? "继续说…" : "Continue…", continueButton: button)
+            return model
+        }
+
+        /// The button: where it is, a click, VoiceOver's button, the tooltip; none without one. Rendered.
+        @MainActor static func continueButton(_ output: URL?) {
+            final class Told {
+                var handoff: [Int] = []
+                var picked: [Int] = []
+            }
+            let panel = CandidatePanel()
+            let view = panel.view, told = Told()
+            view.pointer.take(by: told, PanelPointer.Handlers(select: { told.picked.append($0) }, delete: nil, scroll: nil, chip: nil,
+                                                              handoff: { told.handoff.append($0) }))
+            let session = { (chinese: Bool) in
+                PanelModel.Chat.ContinueButton(label: chinese ? "↗ 在 Claude 中继续" : "↗ Continue in Claude",
+                                               accessibilityLabel: chinese ? "在 Claude 中继续" : "Continue in Claude",
+                                               hint: chinese ? "Claude Code（接着这个会话） · ⌘⏎ 看所有可以接着聊的地方"
+                                                   : "Claude Code (this session) · ⌘⏎ for every place to continue")
+            }
+            // A Claude model's answer goes on in Claude Code (owner 2026-12-15: the model's maker's CLI).
+            let provider = { (chinese: Bool) in
+                PanelModel.Chat.ContinueButton(label: chinese ? "↗ 在 Claude Code 中继续" : "↗ Continue in Claude Code",
+                                               accessibilityLabel: chinese ? "在 Claude Code 中继续" : "Continue in Claude Code",
+                                               hint: chinese ? "Claude Code · ⌘⏎ 看所有可以接着聊的地方" : "Claude Code · ⌘⏎ for every place to continue")
+            }
+            let cases: [(String, PanelModel)] = [
+                ("continue-session-zh", continuing("Claude · 第 2 轮", chinese: true, rounds: 2, button: session(true))),
+                ("continue-session-en", continuing("Claude · Round 2", chinese: false, rounds: 2, button: session(false))),
+                ("continue-provider-zh", continuing("Claude Haiku 4.5 · 第 1 轮", chinese: true, rounds: 1, button: provider(true))),
+                ("continue-provider-en", continuing("Claude Haiku 4.5 · Round 1", chinese: false, rounds: 1, button: provider(false))),
+            ]
+            for (name, model) in cases {
+                panel.show(model, anchor: anchor)
+                guard let chat = model.chat, let button = chat.continueButton, let frame = view.continueFrame(),
+                      let header = view.headerFrame else { return expect(false, "\(name): no button laid out") }
+                let line = ceil(CandidateView.Fonts.action.ascender - CandidateView.Fonts.action.descender + CandidateView.Fonts.action.leading)
+                var bare = chat
+                bare.continueButton = nil
+                let title = view.chatHeader(bare).size().width
+                expect(frame.maxX <= view.bounds.width - CandidateView.Metrics.padding + 0.5 && frame.minX >= header.minX + title + 8,
+                       "\(name): at the right end, clear of the title (\(title) wide from \(header.minX)): \(frame) in \(view.bounds)")
+                expect(abs(frame.midY - (header.minY + line / 2)) <= 1.5, "\(name): on the title's line: \(frame) vs \(header)")
+                // A click through the application, as the window server's: the button's, no row picked, the panel not key.
+                (told.handoff, told.picked) = ([], [])
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    guard let event = mouse(view, type, at: NSPoint(x: frame.midX, y: frame.midY)) else { return expect(false, "no window") }
+                    NSApp.sendEvent(event)
+                }
+                expect(told.handoff == [0] && told.picked.isEmpty, "\(name): a click goes on (handoff 0), picks nothing: \(told.handoff), \(told.picked)")
+                expect(!panel.isKeyWindow && NSApp.keyWindow !== panel, "\(name): the panel never key")
+                // VoiceOver: a button first, its label without the arrow, the hint as its help; pressing it does the same.
+                let element = view.accessibilityChildren()?.first as? NSAccessibilityElement
+                expect(element?.accessibilityRole() == .button && element?.accessibilityLabel() == button.accessibilityLabel
+                       && element?.accessibilityHelp() == button.hint, "\(name): VoiceOver's button: \(String(describing: element))")
+                told.handoff = []
+                expect(element?.accessibilityPerformPress() == true && told.handoff == [0], "\(name): pressed: \(told.handoff)")
+                expect(view.view(view, stringForToolTip: 0, point: NSPoint(x: frame.midX, y: frame.midY), userData: nil) == button.hint,
+                       "\(name): the tooltip is the hint")
+                render(view, name, to: output)
+            }
+            // None: nothing there, a click there picks nothing, no button for VoiceOver.
+            panel.show(continuing("Claude · Round 2", chinese: false, rounds: 2, button: nil), anchor: anchor)
+            expect(view.continueFrame() == nil, "no button")
+            (told.handoff, told.picked) = ([], [])
+            let corner = NSPoint(x: view.bounds.width - 30, y: (view.headerFrame?.minY ?? 0) + 6)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let event = mouse(view, type, at: corner) { NSApp.sendEvent(event) }
+            }
+            expect(told.handoff.isEmpty, "without a button the title's end does nothing: \(told.handoff)")
+            let first = view.accessibilityChildren()?.first as? NSAccessibilityElement
+            expect(first?.accessibilityRole() != .button, "no button for VoiceOver")
             panel.hide()
         }
 

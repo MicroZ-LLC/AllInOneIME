@@ -9,6 +9,8 @@ import Testing
 /// held for it, dropped as the field is left, stays dropped (R10.8); the row never names a read older than its bound: past
 /// it the row says "Reading…" though nothing is read until the text is edited (after a pause) or a key picks the row,
 /// which reads again first; a kept draft whose read was dropped is read again on its return.
+/// A read, or the row it names, is waited for up to `FakeHost.settle`'s 10 s: the session's work runs on dispatch's
+/// threads, which a loaded test run (the Mac mini's two runners at once) kept from it past the 2 s these once allowed.
 extension FrontContextAskRowsTests {
     static let window = FrontContext(app: "Slack", source: .conversation(name: "general", messages: ["Alice: lunch at 12?", "Bob: ok"]))
     /// Words of `window` that no question or answer below has.
@@ -94,12 +96,12 @@ extension FrontContextAskRowsTests {
         host.answerFieldReads()
         #expect(host.panel?.rows.first?.text == Self.secondRow && host.panel?.highlighted == 0,
                 "not redrawn at the answer: \(host.panel?.rows.map(\.text) ?? [])")
-        #expect(host.settle(timeout: 2) { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
+        #expect(host.settle { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
                 "not read after the answer: \(secondRow(host)?.comment ?? "no row")")
         #expect(reads.withLock { $0 } == 1)
     }
 
-    // MARK: - S1, R10.11: no hand-off carries the window
+    // MARK: - S1, R10.11 (revised 2026-12-15): a hand-off carries the first-sent window text once, as a Context block
 
     /// The follow-up `effects` asked (`Effect.startRefine`): its id.
     func refineID(_ effects: [Effect]) -> Int? {
@@ -143,16 +145,25 @@ extension FrontContextAskRowsTests {
         return c
     }
 
-    /// Every target: copying, the web chats, the coding agents in Terminal: the questions as shown and the answers,
-    /// nothing of the window.
+    /// What a hand-off may carry of the window (owner 2026-12-15): the text sent the first time, once, as a block
+    /// "**Context (Slack: conversation):**" with its lines quoted; no tag, no more of the window.
+    func expectContextOnce(_ text: String, _ c: Composer) {
+        let sent = Self.window.text(limit: FrontContext.limit(c.provider))
+        #expect(text.contains("**Context (Slack: conversation):**"), "\(text)")
+        #expect(text.components(separatedBy: "Bob: ok").count - 1 == 1, "the window's text isn't there exactly once: \(text)")
+        #expect(sent.split(separator: "\n").allSatisfy { text.contains($0) }, "not the text first sent: \(text)")
+        #expect(!text.contains("front_window"), "\(text)")
+    }
+
+    /// Every target: copying, the web chats, the coding agents in Terminal: the questions as shown and the answers, and
+    /// the window's text first sent, once, as the Context block.
     @Test(arguments: [ChatHandoff.Destination.copy, .claudeWeb, .chatgpt, .gemini, .claudeCode, .geminiCLI, .kiroCLI])
-    func s1_aHandOffCarriesTheQuestionsAsShownAndNoneOfTheWindow(destination: ChatHandoff.Destination) throws {
+    func s1_aHandOffCarriesTheQuestionsAsShownAndTheFirstSentWindowOnce(destination: ChatHandoff.Destination) throws {
         let c = try askedWithTheWindow([destination])
         let text = handed(c.handOff(digit: 1))
         #expect(text.contains("summarize this page") && text.contains("and then"), "\(text)")
         #expect(text.contains("A plan for noon.") && text.contains("Then a walk."), "\(text)")
-        let leaked = Self.windowWords.filter(text.contains)
-        #expect(leaked.isEmpty && !text.contains("front_window"), "the window went: \(leaked); \(text)")
+        expectContextOnce(text, c)
     }
 
     /// The input method's own session holds the window in its history: not offered for such a conversation; its agent
@@ -164,7 +175,8 @@ extension FrontContextAskRowsTests {
         #expect(claude.handoffShown == [.claudeCode, .claudeWeb, .copy], "\(claude.handoffShown)")
         #expect(claude.handOff(to: .claudeSession).isEmpty)
         let text = handed(claude.handOff(digit: 1))
-        #expect(text.contains("A plan for noon.") && Self.windowWords.filter(text.contains).isEmpty, "\(text)")
+        #expect(text.contains("A plan for noon."), "\(text)")
+        expectContextOnce(text, claude)
         let codex = try askedWithTheWindow(choices, session: .codex)
         #expect(codex.handoffShown == [.claudeWeb, .copy], "\(codex.handoffShown)")
 
@@ -192,7 +204,7 @@ extension FrontContextAskRowsTests {
             return Self.window
         }
         host.type("@summarize this page")
-        #expect(host.settle(timeout: 2) { reads.withLock { $0 } == 1 }, "not read")
+        #expect(host.settle { reads.withLock { $0 } == 1 }, "not read")
         #expect(host.composer.oneAtRows.first == withFront && secondRow(host)?.comment == "Reading…")
         host.press(FakeHost.enter)  // held for the read
         host.send(.blur)
@@ -244,14 +256,14 @@ extension FrontContextAskRowsTests {
             return Self.window
         }
         host.type("@summarize briefly")
-        #expect(host.settle(timeout: 2) { reads.withLock { $0 } == 1 }, "not read")
+        #expect(host.settle { reads.withLock { $0 } == 1 }, "not read")
         host.send(.blur)
         first.signal()  // answers while the field is left: dropped
         _ = host.settle(timeout: 0.3) { false }
         host.focus()
         host.send(.passwordField(false, focus: host.session.fieldSession))
         #expect(secondRow(host)?.comment == "Reading…")
-        #expect(host.settle(timeout: 2) { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
+        #expect(host.settle { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
                 "not read again: read \(reads.withLock { $0 }) times; \(secondRow(host)?.comment ?? "no row")")
         #expect(reads.withLock { $0 } == 2)
     }

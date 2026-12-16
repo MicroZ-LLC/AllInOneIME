@@ -405,9 +405,19 @@ extension Composer {
         return .consumed([.showPanel])
     }
 
+    /// Where the conversation's button goes on (`PanelModel.Chat.continueButton`, owner 2026-12-15): the input method's
+    /// session where the questions went to it (⌘⏎'s first, `handoffShown`); else the provider's model's maker's CLI, app
+    /// or web chat (`providerContinue`); else, a model of another maker's, `Config.questionContinueIn`'s first offered.
+    /// Nil outside a conversation and while an answer comes in (⌘⏎ does nothing then either).
+    public var continueTarget: ChatHandoff.Destination? {
+        isQuestionChat && phase == .choosing ? (questionSession ? nil : providerContinue) ?? handoffShown.first : nil
+    }
+
     /// Goes on where the choice `digit` (one-based: ⌥1, ⌥2 …) of those shown is: what its ⌥digit does, and a click on it
-    /// in the panel (`SessionEvent.handoff`). Nothing while they aren't shown, or past them.
+    /// in the panel (`SessionEvent.handoff`). Nothing while they aren't shown, or past them. `0`: the conversation's
+    /// button clicked, ⌘⏎'s first without the list (`continueTarget`); no key does that.
     public func handOff(digit: Int) -> [Effect] {
+        if digit == 0 { return continueTarget.map { handOff(to: $0) } ?? [] }
         let choices = handoffShown
         guard showsHandoff, choices.indices.contains(digit - 1) else { return [] }
         return handOff(to: choices[digit - 1])
@@ -433,12 +443,12 @@ extension Composer {
         return false
     }
 
-    /// Goes on with the conversation in `destination`: the selected text and the screenshot's text the first question was
-    /// about (if any), the rounds so far as they were shown, "Let's continue this discussion." and the next question
-    /// typed, if any (`ChatHandoff`); nothing of the window in front a question went with, the question as shown
-    /// (R10.11). The panel closes and nothing is inserted (a selection stays as it is). Only copying works during secure
-    /// input or in an app with no AI. `.atAgent` is the agent `@agent` hands to (`pickedAgent`); with none installed,
-    /// nothing happens.
+    /// Goes on with the conversation in `destination`: the selected text, the screenshot's text or the window in front's
+    /// the first question was about (if any: the window's as that request had it, never read again; owner 2026-12-15,
+    /// was R10.11's nothing of it), the rounds so far as they were shown, "Let's continue this discussion." and the next
+    /// question typed, if any (`ChatHandoff`). The panel closes and nothing is inserted (a selection stays as it is). Only
+    /// copying works during secure input or in an app with no AI. `.atAgent` is the agent `@agent` hands to
+    /// (`pickedAgent`); with none installed, nothing happens.
     public func handOff(to destination: ChatHandoff.Destination) -> [Effect] {
         guard isQuestionChat, phase == .choosing, destination != .claudeSession || !askedWithFront else { return [] }
         // Pinyin still being typed goes in the follow-up first.
@@ -458,9 +468,8 @@ extension Composer {
             return finish(committing: "", selection: .kept) + [.continueClaudeSession(followUp: followUp),
                                                                  .notice(chatMessages.opened(questionSessionAgent))]
         }
-        // A question about the selection or a screenshot: the selected text and the screenshot's text as blocks of their
-        // own, the question as the panel shows it (not the prompt it was sent in: `Prompt.withScreenshot`). One asked with
-        // the window in front: the question as shown, nothing of the window (`Prompt.withFrontContext`).
+        // A question about the selection, a screenshot or the window in front: their text as a block of its own, the
+        // question as the panel shows it (not the prompt it was sent in: `Prompt.withScreenshot`, `withFrontContext`).
         var rounds = sentRounds
         let selected = selectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
         // The screenshot attached, if the first question went with it (a saved one shown while it's attached didn't).
@@ -471,22 +480,31 @@ extension Composer {
             rounds[0].question = shown.question
         }
         let followUp = refineText
+        var front: FrontContext?
+        if case let .front(.ready(read))? = attachment { front = read }
+        let limit = FrontContext.limit(provider)  // as much of it as went (`frontText`)
         func handoffPrompt(guide: String? = nil) -> String {
-            ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, guide: guide)
+            ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, front: front, limit: limit,
+                               guide: guide)
         }
         guard let action = ChatHandoff.action(destination, prompt: handoffPrompt(),
                                               copied: ChatHandoff.copied(rounds, followUp: followUp, selection: selected,
-                                                                         screenshot: screenshot),
+                                                                         screenshot: screenshot, front: front, limit: limit),
                                               atAgent: pickedAgent) else { return [] }
+        // A coding agent reads files: for a conversation about AllInOneIME it is told where the user guide is.
+        func guided(_ sent: String) -> String {
+            let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")
+            return userGuidePath.flatMap { UserGuide.isAbout(asked) ? handoffPrompt(guide: $0) : nil } ?? sent
+        }
         let done = finish(committing: "", selection: .kept)
         switch action {
         case let .agent(agent, sent):
-            // A coding agent reads files: for a conversation about AllInOneIME it is told where the user guide is.
-            let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")
-            let prompt = userGuidePath.flatMap { UserGuide.isAbout(asked) ? handoffPrompt(guide: $0) : nil } ?? sent
+            let prompt = guided(sent)
             // Claude Code by its own effect (the one it always had); the others by theirs.
             let start: Effect = agent == .claude ? .continueInClaudeCode(prompt: prompt) : .continueInAgent(agent, prompt: prompt)
             return done + [start, .notice(messages.opened(agent))]
+        case let .codex(sent):
+            return done + [.continueInCodex(prompt: guided(sent)), .notice(messages.opened(named: SessionAgent.codex.displayName))]
         case let .open(url, clipboard?):
             return done + [.copy(clipboard), .openLink(url), .notice(chatMessages.pasteIt)]
         case let .open(url, nil):
@@ -495,4 +513,12 @@ extension Composer {
             return done + [.copy(text), .notice(chatMessages.copiedConversation)]
         }
     }
+}
+
+extension Composer.Messages {
+    /// The notice of a hand-off to `agent` (`openedAgent`).
+    public func opened(_ agent: AgentKind) -> String { opened(named: agentNames[agent] ?? agent.displayName()) }
+
+    /// The same, the CLI started by its `name` ("Codex").
+    public func opened(named name: String) -> String { openedAgent.replacingOccurrences(of: "{agent}", with: name) }
 }

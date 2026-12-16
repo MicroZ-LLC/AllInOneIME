@@ -139,7 +139,8 @@ public enum MCPToolList {
     private static func http(url: URL, headers: [String: String], session: URLSession, timeout: Duration) async throws -> [MCPTool] {
         try await withTimeout(timeout) {
             var sessionID: String?
-            func post(_ body: Data) async throws -> [String: Any]? {
+            /// The answer to request `id` (nil: a notification's, none), as soon as it is in.
+            func post(_ body: Data, answering id: Int?) async throws -> [String: Any]? {
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
                 request.httpBody = body
@@ -148,20 +149,23 @@ public enum MCPToolList {
                 request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
                 for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
                 if let sessionID { request.setValue(sessionID, forHTTPHeaderField: "Mcp-Session-Id") }
-                let (data, response) = try await session.data(for: request)
+                // Redirected only as the session would be (`SameHostRedirects`): the request's own delegate decides here.
+                let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { next in
+                    next.url.map { SameHostRedirects.allows(from: url, to: $0) } == true ? next : nil
+                })
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status == 401 || status == 403 { throw MCPToolListError.signInNeeded }
                 guard (200..<300).contains(status) else { throw MCPToolListError.failed }
                 if let id = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Mcp-Session-Id") { sessionID = id }
-                return message(in: data)
+                return try await answer(in: bytes, sse: response.mimeType == "text/event-stream", id: id)
             }
-            guard let opened = try await post(request(1, "initialize", initializeParams)), opened["result"] != nil else {
+            guard let opened = try await post(request(1, "initialize", initializeParams), answering: 1), opened["result"] != nil else {
                 throw MCPToolListError.failed
             }
-            _ = try? await post(initialized)
+            _ = try? await post(initialized, answering: nil)
             var tools: [MCPTool] = [], cursor: String?, id = 2
             repeat {
-                guard let answer = try await post(request(id, "tools/list", cursor.map { ["cursor": $0] } ?? [:])),
+                guard let answer = try await post(request(id, "tools/list", cursor.map { ["cursor": $0] } ?? [:]), answering: id),
                       let result = answer["result"] as? [String: Any] else { throw MCPToolListError.failed }
                 tools += (result["tools"] as? [Any] ?? []).compactMap(MCPTool.init)
                 cursor = (result["nextCursor"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -171,12 +175,67 @@ public enum MCPToolList {
         }
     }
 
-    /// The JSON-RPC answer in a response: its body, or the last `data:` event of a server-sent events body.
+    /// The answer to request `id` in a response's body (nil: a notification's, nothing to read): as an event stream
+    /// (`sse`), its first event that answers it (no `method`: not a notification or a request of the server's own), read
+    /// as it comes, never to the stream's end, which a server may leave open after it; else the body (`message(in:)`).
+    static func answer(in body: HTTPStream.Body, sse: Bool, id: Int?) async throws -> [String: Any]? {
+        guard let id else { return nil }
+        guard sse else {
+            var data = Data()
+            for try await byte in body { data.append(byte) }
+            return message(in: data)
+        }
+        var stream = Events()
+        for try await byte in body {
+            guard let message = stream.read(byte), message["method"] == nil, message["id"] as? Int == id else { continue }
+            return message
+        }
+        guard let last = stream.finish(), last["method"] == nil, last["id"] as? Int == id else { return nil }
+        return last
+    }
+
+    /// The JSON-RPC answer in a response: its body, or the last message in a server-sent events body.
     static func message(in data: Data) -> [String: Any]? {
         if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { return object }
-        let events = String(decoding: data, as: UTF8.self).components(separatedBy: .newlines)
-            .filter { $0.hasPrefix("data:") }.map { String($0.dropFirst(5)).trimmingCharacters(in: .whitespaces) }
-        return events.reversed().lazy.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }.first
+        var stream = Events(), last: [String: Any]?
+        for byte in data {
+            if let message = stream.read(byte) { last = message }
+        }
+        return stream.finish() ?? last
+    }
+
+    /// HTTPStream.lines skips empty lines. SSE needs them: a blank line ends an event, whose data fields are
+    /// joined with LF. Recognize CR, LF and CRLF even across chunks, without waiting for a byte after a final CR.
+    private struct Events {
+        private var line = Data()
+        private var event = Data()
+        private var afterCR = false
+
+        mutating func read(_ byte: UInt8) -> [String: Any]? {
+            defer { afterCR = byte == 13 }
+            if byte == 10 && afterCR { return nil }
+            guard byte == 10 || byte == 13 else {
+                line.append(byte)
+                return nil
+            }
+            guard !line.isEmpty else {
+                defer { event = Data() }
+                guard !event.isEmpty else { return nil }
+                return try? JSONSerialization.jsonObject(with: event) as? [String: Any]
+            }
+            defer { line.removeAll(keepingCapacity: true) }
+            if line.starts(with: "data:".utf8) {
+                let value = line.dropFirst(5)
+                event.append(value.dropFirst(value.first == 32 ? 1 : 0))
+                event.append(10)
+            }
+            return nil
+        }
+
+        /// Some servers close the response without the last blank line.
+        mutating func finish() -> [String: Any]? {
+            read(13) ?? read(13)
+        }
     }
 
     static func withTimeout<T: Sendable>(_ timeout: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
@@ -222,13 +281,17 @@ final class MCPLineReader: @unchecked Sendable {
 final class SameHostRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? {
-        guard let orig = task.originalRequest?.url, let next = request.url,
-              let origScheme = orig.scheme?.lowercased(), let nextScheme = next.scheme?.lowercased(),
+        guard let orig = task.originalRequest?.url, let next = request.url, Self.allows(from: orig, to: next) else { return nil }
+        return request
+    }
+
+    /// Whether `next` is `orig`'s origin.
+    static func allows(from orig: URL, to next: URL) -> Bool {
+        guard let origScheme = orig.scheme?.lowercased(), let nextScheme = next.scheme?.lowercased(),
               origScheme == nextScheme,
               let origHost = orig.host?.lowercased(), let nextHost = next.host?.lowercased(),
-              origHost == nextHost,
-              Self.effectivePort(orig, scheme: origScheme) == Self.effectivePort(next, scheme: nextScheme) else { return nil }
-        return request
+              origHost == nextHost else { return false }
+        return effectivePort(orig, scheme: origScheme) == effectivePort(next, scheme: nextScheme)
     }
 
     private static func effectivePort(_ url: URL, scheme: String) -> Int? {

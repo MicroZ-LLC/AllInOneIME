@@ -1,9 +1,6 @@
 import AllInOneIMECore
 import CRime
 import Foundation
-#if os(Windows)
-import WinSDK
-#endif
 
 /// Process-wide librime instance (level one). Main thread only, but for waiting (`waitUntilReady`, `isReady`): a
 /// thread that waits for a redeploy may run while the main queue starts one librime refused at first
@@ -46,7 +43,7 @@ public final class RimeService {
     /// it is no longer waiting, librime's maintenance for it is under way (or over), so librime is never found idle in
     /// between.
     public var isReady: Bool {
-        guard isStarted, !redeployPending, !isSyncing else { return false }
+        guard isStarted, !isShuttingDown, !redeployPending, !isSyncing else { return false }
         return api.pointee.is_maintenance_mode() == 0
     }
 
@@ -100,7 +97,7 @@ public final class RimeService {
     /// characters (nil: none, as before). Called again, or meanwhile on another thread, it returns once librime started.
     public func start(sharedDataDir: URL, userDataDir: URL, logDir: URL?, fullCheck: Bool = false, openCCDir: URL? = nil) throws {
         startLock.lock(); defer { startLock.unlock() }
-        guard !isStarted else { return }
+        guard !isStarted, !isShuttingDown else { return }
         try Self.prepareUserFolder(sharedDataDir: sharedDataDir, userDataDir: userDataDir, logDir: logDir, openCCDir: openCCDir)
         let trail = Self.trail
         trail.begin(in: logDir ?? userDataDir)
@@ -185,7 +182,7 @@ public final class RimeService {
     /// the last deployment is compiled anew, written in the second librime recorded or not (`datePatches`);
     /// `invalidateGeneratedSchema`: all of it, written since or not (the personal dictionaries').
     public func redeploy(invalidateGeneratedSchema: Bool = false) {
-        guard isStarted else { return }
+        guard isStarted, !isShuttingDown else { return }
         redeployLock.lock()
         redeployWanted = true
         invalidateSchemaWanted = invalidateSchemaWanted || invalidateGeneratedSchema
@@ -244,8 +241,7 @@ public final class RimeService {
             }
         }
         deployedSince = asked
-        generation += 1
-        api.pointee.cleanup_all_sessions()
+        dropSessions()
         setDeploymentStatus(.deploying)
         beforeMaintenance?()
         if api.pointee.start_maintenance(1) == 0, deploymentStatus == .deploying {
@@ -265,8 +261,7 @@ public final class RimeService {
     public func syncUserData(done: ((Bool) -> Void)? = nil) -> Bool {
         guard isReady else { return false }
         setSyncing(true)
-        generation += 1
-        api.pointee.cleanup_all_sessions()
+        dropSessions()
         let api = self.api
         DispatchQueue.global(qos: .utility).async {
             let ok = api.pointee.run_task("installation_update") != 0 && api.pointee.run_task("user_dict_sync") != 0
@@ -280,36 +275,6 @@ public final class RimeService {
         return true
     }
 
-    /// The sync folder of this installation (`sync_dir`/`installation_id`), as librime last read it.
-    public var userDataSyncDir: URL? {
-        guard isStarted else { return nil }
-        var buffer = [CChar](repeating: 0, count: 4096)
-        api.pointee.get_user_data_sync_dir(&buffer, buffer.count)
-        let path = Self.string(ofPath: buffer)
-        return path.isEmpty ? nil : URL(fileURLWithPath: path)
-    }
-
-    /// A folder's path as librime gives it back: UTF-8, but on Windows in the code page of the system's file APIs (the
-    /// ANSI one: std::filesystem's `string()`), though it takes paths in UTF-8 there too. It shows under a Chinese user
-    /// name (C:\Users\张三).
-    static func string(ofPath buffer: [CChar]) -> String {
-        #if os(Windows)
-        let codePage = UINT(AreFileApisANSI() ? CP_ACP : CP_OEMCP)
-        return buffer.withUnsafeBufferPointer { bytes -> String in
-            let count = MultiByteToWideChar(codePage, 0, bytes.baseAddress, -1, nil, 0)
-            guard count > 0 else { return "" }
-            var wide = [WCHAR](repeating: 0, count: Int(count))
-            _ = MultiByteToWideChar(codePage, 0, bytes.baseAddress, -1, &wide, count)
-            return String(decodingCString: wide, as: UTF16.self)
-        }
-        #else
-        return String(cString: buffer)
-        #endif
-    }
-
-    /// Bumped by `redeploy()`; sessions from an older generation are invalid.
-    public private(set) var generation = 0
-
     /// Blocks until deployment finishes or the timeout passes. Returns `isReady`.
     @discardableResult
     public func waitUntilReady(timeout: TimeInterval) -> Bool {
@@ -322,20 +287,8 @@ public final class RimeService {
         return isReady
     }
 
-    public func makeSession() -> RimeSession? {
-        guard isReady else { return nil }
-        return RimeSession(api: api, generation: generation)
-    }
-
-    /// Schema in use for new sessions (for status output).
-    public func currentSchemaName() -> String? {
-        guard let session = makeSession() else { return nil }
-        var buffer = [CChar](repeating: 0, count: 256)
-        // One byte short: librime copies the id with strncpy, which leaves no NUL after one that fills what it is told
-        // (String(cString:) of the buffer would trap); the last byte stays 0, and a longer id comes back cut.
-        guard api.pointee.get_current_schema(session.id, &buffer, buffer.count - 1) != 0 else { return nil }
-        return String(cString: buffer)
-    }
+    let sessionState = Locked(initialState: SessionState())
+    let sessionCreateLock = NSLock()
 }
 
 /// One librime session per input controller.
@@ -351,19 +304,29 @@ public final class RimeSession: PinyinEngine {
         guard id != 0 else { return nil }
     }
 
-    private var isCurrentGeneration: Bool { generation == RimeService.shared.generation }
+    /// A call into librime begun (`RimeService.enterSession`): false, and none made, once librime dropped the session or
+    /// is ending. Each one begun is ended (`leave`) before librime is.
+    private func enter() -> Bool { RimeService.shared.enterSession(generation) }
+    private func leave() { RimeService.shared.leaveSession() }
 
     deinit {
         // After a redeploy librime already destroyed this session and may have reused its id.
-        if isCurrentGeneration { _ = api.pointee.destroy_session(id) }
+        guard enter() else { return }
+        defer { leave() }
+        _ = api.pointee.destroy_session(id)
     }
 
     /// False after librime dropped the session (e.g. during a re-deploy).
-    public var isValid: Bool { isCurrentGeneration && api.pointee.find_session(id) != 0 }
+    public var isValid: Bool {
+        guard enter() else { return false }
+        defer { leave() }
+        return api.pointee.find_session(id) != 0
+    }
 
     /// The schema the session types with ("rime_ice", "double_pinyin_flypy"); nil when librime can't say.
     public var schema: String? {
-        guard isCurrentGeneration else { return nil }
+        guard enter() else { return nil }
+        defer { leave() }
         var buffer = [CChar](repeating: 0, count: 256)
         // One byte short: librime copies the id with strncpy, which leaves no NUL after one that fills what it is told
         // (String(cString:) of the buffer would trap); the last byte stays 0, and a longer id comes back cut.
@@ -377,7 +340,8 @@ public final class RimeSession: PinyinEngine {
     /// take any id, and one it hasn't compiled (left out of the schema list) types nothing at all. False then, and the
     /// schema in use stays.
     public func selectSchema(_ id: String) -> Bool {
-        guard isCurrentGeneration else { return false }
+        guard enter() else { return false }
+        defer { leave() }
         if schema == id { return true }
         guard Self.isDeployed(id, api: api), api.pointee.select_schema(self.id, id) != 0 else { return false }
         return schema == id
@@ -410,7 +374,8 @@ public final class RimeSession: PinyinEngine {
     /// comes as before: the letters as typed with nothing picked (Return), punctuation on its own.
     public var learns = true {
         didSet {
-            guard learns != oldValue, isCurrentGeneration else { return }
+            guard learns != oldValue, enter() else { return }
+            defer { leave() }
             api.pointee.set_option(id, "_auto_commit", learns ? 1 : 0)
         }
     }
@@ -421,7 +386,8 @@ public final class RimeSession: PinyinEngine {
     private var shiftTap = false
 
     public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
-        guard isCurrentGeneration else { return false }
+        guard enter() else { return false }
+        defer { leave() }
         let shift = keycode == RimeKey.shiftL || keycode == RimeKey.shiftR
         if learns, shift, mask & RimeKey.releaseMask != 0, zhuyin {
             // Zhuyin's tap of Shift (its patch: `commit_text`) only confirms what is composed, converted: its fluency
@@ -516,6 +482,8 @@ public final class RimeSession: PinyinEngine {
     }
 
     func composition() -> Composition? {
+        guard enter() else { return nil }
+        defer { leave() }
         var context = RimeContext()
         context.data_size = Int32(MemoryLayout<RimeContext>.size - MemoryLayout<Int32>.size)
         guard api.pointee.get_context(id, &context) != 0 else { return nil }
@@ -529,7 +497,8 @@ public final class RimeSession: PinyinEngine {
     }
 
     public func takeCommit() -> String? {
-        guard isCurrentGeneration else { return nil }
+        guard enter() else { return nil }
+        defer { leave() }
         let unlearned = self.unlearned
         self.unlearned = ""
         var commit = RimeCommit()
@@ -542,7 +511,8 @@ public final class RimeSession: PinyinEngine {
 
     public func snapshot() -> EngineSnapshot {
         var snap = EngineSnapshot()
-        guard isCurrentGeneration else { return snap }
+        guard enter() else { return snap }
+        defer { leave() }
         var status = RimeStatus()
         status.data_size = Int32(MemoryLayout<RimeStatus>.size - MemoryLayout<Int32>.size)
         if api.pointee.get_status(id, &status) != 0 {
@@ -587,7 +557,8 @@ public final class RimeSession: PinyinEngine {
     }
 
     public func selectCandidate(onPage index: Int) -> Bool {
-        guard isCurrentGeneration else { return false }
+        guard enter() else { return false }
+        defer { leave() }
         let selected = api.pointee.select_candidate_on_current_page(id, index) != 0
         if !learns, !zhuyin, let after = composition(), after.isConfirmed { put(after.preview) }
         return selected
@@ -600,7 +571,9 @@ public final class RimeSession: PinyinEngine {
     /// filter made from a word and put beside it (`isDerived`: rime-ice's emoji, 👏 after 鼓掌), which librime's delete
     /// takes for that word (its genuine candidate) and would forget it: false, nothing deleted.
     public func deleteCandidate(onPage index: Int) -> Bool {
-        guard isCurrentGeneration, index >= 0, !isDerived(onPage: index) else { return false }
+        guard index >= 0, enter() else { return false }
+        defer { leave() }
+        guard !isDerived(onPage: index) else { return false }
         return api.pointee.delete_candidate_on_current_page(id, index) != 0
     }
 
@@ -631,13 +604,15 @@ public final class RimeSession: PinyinEngine {
     /// given them by the `EnglishWordsEngine` made on it.
     public func setRemovedCandidates(_ texts: [String]) {
         let value = texts.filter { !$0.utf8.contains { $0 == 0x0A || $0 == 0 } }.joined(separator: "\n")
-        guard value != removedProperty, isCurrentGeneration else { return }
+        guard value != removedProperty, enter() else { return }
+        defer { leave() }
         removedProperty = value
         api.pointee.set_property(id, RemovedCandidates.property, value)
     }
 
     public func commitComposition() -> String? {
-        guard isCurrentGeneration else { return nil }
+        guard enter() else { return nil }
+        defer { leave() }
         if !learns {
             // What librime would commit, without its commit.
             guard let composition = composition() else { return takeCommit() }
@@ -649,17 +624,20 @@ public final class RimeSession: PinyinEngine {
     }
 
     public var rawInput: String {
-        guard isCurrentGeneration else { return "" }
+        guard enter() else { return "" }
+        defer { leave() }
         return api.pointee.get_input(id).map { String(cString: $0) } ?? ""
     }
 
     public func clearComposition() {
-        guard isCurrentGeneration else { return }
+        guard enter() else { return }
+        defer { leave() }
         api.pointee.clear_composition(id)
     }
 
     public func setAsciiMode(_ on: Bool) {
-        guard isCurrentGeneration else { return }
+        guard enter() else { return }
+        defer { leave() }
         api.pointee.set_option(id, "ascii_mode", on ? 1 : 0)
     }
 

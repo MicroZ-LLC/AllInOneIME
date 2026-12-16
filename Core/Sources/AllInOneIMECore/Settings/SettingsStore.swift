@@ -71,7 +71,7 @@ public final class SettingsStore {
 
     /// The config as the file has it (read or last written here): a save writes only what differs from it, and a save
     /// that fails goes back to it.
-    private var written: Config?
+    private(set) var written: Config?
     /// A new user's settings, when there is no file (`init`'s `fresh`): also when it is deleted later, and read again.
     let fresh: (() -> Config)?
     /// When the config file was last read or written here: changed since (an input method's menu, an editor, sync), it

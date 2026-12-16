@@ -46,6 +46,17 @@ public enum FrontWindowNodes {
         return answers.contains(nil) ? nil : false
     }
 
+    /// Whether the focused element of a Chromium page whose tree is being woken is the field itself, of `role` and
+    /// `subrole`: a field's role (`PageNode.fieldRoles`), a password field's (its password check then refuses it), or a
+    /// content-editable editor of any other role (an `AXGroup`) that tells it is edited (`editable`: an editable
+    /// ancestor, a value that can be set, a selected text range). Never the page itself: a web area tells a selected
+    /// text range.
+    public static func isFocusedField(role: String?, subrole: String?, editable: Bool) -> Bool {
+        guard let role, role != "AXWebArea" else { return false }
+        let password = role == "AXSecureTextField" || subrole == kAXSecureTextFieldSubrole
+        return PageNode.fieldRoles.contains(role) || password || editable
+    }
+
     /// What of an element is kept, from its attributes (by name; `visibleText` and `frame` as the walk adds them): its
     /// role, subrole and frame; a field's visible text (else its value); a static text's value (else its title, else its
     /// description). A password field keeps nothing: no value, and the walk doesn't go into it (`goesInto`).

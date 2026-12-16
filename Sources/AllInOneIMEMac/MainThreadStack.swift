@@ -24,12 +24,20 @@ public struct MainThreadStack: Sendable {
     /// Up to `limit` return addresses, the innermost first: the program counter, then each frame's. Empty where the
     /// registers can't be read. Any thread.
     public func addresses(limit: Int = 64) -> [UInt] {
-        guard let (pc, fp) = Self.registers(of: port) else { return [] }
-        var found = [Self.strip(pc)]
+        Self.addresses(of: port, limit: limit) { _ in bottom...top }
+    }
+
+    /// Up to `limit` return addresses of `port`'s thread, the innermost first, each frame record within the stack
+    /// `stack` tells for the frame pointer the registers have (`ThreadTops`, which doesn't know another thread's stack).
+    static func addresses(of port: mach_port_t, limit: Int, stack: (UInt) -> ClosedRange<UInt>) -> [UInt] {
+        guard limit > 0, let (pc, fp) = registers(of: port) else { return [] }
+        let bounds = stack(fp)
+        var found = [strip(pc)]
         var frame = fp
-        while found.count < limit, frame >= bottom, frame <= top - 16, frame % 8 == 0, let (next, back) = Self.record(at: frame) {
+        while found.count < limit, bounds.contains(frame), bounds.upperBound - frame >= 16, frame % 8 == 0,
+              let (next, back) = record(at: frame) {
             guard back != 0 else { break }
-            found.append(Self.strip(back))
+            found.append(strip(back))
             guard next > frame else { break }  // the chain only goes up the stack
             frame = next
         }

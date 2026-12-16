@@ -61,3 +61,32 @@ custom_rules:
     match_kinds: [identifier, keyword]
     message: "Blocks the calling thread. Never on the main thread: say which thread runs it, or make it async."
     severity: error
+  main_actor_blocking_call:
+    name: Blocking call in @MainActor code
+    # A wait or a file read in an @MainActor declaration or Task closure: it runs
+    # on the main thread, where InputMethodKit calls in, so every app's typing waits with it (0.7.8's audit). Beyond
+    # blocking_call, this catches the waits with a timeout (`.wait(timeout:)`) and reading a file (`Data(contentsOf:)`,
+    # `String(contentsOf:)`). A regular expression, not the compiler: told at the first such call in a declaration (to its
+    # closing brace at the same indentation, or on the opening line), whatever closure it is in. One that runs
+    # elsewhere (a `nonisolated` function, a task group's child, a queue of its own): `// swiftlint:disable:next
+    # main_actor_blocking_call` and which thread, on the line above it; the declaration's next one is told then (so one
+    # disabled hides none after it: this rule's violations are disabled where they are, never baselined).
+    regex: '(?>^([ \t]*)(?:@MainActor\b[^{\n]*(?:\n\1@[^{\n]*)*+(?:\n\1[^ \t\n{][^{\n]*)?(?:\n\1[ \t)>][^{\n]*)*?\{|(?!//)[^/{\n]*\bTask(?:\.detached)?[ \t]*(?:\([^\n{]*\))?[ \t]*\{[ \t]*@MainActor\b[^\n{}]*?\bin\b))(?:[ \t]*(?://[^\n]*)?\n(?:(?!\1\})(?:[ \t]*//[ \t]*swiftlint:disable:next\b[^\n]*\bmain_actor_blocking_call\b[^\n]*\n[^\n]*|[ \t]*//[^\n]*|(?![^\n]*?(?:Thread\.sleep|usleep\(|\.wait\(|waitUntilExit\(\)|Data\(contentsOf:|String\(contentsOf|DispatchQueue\.main\.sync))[^\n]*)\n)*+(?!\1\}))?[^\n}]*?(Thread\.sleep|usleep\(|\.wait\(|waitUntilExit\(\)|Data\(contentsOf:|String\(contentsOf|DispatchQueue\.main\.sync)'
+    capture_group: 2
+    # The self-test and the README's pictures (`--selftest`, `--showcase`) run instead of the input method, never while
+    # anyone types.
+    excluded: '(SelfTest|PanelShowcase)\.swift$'
+    message: "Waits or reads a file on the main thread (@MainActor). Do it off the main thread, or say which thread runs it."
+    severity: error
+  ax_element_outside_readers:
+    name: Accessibility element outside the readers
+    # An Accessibility call into this process itself is answered by its own main thread: made there, it waits for
+    # itself until the call's timeout, with every app's typing waiting too (0.7.8's audit). The elements are made in
+    # FocusedField and the readers (`*Reader.swift`), read off the main thread. Elsewhere, first make sure the process
+    # asked isn't this one (`FrontContextReader.isOwn`, `pid != getpid()`), then `// swiftlint:disable:next
+    # ax_element_outside_readers` and that guard, on the line above it.
+    regex: '\bAXUIElementCreate(Application|SystemWide)\b'
+    excluded: '(FocusedField|Reader)\.swift$'
+    match_kinds: [identifier]
+    message: "Accessibility elements are made in FocusedField and the readers. Elsewhere: guard against this process (isOwn) first."
+    severity: error
