@@ -155,9 +155,11 @@ extension InputSession {
 
     /// Whether a key's read of a field a command may not read (`fieldMayBeRead(given:)`) asks where its selection is all
     /// the same, never its text: one the shell couldn't tell, in a browser whose read after the key tells it
-    /// (`readTellsField`), so that "@" on a selection there waits for that read (`selectionFollowsKey`).
+    /// (`readTellsField`), so that "@" on a selection there waits for that read (`selectionFollowsKey`). A Chromium
+    /// browser's only: its read wakes the page and reads only once the field is told no password field; an Electron app's
+    /// selection read doesn't, so there an unknown answer stays unread.
     func selectionRangeMayBeRead(given context: FieldContext) -> Bool {
-        passwordField(for: context) == .unknown && readTellsField
+        passwordField(for: context) == .unknown && readTellsField && currentField.chromiumBrowser
     }
 
     /// `selected`, read after the "@" key, where the draft may take it (`selectionMayBeReadAfterKey`: a field told a
