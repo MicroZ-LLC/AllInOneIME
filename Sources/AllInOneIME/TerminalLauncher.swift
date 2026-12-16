@@ -36,6 +36,9 @@ enum TerminalLauncher {
             }
         }
         let file = folder.appendingPathComponent("agent-prompt-\(UUID().uuidString).txt")
+        // Without "--" before it (Kiro CLI's chat), a prompt starting with "-" would be read as an option: a space
+        // before it keeps it the message (checked on Kiro CLI 3.11).
+        let prompt = argv.last != "--" && prompt.hasPrefix("-") ? " " + prompt : prompt
         guard files.createFile(atPath: file.path, contents: Data(prompt.utf8), attributes: [.posixPermissions: 0o600]) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path])
         }

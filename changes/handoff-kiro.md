@@ -5,11 +5,12 @@ section: Fixed
 ## en
 
 - With Kiro CLI as the input method's own session, questions with text you didn't type (the window in front, a saved
-  conversation) are answered by Kiro again: Kiro CLI 3.11 rewrote its no-tools agent file, so the provider had answered
-  them in its place. The conversation's continue button opens Kiro CLI with the whole conversation as its first
-  message, since Kiro's chat resumes without showing the rounds before; Kiro CLI no longer opens with an empty chat
-  when the input method starts it with a first message (Kiro CLI 3.11 dropped a first message after "--"). A saved conversation picked again from the
-  recent questions goes on elsewhere with its rounds as shown, never in the session's current conversation.
+  conversation) are answered by Kiro again: Kiro CLI 3.11 rewrote its no-tools agent file, so the provider had
+  answered them in its place. The conversation's continue button opens Kiro CLI with the whole conversation as its
+  first message, since Kiro's chat resumes without showing the rounds before; Kiro CLI no longer opens with an empty
+  chat when the input method starts it with a first message (Kiro CLI 3.11 dropped a first message after "--"). A
+  saved conversation picked again from the recent questions goes on elsewhere with its rounds as shown, never in the
+  session's current conversation.
 
 ## zh-CN
 
