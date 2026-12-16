@@ -74,7 +74,7 @@ public final class PanelAccessibility {
 
     /// A conversation with its next question's line selected (`PanelModel.Chat`, no row highlighted; review of 0.7.8:
     /// round 1's question was said): the latest answer as far as it has come in, the row ⇧⏎ inserts after it where
-    /// that's another (its version 1), then that the line is selected ("继续说…，已选中"). Nil, and the status is said,
+    /// that's another (its version 1), then that the line is selected ("接着问…，已选中"). Nil, and the status is said,
     /// before any of the answer is in ("Answering…") or with an error.
     static func chatSpoken(_ model: PanelModel, _ chat: PanelModel.Chat) -> String? {
         if case .error = model.status { return nil }

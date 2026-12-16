@@ -2,7 +2,7 @@ import AllInOneIMECore
 import AppKit
 
 /// A conversation's button at its title's right end (`PanelModel.Chat.continueButton`, owner 2026-12-15): "↗ 在 Claude 中
-/// 继续", a quiet pill. A click goes on where ⌘⏎'s first would (`SessionEvent.handoff(0)`); its tooltip names that place
+/// 继续", a pill of the accent color, white words on it (0.7.8: blue on a light blue wash read poorly over a white page). A click goes on where ⌘⏎'s first would (`SessionEvent.handoff(0)`); its tooltip names that place
 /// in full and ⌘⏎. Drawn by the panel's view as everything else on it, never a control: the panel is never key, and the
 /// button takes no keys (rule 1: they do what they did). VoiceOver has it as a button it can press (`PanelAccessibility`).
 /// Kept out of CandidatePanel.swift, which is over the size limit and which the panel's tests compile on their own.
@@ -14,9 +14,9 @@ extension CandidateView {
         static let gap: CGFloat = 16
     }
 
-    /// What the button says, as drawn.
+    /// What the button says, as drawn: white on the accent (`drawContinueButton`), as the system's default button.
     func continueLabel(_ button: PanelModel.Chat.ContinueButton) -> NSAttributedString {
-        NSAttributedString(string: button.label, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.controlAccentColor])
+        NSAttributedString(string: button.label, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.white])
     }
 
     /// Room on the title's line for the button (an invisible run as wide as it): the panel is as wide as both need.
@@ -38,10 +38,12 @@ extension CandidateView {
                       height: ContinueMetrics.height)
     }
 
-    /// Over the header (`drawChatMarks`): the button, a pill a little stronger in the dark.
+    /// Over the header (`drawChatMarks`): the button, a solid pill of the accent a little darkened, so that its white
+    /// words read about 4.5:1 on any page behind the glass, in the light and the dark alike.
     func drawContinueButton(dark: Bool) {
         guard let button = model.chat?.continueButton, let frame = continueFrame() else { return }
-        NSColor.controlAccentColor.withAlphaComponent(dark ? 0.2 : 0.1).setFill()
+        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
+        (accent.blended(withFraction: 0.15, of: .black) ?? accent).setFill()
         NSBezierPath(roundedRect: frame, xRadius: frame.height / 2, yRadius: frame.height / 2).fill()
         let text = continueLabel(button), size = text.size()
         text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))

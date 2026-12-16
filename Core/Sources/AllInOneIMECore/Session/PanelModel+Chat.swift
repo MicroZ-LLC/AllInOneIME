@@ -24,7 +24,7 @@ extension PanelModel {
         public var inserts: Int?
         /// The key that inserts, as the footer names it: "⇧⏎".
         public var insertKey: String
-        /// The line of input while nothing is typed on it: "继续说…".
+        /// The line of input while nothing is typed on it: "接着问…".
         public var placeholder: String
         /// Part of a message dragged over with the mouse (`Composer.chatSelected`), drawn highlighted in its row: only while
         /// that part of the row still reads what was selected (an answer coming in). Nil: none.

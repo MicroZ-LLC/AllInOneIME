@@ -22,7 +22,12 @@ struct VoiceInputRows: View {
             fnKeyAction = VoiceInput.fnKeyAction
         }
         if model.config.voiceInput { limitRow }
-        if VoiceInput.isSupported {
+        if VoiceInput.isSupported, voiceReady {
+            // All in place: one quiet line for the three (owner, 0.7.8: three status rows read as settings to change).
+            LabeledContent(tr("语音模型和麦克风", "Speech models and microphone")) {
+                Text(tr("都已就绪", "Ready")).foregroundStyle(.secondary)
+            }
+        } else if VoiceInput.isSupported {
             ForEach([Language.chinese, .english], id: \.self) { language in
                 LabeledContent(tr("\(language.displayName)语音模型", "\(UIText.name(language)) speech model")) {
                     modelStatus(language)
@@ -39,6 +44,13 @@ struct VoiceInputRows: View {
         } else {
             Text(tr("需要 macOS 26 或更新版本。", "Needs macOS 26 or later.")).font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// Both speech models installed (none downloading) and the microphone allowed: nothing to do, said in one line; else
+    /// a row each, with what to do (download, allow).
+    private var voiceReady: Bool {
+        guard case .granted = model.microphone, model.voiceError == nil else { return false }
+        return [Language.chinese, .english].allSatisfy { model.installedModels[$0] == true && model.modelProgress[$0] == nil }
     }
 
     /// How long hands-free talking goes on in all: the minutes offered, and one set by hand in the file among them.

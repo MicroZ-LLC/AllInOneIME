@@ -161,7 +161,7 @@ extension SettingsSpot {
     /// CLI's rows under the cards (`AIChoice.fallbackNote`), hidden while choosing, so this line points nowhere.
     static func providerNote(cli: Bool) -> String {
         guard cli else { return provider.note ?? "" }
-        return UIText.triggered(tr("选了 CLI：@question 用它，要快的功能可能交给更快的 AI", "With a CLI: @question uses it; what has to be fast may go to a faster AI"))
+        return UIText.triggered(tr("选了 CLI：@question 用它（要 1 秒以上）", "With a CLI: @question uses it (a second or more)"))
     }
 
     /// Words its settings go by besides its title and note, in both languages.

@@ -3921,8 +3921,56 @@
         }
       }
     },
+    "⌘⏎ in a conversation of @question or an AI command continues it in one of these; the first is the default." : {
+      "comment" : "@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ in einer Unterhaltung von @question oder einem KI-Befehl führt sie an einem dieser Orte fort; der erste ist der Standard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ en una conversación de @question o de un comando de IA la continúa en uno de estos; el primero es el predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ dans une conversation de @question ou d’une commande IA la poursuit dans l’un de ceux-ci ; le premier est celui par défaut."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@question や AI コマンドの会話で ⌘⏎ を押すと、これらのどこかで続けます。最初のものが既定です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@question 또는 AI 명령 대화에서 ⌘⏎를 누르면 이 중 한 곳에서 이어 갑니다. 첫 번째가 기본값입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ em uma conversa de @question ou de um comando de IA a continua em um destes; o primeiro é o padrão."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 @question 或 AI 命令的對話裡按 ⌘⏎，到這些地方接著聊；第一個是預設。"
+          }
+        }
+      }
+    },
     "⌘⏎ in an @question or AI command conversation continues it in one of these; the first is the default." : {
       "comment" : "@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30556,6 +30604,53 @@
         }
       }
     },
+    "Ready" : {
+      "comment" : "都已就绪",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備完了"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "준비됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prontos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都已就緒"
+          }
+        }
+      }
+    },
     "Ready when it's done, no restart" : {
       "comment" : "下载完就能用，不用重启",
       "localizations" : {
@@ -36328,6 +36423,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "語音模型下載失敗："
+          }
+        }
+      }
+    },
+    "Speech models and microphone" : {
+      "comment" : "语音模型和麦克风",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachmodelle und Mikrofon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos de voz y micrófono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèles vocaux et micro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声モデルとマイク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 모델과 마이크"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos de voz e microfone"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音模型和麥克風"
           }
         }
       }
@@ -44327,8 +44469,56 @@
         }
       }
     },
+    "With a CLI: @question uses it (a second or more)" : {
+      "comment" : "选了 CLI：@question 用它（要 1 秒以上）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einer CLI: @question nutzt sie (eine Sekunde oder mehr)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con una CLI: @question la usa (un segundo o más)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec une CLI : @question l’utilise (une seconde ou plus)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI を選ぶと：@question はそれを使います（1 秒以上）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 선택 시: @question이 CLI를 씁니다(1초 이상)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com uma CLI: @question a usa (um segundo ou mais)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選了 CLI：@question 用它（要 1 秒以上）"
+          }
+        }
+      }
+    },
     "With a CLI: @question uses it; what has to be fast may go to a faster AI" : {
       "comment" : "选了 CLI：@question 用它，要快的功能可能交给更快的 AI",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

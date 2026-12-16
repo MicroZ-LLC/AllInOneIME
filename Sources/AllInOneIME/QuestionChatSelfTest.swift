@@ -283,7 +283,7 @@ extension SelfTest {
     }
 
     /// The chat's rows after round 1 (`answer` its answer) or round 2: 你 and AI, each round's name over its question
-    /// once there are two, the earlier dimmed, no row highlighted (the next question's line is, 继续说… while empty), ⇧⏎'s
+    /// once there are two, the earlier dimmed, no row highlighted (the next question's line is, 接着问… while empty), ⇧⏎'s
     /// mark on the latest answer, the header with the round.
     static func checkChatRows(_ panel: PanelModel, round: Int, answer: String) {
         func pair(_ round: String?) -> [PanelModel.ChatLine?] {
@@ -294,8 +294,8 @@ extension SelfTest {
                   && panel.highlighted == nil && panel.chat?.title == "Apple Intelligence · 第 1 轮" && panel.chat?.inserts == 1,
                   "round 1: 你 and the question, AI and its answer, no row highlighted (the next question's line is), ⇧⏎'s mark "
                   + "on the answer (\(panel.rows.map(\.text)) | \(panel.chat?.title ?? "-"))")
-            check(panel.inputText == "▏" && panel.chat?.placeholder == "继续说…" && panel.footer == "⏎ 发送 · ⇧⏎ 上屏 · 1 选 · Esc 关闭",
-                  "the next question's line, 继续说… while empty; the footer's keys (\(panel.inputText ?? "-") | \(panel.footer))")
+            check(panel.inputText == "▏" && panel.chat?.placeholder == "接着问…" && panel.footer == "⏎ 追问 · ⇧⏎ 上屏 · 1 选 · Esc 关闭",
+                  "the next question's line, 接着问… while empty; the footer's keys (\(panel.inputText ?? "-") | \(panel.footer))")
             return
         }
         check(panel.rows.map(\.chatLine) == pair("第 1 轮") + pair("第 2 轮") && panel.rows.count == 4

@@ -6,9 +6,9 @@ extension PanelPresenter {
     /// The panel of an `@question` conversation (`Composer.isQuestionChat`), drawn as a chat (owner, 0.7.8;
     /// `PanelModel.chat`): a light header with who answers and the round ("Claude · 第 2 轮"), where the conversation can go
     /// on on top after ⌘⏎, then the whole conversation, oldest first (`chatRows`), and the next question's line at the
-    /// bottom, above the footer, "继续说…" while nothing is typed. The panel is sized to the current round, the earlier
-    /// ones above it, out of view until scrolled to (`PanelModel.Chat`). While the next question's pinyin is composed, all
-    /// of it stays, its candidates on a line of their own (`PanelModel.candidates`).
+    /// bottom, above the footer, "接着问…" while nothing is typed (an AI command's "接着说…"). The panel is sized to the
+    /// current round, the earlier ones above it, out of view until scrolled to (`PanelModel.Chat`). While the next
+    /// question's pinyin is composed, all of it stays, its candidates on a line of their own (`PanelModel.candidates`).
     func chatModel(for composer: Composer) -> PanelModel {
         var model = PanelModel()
         model.transcript = true
@@ -25,7 +25,8 @@ extension PanelPresenter {
         model.chat = PanelModel.Chat(title: chatTitle(composer), current: current,
                                      earlier: rounds.count > 1 ? "↑ " + roundName(rounds.count - 1) : nil,
                                      inserts: inserts, insertKey: terms.shiftEnter,
-                                     placeholder: t.tr("继续说…", "Continue…"),
+                                     // Not "Continue…", which the button's "Continue in …" says (owner, 0.7.8).
+                                     placeholder: composer.isAIChat ? t.tr("接着说…", "Follow up…") : t.tr("接着问…", "Ask a follow-up…"),
                                      selection: composer.chatSelected.flatMap { Self.stillSelected($0, in: rows) },
                                      continueButton: composer.showsHandoff ? nil : composer.continueTarget.map { continueButton($0, composer) })
         // The values hidden from the AI, and an answer whose placeholder it changed past telling.
@@ -49,10 +50,12 @@ extension PanelPresenter {
         }
         model.header = [SessionText.selectionHeader(composer, language: language)].compactMap { $0 } + SessionText.followUpHeader(composer, language: language)
         if let error = composer.refineError { model.status = .error(error) }
+        // One word for the waiting, in the status (where the answer comes) and, once that is gone, the footer's note.
+        let waiting = composer.isAIChat ? aiLoading(composer) : t.tr("AI 回答中…", "Answering…")
         if answering, rounds.last?.answer.isEmpty ?? true, rounds.last?.versions.isEmpty ?? true || !composer.isAIChat {
-            model.status = .loading(composer.isAIChat ? aiLoading(composer) : t.tr("AI 回答中…", "Answering…"))
+            model.status = .loading(waiting)
         }
-        chatFooter(composer, answering: answering, into: &model)
+        chatFooter(composer, waiting: answering ? waiting : nil, into: &model)
         chatDetail(composer, answering: answering, into: &model)
         candidatesLine(composer, into: &model)
         return model
@@ -87,9 +90,11 @@ extension PanelPresenter {
     func roundName(_ number: Int) -> String { t.tr("第 \(number) 轮", "Round \(number)") }
 
     /// The header of a conversation: who answers it, the input method's session's CLI ("Claude", "Codex") or the model
-    /// ("Claude Haiku 4.5", "AI"), and the round of the latest answer.
+    /// ("Claude Haiku 4.5", "AI"), and the round of the latest answer. A saved answer reopened says so: who gave it isn't
+    /// kept, and the session may not be where its button goes on (owner, 0.7.8: "Kiro" beside "Continue in Claude Code").
     func chatTitle(_ composer: Composer) -> String {
         if composer.isAIChat { return aiChatTitle(composer) }
+        if composer.showsSavedAnswer { return t.tr("保存的回答", "Saved answer") + " · " + roundName(composer.chatRound) }
         let session = composer.questionSession && (answer.map { $0.by != .provider } ?? true)
         return (session ? composer.questionSessionAgent.shortName : modelName) + " · " + roundName(composer.chatRound)
     }
@@ -163,7 +168,7 @@ extension PanelPresenter {
     }
 
     /// The footer of a conversation: what the keys do now (`chatFooters`).
-    private func chatFooter(_ composer: Composer, answering: Bool, into model: inout PanelModel) {
+    private func chatFooter(_ composer: Composer, waiting: String?, into model: inout PanelModel) {
         let copy = terms.copy, again = terms.again, enter = terms.enter, shiftEnter = terms.shiftEnter
         let pick = composer.isAIChat ? aiPickDigits(composer.chatPicks) : chatPickDigits(composer.chatRounds)
         let footers = chatFooters(savedAnswer: composer.showsSavedAnswer, pick: pick)
@@ -173,8 +178,8 @@ extension PanelPresenter {
             followUpComposing(footer: footers.composing, into: &model)
         } else if let selected = chatSelectionFooter(composer) {
             model.footer = selected  // what the keys do with what is selected (0.7.8)
-        } else if answering {
-            model.footer = t.tr("回答中… · 可以接着打下一个问题 · Esc 关闭", "Answering… · type the next question meanwhile · Esc close")
+        } else if let waiting {
+            model.footer = waiting + t.tr(" · 可以接着打下一个问题 · Esc 关闭", " · type the next question meanwhile · Esc close")
         } else if composer.showsHandoff {
             model.footer = pickByNumber + " " + t.tr("接着聊", "continue")
                 + (composer.refineLine == nil ? "" : t.tr("，打的字一起带过去", ", with what you typed"))

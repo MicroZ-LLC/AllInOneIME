@@ -274,7 +274,7 @@ extension CandidateView {
     private static var roundBands: [String: CGFloat] = [:]
 
     /// The line of input as drawn in its field: what is typed with its caret (`CandidateView.inputLine`), and while
-    /// nothing is, the placeholder after the caret, faint ("继续说…").
+    /// nothing is, the placeholder after the caret, faint ("接着问…").
     private func chatInputString() -> NSAttributedString? {
         guard let input = model.input, let line = model.inputLine else { return nil }
         let out = NSMutableAttributedString(attributedString: Self.inputLine(line))

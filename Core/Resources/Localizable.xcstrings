@@ -236,6 +236,53 @@
         }
       }
     },
+    " · 0 original · Esc back" : {
+      "comment" : " · 0 原文 · Esc 返回",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 0 Original · Esc zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 0 original · Esc volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 0 original · Esc retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 0 原文 · Esc 戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 0 원문 · Esc 뒤로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 0 original · Esc voltar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 0 原文 · Esc 返回"
+          }
+        }
+      }
+    },
     " · 1 match" : {
       "comment" : " · 1 条匹配",
       "localizations" : {
@@ -514,6 +561,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : " · 已逾期"
+          }
+        }
+      }
+    },
+    " · type the next question meanwhile · Esc close" : {
+      "comment" : " · 可以接着打下一个问题 · Esc 关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · nächste Frage schon tippen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · escribe la siguiente pregunta mientras tanto · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · tapez la question suivante en attendant · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · その間に次の質問を入力できます · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 그동안 다음 질문 입력 가능 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · digite a próxima pergunta enquanto isso · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " · 可以先輸入下一個問題 · Esc 關閉"
           }
         }
       }
@@ -2924,6 +3018,7 @@
     },
     "@question goes to the CLI (a second or more); what has to be fast (rewriting, translating, autocomplete) uses %@." : {
       "comment" : "@question 走 CLI（要 1 秒以上）；改写、翻译、续写这些要快的，自动用「%@」。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2971,6 +3066,7 @@
     },
     "@question goes to the CLI (a second or more); with no faster AI, autocomplete is off, and rewriting and translating go to it too, more slowly." : {
       "comment" : "@question 走 CLI（要 1 秒以上）；没有更快的 AI，续写关闭，改写、翻译也走它，会慢一些。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3579,6 +3675,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 追問 · %2$@ 插入 · %3$@ 選取 · %4$@ 重問 · %5$@ 拷貝 · Esc 返回"
+          }
+        }
+      }
+    },
+    "%@ ask · %@ insert · %@ pick · Esc close" : {
+      "comment" : "%@ 追问 · %@ 上屏 · %@ 选 · Esc 关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ nachfragen · %2$@ einfügen · %3$@ wählen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ preguntar · %2$@ insertar · %3$@ elegir · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ demander · %2$@ insérer · %3$@ choisir · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 質問 · %2$@ 挿入 · %3$@ 選択 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 질문 · %2$@ 입력 · %3$@ 선택 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ perguntar · %2$@ inserir · %3$@ escolher · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 追問 · %2$@ 插入 · %3$@ 選取 · Esc 關閉"
           }
         }
       }
@@ -5892,6 +6035,7 @@
     },
     "%@ lists the text and images you copied lately to put one back in; kept on this Mac only, never what a password manager hides." : {
       "comment" : "按 %@ 列出最近复制的文字和图片，选一条放进去；只存在这台 Mac 上，不记密码管理器隐藏的内容。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5933,6 +6077,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按 %@ 列出最近複製的文字和圖片，選一條放進去；只存在這台 Mac 上，不記密碼管理器隱藏的內容。"
+          }
+        }
+      }
+    },
+    "%@ lists the text and images you copied lately to put one back in; never what a password manager hides." : {
+      "comment" : "按 %@ 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ listet die zuletzt kopierten Texte und Bilder, um einen davon wieder einzusetzen; nie, was ein Passwortmanager verbirgt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ muestra los textos e imágenes que copiaste hace poco para volver a poner uno; nunca lo que oculta un gestor de contraseñas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liste les textes et images copiés récemment pour en remettre un ; jamais ce qu’un gestionnaire de mots de passe masque."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ で最近コピーしたテキストと画像を一覧し、1つを入れ直せます。パスワードマネージャが隠す内容は記録しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키로 최근 복사한 텍스트와 이미지를 보고 하나를 다시 넣습니다. 암호 관리자가 숨기는 내용은 기록하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lista os textos e imagens copiados recentemente para colocar um de volta; nunca o que um gerenciador de senhas oculta."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 %@ 列出最近拷貝的文字和圖片，選一則放進去；不記密碼管理器隱藏的內容。"
           }
         }
       }
@@ -7399,6 +7590,7 @@
     },
     "%@ send · %@ insert · %@ pick · Esc close" : {
       "comment" : "%@ 发送 · %@ 上屏 · %@ 选 · Esc 关闭",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14213,6 +14405,7 @@
     },
     "Answering… · type the next question meanwhile · Esc close" : {
       "comment" : "回答中… · 可以接着打下一个问题 · Esc 关闭",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14966,6 +15159,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提問"
+          }
+        }
+      }
+    },
+    "Ask a follow-up…" : {
+      "comment" : "接着问…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anschlussfrage stellen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz otra pregunta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poser une autre question…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続けて質問…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이어서 질문하기…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça outra pergunta…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著問⋯"
           }
         }
       }
@@ -17993,6 +18233,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "候選"
+          }
+        }
+      }
+    },
+    "Candidates side by side, like the system's own: ← → choose (in pinyin, once the caret is at the end), ↑↓ or - = turn the page." : {
+      "comment" : "候选并排，像系统自带的输入法：← → 选词（拼音里先把光标移到末尾），↑↓ 或 - = 翻页。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kandidaten nebeneinander, wie beim System: ← → auswählen (beim Pinyin, sobald die Einfügemarke am Ende steht), ↑↓ oder - = blättern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos uno al lado de otro, como en el sistema: ← → elegir (en pinyin, con el cursor al final), ↑↓ o - = pasar página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidats côte à côte, comme ceux du système : ← → pour choisir (en pinyin, une fois le curseur à la fin), ↑↓ ou - = pour changer de page."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補を横に並べます（システム標準と同じ）：← → で選択（ピンインではカーソルが末尾にあるとき）、↑↓ または - = でページ送り。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "후보를 시스템처럼 나란히 배열: ← → 선택(병음에서는 커서가 끝에 있을 때), ↑↓ 또는 - = 페이지 넘기기."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos lado a lado, como no sistema: ← → selecionam (no pinyin, com o cursor no fim), ↑↓ ou - = mudam de página."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候選字並排，和系統內建的輸入法一樣：← → 選字（拼音裡先把游標移到末尾），↑↓ 或 - = 翻頁。"
           }
         }
       }
@@ -21668,6 +21955,7 @@
     },
     "Continue…" : {
       "comment" : "继续说…",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26493,6 +26781,53 @@
         }
       }
     },
+    "Follow up…" : {
+      "comment" : "接着说…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter fragen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poursuivre…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続けて入力…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이어서 말하기…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar a conversa…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著說⋯"
+          }
+        }
+      }
+    },
     "For managers and clients" : {
       "comment" : "适合发给领导、客户",
       "localizations" : {
@@ -27106,8 +27441,104 @@
         }
       }
     },
+    "Full pinyin (nihao) · Shuangpin (Xiaohe: nihc) · Zhuyin, Daqian keys (ㄋㄧˇ: su3) · Wubi 86 (王: gggg) · Quick (你: of)" : {
+      "comment" : "全拼（nihao）· 双拼（小鹤：nihc）· 注音，大千键位（ㄋㄧˇ：su3）· 五笔 86（王：gggg）· 速成（你：of）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volles Pinyin (nihao) · Shuangpin (Xiaohe: nihc) · Zhuyin, Daqian-Tasten (ㄋㄧˇ: su3) · Wubi 86 (王: gggg) · Quick (你: of)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinyin completo (nihao) · Shuangpin (Xiaohe: nihc) · Zhuyin, teclas Daqian (ㄋㄧˇ: su3) · Wubi 86 (王: gggg) · Quick (你: of)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinyin complet (nihao) · Shuangpin (Xiaohe : nihc) · Zhuyin, touches Daqian (ㄋㄧˇ : su3) · Wubi 86 (王 : gggg) · Quick (你 : of)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全拼（nihao）· 双拼（小鶴：nihc）· 注音、大千配列（ㄋㄧˇ：su3）· 五筆 86（王：gggg）· 速成（你：of）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체 병음(nihao) · 쌍병(샤오허: nihc) · 주음, 다첸 배열(ㄋㄧˇ: su3) · 우비 86(王: gggg) · 속성(你: of)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinyin completo (nihao) · Shuangpin (Xiaohe: nihc) · Zhuyin, teclas Daqian (ㄋㄧˇ: su3) · Wubi 86 (王: gggg) · Quick (你: of)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全拼（nihao）· 雙拼（小鶴：nihc）· 注音，大千鍵位（ㄋㄧˇ：su3）· 五筆 86（王：gggg）· 速成（你：of）"
+          }
+        }
+      }
+    },
+    "Full pinyin nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of" : {
+      "comment" : "全拼 nihao · 双拼（小鹤）nihc · 注音（大千）ㄋㄧˇ su3 · 五笔 86 王 gggg · 速成 你 of",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volles Pinyin nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinyin completo nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinyin complet nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全拼 nihao · 双拼（小鶴）nihc · 注音（大千）ㄋㄧˇ su3 · 五筆 86 王 gggg · 速成 你 of"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체 병음 nihao · 쌍병(샤오허) nihc · 주음(다첸) ㄋㄧˇ su3 · 우비 86 王 gggg · 속성 你 of"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinyin completo nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全拼 nihao · 雙拼（小鶴）nihc · 注音（大千）ㄋㄧˇ su3 · 五筆 86 王 gggg · 速成 你 of"
+          }
+        }
+      }
+    },
     "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg), Quick (Sucheng) types the first and last keys of the Cangjie code (你: of)." : {
       "comment" : "全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg），速成打仓颉码的头尾两码（你：of）。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27629,6 +28060,7 @@
     },
     "Generating… · 0 original · Esc back" : {
       "comment" : "生成中… · 0 原文 · Esc 返回",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29036,6 +29468,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果系統設定 → 隱私權與安全性 → 輔助使用裡 AllInOneIME 已經打開，請先關閉再打開（macOS 可能仍保留上一個版本的權限）"
+          }
+        }
+      }
+    },
+    "If another app also listens for fn (WeChat does by default), both record: turn its shortcut off." : {
+      "comment" : "微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn eine andere App auch auf fn hört (WeChat standardmäßig), nehmen beide auf: Schalte dort den Kurzbefehl aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si otra app también escucha fn (WeChat lo hace por omisión), graban las dos: desactiva su atajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si une autre app écoute aussi fn (WeChat le fait par défaut), les deux enregistrent : désactivez son raccourci."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのアプリも fn を監視していると（WeChat は初期設定でそうです）両方で録音されます。そのアプリでショートカットをオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 앱도 fn을 감지하면(WeChat은 기본으로 그렇습니다) 양쪽에서 녹음됩니다. 그 앱에서 단축키를 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se outro app também detecta fn (o WeChat faz isso por padrão), os dois gravam: desative o atalho dele."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微信等 App 也在聽 fn 時會一起錄音：在那個 App 裡關掉它的快速鍵。"
           }
         }
       }
@@ -41246,8 +41725,56 @@
         }
       }
     },
+    "Or press fn and ⌃ together and let go to talk hands-free; again to stop." : {
+      "comment" : "或者一起按 fn 和 ⌃ 再松开，不用按住；再按一次结束。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder fn und ⌃ zusammen drücken und loslassen, um freihändig zu sprechen; erneut zum Beenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pulsa fn y ⌃ a la vez y suéltalas para hablar sin mantener; otra vez para parar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou appuyez sur fn et ⌃ ensemble puis relâchez pour parler sans maintenir ; encore une fois pour arrêter."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "または fn と ⌃ を同時に押して離すと、押し続けずに話せます。もう一度で終了。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "또는 fn과 ⌃를 함께 눌렀다 떼면 누르고 있지 않아도 말할 수 있습니다. 다시 누르면 끝."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou pressione fn e ⌃ juntos e solte para falar sem segurar; de novo para parar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或者一起按 fn 和 ⌃ 再放開，不用按住；再按一次結束。"
+          }
+        }
+      }
+    },
     "Or press fn and ⌃ together and let go to talk without holding a key; do it again to stop." : {
       "comment" : "或者一起按下 fn 和 ⌃ 再松开：不用一直按着就能说，再这样按一次结束。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41484,6 +42011,7 @@
     },
     "Other apps may also listen for fn held, or fn with ⌃ (WeChat's voice input does by default), and then both record: turn those shortcuts off in the other app." : {
       "comment" : "别的 App 也可能在听长按 fn 或 fn ⌃（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这些快捷键。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45780,6 +46308,7 @@
     },
     "Recognized on this Mac, never uploaded. Needs a keyboard with an fn key that macOS sees (on many other makers' keyboards fn works only inside the keyboard, and the Mac never gets it)." : {
       "comment" : "在这台 Mac 上识别，不上传。键盘要有 fn 键，而且 macOS 收得到它（不少其他品牌的键盘，fn 只在键盘里起作用，Mac 收不到）。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45821,6 +46350,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這台 Mac 上辨識，絕不上傳。鍵盤要有 fn 鍵，而且 macOS 收得到它（不少其他品牌的鍵盤，fn 只在鍵盤裡起作用，Mac 收不到）。"
+          }
+        }
+      }
+    },
+    "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some other keyboards keep it)." : {
+      "comment" : "在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘收不到）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac erkannt, nie hochgeladen. Braucht eine fn-Taste, die macOS erkennt (manche fremden Tastaturen behalten sie für sich)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconoce en este Mac, nunca se sube. Necesita una tecla fn que macOS detecte (algunos teclados de otras marcas se la quedan)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnu sur ce Mac, jamais envoyé. Nécessite une touche fn que macOS reçoit (certains claviers d’autres marques la gardent pour eux)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMac上で認識され、アップロードされません。macOSが認識できるfnキーが必要です（他社製キーボードには届かないものがあります）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서 인식하며 업로드하지 않음. macOS가 인식하는 fn 키가 필요합니다(일부 다른 제조사 키보드는 전달하지 않음)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconhecido neste Mac, nunca enviado. Precisa de uma tecla fn que o macOS reconheça (alguns teclados de outras marcas a guardam para si)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這台 Mac 上辨識，絕不上傳。需要 macOS 收得到的 fn 鍵（有些外接鍵盤收不到）。"
           }
         }
       }
@@ -50015,6 +50591,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存於 %@"
+          }
+        }
+      }
+    },
+    "Saved answer" : {
+      "comment" : "保存的回答",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Antwort"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta guardada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponse enregistrée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存した回答"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 답변"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resposta salva"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存的回答"
           }
         }
       }
@@ -57990,53 +58613,6 @@
         }
       }
     },
-    "The AI declined this request" : {
-      "comment" : "AI 拒绝了这个请求",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die KI hat diese Anfrage abgelehnt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La IA rechazó esta solicitud"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’IA a refusé cette requête"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AIがこのリクエストを拒否しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI가 이 요청을 거부함"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A IA recusou esta solicitação"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 拒絕了這個要求"
-          }
-        }
-      }
-    },
     "The %@ language pack is damaged" : {
       "comment" : "%@语言包坏了",
       "localizations" : {
@@ -58739,6 +59315,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網址必須以 https:// 開頭"
+          }
+        }
+      }
+    },
+    "The AI declined this request" : {
+      "comment" : "AI 拒绝了这个请求",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI hat diese Anfrage abgelehnt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA rechazó esta solicitud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA a refusé cette requête"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIがこのリクエストを拒否しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 이 요청을 거부함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA recusou esta solicitação"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 拒絕了這個要求"
           }
         }
       }
@@ -67726,6 +68349,53 @@
         }
       }
     },
+    "What has to be fast (rewriting, translating, autocomplete) uses %@." : {
+      "comment" : "改写、翻译、续写这些要快的，自动用「%@」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was schnell sein muss (Umschreiben, Übersetzen, Autovervollständigung), nutzt %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que tiene que ser rápido (reescribir, traducir, autocompletar) usa %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui doit être rapide (réécriture, traduction, saisie semi-automatique) utilise %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速さが必要なもの（書き換え、翻訳、オートコンプリート）は %@ を使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "빨라야 하는 작업(다시 쓰기, 번역, 자동 완성)은 %@을(를) 씁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que precisa ser rápido (reescrever, traduzir, autocompletar) usa %@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改寫、翻譯、續寫這些要快的，自動用「%@」。"
+          }
+        }
+      }
+    },
     "what has to be fast uses %@" : {
       "comment" : "要快的用 %@",
       "localizations" : {
@@ -68147,6 +68817,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連同標題"
+          }
+        }
+      }
+    },
+    "With no faster AI, autocomplete is off, and rewriting and translating go to the CLI too, more slowly." : {
+      "comment" : "没有更快的 AI：续写关闭，改写、翻译也走 CLI，会慢一些。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne schnellere KI ist die Autovervollständigung aus, und Umschreiben und Übersetzen gehen auch an die CLI, langsamer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin una IA más rápida, el autocompletado está desactivado y reescribir y traducir también van a la CLI, más despacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans IA plus rapide, la saisie semi-automatique est désactivée, et la réécriture et la traduction passent aussi par la CLI, plus lentement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "より速い AI がないので、オートコンプリートはオフになり、書き換えと翻訳も CLI に送るため遅くなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 빠른 AI가 없어 자동 완성은 꺼지고, 다시 쓰기와 번역도 CLI로 가서 더 느립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem uma IA mais rápida, o autocompletar fica desligado, e reescrever e traduzir também vão para a CLI, mais devagar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有更快的 AI：續寫關閉，改寫、翻譯也走 CLI，會慢一些。"
           }
         }
       }
@@ -68578,6 +69295,7 @@
     },
     "Word candidates (pinyin, Hindi) side by side, like the system's own input methods: ← → choose (in pinyin they first move the caret a syllable at a time; with it at the end, → chooses the next), ↑↓ or - = turn the page." : {
       "comment" : "选词（拼音、印地语）的候选并排，像系统自带的输入法：← → 选词（打拼音时先在拼音里按音节移动光标，光标到末尾后 → 选下一个），↑↓ 或 - = 翻页。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

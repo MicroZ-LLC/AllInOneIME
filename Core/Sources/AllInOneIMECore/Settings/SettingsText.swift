@@ -145,8 +145,8 @@ extension UIText {
     /// Clipboard history's switch (Settings → General, `Config.clipboardHistory`), under its name: what ⌃V does with it,
     /// what is kept and where, and that off, ⌃V is as before.
     public static func clipboardHistoryHelp(terms: PlatformTerms = Platform.current.terms) -> String {
-        tr("按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；只存在这台 Mac 上，不记密码管理器隐藏的内容。",
-           "\(terms.paste) lists the text and images you copied lately to put one back in; kept on this Mac only, never what a password manager hides.")
+        tr("按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
+           "\(terms.paste) lists the text and images you copied lately to put one back in; never what a password manager hides.")
     }
 
     /// How many texts clipboard history keeps (`Config.clipboardHistoryLimit`), the label of its number.
@@ -167,14 +167,13 @@ extension UIText {
     /// (`FnKeyAction.voiceAdvice`).
     public static var voiceInputLabel: String { tr("按住 fn 说话，松开结束", "Hold fn to talk, release to stop") }
     public static var voiceInputHelp: String {
-        [tr("或者一起按下 fn 和 ⌃ 再松开：不用一直按着就能说，再这样按一次结束。",
-            "Or press fn and ⌃ together and let go to talk without holding a key; do it again to stop."),
-         tr("在这台 Mac 上识别，不上传。键盘要有 fn 键，而且 macOS 收得到它（不少其他品牌的键盘，fn 只在键盘里起作用，Mac 收不到）。",
-            "Recognized on this Mac, never uploaded. Needs a keyboard with an fn key that macOS sees (on many other makers' "
-                + "keyboards fn works only inside the keyboard, and the Mac never gets it)."),
-         tr("别的 App 也可能在听长按 fn 或 fn ⌃（微信的语音输入默认就是），那样两边会同时录音：请在那个 App 里关掉这些快捷键。",
-            "Other apps may also listen for fn held, or fn with ⌃ (WeChat's voice input does by default), and then both "
-                + "record: turn those shortcuts off in the other app.")].joined(separator: "\n")
+        // Short (owner, 0.7.8: five lines of caveats): the hands-free gesture, where it is recognized and that fn must
+        // reach the Mac, and the other app that records too.
+        [tr("或者一起按 fn 和 ⌃ 再松开，不用按住；再按一次结束。", "Or press fn and ⌃ together and let go to talk hands-free; again to stop."),
+         tr("在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘收不到）。",
+            "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some other keyboards keep it)."),
+         tr("微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
+            "If another app also listens for fn (WeChat does by default), both record: turn its shortcut off.")].joined(separator: "\n")
     }
 
     /// How long hands-free dictation goes on in all (the Mac's Settings → Typing, under voice input's switch while it is
@@ -226,8 +225,8 @@ extension UIText {
     /// under it.
     public static var pinyinSchemeLabel: String { tr("输入方式", "Typing") }
     public static var pinyinSchemeHelp: String {
-        tr("全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg），速成打仓颉码的头尾两码（你：of）。",
-           "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg), Quick (Sucheng) types the first and last keys of the Cangjie code (你: of).")
+        tr("全拼（nihao）· 双拼（小鹤：nihc）· 注音，大千键位（ㄋㄧˇ：su3）· 五笔 86（王：gggg）· 速成（你：of）",
+           "Full pinyin (nihao) · Shuangpin (Xiaohe: nihc) · Zhuyin, Daqian keys (ㄋㄧˇ: su3) · Wubi 86 (王: gggg) · Quick (你: of)")
     }
 
     /// Shape codes after "`" while typing pinyin (Settings → Input → Chinese → Typing, `Config.shapeCode`): its name, what

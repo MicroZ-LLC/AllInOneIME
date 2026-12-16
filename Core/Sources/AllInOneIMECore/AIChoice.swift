@@ -289,17 +289,17 @@ extension Config {
 }
 
 extension AIChoice {
-    /// What Settings says under a CLI chosen (`cli`), with its fast fallback (`Config.fastProvider`): that the questions go
-    /// to it and what goes elsewhere.
+    /// What Settings says under a CLI chosen (`cli`), with its fast fallback (`Config.fastProvider`): what goes elsewhere
+    /// (that the questions go to it the page's header says: `SettingsSpot.providerNote`; owner, 0.7.8: said twice).
     public static func fallbackNote(_ fast: Provider?) -> String {
         let note: String
         if let fast {
             let name = AIChoice.provider(fast).name
-            note = tr("@question 走 CLI（要 1 秒以上）；改写、翻译、续写这些要快的，自动用「\(name)」。",
-                      "@question goes to the CLI (a second or more); what has to be fast (rewriting, translating, autocomplete) uses \(name).")
+            note = tr("改写、翻译、续写这些要快的，自动用「\(name)」。",
+                      "What has to be fast (rewriting, translating, autocomplete) uses \(name).")
         } else {
-            note = tr("@question 走 CLI（要 1 秒以上）；没有更快的 AI，续写关闭，改写、翻译也走它，会慢一些。",
-                      "@question goes to the CLI (a second or more); with no faster AI, autocomplete is off, and rewriting and translating go to it too, more slowly.")
+            note = tr("没有更快的 AI：续写关闭，改写、翻译也走 CLI，会慢一些。",
+                      "With no faster AI, autocomplete is off, and rewriting and translating go to the CLI too, more slowly.")
         }
         return UIText.triggered(note)
     }
