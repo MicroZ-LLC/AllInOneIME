@@ -33,7 +33,8 @@ struct YourNameAcceptanceTests {
 
     /// The spec's line for `names`.
     static func line(_ names: String) -> String {
-        "The user is: \(names). Messages signed with any of these names are the user's own."
+        "The user is: \(names). Messages signed with any of these names are the user's own. "
+            + "In your answer, call the user \"you\", never by these names (text you translate, rewrite or quote keeps them)."
     }
 
     /// The test settings with `yourName` set (nil: left as it is by default).

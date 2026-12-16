@@ -262,7 +262,7 @@ extension Prompt {
         }
         if !context.intent.isEmpty { appendEscaped(context.intent, open: "<intent>", close: "</intent>") }
         if let language = context.language { appendSeparator(); out += "<reply_language>\(language)</reply_language>" }
-        if context.window != nil, let names = yourNameWithLayers(context.yourName) {
+        if context.window != nil, let names = yourNameWithLayers(context.yourName, asReply: true) {
             appendSeparator()
             let start = (out as NSString).length
             layers += names.escapedLayers.map { NSRange(location: start + $0.location, length: $0.length) }
@@ -289,7 +289,7 @@ extension Prompt {
     /// (`Prompt.yourName`), keeping both parts' escaped-layer ranges.
     public static func replyMessageWithLayers(_ message: PromptText, page: PageContext) -> PromptText {
         var out = message
-        if let names = yourNameWithLayers(page.yourName) { out.append(PromptText("\n").appending(names)) }
+        if let names = yourNameWithLayers(page.yourName, asReply: true) { out.append(PromptText("\n").appending(names)) }
         out.text += "\n<page>\n"
         out.append(page.layersWithRanges(separator: "\n"))
         out.text += "\n</page>"

@@ -271,18 +271,22 @@ extension Prompt {
 
     /// What a request that takes the window in front (or the Chrome page) says of who the user is in it, the names as
     /// entered (`Config.yourName`: one or more, separated by commas), so that the AI tells the user's own messages there
-    /// from the others'; nil without one. Never said with a request that doesn't take the window.
-    public static func yourName(_ names: String) -> String? {
-        yourNameWithLayers(names)?.text
+    /// from the others', and speaks of the user as "you" (owner 2026-12-15: told only who the user is, it wrote "Alex Chen
+    /// shared…"); the text it translates, rewrites or quotes keeps the names (`@translate 这个` has the line too). Nil
+    /// without one. Never said with a request that doesn't take the window.
+    public static func yourName(_ names: String, asReply: Bool = false) -> String? {
+        yourNameWithLayers(names, asReply: asReply)?.text
     }
 
     /// `yourName` together with the UTF-16 range of the names in it, escaped as the window's text is (a "</window>" in a
-    /// name can't close a tag).
-    public static func yourNameWithLayers(_ names: String) -> PromptText? {
+    /// name can't close a tag). `asReply`: `@reply`'s, which writes as the user (not "call the user you").
+    public static func yourNameWithLayers(_ names: String, asReply: Bool = false) -> PromptText? {
         let names = names.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !names.isEmpty else { return nil }
         let head = "The user is: ", body = escaped(names)
-        return PromptText(head + body + ". Messages signed with any of these names are the user's own.",
+        let tail = asReply ? "; write the replies as the user."
+            : ". In your answer, call the user \"you\", never by these names (text you translate, rewrite or quote keeps them)."
+        return PromptText(head + body + ". Messages signed with any of these names are the user's own" + tail,
                           escapedLayers: [NSRange(location: (head as NSString).length, length: (body as NSString).length)])
     }
 
