@@ -4,7 +4,7 @@ import Testing
 import AllInOneIMETestSupport
 
 // Acceptance tests for revision 10's R10.11 (2026-12-11): the hand-off (⌘⏎) of a conversation asked through the second
-// row never carries the window's text; it carries the question as the panel shows it and the answers. Written from the
+// row (revised 2026-12-15, owner) carries the question as the panel shows it, the answers and, before them, the window's text first sent, once, as "**Context (Notes: window text):**"; never a re-read, never more of the window. Written from the
 // spec by a separate agent (AGENTS.md rule 11), with FrontContextAcceptanceTests' stand-ins (the on-device model answers
 // "OK") and FrontContextAskRowsRig.swift's readings R1-R9. How the spec's words are read:
 //  H1. "After an ask through the second row": text that points ("总结这个") after One @ and after `@question`, the
@@ -87,9 +87,9 @@ struct FrontContextAskRowsHandOffAcceptanceTests {
     // MARK: - R10.11
 
     /// "@总结这个" asked through the second row (the window's text went with it), then "总结下" asked in the conversation;
-    /// ⌘⏎ and a target picked: it gets both questions and both answers, and no word of the window.
+    /// ⌘⏎ and a target picked: it gets both questions, both answers and the first-sent window text once, in a Context block; the window is not read again.
     @Test(arguments: ["", "question"], targets)
-    func r10_11_theHandOffCarriesTheQuestionsAndAnswersAndNoneOfTheWindow(command: String, target: Target) async throws {
+    func r10_11_theHandOffCarriesTheQuestionsAnswersAndTheFirstSentWindowOnce(command: String, target: Target) async throws {
         let (field, started) = Self.field()
         Request(command, "总结这个", pinyin: "zongjiezhege").write(field)
         try #require(Rig.secondIndex(field) != nil, "no \"\(Rig.second)\" row: \(Rig.shown(field))")
@@ -113,7 +113,10 @@ struct FrontContextAskRowsHandOffAcceptanceTests {
         let text = Self.handed(field, started, copied: copied, opened: opened).joined(separator: "\n")
         #expect(text.contains("总结这个") && text.contains("总结下"), "the questions aren't both there: \(text)")
         #expect(text.components(separatedBy: Self.answer).count - 1 >= 2, "the answers aren't both there: \(text)")
-        let leaked = Self.windowWords.filter { text.contains($0) }
-        #expect(leaked.isEmpty, "the window's text was handed over: \(leaked); \(text)")
+        #expect(text.contains("**Context (Notes: window text):**"), "no Context block: \(text)")
+        let once = ([Self.title] + Self.lines).filter { text.components(separatedBy: $0).count - 1 != 1 }
+        #expect(once.isEmpty, "not the window's title and each line exactly once: \(once); \(text)")
+        #expect(!text.contains("front_window"), "more than the first-sent text: \(text)")
+        #expect(field.shell.reads == 1, "the window was read again: \(field.shell.reads)")
     }
 }

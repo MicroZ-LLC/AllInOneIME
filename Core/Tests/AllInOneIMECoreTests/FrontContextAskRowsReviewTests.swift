@@ -101,7 +101,7 @@ extension FrontContextAskRowsTests {
         #expect(reads.withLock { $0 } == 1)
     }
 
-    // MARK: - S1, R10.11: no hand-off carries the window
+    // MARK: - S1, R10.11 (revised 2026-12-15): a hand-off carries the first-sent window text once, as a Context block
 
     /// The follow-up `effects` asked (`Effect.startRefine`): its id.
     func refineID(_ effects: [Effect]) -> Int? {
@@ -145,16 +145,25 @@ extension FrontContextAskRowsTests {
         return c
     }
 
-    /// Every target: copying, the web chats, the coding agents in Terminal: the questions as shown and the answers,
-    /// nothing of the window.
+    /// What a hand-off may carry of the window (owner 2026-12-15): the text sent the first time, once, as a block
+    /// "**Context (Slack: conversation):**" with its lines quoted; no tag, no more of the window.
+    func expectContextOnce(_ text: String, _ c: Composer) {
+        let sent = Self.window.text(limit: FrontContext.limit(c.provider))
+        #expect(text.contains("**Context (Slack: conversation):**"), "\(text)")
+        #expect(text.components(separatedBy: "Bob: ok").count - 1 == 1, "the window's text isn't there exactly once: \(text)")
+        #expect(sent.split(separator: "\n").allSatisfy { text.contains($0) }, "not the text first sent: \(text)")
+        #expect(!text.contains("front_window"), "\(text)")
+    }
+
+    /// Every target: copying, the web chats, the coding agents in Terminal: the questions as shown and the answers, and
+    /// the window's text first sent, once, as the Context block.
     @Test(arguments: [ChatHandoff.Destination.copy, .claudeWeb, .chatgpt, .gemini, .claudeCode, .geminiCLI, .kiroCLI])
-    func s1_aHandOffCarriesTheQuestionsAsShownAndNoneOfTheWindow(destination: ChatHandoff.Destination) throws {
+    func s1_aHandOffCarriesTheQuestionsAsShownAndTheFirstSentWindowOnce(destination: ChatHandoff.Destination) throws {
         let c = try askedWithTheWindow([destination])
         let text = handed(c.handOff(digit: 1))
         #expect(text.contains("summarize this page") && text.contains("and then"), "\(text)")
         #expect(text.contains("A plan for noon.") && text.contains("Then a walk."), "\(text)")
-        let leaked = Self.windowWords.filter(text.contains)
-        #expect(leaked.isEmpty && !text.contains("front_window"), "the window went: \(leaked); \(text)")
+        expectContextOnce(text, c)
     }
 
     /// The input method's own session holds the window in its history: not offered for such a conversation; its agent
@@ -166,7 +175,8 @@ extension FrontContextAskRowsTests {
         #expect(claude.handoffShown == [.claudeCode, .claudeWeb, .copy], "\(claude.handoffShown)")
         #expect(claude.handOff(to: .claudeSession).isEmpty)
         let text = handed(claude.handOff(digit: 1))
-        #expect(text.contains("A plan for noon.") && Self.windowWords.filter(text.contains).isEmpty, "\(text)")
+        #expect(text.contains("A plan for noon."), "\(text)")
+        expectContextOnce(text, claude)
         let codex = try askedWithTheWindow(choices, session: .codex)
         #expect(codex.handoffShown == [.claudeWeb, .copy], "\(codex.handoffShown)")
 
