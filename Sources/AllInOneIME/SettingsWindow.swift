@@ -1719,8 +1719,9 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         IconTile(icon: CommandIcons.icon(for: plugin))
-                        Text(model.config.commandTrigger + plugin.name).font(.body.monospaced())
-                        Text(plugin.manifest.summary?.text(chinese: UIText.chinese) ?? "").foregroundStyle(.secondary).lineLimit(1)
+                        Text(model.config.commandTrigger + plugin.name).font(.body.monospaced()).fixedSize()
+                        // Its examples with the trigger in use ("~days +10"), all of it, wrapped: never cut with "…".
+                        Text(PanelPresenter.withTrigger(plugin.manifest.summary?.text(chinese: UIText.chinese) ?? "", model.config.commandTrigger)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if let update = model.libraryUpdate(for: plugin) {
                             Button(tr("更新到 \(update.version)", "Update to \(update.version)")) { pluginToInstall = update }
@@ -2853,7 +2854,7 @@ struct SettingsView: View {
                             Text(model.config.commandTrigger + entry.name).font(.body.monospaced())
                             Text(entry.version).font(.caption).foregroundStyle(.secondary)
                         }
-                        Text(entry.summary?.text(chinese: UIText.chinese) ?? "").foregroundStyle(.secondary).lineLimit(2)
+                        Text(PanelPresenter.withTrigger(entry.summary?.text(chinese: UIText.chinese) ?? "", model.config.commandTrigger)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Text(libraryContacts(entry)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -2981,8 +2982,8 @@ final class SettingsWindow {
 
     /// Shows the window on `page` (already open: it turns to it), and outlines `spot` there if given (`SettingsModel.spot`);
     /// `card`, one of Settings → AI's choices, is pointed at among them (`SettingsModel.point`).
-    func show(page: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil) {
-        show(opening: page)
+    func show(page: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil, activating: Bool = false) {
+        show(opening: page, activating: activating)
         model?.point(at: spot, card: card)
         NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": page.rawValue])
     }
@@ -2991,7 +2992,7 @@ final class SettingsWindow {
     var spot: SettingsSpot? { model?.spot }
 
     /// Shows the window; opened now, it starts on General.
-    func show() { show(opening: nil) }
+    func show(activating: Bool = false) { show(opening: nil, activating: activating) }
 
     /// The settings the window shows, kept once built (closed, the window keeps them too): the start's step 3 shows the
     /// same ones (`StartWindow`), so the config file and the AWS files are read for both once, and what one looks at (a
@@ -3003,7 +3004,7 @@ final class SettingsWindow {
         return model
     }
 
-    private func show(opening page: SettingsPage?) {
+    private func show(opening page: SettingsPage?, activating: Bool = false) {
         AgentAvailability.forget()  // an agent may have been installed meanwhile
         if let window, let model, !window.isVisible, model.configURL == Config.defaultURL {
             // Opened again: the window and its settings as they were kept since it was closed (building them again took
@@ -3044,10 +3045,13 @@ final class SettingsWindow {
             self.window = window
         }
         EditMenu.install()  // ⌘V, ⌘C, ⌘X, ⌘A, ⌘Z in the window's fields
-        // The input method is an agent app: activate it so the window can take keyboard focus. If macOS
-        // doesn't grant activation (another app is active), still put the window in front; a click
-        // into it then activates it.
-        NSApp.activate()
+        // The input method is an agent app: activate it so the window can take keyboard focus. Asked for in another app
+        // (`@settings` typed in TextEdit, its row picked), plain `activate()` is only a request the active app never
+        // yields to (macOS 14's cooperative activation): the window came up inactive, its controls grey. So on the user's
+        // own request (`activating`: the menu, `@settings`, its row in the list) it activates regardless; shown by itself
+        // (at launch, after an update) it only asks, never taking the keys from the app in front. Not granted, the window
+        // is put in front anyway; a click into it then activates it.
+        if activating { NSApp.activate(ignoringOtherApps: true) } else { NSApp.activate() }
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
     }

@@ -43,6 +43,8 @@ extension PanelPresenter {
         }
         // ⌥ and a row's number picks it: said once in the keys at the bottom (owner, 0.7.5).
         if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("直接选", "pick", key: "oneAt.pickByPlace"))) }
+        // Esc said too, as the footer's text says it ("Esc 原样输入", "Esc 取消"), where there is room.
+        model.hints = model.withEscape(model.hints)
         // Nothing readable in front, where the text points at it or a key was used on its dimmed row: how to give it.
         if composer.aheadSaysUnreadable { model.status = .hint(FrontContext.cantRead(t, terms: terms)) }
     }

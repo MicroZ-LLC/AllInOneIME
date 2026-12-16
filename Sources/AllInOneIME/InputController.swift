@@ -98,7 +98,7 @@ final class AllInOneIMEInputController: IMKInputController {
     /// Opens a background `@agent` task (Claude Code's) in Terminal.
     var openAgent: (String) -> Void = { id in MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
     /// Opens the settings window on `page`, pointing at `spot` there if given (the self-test records it instead).
-    var openSettings: @MainActor (SettingsPage, SettingsSpot?) -> Void = { SettingsWindow.shared.show(page: $0, spot: $1) }
+    var openSettings: @MainActor (SettingsPage, SettingsSpot?) -> Void = { SettingsWindow.shared.show(page: $0, spot: $1, activating: true) }
     /// Puts this week's picture on the clipboard (`@stats`'s ⌘C), then tells whether it is there.
     var copyWeekStatsImage: (@escaping @MainActor (Bool) -> Void) -> Void = { done in
         MainActor.assumeIsolated { WeekStatsShared.copyImageSoon(then: done) }
@@ -711,7 +711,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 switch place {
                 case .translationLanguages?: openSettings(SettingsSpot.outputLanguages.page, .outputLanguages)  // its Add… outlined
                 case .weekStats?: openSettings(.week, nil)  // `@stats`
-                case nil: SettingsWindow.shared.show()
+                case nil: SettingsWindow.shared.show(activating: true)  // `@settings`: in front, its keys (F2)
                 }
             case let .copy(text):
                 copyText(text)

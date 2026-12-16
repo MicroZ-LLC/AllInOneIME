@@ -156,7 +156,7 @@ struct FloatingPanelView: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .widgetCard(scheme, radius: 14)
         }
-        ExtensionSourceNotice(sources: extensionSources) { panel.click { SettingsWindow.shared.show(page: .commands) } }
+        ExtensionSourceNotice(sources: extensionSources) { panel.click { SettingsWindow.shared.show(page: .commands, activating: true) } }
     }
 
     // MARK: Glass

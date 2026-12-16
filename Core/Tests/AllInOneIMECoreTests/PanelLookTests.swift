@@ -44,9 +44,10 @@ struct PanelLookTests {
         func read(_ footer: String) -> (note: String?, hints: [PanelModel.Hint]) { PanelModel(footer: footer).footerHints }
         // A key, its words; a part without one as words.
         #expect(read("空格 选词 · 开头打 @ 用命令").hints == hints([("空格", "选词"), ("", "开头打 @ 用命令")]))
-        // Of several keys for one thing, the action key's (else the first); ↑↓ left out. Esc said where fewer than three
-        // other keys fill the footer (owner, 0.7.8).
-        #expect(read("Tab 或 ⏎ 插入 · ↑↓ 选择 · → 或 Esc 隐藏").hints == hints([("⏎", "插入"), ("→", "隐藏")]))
+        // Of several keys for one thing, the action key's (else the first), Esc where it is one of them (fixafter078 F4:
+        // Esc shown wherever it does something); ↑↓ left out. Esc said where fewer than three other keys fill the footer
+        // (owner, 0.7.8).
+        #expect(read("Tab 或 ⏎ 插入 · ↑↓ 选择 · → 或 Esc 隐藏").hints == hints([("⏎", "插入"), ("Esc", "隐藏")]))
         #expect(read("⏎ / Tab / 空格 选择 · Esc 取消").hints == hints([("⏎", "选择"), ("Esc", "取消")]))
         #expect(read("⌃V paste · ⌫ delete · Esc clear").hints == hints([("⌃V", "paste"), ("⌫", "delete"), ("Esc", "clear")]))
         #expect(read("Ctrl+V paste · Backspace delete · Esc clear").hints == hints([("Ctrl+V", "paste"), ("Backspace", "delete"), ("Esc", "clear")]))
@@ -132,7 +133,8 @@ struct PanelLookTests {
         _ = c.handleKeyDown(spaceKey)
         try #require(!c.engineState.isComposing)
         let picked = en.model(for: c)
-        #expect(picked.hints == hints([("→", "back to the app"), ("⌥+number", "pick")]) && picked.candidatesHint == nil)
+        // Esc too, with what it does here: the text goes in as typed (fixafter078 F4).
+        #expect(picked.hints == hints([("→", "back to the app"), ("⌥+number", "pick"), ("Esc", "as typed")]) && picked.candidatesHint == nil)
         #expect(picked.rows.contains { $0.action == "do it" }, "\(picked.rows.map(\.text))")
     }
 
@@ -143,7 +145,8 @@ struct PanelLookTests {
         let improve = try #require(model.rows.first { $0.text == "improve" })
         #expect(improve.commentDescribes && improve.comment == "Polish: a few ways to say it in the same language")
         #expect(improve.action == "choose")
-        #expect(model.hints == hints([("→", "back to the app"), ("⌥+number", "pick")]))
+        // Esc too, with what it does here: the magic key alone is given up (fixafter078 F4).
+        #expect(model.hints == hints([("→", "back to the app"), ("⌥+number", "pick"), ("Esc", "cancel")]))
     }
 
     @Test func aSumsResultHasItsSumBeforeIt() throws {

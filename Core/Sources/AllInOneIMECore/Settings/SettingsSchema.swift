@@ -599,7 +599,7 @@ struct SettingsSchema {
             // Its completion sources and preferences (Suggestions), when it has any.
             let own = pluginFields(plugin)
             items.append(SettingsDocument.Item(id: plugin.name, title: config.commandTrigger + plugin.name,
-                                               detail: [plugin.manifest.version, plugin.manifest.summary?.text(chinese: UIText.chinese)]
+                                               detail: [plugin.manifest.version, plugin.manifest.summary.map { PanelPresenter.withTrigger($0.text(chinese: UIText.chinese), config.commandTrigger) }]
                                                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                                                actions: [SettingsAction.remove], fields: own.isEmpty ? nil : own))
         }
@@ -629,7 +629,7 @@ struct SettingsSchema {
                 case .local: (actions, state) = ([], tr("已有同名本地插件", "Local plugin installed"))
                 }
                 return SettingsDocument.Item(id: entry.name, title: config.commandTrigger + entry.name + " " + entry.version,
-                                             detail: [entry.summary?.text(chinese: UIText.chinese), state].compactMap { $0 }
+                                             detail: [entry.summary.map { PanelPresenter.withTrigger($0.text(chinese: UIText.chinese), config.commandTrigger) }, state].compactMap { $0 }
                                                  .filter { !$0.isEmpty }.joined(separator: " · "),
                                              actions: actions)
             }

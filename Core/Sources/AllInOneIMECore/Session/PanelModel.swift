@@ -241,6 +241,9 @@ public struct PanelModel: Equatable, Sendable {
     public var candidatesHint: Hint?
     /// How many more rows are on their way (an AI's versions not in yet): a shell may hold their places. 0: none.
     public var pending: Int
+    /// What is awaited comes as numbered rows (an AI's versions, `@reply`'s replies): while none are in, a shell lays the
+    /// panel out where they will start (the Mac keeps its left edge as they land). False: unnumbered or not known.
+    public var numberedRowsComing = false
     /// The rows side by side, as macOS's own panel (`Config.candidateLayout`): the engine's candidates only.
     public var horizontal: Bool
     /// The rows are a conversation (`@question`): the panel is no taller than about half the screen, the rows scrolled
@@ -285,15 +288,15 @@ public struct PanelModel: Equatable, Sendable {
 extension PanelModel {
     /// The footer as a shell draws it with keycaps: `hints` and `note` where the presenter chose them, else read from
     /// `footer`'s text: each of its parts (between " · ") that starts with a key, as that key ("⏎" for "空格 / ⏎ 上屏", "← →"
-    /// for "← → 翻页") and the words after it; a part without one as its words (key ""), the first, when it says something
-    /// is going on ("生成中…"), as the note, unless the status says so already (`.loading`, as "AI 回答中…": the waiting is
+    /// for "← → 翻页", Esc for "→ 或 Esc 隐藏") and the words after it; a part without one as its words (key ""), the first,
+    /// when it says something is going on ("生成中…"), as the note, unless the status says so already (`.loading`, as "AI 回答中…": the waiting is
     /// said once, where the answer comes; owner, 0.7.8). Left out: ↑↓ and digits (every list moves and picks so), and Esc
-    /// only where three others fill the footer (it always backs out; with room it is said, in every panel alike: owner,
-    /// 0.7.8); three at most. None: the footer is only words, drawn as they are.
+    /// only where three other keys fill the footer (it always backs out; with room it is said, in every panel alike: owner,
+    /// 0.7.8), before words without a key ("打字筛选"); three at most. None: the footer is only words, drawn as they are.
     public var footerHints: (note: String?, hints: [Hint]) {
         if !hints.isEmpty || note != nil { return (note, hints) }
-        var note: String?, waiting = false
-        if case .loading = status { waiting = true }
+        var note: String?
+        let waiting = isWaiting
         var parts: [(hint: Hint, escape: Bool)] = []
         for (index, part) in footer.components(separatedBy: " · ").enumerated() {
             let words = part.split(separator: " ", omittingEmptySubsequences: true)
@@ -315,12 +318,36 @@ extension PanelModel {
             }
             guard !keys.contains(where: { $0.contains("↑") || $0.contains("↓") || $0.allSatisfy { $0.isNumber || $0 == "–" || $0 == "-" } })
             else { continue }
-            let key = keys.first { ["⏎", "↩", "Enter", "Return"].contains($0) } ?? keys[0]
+            // "→ 或 Esc 隐藏" (clipboard history on one page) as Esc, as on more pages ("Esc 隐藏"): one key for hiding.
+            let key = keys.first { ["⏎", "↩", "Enter", "Return"].contains($0) } ?? (keys.contains("Esc") ? "Esc" : keys[0])
             parts.append((Hint(String(key), rest.joined(separator: " ")), key == "Esc"))
         }
         guard parts.contains(where: { !$0.hint.key.isEmpty }) else { return (nil, []) }
-        if parts.filter({ !$0.escape }).count >= 3 { parts.removeAll { $0.escape } }
+        if parts.filter({ !$0.escape && !$0.hint.key.isEmpty }).count >= 3 { parts.removeAll { $0.escape } }
+        // Esc kept in the three: words without a key give it their place, the last first (clipboard history's).
+        while parts.count > 3, parts.contains(where: \.escape), let words = parts.lastIndex(where: { $0.hint.key.isEmpty }) {
+            parts.remove(at: words)
+        }
         return (note, parts.prefix(3).map(\.hint))
+    }
+
+    /// `hints` a presenter chose, with Esc and what it does where they leave it out and have room (fewer than three):
+    /// the words the footer gives it ("Esc 清除"), as every footer with room says Esc (owner, 0.7.8; the one @ list and
+    /// the typed question). As they are where the footer says nothing of Esc.
+    func withEscape(_ hints: [Hint]) -> [Hint] {
+        guard !hints.isEmpty, hints.count < 3, !hints.contains(where: { $0.key == "Esc" }),
+              let part = footer.components(separatedBy: " · ").first(where: { $0.hasPrefix("Esc ") }) else { return hints }
+        return hints + [Hint("Esc", String(part.dropFirst(4)))]
+    }
+
+    /// The footer as a screen reader reads it: without its first part where that says what is going on ("回答中…") while
+    /// the status says so already (`.loading`): the waiting is said once, as `footerHints` draws it once. Empty: nothing.
+    public var spokenFooter: String {
+        guard isWaiting else { return footer }
+        let parts = footer.components(separatedBy: " · ")
+        guard let first = parts.first, first.hasSuffix("…"), let leading = first.split(separator: " ").first,
+              !Self.isKey(leading) else { return footer }
+        return parts.dropFirst().joined(separator: " · ")
     }
 
     /// Whether a word of the footer names a key: a key's symbol (⏎, ⌘C, ⇧⏎, →, ↑↓ …), its name (Esc, Tab, 空格 …), a
@@ -399,6 +426,12 @@ extension PanelModel {
 
     /// The header's lines as the Mac draws them, one under the other; nil without.
     public var headerText: String? { header.isEmpty ? nil : header.joined(separator: "\n") }
+
+    /// Whether the status says it is waiting for what comes (`.loading`: an answer, results, a command's output).
+    public var isWaiting: Bool {
+        if case .loading = status { return true }
+        return false
+    }
 
     /// The status's text as the Mac draws it (a list's items under it, after "· "); nil without one. An error's, without
     /// its "⚠︎".

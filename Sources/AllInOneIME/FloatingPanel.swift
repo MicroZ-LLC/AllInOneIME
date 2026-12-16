@@ -116,7 +116,7 @@ struct DashboardSources {
         WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language)
     }
     /// Where a click on it goes: Settings → This Week.
-    var openWeekStats: @MainActor () -> Void = { SettingsWindow.shared.show(page: .week) }
+    var openWeekStats: @MainActor () -> Void = { SettingsWindow.shared.show(page: .week, activating: true) }
 
     @MainActor static var live: DashboardSources {
         DashboardSources(

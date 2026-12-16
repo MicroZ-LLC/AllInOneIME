@@ -96,8 +96,13 @@ public enum FileOpenPolicy {
         return SessionText.openAction(result, UIText.words, terms: .mac)
     }
 
+    /// What opening one of AllInOneIME's own apps does instead (`AppCopies.isOwn`): the input method shows its settings,
+    /// in this process. Nil: they open as any app.
+    @MainActor public static var opensOwnApp: (@MainActor () -> Void)?
+
     /// Opens an `@open` result (`path`): a web address in the default browser; a file as `action` says, its metadata read
-    /// off the main thread, then opened or shown in Finder back on it.
+    /// off the main thread, then opened or shown in Finder back on it. One of AllInOneIME's own apps (its Settings app, the
+    /// input method) is the one running: `opensOwnApp`, never a copy on disk.
     @MainActor
     public static func open(_ path: String) {
         if let web = SearchResult(name: "", path: path).webURL {
@@ -106,9 +111,12 @@ public enum FileOpenPolicy {
         }
         let url = URL(fileURLWithPath: path)
         DispatchQueue.global(qos: .userInitiated).async {
-            let action = action(for: url)
+            let action = action(for: url), own = AppCopies.isOwn(AppCopies.bundleID(at: path))
             DispatchQueue.main.async {
-                if action == .reveal { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { _ = NSWorkspace.shared.open(url) }
+                MainActor.assumeIsolated {
+                    if own, let opensOwnApp { return opensOwnApp() }
+                    if action == .reveal { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { _ = NSWorkspace.shared.open(url) }
+                }
             }
         }
     }

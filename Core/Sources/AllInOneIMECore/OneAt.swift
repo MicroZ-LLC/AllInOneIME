@@ -210,7 +210,7 @@ public enum OneAt {
         if web == nil, Arithmetic.value(of: text) == nil {
             var known: [SearchResult] = []
             for query in [input.letters, text].compactMap({ $0 }) where !query.isEmpty {
-                for result in input.instant(query) where !known.contains(where: { $0.path == result.path }) { known.append(result) }
+                known += unlisted(input.instant(query), after: known)
             }
             instant = known.prefix(openLimit)
             instant.forEach { add(.open($0)) }
@@ -235,8 +235,18 @@ public enum OneAt {
         let named = Set(input.named.map(\.name))
         writingActions(input, other: other || free).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
         if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
-        let files = input.files.filter { file in !instant.contains { $0.path == file.path } }.prefix(openLimit)
+        let files = unlisted(input.files, after: Array(instant)).prefix(openLimit)
         return withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed)
+    }
+
+    /// `results` without what `listed` has, each once: one row per app, its copies (an old build, a second install: the
+    /// same `bundleID` and name, as the platform told them; nothing read here, on the key) one, as the same path is. Two
+    /// apps with one bundle ID but their own names (Xcode, Xcode-beta) keep a row each.
+    static func unlisted(_ results: [SearchResult], after listed: [SearchResult]) -> [SearchResult] {
+        func same(_ a: SearchResult, _ b: SearchResult) -> Bool { a.path == b.path || a.bundleID != nil && a.bundleID == b.bundleID && a.name == b.name }
+        var kept: [SearchResult] = []
+        for result in results where !(listed + kept).contains(where: { same($0, result) }) { kept.append(result) }
+        return kept
     }
 
     /// `rows` with Ask AI with what's in front where it is offered (`front`): right after Ask AI, wherever that is (0.7.8,
