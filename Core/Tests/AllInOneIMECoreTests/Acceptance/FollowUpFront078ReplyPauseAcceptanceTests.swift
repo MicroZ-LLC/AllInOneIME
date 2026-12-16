@@ -27,9 +27,9 @@ struct FollowUpFront078ReplyPauseAcceptanceTests {
     /// The chip that names `Suite.conversation` in the header once read.
     static let chip = "Slack: conversation, 3 messages"
     static let pasted = "Are we still on for lunch tomorrow?"
-    /// The ceiling of a wait for what follows a pause: the pause, a read, room for a busy machine. Only a failure waits
-    /// it out.
-    static let soon: TimeInterval = 5
+    /// The ceiling of a wait for what follows a pause: the pause, a read, room for a busy machine (5 s was too little on
+    /// GitHub's Linux runner, the core's tests in parallel). Only a failure waits it out.
+    static let soon: TimeInterval = Suite.patience
 
     /// Whether the window was read and is on the draft (its chip, not "Reading…").
     static func windowOnDraft(_ field: Field) -> Bool {

@@ -96,7 +96,9 @@ extension FrontContextAskRowsTests {
         host.answerFieldReads()
         #expect(host.panel?.rows.first?.text == Self.secondRow && host.panel?.highlighted == 0,
                 "not redrawn at the answer: \(host.panel?.rows.map(\.text) ?? [])")
-        #expect(host.settle { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
+        // The pause and the read run on dispatch's threads: on GitHub's Linux runner, with the core's tests in parallel,
+        // they took longer than `settle`'s 10 s. Only a failure waits out the minute.
+        #expect(host.settle(timeout: 60) { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
                 "not read after the answer: \(secondRow(host)?.comment ?? "no row")")
         #expect(reads.withLock { $0 } == 1)
     }
