@@ -278,8 +278,9 @@ enum SSEStream {
                              into continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation) async throws {
         let stopped = StreamEnd(bytes)
         defer { stopped.disarm() }
+        var lines = bytes.lines.makeAsyncIterator()
         do {
-            for try await line in bytes.lines {
+            while let line = try await lines.next() {
                 let events: [BedrockStreamEvent]
                 if line.hasPrefix("data:") {
                     let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
@@ -299,7 +300,14 @@ enum SSEStream {
                 if events.contains(where: \.isStop) { stopped.arm() }
             }
         } catch let error where shouldIgnore(error, ended: stopped.ended) {
-            // Its answer over, the connection left open: ended `afterStop` after its stop.
+            // Its answer over, the connection left open: ended `afterStop` after its stop. An object sent last outside the
+            // `data:` lines with no line break after it (a problem) is still read.
+            guard let rest = lines.partial, !rest.hasPrefix("data:") else { return }
+            do {
+                for event in try check.read(line: rest) { continuation.yield(event) }
+            } catch let problem as ProviderError where throwingUnanswered {
+                throw UnansweredStream(problem: problem)
+            }
         }
     }
 }
