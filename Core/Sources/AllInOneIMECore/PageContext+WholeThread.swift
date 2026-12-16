@@ -98,7 +98,8 @@ extension PageContext {
     /// one mail) its latest item (`latest`), inside a wrapper of one child that child, down to the message itself; its
     /// text all counted (`visibleCount`: a mail's layout tables, its header's among them, are the mail's). With `runs`
     /// (`node` the climb's own choice, nothing but a label beside it), a run of short items is a list of messages too,
-    /// whatever its role (a chat's plain groups); never further down (a mail's short paragraphs, a layout table's rows).
+    /// whatever its role (a chat's plain groups), through wrappers of one child too; never inside a list's item or a
+    /// node of several children (a mail's short paragraphs beside its header, a layout table's rows).
     /// Nil: a list with no such item (a chat's short messages).
     static func latestOnly(_ node: PageNode, runs: Bool = false) -> PageNode? {
         let counts = node.children.map { visibleCount($0, nil) }.filter { $0 > 0 }
@@ -106,7 +107,8 @@ extension PageContext {
             || (runs && counts.count >= listItemsAtLeast && counts.filter { $0 < threadBefore }.count * 2 > counts.count)
         guard list || counts.count == 1 else { return node }
         guard let index = latest(in: node, count: { visibleCount($0, nil) }) else { return list ? nil : node }
-        guard let message = latestOnly(node.children[index]) else { return nil }
+        // Through a wrapper of one child (a chat's scroller) the run is still the climb's choice; a list's item isn't.
+        guard let message = latestOnly(node.children[index], runs: runs && !list) else { return nil }
         var node = node
         node.children[index] = message
         node.children.removeFirst(index)
