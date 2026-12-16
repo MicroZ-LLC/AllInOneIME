@@ -281,8 +281,11 @@ extension PageContext {
     /// `wholeRead`), its text in place of what was in view, and where the message the box answers starts in it (`start`:
     /// its start is kept with its end when it doesn't fit).
     static func threadText(_ scope: Scope, viewport: CGRect?, whole: PageNode? = nil) -> (text: String, box: Range<Int>, start: Int?)? {
-        let wholeRead = whole.flatMap(wholeRead)
-        var read = wholeRead?.read ?? reading(scope.node, viewport: viewport, limit: .max, field: scope.way, buttons: false)
+        let shown = reading(scope.node, viewport: viewport, limit: .max, field: scope.way, buttons: false)
+        // Whole, it holds what was in view and more; one that came out shorter before the box (read without the window,
+        // a pane told differently) is left for what was in view.
+        let wholeRead = whole.flatMap { wholeRead($0, as: scope) }.flatMap { textBefore($0.read) >= textBefore(shown) ? $0 : nil }
+        var read = wholeRead?.read ?? shown
         var start = wholeRead?.start
         if let main = scope.main {
             // Read as the end of a way: its children that are panes left out, and every landmark and table below them.

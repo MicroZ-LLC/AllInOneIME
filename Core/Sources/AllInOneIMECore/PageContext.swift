@@ -1,8 +1,9 @@
 import Foundation
 
 /// One element of a web page as the Accessibility API reports it (`PageContextReader` in the input method builds the
-/// tree, only what's visible and the focused field's way to it; a message box's thread again whole: `make`). Roles are
-/// the AX role strings ("AXTextField", "AXStaticText", …). A password field's `value` is never read (nil).
+/// tree, only what's visible and the focused field's way to it, of what it leaves out off screen only its place: no role,
+/// its frame; a message box's thread again whole: `make`). Roles are the AX role strings ("AXTextField", "AXStaticText",
+/// …). A password field's `value` is never read (nil).
 public struct PageNode: Sendable, Equatable {
     public var role: String
     public var subrole: String?
@@ -111,7 +112,7 @@ public struct PageContext: Sendable, Equatable {
     /// or pane, when it has one), else the section under the pointer; `selection` as read; the text inside `viewport`
     /// (the window), nil: all of it, or, with the caret in a message box, its thread or pane (`scope`) in its place.
     /// `readWhole`: the node `hops` levels above the box on its way, read again whole (off-screen too), for the thread's
-    /// text (`threadText`); nil: what was in view.
+    /// text (`threadText`), asked only for a thread (`takesWhole`); nil: what was in view.
     public static func make(page: PageNode, url: String, title: String, selection: String?, viewport: CGRect?,
                             readWhole: (_ hops: Int) -> PageNode? = { _ in nil }) -> PageContext {
         var context = PageContext(url: url, title: title)
@@ -130,7 +131,8 @@ public struct PageContext: Sendable, Equatable {
             // The box's thread or pane in place of the visible page, never with it (nothing at all where it shows nothing,
             // never the window's text either: `scoped`).
             context.scoped = true
-            if let thread = threadText(taken, viewport: viewport, whole: readWhole(taken.way.count)) {
+            let whole = takesWhole(taken, viewport: viewport) ? readWhole(taken.way.count) : nil
+            if let thread = threadText(taken, viewport: viewport, whole: whole) {
                 (context.thread, context.threadBox, context.threadPane) = (thread.text, thread.box, !taken.thread)
                 context.threadStart = thread.start
             }
