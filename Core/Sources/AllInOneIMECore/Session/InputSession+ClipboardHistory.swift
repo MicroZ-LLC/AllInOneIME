@@ -11,15 +11,15 @@ extension InputSession {
     }
 
     /// Where ⌃V opens the panel: the history on and kept by the shell, the panel allowed in this field
-    /// (`clipboardPanelAllowed`), no secure input, no voice, and a command's text that takes ⌃V (true; not while the
-    /// history isn't allowed: there ⌃V is as before) or nothing composed but Code's word (false). Nil: ⌃V is as before
-    /// 0.6.8.
+    /// (`clipboardPanelAllowed`), no secure input, no voice, and a command's text or a conversation's follow-up line that
+    /// takes ⌃V (true; not while the history isn't allowed: there ⌃V is as before) or nothing composed but Code's word
+    /// (false). Nil: ⌃V is as before 0.6.8.
     func clipboardOpensIn() -> Bool? {
         let state = services.clipboardHistory.state()
         guard services.loadSettings().clipboardHistoryOn, state != .unavailable, clipboardPanelAllowed, !secureInputActive(),
               composer.voice == .off
         else { return nil }
-        if composer.codeWord == nil, composer.takesPasteAnywhere { return state == .notAllowed ? nil : true }
+        if composer.codeWord == nil, composer.takesPasteAnywhere || composer.takesFollowUpPaste { return state == .notAllowed ? nil : true }
         return composesBesidesCodeWord ? nil : false
     }
 

@@ -17,7 +17,8 @@ import Foundation
 //   none on Windows, where nothing here applies. The panel opens on it when the history is on (`clipboardHistory` not
 //   false), the shell keeps one (`state` not `.unavailable`), there's no secure input, and either nothing is composed (Code's
 //   word held in the panel goes in as typed first; suggestion rows showing go: a paste ends the token) or a command's
-//   text takes ⌃V (`Composer.takesPasteAnywhere`: a draft, not level two, no voice, no "@" alone). In a command with
+//   text takes ⌃V (`Composer.takesPasteAnywhere`: a draft, not level two, no voice, no "@" alone), or a conversation's
+//   follow-up line does (`Composer.takesFollowUpPaste`: as in a command, the row goes on the line at its caret). In a command with
 //   `state` `.notAllowed`, and anywhere with the history off or `.unavailable`, ⌃V is as before 0.6.8 (the composer's);
 //   so it is in a field where the shell couldn't keep the panel's keys from the app (`InputSession.clipboardPanelAllowed`
 //   false, told before ⌃V: the Mac's Chromium and Electron pages where nothing can be marked).

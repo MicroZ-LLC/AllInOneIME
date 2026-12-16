@@ -2307,11 +2307,12 @@ public final class Composer {
         return true
     }
 
-    /// ⌃V into the draft (`takesPasteAnywhere`; nil: it takes none now), with `content` what it takes: clipboard history's
-    /// row chosen in a command, as if the clipboard had it (`pasted`: lines made one, `@note`'s kept, `@reply`'s message).
+    /// ⌃V into the draft (`takesPasteAnywhere`) or onto a conversation's follow-up line (`takesFollowUpPaste`; nil: it
+    /// takes none now), with `content` what it takes: clipboard history's row chosen there, as if the clipboard had it
+    /// (`pasted`: lines made one, `@note`'s kept, `@reply`'s message; on the follow-up line at its caret).
     /// Nil `content`: ⌃V as it is, the clipboard read (`Effect.readClipboard`).
     public func pasteAnywhere(_ content: ClipboardContent?) -> [Effect]? {
-        guard let response = pasteIntoDraft(evenWhereTheAppPastes: true) else { return nil }
+        guard let response = takesFollowUpPaste ? followUpPaste() : pasteIntoDraft(evenWhereTheAppPastes: true) else { return nil }
         guard let content else { return forField(response.effects) }
         let effects = response.effects.filter { if case .readClipboard = $0 { false } else { true } }
         return forField(effects) + pasted(content, id: pasteCounter)

@@ -81,6 +81,16 @@ extension Composer {
         let paste = roles.pasteAnywhere.map { modifiers == Modifiers.kind($0) } ?? false
             || modifiers == primary && (pastesIntoDraft || isQuestionChat)
         guard paste else { return nil }
+        return followUpPaste()
+    }
+
+    /// Whether ⌃V puts the clipboard on the follow-up line now (`followUpPasteKey`, `followUpPasted`): clipboard history
+    /// opens on it then as on a command's text before it is sent (`InputSession.clipboardOpensIn`), the row picked going
+    /// on the line as ⌃V's clipboard does (`pasteAnywhere`).
+    public var takesFollowUpPaste: Bool { isQuestionChat && typesRefine && !showsHandoff }
+
+    /// ⌃V onto the follow-up line: pinyin being typed on it converted first, then the clipboard read (`followUpPasted`).
+    func followUpPaste() -> Response {
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         return .consumed(effects + [.showPanel, requestClipboard()])
