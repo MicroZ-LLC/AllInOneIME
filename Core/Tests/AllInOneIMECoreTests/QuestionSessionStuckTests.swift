@@ -200,8 +200,9 @@ struct QuestionSessionStuckTests {
             == ["/u/claude", "--resume", id, "--"])
         #expect(claude.terminalArguments(program: "/u/claude", sessionID: id, agentSessionID: nil, resume: true, followUp: false)
             == ["/u/claude", "--resume", id])
+        // Kiro CLI 3.11.0 drops a first message after "--", so its separator is empty (owner 2026-12-15).
         #expect(ACPBackend.kiro.terminalArguments(program: "/u/kiro-cli", sessionID: id, agentSessionID: "sess_1", resume: true, followUp: true)
-            == ["/u/kiro-cli", "chat", "--resume-id", "sess_1", "--"])
+            == ["/u/kiro-cli", "chat", "--resume-id", "sess_1"])
         #expect(AntigravityBackend().terminalArguments(program: "/u/agy", sessionID: id, agentSessionID: "4f1c", resume: true, followUp: true)
             == ["/u/agy", "--conversation", "4f1c", "-i"])
     }
