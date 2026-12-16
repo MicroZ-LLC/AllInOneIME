@@ -27,6 +27,8 @@ extension PanelPresenter {
                              : composer.sentText.isEmpty
                              ? t.tr("最近问过的：选一个看当时的答案，或者写新问题", "Recently asked: pick one to see its answer again, or write a new question")
                              : SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms))
+        // With Ask AI's rows (their ⌥+number keys): Esc said too, as the footer's text says it ("Esc 清除").
+        defer { model.hints = model.withEscape(model.hints) }
         if found.isEmpty {
             // Ask AI's rows alone: the draft's keys, as before them.
             model.footer = t.tr("\(paste) 粘贴 · \(terms.backspace) 删字 · Esc 清除", "\(paste) paste · \(terms.backspace) delete · Esc clear")

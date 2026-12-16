@@ -112,7 +112,9 @@ public final class PanelAccessibility {
             made.append(element(.row, Self.label(row), frame: frame, in: view, selected: index == model.highlighted, enabled: !row.saysWhy))
         }
         if let status = model.statusText { made.append(element(.staticText, status, frame: statusFrame ?? .zero, in: view)) }
-        if !model.footer.isEmpty { made.append(element(.staticText, model.footer, frame: footerFrame ?? .zero, in: view)) }
+        // The waiting said once: by the status, not again at the footer's start (`spokenFooter`).
+        let footer = model.spokenFooter
+        if !footer.isEmpty { made.append(element(.staticText, footer, frame: footerFrame ?? .zero, in: view)) }
         (elements, madeFor) = (made, key)
         return made
     }

@@ -1719,8 +1719,9 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         IconTile(icon: CommandIcons.icon(for: plugin))
-                        Text(model.config.commandTrigger + plugin.name).font(.body.monospaced())
-                        Text(plugin.manifest.summary?.text(chinese: UIText.chinese) ?? "").foregroundStyle(.secondary).lineLimit(1)
+                        Text(model.config.commandTrigger + plugin.name).font(.body.monospaced()).fixedSize()
+                        // Its examples with the trigger in use ("~days +10"), all of it, wrapped: never cut with "…".
+                        Text(PanelPresenter.withTrigger(plugin.manifest.summary?.text(chinese: UIText.chinese) ?? "", model.config.commandTrigger)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if let update = model.libraryUpdate(for: plugin) {
                             Button(tr("更新到 \(update.version)", "Update to \(update.version)")) { pluginToInstall = update }
@@ -2853,7 +2854,7 @@ struct SettingsView: View {
                             Text(model.config.commandTrigger + entry.name).font(.body.monospaced())
                             Text(entry.version).font(.caption).foregroundStyle(.secondary)
                         }
-                        Text(entry.summary?.text(chinese: UIText.chinese) ?? "").foregroundStyle(.secondary).lineLimit(2)
+                        Text(PanelPresenter.withTrigger(entry.summary?.text(chinese: UIText.chinese) ?? "", model.config.commandTrigger)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Text(libraryContacts(entry)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -3044,10 +3045,12 @@ final class SettingsWindow {
             self.window = window
         }
         EditMenu.install()  // ⌘V, ⌘C, ⌘X, ⌘A, ⌘Z in the window's fields
-        // The input method is an agent app: activate it so the window can take keyboard focus. If macOS
-        // doesn't grant activation (another app is active), still put the window in front; a click
-        // into it then activates it.
-        NSApp.activate()
+        // The input method is an agent app: activate it so the window can take keyboard focus. Asked for in another app
+        // (`@settings` typed in TextEdit, its row picked), plain `activate()` is only a request the active app never
+        // yields to (macOS 14's cooperative activation): the window came up inactive, its controls grey, behind the app's
+        // focus. Opened only on the user's own request, so it activates regardless, as from the menu. Should macOS still
+        // refuse, the window is put in front anyway; a click into it then activates it.
+        NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
     }

@@ -288,12 +288,12 @@ extension PanelModel {
     /// for "← → 翻页") and the words after it; a part without one as its words (key ""), the first, when it says something
     /// is going on ("生成中…"), as the note, unless the status says so already (`.loading`, as "AI 回答中…": the waiting is
     /// said once, where the answer comes; owner, 0.7.8). Left out: ↑↓ and digits (every list moves and picks so), and Esc
-    /// only where three others fill the footer (it always backs out; with room it is said, in every panel alike: owner,
-    /// 0.7.8); three at most. None: the footer is only words, drawn as they are.
+    /// only where three other keys fill the footer (it always backs out; with room it is said, in every panel alike: owner,
+    /// 0.7.8), before words without a key ("打字筛选"); three at most. None: the footer is only words, drawn as they are.
     public var footerHints: (note: String?, hints: [Hint]) {
         if !hints.isEmpty || note != nil { return (note, hints) }
-        var note: String?, waiting = false
-        if case .loading = status { waiting = true }
+        var note: String?
+        let waiting = isWaiting
         var parts: [(hint: Hint, escape: Bool)] = []
         for (index, part) in footer.components(separatedBy: " · ").enumerated() {
             let words = part.split(separator: " ", omittingEmptySubsequences: true)
@@ -319,8 +319,31 @@ extension PanelModel {
             parts.append((Hint(String(key), rest.joined(separator: " ")), key == "Esc"))
         }
         guard parts.contains(where: { !$0.hint.key.isEmpty }) else { return (nil, []) }
-        if parts.filter({ !$0.escape }).count >= 3 { parts.removeAll { $0.escape } }
+        if parts.filter({ !$0.escape && !$0.hint.key.isEmpty }).count >= 3 { parts.removeAll { $0.escape } }
+        // Esc kept in the three: words without a key give it their place, the last first (clipboard history's).
+        while parts.count > 3, parts.contains(where: \.escape), let words = parts.lastIndex(where: { $0.hint.key.isEmpty }) {
+            parts.remove(at: words)
+        }
         return (note, parts.prefix(3).map(\.hint))
+    }
+
+    /// `hints` a presenter chose, with Esc and what it does where they leave it out and have room (fewer than three):
+    /// the words the footer gives it ("Esc 清除"), as every footer with room says Esc (owner, 0.7.8; the one @ list and
+    /// the typed question). As they are where the footer says nothing of Esc.
+    func withEscape(_ hints: [Hint]) -> [Hint] {
+        guard !hints.isEmpty, hints.count < 3, !hints.contains(where: { $0.key == "Esc" }),
+              let part = footer.components(separatedBy: " · ").first(where: { $0.hasPrefix("Esc ") }) else { return hints }
+        return hints + [Hint("Esc", String(part.dropFirst(4)))]
+    }
+
+    /// The footer as a screen reader reads it: without its first part where that says what is going on ("回答中…") while
+    /// the status says so already (`.loading`): the waiting is said once, as `footerHints` draws it once. Empty: nothing.
+    public var spokenFooter: String {
+        guard isWaiting else { return footer }
+        let parts = footer.components(separatedBy: " · ")
+        guard let first = parts.first, first.hasSuffix("…"), let leading = first.split(separator: " ").first,
+              !Self.isKey(leading) else { return footer }
+        return parts.dropFirst().joined(separator: " · ")
     }
 
     /// Whether a word of the footer names a key: a key's symbol (⏎, ⌘C, ⇧⏎, →, ↑↓ …), its name (Esc, Tab, 空格 …), a
@@ -399,6 +422,12 @@ extension PanelModel {
 
     /// The header's lines as the Mac draws them, one under the other; nil without.
     public var headerText: String? { header.isEmpty ? nil : header.joined(separator: "\n") }
+
+    /// Whether the status says it is waiting for what comes (`.loading`: an answer, results, a command's output).
+    public var isWaiting: Bool {
+        if case .loading = status { return true }
+        return false
+    }
 
     /// The status's text as the Mac draws it (a list's items under it, after "· "); nil without one. An error's, without
     /// its "⚠︎".

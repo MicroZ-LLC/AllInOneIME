@@ -145,14 +145,17 @@ extension CandidateView {
     }
 
     /// The line of input of a conversation laid out from `top`, at the bottom (under the rows and the status), in its
-    /// field: the y under the field and the width it needs right of `inset`. Nil: not a conversation, or no line.
+    /// field: the y under the field and the width it needs right of `inset`. Nil: not a conversation, or no line. The
+    /// field is as wide as an answer's longest lines with ⇧⏎'s mark (`layoutChatRow`), from the first round on: the panel
+    /// is as wide while it waits as once the answer is in, and doesn't jump when it lands (owner, 0.7.8).
     func layoutChatInput(top: CGFloat, inset: CGFloat) -> (bottom: CGFloat, width: CGFloat)? {
         guard model.chat != nil, let line = chatInputString() else { return nil }
         let size = Self.measure(line, minHeight: 0)
         let x = Metrics.padding + Metrics.rowInsetX
         inputFrame = NSRect(x: x, y: top + ChatMetrics.fieldGap + ChatMetrics.fieldInsetY, width: Metrics.maxTextWidth, height: size.height)
+        let answer = Metrics.maxTextWidth + Metrics.trailingGap + Self.smallKeycapWidth(model.chat?.insertKey ?? "")
         return (top + ChatMetrics.fieldGap + size.height + 2 * ChatMetrics.fieldInsetY + Metrics.rowInsetY,
-                size.width + x + Metrics.rowInsetX - inset)
+                max(size.width + x + Metrics.rowInsetX - inset, answer))
     }
 
     // MARK: - Scrolling

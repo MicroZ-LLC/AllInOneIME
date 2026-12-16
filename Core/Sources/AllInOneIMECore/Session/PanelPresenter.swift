@@ -8,7 +8,7 @@ import Foundation
 public struct PanelPresenter {
     /// `text` with "@" before a command's name ("@calculator 23*17") written with `trigger`; an "@" not followed by a
     /// letter (an address's, "%@") left as it is.
-    static func withTrigger(_ text: String, _ trigger: String) -> String {
+    public static func withTrigger(_ text: String, _ trigger: String) -> String {
         guard trigger != "@" else { return text }
         return commandAt.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: trigger)
     }
@@ -271,7 +271,7 @@ public struct PanelPresenter {
                 // @reply's three: ⌘R three more; a letter starts an instruction for them, as for any AI's results.
                 model.footer = t.tr("\(terms.again) 再写三条 · 打字后 \(shiftEnter) 修改 · 空格 / \(enter) 上屏 · 数字选择 · Esc 返回",
                                     "\(terms.again) three more · Type, \(shiftEnter) refine · Space / \(enter) insert · digits pick · Esc back")
-                model.hints = [insert, PanelModel.Hint(terms.again, t.tr("再写三条", "three more"))]
+                model.hints = [insert, PanelModel.Hint(terms.again, t.tr("再写三条", "three more")), PanelModel.Hint("Esc", t.tr("返回", "back"))]
                 model.detail = time
             case .choosing where command == .tasks:
                 model.footer = terms.terminal == .terminalApp
@@ -485,7 +485,8 @@ public struct PanelPresenter {
         var parts = model.footer.isEmpty ? [] : model.footer.components(separatedBy: " · ")
         parts.insert(keys, at: parts.firstIndex { $0.hasPrefix("↑↓") }.map { $0 + 1 } ?? min(1, parts.count))
         model.footer = parts.joined(separator: " · ")
-        if !model.hints.isEmpty { model.hints.insert(PanelModel.Hint("← →", t.tr("翻页", "page")), at: min(1, model.hints.count)) }
+        // Three keys at most: Esc gives its place to the page's (`@reply`'s replies on two pages).
+        if !model.hints.isEmpty { model.hints.insert(PanelModel.Hint("← →", t.tr("翻页", "page")), at: min(1, model.hints.count)); if model.hints.count > 3 { model.hints.removeAll { $0.key == "Esc" } } }
     }
 
     // MARK: - Pinyin beside rows that aren't its candidates

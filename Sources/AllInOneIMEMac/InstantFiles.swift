@@ -84,7 +84,7 @@ public final class InstantFiles: @unchecked Sendable {
         if Self.isPath(query) { return listed(query, limit: limit, now: now) }
         prepare(history: history, now: now)
         let (apps, opened, placeNames) = lock.withLock { (self.apps, self.opened, self.placeNames) }
-        let rows = Self.ranked(query, limit: limit, history: history, apps: apps, opened: opened, placeNames: placeNames)
+        let rows = AppCopies.unique(Self.ranked(query, limit: limit, history: history, apps: apps, opened: opened, placeNames: placeNames))
         guard let web = SearchResult.web(query) else { return rows }
         return query.contains("://") ? [web] : FileSearchRanking.placing(web, in: rows, query: query, limit: limit)
     }
@@ -150,13 +150,13 @@ public final class InstantFiles: @unchecked Sendable {
         let known = lock.withLock { opened }
         let dated = dates.dated(index.map { FileSearchRanking.Found(path: $0.path, names: $0.names, isPlace: $0.isPlace) })
         let apps = zip(index, dated).map { app, found in
-            Kept(found: found, result: FileSearch.result(for: app.path, app: app), spelled: app.spelled)
+            Kept(found: found, result: FileSearch.result(for: app.path, app: app, index: index), spelled: app.spelled)
         }
         let indexed = Set(index.map(\.path))
         var opened: [String: Kept] = [:]
         let mounts = Mounts()
         for path in history.entries.map(\.path) where !indexed.contains(path) && FileSearch.isThere(path, mounts: mounts) {
-            opened[path] = known[path] ?? Kept(found: FileSearchRanking.Found(path: path), result: FileSearch.result(for: path))
+            opened[path] = known[path] ?? Kept(found: FileSearchRanking.Found(path: path), result: FileSearch.result(for: path, index: index))
         }
         let placeNames = Set(FileSearchRanking.scopingPlaces(apps.map(\.found)).flatMap(\.names).map(Self.folded))
         lock.withLock {
