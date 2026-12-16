@@ -44,7 +44,10 @@ struct TagOnlyAnswerAcceptanceTests {
         TagOnly(text: ownersTags, markers: ["reasoning_effort"]),
         TagOnly(text: "<thinking>Let me look at the window first.</thinking>", markers: ["<thinking", "Let me look at the window"]),
         TagOnly(text: "<foo/>", markers: ["<foo"]),
-        TagOnly(text: "\n  <a>1</a>\n<b/>  \n", markers: ["<a>", "<b/>"]),
+        TagOnly(text: "\n  <reasoning_effort>10</reasoning_effort>\n<foo/>  \n", markers: ["reasoning_effort", "<foo"]),
+        // A control tag never closed, at the end, with no words after it.
+        TagOnly(text: "<reasoning_effort>10", markers: ["reasoning_effort"]),
+        TagOnly(text: "<thinking>Let me look", markers: ["<thinking", "Let me look"]),
     ]
 
     // MARK: - Stand-ins
@@ -85,7 +88,7 @@ struct TagOnlyAnswerAcceptanceTests {
         let model = ScriptedModel()
         let stub = "tag-only-\(UUID().uuidString.lowercased()).test"
 
-        init(_ backend: Backend) {
+        init(_ backend: Backend, configure: (inout Config) -> Void = { _ in }) {
             self.backend = backend
             var config = Config.default
             config.uiLanguage = "en"
@@ -99,6 +102,7 @@ struct TagOnlyAnswerAcceptanceTests {
                 config.provider = .anthropic
                 config.anthropic = ProviderSettings(baseURL: "https://\(stub)")
             }
+            configure(&config)
             let fixed = config, engine = FakeEngine()
             let converter = Converter(client: BedrockClient(session: QCStubProtocol.session()), loadConfig: { fixed },
                                       loadCredentials: { _ in throw CocoaError(.userCancelled) },
@@ -298,7 +302,10 @@ struct TagOnlyAnswerAcceptanceTests {
 
     /// Real text, tags among it or not: one request, the answer shown and inserted as it came.
     @Test(arguments: Backend.allCases, ["Rust is a systems language.", "Use <br> here to break the line.",
-                                        "Wrap it like this:\n<p>Hello</p>", "<b>Rust</b> is a systems language."])
+                                        "Wrap it like this:\n<p>Hello</p>", "<b>Rust</b> is a systems language.",
+                                        // One element with words in it is an answer, whatever its tag (review of the fix).
+                                        "<answer>The capital is Paris.</answer>", "<translation>Bonjour le monde</translation>",
+                                        "<回答>今天下雨。</回答>"])
     func question_realText_oneRequestShownAsItCame(backend: Backend, answer: String) async throws {
         try await withInterfaceLanguage("en") {
             let rig = Rig(backend)
@@ -311,6 +318,30 @@ struct TagOnlyAnswerAcceptanceTests {
             #expect(!rig.failureShown, "a failure shown: \(rig.panelText)")
             rig.host.press(acceptanceShiftReturn)
             #expect(rig.inserted == [answer], "inserted: \(rig.inserted)")
+        }
+    }
+
+    /// A custom prompt command whose prompt asks for an HTML list (no tag written in it), answered with one: an answer,
+    /// one request, inserted as it came.
+    static let htmlList = CustomCommand(name: "fruits", type: .prompt,
+                                        prompt: "Answer as an HTML list, one item per fruit, nothing else.")
+
+    @Test(arguments: Backend.allCases)
+    func customPrompt_htmlListAnswer_oneRequestInsertedAsIs(backend: Backend) async throws {
+        try await withInterfaceLanguage("en") {
+            let list = "<ul>\n<li>apples</li>\n<li>pears</li>\n</ul>"
+            let rig = Rig(backend) { $0.customCommands = [Self.htmlList] }
+            rig.script(list)
+            rig.pick("fruits")
+            rig.host.type("two fruits")
+            rig.host.press(FakeHost.enter)
+            let shown = rig.settle { !rig.answering && rig.panelText.contains("apples") && rig.panelText.contains("pears") }
+            rig.wait()
+            #expect(rig.requests == 1, "requests: \(rig.requests)")
+            #expect(shown && !rig.failureShown, "the list isn't shown as the answer: \(rig.panelText)")
+            try #require(shown)
+            rig.host.press(FakeHost.enter)
+            #expect(rig.inserted == [list], "inserted: \(rig.inserted)")
         }
     }
 
@@ -451,64 +482,6 @@ struct TagOnlyAnswerAcceptanceTests {
         }
     }
 
-    // MARK: - 5. The input method's own session (Kiro CLI)
-
+    /// Where the session tests' (`TagOnlyAnswerAcceptanceTests+Session.swift`) sessions keep their files.
     let folder = TestScratch.temporary("tag-only-answer-\(UUID().uuidString)")
-
-    /// The prompts the session's agent was sent.
-    static func prompts(_ rig: ContinueAfterProviderAnswerTests.Rig) -> Int {
-        rig.fake.processes.flatMap(\.lines).filter { $0["method"] as? String == "session/prompt" }.count
-    }
-
-    /// The session answers tag-only: the same session is asked again once (two prompts, the provider never), its second
-    /// answer shown; the tags never.
-    @Test func session_tagOnlyThenAnAnswer_asksTheSessionAgainOnce() async throws {
-        try await withInterfaceLanguage("en") {
-            let rig = ContinueAfterProviderAnswerTests.Rig(.kiro, folder: folder)
-            defer { rig.session.stop() }
-            rig.ask("summarize this")
-            try #require(rig.kiro(answering: Self.ownersTags), "the premise: Kiro was asked")
-            let again = rig.kiro(answering: "The thread is about lunch plans.")
-            #expect(again, "the session wasn't asked again")
-            let by = rig.answered("The thread is about lunch plans.", round: 1)
-            #expect(by == .kiroSession, "who answered: \(String(describing: by))")
-            rig.host.settle(timeout: Self.quiet) { false }
-            #expect(Self.prompts(rig) == 2, "prompts to the session: \(Self.prompts(rig))")
-            #expect(QHAcceptanceURLProtocol.requests(rig.stub).isEmpty, "the provider was asked: \(QHAcceptanceURLProtocol.requests(rig.stub).count)")
-            let shown = rig.host.outputs.compactMap { output -> String? in
-                if case let .panel(model?) = output { return FrontContextAcceptanceTests.text(of: model) }
-                return nil
-            }
-            #expect(!shown.contains { $0.contains("reasoning_effort") }, "the tag-only answer was shown")
-            #expect(!rig.host.document.contains("reasoning_effort"), "in the field: \(rig.host.document)")
-        }
-    }
-
-    /// The session answers tag-only twice: two prompts, then the failure; never the provider.
-    @Test func session_tagOnlyTwice_failsAfterTwoPrompts() async throws {
-        try await withInterfaceLanguage("en") {
-            let rig = ContinueAfterProviderAnswerTests.Rig(.kiro, folder: folder)
-            defer { rig.session.stop() }
-            rig.ask("summarize this")
-            try #require(rig.kiro(answering: Self.ownersTags), "the premise: Kiro was asked")
-            let again = rig.kiro(answering: Self.ownersTags)
-            #expect(again, "the session wasn't asked again")
-            let host = rig.host
-            let failed = host.settle(timeout: Self.patience) {
-                if case .translating = host.composer.phase { return false }
-                if case .error? = host.panel?.status { return true }
-                return false
-            }
-            host.settle(timeout: Self.quiet) { false }
-            #expect(failed, "no failure shown: \(host.panel.map(FrontContextAcceptanceTests.text(of:)) ?? "no panel")")
-            #expect(Self.prompts(rig) == 2, "prompts to the session: \(Self.prompts(rig))")
-            #expect(QHAcceptanceURLProtocol.requests(rig.stub).isEmpty, "the provider was asked")
-            let shown = host.outputs.compactMap { output -> String? in
-                if case let .panel(model?) = output { return FrontContextAcceptanceTests.text(of: model) }
-                return nil
-            }
-            #expect(!shown.contains { $0.contains("reasoning_effort") }, "the tag-only answer was shown")
-            #expect(!host.document.contains("reasoning_effort"), "in the field: \(host.document)")
-        }
-    }
 }
