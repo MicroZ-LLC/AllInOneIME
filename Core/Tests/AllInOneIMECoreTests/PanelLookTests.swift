@@ -44,16 +44,18 @@ struct PanelLookTests {
         func read(_ footer: String) -> (note: String?, hints: [PanelModel.Hint]) { PanelModel(footer: footer).footerHints }
         // A key, its words; a part without one as words.
         #expect(read("空格 选词 · 开头打 @ 用命令").hints == hints([("空格", "选词"), ("", "开头打 @ 用命令")]))
-        // Of several keys for one thing, the action key's (else the first); ↑↓ and Esc left out where another is said.
+        // Of several keys for one thing, the action key's (else the first); ↑↓ left out. Esc said where fewer than three
+        // other keys fill the footer (owner, 0.7.8).
         #expect(read("Tab 或 ⏎ 插入 · ↑↓ 选择 · → 或 Esc 隐藏").hints == hints([("⏎", "插入"), ("→", "隐藏")]))
-        #expect(read("⏎ / Tab / 空格 选择 · Esc 取消").hints == hints([("⏎", "选择")]))
-        #expect(read("⌃V paste · ⌫ delete · Esc clear").hints == hints([("⌃V", "paste"), ("⌫", "delete")]))
-        #expect(read("Ctrl+V paste · Backspace delete · Esc clear").hints == hints([("Ctrl+V", "paste"), ("Backspace", "delete")]))
+        #expect(read("⏎ / Tab / 空格 选择 · Esc 取消").hints == hints([("⏎", "选择"), ("Esc", "取消")]))
+        #expect(read("⌃V paste · ⌫ delete · Esc clear").hints == hints([("⌃V", "paste"), ("⌫", "delete"), ("Esc", "clear")]))
+        #expect(read("Ctrl+V paste · Backspace delete · Esc clear").hints == hints([("Ctrl+V", "paste"), ("Backspace", "delete"), ("Esc", "clear")]))
         // Esc alone is said; something going on is the note.
         let running = read("运行中… · Esc 停止")
         #expect(running.note == "运行中…" && running.hints == hints([("Esc", "停止")]))
-        // Digits and ↑↓ never, and three at most.
-        #expect(read("Tab accept · Esc dismiss").hints == hints([("Tab", "accept")]))
+        // Digits and ↑↓ never, and three at most; Esc left out where three others fill the footer.
+        #expect(read("⏎ a · ⇧⏎ b · ⌘C c · Esc d").hints == hints([("⏎", "a"), ("⇧⏎", "b"), ("⌘C", "c")]))
+        #expect(read("Tab accept · Esc dismiss").hints == hints([("Tab", "accept"), ("Esc", "dismiss")]))
         #expect(read("⏎ a · ⇧↓ b · 1–5 c · 0 d · ⌘C e · ⌘V f · ⌫ g").hints == hints([("⏎", "a"), ("⌘C", "e"), ("⌘V", "f")]))
         // Only words: none (the footer is drawn as it is).
         let words = read("只存在这台 Mac 上；在设置 →「通用」→「剪贴板历史」里可以关掉")
@@ -73,13 +75,15 @@ struct PanelLookTests {
                       isFinal: true, id: 1)
         try #require(c.phase == .choosing && c.isAIChat)
         let model = zh.model(for: c)
-        #expect(model.footerHints.hints == hints([("⏎", "发送"), ("⇧⏎", "上屏")]))
-        #expect(en.model(for: c).footerHints.hints == hints([("⏎", "send"), ("⇧⏎", "insert")]))
+        #expect(model.footerHints.hints == hints([("⏎", "追问"), ("⇧⏎", "上屏"), ("Esc", "关闭")]))
+        #expect(en.model(for: c).footerHints.hints == hints([("⏎", "ask"), ("⇧⏎", "insert"), ("Esc", "close")]))
         // On Windows, with its keys.
         c.modifierRoles = .windows
         #expect(PanelPresenter(config: .default, language: "en", terms: .windows).model(for: c).footerHints.hints
-                == hints([("Enter", "send"), ("Shift+Enter", "insert")]))
+                == hints([("Enter", "ask"), ("Shift+Enter", "insert"), ("Esc", "close")]))
         c.modifierRoles = .mac
+        // Its line of input asks for more of the same, not a question (owner, 0.7.8).
+        #expect(model.chat?.placeholder == "接着说…" && en.model(for: c).chat?.placeholder == "Follow up…")
         // The footer's text says it all: 0 to 2 pick.
         #expect(model.footer.contains("0–2 选"))
         // The versions with their labels (none where the AI gave none), the original last; no tag, no action beside them.
@@ -89,8 +93,9 @@ struct PanelLookTests {
         #expect(model.pending == 0 && model.note == nil)
     }
 
-    /// While the AI writes, the conversation holds no places: the original is there from the start, the footer's note
-    /// says it is being answered and Esc closes; a version streaming in takes its row before the original's.
+    /// While the AI writes, the conversation holds no places: the original is there from the start, the status says it
+    /// is being answered (the footer's note doesn't say it again: owner, 0.7.8) and Esc closes; a version streaming in
+    /// takes its row before the original's.
     @Test func whileTheAIWritesTheOriginalIsThereAndTheFooterSaysSo() throws {
         let c = translating()
         guard case .translating = c.phase else {
@@ -100,9 +105,9 @@ struct PanelLookTests {
         let model = zh.model(for: c)
         #expect(model.pending == 0 && model.note == nil)
         #expect(model.rows.last?.text == "你好" && model.rows.last?.comment == "原文" && model.rows.last?.pickable == true)
-        #expect(model.footerHints.note == "回答中…" && model.footerHints.hints.last == PanelModel.Hint("Esc", "关闭"))
+        #expect(model.footerHints.note == nil && model.footerHints.hints.last == PanelModel.Hint("Esc", "关闭"))
         let english = en.model(for: c).footerHints
-        #expect(english.note == "Answering…" && english.hints.last == PanelModel.Hint("Esc", "close"))
+        #expect(english.note == nil && english.hints.last == PanelModel.Hint("Esc", "close"))
         #expect(model.status == .loading("AI 润色中…"))
         // A version in: its row, not yet pickable, before the original's; the status goes.
         _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHi", isComplete: false)]), isFinal: false, id: 1)

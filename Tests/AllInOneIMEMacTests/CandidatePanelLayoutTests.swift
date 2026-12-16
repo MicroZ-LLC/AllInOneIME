@@ -566,9 +566,9 @@ private enum LayoutChild {
                                 chatLine: .answer(badge: "AI", prefix: "A: ")))
             }
             var model = PanelModel(rows: rows, input: PanelModel.Input(text: "", caret: 0),
-                                   footer: "⏎ send · ⇧⏎ insert · 1–\(min(rounds, 9)) pick · Esc close", transcript: true)
+                                   footer: "⏎ ask · ⇧⏎ insert · 1–\(min(rounds, 9)) pick · Esc close", transcript: true)
             model.chat = PanelModel.Chat(title: "Claude · Round \(rounds)", current: rows.count - 2,
-                                         earlier: rounds > 1 ? "↑ Round \(rounds - 1)" : nil, inserts: rows.count - 1, placeholder: "Continue…")
+                                         earlier: rounds > 1 ? "↑ Round \(rounds - 1)" : nil, inserts: rows.count - 1, placeholder: "Ask a follow-up…")
             return model
         }
 

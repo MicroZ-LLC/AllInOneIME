@@ -90,7 +90,7 @@ struct FollowUpPinyinTests {
         #expect(c.refineText == "拟好" && !c.refineIsComposing && c.isLevelTwo)
         let picked = en.model(for: c)
         #expect(picked.rows == before.rows && picked.candidates == nil && picked.candidatesHint == nil)
-        #expect(picked.footer == "⏎ send · ⇧⏎ insert · 1–2 pick · Esc close")
+        #expect(picked.footer == "⏎ ask · ⇧⏎ insert · 1–2 pick · Esc close")
     }
 
     /// Before any answer, pinyin in the question is the draft's: its candidates are the rows, as in any command's text.

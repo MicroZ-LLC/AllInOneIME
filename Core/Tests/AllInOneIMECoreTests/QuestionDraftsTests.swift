@@ -230,8 +230,8 @@ struct QuestionDraftsTests {
         #expect(model.rows.map(\.label) == ["", "", "1", "2", "3"] && model.rows.map(\.choice) == [nil, nil, 0, 1, 2])
         #expect(model.rows.map(\.pickable) == [false, false, true, true, true] && !model.rows.contains(where: \.compact))
         #expect(model.chat?.inserts == 2, "⇧⏎'s mark on version 1 while the line is selected")
-        #expect(model.footer == "⏎ send · ⇧⏎ insert · 1–3 pick · Esc close")
-        #expect(PanelPresenter(config: .default, language: "zh-Hans").model(for: c).footer == "⏎ 发送 · ⇧⏎ 上屏 · 1–3 选 · Esc 关闭")
+        #expect(model.footer == "⏎ ask · ⇧⏎ insert · 1–3 pick · Esc close")
+        #expect(PanelPresenter(config: .default, language: "zh-Hans").model(for: c).footer == "⏎ 追问 · ⇧⏎ 上屏 · 1–3 选 · Esc 关闭")
     }
 
     /// Owner 2026-12-10: the answer in, the next question's line is selected, no row; typing goes to it and ⏎ asks it.

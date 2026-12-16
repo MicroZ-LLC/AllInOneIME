@@ -235,7 +235,9 @@ struct AIChoiceTests {
 
     @Test func theNoteUnderACLISaysWhereWhatIsFastGoes() async {
         await withInterfaceLanguage("zh") {
-            #expect(AIChoice.fallbackNote(.apple) == "@question 走 CLI（要 1 秒以上）；改写、翻译、续写这些要快的，自动用「Apple 本机」。")
+            // Where the questions go the page's header says; the note only what goes elsewhere (owner, 0.7.8: said twice).
+            #expect(AIChoice.fallbackNote(.apple) == "改写、翻译、续写这些要快的，自动用「Apple 本机」。")
+            #expect(!AIChoice.fallbackNote(.apple).contains("@question") && !AIChoice.fallbackNote(nil).contains("@question"))
             #expect(AIChoice.fallbackNote(nil).contains("续写关闭"))
         }
         await withInterfaceLanguage("en") {

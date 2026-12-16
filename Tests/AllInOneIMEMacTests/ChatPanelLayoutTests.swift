@@ -176,9 +176,9 @@ struct ChatPanelLayoutTests {
             }
             let inserts = highlighted ?? rows.firstIndex { $0.label == "1" }
             var model = PanelModel(rows: rows, highlighted: highlighted, input: PanelModel.Input(text: typed, caret: typed.count),
-                                   footer: "⏎ send · ⇧⏎ insert · 1–3 pick · Esc close", detail: "1.2s", transcript: true)
+                                   footer: "⏎ ask · ⇧⏎ insert · 1–3 pick · Esc close", detail: "1.2s", transcript: true)
             model.chat = PanelModel.Chat(title: "Claude · Round \(count)", current: current, earlier: count > 1 ? "↑ Round \(count - 1)" : nil,
-                                         inserts: inserts, insertKey: "⇧⏎", placeholder: "Continue…")
+                                         inserts: inserts, insertKey: "⇧⏎", placeholder: "Ask a follow-up…")
             return model
         }
 
@@ -193,9 +193,9 @@ struct ChatPanelLayoutTests {
                 rows.append(Row(label: number == count ? latestLabel ?? "\(number)" : "\(number)", text: "A: answer \(number)", kind: kind,
                                 chatLine: .answer(badge: "AI", prefix: "A: ")))
             }
-            var model = PanelModel(rows: rows, input: PanelModel.Input(text: "", caret: 0), footer: "⏎ send · ⇧⏎ insert · 1–\(count) pick · Esc close",
+            var model = PanelModel(rows: rows, input: PanelModel.Input(text: "", caret: 0), footer: "⏎ ask · ⇧⏎ insert · 1–\(count) pick · Esc close",
                                    transcript: true)
-            model.chat = PanelModel.Chat(title: "Claude · Round \(count)", current: rows.count - 2, inserts: rows.count - 1, placeholder: "Continue…")
+            model.chat = PanelModel.Chat(title: "Claude · Round \(count)", current: rows.count - 2, inserts: rows.count - 1, placeholder: "Ask a follow-up…")
             return model
         }
 
@@ -420,10 +420,10 @@ struct ChatPanelLayoutTests {
                                 chatLine: .question(badge: you, prefix: asked, round: round)))
                 rows.append(Row(label: "\(number)", text: said + answer, kind: kind, chatLine: .answer(badge: "AI", prefix: said)))
             }
-            let footer = chinese ? "⏎ 发送 · ⇧⏎ 上屏 · 1–\(count) 选 · Esc 关闭" : "⏎ send · ⇧⏎ insert · 1–\(count) pick · Esc close"
+            let footer = chinese ? "⏎ 追问 · ⇧⏎ 上屏 · 1–\(count) 选 · Esc 关闭" : "⏎ ask · ⇧⏎ insert · 1–\(count) pick · Esc close"
             var model = PanelModel(rows: rows, input: PanelModel.Input(text: "", caret: 0), footer: footer, detail: "1.2s", transcript: true)
             model.chat = PanelModel.Chat(title: title, current: rows.count - 2, earlier: nil, inserts: rows.count - 1,
-                                         placeholder: chinese ? "继续说…" : "Continue…", continueButton: button)
+                                         placeholder: chinese ? "接着问…" : "Ask a follow-up…", continueButton: button)
             return model
         }
 

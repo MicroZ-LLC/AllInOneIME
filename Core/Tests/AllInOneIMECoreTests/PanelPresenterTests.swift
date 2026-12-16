@@ -182,13 +182,13 @@ struct PanelPresenterTests {
         #expect(windows(c).status == .hint("Write something, or Ctrl+V to paste"))
         #expect(windows(c, language: "zh-Hans").footer == "Ctrl+V 粘贴 · Backspace 删字 · Esc 清除")
         #expect(PanelPresenter(config: .default, language: "en", terms: .mac).model(for: c).footer == "⌃V paste · ⌫ delete · Esc clear")
-        // Results (an AI command's conversation): sent with Enter, inserted with Shift+Enter; copied with Ctrl+C once
+        // Results (an AI command's conversation): asked with Enter, inserted with Shift+Enter; copied with Ctrl+C once
         // ⌘⏎ shows where it can go on.
         let sent = translating()
         _ = sent.receive(result, isFinal: true, id: 1)
         try #require(sent.phase == .choosing)
-        #expect(windows(sent).footer == "Enter send · Shift+Enter insert · 0–2 pick · Esc close")
-        #expect(en.model(for: sent).footer == "⏎ send · ⇧⏎ insert · 0–2 pick · Esc close")
+        #expect(windows(sent).footer == "Enter ask · Shift+Enter insert · 0–2 pick · Esc close")
+        #expect(en.model(for: sent).footer == "⏎ ask · ⇧⏎ insert · 0–2 pick · Esc close")
         _ = sent.handleKeyDown(commandReturn)
         try #require(sent.showsHandoff)
         #expect(windows(sent).footer == "Alt+number continue · Shift+Enter insert · 0–2 pick · Ctrl+C copy · Esc close")
@@ -279,7 +279,8 @@ struct PanelPresenterTests {
         // Only the sentence as typed so far, the original, which no digit picks yet; the status says the AI is at work.
         #expect(c.choices.isEmpty && c.chatPicks.map(\.kind) == [.original])
         let model = zh.model(for: c)
-        #expect(model.footer == "回答中… · 可以接着打下一个问题 · Esc 关闭")
+        // The footer says the status's word, not another one (owner, 0.7.8).
+        #expect(model.footer == "AI 润色中… · 可以接着打下一个问题 · Esc 关闭")
         #expect(model.status == .loading("AI 润色中…"))
         #expect(en.model(for: c).status == .loading("Polishing…"))
         // @translate's says it translates.
@@ -388,10 +389,10 @@ struct PanelPresenterTests {
         #expect(en.model(for: c).highlighted == 3, "↑: onto the latest answer")
         _ = c.handleKeyDown(upKey)
         #expect(en.model(for: c).highlighted == 1 && en.model(for: c).chat?.inserts == 1, "↑: the first answer, ⇧⏎'s mark on it")
-        #expect(model.input == PanelModel.Input(text: "", caret: 0) && model.chat?.placeholder == "Continue…")
+        #expect(model.input == PanelModel.Input(text: "", caret: 0) && model.chat?.placeholder == "Ask a follow-up…")
         #expect(model.handoff == nil && model.header.isEmpty)
-        #expect(model.footer == "⏎ send · ⇧⏎ insert · 1–2 pick · Esc close")
-        #expect(zh.model(for: c).footer == "⏎ 发送 · ⇧⏎ 上屏 · 1–2 选 · Esc 关闭")
+        #expect(model.footer == "⏎ ask · ⇧⏎ insert · 1–2 pick · Esc close")
+        #expect(zh.model(for: c).footer == "⏎ 追问 · ⇧⏎ 上屏 · 1–2 选 · Esc 关闭")
         #expect(zh.model(for: c).chat?.title.hasSuffix(" · 第 2 轮") == true && model.chat?.title.hasSuffix(" · Round 2") == true)
         for ch in "when" { _ = c.handleKeyDown(k(String(ch))) }
         #expect(en.model(for: c).input == PanelModel.Input(text: "when", caret: 4))

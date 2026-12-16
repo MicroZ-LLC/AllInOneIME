@@ -415,9 +415,10 @@ struct OneAtNumbersAndKeyHintsTests {
         off.keyHints = false
         let writing = PanelPresenter(config: on, language: "en", notice: "Saved").model(for: composer)
         let quiet = PanelPresenter(config: off, language: "en", notice: "Saved").model(for: composer)
-        // 0.7.8: `@improve` writes its versions in the conversation, whose footer's first part says it ("Answering…"):
-        // drawn as the note with the hints on, kept as the note with them off.
-        #expect(writing.footerHints.note != nil)
+        // 0.7.8: `@improve` writes its versions in the conversation; the status says so ("Polishing…"), and the footer's
+        // note doesn't say it again (owner, 0.7.8: the waiting said once), with the hints on or off.
+        #expect({ if case .loading = writing.status { true } else { false } }(), "\(writing.status)")
+        #expect(writing.footerHints.note == nil)
         #expect(quiet.footer.isEmpty && quiet.hints.isEmpty && quiet.footerHints.hints.isEmpty)
         #expect(quiet.note == writing.footerHints.note && quiet.footerHints.note == writing.footerHints.note)
         #expect(quiet.status == writing.status && quiet.detail == "Saved")

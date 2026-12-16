@@ -53,7 +53,7 @@ struct QuestionChatPanelTests {
         let chat = model.chat
         #expect(model.transcript && chat != nil)
         #expect(chat?.title.hasSuffix(" · Round 1") == true && chat?.current == 0 && chat?.earlier == nil)
-        #expect(chat?.placeholder == "Continue…" && zh.model(for: c).chat?.placeholder == "继续说…")
+        #expect(chat?.placeholder == "Ask a follow-up…" && zh.model(for: c).chat?.placeholder == "接着问…")
         #expect(zh.model(for: c).chat?.title.hasSuffix(" · 第 1 轮") == true)
         // No round's start with one round; the line of input empty (its placeholder is the chat's), no prompt.
         #expect(!model.rows.contains { $0.roundName != nil })
@@ -121,11 +121,11 @@ struct QuestionChatPanelTests {
     /// The footer's digits follow the rows offered: the latest round's versions, else a round's answer each (9 at most).
     @Test func theFootersDigitsFollowTheRows() {
         let c = asked("One.")
-        #expect(en.model(for: c).footer == "⏎ send · ⇧⏎ insert · 1 pick · Esc close")
+        #expect(en.model(for: c).footer == "⏎ ask · ⇧⏎ insert · 1 pick · Esc close")
         #expect(followUp(c, "two", reply: "Two.") && followUp(c, "three", reply: "Three."))
-        #expect(en.model(for: c).footer == "⏎ send · ⇧⏎ insert · 1–3 pick · Esc close")
+        #expect(en.model(for: c).footer == "⏎ ask · ⇧⏎ insert · 1–3 pick · Esc close")
         #expect(followUp(c, "write it", reply: Self.written(["A", "B"])))
-        #expect(en.model(for: c).footer == "⏎ send · ⇧⏎ insert · 1–2 pick · Esc close")
+        #expect(en.model(for: c).footer == "⏎ ask · ⇧⏎ insert · 1–2 pick · Esc close")
     }
 
     // MARK: - Keys
@@ -223,7 +223,7 @@ struct QuestionChatPanelTests {
         let c = asked("Rust is a systems language.")
         #expect(followUp(c, "write it to bob", reply: "Here you are.\n\n```drafts\nHi Bob.\n---\nHello Bob.\n```"))
         let model = en.model(for: c)
-        #expect(PanelAccessibility.spoken(model) == "AI Here you are.\n1 Hi Bob.\nContinue… selected")
+        #expect(PanelAccessibility.spoken(model) == "AI Here you are.\n1 Hi Bob.\nAsk a follow-up… selected")
         _ = c.handleKeyDown(downKey)
         #expect(PanelAccessibility.spoken(en.model(for: c)) == "1 Hi Bob.")
         _ = c.handleKeyDown(escKey)
@@ -231,10 +231,10 @@ struct QuestionChatPanelTests {
         let id = try #require(c.handleKeyDown(enterKey).effects.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first)
         #expect(PanelAccessibility.spoken(en.model(for: c)) == "Answering…")
         _ = c.receive(ConversionResult(versions: [CandidateLine("Hi", isComplete: false)]), isFinal: false, id: id)
-        #expect(PanelAccessibility.spoken(en.model(for: c)) == "AI Hi\nContinue… selected")
+        #expect(PanelAccessibility.spoken(en.model(for: c)) == "AI Hi\nAsk a follow-up… selected")
         // A plain answer: it is what ⇧⏎ inserts, said once.
         let d = asked("Rust is a systems language.")
-        #expect(PanelAccessibility.spoken(en.model(for: d)) == "1 AI Rust is a systems language.\nContinue… selected")
+        #expect(PanelAccessibility.spoken(en.model(for: d)) == "1 AI Rust is a systems language.\nAsk a follow-up… selected")
     }
     #endif
 
