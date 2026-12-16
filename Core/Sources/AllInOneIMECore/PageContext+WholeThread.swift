@@ -7,8 +7,9 @@ import Foundation
 /// box under it, goes with it. Chrome keeps such elements in its tree, pinned to the window's edge with a height of 1 or
 /// less: their text is read in the order of the tree, a block a line (`wholeBlockRoles`), never by where they are.
 extension PageContext {
-    /// The most text of a message's header before its body (sender, address, date, "to me"), taken with the message.
-    static let headerAtMost = 120
+    /// The most text of a message's header before its body (sender, address, date, "to me"), taken with the message:
+    /// under a collapsed message's row (its sender, a snippet, its date), so an older message isn't taken for it.
+    static let headerAtMost = 100
     /// The elements that start a line of their own where they are out of view (no place to tell lines by).
     static let wholeBlockRoles: Set = ["AXGroup", "AXParagraph", "AXHeading", "AXList", "AXListItem", "AXRow", "AXCell",
                                        "AXTable", "AXArticle", "AXBlockquote"]
@@ -61,8 +62,11 @@ extension PageContext {
             let own = beside.reduce(0) { $0 + besideCount($1, nil) }
             before += own
             guard before >= threadBefore, own > 0 else { continue }
-            guard let index = latest(in: nodes[level], before: way[level], count: { besideCount($0, nil) }),
-                  let message = latestOnly(nodes[level].children[index]) else { return nil }
+            guard let index = latest(in: nodes[level], before: way[level], count: { besideCount($0, nil) }) else { return nil }
+            // A run of short items is a chat's messages only where nothing but a heading or a label lies beside it: beside
+            // a mail's header it is the mail's paragraphs.
+            let others = beside.indices.filter { $0 != index }.map { beside[$0] }.filter { !isPane($0, nil) }
+            guard let message = latestOnly(nodes[level].children[index], runs: labelsOnly(others, nil)) else { return nil }
             var trimmed = nodes[level], first = index, header = 0
             // Its header before it, where it is the message itself, not the latest of a list's (the list's start isn't it).
             let undivided = message == trimmed.children[index]
@@ -92,13 +96,14 @@ extension PageContext {
 
     /// The message `node` holds, what comes before it left out: inside a list of messages (`listRoles`: Gmail's, even for
     /// one mail) its latest item (`latest`), inside a wrapper of one child that child, down to the message itself; its
-    /// text all counted (`visibleCount`: a mail's layout tables, its header's among them, are the mail's). Nil: a list
-    /// with no such item (a chat's short messages).
-    static func latestOnly(_ node: PageNode) -> PageNode? {
+    /// text all counted (`visibleCount`: a mail's layout tables, its header's among them, are the mail's). With `runs`
+    /// (`node` the climb's own choice, nothing but a label beside it), a run of short items is a list of messages too,
+    /// whatever its role (a chat's plain groups); never further down (a mail's short paragraphs, a layout table's rows).
+    /// Nil: a list with no such item (a chat's short messages).
+    static func latestOnly(_ node: PageNode, runs: Bool = false) -> PageNode? {
         let counts = node.children.map { visibleCount($0, nil) }.filter { $0 > 0 }
-        // A run of short items is a list of messages whatever its role (a chat's plain groups); a mail's paragraphs aren't.
         let list = listRoles.contains(node.role)
-            || (counts.count >= listItemsAtLeast && counts.filter { $0 < threadBefore }.count * 2 > counts.count)
+            || (runs && counts.count >= listItemsAtLeast && counts.filter { $0 < threadBefore }.count * 2 > counts.count)
         guard list || counts.count == 1 else { return node }
         guard let index = latest(in: node, count: { visibleCount($0, nil) }) else { return list ? nil : node }
         guard let message = latestOnly(node.children[index]) else { return nil }
