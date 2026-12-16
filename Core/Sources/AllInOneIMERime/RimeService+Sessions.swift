@@ -9,6 +9,8 @@ extension RimeService {
         var prewarms = false
         var prepared: RimeSession?
         var shuttingDown = false
+        /// Sessions' calls into librime under way (`enterSession`).
+        var calls = 0
     }
 
     private static let prewarmQueue = DispatchQueue(label: "AllInOneIME.rimePrewarm", qos: .utility)
@@ -32,10 +34,39 @@ extension RimeService {
         if let requested { schedulePrepare(requested) }
     }
 
+    /// Every session dropped, as a redeploy or a sync of the learned words starts: never while the prewarm queue makes
+    /// one (`sessionCreateLock`), which librime's cleanup would race.
+    func dropSessions() {
+        sessionCreateLock.lock()
+        defer { sessionCreateLock.unlock() }
+        bumpGeneration()
+        api.pointee.cleanup_all_sessions()
+    }
+
     /// Stops future prewarming and blocks new session creation while librime is shutting down.
     func beginShutdown() {
         sessionState.withLock { $0.shuttingDown = true }
     }
+
+    /// A call into librime for a session of `generation` begun (`RimeSession`'s check and its call, both): false, none
+    /// made, for one of an older generation (librime dropped it) or once librime is ending. librime ends only once every
+    /// call begun has ended (`leaveSession`, `sessionCalls`): a key on the main thread never runs into librime while a
+    /// quit (SIGTERM's) finalizes it on a worker.
+    func enterSession(_ generation: Int) -> Bool {
+        sessionState.withLock { state in
+            guard !state.shuttingDown, generation == state.generation else { return false }
+            state.calls += 1
+            return true
+        }
+    }
+
+    /// The call `enterSession` began is over.
+    func leaveSession() {
+        sessionState.withLock { $0.calls -= 1 }
+    }
+
+    /// Sessions' calls into librime under way.
+    var sessionCalls: Int { sessionState.withLock { $0.calls } }
 
     /// Waits on the shutdown worker for any in-flight off-main `create_session()` before finalizing librime.
     func waitForSessionCreation() {

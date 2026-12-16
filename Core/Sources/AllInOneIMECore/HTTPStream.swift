@@ -152,6 +152,9 @@ public enum HTTPStream {
             var buffer: [UInt8] = []
             var leftover: UInt8?
 
+            /// What was read of a line with no line break yet: after an error, the line it cut short.
+            public var partial: String? { buffer.isEmpty ? nil : String(decoding: buffer, as: UTF8.self) }
+
             public mutating func next() async throws -> String? {
                 while let first = try await nextByte() {
                     switch first {

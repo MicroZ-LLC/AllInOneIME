@@ -23,17 +23,24 @@ enum HangLog {
 
     /// The newest crash report macOS wrote for the input method, kept for `@reportissue` (its time, what it was and its
     /// own frames: `RecentProblems`, which lists it only if it is of the last day). Off the main thread: it reads files.
-    private static func recordLastCrash(since launch: Date, retryAfter delay: Int = 1) {
-        // macOS can relaunch us before it even creates the file. A pre-launch report must not cancel
-        // the 1, 2 and 4 second retries. Fall back to it on the final scan, recording just one crash.
+    private static func recordLastCrash(since launch: Date, retryAfter delay: Int = 1, keptOlder: Bool = false) {
+        // macOS can relaunch us before it even creates the file, or finishes it: one modified since launch is looked for
+        // at once and again after 1, 2 and 4 seconds. The newest report, complete, from before launch is kept at once (an
+        // `@reportissue` right after launch has it), or on the final scan, never twice.
         let finalScan = delay > 4
-        guard let crash = CrashReports.newest(skipIncomplete: finalScan, modifiedSince: finalScan ? .distantPast : launch) else {
-            guard !finalScan else { return }
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(delay)) {
-                recordLastCrash(since: launch, retryAfter: delay * 2)
-            }
-            return
+        if let crash = CrashReports.newest(skipIncomplete: finalScan, modifiedSince: launch) { return record(crash) }
+        var kept = keptOlder
+        if !kept, delay == 1 || finalScan, let older = CrashReports.newest(skipIncomplete: finalScan) {
+            record(older)
+            kept = true
         }
+        guard !finalScan else { return }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(delay)) {
+            recordLastCrash(since: launch, retryAfter: delay * 2, keptOlder: kept)
+        }
+    }
+
+    private static func record(_ crash: CrashReport) {
         RecentProblems.shared.withLock { $0.record(.crash, name: crash.name, stack: crash.stack, at: crash.time) }
         log.notice("the last crash: \(crash.name ?? "?", privacy: .public), \(crash.time, privacy: .public)")
     }
