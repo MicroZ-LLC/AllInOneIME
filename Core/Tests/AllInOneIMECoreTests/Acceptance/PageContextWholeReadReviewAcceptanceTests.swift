@@ -40,8 +40,7 @@ enum TableMailRig {
     /// The notice as an HTML email: its header a table (sender, address, date; "to me" as `recipients` says), the body a
     /// wrapper holding nothing but an outer table holding an inner table of its paragraphs (a row each), then the
     /// clipped line.
-    static func message(_ scroll: GmailScroll, recipients: Recipients) -> PageNode {
-        let mail = Whole.notice
+    static func message(_ scroll: GmailScroll, recipients: Recipients, mail: GmailMail = Whole.notice) -> PageNode {
         let toMe = mail.recipients ?? ""
         let header: PageNode, rest: [PageNode]
         switch recipients {
@@ -60,11 +59,12 @@ enum TableMailRig {
 
     /// Gmail's page: the subject, a list of the one message, the reply form after it; scrolled to the bottom (its last
     /// four paragraphs, the clipped line and the form on screen).
-    static func page(_ recipients: Recipients = .ownLine) -> PageNode {
-        let rows = 1 + 2 + Whole.notice.paragraphs.count + 1
+    static func page(_ recipients: Recipients = .ownLine, mail: GmailMail = Whole.notice) -> PageNode {
+        let rows = 1 + 2 + mail.paragraphs.count + 1
         let scroll = GmailScroll(pinned: rows - 5)
         let heading = scroll.next().heading(Whole.subject)
-        let list = Gmail.wrap([message(scroll, recipients: recipients)], role: "AXList", subrole: "AXContentList")
+        let list = Gmail.wrap([message(scroll, recipients: recipients, mail: mail)], role: "AXList",
+                              subrole: "AXContentList")
         return Gmail.chrome([heading, wrap([list] + Gmail.replyForm(scroll.shown))])
     }
 }
@@ -96,6 +96,62 @@ struct PageContextWholeReadReviewAcceptanceTests {
         let text = Whole.front(context, limit: Whole.onDevice)
         #expect(text.count <= Whole.onDevice, "\(text.count) characters at \(Whole.onDevice)")
         PageContextGmailWholeEmailAcceptanceTests().expectStartAndEnd(text, endWhole: 1, "layout tables, \(recipients), at 1500")
+    }
+
+    // MARK: (2b) a long email of short paragraphs (none of 200 characters)
+
+    /// Fourteen paragraphs of about 150 characters (about 2100 in all with no paragraph of 200): the message's start is
+    /// its header, not a paragraph long enough to look like a message of its own.
+    static let shortParagraphs = GmailWholeRig.expanded(
+        "Senderword Example Bank", address: "<alerts@bank.example.com>", date: "Dec 15, 2026, 7:02 AM (1 day ago)",
+        GmailWholeRig.paragraphs("Mailpara", 14, length: 150))
+
+    /// The email of short paragraphs scrolled to its bottom: its last four paragraphs and the form on screen.
+    static func shortParagraphPage(_ holder: GmailThreadRig.Holder, nested: Bool) -> PageNode {
+        let mail = PageContextWholeReadReviewAcceptanceTests.shortParagraphs
+        return GmailWholeRig.page([mail], pinned: GmailWholeRig.scrolledToBottom([mail], shown: 4), holder: holder,
+                                  nested: nested)
+    }
+
+    static let shortParagraphCases: [PageScopeCase] = [
+        PageScopeCase("a list of one message, the form after it") { shortParagraphPage(.list, nested: false) },
+        PageScopeCase("a list of one message, its paragraphs in two more groups") { shortParagraphPage(.list, nested: true) },
+        PageScopeCase("the form inside the message's container") { shortParagraphPage(.lastMessage, nested: false) },
+        PageScopeCase("the form inside the message's container, the paragraphs in two more groups") {
+            shortParagraphPage(.lastMessage, nested: true)
+        },
+        PageScopeCase("the message beside the form, the paragraphs in two more groups") {
+            shortParagraphPage(.siblings, nested: true)
+        },
+        PageScopeCase("layout-table rows, \"to me\" a line of its own") {
+            TableMailRig.page(.ownLine, mail: PageContextWholeReadReviewAcceptanceTests.shortParagraphs)
+        },
+        PageScopeCase("layout-table rows, \"to me\" in the header's table") {
+            TableMailRig.page(.inHeaderTable, mail: PageContextWholeReadReviewAcceptanceTests.shortParagraphs)
+        },
+    ]
+
+    @Test(arguments: PageContextWholeReadReviewAcceptanceTests.shortParagraphCases)
+    func aLongEmailOfShortParagraphsGoesFromItsStart(_ shape: PageScopeCase) throws {
+        let mail = Self.shortParagraphs
+        #expect(mail.paragraphs.allSatisfy { $0.count < 200 }, "the fixture has a paragraph of 200")
+        #expect(mail.pieces.reduce(0) { $0 + $1.count + 1 } > Whole.most, "the fixture fits the budget")
+        let page = shape.page()
+        let before = try #require(Whole.onScreen(page).thread, "\(shape.name): nothing on screen")
+        #expect(!before.contains("Mailpara01 ") && !before.contains(mail.head[0]),
+                "\(shape.name): the fixture has its start on screen:\n\(before)")
+        let context = Whole.context(page)
+        let thread = try #require(context.thread, "\(shape.name): no thread")
+        #expect(thread.count <= Whole.most, "\(shape.name): \(thread.count) characters")
+        let check = PageContextGmailWholeEmailAcceptanceTests()
+        check.expectStartAndEnd(thread, endWhole: 2, "\(shape.name), the thread", mail: mail)
+        let first = GmailLines(thread).lines.first ?? ""
+        #expect(first.contains(Whole.subject) || first.contains(mail.head[0]),
+                "\(shape.name): it starts with neither the subject nor the sender: \(first.prefix(60))")
+        #expect(thread.contains(mail.paragraphs[1]), "\(shape.name): the second paragraph isn't in it in full")
+        let text = Whole.front(context, limit: Whole.onDevice)
+        #expect(text.count <= Whole.onDevice, "\(shape.name): \(text.count) characters at \(Whole.onDevice)")
+        check.expectStartAndEnd(text, endWhole: 1, "\(shape.name), at \(Whole.onDevice)", mail: mail)
     }
 
     // MARK: (3) nothing scrolled away: no whole read

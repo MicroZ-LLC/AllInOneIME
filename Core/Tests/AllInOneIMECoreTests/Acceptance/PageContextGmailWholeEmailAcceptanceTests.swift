@@ -248,8 +248,9 @@ struct PageContextGmailWholeEmailAcceptanceTests {
     /// Checks that `text` holds the long notice's start (its sender, "to me", its first paragraph in full) and its end
     /// nearest the box (its last paragraphs in full, `endWhole` of them), a line "…" between, then the box, in that
     /// order, each paragraph at most once.
-    func expectStartAndEnd(_ text: String, endWhole: Int, _ name: String, sourceLocation: SourceLocation = #_sourceLocation) {
-        let found = GmailLines(text), mail = Whole.notice
+    func expectStartAndEnd(_ text: String, endWhole: Int, _ name: String, mail: GmailMail = GmailWholeRig.notice,
+                           sourceLocation: SourceLocation = #_sourceLocation) {
+        let found = GmailLines(text)
         let markers = (1...mail.paragraphs.count).map { "Mailpara\(two($0)) " }
         let seen = "in it: \(markers.filter(found.has)); \(text.count) characters"
         var failed = false
