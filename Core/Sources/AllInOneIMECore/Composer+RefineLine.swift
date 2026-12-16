@@ -47,8 +47,11 @@ extension Composer {
             // Only a letter starts one, or in Zhuyin a key that starts a syllable (its digits and punctuation too, as
             // in level one): other digits pick, Space inserts, other keys are as they were (⇧⏎ as typed). While a
             // conversation's answer comes in no digit picks (`chatPicks`): one starts the next question as a letter does.
+            // In a conversation a punctuation mark or symbol starts it too ("-5 度是多少华氏"; owner's iMac 2026-12-16: it
+            // went to the first round's draft, the conversation gone), the trigger character aside.
             guard let text = event.printableText, text.count == 1, let c = text.first,
-                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber else { return nil }
+                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber
+                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && c != triggerCharacter else { return nil }
             return .consumed(typeIntoRefine(event))
         }
         switch event.key {

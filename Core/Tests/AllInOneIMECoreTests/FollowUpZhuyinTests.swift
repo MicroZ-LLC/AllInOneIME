@@ -83,12 +83,12 @@ struct FollowUpZhuyinTests {
         let (tone, engine) = try conversation()
         _ = tone.handleKeyDown(k("3"))
         #expect(engine.rawInput.isEmpty && !tone.refineIsComposing && tone.isQuestionChat && tone.refineText.isEmpty)
-        // Full pinyin: 1 picks the answer, - goes back to the draft.
+        // Full pinyin: 1 picks the answer, - starts the next question (2026-12-16).
         let (full, _) = try conversation(.full)
         #expect(commits(full.handleKeyDown(k("1"))) == ["A language."])
-        let (mark, _) = try conversation(.full)
+        let (mark, markEngine) = try conversation(.full)
         _ = mark.handleKeyDown(k("-"))
-        #expect(!mark.isQuestionChat && !mark.refineIsComposing)
+        #expect(mark.isQuestionChat && (mark.refineIsComposing || !markEngine.rawInput.isEmpty), "composing=\(mark.refineIsComposing) raw=\(markEngine.rawInput) text=\(mark.refineText)")
     }
 
     /// The same in a refine line after other results (`@improve`'s): the line, not a version's number.
