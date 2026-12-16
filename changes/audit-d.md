@@ -16,8 +16,8 @@ section: Fixed
   it. The request closes after the answer, and an error sent with the last part still appears.
 - Settings → AI → MCP Servers lists the tools of a server that answers over Streamable HTTP and keeps its event stream
   open, even when one event spans several lines. Before, the list timed out.
-- The update check gives up after a minute on a server that sends the update's details very slowly, instead of waiting
-  up to an hour.
+- The update check gives up on a server that sends the update's details very slowly: after a minute for the details,
+  and another for their signature, instead of waiting up to an hour.
 - A large screenshot pasted into a draft is read within the read's time limit: making it smaller for the AI no longer
   runs before that limit, for as long as it takes.
 - Updating an extension source from git no longer waits five seconds when git leaves a helper running in the
@@ -31,6 +31,6 @@ section: Fixed
 - 下载语言包时按「取消」，或中文语言包自动更新时按「移除」，也会停止正在进行的解压。取消时不再等待下载写盘，也不会因收不到解压程序的退出通知而卡住。
 - AI 的回答在最后一段到达时就结束，即使服务器或代理在那之后仍不关闭连接。回答结束后请求会关闭，最后一段附带的错误仍会显示。
 - 设置 →「AI」→「MCP 服务器」能列出通过 Streamable HTTP 回答、且事件流一直不关闭的服务器的工具，即使同一个事件分成多行发送。以前列表会超时。
-- 检查更新时，服务器发送更新信息极慢的话，一分钟后就放弃，而不是最多等一个小时。
+- 检查更新时，服务器发送更新信息极慢的话，更新信息和它的签名各等一分钟就放弃，而不是最多等一个小时。
 - 粘贴到草稿里的大截图会在识别的时限内读完：为 AI 缩小图片不再在时限之前、不限时地先做。
 - 从 git 更新扩展源时，若 git 在后台留下了辅助进程（凭据缓存），不再多等五秒，并保留 git 的输出。即使更新超时，也会释放缓冲区。
