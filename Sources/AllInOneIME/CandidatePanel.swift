@@ -921,7 +921,8 @@ final class CandidateView: NSView {
         if horizontal { (y, cellsWidth) = layoutCells(top: y) }
         let rowsTop = y
         // Waiting for numbered rows with none in yet (`@reply`'s "Answering…"): the text where they will start, so the panel
-        // keeps its left edge as they land (it is placed by it: `CandidatePanel.placement`). Not for unnumbered rows to come.
+        // keeps its left edge as they land (it is placed by it: `CandidatePanel.placement`), and as wide as their text may
+        // grow (`maxTextWidth`, below), so it keeps its width too (owner, 0.7.8). Not for unnumbered rows to come.
         textInset = horizontal ? rowLayouts.first?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
         // A column for the icons when any row has one: the text moves right by it.
         let iconColumn = model.rows.contains { $0.icon != nil } ? Metrics.iconSize + Metrics.iconGap : 0
@@ -959,7 +960,7 @@ final class CandidateView: NSView {
 
         // In a row, as wide as the candidates need (and the status, the footer); in a column, at least `minWidth`.
         var width = horizontal ? max(cellsWidth, widest > 0 ? inset + widest + Metrics.rowInsetX + p : 0)
-            : max(compact ? 0 : Metrics.minWidth, inset + widest + Metrics.rowInsetX + p)
+            : max(compact ? 0 : Metrics.minWidth, inset + widest + Metrics.rowInsetX + p, model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? textInset + Metrics.maxTextWidth + Metrics.rowInsetX + p : 0)
         // A detail alone (key hints off: `PanelModel.withoutKeyHints`) has its footer too.
         if !model.footer.isEmpty || !model.hints.isEmpty || model.note != nil || model.detail != nil {
             let footer = footerWidth()
