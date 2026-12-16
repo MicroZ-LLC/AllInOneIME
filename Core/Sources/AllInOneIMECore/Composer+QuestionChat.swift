@@ -406,12 +406,27 @@ extension Composer {
     }
 
     /// Where the conversation's button goes on (`PanelModel.Chat.continueButton`, owner 2026-12-15): the input method's
-    /// session where the questions went to it (⌘⏎'s first, `handoffShown`); else the provider's model's maker's CLI, app
-    /// or web chat (`providerContinue`); else, a model of another maker's, `Config.questionContinueIn`'s first offered.
-    /// Nil outside a conversation and while an answer comes in (⌘⏎ does nothing then either).
+    /// session where the questions went to it and it gave every answer (⌘⏎'s first, `handoffShown`); else the provider's
+    /// model's maker's CLI, app or web chat (`providerContinue`); else, a model of another maker's,
+    /// `Config.questionContinueIn`'s first offered. Nil outside a conversation and while an answer comes in (⌘⏎ does
+    /// nothing then either).
     public var continueTarget: ChatHandoff.Destination? {
-        isQuestionChat && phase == .choosing ? (questionSession ? nil : providerContinue) ?? handoffShown.first : nil
+        guard isQuestionChat, phase == .choosing else { return nil }
+        return (questionSession && !providerAnsweredHere ? nil : providerContinue) ?? handoffShown.first
     }
+
+    /// Whether an answer of the conversation in the panel came from the provider (`providerAnswered`): where the
+    /// questions go to the input method's session, the provider answered in its place (the session unavailable, or
+    /// failing before it answered), so the conversation isn't in the session (owner 2026-12-15: Kiro CLI resumed an empty
+    /// chat).
+    var providerAnsweredHere: Bool {
+        providerAnswered != nil && providerAnswered == questionConversation?.id
+    }
+
+    /// Whether going on in the input method's session is offered (`handoffShown`, `handOff(to:)`): not for a question
+    /// asked with the window in front (`askedWithFront`), nor once the provider answered in the session's place
+    /// (`providerAnsweredHere`).
+    var offersSession: Bool { !askedWithFront && !providerAnsweredHere }
 
     /// Goes on where the choice `digit` (one-based: ⌥1, ⌥2 …) of those shown is: what its ⌥digit does, and a click on it
     /// in the panel (`SessionEvent.handoff`). Nothing while they aren't shown, or past them. `0`: the conversation's
@@ -424,10 +439,11 @@ extension Composer {
     }
 
     /// Where the conversation can go on, as ⌘⏎ shows them (`handoffChoices`). Asked with the window in front, never the
-    /// input method's session, whose history holds the window's text (R10.11): in its place its agent started afresh with
-    /// the conversation as shown, where it has a Terminal hand-off of its own (Claude Code, Kiro CLI).
+    /// input method's session, whose history holds the window's text (R10.11), nor once the provider answered in its place
+    /// (`providerAnsweredHere`): in its place its agent started afresh with the conversation as shown, where it has a
+    /// Terminal hand-off of its own (Claude Code, Kiro CLI).
     public var handoffShown: [ChatHandoff.Destination] {
-        guard askedWithFront, let place = handoffChoices.firstIndex(of: .claudeSession) else { return handoffChoices }
+        guard !offersSession, let place = handoffChoices.firstIndex(of: .claudeSession) else { return handoffChoices }
         var choices = handoffChoices
         if let own = questionSessionAgent.agentKind.map(ChatHandoff.Destination.init(agent:)), !choices.contains(own) {
             choices[place] = own
@@ -450,7 +466,7 @@ extension Composer {
     /// copying works during secure input or in an app with no AI. `.atAgent` is the agent `@agent` hands to
     /// (`pickedAgent`); with none installed, nothing happens.
     public func handOff(to destination: ChatHandoff.Destination) -> [Effect] {
-        guard isQuestionChat, phase == .choosing, destination != .claudeSession || !askedWithFront else { return [] }
+        guard isQuestionChat, phase == .choosing, destination != .claudeSession || offersSession else { return [] }
         // Pinyin still being typed goes in the follow-up first.
         if let engine, engine.snapshot().isComposing { _ = convertComposition(engine) }
         if destination != .copy {

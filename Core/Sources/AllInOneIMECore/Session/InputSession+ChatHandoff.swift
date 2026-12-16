@@ -29,11 +29,22 @@ extension InputSession {
 
     /// Where the conversation's button goes when a provider answers (owner 2026-12-15): its model's maker's CLI, found as
     /// ⌘⏎'s agents are (a program by itself as a custom agent's command), else its app by bundle id, else its web chat.
-    /// Nil: the questions go to the input method's session, or the model is another maker's.
+    /// Nil: the model is another maker's. Where the questions go to the input method's session, the button goes there
+    /// once the provider answered in the session's place (`Composer.continueTarget`).
     private func providerContinue(_ config: Config) -> ChatHandoff.Destination? {
-        guard !composer.questionSession, let maker = ChatHandoff.maker(of: config) else { return nil }
+        guard let maker = ChatHandoff.maker(of: config) else { return nil }
         let (installed, app) = (services.agentInstalled, services.appInstalled)
         return ChatHandoff.continueDestination(maker, program: { installed(.custom, [$0]) }, app: app)
+    }
+
+    /// Who answered `update` (`lastAnswer`: the panel's footer). The provider, in an `@question` conversation: noted
+    /// (`Composer.providerAnswered`), for where the questions go to the input method's session it answered in the
+    /// session's place, which then hasn't the conversation (owner 2026-12-15: Kiro CLI resumed an empty chat).
+    func answer(of update: ConversionUpdate) -> PanelPresenter.Answer? {
+        if update.answeredBy == .provider, let conversation = composer.questionConversation?.id {
+            composer.providerAnswered = conversation
+        }
+        return update.answeredBy.map { PanelPresenter.Answer(by: $0, newConversation: update.newConversation, tokens: update.tokens) }
     }
 
     /// An `@question` conversation handed to `kind` (`ChatHandoff`): started in a terminal as `@agent` starts it, the

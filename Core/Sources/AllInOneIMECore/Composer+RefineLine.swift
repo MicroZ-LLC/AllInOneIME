@@ -6,6 +6,9 @@ import Foundation
 // selection and undo in `refineEditor`, the keys only it has in Composer+ChatLine.swift).
 
 extension Composer {
+    /// Whether the results shown can be refined now: they are an AI request's, and all in.
+    public var canRefine: Bool { phase == .choosing && refineRequest != nil }
+
     /// Keys while AI results can be refined (`canRefine`), or an @question conversation goes on (`isQuestionChat`: the
     /// line is the next question). A letter starts the line (pinyin through the engine, its candidates shown on a line of
     /// their own beside the results, Space and digits picking them, ↑↓ still moving among the results), in Zhuyin any
