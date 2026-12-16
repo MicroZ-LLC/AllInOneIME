@@ -235,8 +235,13 @@ struct ContinueButtonAcceptanceTests {
         Self.expectButton(on: button, setup, naming: Self.sessionNames[agent])
         let (clicked, listed) = Self.clickAndList(button, list)
         #expect(clicked == listed, "clicked: \(clicked)\n⌘⏎ then its first: \(listed)")
-        #expect(Self.handedOver(clicked) == ["session"], "\(clicked)")
-        #expect(clicked.contains(.notice(Composer.ChatMessages.english.opened(agent))), "\(clicked)")
+        if agent == .kiro {
+            // Kiro: starts afresh with the conversation (owner 2026-12-15: its chat resumes without showing the rounds)
+            #expect(Self.handedOver(clicked) == ["agent kiro"], "\(clicked)")
+        } else {
+            #expect(Self.handedOver(clicked) == ["session"], "\(clicked)")
+            #expect(clicked.contains(.notice(Composer.ChatMessages.english.opened(agent))), "\(clicked)")
+        }
         #expect(!button.isQuestionChat && Self.inserted(clicked).isEmpty, "the panel closes, nothing inserted: \(clicked)")
     }
 

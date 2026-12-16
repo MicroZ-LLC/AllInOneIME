@@ -532,6 +532,11 @@ struct ContinueByMakerAcceptanceTests {
             #expect(c.continueTarget == .claudeSession, "\(agent): \(String(describing: c.continueTarget))")
             Self.expectButton(on: c, setup, naming: name)
             let clicked = c.handOff(digit: 0)
+            if agent == .kiro {
+                // Kiro: starts afresh with the conversation (owner 2026-12-15: its chat resumes without showing the rounds)
+                #expect(Self.handedOver(clicked) == ["agent kiro"], "\(agent): \(clicked)")
+                continue
+            }
             #expect(Self.handedOver(clicked) == ["session"], "\(agent): \(clicked)")
             #expect(clicked.contains(.notice(Composer.ChatMessages.english.opened(agent))), "\(agent): \(clicked)")
         }
