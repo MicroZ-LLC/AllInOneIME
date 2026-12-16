@@ -57,6 +57,8 @@ enum TerminalLauncher {
     /// says it started: a login shell that starts a wrapper first (the Kiro CLI's `kiro-cli-term`)
     /// drops what is typed before it is ready, and a `.command` file is typed in exactly then.
     /// Without permission to control Terminal, the `.command` file is used as before.
+    /// A Terminal started from inside Claude Code passes its session's variables to every window; Claude Code started
+    /// with them goes on as that session's child, an empty one (owner 2026-12-15): the script drops them.
     static func launch(_ argv: [String], name: String = "command", directory: String? = nil, promptFile: URL? = nil) throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AllInOneIME", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -74,6 +76,7 @@ enum TerminalLauncher {
                 : > \(shellQuote(marker.path))
                 rm -f -- "$0"
                 export PATH=\(shellQuote(path))
+                unset -m 'CLAUDE_CODE_*' CLAUDECODE
                 \(changeDirectory)
                 \(readPrompt)exec \(argv.map(shellQuote).joined(separator: " "))\(promptFile == nil ? "" : " \"$prompt\"")
 
