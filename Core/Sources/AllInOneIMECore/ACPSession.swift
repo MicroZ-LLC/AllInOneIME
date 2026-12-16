@@ -126,7 +126,7 @@ public struct ACPBackend: SessionBackend {
         files: [SessionFile(path: ".kiro/steering/allinoneime.md", content: ClaudeSession.instructions),
                 SessionFile(path: ".kiro/agents/allinoneime.json", content: kiroAgent, enforced: true),
                 SessionFile(path: ".kiro/agents/allinoneime-offline.json", content: kiroOfflineAgent, enforced: true)],
-        availability: ["whoami", "-f", "json"], resume: ["chat", "--resume-id"], start: ["chat"])
+        availability: ["whoami", "-f", "json"], resume: ["chat", "--resume-id"], start: ["chat"], followUp: [])
 
     public var directory: URL { (base ?? CorePaths.dataDir).appendingPathComponent(folderName, isDirectory: true) }
     public var usesProviderSettings: Bool { false }
