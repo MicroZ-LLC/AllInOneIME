@@ -1456,9 +1456,7 @@ public final class InputSession {
             lastHidden = update.hidden
             lastShortened = update.shortened
             lastNote = update.note
-            lastAnswer = update.answeredBy.map {
-                PanelPresenter.Answer(by: $0, newConversation: update.newConversation, tokens: update.tokens)
-            }
+            lastAnswer = answer(of: update)
             if update.isFinal {
                 lastElapsed = update.elapsed
                 lastFromCache = update.fromCache

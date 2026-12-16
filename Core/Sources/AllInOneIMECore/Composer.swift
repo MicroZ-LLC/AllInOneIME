@@ -428,9 +428,15 @@ public final class Composer {
     /// installed (set by the controller); nil: none, and a hand-off to `.atAgent` does nothing.
     public var pickedAgent: AgentKind?
     /// Where the conversation's button goes when a provider answers (`ChatHandoff.continueDestination`, set by the
-    /// controller): its model's maker's coding CLI, app or web chat; nil: a model of another maker, or the questions go to
-    /// the input method's session (⌘⏎'s first then, `continueTarget`).
+    /// controller): its model's maker's coding CLI, app or web chat; nil: a model of another maker (⌘⏎'s first then,
+    /// `continueTarget`). Where the questions go to the input method's session, only once the provider answered in its
+    /// place (`providerAnswered`).
     public var providerContinue: ChatHandoff.Destination?
+    /// The conversation (`QuestionConversation.id`) an answer of which came from the provider (set by the controller,
+    /// `ConversionUpdate.answeredBy`), in the input method's session's place where the questions go to it: then the
+    /// conversation isn't in the session, which isn't offered to go on in (`providerAnsweredHere`). A new conversation
+    /// has an id of its own.
+    public var providerAnswered: String?
     /// What the hand-off says, in the interface language (set by the controller).
     public var chatMessages = ChatMessages.chinese
     /// AllInOneIME's user guide as a file (`Converter.userGuideFile`, set by the controller; nil: none): a coding agent a
@@ -440,9 +446,6 @@ public final class Composer {
     var handoffRequested = false
     /// The conversation's rounds and picks as last worked out (`chatWorkedOut`).
     var chatMemo: ChatMemo?
-
-    /// Whether the results shown can be refined now: they are an AI request's, and all in.
-    public var canRefine: Bool { phase == .choosing && refineRequest != nil }
 
     // `typesRefine`: Composer+QuestionChat.swift.
 
