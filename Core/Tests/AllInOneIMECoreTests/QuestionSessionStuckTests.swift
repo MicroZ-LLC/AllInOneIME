@@ -156,7 +156,10 @@ struct QuestionSessionStuckTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
         #expect(await session.checkAvailability() == .cannotStart)
         now.withLock { $0 += ClaudeSessionManager.recheckInterval }
-        #expect(await session.checkAvailability() == .ready)
+        // What it found, said: on Linux under load the check sometimes gets no answer at all (signed out at its
+        // timeout, 120 s as well as 15 s), the program's line and its end never told.
+        let found = await session.checkAvailability()
+        #expect(found == .ready, "\(found)")
     }
 
     func kiro(_ fake: FakeClaude, in name: String = "kiro") -> ClaudeSessionManager {

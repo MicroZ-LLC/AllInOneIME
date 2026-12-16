@@ -43,7 +43,7 @@ struct SuggestionsDigitAfterRowsTests {
 
     /// Until the query for `text` is asked and held (`holdQueries`), handing `field`'s session its answers meanwhile.
     static func waitUntilHeld(_ text: String, _ field: SuggestionsField, _ runtime: FakeCompletionRuntime) {
-        field.settle(timeout: 20) { runtime.waiting.contains(text) }
+        field.settle(timeout: 60) { runtime.waiting.contains(text) }
     }
 
     @Test(arguments: cases)
@@ -59,8 +59,14 @@ struct SuggestionsDigitAfterRowsTests {
             let field = c.code ? world.codeField(app: c.app) : world.field(app: c.app)
             field.host.readsWhatIsWanted = true
             field.type("#1")
-            #expect(field.settle { field.issuesShown.count == 5 && field.issuesShown.allSatisfy { $0.hasPrefix("#1") } },
+            #expect(field.settle(timeout: 20) { field.issuesShown.count == 5 && field.issuesShown.allSatisfy { $0.hasPrefix("#1") } },
                     "\(c): \(field.issuesShown)")
+            // Asked from one character, the query for "1" goes before "7": the list's rows can show before it reaches the
+            // plugin's runtime, and a busy run held it up past this moment, where `holdQueries` then held it for good and
+            // "17", waiting for it (one query at a time for a source), was never asked.
+            if c.queryFrom == 1 {
+                #expect(field.settle(timeout: 60) { world.runtime.queries.contains("1") }, "\(c): \(world.runtime.queries)")
+            }
             world.runtime.holdQueries = c.heldQuery
             defer { world.runtime.releaseAll() }
             field.type("7")
@@ -72,7 +78,7 @@ struct SuggestionsDigitAfterRowsTests {
                 if !c.with17 { Self.waitUntilHeld("17", field, world.runtime) }
                 world.runtime.release("17")
             }
-            #expect(field.settle(timeout: 20) { field.issuesShown == ["#17"] }, "\(c): \(field.issuesShown), queries \(world.runtime.queries)")
+            #expect(field.settle(timeout: 60) { field.issuesShown == ["#17"] }, "\(c): \(field.issuesShown), queries \(world.runtime.queries)")
             // Not listed, the row is the query's for "17".
             #expect(c.with17 || world.runtime.queries.last == "17", "\(c): \(world.runtime.queries)")
         }
