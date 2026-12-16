@@ -27488,54 +27488,6 @@
         }
       }
     },
-    "Full pinyin nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of" : {
-      "comment" : "全拼 nihao · 双拼（小鹤）nihc · 注音（大千）ㄋㄧˇ su3 · 五笔 86 王 gggg · 速成 你 of",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volles Pinyin nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pinyin completo nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pinyin complet nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全拼 nihao · 双拼（小鶴）nihc · 注音（大千）ㄋㄧˇ su3 · 五筆 86 王 gggg · 速成 你 of"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "전체 병음 nihao · 쌍병(샤오허) nihc · 주음(다첸) ㄋㄧˇ su3 · 우비 86 王 gggg · 속성 你 of"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pinyin completo nihao · Shuangpin (Xiaohe) nihc · Zhuyin (Daqian) ㄋㄧˇ su3 · Wubi 86 王 gggg · Quick 你 of"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全拼 nihao · 雙拼（小鶴）nihc · 注音（大千）ㄋㄧˇ su3 · 五筆 86 王 gggg · 速成 你 of"
-          }
-        }
-      }
-    },
     "Full pinyin spells each syllable out (nihao), Shuangpin types each in two keys (Xiaohe: nihc), Zhuyin types Bopomofo on the Daqian keys (ㄋㄧˇ: su3), Wubi 86 types by the characters' shapes (王: gggg), Quick (Sucheng) types the first and last keys of the Cangjie code (你: of)." : {
       "comment" : "全拼把每个音节拼全（nihao），双拼每个音节打两个键（小鹤双拼：nihc），注音按大千键位打注音符号（ㄋㄧˇ：su3），五笔 86 按字形打（王：gggg），速成打仓颉码的头尾两码（你：of）。",
       "extractionState" : "stale",
@@ -46354,49 +46306,49 @@
         }
       }
     },
-    "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some other keyboards keep it)." : {
-      "comment" : "在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘收不到）。",
+    "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some external keyboards don't send it)." : {
+      "comment" : "在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘不把它发给 Mac）。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf diesem Mac erkannt, nie hochgeladen. Braucht eine fn-Taste, die macOS erkennt (manche fremden Tastaturen behalten sie für sich)."
+            "value" : "Auf diesem Mac erkannt, nie hochgeladen. Braucht eine fn-Taste, die macOS erkennt (manche externen Tastaturen senden sie nicht)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se reconoce en este Mac, nunca se sube. Necesita una tecla fn que macOS detecte (algunos teclados de otras marcas se la quedan)."
+            "value" : "Se reconoce en este Mac, nunca se sube. Necesita una tecla fn que macOS detecte (algunos teclados externos no la envían)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reconnu sur ce Mac, jamais envoyé. Nécessite une touche fn que macOS reçoit (certains claviers d’autres marques la gardent pour eux)."
+            "value" : "Reconnu sur ce Mac, jamais envoyé. Nécessite une touche fn que macOS reçoit (certains claviers externes ne l’envoient pas)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMac上で認識され、アップロードされません。macOSが認識できるfnキーが必要です（他社製キーボードには届かないものがあります）。"
+            "value" : "このMac上で認識され、アップロードされません。macOSが認識できるfnキーが必要です（外付けキーボードには fn を送らないものがあります）。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 Mac에서 인식하며 업로드하지 않음. macOS가 인식하는 fn 키가 필요합니다(일부 다른 제조사 키보드는 전달하지 않음)."
+            "value" : "이 Mac에서 인식하며 업로드하지 않음. macOS가 인식하는 fn 키가 필요합니다(일부 외장 키보드는 fn을 보내지 않음)."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reconhecido neste Mac, nunca enviado. Precisa de uma tecla fn que o macOS reconheça (alguns teclados de outras marcas a guardam para si)."
+            "value" : "Reconhecido neste Mac, nunca enviado. Precisa de uma tecla fn que o macOS reconheça (alguns teclados externos não a enviam)."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在這台 Mac 上辨識，絕不上傳。需要 macOS 收得到的 fn 鍵（有些外接鍵盤收不到）。"
+            "value" : "在這台 Mac 上辨識，絕不上傳。需要 macOS 收得到的 fn 鍵（有些外接鍵盤不把它傳給 Mac）。"
           }
         }
       }

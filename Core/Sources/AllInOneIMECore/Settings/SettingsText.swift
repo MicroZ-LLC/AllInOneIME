@@ -170,8 +170,8 @@ extension UIText {
         // Short (owner, 0.7.8: five lines of caveats): the hands-free gesture, where it is recognized and that fn must
         // reach the Mac, and the other app that records too.
         [tr("或者一起按 fn 和 ⌃ 再松开，不用按住；再按一次结束。", "Or press fn and ⌃ together and let go to talk hands-free; again to stop."),
-         tr("在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘收不到）。",
-            "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some other keyboards keep it)."),
+         tr("在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘不把它发给 Mac）。",
+            "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some external keyboards don't send it)."),
          tr("微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
             "If another app also listens for fn (WeChat does by default), both record: turn its shortcut off.")].joined(separator: "\n")
     }
