@@ -7,8 +7,8 @@ import CoreGraphics
 /// shows (`wantsKeys`: a panel, the field's autocomplete suggestion, a command that takes ⌘V), and the keys whose key
 /// down it took (their key up is taken too). Asked only for a key down one of those may want, and ⌃V (which opens
 /// clipboard history); never while the main thread is behind (it didn't answer the last key asked in time), until it
-/// answers again. Until then only ⌃V, ⌘V while something wants keys, and plain panel keys are intercepted, along with
-/// releases of keys taken.
+/// answers again. Until then only ⌃V, ⌘V while something wants keys (not while an autocomplete suggestion alone shows:
+/// `suggestionOnly`), and plain panel keys are intercepted, along with releases of keys taken.
 public struct KeyTapState: Sendable, Equatable {
     public enum Route: Sendable, Equatable {
         /// On to the app, untouched.
@@ -23,6 +23,8 @@ public struct KeyTapState: Sendable, Equatable {
     public private(set) var generation: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
+    /// Of what takes keys, only the field's autocomplete suggestion shows: ⌘V is the app's, the main thread behind or not.
+    public var suggestionOnly = false
     public private(set) var takenKeys: Set<Int64> = []
     public private(set) var mainBehind = false
 
@@ -38,14 +40,14 @@ public struct KeyTapState: Sendable, Equatable {
     public mutating func attach(wantsKeys: Bool = false) {
         generation &+= 1
         attached = true
-        self.wantsKeys = wantsKeys
+        (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
         takenKeys.removeAll()
         mainBehind = false
     }
 
     /// None in use: every key goes on, the keys taken and what showed forgotten.
     public mutating func detach() {
-        (attached, wantsKeys, mainBehind) = (false, false, false)
+        (attached, wantsKeys, mainBehind, suggestionOnly) = (false, false, false, false)
         takenKeys.removeAll()
     }
 
@@ -59,7 +61,7 @@ public struct KeyTapState: Sendable, Equatable {
         guard mainBehind else { return .askMain }
         // A hung main thread can't publish a change of focus. Keep typing and system shortcuts working, while still
         // keeping ⌘V out of apps such as Terminal and Notes when a command draft or panel is active.
-        let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue
+        let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly
         guard controlV || commandV || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
         took(keyCode: keyCode)
         return .take

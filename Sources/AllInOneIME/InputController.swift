@@ -745,12 +745,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 stopVoice(id: id)
             case let .platform(.cancelVoice(id)):
                 cancelVoiceSession(id: id)
-            case .platform(.passPasteKey):
-                // Once this key is done: the app's own paste (clipboard history's image on the clipboard, ⌃V again): ⌃V in a
-                // terminal or a code editor (Claude Code's image paste, vim's and the shell's ⌃V), ⌘V in any other app
-                // (0.6.8.2: Slack's and WeChat's ⌃V paste nothing).
-                let pass = Self.pastesOnControlV(target) ? passPasteKey : passCommandV
-                DispatchQueue.main.async { pass() }
+            case .platform(.passPasteKey): passPasteKeyOnceDone(target)  // InputController+KeyTap.swift
             case let .platform(.pasteImage(id)): pasteKeptImage(id, into: target)
             // `@reportissue`'s screenshot (InputController+Pictures.swift).
             case let .platform(.reportPicture(step)): reportPicture(step)

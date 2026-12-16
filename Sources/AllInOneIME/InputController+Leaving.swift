@@ -83,5 +83,8 @@ extension AllInOneIMEInputController {
         // Nothing of the draft is left to commit now; the click's end of a Code-mode suggestions list (`suggestionsClicked`,
         // which `.cancel` doesn't run) is all this adds, so Return in the new field never takes the old field's word.
         apply(session.handle(.pointerDown).outputs, client: nil)
+        // A field of its own at the key tap too (IMK tells no activation: the app's fields share this controller), so a
+        // key asked about in the old one is never answered, or its release taken, in this one (`KeyGuard`).
+        attachKeyGuard()
     }
 }

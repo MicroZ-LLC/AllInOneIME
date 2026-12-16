@@ -1,4 +1,5 @@
 import AppKit
+import InputMethodKit
 
 /// The key tap's side of the input controller (`KeyGuard`): which keys it hands over, and the answer to each.
 extension AllInOneIMEInputController {
@@ -33,6 +34,20 @@ extension AllInOneIMEInputController {
     var wantsKeysAtTap: Bool {
         let ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
         return CandidatePanel.shared.isShowing || ghost || composer.isCommandDraft
+    }
+
+    /// Once the key being answered is done: the app's own paste (clipboard history's image on the clipboard, ⌃V again): ⌃V
+    /// in a terminal or a code editor (Claude Code's image paste, vim's and the shell's ⌃V), ⌘V in any other app (0.6.8.2:
+    /// Slack's and WeChat's ⌃V paste nothing). Only in the field the key was pressed in (`KeyGuard.field`), looked at once
+    /// no modifier is held (⌘-Tab switches apps as ⌘ is let go: `TerminalPaste.switchSettle`): a handler that ran on past
+    /// the tap's wait (a stall, then ⌘Tab) never pastes into the field, or the app, that has the focus by then.
+    @MainActor
+    func passPasteKeyOnceDone(_ target: IMKTextInput?) {
+        let pass = Self.pastesOnControlV(target) ? passPasteKey : passCommandV, field = KeyGuard.shared.field
+        Task { @MainActor in
+            if await TerminalPaste.modifiersUp() { try? await Task.sleep(nanoseconds: UInt64(TerminalPaste.switchSettle * 1e9)) }
+            if KeyGuard.shared.isField(field) { pass() }
+        }
     }
 
     /// This controller's `keyAtTap` the one the key tap asks: from its field's activation, and from a key it is handed

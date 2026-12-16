@@ -21,7 +21,9 @@ import os
 /// the main thread publishes (`KeyTapState`: whether something of ours that takes keys shows, the keys taken), and hands
 /// the main thread only a key that something may want, and ⌃V, waiting at most `askLimit` for its answer
 /// (`MainQueueAsk`). The tap keeps the key that timed out (its handler may have started), then only ⌃V, ⌘V while
-/// something wants keys, and plain panel keys until the main thread catches up.
+/// something wants keys, and plain panel keys until the main thread catches up: a ⌘V kept then is handed to it once it
+/// does (`answerLater`), and goes on to the app while only an autocomplete suggestion shows. What a key's handler sets
+/// off is for the field the key was pressed in (`field`), though it may run on into another.
 ///
 /// The tap is on only while this input method is in use (a field of its own attached): with another input method no key
 /// of any app waits on this process.
@@ -51,6 +53,8 @@ final class KeyGuard {
     private var presenting = false
     /// Tells the tap's thread what shows each time the main run loop has done a round of work (`publish`).
     private var publisher: CFRunLoopObserver?
+    /// While a key the tap handed over is answered (`answer`): the generation of the field it was pressed in.
+    private var answering: UInt64?
 
     /// Off for the self-test: its controller drives fake fields, and the user's real keys meanwhile are no keys for it.
     var disabled = false
@@ -68,7 +72,8 @@ final class KeyGuard {
         }
         let wanted = presenting || wantsKeys()
         keyTap.state.withLock { $0.attach(wantsKeys: wanted) }
-        if let tap { CGEvent.tapEnable(tap: tap, enable: true) } else { makeTap() }
+        publish()
+        if tap != nil { keyTap.enable() } else { makeTap() }
     }
 
     /// Whether `owner`'s handler is the one asked (a field typed in without an activation of its own first: the input
@@ -83,20 +88,42 @@ final class KeyGuard {
         wantsKeys = nil
         keyTap.state.withLock { $0.detach() }
         // Off while another input method (or none) is in use: no key of any app waits on this process then.
-        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if tap != nil { keyTap.enable() }
+    }
+
+    /// The field what a key does is for (`KeyTapState.generation`; nil, none): while a key the tap handed over is
+    /// answered, the one it was pressed in, though its handler may run on past the tap's wait into another (a stall,
+    /// then ⌘Tab); else the one attached now. Kept by what the key does after it's done (`isField`).
+    var field: UInt64? { answering ?? keyTap.state.withLock { $0.attached ? $0.generation : nil } }
+
+    /// Whether `field` (`field` as a key set something off) is still the field attached; the self-test's always is.
+    func isField(_ field: UInt64?) -> Bool {
+        disabled || field != nil && field == keyTap.state.withLock { $0.attached ? $0.generation : nil }
     }
 
     /// Publish before ordering a window in: the next key may arrive while AppKit is still showing it.
     private func publish() {
         let wanted = handler != nil && (presenting || wantsKeys?() == true)
-        keyTap.state.withLock { if $0.attached { $0.wantsKeys = wanted } }
+        let suggestionOnly = wanted && !presenting && suggestionAlone
+        keyTap.state.withLock { if $0.attached { ($0.wantsKeys, $0.suggestionOnly) = (wanted, suggestionOnly) } }
+    }
+
+    /// Only the field's autocomplete suggestion shows: no panel, no command not run yet (they may take ⌘V).
+    private var suggestionAlone: Bool {
+        GhostOverlay.shared.isVisible && !CandidatePanel.shared.isShowing
+            && (owner as? AllInOneIMEInputController)?.composer.isCommandDraft == false
     }
 
     /// The main thread's answer to a key down the tap's thread asked about: whether the input method took it. What shows
     /// after it is told the tap's thread before its next key (⌃V opened clipboard history: the ↓ after it is the panel's).
     fileprivate func answer(_ event: CGEvent, generation: UInt64) -> Bool {
         guard owner != nil, keyTap.state.withLock({ $0.attached && $0.generation == generation }) else { return true }
-        defer { publish() }
+        let outer = answering
+        answering = generation
+        defer {
+            answering = outer
+            publish()
+        }
         return handler?(event) == true
     }
 
@@ -116,9 +143,8 @@ final class KeyGuard {
         }
         tap = made
         keyTap.port = made
-        keyTap.start(CFMachPortCreateRunLoopSource(nil, made, 0))
+        keyTap.start(CFMachPortCreateRunLoopSource(nil, made, 0))  // on there, as it starts
         publishEachRound()
-        CGEvent.tapEnable(tap: made, enable: true)
         log.notice("the key tap is on, on a thread of its own: keys a panel takes are kept from every app")
     }
 
@@ -160,11 +186,16 @@ private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the
     let state = OSAllocatedUnfairLock(initialState: KeyTapState())
     var port: CFMachPort?
     private let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "KeyGuard")
+    /// The tap's thread's run loop, once it runs (`start`): where the tap is turned on and off (`enable`).
+    private var loop: CFRunLoop?
+    private let loopLock = NSLock()
 
     /// The tap's thread: `source` on its own run loop, run for as long as the input method runs.
     func start(_ source: CFRunLoopSource?) {
-        let thread = Thread {
+        let thread = Thread { [self] in
             CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+            loopLock.withLock { loop = CFRunLoopGetCurrent() }
+            setEnabled()
             CFRunLoopRun()
         }
         thread.name = "com.allinoneime.key-tap"
@@ -189,16 +220,46 @@ private final class KeyTap: @unchecked Sendable {  // `port` is set once, on the
         }
         switch route {
         case .pass: return pass
-        case .take: return nil
+        case .take:
+            // ⌘ alone of the four, with V (as `keyAtTap` reads it).
+            let held = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
+            if type == .keyDown, code == 9, held == .maskCommand { answerLater(event, generation: generation) }
+            return nil
         case .askMain: return ask(event, code: code, generation: generation) ? nil : pass
         }
+    }
+
+    /// ⌘V kept from the app while the main thread is behind (`KeyTapState.route`): handed to the main thread once it gets
+    /// to it, in the field it was pressed in (a conversation's line, a command, take it there); else the app's then,
+    /// posted (marked as ours) as the key was: never lost.
+    private func answerLater(_ event: CGEvent, generation: UInt64) {
+        let key = TapEvent(event)
+        DispatchQueue.main.async {
+            guard !KeyGuard.shared.answer(key.event, generation: generation) else { return }
+            TerminalPaste.postCommandV()
+        }
+    }
+
+    /// The tap on while a field of ours is attached, off while none is (`attach`, `detach`), on the tap's thread: a
+    /// `CGEvent.tapEnable` that stalls holds up neither the main thread nor its keys. Before the thread runs, it does
+    /// so as it starts.
+    func enable() {
+        guard let loop = loopLock.withLock({ loop }) else { return }
+        CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [self] in setEnabled() }
+        CFRunLoopWakeUp(loop)
     }
 
     /// Re-enable outside `state`'s lock so a stalled `CGEvent.tapEnable` can't block main-thread publication or
     /// detachment, then reconcile if `attached` changed while enabling.
     private func reEnableIfAttached() {
-        guard let port, state.withLock({ $0.attached }) else { return }
-        var desired = true
+        guard state.withLock({ $0.attached }) else { return }
+        setEnabled()
+    }
+
+    /// On or off as `attached` says, until it stays the same while the tap is told.
+    private func setEnabled() {
+        guard let port else { return }
+        var desired = state.withLock { $0.attached }
         while true {
             CGEvent.tapEnable(tap: port, enable: desired)
             let attached = state.withLock { $0.attached }
