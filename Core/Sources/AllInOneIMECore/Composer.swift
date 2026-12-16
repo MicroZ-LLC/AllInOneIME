@@ -435,7 +435,7 @@ public final class Composer {
     /// The conversation (`QuestionConversation.id`) an answer of which came from the provider (set by the controller,
     /// `ConversionUpdate.answeredBy`), in the input method's session's place where the questions go to it: then the
     /// conversation isn't in the session, which isn't offered to go on in (`providerAnsweredHere`). A new conversation
-    /// has an id of its own.
+    /// has an id of its own. A saved one picked again is marked so too (`loadThread`).
     public var providerAnswered: String?
     /// What the hand-off says, in the interface language (set by the controller).
     public var chatMessages = ChatMessages.chinese

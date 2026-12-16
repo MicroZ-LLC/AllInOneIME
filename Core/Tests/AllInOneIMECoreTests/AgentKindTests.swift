@@ -6,7 +6,8 @@ struct AgentKindTests {
     @Test func eachAgentsProgramAndArguments() {
         #expect(AgentKind.claude.terminalArguments() == ["claude", "--"] && AgentKind.claude.program() == "claude")
         #expect(AgentKind.gemini.terminalArguments() == ["gemini", "-i"] && AgentKind.gemini.program() == "gemini")
-        #expect(AgentKind.kiro.terminalArguments() == ["kiro-cli", "chat", "--"] && AgentKind.kiro.program() == "kiro-cli")
+        // Kiro CLI 3.11.0: `chat -- "<prompt>"` drops the prompt; `chat "<prompt>"` answers it (owner 2026-12-15).
+        #expect(AgentKind.kiro.terminalArguments() == ["kiro-cli", "chat"] && AgentKind.kiro.program() == "kiro-cli")
         #expect(AgentKind.custom.terminalArguments(custom: ["/opt/bin/muse", "--"]) == ["/opt/bin/muse", "--"])
         #expect(AgentKind.custom.displayName(custom: ["/opt/bin/muse", "--"]) == "muse")
         // A custom agent without a command has nothing to run.
@@ -14,6 +15,14 @@ struct AgentKindTests {
             #expect(AgentKind.custom.program(custom: empty) == nil && AgentKind.custom.terminalArguments(custom: empty) == nil)
         }
         #expect(AgentKind.allCases.filter(\.supportsBackground) == [.claude])
+    }
+
+    @Test func kiroTakesThePromptWithoutDoubleDash() {
+        // Kiro CLI 3.11.0 drops a prompt that follows "--" (owner 2026-12-15).
+        #expect(AgentKind.kiro.terminalArguments()?.contains("--") == false)
+        let followUp = ACPBackend.kiro.terminalArguments(program: "kiro-cli", sessionID: "s", agentSessionID: nil,
+                                                         resume: false, followUp: true)
+        #expect(!followUp.contains("--"))
     }
 
     @Test func atAgentIsTheBuiltInAndNeedsTheAgentsProgram() {

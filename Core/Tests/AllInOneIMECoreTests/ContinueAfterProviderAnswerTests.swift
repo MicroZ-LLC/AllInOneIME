@@ -258,9 +258,14 @@ struct ContinueAfterProviderAnswerTests {
             try #require(rig.answered("Rust: fast.", round: 2) == .kiroSession, "the premise: Kiro answered round 2")
             #expect(rig.host.composer.continueTarget == .claudeSession, "\(String(describing: rig.host.composer.continueTarget))")
             #expect(rig.host.composer.handoffShown.first == .claudeSession, "\(rig.host.composer.handoffShown)")
+            // Kiro: starts afresh with the conversation (owner 2026-12-15: its chat resumes without showing the rounds)
             rig.handOff()
-            #expect(rig.resumedNow == [""], "resumed: \(rig.resumedNow)")
-            #expect(rig.startedNow.isEmpty, "started in Terminal: \(rig.startedNow.map(\.arguments))")
+            #expect(rig.resumedNow.isEmpty, "resumed: \(rig.resumedNow)")
+            let started = rig.startedNow
+            #expect(started.count == 1, "started in Terminal: \(started.map(\.arguments))")
+            let prompt = started.first?.prompt ?? ""
+            #expect(["what is rust", "Rust is a systems language.", "shorter", "Rust: fast."].allSatisfy(prompt.contains),
+                    "the first message: \(prompt)")
         }
     }
 
@@ -288,8 +293,12 @@ struct ContinueAfterProviderAnswerTests {
             #expect(rig.host.composer.continueTarget == .claudeSession,
                     "the session's conversation: \(String(describing: rig.host.composer.continueTarget))")
             #expect(rig.host.composer.handoffShown.first == .claudeSession, "\(rig.host.composer.handoffShown)")
+            // Kiro: starts afresh with the conversation (owner 2026-12-15: its chat resumes without showing the rounds)
             rig.handOff()
-            #expect(rig.resumedNow == [""] && rig.startedNow.isEmpty, "resumed \(rig.resumedNow), started \(rig.startedNow.map(\.arguments))")
+            let started = rig.startedNow
+            #expect(rig.resumedNow.isEmpty && started.count == 1, "resumed \(rig.resumedNow), started \(started.map(\.arguments))")
+            let prompt = started.first?.prompt ?? ""
+            #expect(["what is go", "Go is a language."].allSatisfy(prompt.contains), "the first message: \(prompt)")
         }
     }
 }

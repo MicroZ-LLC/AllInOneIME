@@ -31,12 +31,14 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable {
     }
 
     /// What runs in Terminal, without the prompt (appended as the last argument). "--": the prompt is the prompt, even
-    /// when it starts with "-" (Gemini CLI takes its first message as `-i`'s value instead). Nil when there's nothing to run.
+    /// when it starts with "-" (Gemini CLI takes its first message as `-i`'s value instead). Not Kiro CLI's: its chat
+    /// (3.11) drops a first message after "--" and opens empty (owner 2026-12-15; checked: without it, it answers, after
+    /// its "Trust this workspace?" too). Nil when there's nothing to run.
     public func terminalArguments(custom: [String] = []) -> [String]? {
         switch self {
         case .claude: return ["claude", "--"]
         case .gemini: return ["gemini", "-i"]  // --prompt-interactive: its first message, then it goes on interactively
-        case .kiro: return ["kiro-cli", "chat", "--"]
+        case .kiro: return ["kiro-cli", "chat"]
         case .custom:
             guard let program = program(custom: custom) else { return nil }
             return [program] + custom.dropFirst()  // the program as `program` has it (a hand-edited " muse")

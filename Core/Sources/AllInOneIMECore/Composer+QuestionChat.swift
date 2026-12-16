@@ -325,6 +325,8 @@ extension Composer {
         refineError = nil
         handoffRequested = false
         questionConversation = QuestionConversation(web: .only([]))
+        // The session's own conversation now may be another one: going on elsewhere takes the rounds as shown.
+        providerAnswered = questionConversation?.id
     }
 
     /// Keys of an @question conversation before the refine line's (`handleRefineKey`). Esc with a row highlighted goes
@@ -475,7 +477,9 @@ extension Composer {
         }
         // An AI command's round 1 went the fast way, never to the session (`Converter`): its CLI starts in Terminal with the
         // whole conversation instead, as for `@agent`'s.
-        if destination == .claudeSession, isAIChat, let agent = questionSessionAgent.agentKind {
+        // Kiro CLI's chat resumes its conversation without showing the rounds before (owner 2026-12-15: "an empty chat"):
+        // it starts afresh with them too.
+        if destination == .claudeSession, isAIChat || questionSessionAgent == .kiro, let agent = questionSessionAgent.agentKind {
             return handOff(to: ChatHandoff.Destination(agent: agent))
         }
         // The session has the rounds already: only the next question typed goes along.
