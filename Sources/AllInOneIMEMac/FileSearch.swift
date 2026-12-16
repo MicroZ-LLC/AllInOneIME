@@ -196,13 +196,16 @@ public enum FileSearch {
     /// row for all its copies; `index`, the app index's apps).
     static func result(for found: String, matchedContent: Bool = false, app: AppIndex.App? = nil,
                        index: [AppIndex.App] = AppIndex.shared.apps()) -> SearchResult {
-        let path = app?.isPlace == true ? found : AppCopies.path(for: found, bundleID: app?.bundleID, index: index)
+        let (path, bundleID) = app?.isPlace == true ? (found, nil) : AppCopies.row(for: found, bundleID: app?.bundleID, index: index)
         let folder = isFolder(path)
-        return SearchResult(name: FileManager.default.displayName(atPath: path), path: path, isFolder: folder && !path.lowercased().hasSuffix(".app"),
-                            matchedContent: matchedContent, chineseName: app?.chinese,
-                            // A folder or an app opens (`FileOpenPolicy`): not asked, which reads every app's metadata as the
-                            // index is made, and waited for good on a busy Spotlight (the Mac mini, 2026-11-27).
-                            reveals: !folder && FileOpenPolicy.action(for: URL(fileURLWithPath: path)) == .reveal)
+        var result = SearchResult(name: FileManager.default.displayName(atPath: path), path: path,
+                                  isFolder: folder && !path.lowercased().hasSuffix(".app"), matchedContent: matchedContent,
+                                  chineseName: app?.chinese,
+                                  // A folder or an app opens (`FileOpenPolicy`): not asked, which reads every app's metadata
+                                  // as the index is made, and waited for good on a busy Spotlight (the Mac mini, 2026-11-27).
+                                  reveals: !folder && FileOpenPolicy.action(for: URL(fileURLWithPath: path)) == .reveal)
+        result.bundleID = bundleID  // the one @ list's one row per app (`OneAt.unlisted`)
+        return result
     }
 
     static func isFolder(_ path: String) -> Bool {

@@ -239,11 +239,13 @@ public enum OneAt {
         return withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed)
     }
 
-    /// `results` without what `listed` has, each once: one row per app, its copies (an old build, a second install) one
-    /// (`AppBundleID.same`), as the same path is.
+    /// `results` without what `listed` has, each once: one row per app, its copies (an old build, a second install: the
+    /// same `bundleID` and name, as the platform told them; nothing read here, on the key) one, as the same path is. Two
+    /// apps with one bundle ID but their own names (Xcode, Xcode-beta) keep a row each.
     static func unlisted(_ results: [SearchResult], after listed: [SearchResult]) -> [SearchResult] {
+        func same(_ a: SearchResult, _ b: SearchResult) -> Bool { a.path == b.path || a.bundleID != nil && a.bundleID == b.bundleID && a.name == b.name }
         var kept: [SearchResult] = []
-        for result in results where !(listed + kept).contains(where: { AppBundleID.same($0, result) }) { kept.append(result) }
+        for result in results where !(listed + kept).contains(where: { same($0, result) }) { kept.append(result) }
         return kept
     }
 

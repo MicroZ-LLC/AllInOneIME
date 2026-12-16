@@ -241,6 +241,9 @@ public struct PanelModel: Equatable, Sendable {
     public var candidatesHint: Hint?
     /// How many more rows are on their way (an AI's versions not in yet): a shell may hold their places. 0: none.
     public var pending: Int
+    /// What is awaited comes as numbered rows (an AI's versions, `@reply`'s replies): while none are in, a shell lays the
+    /// panel out where they will start (the Mac keeps its left edge as they land). False: unnumbered or not known.
+    public var numberedRowsComing = false
     /// The rows side by side, as macOS's own panel (`Config.candidateLayout`): the engine's candidates only.
     public var horizontal: Bool
     /// The rows are a conversation (`@question`): the panel is no taller than about half the screen, the rows scrolled
@@ -285,8 +288,8 @@ public struct PanelModel: Equatable, Sendable {
 extension PanelModel {
     /// The footer as a shell draws it with keycaps: `hints` and `note` where the presenter chose them, else read from
     /// `footer`'s text: each of its parts (between " · ") that starts with a key, as that key ("⏎" for "空格 / ⏎ 上屏", "← →"
-    /// for "← → 翻页") and the words after it; a part without one as its words (key ""), the first, when it says something
-    /// is going on ("生成中…"), as the note, unless the status says so already (`.loading`, as "AI 回答中…": the waiting is
+    /// for "← → 翻页", Esc for "→ 或 Esc 隐藏") and the words after it; a part without one as its words (key ""), the first,
+    /// when it says something is going on ("生成中…"), as the note, unless the status says so already (`.loading`, as "AI 回答中…": the waiting is
     /// said once, where the answer comes; owner, 0.7.8). Left out: ↑↓ and digits (every list moves and picks so), and Esc
     /// only where three other keys fill the footer (it always backs out; with room it is said, in every panel alike: owner,
     /// 0.7.8), before words without a key ("打字筛选"); three at most. None: the footer is only words, drawn as they are.
@@ -315,7 +318,8 @@ extension PanelModel {
             }
             guard !keys.contains(where: { $0.contains("↑") || $0.contains("↓") || $0.allSatisfy { $0.isNumber || $0 == "–" || $0 == "-" } })
             else { continue }
-            let key = keys.first { ["⏎", "↩", "Enter", "Return"].contains($0) } ?? keys[0]
+            // "→ 或 Esc 隐藏" (clipboard history on one page) as Esc, as on more pages ("Esc 隐藏"): one key for hiding.
+            let key = keys.first { ["⏎", "↩", "Enter", "Return"].contains($0) } ?? (keys.contains("Esc") ? "Esc" : keys[0])
             parts.append((Hint(String(key), rest.joined(separator: " ")), key == "Esc"))
         }
         guard parts.contains(where: { !$0.hint.key.isEmpty }) else { return (nil, []) }

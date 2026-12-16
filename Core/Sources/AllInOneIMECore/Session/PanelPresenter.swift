@@ -10,7 +10,8 @@ public struct PanelPresenter {
     /// letter (an address's, "%@") left as it is.
     public static func withTrigger(_ text: String, _ trigger: String) -> String {
         guard trigger != "@" else { return text }
-        return commandAt.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: trigger)
+        // The trigger as it is: "$" is one, and a template's "$" names a group.
+        return commandAt.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: NSRegularExpression.escapedTemplate(for: trigger))
     }
 
     /// An "@" before a command's name (`withTrigger`), compiled once: each row of the command list asks, with each key.
@@ -244,13 +245,13 @@ public struct PanelPresenter {
                     : command == .tasks ? t.tr("读取后台任务…", "Reading the background tasks…")
                     : command?.kind == .message ? t.tr("运行句中的命令…", "Running the commands in the message…")
                     : polishing ? t.tr("AI 润色中…", "Polishing…") : t.tr("AI 翻译中…", "Translating…"))
-                let refining = composer.refineHistory.last.map {
-                    t.tr("按「\(SessionText.preview($0, limit: 40))」修改中…", "Refining: \(SessionText.preview($0, limit: 40))…")
-                }
+                let refining = composer.refineHistory.last.map { t.tr("按「\(SessionText.preview($0, limit: 40))」修改中…", "Refining: \(SessionText.preview($0, limit: 40))…") }
                 model.status = choices.count <= 1 ? .loading(composer.isRefining ? refining ?? loading : loading) : .none
                 // An AI writing versions (or an answer): their places held until they are in, three at most (one answer),
                 // and who writes them; Esc cancels (back to the draft).
                 let writing = command == nil || command?.kind == .convert, answering = command?.kind == .generate && command?.script == nil
+                // Their rows will be numbered (`@reply`'s three too): the shell keeps the panel's left edge where they will be.
+                model.numberedRowsComing = writing || answering
                 if writing || answering, !composer.isRefining, choices.first?.kind == .original {
                     model.pending = max(0, (writing ? 3 : 1) - (choices.count - 1))
                     model.note = t.tr("\(modelName) 在写…", "\(modelName) is writing…")

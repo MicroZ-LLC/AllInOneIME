@@ -226,7 +226,7 @@ extension SessionServices {
         ItemIcons.shared.onLoaded = { paths in MainActor.assumeIsolated { CandidateView.itemIconsCameIn(paths) } }
         InstantFiles.shared.onKept = { ItemIcons.shared.prefetch($0) }
         // `@open`'s row for AllInOneIME Settings (or the input method) opens this process's settings, in front.
-        FileOpenPolicy.opensOwnApp = { SettingsWindow.shared.show() }
+        FileOpenPolicy.opensOwnApp = { SettingsWindow.shared.show(activating: true) }
         uiWirings += 1
     }
 

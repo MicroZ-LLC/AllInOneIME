@@ -920,9 +920,9 @@ final class CandidateView: NSView {
         var cellsWidth: CGFloat = 0
         if horizontal { (y, cellsWidth) = layoutCells(top: y) }
         let rowsTop = y
-        // Waiting with no rows yet (`@reply`'s "Answering…"): the text where the numbered rows that come will start, so the
-        // panel keeps its left edge as they land (it is placed by it: `CandidatePanel.placement`).
-        textInset = horizontal ? rowLayouts.first?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting ? Metrics.textInsetX : inset
+        // Waiting for numbered rows with none in yet (`@reply`'s "Answering…"): the text where they will start, so the panel
+        // keeps its left edge as they land (it is placed by it: `CandidatePanel.placement`). Not for unnumbered rows to come.
+        textInset = horizontal ? rowLayouts.first?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
         // A column for the icons when any row has one: the text moves right by it.
         let iconColumn = model.rows.contains { $0.icon != nil } ? Metrics.iconSize + Metrics.iconGap : 0
         for (index, row) in model.rows.enumerated() where !horizontal {

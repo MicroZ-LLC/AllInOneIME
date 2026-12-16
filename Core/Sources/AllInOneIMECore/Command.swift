@@ -836,11 +836,13 @@ public struct SearchResult: Equatable, Sendable {
     /// Opening it shows it in the file manager instead (a script or a program, which opening would run: the Mac's
     /// `FileOpenPolicy`); its row says so.
     public var reveals: Bool
+    /// The bundle ID of the app it opens (nil: not an app, or not known), as the platform read it where it made the
+    /// result, off the key's thread: the one @ list shows one row for the copies of an app (`OneAt.unlisted`).
+    public var bundleID: String?
 
     public init(name: String, path: String, isFolder: Bool = false, detail: String? = nil, matchedContent: Bool = false,
                 chineseName: String? = nil, reveals: Bool = false) {
-        self.name = name
-        self.path = path
+        (self.name, self.path) = (name, path)
         self.isFolder = isFolder
         self.detail = detail
         self.matchedContent = matchedContent

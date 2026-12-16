@@ -307,9 +307,9 @@ extension AllInOneIMEInputController {
             // "Add Languages…" and "Add or Reorder Languages…" carry their row (`SettingsSpot`): Settings opens at it, on the
             // page it is on (`SettingsSpot.page`), so a row moved to another page keeps its link. Settings… opens on Common.
             if let spot = (Self.menuItem(from: sender)?.representedObject as? String).flatMap(SettingsSpot.init(rawValue:)) {
-                SettingsWindow.shared.show(page: spot.page, spot: spot)
+                SettingsWindow.shared.show(page: spot.page, spot: spot, activating: true)
             } else {
-                SettingsWindow.shared.show()
+                SettingsWindow.shared.show(activating: true)
             }
         }
     }
@@ -318,7 +318,7 @@ extension AllInOneIMEInputController {
     @objc func checkForUpdates(_ sender: Any?) {
         MainActor.assumeIsolated {
             perform(composer.commitAll(), client: nil)  // the window takes focus from the text field
-            SettingsWindow.shared.show(page: .about)
+            SettingsWindow.shared.show(page: .about, activating: true)
             if UpdateController.shared.available == nil { UpdateController.shared.check(userInitiated: true) }
         }
     }
@@ -336,7 +336,7 @@ extension AllInOneIMEInputController {
                 log.notice("Report an Issue…: no text field being typed in, Settings' sheet")
                 // The app the report is started in (its No AI too): the one in front, read before Settings comes in front.
                 let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-                SettingsWindow.shared.show(page: SettingsSpot.reportIssue.page, spot: .reportIssue)
+                SettingsWindow.shared.show(page: SettingsSpot.reportIssue.page, spot: .reportIssue, activating: true)
                 return SettingsReportDraft.shared.start(config: services.loadSettings(), frontApp: front)
             }
             perform(composer.commitAll(), client: target)

@@ -1,14 +1,16 @@
 import AllInOneIMECore
 import Foundation
 
-/// One row per app in `@open` and one @: the copies of an app on this Mac (the same bundle ID: an old build left in a
-/// project's folder, a second install) are listed as one, under the path of the copy that is opened (`path`). That is
-/// the app index's (`AppIndex`: installed where apps are), else the copy seen first. AllInOneIME's own apps (the input
-/// method and its Settings app) are the one running: the input method's row is this process's bundle, and opening
-/// either shows this process's settings (`FileOpenPolicy.open`), never another copy on disk (it would start a second
-/// input method). Reads an app's Info.plist: off the main thread only, as the rows are made.
+/// One row per app in `@open` and one @: the copies of an app on this Mac (an old build left in a project's folder, a
+/// download not installed) are listed as one, under the path of the copy that is opened (`row`), with the bundle ID the
+/// one @ list tells them apart by (`SearchResult.bundleID`). An app of the app index (`AppIndex`: installed where apps
+/// are) keeps its own row, even with another's bundle ID (Xcode-beta beside Xcode); a copy elsewhere is folded into the
+/// index's app with its bundle ID and file name, else into the copy of them seen first. AllInOneIME's own apps (the input
+/// method and its Settings app) are the one running: the input method's row is this process's bundle, every copy of
+/// Settings is one row, and opening either shows this process's settings (`FileOpenPolicy.open`), never another copy on
+/// disk (it would start a second input method). Reads an app's Info.plist: off the main thread only, as the rows are made.
 public enum AppCopies {
-    /// The copy each bundle ID found outside the index was first listed by.
+    /// The copy each bundle ID and file name found outside the index was first listed by.
     private static let seen = Locked<[String: String]>(initialState: [:])
 
     /// Whether `bundleID` is one of AllInOneIME's own apps.
@@ -25,22 +27,28 @@ public enum AppCopies {
         return nil
     }
 
-    /// The path `path`'s row is listed under: the copy of its app that is opened (the app index's first with its bundle
-    /// ID, `bundleID`, else the first seen; this process's bundle for the input method). `path` itself for anything but
-    /// an app, or an app without a bundle ID.
-    public static func path(for path: String, bundleID known: String? = nil, index: [AppIndex.App] = AppIndex.shared.apps(),
-                            running: Bundle = .main) -> String {
-        guard let id = known ?? bundleID(at: path) else { return path }
-        if id == Updater.bundleID, running.bundleIdentifier == id { return running.bundlePath }
-        if let installed = index.first(where: { !$0.isPlace && $0.bundleID == id }) { return installed.path }
-        return seen.withLock { seen in
-            if let first = seen[id], first == path || FileManager.default.fileExists(atPath: first) { return first }
-            seen[id] = path
+    /// The path `path`'s row is listed under and its app's bundle ID (`bundleID`, else read from it; nil for anything but
+    /// an app): `path` itself for an app of the index (`index`) or anything else; for a copy elsewhere, the index's app
+    /// with its bundle ID and file name, else the first such copy seen; for AllInOneIME's own, this process's bundle
+    /// (`running`, the input method) or the index's Settings app whatever its name.
+    public static func row(for path: String, bundleID known: String? = nil, index: [AppIndex.App] = AppIndex.shared.apps(),
+                           running: Bundle = .main) -> (path: String, bundleID: String?) {
+        guard let id = known ?? bundleID(at: path) else { return (path, nil) }
+        if id == Updater.bundleID, running.bundleIdentifier == id { return (running.bundlePath, id) }
+        let own = isOwn(id), name = (path as NSString).lastPathComponent
+        if !own, index.contains(where: { $0.path == path }) { return (path, id) }
+        if let installed = index.first(where: { app in
+            !app.isPlace && app.bundleID == id && (own || (app.path as NSString).lastPathComponent == name)
+        }) { return (installed.path, id) }
+        let key = own ? id : id + "/" + name
+        return (seen.withLock { seen in
+            if let first = seen[key], first == path || FileManager.default.fileExists(atPath: first) { return first }
+            seen[key] = path
             return path
-        }
+        }, id)
     }
 
-    /// `rows` with each path once, the first kept: the copies of an app, listed under one path (`path(for:)`), are one row.
+    /// `rows` with each path once, the first kept: the copies of an app, listed under one path (`row`), are one row.
     public static func unique(_ rows: [SearchResult]) -> [SearchResult] {
         var listed = Set<String>()
         return rows.filter { listed.insert($0.path).inserted }
