@@ -1,5 +1,5 @@
 // What happens to an open "@" list or unfinished pinyin when a real app's text field loses the focus without a click
-// (Core/Tests/AllInOneIMEHostTests/HostKnownIssues.swift `atListLostOnBlur` is the fake hosts' answer; this asks the
+// (the core's Tests/AllInOneIMEHostTests/HostKnownIssues.swift `atListLostOnBlur` is the fake hosts' answer; this asks the
 // real apps). For each app × way of losing the focus × state it types through the *installed* AllInOneIME, makes the
 // field lose the focus, gives it back, and records the field's text before, while typing, after the loss and after the
 // focus came back, the input method's windows on screen, and whether what was typed is in its clipboard history;

@@ -2710,7 +2710,7 @@ enum SelfTest {
         controller.selectionByAccessibility = false  // the fake field's selection only, never the user's frontmost app's
         controller.services.loadCommandUsage = { CommandUsage() }  // leave the user's command order alone
         // Never the user's own extensions (the extension check makes its own) or plugins (the sections that need one bring
-        // their own: the GitHub plugin from Core/Plugins): what @ lists is the same on every Mac (One @'s "cal" listed a
+        // their own: the GitHub plugin from the core's Plugins): what @ lists is the same on every Mac (One @'s "cal" listed a
         // plugin installed on the Mac before Calendar).
         (controller.services.loadExtensions, controller.services.plugins) = ({ _, _ in .empty }, { _ in [] })
         controller.services.saveCommandUsage = { _ in }

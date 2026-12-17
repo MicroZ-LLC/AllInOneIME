@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Merges reviewed translations into the interface text's String Catalogs.
 
-    Scripts/import-translations.py DIR [--lang CODE]... [--dry-run]
+    Scripts/import-translations.py DIR [--lang CODE]... [--core FOLDER] [--dry-run]
 
 DIR holds one JSON file per language, <code>.json (zh-Hant.json, ja.json, pt-BR.json, ...), each an object that maps
-"<catalog>\t<key>" to the translation of that key: <catalog> is "core" (Core/Resources/Localizable.xcstrings, the
-core's text) or "app" (Resources/Localizable.xcstrings, the macOS app's own), <key> the catalog's key (the English
-format, or a key of its own such as "account.notSubscribed"). Without --lang, every <code>.json in DIR.
+"<catalog>\t<key>" to the translation of that key: <catalog> is "core" (the core's text: Resources/Localizable.xcstrings
+in the core's folder) or "app" (Resources/Localizable.xcstrings, the macOS app's own), <key> the catalog's key (the
+English format, or a key of its own such as "account.notSubscribed"). Without --lang, every <code>.json in DIR.
+
+The core's folder is --core (a clone of the Core repository, MicroZ-LLC/AllInOneIME-Core, whose PR then carries the
+core's translations), else the one Scripts/core-dir.sh names (the clone a `swift package edit allinoneime-core --path
+<clone>` put in place). SwiftPM's own checkout of the core is read, never written (a change there would be lost): with
+it, a translation for the core is refused.
 
 Each value goes in as localizations[<code>].stringUnit = {state: "translated", value}, replacing what that language had
 for the key. English ("en", which only keys of their own have) is never written. A value is refused, and the catalogs
@@ -26,13 +31,11 @@ import collections
 import json
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CATALOGS = {
-    "core": ROOT / "Core" / "Resources" / "Localizable.xcstrings",
-    "app": ROOT / "Resources" / "Localizable.xcstrings",
-}
+CATALOG = pathlib.Path("Resources") / "Localizable.xcstrings"
 TOKEN = re.compile(r"%(?:(%)|(@)|([0-9]+)\$@)")
 
 
@@ -76,8 +79,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("dir", type=pathlib.Path)
     parser.add_argument("--lang", action="append", default=[])
+    parser.add_argument("--core", type=pathlib.Path, help="the core's folder: a clone of the Core repository")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    core = args.core or pathlib.Path(subprocess.run([str(ROOT / "Scripts/core-dir.sh")], cwd=ROOT, text=True,
+                                                    capture_output=True, check=True).stdout.strip())
+    # SwiftPM's checkout (in this repository's .build) is read only.
+    checkout = core.resolve().is_relative_to((ROOT / ".build").resolve())
+    catalogs_at = {"core": core / CATALOG, "app": ROOT / CATALOG}
 
     languages = args.lang or sorted(p.stem for p in args.dir.glob("*.json"))
     if not languages:
@@ -87,7 +96,7 @@ def main():
         print("import-translations: English comes from the code; en.json isn't read")
         languages.remove("en")
 
-    catalogs = {name: read(path) for name, path in CATALOGS.items()}
+    catalogs = {name: read(path) for name, path in catalogs_at.items()}
     refused, warnings = [], []
     counts = collections.Counter()
     for language in languages:
@@ -101,6 +110,10 @@ def main():
             strings = catalogs.get(name, {}).get("strings")
             if strings is None or key not in strings:
                 refused.append(f"{where}: no such key in the catalogs")
+                continue
+            if name == "core" and checkout:
+                refused.append(f"{where}: the core's catalog is SwiftPM's checkout ({core}), never written: give "
+                               "--core <a clone of the Core repository>")
                 continue
             if not isinstance(value, str) or not value:
                 refused.append(f"{where}: empty")
@@ -136,8 +149,9 @@ def main():
     for refusal in refused:
         print(f"refused: {refusal}")
     if not args.dry_run:
-        for name, path in CATALOGS.items():
-            write(catalogs[name], path)
+        for name, path in catalogs_at.items():
+            if not (name == "core" and checkout):
+                write(catalogs[name], path)
     return 1 if refused else 0
 
 

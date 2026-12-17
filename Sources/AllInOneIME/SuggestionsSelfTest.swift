@@ -1,7 +1,7 @@
 import AllInOneIMECore
 import AppKit
 
-/// api.github.com as the GitHub plugin's (Core/Plugins/github) `fetch` reaches it, a stand-in: recorded issues of a
+/// api.github.com as the GitHub plugin's (the core's Plugins/github) `fetch` reaches it, a stand-in: recorded issues of a
 /// made-up repository (octo-org/octo-repo; `issues` unless others are given), the list and each issue by number; every
 /// request kept. Nothing leaves this Mac.
 final class GitHubStandIn: PluginFetcher, @unchecked Sendable {
@@ -58,14 +58,14 @@ extension SelfTest {
         try? FileManager.default.removeItem(at: directory.appendingPathComponent("coding-packs"))
     }
 
-    /// The GitHub plugin (Core/Plugins/github) copied into `folder` with its issues enabled in `controller`, its script
+    /// The GitHub plugin (the core's Plugins/github) copied into `folder` with its issues enabled in `controller`, its script
     /// run here with a stand-in for api.github.com (`GitHubStandIn`, with `issues`): what enabled them, to give the
     /// settings again with another Insert. Nil: it didn't load (a failed check says so).
     static func useGitHubPlugin(_ controller: AllInOneIMEInputController, in folder: URL,
                                 issues listed: [(number: Int, title: String, state: String)] = GitHubStandIn.issues) -> CompletionSourceApproval? {
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard let source = coreFile("Plugins/github", for: "the GitHub plugin from Core/Plugins/github") else { return nil }
+        guard let source = coreFile("Plugins/github", for: "the GitHub plugin from the core's Plugins/github") else { return nil }
         guard (try? FileManager.default.copyItem(at: source, to: folder.appendingPathComponent("github"))) != nil,
               let github = PluginStore.load(from: folder).plugins.first(where: { $0.name == "github" }),
               let issues = github.manifest.completions.first, let approval = CompletionSourceApproval(enabling: issues, of: github) else {
@@ -84,17 +84,15 @@ extension SelfTest {
         return approval
     }
 
-    /// `path` in the repository's Core/ (the GitHub plugin, a coding pack: the app doesn't carry them), for `what`: in the
-    /// checkout ALLINONEIME_SOURCE_ROOT names, else in the one this build was made from (this file's place in it, a path
-    /// on the Mac that built it). Nil when it isn't there, said once: skipped when that checkout isn't on this Mac (the
-    /// app built on another), failed when it is, without the file.
+    /// `path` in the core's package (`coreFolder`: the GitHub plugin, a coding pack, which the app doesn't carry), for
+    /// `what`. Nil when it isn't there, said once: skipped when no folder was named and the checkout of the core this
+    /// build was made from isn't on this Mac (the app built on another), failed otherwise.
     static func coreFile(_ path: String, for what: String) -> URL? {
-        let named = ProcessInfo.processInfo.environment["ALLINONEIME_SOURCE_ROOT"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-        let root = named ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let url = root.appendingPathComponent("Core", isDirectory: true).appendingPathComponent(path)
+        let (core, named) = coreFolder
+        let url = core.appendingPathComponent(path)
         if FileManager.default.fileExists(atPath: url.path) { return url }
-        if named == nil, !FileManager.default.fileExists(atPath: root.appendingPathComponent("Core").path) {
-            print("  the checkout this build was made from, \(root.path), isn't on this Mac: ALLINONEIME_SOURCE_ROOT=<a checkout of it> runs this")
+        if !named, !FileManager.default.fileExists(atPath: core.path) {
+            print("  the core's checkout this build was made from, \(core.path), isn't on this Mac: ALLINONEIME_CORE_DIR=<the core's folder> runs this")
             skip(what, noSourceTree)
         } else {
             check(false, "\(what): no \(url.path)")
@@ -102,13 +100,13 @@ extension SelfTest {
         return nil
     }
 
-    /// Suggestions v1 end to end, in the fake field with the candidate panel: the GitHub plugin (Core/Plugins/github)
+    /// Suggestions v1 end to end, in the fake field with the candidate panel: the GitHub plugin (the core's Plugins/github)
     /// installed in the self-test's folder and its issues enabled, its script run here with a stand-in for
     /// api.github.com (`GitHubStandIn`). "#12" shows its rows (the list's, then the live query, asked once 2 characters
     /// follow "#"), the first chosen from the start (decision 31), Tab inserts what wasn't typed of it; in Slack (a chat
     /// app) Return inserts the issue with its address too, and after → Return is Slack's. The child process a completion
     /// script runs in (`--run-plugin … --completion load`). Code (decision 22): a tap
-    /// of Shift after the languages, its Python pack's rows (Core/CodingPacks), Return taking one at once, a snippet's
+    /// of Shift after the languages, its Python pack's rows (the core's CodingPacks), Return taking one at once, a snippet's
     /// caret, the menu bar icon's mark, the long press saying Translate as You Type isn't available there, an app that
     /// starts in it. Everything left as it was found.
     static func testSuggestions(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
@@ -129,14 +127,14 @@ extension SelfTest {
         }
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard let source = coreFile("Plugins/github", for: "the GitHub plugin from Core/Plugins/github") else { return }
+        guard let source = coreFile("Plugins/github", for: "the GitHub plugin from the core's Plugins/github") else { return }
         guard (try? FileManager.default.copyItem(at: source, to: folder.appendingPathComponent("github"))) != nil,
               let github = PluginStore.load(from: folder).plugins.first(where: { $0.name == "github" }),
               let issues = github.manifest.completions.first else {
             return check(false, "the GitHub plugin from \(source.path), with its issues source")
         }
         check(issues.prefix == "#" && issues.list && issues.query && issues.queryMinChars == 2 && github.manifest.preferences.count == 2,
-              "Core/Plugins/github: #, a list and a query from 2 characters, two preferences (\(github.manifest.completions.count) source)")
+              "the core's Plugins/github: #, a list and a query from 2 characters, two preferences (\(github.manifest.completions.count) source)")
         let standIn = GitHubStandIn()
         var services = saved.services
         services.store = SuggestionsStore()
@@ -232,7 +230,7 @@ extension SelfTest {
         controller.commitComposition(client)
         client.bundleIDOverride = "com.example.editor"
         controller.activateServer(client)
-        let python = coreFile("CodingPacks/python.json", for: "the Python pack from Core/CodingPacks")
+        let python = coreFile("CodingPacks/python.json", for: "the Python pack from the core's CodingPacks")
         if let python, let pack = try? Data(contentsOf: python), (try? SuggestionsShared.packs.keep(pack, language: "python")) != nil {
             SuggestionsShared.packsChanged()
             controller.services.suggestions.codingPacks = { SuggestionsShared.codingPacks }
@@ -472,9 +470,9 @@ extension SelfTest {
         check(press(controller, client, "\t", code: VirtualKey.tab) && client.inserted.last == " Fix login",
               "Tab inserts what wasn't typed of \"tk-12 Fix login\": \"\(client.inserted.last ?? "")\"")
 
-        // Code (its Python pack from Core/CodingPacks for the while): its rows with the same keys as everywhere (decision
+        // Code (its Python pack from the core's CodingPacks for the while): its rows with the same keys as everywhere (decision
         // 31): the first chosen from the start, Return puts it in.
-        let python = coreFile("CodingPacks/python.json", for: "the Python pack from Core/CodingPacks")
+        let python = coreFile("CodingPacks/python.json", for: "the Python pack from the core's CodingPacks")
         if let python, let pack = try? Data(contentsOf: python), (try? SuggestionsShared.packs.keep(pack, language: "python")) != nil {
             SuggestionsShared.packsChanged()
             controller.services.suggestions.codingPacks = { SuggestionsShared.codingPacks }

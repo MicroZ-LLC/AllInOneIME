@@ -30,7 +30,7 @@ SIGN_HASH = $(firstword $(SIGN_CERT))
 TIMESTAMP = $(if $(findstring Developer ID,$(SIGN_CERT)),--timestamp)
 # A provisioning profile to build the input method with (empty: none, as before): it grants the keychain entitlements
 # (Scripts/profile-entitlements.sh), so keys go to the data protection keychain and can sync through iCloud Keychain
-# (Core/Sources/AllInOneIMECore/KeySync.swift); without one they stay in the login keychain. A development build opts in
+# (the core's Sources/AllInOneIMECore/KeySync.swift); without one they stay in the login keychain. A development build opts in
 # with `make app PROFILE=<the Development profile, kept outside the repository> SIGN_IDENTITY=<a certificate it lists>`;
 # `make dmg` uses the Developer ID one, committed (every shipped copy carries it). A profile that doesn't fit the
 # signature makes macOS kill the input method at launch, so it is checked first and the built app is run once after.
@@ -48,8 +48,12 @@ ENTITLEMENTS := $(BUILD_DIR)/AllInOneIME.entitlements
 # Architectures to build for; empty: this Mac's. `make dmg` builds for both (DIST_ARCHS).
 ARCHS ?=
 SWIFT_BUILD = swift build -c $(CONFIG) $(foreach arch,$(ARCHS),--arch $(arch))
-# The core, the package every platform's shell shares (this one is macOS's).
-CORE := Core
+# The core, the package every platform's shell shares (this one is macOS's): the Core repository
+# (MicroZ-LLC/AllInOneIME-Core) at the commit Package.swift pins, in SwiftPM's checkout of it, or the folder a `swift
+# package edit allinoneime-core --path <clone>` put in its place (Scripts/core-dir.sh says which; ALLINONEIME_CORE_DIR
+# overrides it). Its scripts this Makefile runs (SwiftLint, the size ratchet, the test retry, the hosted runner's skips)
+# and its coding and language packs are read from there. Looked up once, by the first rule that uses it.
+CORE = $(eval CORE := $(or $(shell Scripts/core-dir.sh),$(error the core's package isn't there: swift package resolve)))$(CORE)
 
 # Level one: official librime release build (BSD-3) and the rime-ice dictionaries (GPL-3.0).
 LIBRIME_VERSION := 1.16.1
@@ -159,7 +163,7 @@ QUICK_BUILT := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
 
-# The Chinese language pack (Core/Sources/AllInOneIMECore/LanguagePack.swift): rime-ice's data, prebuilt, and, since
+# The Chinese language pack (the core's Sources/AllInOneIMECore/LanguagePack.swift): rime-ice's data, prebuilt, and, since
 # 1.1.0, rime-ice's Lua scripts and lunar database (its lua/, rime-ice's LICENSE beside them: GPL-3.0, never the app's
 # since 0.7.7), Quick's data and the Cangjie shape codes' table (QUICK_DATA: what has a GPL header, or only goes with it).
 # The app ships English only; users download the pack in Settings → Input.
@@ -173,12 +177,12 @@ PACK_MIN_APP := 0.7.7
 PACK_NAME    := $(PACK_ID)-$(PACK_VERSION)
 PACK         := $(BUILD_DIR)/packs/$(PACK_NAME).tar.xz
 PACK_URL     := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download/$(PACK_NAME)/$(PACK_NAME).tar.xz
-# Korean and Hindi: their tables, kept in this repository (Core/LanguagePacks/<id>/), the same way.
+# Korean and Hindi: their tables, kept in the core's repository (its LanguagePacks/<id>/), the same way.
 KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check redaction-words dmg update-zip update-manifest update-test test test-core test-mac check-ios lint lint-baseline swiftlint ratchet portable changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-baseline swiftlint ratchet core-pin changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -297,22 +301,22 @@ $(OPENCC_BUILT):
 build: deps
 	$(SWIFT_BUILD) --product $(APP_NAME)
 
-# The core's resources (Core/Package.swift: AllInOneIMECore's RedactionWords.txt), in the bundle SwiftPM builds beside
-# the binary ("<the core's package name>_<target>"). The input method carries it in Contents/Resources, where the core
+# The core's resources (the core's Package.swift: AllInOneIMECore's RedactionWords.txt), in the bundle SwiftPM builds
+# beside the binary ("<the core's package name>_<target>", whether the core comes by URL or from a folder). The input method carries it in Contents/Resources, where the core
 # looks (CoreResources); without it no English word would be known and far more taken for a key, so `app` fails instead.
 CORE_RESOURCES := AllInOneIME-Core_AllInOneIMECore.bundle
 
 # The interface text in languages other than Simplified Chinese and English (those two are in the code): two String
-# Catalogs, the core's (Core/Resources/Localizable.xcstrings) and the app's own text's (Resources/), merged into one (a
-# key in both fails) and compiled by Xcode's xcstringstool into <code>.lproj/Localizable.strings (and .stringsdict),
-# which go into the input method, AllInOneIME Settings and the installer. The English text is the key (`tr` in
-# AllInOneIMEText). `make strings` adds the code's new texts to the catalogs, the core's first (the core's Strings
-# plugin, Core/Scripts/strings/main.swift), and moves a text whose code moved from the app to the core to the core's
-# catalog, with its translations (Core/Scripts/strings-test.sh, part of `make test`, checks that); `make strings-check`,
-# part of `make test`, fails when one is missing or a language in them lacks a translation. Both also run
-# Core/Scripts/key-names.py: the catalog's names for the keys ("Espace") written for the footer's keycaps.
+# Catalogs, the core's (its Resources/Localizable.xcstrings, in the Core repository) and the app's own text's
+# (Resources/), merged into one (a key in both fails) and compiled by Xcode's xcstringstool into
+# <code>.lproj/Localizable.strings (and .stringsdict), which go into the input method, AllInOneIME Settings and the
+# installer. The English text is the key (`tr` in AllInOneIMEText). `make strings` adds this package's new texts to its
+# catalog, with the core's catalog as the base (the core's Strings plugin, run here, reads the core's sources and catalog
+# from its checkout); `make strings-check`, part of `make lint` and `make test-mac`, fails when one is missing, a
+# language lacks a translation, or a key is in both catalogs (text whose code moved to the core: the core's PR adds it
+# to the core's catalog with its translations, and this one drops it). The core's own catalog and the keys' names are
+# the Core repository's `make strings`. The built tables are made again when the pin moves (Package.resolved).
 STRINGS        := Resources/Localizable.xcstrings
-CORE_STRINGS   := $(CORE)/Resources/Localizable.xcstrings
 STRINGS_MERGED := $(BUILD_DIR)/Localizable.xcstrings
 STRINGS_BUILD  := $(BUILD_DIR)/strings
 # --disable-sandbox: in SwiftPM's plugin sandbox, macOS 27.2 never answers the plugin's first folder listing (its
@@ -320,27 +324,17 @@ STRINGS_BUILD  := $(BUILD_DIR)/strings
 SWIFT_PLUGIN   := --disable-sandbox --allow-writing-to-package-directory
 STRINGS_TOOL   := swift package $(SWIFT_PLUGIN) strings
 
-$(STRINGS_BUILD): $(STRINGS) $(CORE_STRINGS)
+$(STRINGS_BUILD): $(STRINGS) Package.resolved
 	rm -rf $@ && mkdir -p $@
 	$(STRINGS_TOOL) --merge $(STRINGS_MERGED)
 	xcrun xcstringstool compile $(STRINGS_MERGED) --output-directory $@
 	touch $@
 
 strings:
-	swift package --package-path $(CORE) $(SWIFT_PLUGIN) strings
 	$(STRINGS_TOOL)
-	python3 $(CORE)/Scripts/key-names.py
 
 strings-check:
-	swift package --package-path $(CORE) $(SWIFT_PLUGIN) strings --check
 	$(STRINGS_TOOL) --check
-	python3 $(CORE)/Scripts/key-names.py --check
-
-# Core/Sources/AllInOneIMECore/Resources/RedactionWords.txt, the English words the key detector knows, from the pinned
-# copy of /usr/share/dict/web2 (Webster's Second International, public domain): a resource of the core, which the app
-# carries in its resource bundle (CORE_RESOURCES).
-redaction-words:
-	cd $(CORE) && swift Scripts/make-redaction-words.swift
 
 app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resources/AppIcon.icns Resources/user-guide.md
 	rm -rf "$(APP)"
@@ -586,10 +580,10 @@ update-manifest:
 		--notes "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v$(VERSION)" \
 		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)"
 
-# The tests, in two halves: `make test-core`, the core's (Core/, a package of its own), and `make test-mac`, the macOS
-# shell's. CI runs them side by side, the core's on GitHub's Linux and macOS machines and the shell's on the Mac mini,
-# each only when the change can affect it (quality.yml, Scripts/test-scope.sh). `make test` runs both, the second even
-# when the first fails.
+# The tests: `make test` is `make test-mac`, the macOS shell's, which CI runs on the Mac mini when the change can affect
+# it (quality.yml, Scripts/test-scope.sh). The core's own tests, its build for iOS and its portability guards are the
+# Core repository's (its `make test` and `make lint`, run by its own Quality gate on GitHub's machines); `make test-mac`
+# runs only those of the core's tests that need this package's input method, or the Mac mini, against the pinned core.
 # The tests never read this Mac's AWS files: a test whose settings pick Bedrock (the default provider, which autocomplete
 # now asks) without stubbing the credentials would otherwise send a real, billed request.
 TEST_AWS := AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
@@ -597,7 +591,7 @@ TEST_AWS := AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=
 # adds none when one waits, and many tests wait on theirs: for a session's work (`FakeHost.settle`), for a child process,
 # for the input method compiled into one (this package's issue suites, eight of them, each for the whole compile), so the
 # other tests stood still until one of those ended (a git call's 1 s timeout measured 15 s). GCD's queues start another
-# thread when one waits. (Core/Scripts/test.sh, which runs the core's tests, sets these too.)
+# thread when one waits. (The core's Scripts/test.sh, which runs its tests in its repository, sets these too.)
 TEST_THREADS := SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES=0
 # At most 32 tests at a time (Swift Testing's experimental setting; a toolchain without it ignores it). Those queues have
 # 64 threads in all (macOS' kern.wq_max_constrained_threads), and a test whose body waits holds one: with every test
@@ -615,36 +609,29 @@ TEST_THREADS += ALLINONEIME_LOGIN_SHELL_TIMEOUT=60
 # Each `swift test` with a TMPDIR of its own, removed when it ends (Scripts/test-tmpdir.sh), for what reads it (swiftc,
 # the shell's children); the tests remove what they put in FileManager's temporary directory (TestScratch).
 TEST_TMP := Scripts/test-tmpdir.sh
-# A test that failed is run again once, alone and one at a time (Core/Scripts/retry-failed-tests.sh): one that passes
-# then failed under the machine's load (CI's timeouts), and is named as flaky (a GitHub warning) instead of failing.
-TEST_RETRY := $(CORE)/Scripts/retry-failed-tests.sh
+# A test that failed is run again once, alone and one at a time (the core's Scripts/retry-failed-tests.sh): one that
+# passes then failed under the machine's load (CI's timeouts), and is named as flaky (a GitHub warning) instead of
+# failing.
+TEST_RETRY = $(CORE)/Scripts/retry-failed-tests.sh
+# Where the core's tests are built: a folder of this checkout's, never the core's checkout (SwiftPM's, which stays as
+# it was resolved; CI keeps .build between runs).
+CORE_TESTS_BUILD := $(CURDIR)/.build/core-tests
 
-test:
-	@status=0; $(MAKE) test-core || status=$$?; $(MAKE) test-mac || exit; exit $$status
+test: test-mac
 
-# The core's half, nothing of `make deps` needed: its lint guards (platform-neutral, standalone: `portable`, below), its
-# build for iOS and in release, the String Catalog tool's check, Core/.split-paths' paths free in the root; then its
-# tests, offline (Core/Scripts/test.sh), but for those that run the input method's debug build as their child process
-# (Scripts/core-tests-with-app.sh), which `make test-mac` runs, as it does those a hosted CI runner is too slow for
-# (Core/Scripts/hosted-runner-skips.txt, skipped there only: ALLINONEIME_CI_HOSTED=1). CI runs it on an export of Core/
-# alone (CORE=../core).
-test-core: check-ios portable
-	$(CORE)/Scripts/check-core-standalone.sh --release
-	$(CORE)/Scripts/strings-test.sh
-	$(CORE)/Scripts/retry-failed-tests-test.sh
-	with_app=$$(Scripts/core-tests-with-app.sh $(CORE)) && $(CORE)/Scripts/test.sh --skip "$$with_app"
-
-# The macOS shell's half: the input method's debug build, the core's tests that run it as their child process and those
-# GitHub's hosted runner is too slow for (Core/Scripts/hosted-runner-skips.txt: core-test skips them there; checked to
-# name those tests and no others), then this package's tests (rime-ice's data is there after `make deps`: a Rime test
-# without it fails, not skips). This package's tests run even when the core's fail.
+# The macOS shell's tests: the input method's debug build, then the core's tests that run it as their child process
+# (Scripts/core-tests-with-app.sh) and those GitHub's hosted runner is too slow for (the core's
+# Scripts/hosted-runner-skips.txt: the Core repository's CI skips them; checked to name those tests and no others), from
+# the pinned core (its checkout, built in CORE_TESTS_BUILD), then this package's tests (rime-ice's data is there after
+# `make deps`: a Rime test without it fails, not skips), told where the core is (ALLINONEIME_CORE_DIR: the tests that
+# read its files, Tests/AllInOneIMEMacTests/CoreCheckout.swift). This package's tests run even when the core's fail.
 test-mac: deps strings-check
 	python3 -B -m unittest Scripts/test_changelog.py
 	swift build --product $(APP_NAME)
 	@with_app=$$(Scripts/core-tests-with-app.sh $(CORE)) || exit; \
-	hosted=$$($(TEST_TMP) $(CORE)/Scripts/hosted-runner-skips.sh --check --package-path $(CORE)) || exit; status=0; \
-	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_TEST_BINARY="$$(swift build --show-bin-path)/$(APP_NAME)" $(TEST_TMP) $(TEST_RETRY) swift test --package-path $(CORE) --filter "$$with_app|$$hosted" || status=$$?; \
-	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_REQUIRE_RIME_DATA=1 $(TEST_TMP) $(TEST_RETRY) swift test $(if $(TEST_SKIP),--skip "$(TEST_SKIP)") || exit; \
+	hosted=$$($(TEST_TMP) $(CORE)/Scripts/hosted-runner-skips.sh --check --package-path $(CORE) --scratch-path $(CORE_TESTS_BUILD)) || exit; status=0; \
+	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_TEST_BINARY="$$(swift build --show-bin-path)/$(APP_NAME)" $(TEST_TMP) $(TEST_RETRY) swift test --package-path $(CORE) --scratch-path $(CORE_TESTS_BUILD) --filter "$$with_app|$$hosted" || status=$$?; \
+	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_CORE_DIR="$(CORE)" ALLINONEIME_REQUIRE_RIME_DATA=1 $(TEST_TMP) $(TEST_RETRY) swift test $(if $(TEST_SKIP),--skip "$(TEST_SKIP)") || exit; \
 	exit $$status
 
 # The tests that need windows really drawn on screen (Scripts/on-screen-tests.txt), alone: on an unlocked Mac, when CI
@@ -653,26 +640,26 @@ test-screen: deps
 	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_REQUIRE_RIME_DATA=1 $(TEST_TMP) swift test --filter "$$(paste -sd'|' - < Scripts/on-screen-tests.txt)"
 
 # The static checks, the gate every change passes before it merges (AGENTS.md; CI's quality.yml runs it on each PR):
-# SwiftLint's rules (.swiftlint.yml) and the size ratchet (Scripts/check-ratchet.sh), both against today's baselines so
-# that only new problems fail; the core's portability and standalone guards and the split paths; the string tables;
-# the changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
-# against its table: Scripts/test-scope-test.sh).
-# LINT_BASE=<a commit> (CI: the PR's base) also fails when a baseline went up since it, or a changelog's unreleased
-# section was edited by hand. `make lint-baseline` lowers the baselines after a fix. `make check` is everything a PR
-# has to pass: lint, then test.
-lint: swiftlint ratchet portable strings-check changelog-check scope-check
+# SwiftLint's rules (.swiftlint.yml) and the size ratchet (Scripts/oversized-files.txt), both against this repository's
+# baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
+# SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
+# changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
+# against its table: Scripts/test-scope-test.sh); the core's pin (Scripts/check-core-pin.sh, after its own test: the
+# pinned commit is on the Core repository's release branch, and never moves back; needs the network).
+# LINT_BASE=<a commit> (CI: the PR's base) also fails when a baseline went up or the pin moved back since it, or a
+# changelog's unreleased section was edited by hand. `make lint-baseline` lowers the baselines after a fix. `make check`
+# is everything a PR has to pass: lint, then test. The core's own lint is the Core repository's.
+lint: swiftlint ratchet strings-check changelog-check scope-check core-pin
 
 swiftlint:
-	Scripts/swiftlint.sh
+	$(CORE)/Scripts/swiftlint.sh
 
 ratchet:
-	Scripts/check-ratchet.sh $(if $(LINT_BASE),--base $(LINT_BASE))
+	$(CORE)/Scripts/check-ratchet.sh $(if $(LINT_BASE),--base $(LINT_BASE)) Sources
 
-portable:
-	$(CORE)/Scripts/check-core-portable-test.sh
-	$(CORE)/Scripts/check-core-portable.sh
-	$(CORE)/Scripts/check-core-standalone.sh
-	Scripts/check-split-paths.sh
+core-pin:
+	Scripts/check-core-pin-test.sh
+	Scripts/check-core-pin.sh $(if $(LINT_BASE),--base $(LINT_BASE))
 
 changelog-check:
 	python3 Scripts/changelog.py check $(if $(LINT_BASE),--base $(LINT_BASE))
@@ -681,15 +668,10 @@ scope-check:
 	Scripts/test-scope-test.sh
 
 lint-baseline:
-	Scripts/swiftlint.sh --write-baseline
-	Scripts/check-ratchet.sh --update
+	$(CORE)/Scripts/swiftlint.sh --write-baseline
+	$(CORE)/Scripts/check-ratchet.sh --update Sources
 
 check: lint test
-
-# The core compiled for iOS, where there is no Process, Carbon or home folder: what keeps it from leaning on the Mac
-# (Core/Scripts/check-core-portable.sh checks its imports). Needs Xcode's iOS SDK; built in Core/.build/ios.
-check-ios:
-	cd $(CORE) && xcodebuild -scheme AllInOneIMECore -destination generic/platform=iOS -derivedDataPath .build/ios -quiet build
 
 # The Chinese pack's data as the pack has it, in this checkout's build folder: rime-ice's (RIME_DATA, cloned: on APFS
 # it takes no room: its lua/, the scripts and lunar.db, with rime-ice's LICENSE put beside them) with the pack's own
@@ -714,7 +696,7 @@ pack: $(RIME_BUILT) $(QUICK_BUILT)
 # Every pack: Chinese, Korean, Hindi.
 packs: pack $(KO_PACK) $(HI_PACK)
 
-# The coding language packs (Core/CodingPacks/, the Code input's: Settings → Input), each one JSON file: build/coding-packs/
+# The coding language packs (the core's CodingPacks/, the Code input's: Settings → Input), each one JSON file: build/coding-packs/
 # <language>-<version>.json, a release asset of the language library like the input languages' packs, and its entry for
 # the signed coding-packs.json (.json.entry; `swift Scripts/build-packs-index.swift --coding OUT_DIR
 # build/coding-packs/*.entry`). The minimum app version is this one.
@@ -732,10 +714,11 @@ coding-packs:
 		&& echo "Built $(CODING_PACKS_DIR)/$$name.json ($$size bytes), sha256 $$sha" || exit 1; \
 	done
 
-$(KO_PACK): $(CORE)/LanguagePacks/ko-hangul/hangul.json
+# Made again when the pin moves (the tables are the core's, in its checkout).
+$(KO_PACK): Package.resolved
 	Scripts/make-language-pack.sh $(CORE)/LanguagePacks/ko-hangul ko-hangul 1.0.0 $(VERSION) "AllInOneIME" "$(PACK_RELEASES)/ko-hangul-1.0.0/ko-hangul-1.0.0.tar.xz" $@
 
-$(HI_PACK): $(CORE)/LanguagePacks/hi-phonetic/hindi.json
+$(HI_PACK): Package.resolved
 	Scripts/make-language-pack.sh $(CORE)/LanguagePacks/hi-phonetic hi-phonetic 1.0.0 $(VERSION) "AllInOneIME" "$(PACK_RELEASES)/hi-phonetic-1.0.0/hi-phonetic-1.0.0.tar.xz" $@
 
 # The Chinese pack from this checkout's data, into the installed input method's packs folder, without a
@@ -796,10 +779,12 @@ status:
 # no Bedrock credentials, no Electron harness, no on-device model, the app run on a Mac without this checkout and no
 # ALLINONEIME_SOURCE_ROOT naming one): 2 isn't a pass, and fails this target (and
 # `screenshots`) as 1 does, saying which. Its last line, SELFTEST-RESULT {...}, has the counts and the outcome as JSON.
+# The core's folder (CORE: what the self-test reads of the core that the app doesn't carry, the GitHub plugin and a
+# coding pack) goes to it as ALLINONEIME_CORE_DIR.
 OUT ?= /tmp/allinoneime-selftest
 ELECTRON_HARNESS ?=
 selftest: app
-	@status=0; $(if $(ELECTRON_HARNESS),ALLINONEIME_ELECTRON_HARNESS="$(abspath $(ELECTRON_HARNESS))") \
+	@status=0; $(if $(ELECTRON_HARNESS),ALLINONEIME_ELECTRON_HARNESS="$(abspath $(ELECTRON_HARNESS))") ALLINONEIME_CORE_DIR="$(CORE)" \
 		"$(APP)/Contents/MacOS/$(APP_NAME)" --selftest "$(OUT)" --rime-data "$(abspath $(RIME_DATA))" || status=$$?; \
 	case $$status in \
 		0) ;; \
@@ -905,7 +890,7 @@ cli:
 	@echo "Run: $$(swift build -c $(CONFIG) --show-bin-path)/allinoneime-cli <sentence>"
 
 clean:
-	rm -rf .build "$(BUILD_DIR)" $(CORE)/.build
+	rm -rf .build "$(BUILD_DIR)"
 
 # ThirdParty only when it is this checkout's own folder: never a shared one, a link to one or the one
 # ALLINONEIME_THIRDPARTY names.

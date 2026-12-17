@@ -3,10 +3,11 @@
 # holds back (AGENTS.md) is shrinking. Markdown on stdout: the files over the size limit and their trend
 # (Scripts/oversized-files.txt now and 1, 4 and 12 weeks ago, from git history), SwiftLint's baseline and its trend
 # (.swiftlint.baseline.json), duplicated code (a built-in detector: runs of 12 or more identical lines of code in
-# two places), unused code (Periphery, pinned and checksummed like SwiftLint, when `--periphery` is given and it
-# runs; skipped otherwise), and the tests the quality gate's runs found flaky (from the folder `--flaky` names: health.yml
-# fills it with the test jobs' flaky-tests-* artifacts), and how many of the Mac mini's runs skipped the on-screen
-# tests because its screen was locked (the on-screen-tests-* artifacts). Read-only: it changes nothing in the repository.
+# two places, in this repository's Sources/: the core's are the Core repository's), unused code (Periphery, pinned and
+# checksummed like SwiftLint, when `--periphery` is given and it runs; skipped otherwise), and the tests the quality
+# gate's runs found flaky (from the folder `--flaky` names: health.yml fills it with the test jobs' flaky-tests-*
+# artifacts), and how many of the Mac mini's runs skipped the on-screen tests because its screen was locked (the
+# on-screen-tests-* artifacts). Read-only: it changes nothing in the repository.
 #
 #   python3 Scripts/health-report.py [--periphery] [--flaky FOLDER] [--on-screen FOLDER] > report.md
 
@@ -23,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCOPE = ("Sources", "Core/Sources")
+SCOPE = ("Sources",)
 WINDOW = 12  # lines of code in a row that count as a duplicate
 PERIPHERY = ("3.8.0", "07d4e286e31dd79164df39097e0b59f533c94badbe18158464a455ea88a166d7")
 WEEKS = (1, 4, 12)
@@ -74,7 +75,10 @@ def trend(now: float, past: dict[int, float | None]) -> str:
 
 
 def sizes_section(past_commits: dict[int, str]) -> list[str]:
-    report = subprocess.run([str(ROOT / "Scripts/check-ratchet.sh"), "--report"], cwd=ROOT, text=True,
+    # The size ratchet is the core's script (one copy, in its checkout: Scripts/core-dir.sh), run on this repository.
+    core = subprocess.run([str(ROOT / "Scripts/core-dir.sh")], cwd=ROOT, text=True, capture_output=True,
+                          check=True).stdout.strip()
+    report = subprocess.run([str(Path(core) / "Scripts/check-ratchet.sh"), "--report", *SCOPE], cwd=ROOT, text=True,
                             capture_output=True, check=True).stdout
     rows = [line.split() for line in report.splitlines() if line.strip()]
     past = {weeks: oversized(at(commit, "Scripts/oversized-files.txt")) for weeks, commit in past_commits.items()}
@@ -82,7 +86,7 @@ def sizes_section(past_commits: dict[int, str]) -> list[str]:
     total = sum(now_sizes.values())
     lines = ["## Files over the size limit", "",
              "Lines of code (not blank, not only a comment) in the shipped Swift files over the limit "
-             "(Scripts/check-ratchet.sh); none may grow. Trend: the value then (the change since).", "",
+             "(Scripts/oversized-files.txt); none may grow. Trend: the value then (the change since).", "",
              "| | now | 1 week ago | 4 weeks ago | 12 weeks ago |", "|---|---|---|---|---|",
              f"| files | {len(now_sizes)} | " + trend(len(now_sizes), {w: len(p) if p is not None else None
                                                                     for w, p in past.items()}) + " |",
@@ -196,9 +200,9 @@ def periphery_section() -> list[str]:
 
 
 def flaky_section(folder: Path | None) -> list[str]:
-    """The tests that failed under the machine's load and passed alone (Core/Scripts/retry-failed-tests.sh counts them
-    as passed) in the quality gate's runs: `folder` holds a folder per test job (core-linux, core-macos, mac), in it one
-    per run that had any, each with that run's flaky-tests.txt, a test a line; and unread.txt, an artifact a line, when
+    """The tests that failed under the machine's load and passed alone (the core's Scripts/retry-failed-tests.sh counts
+    them as passed) in the quality gate's runs: `folder` holds a folder per test job (mac; the core's own test jobs keep
+    theirs in the Core repository), in it one per run that had any, each with that run's flaky-tests.txt, a test a line; and unread.txt, an artifact a line, when
     some couldn't be downloaded (those runs are left out, so the section says it is partial, never "None")."""
     out = ["## Flaky tests", ""]
     if folder is None:

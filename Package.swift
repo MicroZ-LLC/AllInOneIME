@@ -2,11 +2,10 @@
 import PackageDescription
 
 // The macOS shell: the input method, its command line, AllInOneIME Settings and the installer. What every platform
-// shares is the core, Core/ (a package of its own).
+// shares is the core, a package of its own in its own repository (MicroZ-LLC/AllInOneIME-Core).
 
-/// The core's package: every product of it goes through `core`, so that when the core comes from its own repository
-/// (`.package(url:)`, whose identity is "allinoneime-core") only this changes.
-let corePackage = "core"
+/// The core's package (the URL's identity): every product of it goes through `core`.
+let corePackage = "allinoneime-core"
 func core(_ product: String) -> Target.Dependency { .product(name: product, package: corePackage) }
 
 /// Official librime release build, unpacked by `make deps` into ThirdParty: $ALLINONEIME_THIRDPARTY if it is set (an
@@ -15,6 +14,12 @@ func core(_ product: String) -> Target.Dependency { .product(name: product, pack
 let thirdParty = Context.environment["ALLINONEIME_THIRDPARTY"].flatMap { $0.isEmpty ? nil : $0 }
     ?? Context.packageDirectory + "/ThirdParty"
 let rimeLib = thirdParty + "/librime/dist/lib"
+
+/// The core's commit. During a cycle a commit on the Core repository's release-X.Y.Z; at release the version, tagged
+/// vX.Y.Z on that commit, replaces it (`exact:`). Scripts/check-core-pin.sh (`make lint`) checks both. After a change,
+/// `swift package resolve` (Package.resolved holds the pin). To build on a local clone of the core instead:
+/// `swift package edit allinoneime-core --path <clone>` (`swift package unedit allinoneime-core` ends it).
+let coreRevision = "7452052b5bd32fbfd6778ca141c7564e01589bcb"
 
 /// FoundationModels (Apple's on-device model, macOS 26) is weak-linked: the app still runs on macOS 14. On everything
 /// here that links the core (Scripts/check-weak-links.sh checks the built binaries).
@@ -28,7 +33,7 @@ let package = Package(
         .executable(name: "AllInOneIME", targets: ["AllInOneIME"]),
         .executable(name: "allinoneime-cli", targets: ["allinoneime-cli"]),
     ],
-    dependencies: [.package(path: "Core")],
+    dependencies: [.package(url: "https://github.com/MicroZ-LLC/AllInOneIME-Core.git", revision: coreRevision)],
     targets: [
         // The macOS shell's library: what only the Mac has (Carbon key layouts, code signing, Spotlight, AppleScript,
         // the login shell, git through posix_spawn, the updater's install) and `Platform.mac`, which the input method, its
@@ -81,7 +86,7 @@ let package = Package(
         ),
 
         // The macOS shell's tests: its library's, and those that read the app's own files (the Info.plists, the input
-        // method's sources). The core's tests are Core's.
+        // method's sources). The core's tests are the Core repository's.
         .testTarget(
             name: "AllInOneIMEMacTests",
             dependencies: ["AllInOneIMEMac", core("AllInOneIMECore"), core("AllInOneIMETestSupport")],

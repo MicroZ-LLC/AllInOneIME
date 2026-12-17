@@ -6,7 +6,8 @@ import os
 /// The developer's IMK call recorder: every call the input method's controller makes of a field's client
 /// (`IMKTextInput`) and what it answered, with the events they came in (a key down, a modifier change, the field
 /// activated, left, committed or cancelled), written as the host-call recording's JSONL lines (`HostCallRecording`) to
-/// a file, so that a session in a real app can become a host profile or a scenario (Core/Tests/HostScenarios) later.
+/// a file, so that a session in a real app can become a host profile or a scenario (the core's Tests/HostScenarios)
+/// later.
 ///
 /// Off unless the input method's process starts with `ALLINONEIME_IMK_RECORD` set: an absolute path to write to, or
 /// `1` for ~/Library/Logs/AllInOneIME/imk-recording.jsonl (a developer's, e.g. `launchctl setenv ALLINONEIME_IMK_RECORD 1`

@@ -33,7 +33,20 @@ extension SelfTest {
     static let screenLocked = "the screen is locked"
     static let noOnDeviceModel = "the on-device model isn't available here"
     static let noElectronHarness = "no Electron harness (ALLINONEIME_ELECTRON_HARNESS)"
-    static let noSourceTree = "the source tree isn't on this Mac (ALLINONEIME_SOURCE_ROOT)"
+    static let noSourceTree = "the core's source tree isn't on this Mac (ALLINONEIME_CORE_DIR, ALLINONEIME_SOURCE_ROOT)"
+
+    /// The core's package folder (MicroZ-LLC/AllInOneIME-Core), where the self-test finds what the app doesn't carry (the
+    /// GitHub plugin, a coding pack: `coreFile`), and whether it was named: the folder ALLINONEIME_CORE_DIR names (`make
+    /// selftest` names the one Scripts/core-dir.sh prints: SwiftPM's checkout, or a `swift package edit` clone), else
+    /// SwiftPM's checkout (.build/checkouts/AllInOneIME-Core) in the checkout of this repository ALLINONEIME_SOURCE_ROOT
+    /// names, else in the one this build was made from (this file's place in it, a path on the Mac that built it).
+    static var coreFolder: (url: URL, named: Bool) {
+        let named = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        if let core = named["ALLINONEIME_CORE_DIR"] { return (URL(fileURLWithPath: core, isDirectory: true), true) }
+        let root = named["ALLINONEIME_SOURCE_ROOT"].map { URL(fileURLWithPath: $0) }
+            ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return (root.appendingPathComponent(".build/checkouts/AllInOneIME-Core", isDirectory: true), named["ALLINONEIME_SOURCE_ROOT"] != nil)
+    }
     /// How long a section waits for secure input held elsewhere to go before its checks are skipped.
     static let secureInputWait: TimeInterval = 30
 

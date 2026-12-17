@@ -9,11 +9,16 @@ set -eu
 cd "$(dirname "$0")/.."
 dir=${TMPDIR:-/tmp}
 dry=${1:-}
+# The tests: this package's, and the core's that `make test-mac` runs (in the core's checkout: Scripts/core-dir.sh; none
+# when it isn't there yet).
+core=$(Scripts/core-dir.sh 2>/dev/null) || core=
+set -- Tests
+[ -z "$core" ] || set -- Tests "$core/Tests"
 # The prefixes the tests name: in FileManager's temporary directory directly or through TestScratch; SourceCompiler's
-# and the wire server's test mode by name (their calls span two lines). Not the app's own (Sources, Core/Sources).
+# and the wire server's test mode by name (their calls span two lines). Not the apps' own (Sources, the core's Sources).
 prefixes=$( { grep -rhoE '(temporaryDirectory|NSTemporaryDirectory\(\))[^"]{0,80}"[A-Za-z][A-Za-z0-9._-]{3,}' \
-        Core/Tests Tests 2>/dev/null
-    grep -rhoE 'TestScratch\.temporary\("[A-Za-z][A-Za-z0-9._-]{3,}' Core/Tests Tests 2>/dev/null
+        "$@" 2>/dev/null
+    grep -rhoE 'TestScratch\.temporary\("[A-Za-z][A-Za-z0-9._-]{3,}' "$@" 2>/dev/null
     echo '"source-compiler-'; echo '"allinoneime-wire-settings-'; } |
     grep -oE '"[A-Za-z][A-Za-z0-9._-]+$' | tr -d '"' | sed -E 's/[-_.]+$//' |
     grep -viE '^(kiro|com\.apple|swift-generated-sources)' | sort -u)

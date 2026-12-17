@@ -1,5 +1,0 @@
-NAME a zero-length report still reads text before an interior caret
-PROFILES chromium electron
-LANG english
-TEXT "hello| world"
-EXPECT context before "hello"
