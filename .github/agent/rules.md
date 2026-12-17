@@ -22,7 +22,7 @@ AllInOneIME is a macOS input method (InputMethodKit) with Rime pinyin and AI `@`
 platform shares, a Swift package of its own (`Sources/` and `Tests/` inside it; on a branch from before 0.6.5 they are
 in the root): `Core/Sources/AllInOneIMECore` is the logic, with no AppKit (Composer is the input state machine, Command
 the `@` commands, Config `config.json`); `Sources/AllInOneIME` is the input method process and its settings window;
-README.md describes every feature. Features finish in seconds, in place, in one step, with no setup; bigger jobs are
+README.md lists every feature and links to its page under `docs/`, which describes it. Features finish in seconds, in place, in one step, with no setup; bigger jobs are
 handed off (`@agent`, `@question`'s "continue in"), not built in.
 
 ## In the pipeline
@@ -50,7 +50,7 @@ handed off (`@agent`, `@question`'s "continue in"), not built in.
 ## Docs, for changes a user would notice
 
 As AGENTS.md says: a changelog fragment, `changes/issue-N.md` (N is the issue's number), with the entry in English and
-Chinese (`changes/README.md` shows the format; `python3 Scripts/changelog.py check` checks it), and the READMEs where
+Chinese (`changes/README.md` shows the format; `python3 Scripts/changelog.py check` checks it), and the READMEs and the feature's page under `docs/` (Chinese: `docs/zh-CN/`) where
 they describe what changed. Don't edit CHANGELOG.md or CHANGELOG.zh-CN.md: the release writes the fragments into them,
 and `make lint` fails a change that edits them.
 

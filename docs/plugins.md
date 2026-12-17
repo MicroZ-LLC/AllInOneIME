@@ -276,7 +276,7 @@ extension of that name stays left out.
   "insert": { "default": ["{arg} {title}", "{arg}"], "chat": ["{arg} {title} {url}", "{arg}"] } }
 ```
 
-A 10-line program, and the editor's presets: [README, Suggestions from a program of your own](../README.md#suggestions-from-a-program-of-your-own-new).
+A 10-line program, and the editor's presets: [Your own commands, Suggestions from a program of your own](own-commands.md#suggestions-from-a-program-of-your-own-new).
 
 ### From a script extension
 
