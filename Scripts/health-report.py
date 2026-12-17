@@ -45,15 +45,22 @@ def at(commit: str, path: str) -> str | None:
     return result.stdout if result.returncode == 0 else None
 
 
+def in_scope(path: str) -> bool:
+    """Whether a path is this repository's shipped code (SCOPE): the lists from before 0.7.9 also hold the core's
+    Core/Sources files, now counted in the Core repository, which would show the split as debt paid off."""
+    return path.split("/", 1)[0] in SCOPE
+
+
 def oversized(text: str | None) -> dict[str, int] | None:
     if text is None:
         return None
     return {line.split(" ", 1)[1]: int(line.split(" ", 1)[0]) for line in text.splitlines()
-            if line.strip() and not line.startswith("#")}
+            if line.strip() and not line.startswith("#") and in_scope(line.split(" ", 1)[1])}
 
 
 def baseline(text: str | None) -> list[dict] | None:
-    return None if text is None else json.loads(text)
+    return None if text is None else [entry for entry in json.loads(text)
+                                      if in_scope(entry["violation"]["location"]["file"])]
 
 
 def then() -> dict[int, str]:
