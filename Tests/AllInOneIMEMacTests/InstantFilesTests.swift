@@ -5,7 +5,8 @@ import Testing
 @testable import AllInOneIMEMac
 
 /// What `@open` lists on the key that changed its text (`InstantFiles`), over an app index of stand-in bundles, and the
-/// name search Spotlight answers in this process (`Spotlight.names`), checked against what mdfind finds.
+/// name search Spotlight answers in this process (`Spotlight.names`): its steps with scripted answers
+/// (`Spotlight.answers`), and once against this Mac's Spotlight, checked against what mdfind finds.
 struct InstantFilesTests {
     let root: URL
 
@@ -261,16 +262,23 @@ struct InstantFilesTests {
 
     // MARK: - Spotlight's names
 
+    /// A query of this Mac's Spotlight that went unanswered.
+    struct Unanswered: Error, CustomStringConvertible {
+        let keyword: String, seconds: Double
+        var description: String { "Spotlight didn't answer \(keyword) in \(seconds) s" }
+    }
+
     /// What `names` finds for `keyword` in `scopes` (`within` days), on a thread of its own. It answers on dispatch's
     /// threads, which the tests that wait for a child process may all take for seconds (`SpotlightTests.inBackground`):
-    /// it is given a minute, and not answering by then is a failure.
-    func names(_ keyword: String, in scopes: [String] = ["/System/Applications"], within days: Int? = nil) async -> [FileSearchRanking.Found] {
+    /// it is given a minute, and not answering by then is a failure (`Unanswered`), which ends the test there: a
+    /// Spotlight held up by another query answers none of the next ones for minutes.
+    func names(_ keyword: String, in scopes: [String] = ["/System/Applications"], within days: Int? = nil) async throws -> [FileSearchRanking.Found] {
         let seconds = 60.0, started = Date()
         let found = await withCheckedContinuation { continuation in
             Thread { continuation.resume(returning: Spotlight(until: .now() + seconds).names(keyword, in: scopes, within: days)) }
                 .start()
         }
-        if Date().timeIntervalSince(started) >= seconds { Issue.record("Spotlight didn't answer \(keyword) in \(seconds) s") }
+        if Date().timeIntervalSince(started) >= seconds { throw Unanswered(keyword: keyword, seconds: seconds) }
         return found ?? []
     }
 
@@ -287,6 +295,15 @@ struct InstantFilesTests {
         let counts = (Spotlight(until: .now() + seconds).mdfind(each: searches) ?? [])
             .map { Int(String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
         return counts.count == searches.count && !counts.contains(nil) && (counts[0] ?? 0) > 0
+    }
+
+    /// Whether this Mac's Spotlight answers soon (`spotlightAnswers` within 5 s, as mdfind asks it, not as `names` does:
+    /// a probe through `names` would skip the test that should fail when `names` is broken). A query of a large home
+    /// folder held it for minutes on the Mac mini, and every other query with it, mdfind's too.
+    static func spotlightAnswersSoon() async -> Bool {
+        await withCheckedContinuation { continuation in
+            Thread { continuation.resume(returning: spotlightAnswers("Calculator", in: [], within: 5)) }.start()
+        }
     }
 
     /// `body`, which asks this Mac's Spotlight: what it records is a failure while Spotlight answers mdfind
@@ -308,47 +325,47 @@ struct InstantFilesTests {
         }
     }
 
-    /// What `mdfind -name keyword -onlyin folder` prints, the paths.
-    func mdfind(_ keyword: String, in folder: String) throws -> Set<String> {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
-        process.arguments = ["-onlyin", folder, "-name", keyword]
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return Set(String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init))
+    /// What `mdfind -name keyword -onlyin folder` prints, the paths: what it printed within a minute (`Spotlight.mdfind`
+    /// stops it then), not what it would print after a Spotlight held up for minutes.
+    func mdfind(_ keyword: String, in folder: String) async -> Set<String> {
+        let printed = await inBackground { Spotlight(until: .now() + 60).mdfind(["-onlyin", folder, "-name", keyword]) ?? Data() }
+        return Set(String(decoding: printed, as: UTF8.self).split(separator: "\n").map(String.init))
     }
 
-    @Test func namesAreFoundAsMdfindFindsThemWithTheirDates() async throws {
+    /// The one test that asks this Mac's Spotlight what it finds (`names`, the query in this process): what mdfind finds,
+    /// with the dates Spotlight keeps, and what a query of the recent ones (`within`) means to it. Run only while
+    /// Spotlight answers (`spotlightAnswersSoon`), else skipped, saying so; one that stops answering midway (held up by
+    /// another program's query) is a known issue while mdfind gets no answer either (`againstSpotlight`). Only small
+    /// folders are asked, which it answers at once: /System/Applications, and this test's own folder for files with
+    /// dates (the checkout, in the home folder as a rule, and indexed there), not the whole home folder, which held
+    /// Spotlight for minutes on the Mac mini.
+    @Test(.enabled("this Mac's Spotlight didn't find Calculator in /System/Applications within 5 s (mdfind)") {
+        await InstantFilesTests.spotlightAnswersSoon()
+    })
+    func namesAreFoundAsMdfindFindsThemWithTheirDates() async throws {
         try await againstSpotlight {
             for keyword in ["calc", "Ca", "system"] {
-                let found = await names(keyword)
-                #expect(Set(found.map(\.path)) == (try mdfind(keyword, in: "/System/Applications")), "\(keyword): \(found.map(\.path))")
+                let found = try await names(keyword)
+                let printed = await mdfind(keyword, in: "/System/Applications")
+                #expect(Set(found.map(\.path)) == printed, "\(keyword): \(found.map(\.path))")
             }
             // The dates Spotlight keeps.
-            for found in await names("calc") {
+            for found in try await names("calc") {
                 let item = try #require(NSMetadataItem(url: URL(fileURLWithPath: found.path)))
                 #expect(found.lastUsed == item.value(forAttribute: "kMDItemLastUsedDate") as? Date, "\(found.path)")
                 #expect(found.modified == item.value(forAttribute: "kMDItemContentModificationDate") as? Date, "\(found.path)")
             }
-        }
-    }
-
-    @Test func recentNamesAreTheAppsAndWhatWasUsedOrChangedLately() async {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        await againstSpotlight("sa", in: [home]) {
-            // Every app, however long ago it was used.
-            let apps = Set(await names("a").map(\.path).filter { $0.hasSuffix(".app") })
-            let today = Set(await names("a", within: 0).map(\.path))
+            // A recent query finds every app, however long ago it was used.
+            let apps = Set(try await names("a").map(\.path).filter { $0.hasSuffix(".app") })
+            let today = Set(try await names("a", within: 0).map(\.path))
             #expect(!apps.isEmpty && today.isSuperset(of: apps))
-            // Each file of the home folder used or changed in the last 29 days, before the test started (what changes
-            // while it runs may be found by one query and not the other).
+            // And each file used or changed in the last 29 days, before the test started (what changes while it runs may
+            // be found by one query and not the other). All of them asked first: a file Spotlight takes in between is
+            // then in the recent ones only, never in all of them only.
+            let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
             let started = Date()
-            let recent = Set(await names("sa", in: [home], within: 30).map(\.path))
-            let all = await names("sa", in: [home])
+            let all = try await names("a", in: [folder])
+            let recent = Set(try await names("a", in: [folder], within: 30).map(\.path))
             let lately = all.filter { file in
                 file.latest.map { $0 > started.addingTimeInterval(-29 * 86_400) && $0 < started.addingTimeInterval(-60) } ?? false
             }
@@ -358,41 +375,178 @@ struct InstantFilesTests {
         }
     }
 
-    @Test func aNameSearchAsksForMoreOnlyWhileWhatItFoundIsntEnough() async {
-        // In /System/Applications nothing changes while the test runs: what each query finds is known.
-        let scopes = ["/System/Applications"]
-        // Asked of this Mac's Spotlight: `Spotlight` takes no stand-in for its queries. On the Mac mini a query of the
-        // home folder (as `recentNamesAreTheAppsAndWhatWasUsedOrChangedLately` asks, alongside) went unanswered for
-        // minutes, and meanwhile no other query was answered, this one or mdfind's (2026-12-17). So the counts are
-        // asked together, a minute in all, and without them the test ends there, saying so, instead of comparing
-        // nothing for minutes more.
-        async let yesterdays = names("a", within: 1), months = names("a", within: 30), alls = names("a"), bs = names("b")
-        let (yesterday, month, all, b) = await (yesterdays.count, months.count, alls.count, bs.count)
-        guard all > 0, b > 0 else {
-            let mdfind = Self.spotlightAnswers("a", in: scopes) ? "answers mdfind" : "doesn't answer mdfind either"
-            Issue.record("Spotlight found no app named a (\(all)) or b (\(b)) in \(scopes[0]): this Mac's Spotlight \(mdfind)")
-            return
+    // MARK: - Spotlight's names, scripted
+
+    /// A query of `names` (`Spotlight.answers`): the keyword, the scopes and the days asked for.
+    struct Asked: Equatable, Sendable, CustomStringConvertible {
+        var keyword: String, scopes: [String], days: Int?
+        var description: String { "\(keyword) within \(days.map { "\($0) days" } ?? "all time") in \(scopes)" }
+    }
+
+    /// A Spotlight that asks no index (`Spotlight.answers`): each query of `names` is answered by `answer` (what it found;
+    /// nil: stopped, nothing of it kept) and recorded in `asked`, in the order asked.
+    static func scripted(until deadline: DispatchTime = .now() + 60,
+                         _ answer: @escaping @Sendable (Asked) -> [FileSearchRanking.Found]?) -> (spotlight: Spotlight, asked: Locked<[Asked]>) {
+        let spotlight = Spotlight(until: deadline), asked = Locked<[Asked]>(initialState: [])
+        spotlight.answers = { keyword, scopes, days in
+            let query = Asked(keyword: keyword, scopes: scopes, days: days)
+            asked.withLock { $0.append(query) }
+            return answer(query)
         }
-        /// The counts of what each keyword found ("a" asked up to `steps` times, from yesterday on), and what `enough` was told.
-        func each(_ steps: Int, recent: [Int] = [1, 30]) async -> (found: [Int]?, told: [Int]) {
+        return (spotlight, asked)
+    }
+
+    /// The steps of a name search (`names(each:recentFirst:enough:)`) over a scripted Spotlight, which answers as one
+    /// would of the apps in /System/Applications: "a" names one used since yesterday, two used in the last 30 days (that
+    /// one among them), four in all; "b" one, not lately. Each step is asked only while what was found so far isn't
+    /// enough, and none after it is.
+    @Test func aNameSearchAsksForMoreOnlyWhileWhatItFoundIsntEnough() async {
+        let scopes = ["/System/Applications"]
+        func apps(_ names: String...) -> [FileSearchRanking.Found] { names.map { FileSearchRanking.Found(path: "/System/Applications/\($0).app") } }
+        let yesterday = apps("App Store"), month = apps("App Store", "Automator")
+        let all = apps("App Store", "Automator", "Utilities/Activity Monitor", "Utilities/AirPort Utility"), b = apps("Books")
+        let index: [String: [Int?: [FileSearchRanking.Found]]] = ["a": [1: yesterday, 30: month, nil: all], "b": [nil: b]]
+        let answer: @Sendable (Asked) -> [FileSearchRanking.Found]? = { index[$0.keyword]?[$0.days] ?? [] }
+        func paths(_ found: [FileSearchRanking.Found]...) -> [String] { found.flatMap { $0.map(\.path) } }
+        func a(_ days: Int?) -> Asked { Asked(keyword: "a", scopes: scopes, days: days) }
+        /// What "a" found, from yesterday on (`recent`), while `enough` says it isn't; what `enough` was told (the
+        /// counts); the queries asked.
+        func search(recent: [Int] = [1, 30], enough: @escaping @Sendable (_ told: Int, _ found: Int) -> Bool)
+            async -> (found: [[String]]?, told: [Int], asked: [Asked]) {
             let told = Locked(initialState: [Int]())
-            let spotlight = Spotlight(until: .now() + 60)
+            let (spotlight, asked) = Self.scripted(answer)
             let found = await inBackground {
                 spotlight.names(each: ["a"], in: scopes, recentFirst: recent, enough: { found in
-                    told.withLock { $0.append(found.count) }
-                    return told.withLock { $0.count } >= steps
-                })?.map(\.count)
+                    enough(told.withLock { $0.append(found.count); return $0.count }, found.count)
+                })?.map { $0.map(\.path) }
             }
-            if !spotlight.hasTimeLeft { Issue.record("Spotlight didn't answer a in 60 s (\(steps) steps, recent \(recent))") }
-            return (found, told.withLock { $0 })
+            return (found, told.withLock { $0 }, asked.withLock { $0 })
         }
-        #expect(await each(1) == ([yesterday], [yesterday]), "what was used or changed since yesterday only")
-        #expect(await each(2) == ([yesterday + month], [yesterday, yesterday + month]))
-        #expect(await each(3) == ([yesterday + month + all], [yesterday, yesterday + month, yesterday + month + all]), "everything")
-        #expect(await each(5) == ([yesterday + month + all], [yesterday, yesterday + month, yesterday + month + all]), "nothing more")
-        #expect(await each(5, recent: []) == ([all], [all]), "all at once")
-        let both = await inBackground { Spotlight(until: .now() + 60).names(each: ["a", "b"], in: scopes)?.map(\.count) }
-        #expect(both == [all, b])
+        /// "a" asked up to `steps` times.
+        func each(_ steps: Int, recent: [Int] = [1, 30]) async -> (found: [[String]]?, told: [Int], asked: [Asked]) {
+            await search(recent: recent) { told, _ in told >= steps }
+        }
+        let (y, m, n) = (yesterday.count, yesterday.count + month.count, yesterday.count + month.count + all.count)
+        #expect(await each(1) == ([paths(yesterday)], [y], [a(1)]), "what was used or changed since yesterday only")
+        #expect(await each(2) == ([paths(yesterday, month)], [y, m], [a(1), a(30)]))
+        #expect(await each(3) == ([paths(yesterday, month, all)], [y, m, n], [a(1), a(30), a(nil)]), "everything")
+        #expect(await each(5) == ([paths(yesterday, month, all)], [y, m, n], [a(1), a(30), a(nil)]), "nothing more")
+        #expect(await each(5, recent: []) == ([paths(all)], [all.count], [a(nil)]), "all at once")
+        // Enough as what was found says (as `@open`'s `fillsRows` does): the step that makes it enough is the last.
+        func untilFound(_ wanted: Int) async -> (found: [[String]]?, asked: [Asked]) {
+            let searched = await search { _, found in found >= wanted }
+            return (searched.found, searched.asked)
+        }
+        #expect(await untilFound(1) == ([paths(yesterday)], [a(1)]), "yesterday's are enough")
+        #expect(await untilFound(3) == ([paths(yesterday, month)], [a(1), a(30)]), "the month's are enough: all aren't asked")
+        #expect(await untilFound(4) == ([paths(yesterday, month, all)], [a(1), a(30), a(nil)]), "only all are enough")
+        #expect(await untilFound(100) == ([paths(yesterday, month, all)], [a(1), a(30), a(nil)]), "never enough: all are the last")
+        // Each keyword with its own steps, all of them asked at once.
+        let (spotlight, asked) = Self.scripted(answer)
+        let both = await inBackground { spotlight.names(each: ["a", "b"], in: scopes)?.map { $0.map(\.path) } }
+        #expect(both == [paths(all), paths(b)])
+        #expect(asked.withLock { $0 }.sorted { $0.keyword < $1.keyword } == [a(nil), Asked(keyword: "b", scopes: scopes, days: nil)])
+    }
+
+    /// A name search whose query ends with nothing (`Spotlight.answers`' nil, as a stopped query does) keeps what the
+    /// keyword found before it and asks nothing more of that keyword; the others go on. One whose time runs out while
+    /// it is asked keeps what was found by then (a query past the time limit returns what it found) and asks nothing
+    /// more. Once cancelled it returns nothing and asks nothing more; cancelled or out of time before it starts, it asks
+    /// nothing at all.
+    @Test func aNameSearchAsksNothingMoreOnceAQueryIsStoppedOrTheTimeIsUpOrItIsCancelled() async {
+        let scopes = ["/System/Applications"]
+        let found: @Sendable (Asked) -> [FileSearchRanking.Found] = { query in
+            [FileSearchRanking.Found(path: "/System/Applications/\(query.keyword) \(query.days.map(String.init) ?? "all").app")]
+        }
+        func asked(_ keyword: String, _ days: Int?...) -> [Asked] { days.map { Asked(keyword: keyword, scopes: scopes, days: $0) } }
+        func paths(_ keyword: String, _ days: Int?...) -> [String] {
+            days.flatMap { found(Asked(keyword: keyword, scopes: scopes, days: $0)) }.map(\.path)
+        }
+        // The month's query of "a" stopped: yesterday's kept, all of them not asked, and `enough` not told of it.
+        let told = Locked(initialState: [[String]]())
+        let (stopping, stopped) = Self.scripted { $0.keyword == "a" && $0.days == 30 ? nil : found($0) }
+        let a = await inBackground {
+            stopping.names(each: ["a"], in: scopes, recentFirst: [1, 30], enough: { found in
+                told.withLock { $0.append(found.map(\.path)) }
+                return false
+            })?.map { $0.map(\.path) }
+        }
+        #expect(a == [paths("a", 1)])
+        #expect(stopped.withLock { $0 } == asked("a", 1, 30), "nothing more asked of a")
+        #expect(told.withLock { $0 } == [paths("a", 1)])
+        // Another keyword asked alongside goes on.
+        let (alongside, both) = Self.scripted { $0.keyword == "a" && $0.days == 30 ? nil : found($0) }
+        let each = await inBackground {
+            alongside.names(each: ["a", "b"], in: scopes, recentFirst: [1, 30], enough: { _ in false })?.map { $0.map(\.path) }
+        }
+        #expect(each == [paths("a", 1), paths("b", 1, 30, nil)])
+        #expect(both.withLock { $0 }.filter { $0.keyword == "b" } == asked("b", 1, 30, nil))
+        #expect(both.withLock { $0 }.filter { $0.keyword == "a" } == asked("a", 1, 30))
+        // The time limit passes while yesterday's is asked (the Spotlight made on the thread that asks, so that none of
+        // its time goes before the first query).
+        let late = await inBackground { () -> (found: [[String]]?, asked: [Asked]) in
+            let deadline = DispatchTime.now() + 1
+            let (spotlight, asked) = Self.scripted(until: deadline) { query in
+                while DispatchTime.now() < deadline { usleep(10_000) }
+                return found(query)
+            }
+            let result = spotlight.names(each: ["a"], in: scopes, recentFirst: [1, 30], enough: { _ in false })?.map { $0.map(\.path) }
+            return (result, asked.withLock { $0 })
+        }
+        #expect(late == ([paths("a", 1)], asked("a", 1)), "what was found by the time limit, nothing asked after it")
+        // Cancelled while yesterday's is asked.
+        let asking = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        let (cancelling, cancelAsked) = Self.scripted { query in
+            asking.signal()
+            _ = release.wait(timeout: .now() + 60)
+            return found(query)
+        }
+        let search = Task { await inBackground { cancelling.names(each: ["a"], in: scopes, recentFirst: [1, 30], enough: { _ in false }) } }
+        #expect(await inBackground { asking.wait(timeout: .now() + 60) == .success }, "yesterday's never asked")
+        cancelling.cancel()
+        for _ in 0..<3 { release.signal() }  // each step it could ask
+        #expect(await search.value == nil, "nothing once cancelled")
+        #expect(cancelAsked.withLock { $0 } == asked("a", 1), "nothing asked after the cancel")
+        // Cancelled, or out of time, before it starts: nothing asked.
+        let (cancelled, notAsked) = Self.scripted { found($0) }
+        cancelled.cancel()
+        #expect(cancelled.names("a", in: scopes) == nil)
+        #expect(await inBackground { cancelled.names(each: ["a", "b"], in: scopes, recentFirst: [1, 30]) } == nil)
+        let (spent, notAskedLate) = Self.scripted(until: .now()) { found($0) }
+        #expect(spent.names("a", in: scopes) == [], "no time left")
+        #expect(await inBackground { spent.names(each: ["a"], in: scopes, recentFirst: [1, 30])?.map { $0.map(\.path) } } == [[]])
+        #expect(notAsked.withLock { $0 }.isEmpty && notAskedLate.withLock { $0 }.isEmpty, "asked once cancelled or out of time")
+    }
+
+    /// `@open`'s steps over a scripted Spotlight, asked as `FileSearch.search` asks them (`FileSearch.scopes`,
+    /// `recentDays`, and `fillsRows` for its 8 rows): in the folders `@open` lists from, what was used or changed since
+    /// yesterday first, then in the last 30 days, and all the matches only when those don't fill the rows.
+    /// (`FileSearch.search` itself reads this Mac's app index, `AppIndex.shared`, which a test can't replace: its places'
+    /// names took 53 s on the Mac mini.)
+    @Test func openAsksForAllTheNamesOnlyWhenTheRecentOnesDontFillTheRows() async {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path, scopes = FileSearch.scopes()
+        // Each window finds the latest notes: what was used since yesterday is among the month's, and those among all.
+        let notes: @Sendable (Int) -> [FileSearchRanking.Found] = { count in
+            (0..<count).map { FileSearchRanking.Found(path: home + "/Documents/notes \($0).txt") }
+        }
+        func paths(_ counts: Int...) -> [String] { counts.flatMap { notes($0).map(\.path) } }
+        /// What "notes" found when yesterday's query finds `yesterday` and the month's `month` (all of them: 20), and the
+        /// days asked.
+        func search(yesterday: Int, month: Int) async -> (found: [[String]]?, days: [Int?]) {
+            let (spotlight, asked) = Self.scripted { notes($0.days == 1 ? yesterday : $0.days == 30 ? month : 20) }
+            let found = await inBackground {
+                spotlight.names(each: ["notes"], in: scopes, recentFirst: FileSearch.recentDays, enough: { found in
+                    FileSearch.fillsRows(found, limit: 8, keywords: ["notes"], places: [])
+                })?.map { $0.map(\.path) }
+            }
+            let queries = asked.withLock { $0 }
+            #expect(queries.allSatisfy { $0.keyword == "notes" && $0.scopes == scopes }, "\(queries)")
+            return (found, queries.map(\.days))
+        }
+        #expect(await search(yesterday: 8, month: 12) == ([paths(8)], [1]), "yesterday's 8 fill the rows")
+        #expect(await search(yesterday: 2, month: 9) == ([paths(2, 9)], [1, 30]), "the month's 9 fill them: all aren't asked")
+        #expect(await search(yesterday: 2, month: 5) == ([paths(2, 5, 20)], [1, 30, nil]), "the month's 5 don't")
+        #expect(await search(yesterday: 0, month: 0) == ([paths(20)], [1, 30, nil]), "nothing lately")
     }
 
     @Test func theRowsAreFilledWhenSoManyFilesAreListed() {
@@ -433,9 +587,11 @@ struct InstantFilesTests {
 
     @Test func aNameSearchEndsAtOnceWhenCancelledWhileSpotlightLooks() async throws {
         try await againstSpotlight {
-            // Everything on the startup disk: some 440,000 items, 12 s on a Mac mini.
+            // Everything in /System/Library: some 200,000 items, 4 s on the Mac mini. Not everything on the startup disk:
+            // that took over 5 minutes there, and a query of it stopped at once still held Spotlight a minute after,
+            // every other query waiting meanwhile (an mdfind of /System/Applications 60 s, 2026-12-17).
             let spotlight = Spotlight(until: .now() + 60)
-            let found = timedNames(spotlight, "", in: ["/"])
+            let found = timedNames(spotlight, "", in: ["/System/Library"])
             #expect(await Timing.eventually { spotlight.isAsking })
             try await Task.sleep(for: .milliseconds(5))
             let cancelling = Date()
@@ -497,11 +653,12 @@ struct InstantFilesTests {
     }
 
     @Test func aNameSearchEndsAtTheTimeLimitWithWhatItFound() async {
-        // What was found by then is kept, not dropped as when cancelled. All of it takes Spotlight some 12 s on a Mac mini
-        // (alone, this returns after 0.5 s), and a loaded test run has held its answers for 25 s: the bound is for a
-        // query that never ends.
+        // What was found by then is kept, not dropped as when cancelled. All of /System/Library takes Spotlight some 4 s
+        // on the Mac mini (alone, this returns after 0.5 s; not the whole startup disk, which held Spotlight long after:
+        // `aNameSearchEndsAtOnceWhenCancelledWhileSpotlightLooks`), and a loaded test run has held its answers for 25 s:
+        // the bound is for a query that never ends.
         let started = Date()
-        let found = await inBackground { Spotlight(until: .now() + 0.5).names("", in: ["/"]) }
+        let found = await inBackground { Spotlight(until: .now() + 0.5).names("", in: ["/System/Library"]) }
         #expect(found != nil)
         #expect(Date().timeIntervalSince(started) < 50, "\(Date().timeIntervalSince(started)) s")
         #expect(await inBackground { Spotlight(until: .now()).names("calc", in: ["/System/Applications"]) } == [], "no time left")
