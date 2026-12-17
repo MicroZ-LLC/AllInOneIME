@@ -55,7 +55,7 @@ struct OneAtNumbersAndKeyHintsTests {
             #expect(first.rows.map(\.choice) == first.rows.indices.map { Optional($0) })
             let chinese = PanelPresenter(config: .default, language: "zh-Hans", terms: terms).model(for: composer)
             #expect(chinese.rows.map(\.label) == chinese.rows.indices.map { String($0 + 1) })
-            #expect(chinese.hints.filter { $0 == PanelModel.Hint(chineseKey, "直接选") }.count == 1)
+            #expect(chinese.hints.filter { $0 == PanelModel.Hint(chineseKey, "选") }.count == 1)
             let quiet = model(composer, config: noHints, terms: terms)
             #expect(!quiet.hints.contains { $0.key == key })
             #expect(quiet.rows.allSatisfy { $0.label.isEmpty })

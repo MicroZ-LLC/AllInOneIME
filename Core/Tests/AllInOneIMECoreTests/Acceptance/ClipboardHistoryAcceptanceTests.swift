@@ -433,7 +433,7 @@ struct ClipboardHistoryAcceptanceTests {
             h.press(FakeHost.escape)
             open(h)
             #expect(h.panel?.footer.contains("Kept on this Mac only") == false)
-            #expect(h.panel?.footer.contains("⏎ inserts") == true)
+            #expect(h.panel?.footer.contains("⏎ insert ·") == true)
         }
     }
 

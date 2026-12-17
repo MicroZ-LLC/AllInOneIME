@@ -15,7 +15,7 @@ import AppKit
 //  F4. Esc in every panel footer where Esc does something: the typed question (Ask AI's rows: "⌥+number pick" only),
 //      the one @ list ("→ back to the app", "⌥+number pick"), `@reply`'s answers ("⏎", "⌘R") and clipboard history
 //      (⏎, "← →") show Esc too, with the words the footer's own text gives Esc there (the same words as the existing
-//      Esc hints: "clear", "cancel", "as typed", "back", "hides"). Read as the Mac draws the footer: `footerHints`.
+//      Esc hints: "clear", "cancel", "as typed", "back", "close"). Read as the Mac draws the footer: `footerHints`.
 //  F6. A screen reader hears "Answering…" once while an answer is awaited: of all the panel's accessibility elements
 //      (`PanelAccessibility.children`: the rows, the status, the footer), the waiting word is in one only.
 struct FixAfter078PanelTextTests {
@@ -35,7 +35,7 @@ struct FixAfter078PanelTextTests {
     // MARK: - F4. Esc in the footer
 
     /// What the footer's text says Esc does: the words after "Esc" in the part of the footer that names it ("Esc clear":
-    /// "clear"; "→ or Esc hides": "hides"; "Esc 清除": "清除"). Nil: the footer doesn't name Esc.
+    /// "clear"; "→ or Esc close": "close"; "Esc 清除": "清除"). Nil: the footer doesn't name Esc.
     static func escWords(_ footer: String) -> String? {
         for part in footer.components(separatedBy: " · ") {
             let words = part.split(separator: " ", omittingEmptySubsequences: true)
