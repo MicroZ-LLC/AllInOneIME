@@ -140,11 +140,49 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
 
     // MARK: - R7 One word for "remove"
 
+    /// The editor's destructive button (it removes the command, a preset's or a prompt command's) says Remove / 移除, and
+    /// no "Delete" is left in the editor or live in the catalogs.
     @Test func r7_1_theAICommandEditorSaysRemove() throws {
         let source = try T.source("Sources/AllInOneIME/AICommandsSettings.swift")
-        T.expectHasNot(source, "\"删除\", \"Delete\"", "AICommandsSettings.swift")
-        T.expectHas(source, "\"移除\", \"Remove\"", "AICommandsSettings.swift")
+        let destructive = T.matches(source, #"Button\((tr\("[^"]*", "[^"]*"\)), role: \.destructive\)"#)
+        #expect(!destructive.isEmpty, "AICommandsSettings.swift: no destructive button")
+        for label in destructive { #expect(label == "tr(\"移除\", \"Remove\")", "the editor's destructive button: \(label)") }
+        T.expectHasNot(source, ", \"Delete\"", "AICommandsSettings.swift")
+        T.expectHasNot(source, "\"删除\"", "AICommandsSettings.swift")
+        try T.expectNoLiveKey("Delete")
         try T.expectCatalog("Remove", chinese: "移除")
+    }
+
+    /// Addendum after the review of group B: after Remove, a preset's row says "Removed" / 已移除 (with Add Back); the help
+    /// above the list says 移除后还能加回来; the keychain failure says 没能从钥匙串里移除.
+    @Test func r7_theStateTheHelpAndTheFailureSayRemove() throws {
+        let editor = try T.source("Sources/AllInOneIME/AICommandsSettings.swift")
+        T.expectHas(editor, "\"已移除\", \"Removed\"", "AICommandsSettings.swift")
+        T.expectHasNot(editor, "\"Deleted\"", "AICommandsSettings.swift")
+        T.expectHasNot(editor, "已删除", "AICommandsSettings.swift")
+        try T.expectCatalog("Removed", chinese: "已移除")
+        let window = try T.source("Sources/AllInOneIME/SettingsWindow.swift")
+        T.expectHas(window, "移除后还能加回来", "SettingsWindow.swift")
+        T.expectHasNot(window, "删掉后还能加回来", "SettingsWindow.swift")
+        let plugins = try T.source("Sources/AllInOneIME/PluginCompletionsSettings.swift")
+        T.expectHas(plugins, "没能从钥匙串里移除", "PluginCompletionsSettings.swift")
+        T.expectHasNot(plugins, "没能从钥匙串里删除", "PluginCompletionsSettings.swift")
+    }
+
+    /// Addendum after the review of group B: in es and fr every live "Remove…" / "Couldn't remove…" entry (and "Removed")
+    /// of the app's catalog says Quitar / Retirer, never Eliminar / Supprimer (the stems "elimin", "supprim", any case).
+    /// The core's catalog: Cleanup079RemoveWordAcceptanceTests.
+    @Test func r7_spanishAndFrenchSayQuitarAndRetirerInTheAppsCatalog() throws {
+        let removes = try T.appEntries().filter {
+            ($0.english ?? $0.key).range(of: #"^(Remove\b|Couldn't remove|Removed$)"#, options: .regularExpression) != nil
+        }
+        #expect(removes.count >= 10, "the premise: the app's remove entries: \(removes.map(\.key))")
+        var wrong: [String] = []
+        for entry in removes.sorted(by: { $0.key < $1.key }) {
+            if let es = entry.translations["es"], es.range(of: "elimin", options: .caseInsensitive) != nil { wrong.append("es \(entry.key): \(es)") }
+            if let fr = entry.translations["fr"], fr.range(of: "supprim", options: .caseInsensitive) != nil { wrong.append("fr \(entry.key): \(fr)") }
+        }
+        #expect(wrong.isEmpty, "not Quitar / Retirer:\n\(wrong.joined(separator: "\n"))")
     }
 
     @Test func r7_2_3_keyRowsAndTheirAlertSayRemove() throws {
@@ -205,26 +243,28 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
 
     // MARK: - R8 Five long help texts
 
-    static let helpTexts: [(file: String, english: String, chinese: String?, limit: Int, old: String)] = [
+    /// Text 4 as the addendum after the review of group B words it (116 characters; the wording merged before it must go).
+    static let helpTexts: [(file: String, english: String, chinese: String?, limit: Int, old: [String])] = [
         ("Sources/AllInOneIME/SettingsSearch.swift",
          "After @, this Mac reads the text you can see in the window you type in (never a password field, no screen capture). It leaves the Mac only with a request that takes it; @agent and @reply also take the Chrome page. Needs Accessibility.",
          "打 @ 以后，这台 Mac 会读你打字的那个窗口里看得到的文字（不读密码框，不截屏）。只有带上它的请求才把它发出去；@agent 和 @reply 也带上 Chrome 的网页。需要「辅助功能」权限。",
-         234, "While you type after @ or @question, this Mac reads"),
+         234, ["While you type after @ or @question, this Mac reads"]),
         ("Sources/AllInOneIME/Updates.swift",
          "AllInOneIME now has its own system identity, so macOS asks again for the permissions you gave it. Allow them when macOS asks; Troubleshoot… lists those still to allow. In your input sources, it's listed under English.",
          "AllInOneIME 现在有了自己的系统身份，所以 macOS 会重新询问你给过它的权限。macOS 询问时选允许；「排查问题…」会列出还没允许的。在输入法列表里，它在「英语」下面。",
-         217, "Accessibility (reading the selection, autocomplete)"),
+         217, ["Accessibility (reading the selection, autocomplete)"]),
         ("Sources/AllInOneIME/SettingsWindow.swift",
          "A regular input method: %@. For everything else, type @ at the start of a line and say what you want.",
          "平时就是普通输入法：%@。别的事，在行首打 @，再打你想做的事。",
-         115, "Type @ first for commands"),
+         115, ["Type @ first for commands"]),
         ("Sources/AllInOneIME/SettingsWindow.swift",
-         "The AI drafts an issue from the kinds of keys and events, never your text. You read it, then submit it on GitHub.",
-         "AI 按按键和事件的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
-         113, "The AI drafts an issue from what you just did"),
+         "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it.",
+         "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
+         116, ["The AI drafts an issue from what you just did", "The AI drafts an issue from the kinds of keys and events, never your text",
+               "AI 按按键和事件的种类写一份草稿"]),
         ("Sources/AllInOneIME/PrivacySettings.swift",
          "Tells the AI which messages in the window are yours. Sent only with a request that takes the window; empty sends nothing.",
-         nil, 121, "Used to tell which messages in the window in front are yours"),
+         nil, 121, ["Used to tell which messages in the window in front are yours"]),
     ]
 
     @Test(arguments: 0..<5)
@@ -233,7 +273,7 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         let name = (text.file as NSString).lastPathComponent
         let source = try T.source(text.file)
         T.expectHas(source, "\"" + text.english + "\"", name)
-        T.expectHasNot(source, text.old, name)
+        for old in text.old { T.expectHasNot(source, old, name) }
         // "the English of each text is at most the number in the table" (text 3 with "English, Chinese" for its languages).
         let shown = text.english.replacingOccurrences(of: "%@", with: "English, Chinese")
         #expect(shown.count <= text.limit, "text \(index + 1): \(shown.count) characters, more than \(text.limit)")
@@ -241,7 +281,7 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         let chinese = text.chinese ?? "读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。"
         T.expectHas(source, "\"" + chinese + "\"", name)
         try T.expectCatalog(text.english, chinese: chinese)
-        try T.expectNoLiveKey(containing: text.old)
+        for old in text.old { try T.expectNoLiveKey(containing: old) }
     }
 
     @Test func r8_theMoveTextHasNoVoiceSentence() throws {
@@ -298,12 +338,18 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         }
     }
 
+    /// In any case: the menu's code (comments left out) never says "also translates", 同时翻译 or the setting's name, but
+    /// in `SettingsSpot`'s list of rows declared in the same file.
     @Test func r9_3_theInputMenuHasNoImproveTranslatesItem() throws {
-        let source = try T.source("Sources/AllInOneIME/InputMenu.swift")
-        T.expectHasNot(source, "Also Translates", "InputMenu.swift")
-        T.expectHasNot(source, "同时翻译", "InputMenu.swift")
-        T.expectHasNot(source, "#selector(toggleImproveTranslates", "InputMenu.swift")
+        let code = T.withoutComments(try T.source("Sources/AllInOneIME/InputMenu.swift")).lowercased()
+        let lines = code.components(separatedBy: "\n").filter { !($0.trimmingCharacters(in: .whitespaces).hasPrefix("case ") && $0.contains("improvetranslates,")) }
+        let menu = lines.joined(separator: "\n")
+        T.expectHasNot(menu, "also translates", "InputMenu.swift")
+        T.expectHasNot(menu, "同时翻译", "InputMenu.swift")
+        T.expectHasNot(menu, "improvetranslates", "InputMenu.swift")
+        #expect(code.contains("case aicommands, improvetranslates,"), "the premise: SettingsSpot still lists the row")
         try T.expectNoLiveKey("@improve Also Translates")
+        try T.expectNoLiveKey("@improve also translates: On")  // the restore row's title is built from parts, no key of its own
     }
 
     /// Must not change: the README's line for the key; the search's words for the row.
@@ -353,6 +399,21 @@ enum Cleanup079MacText {
 
     static func count(_ text: String, _ part: String) -> Int { text.components(separatedBy: part).count - 1 }
 
+    /// `text` without its `//` comments (a "//" after the start of a line or a space: not a URL's).
+    static func withoutComments(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(?m)(^|\s)//.*$"#, with: "$1", options: .regularExpression)
+    }
+
+    /// The first capture group of each match of `pattern` in `text`.
+    static func matches(_ text: String, _ pattern: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let ns = text as NSString
+        return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)) }
+    }
+
+    /// The live entries of the app's own catalog (Resources/Localizable.xcstrings) alone.
+    static func appEntries() throws -> [Entry] { try entries.get().filter { $0.catalog == "Resources/Localizable.xcstrings" } }
+
     static func expectHas(_ text: String, _ part: String, _ place: String, sourceLocation: SourceLocation = #_sourceLocation) {
         #expect(text.contains(part), "\(place) doesn't say \"\(part)\"", sourceLocation: sourceLocation)
     }
@@ -378,6 +439,7 @@ enum Cleanup079MacText {
     // MARK: The catalogs
 
     struct Entry {
+        var catalog: String
         var key: String
         var english: String?
         var chinese: String?
@@ -398,7 +460,7 @@ enum Cleanup079MacText {
                 let translations = (entry["localizations"] as? [String: Any] ?? [:]).compactMapValues {
                     (($0 as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String
                 }.mapValues(plain)
-                all.append(Entry(key: key, english: plain(translations["en"] ?? key), chinese: (entry["comment"] as? String).map(plain),
+                all.append(Entry(catalog: path, key: key, english: plain(translations["en"] ?? key), chinese: (entry["comment"] as? String).map(plain),
                                  translations: translations))
             }
         }
