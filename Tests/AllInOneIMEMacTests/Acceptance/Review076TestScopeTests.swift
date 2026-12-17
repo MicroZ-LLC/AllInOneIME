@@ -121,7 +121,7 @@ struct Review076TestScopeTests {
         let code = script.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
         let corePath = try Regex(#"(^|[\s|('"/])Core\/"#)
         let named = code.filter { $0.contains(corePath) }
-        #expect(named.isEmpty, "Scripts/test-scope.sh still names the Core folder (read the core from its checkout, "
-                + "rule nothing on paths in the old Core folder): \(named.joined(separator: "\n"))")
+        #expect(named.isEmpty, Comment(rawValue: "Scripts/test-scope.sh still names the Core folder (read the core from its checkout, "
+                + "rule nothing on paths in the old Core folder): \(named.joined(separator: "\n"))"))
     }
 }

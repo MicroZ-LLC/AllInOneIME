@@ -48,15 +48,15 @@ struct CoreSplit079AcceptanceTests {
 
     @Test func theRepositoryHasNoCoreFolder() throws {
         let left = try Self.tracked("Core")
-        #expect(left.isEmpty, "the Core folder is still in the repository (\(left.count) files, e.g. \(left.prefix(3))): the core "
-                + "lives in \(Self.coreURL) only. `git rm -r Core` and read its files from the checkout (CoreCheckout).")
+        #expect(left.isEmpty, Comment(rawValue: "the Core folder is still in the repository (\(left.count) files, e.g. \(left.prefix(3))): the core "
+                + "lives in \(Self.coreURL) only. `git rm -r Core` and read its files from the checkout (CoreCheckout)."))
     }
 
     @Test(arguments: ["Scripts/mirror-core.sh", "Scripts/check-split-paths.sh"])
     func theMirrorScriptsAreGone(_ path: String) {
         #expect(!FileManager.default.fileExists(atPath: Self.repository.appendingPathComponent(path).path),
-                "\(path) is still there: with no Core folder there is nothing to mirror or keep splittable. Delete it "
-                + "(the release's tag step on the Core repository replaces the mirror).")
+                Comment(rawValue: "\(path) is still there: with no Core folder there is nothing to mirror or keep splittable. Delete it "
+                + "(the release's tag step on the Core repository replaces the mirror)."))
     }
 
     /// The core's checkout is where the tests read it from (ALLINONEIME_CORE_DIR, else .build/checkouts).
@@ -72,8 +72,8 @@ struct CoreSplit079AcceptanceTests {
         let code = Manifest.code(try Self.read("Package.swift"))
         let byURL = try Regex(#"\.package\(\s*url:\s*""# + NSRegularExpression.escapedPattern(for: Self.coreURL)
                               + #""\s*,\s*(revision|exact):"#)
-        #expect(code.contains(byURL), "Package.swift should name the core as `.package(url: \"\(Self.coreURL)\", "
-                + "revision: <a commit on Core's release-X.Y.Z>)` (or `exact: \"X.Y.Z\"` at release): no branch, no range")
+        #expect(code.contains(byURL), Comment(rawValue: "Package.swift should name the core as `.package(url: \"\(Self.coreURL)\", "
+                + "revision: <a commit on Core's release-X.Y.Z>)` (or `exact: \"X.Y.Z\"` at release): no branch, no range"))
         #expect(!code.contains(".package(path:"),
                 "Package.swift still depends on a local folder (`.package(path:`): the core comes from its repository by URL")
         let identity = try Regex(#"let\s+corePackage\s*=\s*"allinoneime-core""#)
@@ -115,8 +115,8 @@ struct CoreSplit079AcceptanceTests {
         let lint = try #require(Self.makeRule("lint", in: makefile), "the Makefile has no `lint:` rule")
         let corePin = try Regex(#"(^|\s)core-pin(\s|$)"#)
         #expect(lint.contains(corePin),
-                "`make lint` should run `core-pin` (Scripts/check-core-pin.sh: the pinned commit is on Core's "
-                + "release-<VERSION> and never moves back): \(lint)")
+                Comment(rawValue: "`make lint` should run `core-pin` (Scripts/check-core-pin.sh: the pinned commit is on Core's "
+                + "release-<VERSION> and never moves back): \(lint)"))
         #expect(Self.makeRule("core-pin", in: makefile) != nil, "the Makefile has no `core-pin:` rule")
         #expect(FileManager.default.fileExists(atPath: Self.repository.appendingPathComponent("Scripts/check-core-pin.sh").path),
                 "Scripts/check-core-pin.sh (make lint's core-pin) is missing")
@@ -127,14 +127,14 @@ struct CoreSplit079AcceptanceTests {
         let makefile = try Self.read("Makefile")
         let testMac = try #require(Self.makeRule("test-mac", in: makefile), "the Makefile has no `test-mac:` rule")
         #expect(testMac.contains(CoreCheckout.variable) || makefile.contains("export \(CoreCheckout.variable)"),
-                "`make test-mac` should export \(CoreCheckout.variable) (the core's folder, Scripts/core-dir.sh) to the "
-                + "tests: \(testMac)")
+                Comment(rawValue: "`make test-mac` should export \(CoreCheckout.variable) (the core's folder, Scripts/core-dir.sh) to the "
+                + "tests: \(testMac)"))
     }
 
     @Test(arguments: ["core-test-linux", "core-test-macos"])
     func qualityHasNoCoreTestJob(_ job: String) throws {
         let workflow = try Self.read(".github/workflows/quality.yml")
-        #expect(!workflow.contains(job), ".github/workflows/quality.yml still has `\(job)` (a job, or the gate's needs): "
-                + "the core's tests run in the Core repository's own Quality gate. Delete it here")
+        #expect(!workflow.contains(job), Comment(rawValue: ".github/workflows/quality.yml still has `\(job)` (a job, or the gate's needs): "
+                + "the core's tests run in the Core repository's own Quality gate. Delete it here"))
     }
 }
