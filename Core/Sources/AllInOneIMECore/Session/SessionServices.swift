@@ -22,33 +22,33 @@ public struct SessionServices {
 
     /// Level one's engine for a field: librime's once it has deployed (`.engine`), none while it deploys (`.starting`: keys
     /// go to the application), none at all (`.none`: no Chinese pack, Latin letters: `LatinEngine`).
-    public var levelOne: () -> LevelOne
+    public var levelOne: () -> LevelOne = { .none }
     /// Whether an engine `levelOne` gave is still good (librime deployed again: its sessions are gone).
-    public var engineIsValid: (PinyinEngine) -> Bool
+    public var engineIsValid: (PinyinEngine) -> Bool = { _ in true }
     /// The keyboard layout the keys come from, for dead keys (`DeadKeyComposer`; nil: the platform composes them).
-    public var keyTranslator: () -> (any KeyTranslator)?
+    public var keyTranslator: () -> (any KeyTranslator)? = { nil }
     /// The Korean and Hindi packs' tables (nil: not installed), and which of the input languages can be typed (a pack
     /// still downloading can't).
-    public var hangulTables: () -> HangulTables?
-    public var hindiTables: () -> HindiTables?
-    public var usableLanguages: ([Language]) -> [Language]
+    public var hangulTables: () -> HangulTables? = { nil }
+    public var hindiTables: () -> HindiTables? = { nil }
+    public var usableLanguages: ([Language]) -> [Language] = { $0.filter { $0 != .korean && $0 != .hindi } }
     /// Whether voice input can work here (the system's speech recognition).
-    public var voiceSupported: () -> Bool
+    public var voiceSupported: () -> Bool = { false }
     /// rime-ice's English dictionary, for the English words put among librime's candidates (`EnglishWordsEngine`); nil:
     /// none are (no Chinese pack, a test's engine).
-    public var englishDictionary: () -> EnglishDictionary?
+    public var englishDictionary: () -> EnglishDictionary? = { nil }
     /// The Mac's Text Replacements (System Settings > Keyboard > Text Replacements), shortcut to phrase (#249): the Mac's
     /// shell reads NSSpellChecker's `userReplacementsDictionary`. None by default.
     public var textReplacements: () -> [String: String] = { [:] }
     /// An English word learned from letters put in as typed (`EnglishWords.learnable`): kept in the settings
     /// (`EnglishWords.learn`, `Config.englishWords`) off the session's thread (`EnglishWords.Writer`), as it is told
     /// while a key is handled; the session offers the word at once.
-    public var learnEnglishWord: (String) -> Void
+    public var learnEnglishWord: (String) -> Void = { _ in }
     /// A candidate the user removed (`Composer.Effect.candidateRemoved`): kept on the list of those removed in the
     /// settings (`RemovedCandidates.remove`, `Config.removedCandidates`), off the session's thread
     /// (`EnglishWords.Writer`), as it is told while a key (or a click) is handled; the session's engine leaves it out at
     /// once.
-    public var removeCandidate: (String) -> Void
+    public var removeCandidate: (String) -> Void = { _ in }
     /// The candidates removed (`removeCandidate`), in any field, not in the settings yet (`EnglishWords.Writer`: being
     /// written, or kept since their write failed), oldest first: level one leaves them out besides the settings' list,
     /// and one written is the list's from then on, which a restore there brings back (`RemovedCandidates.Given`). Asked
@@ -57,64 +57,64 @@ public struct SessionServices {
     public var unwrittenRemovals: (() -> [String])?
     /// The letters put in as typed once (learned the second time), shared by every field of a launch: the shell gives one
     /// for them all; the default is these services' own.
-    public var englishTypedOnce: EnglishWords.TypedOnce
+    public var englishTypedOnce = EnglishWords.TypedOnce()
     /// The words learned while the settings were only the defaults (their file doesn't parse), held until the user's
     /// allow them (`EnglishWords.Held`), shared by every field of a launch: the shell gives one for them all; the default
     /// is these services' own.
-    public var englishWordsHeld: EnglishWords.Held
+    public var englishWordsHeld = EnglishWords.Held()
 
     // MARK: What is kept
 
     /// The command usage as kept (the order of the command list), and keeping it.
-    public var loadCommandUsage: () -> CommandUsage
-    public var saveCommandUsage: (CommandUsage) -> Void
+    public var loadCommandUsage: () -> CommandUsage = { CommandUsage() }
+    public var saveCommandUsage: (CommandUsage) -> Void = { _ in }
     /// The recent `@question`s as kept, and keeping one.
-    public var loadQuestionHistory: () -> QuestionHistory
-    public var recordQuestion: (QuestionHistory.Entry) -> Void
+    public var loadQuestionHistory: () -> QuestionHistory = { QuestionHistory() }
+    public var recordQuestion: (QuestionHistory.Entry) -> Void = { _ in }
     /// What `@open` opened before (listed first), and keeping one it opened.
-    public var loadOpenHistory: () -> OpenHistory
-    public var recordOpen: (String) -> Void
+    public var loadOpenHistory: () -> OpenHistory = { OpenHistory() }
+    public var recordOpen: (String) -> Void = { _ in }
     /// The handles last messaged (`@imessage`), and keeping them.
-    public var loadRecentHandles: () -> [String]
-    public var saveRecentHandles: ([String]) -> Void
+    public var loadRecentHandles: () -> [String] = { [] }
+    public var saveRecentHandles: ([String]) -> Void = { _ in }
     /// This week's stats (`WeekStats`): each command run and clipboard history paste is counted there, and `@stats`
     /// shows them. The shell gives one for every field, kept in a file of its own off the key's thread; the default is
     /// these services' own, in memory.
-    public var weekStats: WeekStats
+    public var weekStats = WeekStats()
 
     // MARK: The system
 
     /// Whether secure input is on anywhere (a password field, the lock screen): nothing is sent to a model or run then.
-    public var secureInputActive: () -> Bool
+    public var secureInputActive: () -> Bool = { false }
     /// Whether a mouse button, a drag or the scroll wheel was used in the last `seconds`, anywhere: a Shift-click is no
     /// tap of Shift. On the session's own panels too (what may have moved the caret leaves their wheel out:
     /// `InputSession.caretMayHaveMoved`).
-    public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool
+    public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     /// Whether a mouse button or a drag was used in the last `seconds`, anywhere: `pointerUsedWithin` without the wheel,
     /// so that the wheel over the session's own panels doesn't hide a click in the field before it
     /// (`InputSession.caretMayHaveMoved`). A shell that can't tell them apart leaves it false: `pointerUsedWithin` then
     /// tells the clicks too.
-    public var buttonUsedWithin: (_ seconds: TimeInterval) -> Bool
+    public var buttonUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     /// Whether a key went down in the last `seconds`, anywhere, also one the input method was never handed (a shortcut
     /// the app's menu or the system took): the voice key held with it is that shortcut's, no dictation
     /// (`Composer.keyPressedWithin`). A shell that can't tell leaves it false.
-    public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool
+    public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     /// Whether the pointer moved in the last `seconds`, anywhere: the voice key held while aiming a click (fn-click, a
     /// Ctrl-click) is that click's, no dictation (`Composer.voiceHoldElapsed`). A shell that can't tell leaves it false.
-    public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool
+    public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     /// Whether the voice key is still held with no mouse button down, when its hold timer fires.
-    public var isVoiceKeyHeld: () -> Bool
+    public var isVoiceKeyHeld: () -> Bool = { false }
     /// What macOS itself does on a press of fn, the Mac's voice key (`FnKeyAction`), read when fn is tapped: a tap says
     /// how to talk only where it does nothing (`Composer.fnKeyAction`). Nil: the shell can't tell (not a Mac), nothing said.
     public var fnKeyAction: () -> FnKeyAction? = { nil }
     /// What reads a screenshot's text on the device (`Platform.current.text` by default).
-    public var recognizeText: any TextRecognizer
+    public var recognizeText: any TextRecognizer = Platform.current.text
     /// Whether line breaks can go into a terminal as a paste (the Mac's `TerminalPaste`: it may ask for a permission, so
     /// it's asked only for an answer that has them): an answer then keeps them there.
-    public var pastesInTerminal: () -> Bool
+    public var pastesInTerminal: () -> Bool = { false }
     /// The web page the field is in, for `@agent` and `@reply` (`PageSource`; nil: none, or not to be read: the setting,
     /// no permission).
-    public var page: (_ app: String?) -> PageSource?
+    public var page: (_ app: String?) -> PageSource? = { _ in nil }
     /// The window the field in `app` is in, read for a request that points at it (`Composer+FrontContext.swift`) or for
     /// Ask AI with what's in front (Composer+AskRows.swift): a reader made now, on the session's thread, run off it (it
     /// may block for seconds), nil from it when nothing is readable. Nil: this shell reads no window (the default: Windows
@@ -132,121 +132,130 @@ public struct SessionServices {
     public var frontPause: TimeInterval = FrontPointer.pause
     /// Errors only the user can fix (a permission, an account): their notice stays up longer, the text on the clipboard
     /// too. Called off the session's thread.
-    public var needsTheUser: @Sendable (Error) -> Bool
+    public var needsTheUser: @Sendable (Error) -> Bool = { ($0 as? NoteError)?.needsTheUser ?? false }
     /// An error's kind for the log, without any server-provided text (a shell's own errors; nil: the core's
     /// `InputSession.errorKind`). Called off the session's thread.
-    public var errorKind: @Sendable (Error) -> String?
+    public var errorKind: @Sendable (Error) -> String? = { _ in nil }
 
     // MARK: Commands
 
     /// `@open`: the files and apps named like the query, what it opened before first. As the text is typed, what it has
     /// found so far may be told before it is done (`FileSearchProgress`).
-    public var searchFiles: @Sendable (_ query: String, _ history: OpenHistory) async -> [SearchResult]
+    public var searchFiles: @Sendable (_ query: String, _ history: OpenHistory) async -> [SearchResult] = { _, _ in [] }
     /// `@open` as its text is typed, on the key that changed it: what is known at once, without searching (the Mac's app
     /// index, what `@open` opened before, a path's folder as it was listed a moment ago), ranked as `searchFiles` ranks
     /// them. Nothing that waits: no search, nothing read from the disk (a path's folder is listed by `searchFiles` and
     /// `searchFileNames`, off the key's thread).
-    public var instantResults: (_ query: String, _ history: OpenHistory) -> [SearchResult]
+    public var instantResults: (_ query: String, _ history: OpenHistory) -> [SearchResult] = { _, _ in [] }
     /// One @ as its text is typed: the files and folders whose names Spotlight has for it (the Mac's: what `searchFiles`
     /// finds by name, without what the files contain; for a path, its folder's entries), listed below what is known at
     /// once as they come. None by default: the rows simply don't appear.
-    public var searchFileNames: @Sendable (_ query: String, _ history: OpenHistory) async -> [SearchResult]
+    public var searchFileNames: @Sendable (_ query: String, _ history: OpenHistory) async -> [SearchResult] = { _, _ in [] }
     /// `@agent`: starts the agent's arguments (`AgentKind.terminalArguments`) with the prompt in a terminal window.
-    public var runInTerminal: (_ arguments: [String], _ prompt: String) throws -> Void
+    public var runInTerminal: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in throw SessionServicesError.unsupported }
     /// An `@question` conversation going on in a coding agent (`ChatHandoff`): its arguments with the conversation.
-    public var continueInAgent: (_ arguments: [String], _ prompt: String) throws -> Void
+    public var continueInAgent: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in throw SessionServicesError.unsupported }
     /// Opens the input method's Claude session in a terminal (`ClaudeSessionManager.handOffOnceEnded`), the next
     /// question typed (maybe empty) as its first message; returns once our process has ended and Terminal started.
-    public var continueClaudeSession: (_ followUp: String) async throws -> Void
+    public var continueClaudeSession: (_ followUp: String) async throws -> Void = { _ in throw SessionServicesError.unsupported }
     /// Whether an agent is installed (a custom one by its command), for the `@question` hand-off's choices.
-    public var agentInstalled: (AgentKind, _ custom: [String]) -> Bool
+    public var agentInstalled: (AgentKind, _ custom: [String]) -> Bool = { _, _ in false }
     /// Whether the app with this bundle id is on this device (`ChatHandoff.claudeAppID` …), where the conversation's button
     /// goes when its maker's CLI isn't (`ChatHandoff.continueDestination`).
     public var appInstalled: (_ bundleID: String) -> Bool = { _ in false }
     /// A custom `terminal` command: runs its arguments in a terminal window.
-    public var launchInTerminal: ([String]) throws -> Void
+    public var launchInTerminal: ([String]) throws -> Void = { _ in throw SessionServicesError.unsupported }
     /// Whether a command's program is installed (`@agent`'s agent, a custom command's `argv[0]`).
-    public var programInstalled: @Sendable (String) -> Bool
+    public var programInstalled: @Sendable (String) -> Bool = { _ in false }
     /// `@agent` in the background (Claude Code's): starting one (its id back), and the list (`@tasks`).
-    public var startAgent: @Sendable (String) async throws -> String
-    public var listAgents: @Sendable () async throws -> [(session: AgentSession, reply: String?)]
+    public var startAgent: @Sendable (String) async throws -> String = { _ in throw SessionServicesError.unsupported }
+    public var listAgents: @Sendable () async throws -> [(session: AgentSession, reply: String?)] = { [] }
     /// The list as last seen, newest first (the last `@tasks`, or the shell's last look at the tasks), at once: what ⏎ on
     /// `@tasks` shows while `listAgents` runs. Nil: none seen yet.
-    public var lastAgents: () -> [(session: AgentSession, reply: String?)]?
+    public var lastAgents: () -> [(session: AgentSession, reply: String?)]? = { nil }
     /// A custom `run` command's program (and `@py`, `@js`), and a script plugin told the interface language.
-    public var runProgram: @Sendable (CustomCommand, String) -> AsyncThrowingStream<ConversionUpdate, Error>
-    public var runPlugin: @Sendable (InstalledPlugin, String, Language) -> AsyncThrowingStream<ConversionUpdate, Error>
+    public var runProgram: @Sendable (CustomCommand, String) -> AsyncThrowingStream<ConversionUpdate, Error> = { command, input in
+        CommandRunner.run(command, input: input)
+    }
+    public var runPlugin: @Sendable (InstalledPlugin, String, Language) -> AsyncThrowingStream<ConversionUpdate, Error> = { _, _, _ in
+        AsyncThrowingStream { $0.finish(throwing: SessionServicesError.unsupported) }
+    }
     /// The script extensions for these settings (`rescan`: a text field became active, the index is built again in the
     /// background), and the values a bundle's commands get (passwords from the secret store: never while a key is
     /// handled).
-    public var loadExtensions: (Config, _ rescan: Bool) -> ExtensionIndex
-    public var extensionPreferences: @Sendable (ExtensionBundle, Config) -> [String: String]
+    public var loadExtensions: (Config, _ rescan: Bool) -> ExtensionIndex = { _, _ in .empty }
+    public var extensionPreferences: @Sendable (ExtensionBundle, Config) -> [String: String] = { _, _ in [:] }
     /// Script extensions run for a field's request (the Mac's `ScriptTasks`: its menu bar panel lists those that go on in
     /// the background): started with their environment, `event` told what they print, from any thread (nil: not
     /// started); stopped; left to go on in the background (the field was left while a `show` runs).
     public var startScript: (ScriptCommand, _ arguments: [String], _ environment: [String: String],
-                             _ event: @escaping @Sendable (ScriptRunEvent) -> Void) -> Int?
-    public var cancelScript: (Int) -> Void
-    public var detachScript: (Int) -> Void
+                             _ event: @escaping @Sendable (ScriptRunEvent) -> Void) -> Int? = { _, _, _, _ in nil }
+    public var cancelScript: (Int) -> Void = { _ in }
+    public var detachScript: (Int) -> Void = { _ in }
     /// A `background` script extension: started on its own once `prepare` made its environment, even if the field is
     /// gone by then; `say` tells why it didn't start.
     public var startScriptInBackground: (ScriptCommand, _ arguments: [String],
                                          _ prepare: @escaping @Sendable () async -> Result<[String: String], DescribedError>,
-                                         _ say: @escaping (String) -> Void) -> Void
+                                         _ say: @escaping (String) -> Void) -> Void = { _, _, _, say in
+        say(UIText.describe(SessionServicesError.unsupported))
+    }
     /// The installed plugins (`rescan`: a text field became active: looked for again).
-    public var plugins: (_ rescan: Bool) -> [InstalledPlugin]
+    public var plugins: (_ rescan: Bool) -> [InstalledPlugin] = { _ in [] }
     /// The plugins looked for again off the session's thread (a text field became active: one installed or removed shows
     /// up there; looking hashes their files), `scanned` told from any thread once they are: `plugins(false)` gives them
     /// then. Nil: the session asks `plugins(true)` (a shell where that's quick, a test's).
     public var rescanPlugins: ((_ scanned: @escaping @Sendable () -> Void) -> Void)?
     /// The status line of a script extension the command list shows (`ScriptCommand.status`), and running those that are
     /// due: `environment` gives each its environment, `ended` (from any thread) says one ended.
-    public var scriptStatus: (ScriptCommand) -> String?
+    public var scriptStatus: (ScriptCommand) -> String? = { _ in nil }
     public var refreshStatuses: (_ shown: [ScriptCommand], _ environment: @escaping @Sendable (ScriptCommand) async -> [String: String]?,
-                                 _ ended: @escaping @Sendable () -> Void) -> Void
+                                 _ ended: @escaping @Sendable () -> Void) -> Void = { _, _, _ in }
     /// The user's jargon list, for a jargon (黑话) result's explanations.
-    public var jargon: (Config) -> [JargonEntry]
+    public var jargon: (Config) -> [JargonEntry] = { _ in [] }
     /// What `@reportissue` says about this system and the settings, with how many plugins and extensions there are.
-    public var issueDiagnostics: (Config, _ plugins: Int, _ extensions: Int) -> IssueReport.Diagnostics
+    public var issueDiagnostics: (Config, _ plugins: Int, _ extensions: Int) -> IssueReport.Diagnostics = { config, plugins, extensions in
+        IssueReport.Diagnostics(config: config, macOS: "-", architecture: "-", interfaceLanguage: config.uiLanguage ?? UIText.language,
+                                languagePacks: [], plugins: plugins, extensions: extensions)
+    }
     /// Translate as You Type's chip in this field, when the shell shows one (`TranslateMode.Chip`).
-    public var translateChip: () -> TranslateMode.Chip?
+    public var translateChip: () -> TranslateMode.Chip? = { nil }
     /// Autocomplete's suggestions kept, what it learned per app and what it counted (`AutocompleteStore`): the shell
     /// gives one for every field; the default is these services' own, in memory.
-    public var autocomplete: AutocompleteStore
+    public var autocomplete = AutocompleteStore()
     /// What is learned on this device: a field starts in what its app learned, and its switches teach it (Settings v2
     /// §3.1). The shell gives one for every field; the default is these services' own, in memory.
     public var learned: LearnedStore
     /// The time now, in seconds from any fixed point (the system's uptime): what autocomplete's Tab and its metrics go by.
     /// A test sets its own.
-    public var uptime: () -> TimeInterval
+    public var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     /// An app's name as the user knows it, from its id (the Mac: its bundle id; nil: none known), for what is said of it.
-    public var appName: (String) -> String?
+    public var appName: (String) -> String? = { _ in nil }
     /// The notice of the custom commands renamed for the built-in ones, once (`Config.freeBuiltinNames`).
-    public var takeRenameNotice: (Composer.ReplyMessages) -> String?
+    public var takeRenameNotice: (Composer.ReplyMessages) -> String? = { _ in nil }
 
     // MARK: Notes, reminders, messages
 
     /// `@note`: where the text is saved (`Config.notes`), made for each save; a saved note with an id told (from any
     /// thread: the Mac's menu bar panel lists them).
-    public var noteDestination: (NoteSettings) -> any NoteDestination
-    public var noteSaved: @Sendable (SavedNoteRef) -> Void
+    public var noteDestination: (NoteSettings) -> any NoteDestination = { _ in NoDestination() }
+    public var noteSaved: @Sendable (SavedNoteRef) -> Void = { _ in }
     /// `@reminder`: the reminder in a text, by the clock now; adding a confirmed one.
-    public var parseReminder: (String) -> ReminderDraft
-    public var addReminder: @Sendable (ReminderDraft) async throws -> Void
+    public var parseReminder: (String) -> ReminderDraft = { ReminderParser().parse($0, now: Platform.current.clock.now) }
+    public var addReminder: @Sendable (ReminderDraft) async throws -> Void = { _ in throw SessionServicesError.unsupported }
     /// `@imessage`: the address book (nil: no access), and sending.
-    public var loadContacts: @Sendable () async -> [Contact]?
+    public var loadContacts: @Sendable () async -> [Contact]? = { nil }
     /// The address book as last read, at once (nil: not read yet, or no access): the recipients are found in it on the key
     /// that changed the text. One read a while ago is used as it is (the shell reads it again in the background).
-    public var cachedContacts: () -> [Contact]?
-    public var messageSender: any MessageSender
+    public var cachedContacts: () -> [Contact]? = { nil }
+    public var messageSender: any MessageSender = NoMessageSender()
 
     // MARK: Suggestions
 
     /// Plugin completions, Code's rows and the long press of Shift (`SuggestionsServices`, Suggestions/SuggestionsContract.swift).
-    public var suggestions: SuggestionsServices
+    public var suggestions = SuggestionsServices()
 
     /// Clipboard history: what the shell keeps (`ClipboardHistoryServices`, Session/ClipboardHistory.swift); none by default.
-    public var clipboardHistory: ClipboardHistoryServices
+    public var clipboardHistory = ClipboardHistoryServices()
 
     // MARK: Reporting an issue
 
@@ -261,79 +270,7 @@ public struct SessionServices {
     public init(converter: Converter = Converter(), loadSettings: @escaping () -> Config = { .default }) {
         self.converter = converter
         self.loadSettings = loadSettings
-        levelOne = { .none }
-        engineIsValid = { _ in true }
-        keyTranslator = { nil }
-        hangulTables = { nil }
-        hindiTables = { nil }
-        usableLanguages = { $0.filter { $0 != .korean && $0 != .hindi } }
-        voiceSupported = { false }
-        englishDictionary = { nil }
-        learnEnglishWord = { _ in }
-        removeCandidate = { _ in }
-        englishTypedOnce = EnglishWords.TypedOnce()
-        englishWordsHeld = EnglishWords.Held()
-        page = { _ in nil }
-        pastesInTerminal = { false }
-        needsTheUser = { ($0 as? NoteError)?.needsTheUser ?? false }
-        errorKind = { _ in nil }
-        plugins = { _ in [] }
-        scriptStatus = { _ in nil }
-        refreshStatuses = { _, _, _ in }
-        jargon = { _ in [] }
-        issueDiagnostics = { config, plugins, extensions in
-            IssueReport.Diagnostics(config: config, macOS: "-", architecture: "-", interfaceLanguage: config.uiLanguage ?? UIText.language,
-                                    languagePacks: [], plugins: plugins, extensions: extensions)
-        }
-        translateChip = { nil }
-        autocomplete = AutocompleteStore()
         learned = LearnedStore(file: nil, autocomplete: autocomplete, temperature: TemperatureSupport(file: nil))
-        uptime = { ProcessInfo.processInfo.systemUptime }
-        appName = { _ in nil }
-        noteSaved = { _ in }
-        loadCommandUsage = { CommandUsage() }
-        saveCommandUsage = { _ in }
-        loadQuestionHistory = { QuestionHistory() }
-        recordQuestion = { _ in }
-        loadOpenHistory = { OpenHistory() }
-        recordOpen = { _ in }
-        loadRecentHandles = { [] }
-        saveRecentHandles = { _ in }
-        weekStats = WeekStats()
-        secureInputActive = { false }
-        pointerUsedWithin = { _ in false }
-        buttonUsedWithin = { _ in false }
-        (keyPressedWithin, pointerMovedWithin, isVoiceKeyHeld) = ({ _ in false }, { _ in false }, { false })
-        recognizeText = Platform.current.text
-        searchFiles = { _, _ in [] }
-        instantResults = { _, _ in [] }
-        searchFileNames = { _, _ in [] }
-        runInTerminal = { _, _ in throw SessionServicesError.unsupported }
-        continueInAgent = { _, _ in throw SessionServicesError.unsupported }
-        continueClaudeSession = { _ in throw SessionServicesError.unsupported }
-        agentInstalled = { _, _ in false }
-        launchInTerminal = { _ in throw SessionServicesError.unsupported }
-        programInstalled = { _ in false }
-        startAgent = { _ in throw SessionServicesError.unsupported }
-        listAgents = { [] }
-        lastAgents = { nil }
-        runProgram = { command, input in CommandRunner.run(command, input: input) }
-        runPlugin = { _, _, _ in AsyncThrowingStream { $0.finish(throwing: SessionServicesError.unsupported) } }
-        loadExtensions = { _, _ in .empty }
-        extensionPreferences = { _, _ in [:] }
-        startScript = { _, _, _, _ in nil }
-        cancelScript = { _ in }
-        detachScript = { _ in }
-        startScriptInBackground = { _, _, _, say in say(UIText.describe(SessionServicesError.unsupported)) }
-        takeRenameNotice = { _ in nil }
-        noteDestination = { _ in NoDestination() }
-        parseReminder = { ReminderParser().parse($0, now: Platform.current.clock.now) }
-        addReminder = { _ in throw SessionServicesError.unsupported }
-        loadContacts = { nil }
-        cachedContacts = { nil }
-        messageSender = NoMessageSender()
-        suggestions = SuggestionsServices()
-        clipboardHistory = ClipboardHistoryServices()
     }
 
     /// Where a default can't do what was asked.
