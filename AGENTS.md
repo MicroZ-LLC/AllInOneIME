@@ -65,8 +65,9 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
 
 14. **Interface text in every language**: write `tr("中文", "English")`, then `make strings` for the other languages'
     catalogs **(checked: `make strings-check`)**. *Why: the interface ships in every language the catalogs list.*
-15. **Every user-visible change gets a changelog fragment**: one file of its own, `changes/<slug>.md` (the slug
-    unique to the branch: the pipeline's `issue-N`, or the branch's name after its version), with `section: Added`,
+15. **Every user-visible change gets a changelog fragment**, in this repository (a change of the core gets it in the PR
+    here that pins it, rule 19; a PR to the Core repository has none): one file of its own, `changes/<slug>.md` (the
+    slug unique to the branch: the pipeline's `issue-N`, or the branch's name after its version), with `section: Added`,
     `Changed` or `Fixed` in its front matter and the entry in English under `## en` and in Chinese under `## zh-CN`
     (`changes/README.md` shows one), written like the entries in `CHANGELOG.md`: what the user sees and does, keys,
     commands and config names in backticks. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` aren't edited by hand: the release

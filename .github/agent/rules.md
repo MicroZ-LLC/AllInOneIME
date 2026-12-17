@@ -39,10 +39,18 @@ handed off (`@agent`, `@question`'s "continue in"), not built in.
 
 ## Checking your work
 
-- `make lint` runs the static checks (SwiftLint against its baseline, the file size ratchet, the string tables, the
-  core's pin) in under a minute: run it first. Its `core-pin` fails while the core has changes not merged in its
-  repository yet, which is expected: the pipeline merges the core's pull request first. The core's own checks are
-  `make lint` and `make test` in the core's folder. `make test` here runs every unit and Rime test of the app, and the
+- The static checks come in two parts. The local ones: `make swiftlint ratchet strings-check changelog-check
+  scope-check` (SwiftLint against its baseline, the file size ratchet, the string tables, the changelog's fragments,
+  the test scope's table); run them first, and until they pass. The pinned gate: `make core-resolved core-pin` (the
+  committed pin, SwiftPM's checkout of it, and the pin on the Core repository's release branch). `make lint` is both.
+  - You changed only this repository (the core not edited): `make lint`, until it passes.
+  - The core is edited (`swift package edit`, as the pipeline sets it up): the local checks only. The pinned gate
+    refuses an edited core, and can't pass before the core's pull request is merged: the pipeline merges that first,
+    moves the pin to it and runs the gate then. Don't change `Package.swift` or `Package.resolved` to make it pass.
+  - After `swift package unedit allinoneime-core`, the pin is the committed one again: if `git status` shows
+    `Package.resolved` changed (SwiftPM drops the core's pin while it is edited), `git checkout -- Package.resolved`.
+    `Packages/` (the edit's link) is never committed.
+- The core's own checks are `make lint` and `make test` in the core's folder. `make test` here runs every unit and Rime test of the app, and the
   core's tests that run the input method (a few minutes); while you iterate, `swift test --package-path
   "$(Scripts/core-dir.sh)" --filter Name` for the core's tests, `swift test --filter Name` for the app's. `swift build`
   builds every target of the app, the core's they use included.

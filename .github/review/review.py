@@ -54,14 +54,15 @@ def gh(*args: str, body: dict | None = None):
     return json.loads(out) if out.strip().startswith(("{", "[")) else out
 
 
-def prompt_for(base: str, head: str, title: str, description: str) -> str:
+def prompt_for(base: str, head: str, title: str, description: str, repo: str) -> str:
     fixed = sh("git", "show", f"{base}:.github/review/prompt.md", check=False) or \
         (ROOT / ".github/review/prompt.md").read_text()
     diff = sh("git", "diff", "--no-color", f"{base}...{head}")
     if len(diff) > MAX_DIFF:
         diff = diff[:MAX_DIFF] + f"\n[... cut: the whole diff is `git diff {base}...{head}`]\n"
     files = sh("git", "diff", "--stat=200", f"{base}...{head}")
-    return (f"{fixed}\n\n## The pull request\n\n### Title\n\n{title}\n\n### Description\n\n{description or '(none)'}"
+    # The repository by name: the reviewer runs without the workflow's environment (clean_env), GITHUB_REPOSITORY too.
+    return (f"{fixed}\n\n## The pull request\n\nRepository: {repo}\n\n### Title\n\n{title}\n\n### Description\n\n{description or '(none)'}"
             f"\n\n### Files\n\n```\n{files}```\n\n### Diff (`git diff {base}...{head}`)\n\n```diff\n{diff}```\n")
 
 
@@ -137,7 +138,8 @@ def comment_body(who: str, answer: dict, head: str, run_url: str) -> str:
 
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--dry-run"] and len(argv) == 3:
-        who, answer = review(prompt_for(argv[1], argv[2], "(dry run)", ""))
+        who, answer = review(prompt_for(argv[1], argv[2], "(dry run)", "",
+                                             os.environ.get("GITHUB_REPOSITORY", "MicroZ-LLC/AllInOneIME")))
         print(comment_body(who, answer, sh("git", "rev-parse", argv[2]).strip(), "local"))
         print(f"\nstatus review: {'failure' if any(map(blocking, answer['findings'])) else 'success'}")
         return 0
@@ -156,7 +158,7 @@ def main(argv: list[str]) -> int:
 
     status("pending", "Reviewing the change")
     try:
-        prompt = prompt_for(base, head, pr["title"], pr.get("body") or "")
+        prompt = prompt_for(base, head, pr["title"], pr.get("body") or "", repo)
         sh("git", "checkout", "-q", "--detach", head)  # the reviewer reads the files as the PR has them
         who, answer = review(prompt)
     except Exception as error:

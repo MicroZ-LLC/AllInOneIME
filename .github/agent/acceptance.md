@@ -17,7 +17,7 @@ $implementation
 - Put them in `Tests/AllInOneIMECoreTests/Acceptance/Issue${number}AcceptanceTests.swift` in the core's checkout (the
   core's repository, MicroZ-LLC/AllInOneIME-Core, checked out beside this one and put in place of the pinned core with
   `swift package edit`: its folder is the one `Scripts/core-dir.sh` prints), in `Tests/AllInOneIMEMacTests/Acceptance/`
-  here if they need the macOS app's own code, or in `Tests/AllInOneIMERimeTests/` here if they need Rime, in Swift
+  here if they need the macOS app's own code, or in `Tests/AllInOneIMERimeTests/Acceptance/` here if they need Rime, in Swift
   Testing like the files beside them.
 - Change nothing outside `Tests/`, here and in the core's checkout: the pipeline drops it.
 - Run them. A test that fails because the implementation is wrong stays as it is; it goes back to the implementer.
