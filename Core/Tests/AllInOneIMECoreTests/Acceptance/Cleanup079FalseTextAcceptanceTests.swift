@@ -156,6 +156,8 @@ struct Cleanup079FalseTextAcceptanceTests {
     @Test func thisWeeksHintSaysTheStartOfALine() {
         #expect(weekHint("en") == "Type @ at the start of a line to see every command", "\(String(describing: weekHint("en")))")
         #expect(weekHint("zh-Hans") == "在行首打 @，可以看到全部命令", "\(String(describing: weekHint("zh-Hans")))")
+        // Addendum after the review of group B: zh-Hant keeps its word 指令.
+        #expect(weekHint("zh-Hant") == "在行首打 @，可以看到全部指令", "\(String(describing: weekHint("zh-Hant")))")
         for (language, old) in Self.oldHints.sorted(by: { $0.key < $1.key }) {
             let hint = weekHint(language)
             #expect(hint != nil && hint != old, "\(language): still 0.7.8's \"\(old)\"")

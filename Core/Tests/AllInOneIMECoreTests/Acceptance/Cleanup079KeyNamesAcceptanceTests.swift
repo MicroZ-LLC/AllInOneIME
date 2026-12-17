@@ -129,6 +129,42 @@ struct Cleanup079KeyNamesAcceptanceTests {
         for name in ["Espace", "スペース", "空白鍵"] { #expect(written.contains("\"\(name)\""), "\(name) not generated:\n\(written)") }
     }
 
+    /// Addendum after the review of group B: "the generator reads every footer (an entry whose English has " · " and a
+    /// part that starts with a key), not only those with Esc". The catalog plus a footer with no Esc ("Space pick · ⌫
+    /// erase") whose translations say, after ⌫, a word of their own that no other footer has, and an entry "Delete"
+    /// translated as that word: the check fails naming it, and it isn't generated.
+    @Test func aClashInAFooterWithoutEscIsCaughtToo() throws {
+        let languages = ["de", "es", "fr", "ja", "ko", "pt-BR", "zh-Hant"]
+        let words = Dictionary(uniqueKeysWithValues: languages.map { ($0, "qqerase" + $0.replacingOccurrences(of: "-", with: "").lowercased()) })
+        var root = try #require(try JSONSerialization.jsonObject(with: Self.realCatalog()) as? [String: Any])
+        var strings = try #require(root["strings"] as? [String: Any])
+        try #require(strings["Delete"] == nil && strings["Space pick · ⌫ erase"] == nil, "the premise: neither entry is in the core's catalog")
+        for word in words.values {
+            try #require(!String(decoding: try Self.realCatalog(), as: UTF8.self).contains(word), "the premise: \(word) is new")
+        }
+        func unit(_ value: String) -> [String: Any] { ["stringUnit": ["state": "translated", "value": value]] }
+        strings["Delete"] = ["comment": "删除", "localizations": words.mapValues(unit)] as [String: Any]
+        strings["Space pick · ⌫ erase"] = [
+            "comment": "空格 选 · ⌫ 擦掉",
+            "localizations": words.mapValues { unit("Space pick · ⌫ " + $0) },
+        ] as [String: Any]
+        root["strings"] = strings
+        let catalog = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        let folder = try Self.layout(catalog: catalog)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let check = try Self.run(folder, ["--check"])
+        #expect(check.status != 0, "--check passes with \"Delete\" translated as a word of a footer without Esc: \(check.output)")
+        for (language, word) in words.sorted(by: { $0.key < $1.key }) {
+            #expect(check.output.contains(word), "--check doesn't name \(language)'s \"\(word)\": \(check.output)")
+        }
+        _ = try Self.run(folder, [])
+        let written = (try? String(contentsOf: folder.appendingPathComponent("Core").appendingPathComponent(Self.generated), encoding: .utf8)) ?? ""
+        for (language, word) in words.sorted(by: { $0.key < $1.key }) {
+            #expect(!written.contains("\"\(word)\""), "\(language)'s \"\(word)\" generated as a key name:\n\(written)")
+        }
+    }
+
     // MARK: - 2. Today's generated list against today's footers
 
     @Test func noGeneratedKeyNameIsAWordAfterAKeyInAFooter() throws {
