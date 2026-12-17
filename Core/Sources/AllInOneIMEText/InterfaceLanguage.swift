@@ -74,10 +74,14 @@ public enum InterfaceLanguage {
 
     /// The languages `app` ships: the built-in ones and its other `.lproj` folders, in that order.
     public static func shipped(in app: Bundle = .main) -> [String] {
-        let others = app.localizations.filter { code in
+        builtIn + others(app.localizations).sorted()
+    }
+
+    /// Of `codes` (the `.lproj` folders, a catalog's languages), those besides the built-in ones (in any case) and Base.
+    static func others(_ codes: some Sequence<String>) -> [String] {
+        codes.filter { code in
             code != "Base" && !builtIn.contains { $0.caseInsensitiveCompare(code) == .orderedSame }
         }
-        return builtIn + others.sorted()
     }
 
     /// Whether `code` is Chinese ("zh-Hans", "zh-Hant"): what only comes in Chinese and English (a plugin's summary, an
