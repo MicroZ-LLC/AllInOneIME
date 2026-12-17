@@ -2,6 +2,413 @@
 
 English | [中文](CHANGELOG.zh-CN.md)
 
+## 0.7.8 (2026-12-16)
+
+### Added
+
+- `@question` offers finished versions to pick: when you're writing something to send (an email, a reply, a message, a
+  post) rather than asking, the answer says in a sentence what it did and ends with 2–3 versions ready to insert, each a
+  numbered row (`1`–`3`), in your language and with no facts you didn't give. Ask for changes ("more formal") and the
+  next round offers new ones, the earlier rounds staying above as the conversation; ↑ past version 1 reaches them. A
+  plain question is answered as before. The same with every AI, the input method's own session on Claude Code, Codex,
+  Antigravity or Kiro CLI too. Saved conversations keep their versions, and a copied or handed-off conversation lists
+  them.
+- Clipboard history (`⌃V`) shows a text beside the panel, where an image's larger picture goes, when its row shows only
+  the start of it (a text of more than one line, or a line cut short with "…"): point at the row, or choose it with `↓`
+  `↑`. Up to 12 lines show as you copied them, indentation and blank lines inside kept, with a line under them saying
+  how long the text is ("10 lines · 116 chars") or what didn't fit ("5 more lines not shown · 17 in all", "Not all
+  shown · 2400 chars" for one long paragraph). A short text its row shows whole has none. The keys are unchanged.
+- Ask about what is in front of you without copy and paste. Type a request after @ (or after `@question`) and the list
+  offers two rows next to each other: "Ask AI" sends only what you typed, "Ask AI · with what's in front" sends it with
+  the text of the window you are typing in, read on this Mac through Accessibility, never the screen: a chat app's
+  conversation (only the pane you type in), the visible part of the page in Chrome, Edge, Arc, Brave, the other Chromium
+  browsers and Safari (with the caret in a message or reply box, only that box's thread or pane), the files selected in
+  Finder (a plain-text file's first characters too, which the row says), any other app's visible window text. The row's
+  comment says what would go ("Slack: conversation, 12 messages", "Page: …", "Page: … · this thread", "Finder: 2 files",
+  "Notes: window text, 8 lines"), "Reading…" until it has been read and again once that read is 10 seconds old
+  (picked then, the window is read again first). To say that, the window is read once you pause
+  typing, whatever you typed, then not again for 10 seconds while you edit that request in the same app; nothing of it
+  leaves your Mac unless you pick that row. Continuing such a conversation elsewhere with ⌘⏎ (copying it, claude.ai,
+  ChatGPT, Gemini, a coding agent in Terminal) sends the window's text as that request had it (never read again),
+  named as there ("Context (Slack: conversation)"), then your question as the panel shows it and the answers; the input
+  method's own session, whose history holds it, isn't offered then.
+- Your words only choose which of the two rows comes first: a request that points at what is in front ("@ 总结这个",
+  "@ 总结下这个", "@ 这个怎么回", "@ what does this page say", "@ summarize the message above") puts "with what's in
+  front" first and highlighted, "Ask AI" right after it; any other keeps the list's order (free text has "Ask AI"
+  first, then Translate and Improve; your commands, a sum, an address, an app or a reminder keep their first row, "Ask
+  AI" after them), "with what's in front" right after "Ask AI". What the read finds never moves a row, and a key acts on the
+  rows as the panel shows them. One key sends either row: ⏎, Tab, the action key, ⌥ and the row's number, or a click;
+  picked while "Reading…" shows, it waits for the read and sends then (edit the text, move with ↑↓, end the draft or
+  switch to another app while it waits, and nothing is sent).
+- Where nothing can be read (WeChat 4 shows Accessibility nothing, a window with no text, a read that takes too long)
+  the row stays in its place, dimmed, saying "Can't read this app" (VoiceOver says it is dimmed): it sends nothing, the
+  draft stays, and the window isn't read again in that draft; where your request points at the window, or you press a
+  key on that row, the panel says "Can't read this app: take a screenshot and press ⌃V to paste it". "Ask AI" still
+  sends what you typed.
+- There is no second row, and nothing is read, with text selected or a screenshot or text pasted with ⌃V (that is what
+  goes, as before); while what you typed is a single word of Latin letters, digits and punctuation (a mention such as
+  `@john`, a command's name, `@3*7`; a space, or Chinese, Japanese or Korean text, makes it a request); during secure
+  input, in a password field (or one the Mac can't tell apart), a terminal, a password manager or an app with No AI; in
+  an `@question` conversation once an answer is in (the next question goes on from what its first round sent, the window
+  not read again). Leaving the field, or the Mac locking or going to sleep, drops a read that hasn't started or finished.
+- `@reply` always takes the window as the message you're answering, whatever you type after it: what you type says how
+  to reply (`@reply 婉拒`, `@reply say I'll be there tomorrow`); text selected, or a message or screenshot pasted with
+  ⌃V, goes instead. `@translate`, `@improve` and your prompt commands take it when the request points at it
+  ("@translate 这个", "@translate 上面的，翻成日语"). None of them has a second row: the window is named in the panel
+  before anything is sent ("Reading…" meanwhile); the action key that brings it (it makes the request point, or
+  `@reply` has nothing typed), or comes while "Reading…" shows, sends nothing, and ⏎ again sends it.
+- Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" (`agentPageContext`, on by
+  default) turns it all off, the second row too; `@agent` and `@reply` then don't take the Chrome page either.
+- To help find a rare hang where typing froze in every app until the input method was restarted, the input method
+  now logs when its main thread stops answering for more than a second (with what it and the input method's other
+  threads are doing), again at 10 and 30 seconds, and when it answers again (a wait of a quarter second or more is
+  logged too, without those), and the exceptions raised inside it (with a limit per kind), with the thread and the code
+  they came from. It only logs: it stops nothing, and nothing you type is logged.
+- The AI conversation panel (`@question`, `@improve`, `@translate` and every other AI command) works like a normal text
+  box, in every app. The next question's line has a caret anywhere in it: ← → move it, ⌥← ⌥→ a word, ⌘← ⌘→ to the
+  start or end, ⇧ with them selects, `⌘A` selects the line; `⌥⌫` deletes the word before the caret and `⌘⌫` everything
+  before it; `⌘C` copies, `⌘X` cuts, `⌘V` pastes at the caret, `⌘Z` undoes and `⌘⇧Z` redoes, and `Esc` first removes a
+  selection. Drag over any message (your question, an answer, a version) to select part of it: `⌘C` copies exactly that
+  part, the panel stays, and `⇧⏎` inserts it. A click still picks a version; a drag never does.
+- Settings → More Settings → Privacy → "Your name" (`yourName`, empty by default): your names as others see them,
+  separated by commas (display names in Slack, WeChat, mail). A request that takes the window in front ("Ask AI · with
+  what's in front" after @ or `@question`; `@translate`, `@improve`, `@reply` and your prompt commands when they point
+  at it; the Chrome page `@agent` and `@reply` take) then tells the AI which names are yours, so replies and summaries
+  don't mix you up with the others in the conversation, and the AI calls you "you" rather than by your name. It goes only with those requests, with sensitive information
+  hidden as for the rest; no other request carries it, and left empty nothing is sent. Nothing fills it in for you, and
+  it isn't synced.
+- An AI conversation (`@question` or an AI command's) has a small button at the right end of its title line, naming
+  where it goes: "↗ Continue in Claude Code". One click continues the conversation there, without the list: the input
+  method's own Claude Code, Codex, Antigravity or Kiro CLI session resumed in Terminal when it answered. After an AI
+  provider's answer, the coding CLI of the model's maker opens in Terminal, interactive, with the whole conversation as
+  its first message and your CLI's own model: Claude Code for a Claude model (the Claude API, Bedrock's Claude,
+  AllInOneIME Cloud), Codex for a GPT model, Gemini CLI for a Gemini model. Without that CLI, the maker's desktop app
+  (the Claude app's Claude Code, or the Codex app), the conversation in its message box; without either, the maker's
+  web chat. Another model's answer goes to the first place in "Continue a conversation in" (`questionContinueIn`).
+  `⌘⏎` still shows every place; the button is for the mouse only, and `⏎`, `⇧⏎`, the digits and the arrows do what
+  they did.
+
+### Changed
+
+- One @: text that is no sum, web address, app, folder, file or reminder time (a question, a sentence, one in another
+  language) has Ask AI first, the `@question` conversation, then Translate and Improve; a command's name, a sum, an
+  address, an app and a reminder keep their first row, and with text selected the rows are as before.
+- In an `@question` conversation, once an answer is in no row is highlighted: the next question's line is, so typing
+  goes on with the conversation and never inserts anything. `⇧⏎` inserts the latest (version 1, or the latest answer),
+  marked by a faint `⇧⏎` on its row; a digit or a click inserts that one, every row a digit picks showing it (while an
+  answer is still coming in, no digit picks: one typed starts the next question); `↓` or `↑` moves onto the rows (`↓`
+  past the last one back to the line), and `Esc`, `⌫` or typing goes back to the line. The footer says "⏎ send · ⇧⏎
+  insert · 1–n pick · Esc close". VoiceOver says the latest answer and that the next question's line is selected.
+- An `@question` conversation looks like a chat: "You" and "AI" before what each said, each round's name, a light header
+  with who answers and the round ("Claude · Round 2"), and the next question's line at the bottom ("Continue…"). The
+  panel is as tall as the current round; the earlier rounds, never folded, sit above it: scroll or swipe up, or press `↑`
+  from version 1, to reach them, a fade with "↑ Round 1" and a thin scroll bar saying they're there. Their versions show
+  on one line each, dimmed. Digits pick the latest round's versions; when it offered none, each round's answer (or its
+  first version) by the round's number.
+- An `@question` conversation has no round limit any more, with every AI: `⌘⏎` at any round offers where to continue it,
+  and nothing is offered by itself after 5 rounds. The `questionRounds` setting is gone (a config file that still has it
+  loads as before, the key ignored). A conversation too long for the model's context sends its first round and the
+  latest rounds that fit, and says "earlier rounds shortened"; a saved one keeps its first round and the latest 20.
+- `@improve` and `@translate` are preset AI commands, like your own prompt commands: a name and a prompt, all in one list
+  in Settings → AI → AI Commands, the presets first (marked Preset), your prompt commands after them (no longer under
+  Commands). Edit a command's name, description and prompt there; an edited preset has Restore Default, and a deleted one
+  can be added back from the same list. `presetCommands` in `config.json` keeps only what differs from the defaults.
+- Every AI command runs in the conversation of `@question`, with its keys: ⏎ gives versions `1`…`n` as before, as fast,
+  then `0` the original (there from the start, and if the request fails); type what to change and ⏎ for the next round,
+  with no round limit; a digit or ⇧⏎ inserts, Esc closes and leaves nothing, ⌘⏎ continues it in Claude or another AI.
+  With nothing typed on the line, ⏎ inserts as ⇧⏎ does, so a chat app never gets that ⏎ and sends the message.
+  `@improve` gives three versions: natural, more formal, shorter. `@translate` into two or more languages gives a row in
+  each, labelled with the language; into one, three versions. On a selection, the version picked in any round replaces
+  it, several lines too.
+- Rewrite styles are gone as a setting: they're in `@improve`'s prompt now. On upgrade, styles other than the default
+  become `@improve`'s prompt (one numbered line per style), and `rewriteStyles` leaves `config.json`. Per-app rewrite
+  styles are dropped: an app's own styles are no longer used (they stay in `config.json`, unused, and still sync through
+  iCloud for Macs on an older version), and Translate as You Type and `@reply` take the tone of the app's kind only.
+  The input menu's Rewrite Styles is gone. The jargon list goes with a request only while `@improve`'s prompt asks for
+  jargon.
+- `@reportissue` drafts the report for you. Write one short sentence after it, in any language, or nothing, and press ⏎:
+  with an AI provider set (and AI allowed in the app), the AI writes the issue in English while the candidate panel
+  shows it coming in: a title of at most 80 characters and "What happened", "Steps to reproduce" and "What you
+  expected", with your own sentence kept under "Reporter's words" when it isn't English. Without the AI (none set, an
+  app with No AI, a request that fails or takes more than 20 seconds) the template is the draft: your sentence as the
+  title and as what happened, the steps from what you did. Either way ⏎ opens GitHub's new-issue page filled in, and
+  nothing is sent until you click Submit there; Esc goes back and opens nothing. The input menu's "Report an Issue…"
+  and Settings → About start the same with nothing written (Settings shows the draft in a sheet, and so does the menu
+  where no text field is being typed in).
+- What goes with it, under "Diagnostics": the last input events (kept in memory only, at most 50, cleared when the input
+  method quits): kinds only, such as "letter", "⇧⏎", "candidate picked (2)", "commit (4 chars)", "AI request failed
+  (http 429 -)", never what you typed, the candidates or the clipboard, and only "paused" while secure input is on or in
+  an app with No AI; the app you started it in (its bundle ID); the hangs and exceptions of the last 24 hours (their
+  kind, when, and the input method's own function names on top); and a new diagnostics line, `Input scheme`: pinyin,
+  shuangpin with its layout, zhuyin, wubi 86 or quick, and simplified or traditional. The AI gets your sentence and
+  these facts through your own provider, with "Hide sensitive info" applied as for any AI command. When the page
+  address would be too long, the event list is shortened first, then the diagnostics, then the text.
+- On ⏎ a picture goes on the clipboard just before the page opens: the candidate panel as it was before you typed
+  `@reportissue`, or, with no panel then, the window in front; the panel's last line says "Screenshot copied: press ⌘V
+  on the GitHub page". It replaces the clipboard (what was there stays in clipboard history, ⌃V). Without screen
+  recording permission only our own panel is taken, and the line says there is no screenshot; it is never asked for.
+- In dark mode the panel has a base of its own color under the glass, so its gray text (the page line of `@reply`, the
+  footer, the keys) stays readable over a white page. Light mode is as before.
+- The "↗ Continue in …" button of a conversation is a solid pill of the accent color with white words, readable over any
+  page in light and dark mode.
+- Waiting for an answer is said once, where the answer comes ("Answering…", "Polishing…" …); the footer no longer says it
+  again, and `@reply` no longer says "Generating…" for the same wait.
+- A conversation's empty line says "Ask a follow-up…" (an AI command's: "Follow up…"), no longer "Continue…" beside the
+  "Continue in …" button; its footer says `⏎` ask, as everywhere else in a conversation (no longer "send").
+- Every panel's footer shows what Esc does where there is room for it (`@reply` before asking: `Esc` clear).
+- A long first candidate in a row (a whole sentence) uses the width of the row before it is cut short with "…".
+- A saved answer reopened from the recent questions is titled "Saved answer", no longer with the name of the session
+  beside a button that continues somewhere else.
+- Settings: shorter help under Hold fn to talk, Chinese typing, Candidate layout and Clipboard history; the speech models
+  and the microphone take one line when all are ready; the AI page says once where `~question` and the fast features go.
+
+### Fixed
+
+- `@open` now reveals non-executable scripts, Java archives (`.jar`, `.py`, `.zsh`, `.bash`, `.pl`, `.rb`), and files
+  registered to a terminal or launcher (such as `.fish` in kitty) in Finder on APFS instead of opening and running them.
+- Window reading (`FrontWindowWalk`) now fails closed when a text field's subrole cannot be read and never descends
+  into elements whose role could not be read.
+- The detached update helper now closes inherited file descriptors (`POSIX_SPAWN_CLOEXEC_DEFAULT`) and resets ignored
+  signals (`SIGTERM`, `SIGPIPE`) back to defaults.
+- Reading the login shell's `PATH` and API keys now uses `${VAR:-}` so shells with `set -u` / `setopt nounset` no
+  longer fail and lose `PATH`.
+- Settings search now finds **Chinese typing** when searching "simplified cangjie" (along with other common alternative
+  names for Chinese typing ways and input languages), while keeping "simplified" ranked first on **Characters**.
+- Writing commands routed through a CLI session (`@improve`, `@translate`, `@reply`) now use an isolated redaction
+  table so secrets hidden in an unrelated `@question` session can never be restored into another app.
+- Custom redaction words containing `&`, `<`, `>` or `"` (such as `AT&T` or `R&D`) are now hidden even inside
+  XML-escaped prompt context layers (`@reply`, screenshots, pages) and restored unescaped.
+- Antigravity's offline `PreToolUse` hook now denies `search_web` when web tools are off for untrusted input.
+- MCP tool discovery redirects no longer follow HTTPS-to-HTTP downgrades or cross-port redirects with auth headers,
+  and Amazon Bedrock streaming requests refuse HTTP redirects.
+- More defences against the rare hang where typing froze in every app until the input method was restarted. What
+  starts it hasn't been found yet, so these guard the places that could take part in it and add logging to find it
+  next time; nothing you see or do changes. The menu bar panel takes a new height for its cards a moment after
+  measuring it, not while they are being laid out, and ignores one that isn't a number or is half a point off or less.
+  Settings, kept after you close it, reads its files again only when its own window comes to the front, not when
+  another AllInOneIME window does. Voice input reads which Chinese characters you type (Simplified or Traditional) as it
+  starts, not in the background. The keys Settings draws (the magic key) never get a shape or a line width that isn't a
+  finite number. The input method now logs the first time a window's settings or state are changed from a background
+  thread, with the code that did it (never a value, nothing you type).
+- Pressing a number key past the last candidate while a Text Replacements phrase is shown no longer inserts the
+  wrong decremented digit.
+- An API key left in the login keychain when key sync was turned on: if you remove it while macOS asks for the
+  password to read it, it is no longer put back into iCloud Keychain or kept as a replaced copy; if you turn key sync
+  off then, it is no longer uploaded.
+- Script and `run` commands that flood output while ignoring `SIGTERM` no longer buffer or stream past `maxOutput`
+  during the stop grace window.
+- QuickJS value conversion (`toArray`, `toDictionary`) now enforces a total node budget, respects the script time
+  limit, and stops on cyclic `Proxy` prototype chains.
+- Wire protocol trust checks now classify every `Composer.Effect` exhaustively, blocking untrusted or background
+  clients from triggering foreground window reads or screenshot OCR.
+- Traditional Chinese (`zh-Hant`) interface: completed missing translations and aligned wording to Taiwan usage.
+- A word in Settings → Privacy → Words to hide written with a full-width `＆`, `＜` or `＞` (`AT＆T`) is hidden in
+  `@reply`'s message, a screenshot's text and a page too, not only in what you type.
+- A phrase to hide that a screenshot breaks over two lines (`AT&T Research`) is put back in the answer as the screenshot
+  shows it, without `&amp;`.
+- An answer kept from a question about a screenshot, or from `@reply` to a message, is no longer reused for the same text
+  typed as it is (which put back `AT&T` where you typed `AT&amp;T`), nor the other way round.
+- When a CLI session is told the earlier rounds of an `@question` conversation, a screenshot's text and the same text
+  typed in another round each come back in the answer as they were.
+- With Zhuyin (Bopomofo) as the Typing, the text after `@` is typed in Zhuyin, as pinyin is there (#298): `5j4up`
+  composes ㄓㄨˋ ㄧㄣ, its candidates (注音, 註音…) on their line above the rows, picked with the same keys, and the rows
+  act on the text; a key that starts a syllable (`-` ㄦ, `,` ㄝ) starts it right after `@` too, and letters still find
+  a command by its name (`@im` finds `@improve`). Before, the keys went in as typed (`@5j4up`), with no candidates.
+- In an `@question` conversation, a character typed with ⌥ (`ą` on Polish Pro, `@` with ⌥L on a German layout) goes on
+  the next question's line like any other character, instead of closing the conversation and dropping what was typed.
+- In a conversation kept to the web addresses you typed (a question with text you didn't type in it, an AI command on
+  text you pasted or dictated), an address in a follow-up you pasted something into is no longer one the session may
+  fetch, even one you pasted only part of; nor is one in such a question with text pasted or dictated into it.
+- A saved `@question` conversation asked again with `⌘R` that fails, then is sent again with `⏎`, no longer lets the
+  session fetch the addresses in its latest question: as when it was asked with `⌘R`, only the addresses you type are
+  fetched.
+- Typing in the input method's own AI window no longer freezes it. The input method never reads its own windows through
+  Accessibility (the conversation read, the password-field check, the panel's caret, the selection read for `@`).
+- Quitting the input method (an update, Quit, logging out) ends it within about two seconds, even while Chinese input
+  is still deploying or syncing the learned words, or saving what it has to save hangs. Before, it could wait for them
+  with no limit, and typing in every app waited with it. A slow Settings save no longer holds up stopping script
+  extensions or question sessions.
+- Chinese input prepares a session as soon as it is ready after launch, a sync of learned words or a redeploy, so
+  the first key can use it right away.
+- Cancel during a language pack's download, or Remove while the Chinese pack updates itself, also stops unpacking.
+  Cancel no longer waits for the download's write to disk or for a missing exit notification from the unpacker.
+- An AI answer ends as soon as its last part has come, even when the server or a proxy keeps the connection open after
+  it. The request closes after the answer, and an error sent with the last part still appears.
+- Settings → AI → MCP Servers lists the tools of a server that answers over Streamable HTTP and keeps its event stream
+  open, even when one event spans several lines. Before, the list timed out.
+- The update check gives up on a server that sends the update's details very slowly: after a minute for the details,
+  and another for their signature, instead of waiting up to an hour.
+- A large screenshot pasted into a draft is read within the read's time limit: making it smaller for the AI no longer
+  runs before that limit, for as long as it takes.
+- Updating an extension source from git no longer waits five seconds when git leaves a helper running in the
+  background (a credential cache). The update keeps what git printed and releases the buffered output even on timeout.
+- If the input method stalls for half a second while handling a key, the app won't receive that key. You can keep
+  typing and shortcuts like `⌘Tab` still work. Until the input method responds, it intercepts `⌃V`. With a panel,
+  suggestion or command draft active, it also intercepts `⌘V` and `↓` `↑` `→` `Esc` `Return` and `Tab` pressed on
+  their own. This keeps `Return` on a suggestion from sending a message or running a shell command, and keeps `⌘V` in
+  an unfinished command from pasting into the app. Switching fields drops pending panel keys.
+- When the system catches an error inside the input method that could leave it stuck, the input method now quits with a
+  crash report (macOS starts it again) instead of running on and freezing typing in every app. `@reportissue` lists
+  the last crash among the problems of the last 24 hours, even if macOS writes the report shortly after relaunch.
+  It includes the time, the kind of crash and the input method's own function names.
+- Several crashes that took typing down in every app are fixed:
+  - An AI result put in after selected text whose characters are stored in another Unicode form than the result's
+    (a file name copied from Finder, Korean) replaces the selection instead of crashing.
+  - A script extension's list that asks to run again after a huge time (`rerun`), or whose `queryDelay` is huge, waits
+    a day at most instead of crashing.
+  - Suggestions from a source whose list says it was made absurdly long ago (`fetchedAt`) show without an age instead of
+    crashing.
+  - A `timeoutSeconds` or `maxTokens` in `config.json` too large, or too far below 0, for the app to count with is
+    held to a day, or to 2,147,483,647 tokens, on its side of 0 (Doctor still reports one not above 0), instead of
+    crashing Settings, an AI request or a follow-up question.
+  - An app that tells the input method a selection or caret range that doesn't add up (a negative length, a position
+    past or near the end of what a number holds) is treated as telling none instead of crashing.
+  - A Rime schema of your own whose id is 256 bytes or longer, first in your schema list (`default.custom.yaml`), no
+    longer crashes the input method; its id is read cut to 255 bytes.
+- A question to the CLI chosen as the AI (Claude Code, Codex, Antigravity, Kiro CLI) no longer freezes typing or
+  Settings when its agent is stuck: a long question (a screenshot, a long text) sent to an agent that stopped reading
+  is written in the background, so `Esc`, quitting and changing the AI return at once and end it; a Kiro CLI or
+  Antigravity question sent as the agent opens its session while it prints a lot is answered instead of hanging both
+  sides; and Settings → AI no longer waits up to 10 seconds while the agent starts (reading your shell's setup, its MCP
+  servers, its provider settings).
+- An answer whose agent stalls while it goes on printing lines that aren't about the question (log lines, another
+  session's updates) now fails after 3 minutes as any stalled answer does, instead of showing as answering forever.
+- Listing an MCP server's tools in Settings → AI stops at its time limit and ends the server even when the server
+  stops reading what it is sent; before, the list never finished and the server was left running.
+- An agent's process that ended no longer leaves a thread and its pipes open for as long as something it started in
+  the background runs.
+- The notice that a background `@agent` task is done reads its last reply from the end of the task's transcript, not
+  the whole file (transcripts grow to many megabytes).
+- Typing no longer freezes while the input method waits for files, the clipboard or the audio hardware. Clipboard
+  history and `⌃V` read the clipboard in the background, so a copy from Excel, a remote desktop or a very large image
+  no longer holds up every app; one that takes longer than a few seconds isn't recorded. Pasting an image kept in
+  clipboard history reads it in the background too, also into a command such as `@reply`, and a key typed after `⏎`
+  in a long history's filter waits half a second at most for its rows: if they aren't in by then, that `⏎` puts
+  nothing in, and the rows show once they are.
+- A multi-line answer pasted into a terminal puts back what was on the clipboard only when all of it could be read;
+  otherwise the answer goes in on one line and the clipboard is left as it was, never put back with part of it
+  missing.
+- Voice input starts and stops the microphone in the background: switching to a Bluetooth headset's microphone no
+  longer freezes typing.
+- Your jargon list's file is checked in the background, at most every 2 seconds, instead of on every key (it may be
+  on a network volume); a change shows within 2 seconds. A `config.json` larger than 64 KB that you edited is read in
+  the background too, the settings as they were kept until it is in.
+- Whether an agent's program is installed is looked up in the background: `@agent`'s settings and the `@question`
+  hand-off show it a moment later instead of making you wait.
+- iCloud sync of learned words starts Rime's sync only once the other Macs' files have finished downloading, so
+  Chinese input no longer stops while iCloud downloads them; it tries again every minute until they're in.
+- The Assistant's fix that turns AllInOneIME on in Input Sources no longer freezes everything for up to 4 seconds.
+- Settings → Input shows a language pack's size once it is measured in the background (`…` until then), and removing
+  a pack returns at once, its files deleted after. Old update copies and interrupted extension downloads are deleted
+  in the background at launch.
+- Importing a large personal dictionary no longer holds up switching to another text field while its table is
+  written.
+- In Google Chrome and the other Chromium browsers (Edge, Brave, Arc, Vivaldi, Opera), a request typed after one @ in
+  a page's field (`@ what does this post say`) now lists "Ask AI · with what's in front", first where the request
+  points at the page, as in Slack and other apps. The page is read once you pause or pick that row: the browser's
+  accessibility tree is turned on for the read and back off after it, and nothing is read where the field you type in
+  is a password field. Without Accessibility permission, "Ask AI" stays first and `⏎` sends only what you typed.
+- With the caret in a reply box that a mail page puts inside the latest message (Gmail's reply under the last message
+  of a conversation), `@reply`, `@agent` and "Ask AI · with what's in front" take the whole conversation again, its
+  latest part kept, instead of the last message alone: the message being answered goes with it, and when the
+  conversation is too long, its oldest messages are what's left out.
+- Clipboard history keeps recording while an app that owns the clipboard is frozen and doesn't hand over what was
+  copied: a copy made in another app meanwhile is recorded at once, and a paste of ours puts your clipboard back after
+  it, instead of both waiting up to a minute for macOS to give up on the frozen app.
+- In ⌃V's panel with a long history, a key pressed after ⏎ while the filter's rows are still being found (⏎ again, ⌫, an
+  arrow) no longer holds typing up for up to half a second: it goes on at once (that ⏎ puts nothing in, as when its rows
+  took too long before), and the rows show as soon as they're found.
+- An AI agent's session started just after you change Claude Code's `settings.json` gets the new provider settings:
+  two starts at the same moment could leave the ones from before the change for every start after.
+- `@reply` with nothing typed after it reads the window in front once you pause, so one `⏎` sends the replies with it
+  (it took two). A message pasted with `⌃V` meanwhile still goes instead of the window.
+- `@reply` follows up your own message when the latest message in the window in front is yours (it begins with a name
+  in Settings → More Settings → Privacy → "Your name", `yourName`, or it is on your side in WeChat, Messages, WhatsApp
+  or Telegram), instead of answering the message before it again; the panel says "The last message is yours: this is a
+  follow-up".
+- In Chrome and the other Chromium browsers, `@` on selected text takes the selection: the page's accessibility tree is
+  turned on for the read, as for the window in front, and the selection is read once the field is told no password
+  field (nothing was read before). Editors that show themselves as a group (content-editable boxes) are read as fields
+  there too.
+- Settings → More Settings → Privacy → "Your name" is saved when you press `⏎` or leave the field, not on every key.
+- The window in front is checked again after its text is read: where the focus moved to a password field or secure
+  input started meanwhile, nothing of it goes. Where reading it for "Ask AI · with what's in front" was refused, `@reply`
+  in the same draft doesn't take Chrome's page instead.
+- `@reply` with text typed after it, and "Ask AI · with what's in front", read the conversation in Slack and the other
+  Electron apps again where the app couldn't say at once whether the field you type in is a password field: the read
+  itself checks the field, and nothing is read in a password field.
+- Where the window in front can't be read for `@reply` (the app couldn't tell the field apart from a password field),
+  `⏎` now says "Nothing readable in this window" and sends only what you typed, instead of skipping the window without a
+  word.
+- In Chrome and the other Chromium browsers, `@reply` no longer sends the web page when no chip in the panel named it
+  (the window's read gave nothing, or wasn't allowed): it sends only what you typed then. The page goes only with the
+  window's chip, shown before the `⏎` that sends it.
+- With AllInOneIME Cloud, a request the AI's content filter refused now says "The AI declined this request" instead of
+  an error that pointed at signing in.
+- With Terminal not running yet, `@agent` and continuing a conversation in a coding agent (`⌘⏎`, or the
+  "↗ Continue in Claude Code" button) bring Terminal to the front with its new window, as they do when it's running;
+  before, Terminal started hidden behind the app you were typing in, so nothing seemed to happen.
+- If the input method stalls while you paste from clipboard history with the app's own paste key (`⌃V` again, or an
+  image) and you switch apps with `⌘Tab` meanwhile, nothing is pasted into the app you switched to.
+- `⌘V` pressed while the input method stalls is no longer lost: once it responds, it pastes into the conversation or
+  command that takes it, or else into the app (with an autocomplete suggestion showing, for one).
+- A key pressed while the input method stalls is no longer applied in another field of the same app that has the focus
+  by the time it responds.
+- Moving between fields no longer waits on macOS to turn the input method's key interception on or off, so typing
+  can't freeze there.
+- `@reportissue` right after the input method restarted from a crash lists that crash at once, not seconds later.
+- An error an OpenAI-compatible server sends after the answer's last part, without a line break after it, is shown
+  instead of disappearing.
+- Quitting the input method (an update, logging out) while you type Chinese, and a sync of learned words or a redeploy
+  right as Chinese input prepares its session, can no longer crash it.
+- The conversation's continue button goes on where the answers came from: when the AI provider answered in place of the
+  input method's own session (the session unavailable, or failing before it answered), it opens the provider's model's
+  maker's CLI with the whole conversation, no longer an empty session (Kiro CLI opened with an empty chat). `⌘⏎` no
+  longer lists that session then either.
+- `@reply` writes in the language of the message you reply to: a page or window read no longer makes it guess a
+  language from the page's menus and names (replies came out in Dutch).
+- With Kiro CLI as the input method's own session, questions with text you didn't type (the window in front, a saved
+  conversation) are answered by Kiro again: Kiro CLI 3.11 rewrote its no-tools agent file, so the provider had
+  answered them in its place. The conversation's continue button opens Kiro CLI with the whole conversation as its
+  first message, since Kiro's chat resumes without showing the rounds before; Kiro CLI no longer opens with an empty
+  chat when the input method starts it with a first message (Kiro CLI 3.11 dropped a first message after "--"). A
+  saved conversation picked again from the recent questions goes on elsewhere with its rounds as shown, never in the
+  session's current conversation.
+- Going on in Claude Code (or another agent) from a conversation no longer opens an empty session when Terminal was
+  itself started from inside Claude Code: the input method drops Claude Code's session variables before it starts the
+  agent.
+- In a conversation, a punctuation mark or symbol typed first on the empty next-question line (as in "-5 °C in °F")
+  starts the next question; it no longer went back to the first question's draft with the conversation gone.
+- `@reply` no longer writes replies that claim what the message and the window don't say (a check done, a room
+  booked, a fact the user never gave); where something isn't known, the reply leaves it open or asks.
+- This Week names commands with your command trigger (`~question` when it is `~`), in the list, the picture's example
+  and the hint.
+- `@settings` (and its row in the `@` list) brings the Settings window to the front, active, as the menu does; it no
+  longer opens behind the app you typed in with its controls grey. Shown by itself (at launch) it still leaves the app
+  in front as it is.
+- The `@` list shows one row per app: copies of an installed app elsewhere on the Mac (old builds, a download) are no
+  longer listed again; installed apps keep their own rows (Xcode and Xcode-beta). AllInOneIME's own Settings row opens
+  the settings of the input method that is running.
+- Settings → Commands: a plugin's description writes its commands with your command trigger (`~days +10` where the
+  trigger is `~`) and shows in full, wrapped, no longer cut with "…".
+- The footer says what Esc does in the typed `@question`, the `@` list, `@reply`'s answers and clipboard history (`⌃V`,
+  on one page or more), as in the other panels.
+- A conversation (`@question`) and `@reply` no longer jump when the answer lands: the panel keeps its width and its left
+  edge from the wait to the answer.
+- VoiceOver says "Answering…" once, no longer again at the start of the footer.
+- In an AI conversation (`@question`, an AI command such as `@improve`, or a saved conversation reopened), ⌃V on the
+  follow-up line opens clipboard history, as it does on the question line before the first answer, instead of pasting
+  the latest copied item at once. The row you pick goes onto the follow-up line at the caret; Esc goes back to the line
+  as it was, and the conversation stays.
+- An AI answer that is nothing but a control tag (such as `<reasoning_effort>10</reasoning_effort>`) is no longer shown
+  or inserted: the request is asked again once, of the same AI; a second such answer shows "No result", and `Space`
+  tries again as after any failure. This holds for every AI and every conversation (`@question`, AI commands,
+  `@reply`). Tags among words, an answer wrapped in a tag (`<answer>…</answer>`) and HTML are an answer as before.
+- With the caret in the reply box under a long email (Gmail in Chrome, scrolled to its end), "Ask AI · with what's in
+  front", `@reply` and `@agent` take the email from its start again, not only the part on screen: the part of the
+  thread scrolled out of view is read too. An email too long to go whole keeps its start and its end next to the reply
+  box, with "…" between them.
+
 ## 0.7.7 (2026-12-07)
 
 ### Added
