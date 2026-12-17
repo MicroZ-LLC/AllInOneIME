@@ -5,7 +5,8 @@ import Testing
 // three titles and two lines), R7 (Settings: one word for "remove"), R8 (five long help texts) and R9.1–R9.3 ("@improve
 // also translates" leaves Settings and the input menu), written from the spec (aio-notes/cleanup079/SPEC-r1.md) by a
 // separate agent (AGENTS.md rule 11): the implementer never edits this file; if a test looks wrong, say so in the PR.
-// The core's side is in Core/Tests/AllInOneIMECoreTests/Acceptance/Cleanup079FalseTextAcceptanceTests.swift and
+// The core's side is in the core's repository (MicroZ-LLC/AllInOneIME-Core), in
+// Tests/AllInOneIMECoreTests/Acceptance/Cleanup079FalseTextAcceptanceTests.swift and
 // Cleanup079ImproveTranslatesAcceptanceTests.swift.
 //
 // How it is seen. These texts are drawn inside SwiftUI views and alerts of the input method's executable target, which
@@ -13,10 +14,10 @@ import Testing
 // requirement is read twice, as the user gets it:
 //   - the source file the spec names (Sources/AllInOneIME/…, Sources/AllInOneIMEInstaller/Installer.swift) holds the new
 //     English and Chinese text and no longer the old; and
-//   - the string catalogs the app ships (Resources/Localizable.xcstrings, and the core's for a key the core already has)
-//     hold the new English as a live key (not stale) whose Chinese (the key's comment, the `tr("中文", …)` text) is the
-//     spec's, translated into the other 7 languages, and the old English is no longer a live key (rule 3: "the catalog
-//     entry is replaced, not added beside the old one").
+//   - the string catalogs the app ships (Resources/Localizable.xcstrings, and the core's, read from its checkout
+//     through CoreCheckout, for a key the core already has) hold the new English as a live key (not stale) whose
+//     Chinese (the key's comment, the `tr("中文", …)` text) is the spec's, translated into the other 7 languages, and
+//     the old English is no longer a live key (rule 3: "the catalog entry is replaced, not added beside the old one").
 // In both, an interpolation (`\(name)` in the code, `%@` / `%1$@` / `%lld` in the catalog) is read as "%@", and a literal
 // written in pieces joined by "+" is read whole. The search's rows for R9 are seen through the child process of
 // Settings075MacTests (its variant `improveOn`: the config with `improveTranslates` true).
@@ -454,8 +455,14 @@ enum Cleanup079MacText {
     /// The live (not stale) entries of the app's catalog and the core's, keys and texts with their arguments as "%@".
     static let entries: Result<[Entry], Error> = Result {
         var all: [Entry] = []
-        for path in ["Resources/Localizable.xcstrings", "Core/Resources/Localizable.xcstrings"] {
-            let data = try Data(contentsOf: repository.appendingPathComponent(path))
+        // The app's catalog is in this repository; the core's is in its checkout (CoreCheckout: it fails, never
+        // skips, when the checkout isn't there).
+        let catalogs: [(name: String, url: URL)] = [
+            ("Resources/Localizable.xcstrings", repository.appendingPathComponent("Resources/Localizable.xcstrings")),
+            ("the core's Resources/Localizable.xcstrings", try CoreCheckout.file("Resources/Localizable.xcstrings")),
+        ]
+        for (path, url) in catalogs {
+            let data = try Data(contentsOf: url)
             guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let strings = root["strings"] as? [String: Any] else { continue }
             for (key, value) in strings {
