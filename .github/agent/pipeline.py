@@ -87,10 +87,8 @@ ACTIONS_APP, ACTIONS_BOT = 15368, "github-actions"
 GATE_WORKFLOWS = ("quality.yml", "review.yml")
 # Git on GitHub's machine (publish, --finish): no configuration but the clone's own, no LFS filter (SPEC 2d-bis).
 UBUNTU_GIT = dict(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_LFS_SKIP_SMUDGE="1")
-TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
-# The App that publishes and merges (its slug, from the workflow); its comments and Actions' count as the pipeline's.
+# The App that publishes and merges (its slug, from the workflow): a Core PR it opened is the pipeline's.
 APP = (os.environ.get("AGENT_APP_SLUG") or "").removesuffix("[bot]")
-OWN = {"github-actions[bot]"} | ({f"{APP}[bot]"} if APP else set())
 ROUNDS = 3  # the first try, then two more after a failed check or verdict
 MINUTES = {"implement": 120, "fix": 90, "acceptance": 60, "reproduce": 60, "verify": 60}
 # Where the test author and the reproducer write, in each clone: its tests.
@@ -239,10 +237,31 @@ def permission(login: str) -> str:
     return result.stdout.strip() if result.returncode == 0 else "none"
 
 
-APPROVAL = """query($owner: String!, $name: String!, $number: Int!) {
+def maintainers():
+    """A check, `maintainer(user)`, that `user` (a GraphQL actor, or None) has admin or maintain here; asked once each.
+    The GitHub Actions bot is never one: the build job's own token (issues only) acts as it, and that job runs the
+    agents."""
+    known: dict[str, bool] = {}
+
+    def maintainer(who: dict | None) -> bool:
+        login = (who or {}).get("login") or ""
+        if login and login not in known:
+            known[login] = login.removesuffix("[bot]") != ACTIONS_BOT and permission(login) in ("admin", "maintain")
+        return known.get(login, False)
+    return maintainer
+
+
+def graphql(query: str, number: int, cursor: str | None) -> dict:
+    """The issue, from `query` (with $owner, $name, $number and $cursor)."""
+    return gh("api", "graphql", "-f", f"query={query}", "-f", f"owner={OWNER}", "-f", f"name={NAME}",
+              "-F", f"number={number}", *(["-f", f"cursor={cursor}"] if cursor else []))["data"]["repository"]["issue"]
+
+
+APPROVAL = """query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   repository(owner: $owner, name: $name) { issue(number: $number) {
     userContentEdits(last: 100) { nodes { editedAt editor { login } } }
-    timelineItems(itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT, REOPENED_EVENT], last: 100) { nodes {
+    timelineItems(itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT, REOPENED_EVENT], last: 100, before: $cursor) {
+      pageInfo { hasPreviousPage startCursor } nodes {
       __typename
       ... on LabeledEvent { createdAt actor { login } label { name } }
       ... on RenamedTitleEvent { createdAt actor { login } }
@@ -254,22 +273,21 @@ def approval(issue: dict) -> str:
     added. After that label, the issue still says what the maintainer approved:
       - every edit of its body or title, and every reopen, after the label is a maintainer's, whoever wrote the issue;
       - every agent:queued label added after it is a maintainer's or the GitHub Actions bot's.
-    The GitHub Actions bot is never a maintainer here: the build job's own token (issues only) acts as it, and that job
-    runs the agents. The pipeline's own label moves are that bot's too (the gate and a Queued build add agent:queued;
-    the build adds agent:working, agent:stuck, ...): agent:queued from it only starts again what a maintainer approved
-    and nobody changed since, so it grants nothing; and no other label counts."""
-    data = gh("api", "graphql", "-f", f"query={APPROVAL}", "-f", f"owner={OWNER}", "-f", f"name={NAME}",
-              "-F", f"number={issue['number']}")["data"]["repository"]["issue"]
-    known: dict[str, bool] = {}
-
-    def maintainer(who: dict | None) -> bool:
-        login = (who or {}).get("login") or ""
-        if login and login not in known:
-            known[login] = login.removesuffix("[bot]") != ACTIONS_BOT and permission(login) in ("admin", "maintain")
-        return known.get(login, False)
-
-    current = {label["name"] for label in issue["labels"]} & {BUILD, FIX}
-    events = [e for e in data["timelineItems"]["nodes"] if e]
+    The GitHub Actions bot is never a maintainer here (`maintainers`). The pipeline's own label moves are that bot's
+    (the gate and a Queued build add agent:queued; the build adds agent:working, agent:stuck, ...): agent:queued from it
+    only starts again what a maintainer approved and nobody changed since, so it grants nothing; and no other label
+    counts. The timeline is read back, a page at a time, until that label (each run adds labels). The comments the
+    agents read are checked apart (`issue_text`)."""
+    maintainer, current = maintainers(), {label["name"] for label in issue["labels"]} & {BUILD, FIX}
+    events, cursor = [], None
+    while True:
+        data = graphql(APPROVAL, issue["number"], cursor)
+        page = data["timelineItems"]
+        events[:0] = [e for e in page["nodes"] if e]
+        if any(e["__typename"] == "LabeledEvent" and e["label"]["name"] in current for e in events) or \
+                not page["pageInfo"]["hasPreviousPage"]:
+            break
+        cursor = page["pageInfo"]["startCursor"]
     labelled = [e for e in events if e["__typename"] == "LabeledEvent" and e["label"]["name"] in current]
     if not labelled:
         raise Stuck("The issue has no agent:build or agent:fix label.")
@@ -292,15 +310,32 @@ def approval(issue: dict) -> str:
     return "fix" if last["label"]["name"] == FIX else "build"
 
 
+COMMENTS = """query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
+  repository(owner: $owner, name: $name) { issue(number: $number) {
+    comments(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes {
+      author { login } createdAt lastEditedAt editor { login } body
+      userContentEdits(first: 100) { nodes { editor { login } } } } } } } }"""
+
+
 def issue_text(issue: dict) -> str:
-    """The issue and the comments the agents may read: maintainers' and this pipeline's own."""
+    """What the agents read of the issue: its title and body (`approval` checked them: a maintainer labelled it and
+    nobody else changed them since), then each comment written by a maintainer and edited by nobody but maintainers
+    (`maintainers`: never the GitHub Actions bot). The pipeline's own comments are left out: they come from that bot,
+    as could a forged one, so they can't be told apart; a maintainer restates in a comment what a run should know."""
     parts = [f"# #{issue['number']} {issue['title']}\n\n{(issue.get('body') or '').strip() or '(no description)'}"]
-    for c in gh("api", f"repos/{REPO}/issues/{issue['number']}/comments?per_page=100") or []:
-        own = c["user"]["login"] in OWN
-        if c["author_association"] in TRUSTED or own:
-            who = "an earlier run of this pipeline" if own else f"@{c['user']['login']} (maintainer)"
-            parts.append(f"## Comment by {who}, {c['created_at'][:10]}\n\n{c['body'].strip()}")
-    return "\n\n".join(parts)
+    maintainer, cursor = maintainers(), None
+    while True:
+        page = graphql(COMMENTS, issue["number"], cursor)["comments"]
+        for c in page["nodes"]:
+            editors = [e.get("editor") for e in (c.get("userContentEdits") or {}).get("nodes") or [] if e]
+            if c.get("lastEditedAt"):
+                editors.append(c.get("editor"))
+            if maintainer(c.get("author")) and all(maintainer(who) for who in editors):
+                parts.append(f"## Comment by @{c['author']['login']} (maintainer), {c['createdAt'][:10]}\n\n"
+                             f"{c['body'].strip()}")
+        if not page["pageInfo"]["hasNextPage"]:
+            return "\n\n".join(parts)
+        cursor = page["pageInfo"]["endCursor"]
 
 
 def ensure_pr(repo: str, branch: str, base: str, title: str, body: str, draft: bool) -> dict:

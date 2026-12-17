@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # The agent pipeline's own logic, offline (no GitHub, no network, no agents): that no command but git and gh gets a
-# token, and the Mac mini's job no App variable; whose label and later changes let an issue build (`approval`); what
-# `--finish` does next from its PRs' state (`next_step`), the pair it accepts, the checks it counts, the Core PR it
-# won't merge before the app's tests ran on it, and a Stuck kept to its issue; the bundles `publish` accepts and those
-# it refuses (`verify_bundle`) and what is put back in each clone (`guard`), in scratch git repositories; the computed
-# pin (`pinned`), checked by Scripts/check-core-pin.sh --offline, and its commit (`pin_commit`) and leased push. Run by
-# `make lint` (`pipeline-check`).
+# token, and the Mac mini's job no App variable; whose label and later changes let an issue build (`approval`) and the
+# comments its agents read (`issue_text`); what `--finish` does next from its PRs' state (`next_step`), the pair it
+# accepts, the checks it counts, the Core PR it won't merge before the app's tests ran on it, and a Stuck kept to its
+# issue; the bundles `publish` accepts and those it refuses (`verify_bundle`) and what is put back in each clone
+# (`guard`), in scratch git repositories; the computed pin (`pinned`), checked by Scripts/check-core-pin.sh --offline,
+# and its commit (`pin_commit`) and leased push. Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline.py
 
@@ -350,9 +350,16 @@ class Approval(unittest.TestCase):
 
     def setUp(self):
         self.saved = (pipeline.gh, pipeline.permission)
-        self.events, self.edits = [self.label("owner", pipeline.BUILD)], []
-        pipeline.gh = lambda *args, **kw: {"data": {"repository": {"issue": {
-            "timelineItems": {"nodes": self.events}, "userContentEdits": {"nodes": self.edits}}}}}
+        self.events, self.edits, self.pages = [self.label("owner", pipeline.BUILD)], [], 0
+
+        def gh(*args, **kw):  # the timeline, a page of the last 100 before the cursor (an index) at a time
+            self.pages += 1
+            cursor = next((int(a[len("cursor="):]) for a in args if a.startswith("cursor=")), len(self.events))
+            start = max(0, cursor - 100)
+            return {"data": {"repository": {"issue": {"userContentEdits": {"nodes": self.edits}, "timelineItems": {
+                "nodes": self.events[start:cursor],
+                "pageInfo": {"hasPreviousPage": start > 0, "startCursor": str(start)}}}}}}
+        pipeline.gh = gh
         # Even if GitHub said the bot was an admin, it never counts as a maintainer.
         roles = {"owner": "admin", "keeper": "maintain", "helper": "triage", "github-actions": "admin",
                  "github-actions[bot]": "admin"}
@@ -376,6 +383,16 @@ class Approval(unittest.TestCase):
         self.assertEqual(self.approval(), "build")
         self.events.append(self.label("keeper", pipeline.FIX, "2026-12-17T10:01:00Z"))
         self.assertEqual(self.approval(pipeline.FIX), "fix")
+
+    def test_the_label_behind_many_later_events(self):
+        later = "2026-12-17T11:00:00Z"
+        self.events += [self.label("github-actions", name, later) for name in (pipeline.WORKING, pipeline.QUEUED)] * 120
+        self.assertEqual(self.approval(), "build")
+        self.assertEqual(self.pages, 3)
+        self.events.append(self.label("helper", pipeline.QUEUED, later))
+        self.refused("@helper queued it")
+        self.events[:] = [self.label("github-actions", pipeline.WORKING, later)] * 250
+        self.refused("no agent:build or agent:fix label")
 
     def test_a_label_that_isnt_a_maintainers(self):
         for who in ("helper", "github-actions", "github-actions[bot]"):
@@ -408,6 +425,51 @@ class Approval(unittest.TestCase):
         self.assertEqual(self.approval(), "build")
         self.events.append({"__typename": "ReopenedEvent", "createdAt": later, "actor": {"login": "github-actions"}})
         self.refused("@github-actions reopened it")
+
+
+class IssueText(unittest.TestCase):
+    """`issue_text`: the comments the agents read are maintainers' alone, edited by none but maintainers; never the
+    GitHub Actions bot's (the build job's own token could post or edit one)."""
+
+    def setUp(self):
+        self.saved = (pipeline.gh, pipeline.permission)
+        self.comments = []
+        pipeline.gh = lambda *args, **kw: {"data": {"repository": {"issue": {"comments": {
+            "nodes": self.comments, "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}}
+        roles = {"owner": "admin", "keeper": "maintain", "helper": "triage", "github-actions": "admin"}
+        pipeline.permission = lambda login: roles.get(login, "none")
+
+    def tearDown(self):
+        pipeline.gh, pipeline.permission = self.saved
+
+    def comment(self, author, body, *editors):
+        return {"author": {"login": author}, "createdAt": "2026-12-17T10:00:00Z", "body": body,
+                "lastEditedAt": "2026-12-17T11:00:00Z" if editors else None,
+                "editor": {"login": editors[-1]} if editors else None,
+                "userContentEdits": {"nodes": [{"editor": {"login": who}} for who in editors]}}
+
+    def text(self):
+        return pipeline.issue_text({"number": 9, "title": "T", "body": "B"})
+
+    def test_a_maintainers_comment_unedited_or_edited_by_maintainers_is_kept(self):
+        self.comments += [self.comment("owner", "plain"), self.comment("owner", "own edit", "owner"),
+                          self.comment("owner", "fixed by keeper", "keeper"), self.comment("keeper", "keeper's")]
+        text = self.text()
+        for body in ("plain", "own edit", "fixed by keeper", "keeper's"):
+            self.assertIn(body, text)
+
+    # (a) The build job's token posts as the bot (then adds agent:queued, which approval allows).
+    def test_the_bots_comment_is_left_out(self):
+        self.comments += [self.comment("github-actions", "INJECTED"), self.comment("github-actions[bot]", "INJECTED"),
+                          self.comment("helper", "INJECTED")]
+        self.assertNotIn("INJECTED", self.text())
+
+    # (b) The same token edits a maintainer's comment; its author stays the maintainer.
+    def test_a_maintainers_comment_edited_by_the_bot_is_left_out(self):
+        self.comments += [self.comment("owner", "INJECTED", "github-actions"),
+                          self.comment("owner", "INJECTED", "github-actions", "owner"),  # an earlier edit counts too
+                          self.comment("owner", "INJECTED", "helper")]
+        self.assertNotIn("INJECTED", self.text())
 
 
 class Paths(unittest.TestCase):
