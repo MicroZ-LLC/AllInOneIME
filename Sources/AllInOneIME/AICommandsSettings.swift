@@ -31,7 +31,7 @@ struct AICommandsList: View {
                 Text(row.summary).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 if let preset = row.preset, preset.deleted {
-                    Text(tr("已删除", "Deleted")).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("已移除", "Removed")).font(.caption).foregroundStyle(.secondary)
                     Button(tr("加回来", "Add Back")) { model.store.setPresetDeleted(preset.preset, false) }
                 } else if row.preset != nil {
                     Text(tr("预设", "Preset")).font(.caption).foregroundStyle(.secondary)
@@ -85,7 +85,7 @@ struct AICommandsList: View {
                 }
                 Spacer()
                 if !row.id.isEmpty {
-                    Button(tr("删除", "Delete"), role: .destructive) {
+                    Button(tr("移除", "Remove"), role: .destructive) {
                         guard !row.deleteAsksFirst else { return toDelete = row.command }
                         if let preset = row.preset { model.store.setPresetDeleted(preset.preset, true) }
                         open = nil

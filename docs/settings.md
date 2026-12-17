@@ -10,8 +10,8 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   key opens a row of keys to pick from; Esc closes it). **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
-  an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. **Commands and
-  features**: Translate to (`@translate`'s languages), Clipboard history (with Clear History) and Autocomplete (Beta). The last line says how many settings More Settings has. A language pack's problem shows its
+  an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. Then
+  Translate to (`@translate`'s languages), Clipboard history (with Clear History) and Autocomplete (Beta), in cards of their own. The last line says how many more settings More Settings has. A language pack's problem shows its
   banner on this page.
 - **AI**: the AI that answers (the provider, its model, its key or AWS profile, and Test Connection; the base URL is
   under More…, which opens by itself once one is set) on a row with its logo, name and status and **Change ▾** at the
@@ -20,9 +20,10 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   closes them with nothing changed. The page is closed each time it shows. Searching for "Choose the AI" or another AI's
   name (`kiro`) opens the cards at its card, as the start's Use My Own AI… and a banner's for an AI not in use do; then
   **AI Commands**: the list of [AI commands](commands.md#ai-commands-new), the presets `@improve` and `@translate` first, marked
-  Preset, then your prompt commands (each edited, renamed or deleted there, a preset restored to its default or added back
-  once deleted, "＋ New AI Command"), "@improve also translates" and the jargon list (shown when `@improve`'s prompt asks
-  for jargon, or once a list is set), and `@question`'s: where a conversation continues and
+  Preset, then your prompt commands (each edited, renamed or removed there, a preset restored to its default or added back
+  once removed, "＋ New AI Command"), the jargon list (shown when `@improve`'s prompt asks
+  for jargon, or once a list is set), "@improve also translates: On" with Restore Default only while `improveTranslates`
+  is on in the config, and `@question`'s: where a conversation continues and
   remembering recent questions (with Forget), their only place in Settings.
 - **This Week**: [this week's stats](#this-weeks-stats-new), with This Week / Last Week, the picture to copy or save, and
   "Hide my command names in the image".
@@ -313,7 +314,7 @@ Language & Region), in your time zone:
   through (without a language pack).
 - A bar for each day, today named; days still to come and days without a command as a short gray bar.
 - The 5 commands run most, each with its own icon and color as the command list shows it, then "4 more commands, 32
-  runs in all" (or, with few, where to find every command: type @ at the start of a text field).
+  runs in all" (or, with few, where to find every command: type @ at the start of a line).
 - Where they came from: your own commands, built-in ones and plugins (script extensions count as plugins), as a split
   bar, and how many of them sent a request to an AI provider.
 - How many times you pasted from clipboard history: counts only, never what was pasted.

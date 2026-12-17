@@ -28,9 +28,12 @@ enum SettingsSpot: String, CaseIterable {
 }
 
 /// The input menu (the menu bar's input source menu while a field has the focus): the settings, the model, the languages,
-/// @improve's translating, this app's own settings (AppProfiles.swift), the Rime folder, a report, updates. Its actions write
-/// the config file and tell the field's session (`applySettings`).
+/// this app's own settings (AppProfiles.swift), the Rime folder, a report, updates. Its actions write the config file and
+/// tell the field's session (`applySettings`).
 extension AllInOneIMEInputController {
+    /// The tag of the "Input: …" item: the switches added below it (autocomplete, suggestions) go after it.
+    static let inputsTag = 0x494E_5054
+
     @MainActor
     func makeMenu() -> NSMenu {
         let menu = NSMenu()
@@ -107,15 +110,9 @@ extension AllInOneIMEInputController {
         addInput.representedObject = SettingsSpot.inputLanguages.rawValue
         inputs.addItem(addInput)
         inputItem.submenu = inputs
+        inputItem.tag = Self.inputsTag
         menu.addItem(inputItem)
-
-        let improveTranslates = NSMenuItem(title: tr("@improve 同时翻译", "@improve Also Translates")
-                                                .replacingOccurrences(of: "@", with: config?.commandTrigger ?? "@"),
-                                           action: #selector(toggleImproveTranslates(_:)), keyEquivalent: "")
-        improveTranslates.target = self
-        improveTranslates.state = current.improveTranslates ? .on : .off
-        improveTranslates.isEnabled = config != nil
-        menu.addItem(improveTranslates)
+        // No "@improve also translates" (cleanup 0.7.9, R9): the key stays, Settings shows it only while it is on.
         // The app being typed in: the input it learned to start in, No AI, what a suggestion row inserts there.
         if let appItem = appMenuItem(config: config, app: activeApp ?? appID) { menu.addItem(appItem) }
         menu.addItem(.separator())
@@ -171,7 +168,7 @@ extension AllInOneIMEInputController {
     /// The tag of the input menu's line under Autocomplete that says where the text goes (what comes after it goes below).
     static let autocompleteDestinationTag = 0x4143_4C4E
 
-    /// `menu` (`makeMenu`'s) with autocomplete's switch after "@improve Also Translates": one switch for every app (an
+    /// `menu` (`makeMenu`'s) with autocomplete's switch after "Input: …": one switch for every app (an
     /// app's own choice is in "This App"), the model it asks in its title (`AutocompleteSwitch.modelName`), what was
     /// counted of it on the item's tooltip; under it, where the text goes (`AutocompleteSwitch.destination`): what each
     /// pause sends to the cloud provider picked, or, with AllInOneIME Cloud picked, that it uses Apple Intelligence. With
@@ -195,7 +192,7 @@ extension AllInOneIMEInputController {
             line.tag = Self.autocompleteDestinationTag
             items.append(line)
         }
-        let after = menu.items.firstIndex { $0.action == #selector(toggleImproveTranslates(_:)) }.map { $0 + 1 } ?? menu.items.count
+        let after = menu.items.firstIndex { $0.tag == Self.inputsTag }.map { $0 + 1 } ?? menu.items.count
         for (offset, item) in items.enumerated() { menu.insertItem(item, at: after + offset) }
         return menu
     }
@@ -204,18 +201,6 @@ extension AllInOneIMEInputController {
     /// goes.
     @objc func toggleAutocomplete(_ sender: Any?) {
         MainActor.assumeIsolated { _ = AutocompleteSwitch.set(!AutocompleteSwitch.isOn, notify: self) }
-    }
-
-    @objc func toggleImproveTranslates(_ sender: Any?) {
-        MainActor.assumeIsolated {
-            do {
-                let config = try Config.change { $0.improveTranslates.toggle() }
-                NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-                log.notice("@improve also translates: \(config.improveTranslates, privacy: .public)")
-            } catch {
-                log.error("could not update @improve: \(String(describing: error), privacy: .public)")
-            }
-        }
     }
 
     /// Makes an added input language the default: a new text field starts in it.

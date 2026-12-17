@@ -50,12 +50,7 @@ extension SettingsView {
         case .magicKey: MagicKeyCard(model: model)
         case .input: inputSection
         case .commands:
-            Section {
-                outputLanguagesRow
-            } header: {
-                SectionTitle(tr("命令与功能", "Commands and features"), icon: CommandIcons.commands)
-            }
-            .disabled(!model.canSave)
+            Section { outputLanguagesRow }.disabled(!model.canSave)
         case .clipboard: ClipboardHistorySection(model: model, showsTitle: false)
         case .autocomplete: autocompleteSection
         }
@@ -86,10 +81,9 @@ extension SettingsView {
         }
     }
 
-    /// Common's last line: how many rows More Settings has, and that saying what to change works too.
+    /// Common's last line: how many rows More Settings has (the request field at the top of the page says the rest).
     static func moreFooter(_ count: Int) -> String {
-        tr("不常改的 \(count) 项在更多设置里，分成 \(SettingsPage.groups.count) 组；不想找，就在上面直接说。",
-           "\(count) settings you rarely change are in More Settings, in \(SettingsPage.groups.count) groups; or just say what to change above.")
+        tr("另外 \(count) 项在「更多设置」里。", "\(count) more settings are in More Settings.")
     }
 }
 

@@ -13,8 +13,8 @@
 727 Sources/AllInOneIME/FloatingPanel.swift
 757 Sources/AllInOneIME/InputController.swift
 2919 Sources/AllInOneIME/SelfTest.swift
-2788 Sources/AllInOneIME/SettingsWindow.swift
+2781 Sources/AllInOneIME/SettingsWindow.swift
 449 Sources/AllInOneIME/SuggestionsSelfTest.swift
-714 Sources/AllInOneIME/Updates.swift
+710 Sources/AllInOneIME/Updates.swift
 426 Sources/AllInOneIME/main.swift
 420 Sources/AllInOneIMEMac/IdentityFinish.swift

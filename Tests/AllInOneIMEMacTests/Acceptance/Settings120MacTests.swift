@@ -96,9 +96,11 @@ struct Settings120MacTests {
     /// The rows a fresh install doesn't show, and a config of the test's that shows each: a provider with a key (the
     /// model, the key, the base URL), Amazon Bedrock (the AWS profile), a jargon list named, "Use the selected text"
     /// off, an app with a previous per-app setting.
+    /// Cleanup 0.7.9, R9 (by the acceptance author): "@improve also translates" has a row (its Restore Default row) only
+    /// while it is on.
     static let shownWith: [String: Settings120Child.Variant] = [
         "model": .keyed, "apiKey": .keyed, "baseURL": .keyed, "awsProfile": .bedrock, "jargonList": .jargon,
-        "useSelection": .selectionOff, "previousAppSettings": .previous,
+        "useSelection": .selectionOff, "previousAppSettings": .previous, "improveTranslates": .improveOn,
     ]
 
     /// "`firstPage` is Common, and the sidebar lists the six pages above in that order"; the contract: the groups, in the
@@ -147,22 +149,23 @@ struct Settings120MacTests {
     /// "The per-page and per-group counts on a fresh-install config are as in the tables" (signed in to AllInOneIME
     /// Cloud, Chinese and English as inputs): Common 9, AI 6, Commands 6, More Settings 24 (Input and keys 7 with 0.7.7's
     /// `textReplacements`, Suggestions 3, Privacy 7, Interface and sync 4 with `keyHints`, Advanced 3), About 3: 48 in
-    /// all. Common's rows
+    /// all. Cleanup 0.7.9, R9 (by the acceptance author): "@improve also translates" is off on a fresh install, so it has
+    /// no row: AI 5, 47 in all. Common's rows
     /// are its nine; each group shows the rows of its line of the table.
     @Test func aFreshInstallShowsTheTablesCounts() throws {
         let report = try Settings120Child.run([Ask(.fresh, "en", "facts"), Ask(.fresh, "en", "counts")])
-        let expected = ["common": 9, "ai": 6, "commands": 6, "more": 24, "about": 3,
+        let expected = ["common": 9, "ai": 5, "commands": 6, "more": 24, "about": 3,
                         "inputAndKeys": 7, "suggestions": 3, "privacy": 7, "interface": 4, "advanced": 3]
         for (page, count) in expected {
             #expect(report.count(.fresh, page) == count, "\(page) shows \(report.countText(.fresh, page)), not \(count): \(report)")
         }
         // This Week has no rows; the sidebar's pages add up to the total (More Settings counting its groups').
         let total = Self.sidebar.compactMap { report.count(.fresh, $0) }.reduce(0, +)
-        #expect(total == 48, "the sidebar's pages show \(total) rows, not 48: \(report)")
+        #expect(total == 47, "the sidebar's pages show \(total) rows, not 47: \(report)")
         #expect(report.count(.fresh, "more") == Self.groups.compactMap { report.count(.fresh, $0) }.reduce(0, +),
                 "More Settings' count isn't its groups': \(report)")
         let shown = report.shown(.fresh)
-        #expect(shown.count == 48, "a fresh install shows \(shown.count) rows, not 48: \(shown.sorted())")
+        #expect(shown.count == 47, "a fresh install shows \(shown.count) rows, not 47: \(shown.sorted())")
         // The rows each place shows, by the place each row says it is in.
         func shownOn(_ page: String) -> Set<String> { shown.filter { report.value("SPOT", $0) == page } }
         #expect(shownOn("common") == Set(Self.common), "Common shows \(shownOn("common").sorted())")
@@ -270,7 +273,7 @@ enum Settings120Child {
     /// previous per-app setting (its results typed out); a provider with a key (the Claude API); Amazon Bedrock; a
     /// jargon list named.
     enum Variant: String, Sendable {
-        case fresh, englishOnly, selectionOff, previous, keyed, bedrock, jargon
+        case fresh, englishOnly, selectionOff, previous, keyed, bedrock, jargon, improveOn
     }
 
     /// What the child is asked: "facts" (the pages, their parents, each row's page, the Doctor's areas' pages),
@@ -439,6 +442,7 @@ MainActor.assumeIsolated {
         case "keyed": config.ai = .provider(.anthropic)
         case "bedrock": config.ai = .provider(.bedrock)
         case "jargon": config.jargonFile = "~/team-jargon.txt"
+        case "improveOn": config.improveTranslates = true
         default:
             print("FAIL no variant \(variant)")
             exit(2)

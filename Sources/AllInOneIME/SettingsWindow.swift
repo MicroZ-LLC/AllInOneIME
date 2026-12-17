@@ -1340,22 +1340,28 @@ struct SettingsView: View {
 
     /// Settings → AI → AI Commands (owner, 0.7.5): what the AI commands do, each command's options together. The AI
     /// commands themselves, presets and the user's prompt commands in one list (0.7.8: `AICommandsList`). `@improve`:
-    /// whether it also translates, and the jargon list (when its prompt asks for jargon, or a list is chosen already).
+    /// the jargon list (when its prompt asks for jargon, or a list is chosen already), and Restore Default for "also
+    /// translates" only while it is on in the config.
     /// `@translate`: the languages it writes in, a line in each, in order. `@question`:
     /// where a conversation goes on (`ChatHandoff`; QuestionChatSettings.swift: the chips, scrolled sideways when they're
     /// more than the card's width), and the recent questions kept (`QuestionHistory`; off forgets them).
     @ViewBuilder var aiCommandsSection: some View {
         Section {
             // The AI commands, the presets first (owner, 0.7.8): each edited, renamed, deleted; new ones added.
-            Text(model.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
-                                    "Type @ and the name. The presets can be renamed and edited too, and added back once deleted.")))
+            Text(model.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
+                                    "Type @ and the name. The presets can be renamed and edited too, and added back once removed.")))
                 .font(.callout).foregroundStyle(.secondary)
                 .settingsRow(.aiCommands, shown: model.spot)
             AICommandsList(model: model)
-            Toggle(isOn: $model.config.improveTranslates) {
-                titled(model.triggered(tr("@improve 同时翻译", "@improve also translates")), inputSummary)
+            // No switch (owner, cleanup 0.7.9: option A): the key stays and does what it did; turned on in the config
+            // (by hand in config.json, or by an earlier version), it shows with Restore Default.
+            if model.config.improveTranslates {
+                RestoreDefaultRow(title: SettingsSpot.improveTranslates.title + tr("：", ": ") + tr("开", "On"),
+                                  note: RestoreDefaultRow.defaultIs(tr("关", "Off"))) {
+                    model.config.improveTranslates = false
+                }
+                .settingsRow(.improveTranslates, shown: model.spot)
             }
-            .settingsRow(.improveTranslates, shown: model.spot)
             if Self.showsJargon(model.config) || model.jargonExists {
                 LabeledContent {
                     HStack(spacing: 8) {
@@ -1514,7 +1520,7 @@ struct SettingsView: View {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).frame(width: 20)
                         Text(model.config.commandTrigger + (refused.name ?? "?")).font(.body.monospaced())
                         Spacer()
-                        Button(tr("移除", "Remove")) { refusedToDelete = refused }
+                        Button(tr("移除…", "Remove…")) { refusedToDelete = refused }
                     }
                     Text(UIText.describe(refused)).font(.caption).foregroundStyle(.orange).padding(.leading, 36)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1557,7 +1563,7 @@ struct SettingsView: View {
             }
             if model.extensionIndex.commands.isEmpty, model.skippedExtensions.isEmpty {
                 Text(tr("还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源…」里的文件夹就行。",
-                        "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under Folders and sources…."))
+                        "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources…”."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let error = model.extensionError { Text(error).foregroundStyle(.red) }
@@ -1726,7 +1732,7 @@ struct SettingsView: View {
                         if let update = model.libraryUpdate(for: plugin) {
                             Button(tr("更新到 \(update.version)", "Update to \(update.version)")) { pluginToInstall = update }
                         }
-                        Button(tr("移除", "Remove")) { pluginToRemove = plugin }
+                        Button(tr("移除…", "Remove…")) { pluginToRemove = plugin }
                     }
                     Text(pluginDetail(plugin)).font(.caption).foregroundStyle(.secondary)
                     // Its completion sources (suggestions) and preferences, under it.
@@ -1837,8 +1843,8 @@ struct SettingsView: View {
                     KeyRowContent(state: model.notionTokenState, missing: tr("还没有设置", "Not set yet"),
                                   prompt: tr("粘贴 Notion 集成的令牌", "Paste a Notion integration token"),
                                   removeTitle: { everywhere in
-                                      everywhere ? tr("从你所有的 Mac 上删除 Notion 令牌？", "Remove the Notion token from all your Macs?")
-                                          : tr("从这台 Mac 上删除 Notion 令牌？", "Remove the Notion token from this Mac?")
+                                      everywhere ? tr("从你所有的 Mac 上移除 Notion 令牌？", "Remove the Notion token from all your Macs?")
+                                          : tr("从这台 Mac 上移除 Notion 令牌？", "Remove the Notion token from this Mac?")
                                   },
                                   save: { model.saveNotionToken($0) },
                                   remove: model.notionTokenSource == .keychain ? { model.removeNotionToken() } : nil,
@@ -2243,8 +2249,8 @@ struct SettingsView: View {
                 ReportIssueButton(config: model.config)  // the draft in a sheet, then the page (ReportIssueSheet.swift)
             } label: {
                 titled(tr("反馈", "Feedback"),
-                       tr("AI 按你刚才做的（只有按键和事件的种类，不含你打的字）、版本和设置的种类写一份问题草稿，在浏览器里打开 GitHub 的新问题页；不含路径、密钥和命令名，你看过再提交。",
-                          "The AI drafts an issue from what you just did (kinds of keys and events, never your text), the versions and kinds of settings, and opens it on GitHub in the browser; no paths, keys or command names. You submit it."))
+                       tr("AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
+                          "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it."))
             }
             .settingsRow(.reportIssue, shown: model.spot)
         }
@@ -2496,23 +2502,11 @@ struct SettingsView: View {
 
     /// The commands, at the top: what this input method does beyond typing the user's input languages.
     private var commandsSummary: String {
-        let key = UIText.howToPress(model.config.actionKey)
         let languages = model.config.inputLanguages.map { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) }
             .joined(separator: tr("、", ", "))
-        return tr("平时就是普通输入法：\(languages)。开头打 @ 用命令：@improve 润色、改写，@translate 翻译，@question 提问，"
-                      + "@agent 交给 Claude Code 等 agent，@open 找文件，@note 存到备忘录，@reminder 加提醒事项。写完\(key)执行。",
-                  "A regular input method: \(languages). "
-                      + "Type @ first for commands: @improve polishes and rewrites, @translate "
-                      + "translates, @question asks, @agent hands it to a coding agent (Claude Code …), @open finds files, @note saves to Notes, "
-                      + "@reminder adds a reminder. When done, \(key).")
+        return tr("平时就是普通输入法：\(languages)。别的事，在行首打 @，再打你想做的事。",
+                  "A regular input method: \(languages). For everything else, type @ at the start of a line and say what you want.")
             .replacingOccurrences(of: "@", with: model.config.commandTrigger)
-    }
-
-    /// What @improve does for each input language: "@improve: Chinese → polish / rewrite; Korean → …".
-    private var inputSummary: String {
-        let each = model.config.inputLanguages.map { "\(UIText.name($0)) → \(UIText.action(input: $0, config: model.config))" }
-        return tr("@improve：打", "@improve: ").replacingOccurrences(of: "@", with: model.config.commandTrigger)
-            + each.joined(separator: tr("；打", "; ", key: "improve.separator")) + tr("。", ".")
     }
 
     /// Adds an input language; one whose pack isn't installed is added once the pack has downloaded
@@ -2728,12 +2722,12 @@ struct SettingsView: View {
             KeyRowContent(state: model.keyState(provider), missing: tr("还没有 API key", "No API key yet"),
                           prompt: tr("粘贴新的 API key", "Paste a new API key"),
                           removeTitle: { everywhere in
-                              everywhere ? tr("从你所有的 Mac 上删除 \(UIText.name(provider)) 的 API key？",
+                              everywhere ? tr("从你所有的 Mac 上移除 \(UIText.name(provider)) 的 API key？",
                                               "Remove the key for \(UIText.name(provider)) from all your Macs?")
-                                  : tr("从这台 Mac 上删除 \(UIText.name(provider)) 的 API key？",
+                                  : tr("从这台 Mac 上移除 \(UIText.name(provider)) 的 API key？",
                                        "Remove the key for \(UIText.name(provider)) from this Mac?")
                           },
-                          removeMessage: tr("删除后，要再粘贴一次 key 才能用 \(UIText.name(provider))。",
+                          removeMessage: tr("移除后，要再粘贴一次 key 才能用 \(UIText.name(provider))。",
                                             "To use \(UIText.name(provider)) again, you'll have to paste the key again."),
                           save: { model.saveKey($0, for: provider) },
                           remove: model.keySources[provider] == .keychain ? { model.removeKey(provider) } : nil,
@@ -3496,8 +3490,8 @@ private struct PreferenceField: View {
                 KeyRowContent(state: saved ? .saved(ending: ending) : .missing, missing: tr("还没有设置", "Not set yet"),
                               prompt: tr("粘贴", "Paste it"),
                               removeTitle: { everywhere in
-                                  everywhere ? tr("从你所有的 Mac 上删除「\(preference.title)」？", "Remove “\(preference.title)” from all your Macs?")
-                                      : tr("从这台 Mac 上删除「\(preference.title)」？", "Remove “\(preference.title)” from this Mac?")
+                                  everywhere ? tr("从你所有的 Mac 上移除「\(preference.title)」？", "Remove “\(preference.title)” from all your Macs?")
+                                      : tr("从这台 Mac 上移除「\(preference.title)」？", "Remove “\(preference.title)” from this Mac?")
                               },
                               save: save, remove: remove, editing: $editingPassword)
                     .frame(maxWidth: 360)

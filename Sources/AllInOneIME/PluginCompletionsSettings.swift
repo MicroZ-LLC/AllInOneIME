@@ -191,7 +191,7 @@ extension SettingsModel {
         do {
             try APIKeys.remove(account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name))
         } catch {
-            return tr("没能从钥匙串里删除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed")
+            return tr("没能从钥匙串里移除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed")
                 + error.localizedDescription
         }
         reloadLists(of: plugin)
@@ -286,7 +286,7 @@ struct PluginCompletionsView: View {
                     Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
                 if changed {
-                    Label(tr("插件更新后变了（联系的网址、前缀、查询或脚本），已经关掉：要用的话再打开一次。",
+                    Label(tr("打开以后它改过（联系的网址、前缀、查询或脚本），已经关掉：要用的话再打开一次。",
                              "Changed since you turned it on (its hosts, prefix, queries or script), so it's off: turn it on again to use it."),
                           systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
@@ -359,8 +359,8 @@ private struct PluginPreferenceField: View {
                 KeyRowContent(state: saved ? .saved(ending: ending) : .missing, missing: tr("还没有设置", "Not set yet"),
                               prompt: preference.placeholder ?? tr("粘贴", "Paste it"),
                               removeTitle: { everywhere in
-                                  everywhere ? tr("从你所有的 Mac 上删除「\(title)」？", "Remove “\(title)” from all your Macs?")
-                                      : tr("从这台 Mac 上删除「\(title)」？", "Remove “\(title)” from this Mac?")
+                                  everywhere ? tr("从你所有的 Mac 上移除「\(title)」？", "Remove “\(title)” from all your Macs?")
+                                      : tr("从这台 Mac 上移除「\(title)」？", "Remove “\(title)” from this Mac?")
                               },
                               save: save, remove: remove, editing: $editingPassword)
                     .frame(maxWidth: 360)

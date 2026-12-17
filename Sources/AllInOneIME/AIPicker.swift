@@ -286,10 +286,10 @@ struct AISessionRows: View {
                 }
             } label: {
                 let name = agent.displayName
-                titled(tr("会话：\(sessionName)", "Session: \(sessionName)"),
-                       startedOver ? tr("✓ 下一个问题开始一个新会话", "✓ The next question starts a new session")
-                           : UIText.triggered(tr("每个 @question 对话在这里都是一个新对话，追问留在里面。「重新开始」现在就换一个新对话（旧的还在 \(name) 的历史里）。",
-                                                 "Each @question conversation is a new one here, its follow-ups in it. Start Over begins a new one now (the old one stays in \(name)'s history).")))
+                titled(tr("对话", "Conversation"),
+                       startedOver ? tr("✓ 下一个问题开一个新对话", "✓ The next question starts a new conversation")
+                           : UIText.triggered(tr("每个 @question 都开一个新对话。「重新开始」现在就换一个；旧的还在 \(name) 的历史里，名字是「\(sessionName)」。",
+                                                 "Each @question starts a new conversation. Start Over begins one now; the old one stays in \(name)'s history, as “\(sessionName)”.")))
             }
             LabeledContent(tr("终端里接着聊", "Continue in Terminal")) {
                 Text("⌘⏎").foregroundStyle(.secondary)
