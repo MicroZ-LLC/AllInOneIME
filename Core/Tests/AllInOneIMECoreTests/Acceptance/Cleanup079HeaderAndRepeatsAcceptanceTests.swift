@@ -25,7 +25,9 @@ import Testing
 // Assumptions where the spec leaves a choice:
 // 1. "Claude Haiku 4.5" is the default config's model as the settings name it (`PanelPresenter.modelName`); the tests
 //    compare with `modelName`, so a later default model doesn't break them.
-// 2. R4.2 "no hint text": the status is `.none`, or a hint with empty text.
+// 2. R4.2 "no hint text": with ⏎ the action key (the row says "do it ⏎"), the status is `.none`, or a hint with empty
+//    text. The line goes only where it repeats the row: with Space the action key it stays (review of PR #339:
+//    Cleanup079ReviewAcceptanceTests).
 @Suite(MacTerms())
 struct Cleanup079HeaderAndRepeatsAcceptanceTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -241,6 +243,7 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
 
     // MARK: - R4.2 The typed question with Ask AI's rows
 
+    /// ⏎ the action key: the hint "⏎ → ask" repeats the rows' "do it ⏎", so it goes.
     @Test func r4_2_askAIsRowsHaveNoHintUnderThem() throws {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
