@@ -83,7 +83,7 @@ jobs:
     outputs:
       publish: ${{ steps.build.outputs.publish }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
           sparse-checkout: .github
@@ -100,7 +100,7 @@ jobs:
         run: python3 agent-src/.github/agent/pipeline.py build "$ISSUE" "$RUNNER_TEMP/agent-out" "$RUNNER_TEMP/agent-issue.json"
       - name: Keep the work for publish
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agent-work
           path: |
@@ -124,12 +124,12 @@ jobs:
       contents: read
       issues: write         # comments and labels on the issue
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
           sparse-checkout: .github
           path: agent-src
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true   # none when the build ended before it said anything: `report` says so
         with:
           name: agent-work
@@ -142,7 +142,7 @@ jobs:
         run: python3 agent-src/.github/agent/pipeline.py report "$ISSUE" "$GITHUB_WORKSPACE/agent-out"
       - id: token
         if: needs.build.outputs.publish == 'true'
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}

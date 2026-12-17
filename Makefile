@@ -658,8 +658,9 @@ test-screen: deps
 # baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
-# against its table: Scripts/test-scope-test.sh); the agent pipeline's own test (.github/agent/test_pipeline.py: who
-# gets a token, what --finish does next, the bundles it publishes, what it puts back, the pin it computes; offline);
+# against its table: Scripts/test-scope-test.sh); the agent pipeline's own tests (.github/agent/test_pipeline*.py: who
+# gets a token, what --finish does next and what it refuses to merge, the bundles it publishes and the branches it
+# refuses to overwrite, what it puts back, the pin it computes, and its workflows' permissions; offline);
 # the core's pin (Scripts/check-core-pin.sh, after its own test: the pinned commit is on the Core repository's release
 # branch, and never moves back; needs the network), after core-resolved (Scripts/core-resolved.sh: Package.swift and
 # Package.resolved agree before SwiftPM reads them, resolving changes neither, and the core's checkout is at the pin,
@@ -695,6 +696,9 @@ scope-check:
 
 pipeline-check:
 	python3 -B .github/agent/test_pipeline.py
+	python3 -B .github/agent/test_pipeline_security.py
+	python3 -B .github/agent/test_pipeline_merge_security.py
+	python3 -B .github/agent/test_pipeline_workflows.py
 
 lint-baseline:
 	"$(CORE)/Scripts/swiftlint.sh" --write-baseline
