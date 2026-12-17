@@ -1,3 +1,4 @@
-# For actionlint (https://github.com/rhysd/actionlint), which checks the workflows: the Mac mini's own runner labels.
+# For actionlint (https://github.com/rhysd/actionlint), which checks the workflows: the Mac mini's own runner labels
+# (macmini-ci: the gate's Mac tests, the review and the wiki; macmini-agent: the agent pipeline's build alone).
 self-hosted-runner:
-  labels: [macmini-agent, xcode-27]
+  labels: [macmini-ci, macmini-agent, xcode-27]

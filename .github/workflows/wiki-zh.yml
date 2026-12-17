@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   translate:
-    runs-on: [self-hosted, macmini-agent]
+    runs-on: [self-hosted, macmini-ci]
     steps:
       - uses: actions/checkout@v5
         with:

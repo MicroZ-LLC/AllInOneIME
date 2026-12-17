@@ -1,0 +1,11 @@
+{
+ "about": "The status checks each repository's ruleset \"Quality gate\" requires (Scripts/protect-branches.sh declares them from here) and that the agent pipeline waits for before it merges (pipeline.py REQUIRED). integration_id 15368 is GitHub Actions: only a check run from a workflow counts as \"Quality gate\"; \"review\" is a commit status (review.yml's).",
+ "AllInOneIME": [
+  {"context": "Quality gate", "integration_id": 15368},
+  {"context": "review"}
+ ],
+ "AllInOneIME-Core": [
+  {"context": "Quality gate", "integration_id": 15368},
+  {"context": "review"}
+ ]
+}

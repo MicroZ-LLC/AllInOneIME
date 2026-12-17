@@ -1,23 +1,24 @@
 # Every hour: merges the agent pipeline's PRs whose required checks passed and closes their issues
-# (`pipeline.py --finish`: every agent:merging issue; a failed check is said once on the issue), then starts the oldest
-# agent:queued issue again (it ran out of the Max plan's usage, had no open release branch to build on, or its build
-# was dropped while it waited) when the Agent workflow isn't already running or waiting. The merging runs on GitHub's
-# machine, one at a time, with the GitHub App's token (contents and pull requests to push a pin and merge, checks and
-# commit statuses to read the gates) and its job's token for the issue; it runs nothing from a PR (a pin is moved by
-# a computed edit). Starting the Agent workflow takes only this workflow's own token (workflow_dispatch may start
-# workflows).
+# (`pipeline.py --finish`: every agent:merging issue; a failed check is said once on the issue). Only PRs the GitHub App
+# opened for an issue a maintainer approved and nobody changed since, into the release their branch is for, at the
+# head the gate tested, on a CLEAN merge state. The merging runs on GitHub's machine, one at a time, with the GitHub
+# App's token (contents and pull requests to push a pin and merge, checks and commit statuses to read the gates; its
+# key is a secret of the environment agent-app, which only the default branch can use) and its job's token for the
+# issue; it runs nothing from a PR (a pin is moved by a computed edit). Starting a queued issue again is agent.yml's
+# schedule.
 name: Agent queue
 
 on:
   schedule:
     - cron: "17 * * * *"
-  workflow_dispatch:
+  workflow_dispatch:      # the default branch's only: the environment refuses any other
 
 permissions: {}           # each job says what its github.token may do
 
 jobs:
   finish:
     runs-on: ubuntu-latest
+    environment: agent-app  # the App's key: only for the default branch
     timeout-minutes: 30
     concurrency:
       group: agent-finish
@@ -46,23 +47,3 @@ jobs:
           AGENT_APP_TOKEN: ${{ steps.token.outputs.token }}
           AGENT_APP_SLUG: ${{ steps.token.outputs.app-slug }}
         run: python3 .github/agent/pipeline.py --finish
-
-  dispatch:
-    needs: finish
-    if: always()
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write        # gh workflow run agent.yml (and reads its runs)
-      issues: read
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow agent.yml --limit 20 --json status \
-            --jq '[.[] | select(.status != "completed")] | length')
-          [ "$busy" = 0 ] || { echo "The Agent workflow is busy."; exit 0; }
-          issue=$(gh issue list -R "$GITHUB_REPOSITORY" --label agent:queued --state open --json number,createdAt \
-            --jq 'sort_by(.createdAt) | .[0].number // empty')
-          [ -n "$issue" ] || { echo "Nothing is queued."; exit 0; }
-          gh workflow run agent.yml -R "$GITHUB_REPOSITORY" -f issue="$issue"
-          echo "Started #$issue again."

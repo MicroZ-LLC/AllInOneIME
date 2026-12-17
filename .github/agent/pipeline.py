@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # Works on one GitHub issue end to end, unattended, in three jobs of .github/workflows/agent.yml:
 #
-#   python3 .github/agent/pipeline.py build ISSUE OUT       the Mac mini: the agents; their work as git bundles in OUT
-#   python3 .github/agent/pipeline.py publish ISSUE OUT     GitHub's machine: checks the bundles, pushes, opens the PRs
-#   python3 .github/agent/pipeline.py --finish [ISSUE]      GitHub's machine, hourly (agent-queue.yml): merges
+#   python3 .github/agent/pipeline.py read ISSUE FILE            the Mac mini, before any agent: the issue, as approved
+#   python3 .github/agent/pipeline.py build ISSUE OUT [FILE]     the Mac mini: the agents; their work as git bundles in OUT
+#   python3 .github/agent/pipeline.py report ISSUE OUT           GitHub's machine: says on the issue what the build said
+#   python3 .github/agent/pipeline.py publish ISSUE OUT          GitHub's machine: checks the bundles, pushes, opens the PRs
+#   python3 .github/agent/pipeline.py --finish [ISSUE]           GitHub's machine, hourly (agent-queue.yml): merges
 #
 # An issue labelled agent:build (a feature) or agent:fix (a bug) by a maintainer is built on a branch X.Y.Z/issue-N
 # off the open release branch (the newest release-X.Y.Z with no vX.Y.Z tag), in two clones side by side: this repository
@@ -15,29 +17,32 @@
 # The checks (`swift build`, `make lint-local` and `make test` here, the core's `make lint` and Scripts/test.sh in its
 # clone) run here, not on the agents' word: no test that passed on the release branch may fail, and lint may not fail
 # where it passed. The test author's files and the acceptance tests are put back if anyone else touches them, and
-# nothing under .github/ changes, in either clone, nor Package.resolved here (the pin is the pipeline's).
+# nothing the pipeline owns changes (`owned_by_pipeline`: .github/, Scripts/, the Makefile and Package.swift, in either
+# clone, and here Package.resolved: the pin is the pipeline's).
 # A failed check or a "fail" from the verifier goes back to the implementer, twice at most. Out of usage (the Max plan's
-# limit), or no open release branch: agent:queued, and agent-queue.yml starts it again later. Otherwise stuck:
+# limit), or no open release branch: agent:queued, and agent.yml's schedule starts it again later. Otherwise stuck:
 # agent:stuck with a comment saying why, and the work so far in draft PRs.
 #
-# What each job holds (SPEC 2d-bis). The agents run as the same user as the Mac mini's runners, so they can read
-# whatever that machine holds: process environments, the runner's files, git's configuration. So `build` holds only
-# its job's `github.token` (issues: write, contents: read: this repository's issue comments and labels), no secret,
-# no App credential; git there runs without any token (both repositories are public), and no command that runs
-# repository content (make, swift, the tests, the agents; git, whose configuration the agents can write) gets even
-# that token: only `gh` does. A prompt-injected agent can at most read that issues-only token and use it until the job
-# ends: comment on and label issues here. It can't push, open or merge a PR, or touch the Core repository. Its work
-# leaves the Mac mini as data: per repository it changed, a git bundle of the one branch on top of a base commit, and
-# result.json. `publish` runs this script from the workflow's own checkout, never anything from the bundles: it checks
-# each bundle (`verify_bundle`; git there reads no configuration but the clone's, fscks what it fetches, writes no
-# file out: UBUNTU_GIT, `pin_commit`), then pushes and opens the PRs with the GitHub App's token (contents and pull
-# requests), routed by what changed (`route`): this repository alone, one PR here; the core, a Core PR (a draft) and a
-# PR here (a draft) that pins its head (a computed edit, `pinned`), then the Core PR is marked ready. The issue gets
-# agent:merging. Then `--finish` (`next_step`, one step at a time, each decided from what is there) merges the Core PR
-# once its gate is green and the PR here ran the app's tests on it (`mac-test`), moves the pin here to the Core PR's
-# merge commit, marks it ready, and merges it on green; the issue closes. Only the gate workflows' own checks count
-# (`gate_checks`). AGENT_BASE names another branch to build
-# on (the same name in both repositories).
+# What each job holds (SPEC 2d-bis). The agents run as the user of the Mac mini's agents' runner (a label of its own:
+# no gate, review or other job runs there), so they can read whatever that user holds. So `build` holds no token while
+# they run: `read` (an earlier step, with the job's read-only token) reads the issue and checks who approved it before
+# any agent starts, and `build` writes nothing to GitHub: what it would say on the issue (comments, its labels) goes
+# into OUT as notes.json, which `report` (GitHub's machine) says, only as comments and the build's own labels. Its
+# work leaves the Mac mini as data: per repository it changed, a git bundle of the one branch on top of a base commit,
+# and result.json. `publish` runs this script from the workflow's own checkout, never anything from the bundles, with
+# the GitHub App's token (contents and pull requests; the key is an environment's secret, read only by publish and
+# finish on the default branch). It checks the approval again, then each bundle (`verify_bundle`; git there reads no
+# configuration but the clone's, fscks what it fetches, writes no file out: UBUNTU_GIT, `pin_commit`), then pushes
+# (`claim`: a new branch, or the head of the App's own open PR for that base, never anything else) and opens the PRs,
+# routed by what changed (`route`): this repository alone, one PR here; the core, a Core PR (a draft) and a PR here (a
+# draft) that pins its head (a computed edit, `pinned`), then the Core PR is marked ready. Ready (not a draft) only
+# when the workflow says the build job succeeded (AGENT_BUILD_RESULT) and result.json says so. The issue gets
+# agent:merging. Then `--finish` (`next_step`, one step at a time, each decided from what is there) checks the
+# approval again and that the PRs are the App's, for this issue's branch and its release (`not_ours`), merges the
+# Core PR once its gate is green and the PR here ran the app's tests on it (`mac-test`), moves the pin here to the Core
+# PR's merge commit, marks it ready, and merges it on green and a CLEAN merge state; the issue closes. Only the gate
+# workflows' own checks count, each from its own workflow (`gate_checks`), and only those the ruleset requires
+# (required-checks.json, which Scripts/protect-branches.sh declares).
 #
 # The agents run on the Max plan through this Mac's Claude Code sign-in, never an API key. They don't commit or push:
 # this script commits their work (author from AGENT_GIT_AUTHOR, dated when it commits).
@@ -74,20 +79,32 @@ TRAILER = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 BUILD, FIX = "agent:build", "agent:fix"
 WORKING, QUEUED, STUCK, DONE = "agent:working", "agent:queued", "agent:stuck", "agent:done"
 MERGING = "agent:merging"
-# What a PR has to pass before it merges, whatever the branch protection says (it adds any other check it requires):
-# the quality gate's last job (a check run) and the independent review (a commit status), and the jobs whose check runs
-# say how the workflows behind them went (the same names in both repositories).
-GATE, REVIEW = "Quality gate", "review"
-WORKFLOW_OF = {GATE: "Quality gate", REVIEW: "Independent review"}
+# What the build may say on the issue (notes.json, said by `report`): its comments, and only these labels.
+NOTE_ADDS, NOTE_REMOVES = {WORKING, QUEUED, STUCK}, {WORKING, QUEUED, STUCK, DONE, MERGING}
+# What a PR has to pass before it merges: the checks its repository's ruleset requires, from the one list that
+# Scripts/protect-branches.sh declares them from (required-checks.json, by repository name). A required commit status
+# that a gate job sets counts as that job went (STATUS_JOB): the independent review's "review".
+REQUIRED = {name: [check["context"] for check in checks] for name, checks in
+            json.loads((HERE / "required-checks.json").read_text()).items() if isinstance(checks, list)}
+REVIEW = "review"
+STATUS_JOB = {REVIEW: "Independent review"}
 MAC_TEST = "Quality gate: mac-test"
-# Whose checks count (`gate_checks`): check runs of GitHub Actions (its App's id) from these workflows of the PR's own
-# repository, and commit statuses that the GitHub Actions bot set. Any App, or anyone who can push, can make a check of
-# any name; only these say what the gate said.
+# Whose checks count (`gate_checks`): check runs of GitHub Actions (its App's id), each from its own workflow of the
+# PR's own repository (`workflow_of`: "Quality gate" and its "Quality gate: ..." jobs from quality.yml, "Independent
+# review" from review.yml), and commit statuses that the GitHub Actions bot set. Any App, or anyone who can push, can
+# make a check of any name; only these say what the gate said.
 ACTIONS_APP, ACTIONS_BOT = 15368, "github-actions"
+JOB_WORKFLOW = {"Quality gate": "quality.yml", "Independent review": "review.yml"}
+# The gate's two required checks and the jobs that say how they went (until `gate_state` reads REQUIRED).
+GATE = "Quality gate"
+WORKFLOW_OF = {GATE: "Quality gate", REVIEW: "Independent review"}
 GATE_WORKFLOWS = ("quality.yml", "review.yml")
+# Names the pipeline makes and reads back: a full commit id, a release branch, an issue's branch.
+SHA = re.compile(r"[0-9a-f]{40}")
+RELEASE = re.compile(r"release-(\d+\.\d+\.\d+)")
 # Git on GitHub's machine (publish, --finish): no configuration but the clone's own, no LFS filter (SPEC 2d-bis).
 UBUNTU_GIT = dict(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_LFS_SKIP_SMUDGE="1")
-# The App that publishes and merges (its slug, from the workflow): a Core PR it opened is the pipeline's.
+# The App that publishes and merges (its slug, from the workflow): a PR it opened is the pipeline's.
 APP = (os.environ.get("AGENT_APP_SLUG") or "").removesuffix("[bot]")
 ROUNDS = 3  # the first try, then two more after a failed check or verdict
 MINUTES = {"implement": 120, "fix": 90, "acceptance": 60, "reproduce": 60, "verify": 60}
@@ -161,9 +178,15 @@ def basic_auth(token: str) -> str:
     return base64.b64encode(f"x-access-token:{token}".encode()).decode()
 
 
+# The runner's files that change later steps of the job (their outputs, environment, PATH): no command but this script
+# writes them.
+STEP_FILES = ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE", "GITHUB_STEP_SUMMARY")
+
+
 def tokenless_env() -> dict:
-    """The environment of every command but `gh`: no token of any kind."""
-    return {k: v for k, v in os.environ.items() if k not in TOKENS}
+    """The environment of every command but `gh`: no token of any kind, nor the job's step files."""
+    return {k: v for k, v in os.environ.items()
+            if k not in TOKENS and k not in STEP_FILES and not k.startswith("ACTIONS_")}
 
 
 def run(args: list[str], cwd: Path | None = None, env: dict | None = None, input: str | None = None,
@@ -219,7 +242,15 @@ def commit_env() -> dict:
 
 # MARK: GitHub
 
+# While `build` runs: what it would say on the issue, kept for notes.json (`report` says it). The Mac mini holds no token
+# that can write to GitHub.
+DEFERRED: list | None = None
+
+
 def labels(number: int, add: list[str] = (), remove: list[str] = ()) -> None:
+    if DEFERRED is not None:
+        DEFERRED.append({"labels": {"add": list(add), "remove": list(remove)}})
+        return
     if add:
         gh("api", "-X", "POST", f"repos/{REPO}/issues/{number}/labels", "--input", "-",
            input=json.dumps({"labels": list(add)}))
@@ -228,13 +259,26 @@ def labels(number: int, add: list[str] = (), remove: list[str] = ()) -> None:
 
 
 def comment(number: int, body: str) -> None:
+    if DEFERRED is not None:
+        DEFERRED.append({"comment": scrub(body)})
+        return
     gh("api", "-X", "POST", f"repos/{REPO}/issues/{number}/comments", "--input", "-",
        input=json.dumps({"body": scrub(body)}))
 
 
 def permission(login: str) -> str:
-    result = gh_run("api", f"repos/{REPO}/collaborators/{login}/permission", "--jq", ".permission")
+    """The user's role here: `.role_name` (admin, maintain, write, ...; the legacy `.permission` says write for
+    maintain)."""
+    if not re.fullmatch(r"[A-Za-z0-9-]+(?:\[bot\])?", login):
+        return "none"
+    result = gh_run("api", f"repos/{REPO}/collaborators/{login}/permission", "--jq", ".role_name")
     return result.stdout.strip() if result.returncode == 0 else "none"
+
+
+def is_app(who: dict | None) -> bool:
+    """The pipeline's App (a GraphQL actor or a REST user: its login with or without "[bot]")."""
+    login = (who or {}).get("login") or ""
+    return bool(APP) and login.removesuffix("[bot]") == APP
 
 
 def maintainers():
@@ -655,25 +699,54 @@ def listing(protected: dict[str, list[str]]) -> str:
     return "\n".join(f"- {where(clone, p)}" for clone in CLONES for p in protected.get(clone.key, [])) or "(none)"
 
 
-def build(number: int, out: Path) -> int:
-    """The agents' phase. Its work goes to `out` (`write_out`) for `publish`; nothing here pushes."""
+def read_issue(number: int) -> dict:
+    """What `build` starts from, read before any agent runs (`read`, with the job's read-only token): the issue, and
+    either who refused it (`approval`), or its kind and the text the agents read (`issue_text`)."""
+    issue = gh("api", f"repos/{REPO}/issues/{number}")
+    if issue["state"] != "open" or "pull_request" in issue:
+        return {"issue": issue, "closed": True}
+    try:
+        kind = approval(issue)
+    except Stuck as refused:
+        return {"issue": issue, "refused": refused.reason}
+    return {"issue": issue, "kind": kind, "text": issue_text(issue)}
+
+
+def build(number: int, out: Path, read: dict | None = None) -> int:
+    """The agents' phase, from `read` (`read_issue`'s, else read now). Its work goes to `out` (`write_out`) for
+    `publish`, and what it says on the issue to out/notes.json for `report`; nothing here writes to GitHub."""
+    global DEFERRED
     if [k for k in os.environ if k.startswith("AGENT_APP")]:
         sys.exit("build: an App variable is set here: no App credential may reach the Mac mini (SPEC 2d-bis)")
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
+    DEFERRED = []
+    try:
+        return build_issue(number, out, read or read_issue(number))
+    except Exception:  # before or around build_issue's own handling: said, never left as it was
+        give_up(number, out, None, None, None, "The pipeline itself failed.",
+                f"```\n{traceback.format_exc()[-3000:]}\n```")
+        return 1
+    finally:
+        notes, DEFERRED = DEFERRED, None
+        (out / "notes.json").write_text(json.dumps({"issue": number, "do": notes}, indent=1))
+
+
+def build_issue(number: int, out: Path, read: dict) -> int:
     PROMPTS.update({p.stem: p.read_text() for p in HERE.glob("*.md")})
-    issue = gh("api", f"repos/{REPO}/issues/{number}")
-    if issue["state"] != "open" or "pull_request" in issue:
+    issue = read["issue"]
+    if read.get("closed"):
         log("not an open issue")
+        labels(number, remove=[QUEUED])
         return 0
     base = branch = base_sha = None
     try:
-        kind = approval(issue)
-        base = os.environ.get("AGENT_BASE") or open_release()
+        if "refused" in read:
+            raise Stuck(read["refused"])
+        kind = read["kind"]
+        base = open_release()
         if base is None:
             raise Queued("There's no open release branch (a release-X.Y.Z without its vX.Y.Z tag) to build on.")
-        if not re.fullmatch(r"\w[\w.-]*(?:/[\w.-]+)*", base):
-            raise Stuck(f"There's no branch `{base}` to build on.")
         for clone in CLONES:  # the same name in both: the core's branches and versions are this repository's
             if run([*GIT, "ls-remote", "--exit-code", "--heads", clone.url, base]).returncode:
                 raise Stuck(f"There's no branch `{base}` to build on in {clone.repo}.")
@@ -681,7 +754,7 @@ def build(number: int, out: Path) -> int:
         labels(number, add=[WORKING], remove=[QUEUED, STUCK, DONE, MERGING])
         log(f"#{number} ({kind}) on {branch} off {base}")
         base_sha = prepare(base, branch)
-        values = dict(number=number, title=issue["title"], issue=issue_text(issue), base=base, branch=branch,
+        values = dict(number=number, title=issue["title"], issue=read["text"], base=base, branch=branch,
                       base_sha=base_sha["mac"], core_base_sha=base_sha["core"], core_dir=CORE_WORK, version=version,
                       protected="(none yet)", reproduction="")
         baseline = checks(base)
@@ -808,7 +881,7 @@ def give_up(number: int, out: Path, base: str | None, branch: str | None, base_s
     later = " The work so far goes into draft PRs next (the run's publish job)." if kept else ""
     comment(number, f"**Stopped:** {reason}{later}\n\n{details}\n\nAnswer here and add the label again to start over "
                     f"(maintainers' comments are read). ([run]({RUN_URL}))")
-    labels(number, add=[STUCK], remove=[WORKING])
+    labels(number, add=[STUCK], remove=[WORKING, QUEUED])  # out of the queue: it starts again only by a new label
 
 
 # MARK: publish (GitHub's machine)
@@ -1017,6 +1090,50 @@ def open_prs(number: int, title: str, base: str, branch: str, result: dict, dirs
                     f"{result['report']}")
     labels(number, add=[MERGING], remove=[WORKING])
     log(f"{order} waiting for the required checks")
+
+
+def report(number: int, out: Path) -> int:
+    """Says on the issue what the build said (out/notes.json: its comments, and only its own labels, NOTE_ADDS and
+    NOTE_REMOVES), on GitHub's machine: the build job can't write to GitHub. A build job that didn't succeed and didn't
+    say how it ended (it was stopped, timed out, or its machine went away) is said from its result (AGENT_BUILD_RESULT):
+    cancelled (dropped while it waited, or stopped), queued again, to start again; else stuck."""
+    try:
+        notes = json.loads((out.resolve() / "notes.json").read_text())
+    except (OSError, ValueError):
+        notes = None
+    steps = notes["do"][:20] if isinstance(notes, dict) and notes.get("issue") == number and \
+        isinstance(notes.get("do"), list) else []
+    for step in steps:
+        say_note(number, step)
+    outcome = os.environ.get("AGENT_BUILD_RESULT", "")
+    ended = any(isinstance(step, dict) and isinstance(step.get("labels"), dict) and
+                {QUEUED, STUCK} & set(n for n in step["labels"].get("add") or [] if isinstance(n, str))
+                for step in steps)
+    if outcome == "success" or ended:
+        return 0
+    if outcome == "cancelled":
+        log(f"#{number}: the build was cancelled before it ended: queued again")
+        labels(number, add=[QUEUED], remove=[WORKING])
+        return 0
+    comment(number, f"**Stopped:** the build job ended ({outcome or 'unknown'}) without saying why. Add the label "
+                    f"again to start over. ([run]({RUN_URL}))")
+    labels(number, add=[STUCK], remove=[WORKING, QUEUED])
+    return 1
+
+
+def say_note(number: int, step) -> None:
+    """One of the build's notes: a comment, or a move of the build's own labels; anything else is left out."""
+    if not isinstance(step, dict):
+        return
+    if isinstance(step.get("comment"), str):
+        comment(number, step["comment"][:20000])
+    elif isinstance(step.get("labels"), dict):
+        def names(key: str, allowed: set[str]) -> list[str]:
+            given = step["labels"].get(key)
+            return [n for n in given if isinstance(n, str) and n in allowed] if isinstance(given, list) else []
+        add, remove = names("add", NOTE_ADDS), names("remove", NOTE_REMOVES)
+        if add or remove:
+            labels(number, add=add, remove=remove)
 
 
 # MARK: merging what passed (GitHub's machine)
@@ -1309,11 +1426,26 @@ def finish_all(numbers: list[str]) -> int:
     return status
 
 
-if __name__ == "__main__":
-    if sys.argv[1] in ("publish", "--finish"):  # GitHub's machine
+USAGE = "build ISSUE OUT [FILE] | read ISSUE FILE | report ISSUE OUT | publish ISSUE OUT | --finish [ISSUE ...]"
+
+
+def main(args: list[str]) -> int:
+    if args[:1] in (["publish"], ["report"], ["--finish"]):  # GitHub's machine
         os.environ.update(UBUNTU_GIT)
-    if sys.argv[1] == "--finish":
-        sys.exit(finish_all(sys.argv[2:]))
-    if sys.argv[1] in ("build", "publish") and len(sys.argv) == 4:
-        sys.exit((build if sys.argv[1] == "build" else publish)(int(sys.argv[2]), Path(sys.argv[3])))
-    sys.exit(f"usage: {sys.argv[0]} build|publish ISSUE OUT | --finish [ISSUE ...]")
+    if args[:1] == ["--finish"]:
+        return finish_all(args[1:])
+    if len(args) < 3 or not re.fullmatch(r"[0-9]+", args[1]):
+        sys.exit(f"usage: {sys.argv[0]} {USAGE}")
+    command, number, path = args[0], int(args[1]), Path(args[2])
+    if command == "read" and len(args) == 3:
+        path.write_text(json.dumps(read_issue(number)))
+        return 0
+    if command == "build" and len(args) in (3, 4):
+        return build(number, path, json.loads(Path(args[3]).read_text()) if len(args) == 4 else None)
+    if command in ("report", "publish") and len(args) == 3:
+        return (report if command == "report" else publish)(number, path)
+    sys.exit(f"usage: {sys.argv[0]} {USAGE}")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

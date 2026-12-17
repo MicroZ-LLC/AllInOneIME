@@ -111,7 +111,7 @@ jobs:
     # On the Mac mini: GitHub's macOS machines are too slow for the Mac tests' timings (78 failures there on 2026-11-14),
     # and for the core's in its Scripts/hosted-runner-skips.txt, which the Core repository's CI skips and `make test-mac`
     # runs here, from the pinned core.
-    runs-on: [self-hosted, macmini-agent]
+    runs-on: [self-hosted, macmini-ci]
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
