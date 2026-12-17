@@ -1,12 +1,15 @@
 #!/bin/sh
 # Protects mainline and every release-* branch with a repository ruleset named "Quality gate": a change goes in only
-# through a pull request whose required checks passed, "Quality gate" (.github/workflows/quality.yml: `make lint` and
-# `make test`, the core's tests on GitHub's machines and the Mac's on the Mac mini) and "review"
-# (.github/workflows/review.yml's status), and nobody force-pushes to those branches or deletes them, admins included.
-# No approval is required: the agent pipeline merges its own PRs once the checks pass, and the review is the
-# independent one. It also turns on what the pipeline relies on: auto-merge, and
-# Actions creating PRs. For the owner's integrator to run (not CI, not the pipeline), with a `gh` signed in as an admin
-# of the repository; running it again updates the ruleset in place. --dry-run prints the requests instead.
+# through a pull request whose required checks passed on its head as merged with its base's latest (strict), as
+# .github/agent/required-checks.json lists them for the repository (the agent pipeline waits for that same list):
+# "Quality gate" (.github/workflows/quality.yml: `make lint` and `make test`, the core's tests on GitHub's machines and
+# the Mac's on the Mac mini) and "review" (.github/workflows/review.yml's status), and nobody force-pushes to those
+# branches or deletes them, admins included. No approval is required: the agent pipeline merges its own PRs once the
+# checks pass, and the review is the independent one. It also sets what the pipeline relies on: auto-merge, head
+# branches deleted once merged (the pipeline deletes none by name), and Actions neither creating nor approving PRs (the
+# pipeline's GitHub App opens them). For the owner's integrator to run (not CI, not the pipeline), with a `gh` signed in
+# as an admin of the repository; running it again updates the ruleset in place. --dry-run prints the requests instead.
+# The agent pipeline's environment (agent-app) and its runner are set apart: aio-notes' pipeline-admin-steps.md.
 #
 #   Scripts/protect-branches.sh [--dry-run] [OWNER/REPO]     (default: MicroZ-LLC/AllInOneIME)
 set -eu
@@ -14,9 +17,16 @@ dry=no
 if [ "${1:-}" = --dry-run ]; then dry=yes; shift; fi
 repo=${1:-MicroZ-LLC/AllInOneIME}
 
-# GitHub Actions' app: only a check run from a workflow counts as "Quality gate". "review" is a commit status, any
-# source (a status the job's token sets isn't tied to the app the same way).
-ruleset=$(cat <<'EOF'
+# The checks this repository requires, by its name: GitHub Actions' app (integration_id) for "Quality gate", so that
+# only a check run from a workflow counts; "review" is a commit status, any source (a status the job's token sets
+# isn't tied to the app the same way).
+checks=$(python3 - "$(dirname "$0")/../.github/agent/required-checks.json" "${repo#*/}" <<'EOF'
+import json
+import sys
+print(json.dumps(json.load(open(sys.argv[1]))[sys.argv[2]]))
+EOF
+) || { echo "protect-branches: no required checks for ${repo#*/} in .github/agent/required-checks.json" >&2; exit 1; }
+ruleset=$(cat <<EOF
 {
   "name": "Quality gate",
   "target": "branch",
@@ -33,11 +43,9 @@ ruleset=$(cat <<'EOF'
       "require_last_push_approval": false,
       "required_review_thread_resolution": false}},
     {"type": "required_status_checks", "parameters": {
-      "strict_required_status_checks_policy": false,
+      "strict_required_status_checks_policy": true,
       "do_not_enforce_on_create": true,
-      "required_status_checks": [
-        {"context": "Quality gate", "integration_id": 15368},
-        {"context": "review"}]}}
+      "required_status_checks": $checks}}
   ]
 }
 EOF
@@ -61,8 +69,8 @@ if [ -n "$existing" ]; then
 else
     request POST "repos/$repo/rulesets" "$ruleset"
 fi
-# The pipeline's PRs merge by GitHub's auto-merge when it's allowed (else within the hour, agent-queue.yml), and the
-# pipeline needs Actions to create PRs: without one nothing of it merges now.
-request PATCH "repos/$repo" '{"allow_auto_merge": true}'
-request PUT "repos/$repo/actions/permissions/workflow" '{"can_approve_pull_request_reviews": true}'
-[ $dry = yes ] || echo "protect-branches: $repo's mainline and release-* need a PR with \"Quality gate\" and \"review\" passed"
+# Head branches go once merged (the pipeline's included: it deletes no branch by name). The pipeline's PRs are opened
+# by its GitHub App, so Actions' own token needn't create or approve any.
+request PATCH "repos/$repo" '{"allow_auto_merge": true, "delete_branch_on_merge": true}'
+request PUT "repos/$repo/actions/permissions/workflow" '{"can_approve_pull_request_reviews": false}'
+[ $dry = yes ] || echo "protect-branches: $repo's mainline and release-* need a PR with $checks passed (strict)"

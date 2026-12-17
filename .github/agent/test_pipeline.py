@@ -265,8 +265,9 @@ class Finish(unittest.TestCase):
     def setUp(self):
         self.saved = {name: getattr(pipeline, name) for name in (
             "gh", "agent_pr", "pull", "mac_pin", "gate_state", "merge_pr", "comment", "labels", "done", "repin",
-            "set_draft", "APP")}
+            "set_draft", "APP", "authorised")}
         pipeline.APP = "allinoneime-agent"
+        pipeline.authorised = lambda issue: None  # the issue's approval and its agent:merging hold (merge_security)
         self.did, self.core, self.mac, self.pinned = [], pr(CORE, 5, head=A), pr(draft=True), A
         self.mac["body"] = f"Closes #9.\n\n**The core's change** is {CORE}#5. This PR pins its head"
         pipeline.gh = lambda *args, **kw: {"state": "open", "labels": [{"name": pipeline.MERGING}]}

@@ -96,10 +96,6 @@ MAC_TEST = "Quality gate: mac-test"
 # make a check of any name; only these say what the gate said.
 ACTIONS_APP, ACTIONS_BOT = 15368, "github-actions"
 JOB_WORKFLOW = {"Quality gate": "quality.yml", "Independent review": "review.yml"}
-# The gate's two required checks and the jobs that say how they went (until `gate_state` reads REQUIRED).
-GATE = "Quality gate"
-WORKFLOW_OF = {GATE: "Quality gate", REVIEW: "Independent review"}
-GATE_WORKFLOWS = ("quality.yml", "review.yml")
 # Names the pipeline makes and reads back: a full commit id, a release branch, an issue's branch.
 SHA = re.compile(r"[0-9a-f]{40}")
 RELEASE = re.compile(r"release-(\d+\.\d+\.\d+)")
@@ -1251,21 +1247,36 @@ def say_note(number: int, step) -> None:
 PULL = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     id number title body state merged isDraft mergeStateStatus headRefName headRefOid baseRefName mergeCommit { oid }
-    author { login } headRepository { nameWithOwner }
+    author { login } headRepository { nameWithOwner } lastEditedAt editor { login }
     commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
       __typename
-      ... on CheckRun { name status conclusion startedAt isRequired(pullRequestNumber: $number)
+      ... on CheckRun { name status conclusion startedAt
                         checkSuite { app { databaseId } workflowRun { workflow { resourcePath } } } }
-      ... on StatusContext { context state isRequired(pullRequestNumber: $number) creator { login } }
+      ... on StatusContext { context state creator { login } }
     } } } } } } } } }"""
 
 
+def open_bases() -> list[str]:
+    """The release branches an issue's PR may go into: every release-X.Y.Z newer than every tag (a branch opened for
+    the next release doesn't hide one not yet released), newest first, as the App reads them; else the open one."""
+    heads = gh("api", f"repos/{REPO}/git/matching-refs/heads/release-", app=True)
+    tags = gh("api", f"repos/{REPO}/git/matching-refs/tags/v", app=True)
+    if isinstance(heads, list) and isinstance(tags, list):
+        if found := newer_releases([r.get("ref", "") for r in heads], [r.get("ref", "") for r in tags]):
+            return found
+    base = open_release()
+    return [base] if base else []
+
+
 def agent_pr(number: int) -> dict | None:
-    """The pipeline's PR here for the issue, from its branch on the open release (or AGENT_BASE): one merged into an
-    earlier, released branch would ship with nothing."""
-    base = os.environ.get("AGENT_BASE") or open_release()
-    found = base and gh("api", f"repos/{REPO}/pulls?head={OWNER}:{branch_for(base, number)}&state=all", app=True)
-    return pull(REPO, found[0]["number"]) if found else None
+    """The pipeline's PR here for the issue: the newest the App opened from the issue's branch for a release not yet
+    released (`open_bases`; one merged into a released branch would ship with nothing)."""
+    for base in open_bases():
+        for found in gh("api", f"repos/{REPO}/pulls?head={OWNER}:{branch_for(base, number)}&state=all", app=True) or []:
+            pr = pull(REPO, found["number"])
+            if is_app(pr.get("author")):
+                return pr
+    return None
 
 
 def pull(repo: str, number: int) -> dict:
@@ -1276,6 +1287,20 @@ def pull(repo: str, number: int) -> dict:
     return dict(found, repo=repo)
 
 
+def not_ours(pr: dict, number: int) -> str | None:
+    """Why `--finish` won't act on this PR here: it has to be the App's, from this repository's branch for the issue,
+    into the release that branch was made for (`base_of`), its description written by the App alone. None when it is."""
+    if not is_app(pr.get("author")):
+        return f"{ref(pr)} wasn't opened by the pipeline's App"
+    if (pr.get("headRepository") or {}).get("nameWithOwner") != pr["repo"]:
+        return f"{ref(pr)} comes from another repository (a fork)"
+    if base_of(pr["headRefName"], number) != pr["baseRefName"]:
+        return f"{ref(pr)} goes into `{pr['baseRefName']}`, not the release its branch `{pr['headRefName']}` is for"
+    if pr.get("lastEditedAt") and not is_app(pr.get("editor")):
+        return f"{ref(pr)}'s description was edited by @{(pr.get('editor') or {}).get('login', 'someone')}"
+    return None
+
+
 def paired_core(body: str) -> int | None:
     """The core's PR that a PR here pins, as `open_prs` names it in its body ("**The core's change** is <repo>#N");
     None for a change of this repository alone."""
@@ -1284,28 +1309,36 @@ def paired_core(body: str) -> int | None:
 
 
 def pair_refused(core: dict, mac: dict) -> str | None:
-    """Why the Core PR named in the PR here's body isn't its pair (anyone who can edit that body can name any PR): it
-    has to be the core's repository's own branch, of the same name, opened by the App. None when it is."""
+    """Why the Core PR named in the PR here's body isn't its pair: it has to be the core's repository's own branch, of
+    the same name, into the same release, opened by the App. None when it is."""
     if (core.get("headRepository") or {}).get("nameWithOwner") != CORE_REPO:
         return f"{CORE_REPO}#{core['number']} comes from another repository (a fork)"
     if core["headRefName"] != mac["headRefName"]:
         return f"{CORE_REPO}#{core['number']}'s branch is {core['headRefName']}, not {mac['headRefName']}"
-    if not APP or (core.get("author") or {}).get("login", "").removesuffix("[bot]") != APP:
+    if core["baseRefName"] != mac["baseRefName"]:
+        return f"{CORE_REPO}#{core['number']} goes into `{core['baseRefName']}`, not `{mac['baseRefName']}`"
+    if not is_app(core.get("author")):
         return f"{CORE_REPO}#{core['number']} wasn't opened by the pipeline's App"
     return None
 
 
+def workflow_of(job: str) -> str | None:
+    """The gate workflow a job's check run comes from (JOB_WORKFLOW; "Quality gate: ..." jobs are quality.yml's)."""
+    return JOB_WORKFLOW.get(job) or ("quality.yml" if job.startswith("Quality gate: ") else None)
+
+
 def gate_checks(pr: dict) -> list[dict]:
-    """The checks on the PR's head that count (ACTIONS_APP, GATE_WORKFLOWS): the gate's workflows' check runs, and the
-    statuses the GitHub Actions bot set. Any other is left out, whatever its name."""
+    """The checks on the PR's head that count (ACTIONS_APP, `workflow_of`): each gate job's check run from its own
+    workflow of the PR's repository, and the statuses the GitHub Actions bot set. Any other is left out, whatever its
+    name."""
     commit = (pr["commits"]["nodes"] or [{}])[0].get("commit") or {}
-    workflows = {f"/{pr['repo']}/actions/workflows/{name}" for name in GATE_WORKFLOWS}
     found = []
     for check in ((commit.get("statusCheckRollup") or {}).get("contexts") or {}).get("nodes") or []:
         if check["__typename"] == "CheckRun":
-            suite = check.get("checkSuite") or {}
-            ours = (suite.get("app") or {}).get("databaseId") == ACTIONS_APP and \
-                (((suite.get("workflowRun") or {}).get("workflow") or {}).get("resourcePath") in workflows)
+            suite, workflow = check.get("checkSuite") or {}, workflow_of(check["name"])
+            ours = workflow is not None and (suite.get("app") or {}).get("databaseId") == ACTIONS_APP and \
+                (((suite.get("workflowRun") or {}).get("workflow") or {}).get("resourcePath") ==
+                 f"/{pr['repo']}/actions/workflows/{workflow}")
         else:
             ours = ((check.get("creator") or {}).get("login") or "").removesuffix("[bot]") == ACTIONS_BOT
         if ours:
@@ -1331,31 +1364,25 @@ def mac_test(pr: dict) -> str:
 
 
 def gate_state(pr: dict) -> tuple[list[str], list[str]]:
-    """The required checks on the PR's head that failed, and those still to pass (of those that count): the gate's two,
-    and every other the branch protection requires. A check run again counts as its latest run; the gate's two as their
-    workflow's job (WORKFLOW_OF) went last: running (again), it answers anew; ended without success, it failed, whatever
-    an older status says; ended with success, its status (none: failed)."""
-    latest: dict[str, tuple[str, str]] = {}
-    for check in gate_checks(pr):
-        if check["__typename"] == "CheckRun":
-            name, when = check["name"], check.get("startedAt") or "~"  # not started yet: the newest
-            state = "pending" if check["status"] != "COMPLETED" else \
-                "pass" if check["conclusion"] in ("SUCCESS", "NEUTRAL", "SKIPPED") else "fail"
+    """The required checks (REQUIRED, its repository's) on the PR's head that failed, and those still to pass, of those
+    that count. A check run counts as its latest run: running, it waits; ended with success (or neutral, skipped), it
+    passed; else it failed. A status a gate job sets (STATUS_JOB) counts as that job went last: running (again), it
+    waits, whatever an older status says; ended without success, it failed; ended with success, its status (none:
+    failed); not run, it waits."""
+    runs = latest_runs(pr)
+    statuses = {c["context"]: c["state"] for c in gate_checks(pr) if c["__typename"] == "StatusContext"}
+    failed, waiting = [], []
+    for name in REQUIRED[pr["repo"].split("/")[1]]:
+        status, conclusion = runs.get(STATUS_JOB.get(name, name), ("", ""))
+        if status != "COMPLETED":
+            state = "pending"
+        elif name not in STATUS_JOB:
+            state = "pass" if conclusion in ("SUCCESS", "NEUTRAL", "SKIPPED") else "fail"
         else:
-            name, when = check["context"], ""
-            state = {"SUCCESS": "pass", "PENDING": "pending", "EXPECTED": "pending"}.get(check["state"], "fail")
-        if (check["isRequired"] or name in WORKFLOW_OF) and when >= latest.get(name, ("", ""))[0]:
-            latest[name] = (when, state)
-    states, runs = {name: state for name, (_, state) in latest.items()}, latest_runs(pr)
-    for name, job in WORKFLOW_OF.items():
-        status, conclusion = runs.get(job, ("", ""))
-        if status == "COMPLETED":
-            states[name] = states.get(name, "fail") if conclusion == "SUCCESS" else "fail"
-        elif status:
-            states[name] = "pending"
-        else:
-            states.setdefault(name, "pending")
-    return [n for n, s in states.items() if s == "fail"], [n for n, s in states.items() if s == "pending"]
+            state = "fail" if conclusion != "SUCCESS" else \
+                {"SUCCESS": "pass", "PENDING": "pending", "EXPECTED": "pending"}.get(statuses.get(name), "fail")
+        (failed if state == "fail" else waiting if state == "pending" else []).append(name)
+    return failed, waiting
 
 
 def next_step(core: dict | None, mac: dict | None, pinned: str | None, gate) -> tuple:
@@ -1366,7 +1393,7 @@ def next_step(core: dict | None, mac: dict | None, pinned: str | None, gate) -> 
     from what is there, so running it again after any step is safe. `gate(pr)` gives a PR's required checks (failed,
     waiting), and is asked only of the PR that can merge next.
       ("done",) | ("gone", why) | ("failed", pr, names) | ("wait", pr, names) | ("update", pr) | ("merge", pr)
-      | ("repin", commit, ready) | ("ready", pr)"""
+      | ("repin", commit, ready) | ("ready", pr) | ("draft", pr)"""
     if mac is not None and mac["merged"]:
         return ("done",)
     if mac is None or mac["state"] != "OPEN":
@@ -1394,14 +1421,22 @@ def next_step(core: dict | None, mac: dict | None, pinned: str | None, gate) -> 
 
 
 def checked(pr: dict, gate) -> tuple:
+    """A PR that merges next: a draft never does (stuck work is published as one); else on its required checks, then
+    only on GitHub's merge state CLEAN (BEHIND: its base is merged in first, then it is checked again; DIRTY: it
+    conflicts; any other: GitHub hasn't worked it out, or something else blocks it)."""
+    if pr["isDraft"]:
+        return ("draft", pr)
     failed, waiting = gate(pr)
     if failed:
         return ("failed", pr, failed)
     if waiting:
         return ("wait", pr, waiting)
-    if pr["mergeStateStatus"] == "BEHIND":  # the branch protection wants the base merged in: then checked again
+    state = pr["mergeStateStatus"]
+    if state == "BEHIND":
         return ("update", pr)
-    return ("merge", pr)
+    if state == "DIRTY":
+        return ("failed", pr, ["a merge with its base (it conflicts)"])
+    return ("merge", pr) if state == "CLEAN" else ("wait", pr, [f"GitHub's merge state ({state})"])
 
 
 def mac_pin(pr: dict) -> str | None:
@@ -1415,23 +1450,30 @@ def ref(pr: dict) -> str:
 
 
 def repin(pr: dict, sha: str, core: dict, ready: bool) -> None:
-    """Moves the pin of the PR here to `sha` (the Core PR's head, or its merge commit) by a computed edit in fresh
-    clones (`pin_commit`); when `ready`, marks the PR ready first, so that the push starts its checks, review included.
-    Not when its branch moved since it was read (the push's lease is the head read): the next run looks again."""
+    """Moves the pin of the PR here to `sha` by a computed edit in fresh clones (`pin_commit`): the Core PR's head (its
+    own repository's branch, `pair_refused`), or when `ready` its merge commit, which has to be on the Core repository's
+    release branch that the PR here goes into. When `ready`, marks the PR ready once that pin is pushed, so that its
+    checks, review included, run on it. Not when its branch moved since it was read (the push's lease is the head
+    read): the next run looks again."""
+    if not SHA.fullmatch(sha) or (not ready and sha != core["headRefOid"]):
+        raise Stuck(f"The pin can't move to {sha}: it isn't {ref(core)}'s head.")
     mac_dir = scratch_clone(MAC, pr["headRefName"])
     if git("rev-parse", "HEAD", cwd=mac_dir) != pr["headRefOid"]:
         log(f"{ref(pr)} moved since it was read: the pin moves next time")
         return
     core_dir = scratch_clone(CORE, pr["baseRefName"])
+    if ready and run([*GIT, "merge-base", "--is-ancestor", sha, f"origin/{pr['baseRefName']}"], cwd=core_dir).returncode:
+        raise Stuck(f"{ref(core)}'s merge commit {sha[:7]} isn't on {CORE_REPO}'s `{pr['baseRefName']}`: the pin stays.")
     git("fetch", "-q", "origin", core["headRefName"], cwd=core_dir, check=False)  # gone once merged: on the base then
-    if ready and pr["isDraft"]:
-        set_draft(pr["id"], False)
     what = "merge commit" if ready else "head"
     head = pin_commit(mac_dir, core_dir, pr["headRefOid"], sha, f"Core: the pin moves to {ref(core)}'s {what} "
                       f"({sha[:7]})")
-    if push(f"{head}:refs/heads/{pr['headRefName']}", cwd=mac_dir,
-            lease=f"refs/heads/{pr['headRefName']}:{pr['headRefOid']}"):
-        log(f"{ref(pr)} pins {sha[:7]} now")
+    if not push(f"{head}:refs/heads/{pr['headRefName']}", cwd=mac_dir,
+                lease=f"refs/heads/{pr['headRefName']}:{pr['headRefOid']}"):
+        return
+    log(f"{ref(pr)} pins {sha[:7]} now")
+    if ready and pr["isDraft"]:
+        set_draft(pr["id"], False)
 
 
 def merge_pr(number: int, names: set[str], pr: dict) -> bool:
@@ -1453,13 +1495,15 @@ def merge_pr(number: int, names: set[str], pr: dict) -> bool:
 
 def finish(number: int) -> None:
     """Takes an agent:merging issue's PRs as far as they can go now (`next_step`, one step after another while each
-    merge succeeds); says so on the issue once when a check fails (the PR still merges if it's run again and passes), a
-    PR was closed, or the pair named in the PR here isn't the pipeline's."""
+    merge succeeds), while the issue is still as a maintainer approved it and agent:merging is the pipeline's
+    (`authorised`), and only PRs the App opened for it (`not_ours`, `pair_refused`); says so on the issue once when a
+    check fails (the PR still merges if it's run again and passes), a PR was closed, or isn't the pipeline's."""
     issue = gh("api", f"repos/{REPO}/issues/{number}")
     names = {label["name"] for label in issue["labels"]}
     if issue["state"] != "open" or MERGING not in names:
         return
     try:
+        authorised(issue)
         finish_steps(number, names)
     except Stuck as stuck:  # this issue's PRs need a person (e.g. `pin_commit`); the next issue goes on
         log(f"#{number}: stuck: {stuck.reason}\n{stuck.details}")
@@ -1468,15 +1512,24 @@ def finish(number: int) -> None:
             labels(number, add=[STUCK])
 
 
+def find_pair(number: int) -> tuple[dict | None, dict | None, tuple | None]:
+    """The issue's PR here and the Core PR it names, or the step that refuses them ("gone", why)."""
+    mac = agent_pr(number)
+    if mac is None or mac["state"] != "OPEN":
+        return mac, None, None
+    if why := not_ours(mac, number):
+        return mac, None, ("gone", f"{why}: it isn't the pipeline's to merge")
+    paired = paired_core(mac["body"])
+    core = pull(CORE_REPO, paired) if paired else None
+    if core is not None and (why := pair_refused(core, mac)):
+        return mac, core, ("gone", f"the core's PR named in #{mac['number']} isn't the pipeline's: {why}")
+    return mac, core, None
+
+
 def finish_steps(number: int, names: set[str]) -> None:
     for _ in range(3):  # at most: the Core PR merged, the pin moved
-        mac = agent_pr(number)
-        paired = paired_core(mac["body"]) if mac and mac["state"] == "OPEN" else None
-        core = pull(CORE_REPO, paired) if paired else None
-        if core is not None and (why := pair_refused(core, mac)):
-            step = ("gone", f"the core's PR named in #{mac['number']} isn't the pipeline's: {why}")
-        else:
-            step = next_step(core, mac, mac_pin(mac) if core else None, gate_state)
+        mac, core, step = find_pair(number)
+        step = step or next_step(core, mac, mac_pin(mac) if core else None, gate_state)
         what = step[0]
         if what == "merge":
             if merge_pr(number, names, step[1]):
@@ -1486,6 +1539,10 @@ def finish_steps(number: int, names: set[str]) -> None:
         elif what == "gone":
             comment(number, f"**Not merged:** {step[1]}. Add the label again to start over. ([run]({RUN_URL}))")
             labels(number, add=[STUCK], remove=[MERGING])
+        elif what == "draft" and STUCK not in names:
+            comment(number, f"**Not merged:** {ref(step[1])} is a draft (work the build didn't finish): it doesn't merge "
+                            f"while it is one. ([run]({RUN_URL}))")
+            labels(number, add=[STUCK])
         elif what == "failed" and STUCK not in names:
             moved_back = "" if core is None or step[1] is core else (
                 " If `make lint`'s core-pin says the pin moved back, another core change's pin landed here first: "
@@ -1509,10 +1566,9 @@ def finish_steps(number: int, names: set[str]) -> None:
 
 
 def done(number: int, mac: dict) -> None:
+    """A merged PR's issue: said, labelled and closed. Its branches go by the repositories' own "delete head branches"
+    setting, not by name here (a branch someone pushed to since isn't the pipeline's to delete)."""
     core = paired_core(mac["body"])
-    gh_run("api", "-X", "DELETE", f"repos/{REPO}/git/refs/heads/{mac['headRefName']}", app=True)  # gone is fine
-    if core:
-        gh_run("api", "-X", "DELETE", f"repos/{CORE_REPO}/git/refs/heads/{mac['headRefName']}", app=True)
     base = mac["baseRefName"]
     also = f" (the core's change: {CORE_REPO}#{core})" if core else ""
     comment(number, f"Merged into `{base}` in #{mac['number']}{also}; it ships with {base.removeprefix('release-')}.")
@@ -1521,13 +1577,21 @@ def done(number: int, mac: dict) -> None:
     log(f"#{number}: done")
 
 
+def merging_issues() -> list[str]:
+    """Every open agent:merging issue, a page of 100 at a time (10 pages at most)."""
+    numbers = []
+    for page in range(1, 11):
+        found = gh("api", f"repos/{REPO}/issues?labels={MERGING}&state=open&per_page=100&page={page}") or []
+        numbers += [str(issue["number"]) for issue in found if "pull_request" not in issue]
+        if len(found) < 100:
+            break
+    return numbers
+
+
 def finish_all(numbers: list[str]) -> int:
     """`finish` for the issues given, or every open agent:merging one. Exit status 1 if any failed."""
-    if not numbers:
-        found = gh("api", f"repos/{REPO}/issues?labels={MERGING}&state=open&per_page=100") or []
-        numbers = [str(issue["number"]) for issue in found if "pull_request" not in issue]
     status = 0
-    for number in numbers:
+    for number in numbers or merging_issues():
         try:
             finish(int(number))
         except Exception:
