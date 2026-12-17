@@ -48,7 +48,7 @@ enum PageContextReader {
             owned.insert(pid)
             remember()
             AXUIElementSetAttributeValue(app, enhanced, kCFBooleanTrue)
-            log.notice("page context: Chrome's accessibility tree asked for")
+            log.notice("page context: the page's accessibility tree asked for")
         }
     }
 
@@ -68,7 +68,7 @@ enum PageContextReader {
                 owned.remove(pid)
                 remember()
             } else {
-                log.error("page context: Chrome's accessibility tree didn't turn off; tried again at the next launch")
+                log.error("page context: the page's accessibility tree didn't turn off; tried again at the next launch")
             }
         }
     }
@@ -86,7 +86,7 @@ enum PageContextReader {
                 AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface($0.bundleIdentifier)
             }) == true {
                 _ = turnOff(pid)
-                log.notice("page context: Chrome's accessibility tree turned off again (left on by an earlier run)")
+                log.notice("page context: the page's accessibility tree turned off again (left on by an earlier run)")
             }
         }
     }
