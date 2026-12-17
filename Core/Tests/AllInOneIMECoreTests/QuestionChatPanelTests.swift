@@ -52,9 +52,9 @@ struct QuestionChatPanelTests {
         let model = en.model(for: c)
         let chat = model.chat
         #expect(model.transcript && chat != nil)
-        #expect(chat?.title.hasSuffix(" · Round 1") == true && chat?.current == 0 && chat?.earlier == nil)
+        #expect(chat?.title == en.modelName && chat?.current == 0 && chat?.earlier == nil)
         #expect(chat?.placeholder == "Ask a follow-up…" && zh.model(for: c).chat?.placeholder == "接着问…")
-        #expect(zh.model(for: c).chat?.title.hasSuffix(" · 第 1 轮") == true)
+        #expect(zh.model(for: c).chat?.title == zh.modelName)
         // No round's start with one round; the line of input empty (its placeholder is the chat's), no prompt.
         #expect(!model.rows.contains { $0.roundName != nil })
         #expect(model.input == PanelModel.Input(text: "", caret: 0) && model.highlighted == nil)
@@ -248,7 +248,7 @@ struct QuestionChatPanelTests {
         #expect(!ClaudeSession.instructions.contains("drafts") && ClaudeSession.earlierInstructions.allSatisfy { !$0.contains("drafts") })
         let c = asked(Self.written(["Friday works.", "Sure, Friday."]), session: true)
         #expect(c.choices.map(\.text) == ["Friday works.", "Sure, Friday."])
-        #expect(en.model(for: c).chat?.title == "Claude · Round 1")
+        #expect(en.model(for: c).chat?.title == "Claude")
         for round in 2...7 { #expect(followUp(c, "again \(round)", reply: "Answer \(round).") && !c.showsHandoff) }
         #expect(en.model(for: c).chat?.title == "Claude · Round 7")
     }

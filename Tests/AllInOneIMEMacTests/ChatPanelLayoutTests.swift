@@ -452,8 +452,8 @@ struct ChatPanelLayoutTests {
             let cases: [(String, PanelModel)] = [
                 ("continue-session-zh", continuing("Claude · 第 2 轮", chinese: true, rounds: 2, button: session(true))),
                 ("continue-session-en", continuing("Claude · Round 2", chinese: false, rounds: 2, button: session(false))),
-                ("continue-provider-zh", continuing("Claude Haiku 4.5 · 第 1 轮", chinese: true, rounds: 1, button: provider(true))),
-                ("continue-provider-en", continuing("Claude Haiku 4.5 · Round 1", chinese: false, rounds: 1, button: provider(false))),
+                ("continue-provider-zh", continuing("Claude Haiku 4.5", chinese: true, rounds: 1, button: provider(true))),
+                ("continue-provider-en", continuing("Claude Haiku 4.5", chinese: false, rounds: 1, button: provider(false))),
             ]
             for (name, model) in cases {
                 panel.show(model, anchor: anchor)

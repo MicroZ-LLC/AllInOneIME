@@ -194,16 +194,17 @@ extension InterfaceWords {
     /// 备忘录 / Notes in this language.
     public var noteDestinationName: String { UIText.noteDestinationState.withLock { $0 } ?? tr("备忘录", "Notes") }
 
-    /// The row comment of an answer: "回答" / "answer", the agent's name.
+    /// The row comment of an answer: "回答" / "answer", the agent's name; none for `@reply`'s replies (the rows are the
+    /// replies: a tag on each would say it again).
     public func answerLabel(_ command: Command?) -> String {
         if command?.kind == .run { return command?.plugin.map { UIText.commandTrigger + $0.name } ?? tr("输出", "output") }
-        if command == .reply { return tr("回复", "reply") }
+        if command == .reply { return "" }
         return command == .agent ? UIText.agentName : tr("回答", "answer")
     }
 
-    /// How long ago `date` was, in words (`RelativeTime.Style.words`): "刚刚" / "just now", "3 小时前" / "3 hours ago" …
+    /// How long ago `date` was, in the one format (`RelativeTime.Style.short`): "刚刚" / "just now", "3 小时前" / "3 hr ago" …
     public func ago(_ date: Date, now: Date = Platform.current.clock.now) -> String {
-        RelativeTime.ago(date, now: now, language: language, style: .words)
+        RelativeTime.ago(date, now: now, language: language, style: .short)
     }
 }
 
@@ -470,6 +471,6 @@ extension UIText {
     /// The row comment of an answer: "回答" / "answer", the agent's name.
     public static func answerLabel(_ command: Command?) -> String { words.answerLabel(command) }
 
-    /// How long ago `date` was, in the interface language: "刚刚" / "just now", "3 小时前" / "3 hours ago" …
+    /// How long ago `date` was, in the interface language: "刚刚" / "just now", "3 小时前" / "3 hr ago" …
     public static func ago(_ date: Date, now: Date = Platform.current.clock.now) -> String { words.ago(date, now: now) }
 }

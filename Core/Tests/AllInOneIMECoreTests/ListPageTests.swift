@@ -115,7 +115,7 @@ struct ListPageTests {
         _ = c.handleKeyDown(right)
         let second = panel(c)
         #expect(c.recipientHighlight == 5 && second.rows.map(\.label) == ["6", "7", "8"] && second.highlighted == 0)
-        #expect(second.footer.contains("↑↓ · ← → page · Esc cancel") && second.detail == "6–8 / 8")
+        #expect(second.footer.contains("↑↓ choose · ← → page · Esc cancel") && second.detail == "6–8 / 8")
         _ = c.handleKeyDown(tab)
         #expect(c.messageRecipient == found[5])
     }

@@ -21,12 +21,13 @@ extension PanelPresenter {
         } else {
             model.rows = numbered(asks.map { askRow($0, composer) } + recent)
             model.highlighted = composer.questionHighlight.map { asks.count + $0 } ?? composer.questionAskHighlighted
-            model.hints = [PanelModel.Hint(pickByNumber, t.tr("直接选", "pick", key: "oneAt.pickByPlace"))]
+            model.hints = [PanelModel.Hint(pickByNumber, t.tr("选", "pick", key: "oneAt.pickByPlace"))]
         }
-        model.status = .hint(composer.aheadSaysUnreadable ? FrontContext.cantRead(t, terms: terms)
-                             : composer.sentText.isEmpty
-                             ? t.tr("最近问过的：选一个看当时的答案，或者写新问题", "Recently asked: pick one to see its answer again, or write a new question")
-                             : SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms))
+        // A question typed: Ask AI's rows say what ⏎ does ("do it"), so the line under them doesn't say it again.
+        model.status = composer.aheadSaysUnreadable ? .hint(FrontContext.cantRead(t, terms: terms))
+            : composer.sentText.isEmpty
+            ? .hint(t.tr("最近问过的：选一个看当时的答案，或者写新问题", "Recently asked: pick one to see its answer again, or write a new question"))
+            : asks.isEmpty ? .hint(SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms)) : .none
         // With Ask AI's rows (their ⌥+number keys): Esc said too, as the footer's text says it ("Esc 清除").
         defer { model.hints = model.withEscape(model.hints) }
         if found.isEmpty {
@@ -36,8 +37,8 @@ extension PanelPresenter {
         }
         model.footer = composer.questionHighlight != nil
             ? t.tr("\(key) 看保存的答案 · ↑↓ 选择 · Esc 清除", "\(key) show the saved answer · ↑↓ choose · Esc clear")
-            : digits ? t.tr("数字 / ↑↓ 选一个看答案 · \(paste) 粘贴 · Esc 清除", "Digits / ↑↓ pick one to see its answer · \(paste) paste · Esc clear")
-            : t.tr("\(key) 问这个新问题 · ↑↓ 选一个看答案 · Esc 清除", "\(key) ask it · ↑↓ pick one to see its answer · Esc clear")
+            : digits ? t.tr("数字选择 · ↑↓ 选择 · \(paste) 粘贴 · Esc 清除", "Digits pick · ↑↓ choose · \(paste) paste · Esc clear")
+            : t.tr("\(key) 提问 · ↑↓ 选择 · Esc 清除", "\(key) ask · ↑↓ choose · Esc clear")
     }
 
     /// Ask AI's row (`.write(.question)`) or Ask AI with what's in front's (`.askFront`), in one @'s list or `@question`'s.

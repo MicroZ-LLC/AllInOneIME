@@ -42,7 +42,7 @@ extension PanelPresenter {
     }
 
     /// The header of an AI command's conversation: "@improve · 润色", "@translate · 翻译成英文、日语" in round 1 (its summary,
-    /// a prompt command's own), then "@improve · 第 2 轮".
+    /// a prompt command's own, or the name alone with none), then "@improve · 第 2 轮".
     func aiChatTitle(_ composer: Composer) -> String {
         guard let command = composer.activeCommand else { return "" }
         let name = config.commandTrigger + command.name
@@ -54,7 +54,7 @@ extension PanelPresenter {
         case .some: what = targets.isEmpty ? nil : t.tr("翻译成\(targets.joined(separator: "、"))", "Translate into \(targets.joined(separator: ", "))")
         case nil: what = command.custom?.summary
         }
-        return name + " · " + (what.flatMap { $0.isEmpty ? nil : $0 } ?? roundName(1))
+        return what.flatMap { $0.isEmpty ? nil : name + " · " + $0 } ?? name
     }
 
     /// While an AI command's round 1 is asked: a preset's "AI 翻译中…" (into another language) or "AI 润色中…", as before

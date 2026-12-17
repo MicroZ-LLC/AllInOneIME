@@ -343,7 +343,7 @@ what to change and press ⇧⏎; the new result replaces the shown one, and ⏎ 
 
 Once `@question` starts answering, what you type is the next question (the answer goes on): ⏎ asks it once the answer is in, with the questions and answers so far,
 and the panel becomes a chat: "You" and your question, "AI" and its answer, each round starting with its number between
-two thin lines, under a light header with who answers and the round ("Claude · Round 2", with no maximum). The next
+two thin lines, under a light header with who answers and, from round 2, the round ("Claude · Round 2", with no maximum). The next
 question's line is at the bottom, above the footer ("Continue…" while it's empty). With nothing typed, ⏎ and Space do
 nothing: the conversation stays up.
 
@@ -494,7 +494,7 @@ installed, signed out, it can't start, it can't be kept to the web, its usage li
 within 30 seconds, still answering an earlier question after 30 seconds, or the CLI compacting the conversation before
 it answers: Claude Code's `compact_boundary` or compacting status, Codex's context compaction, not waited for) the
 fast fallback answers at once and the panel says why (with none, the question fails, saying why); Settings → AI shows a
-CLI that couldn't start so until it is looked at again. The panel's footer says who answered: the CLI (Claude Code, Codex, Antigravity, Kiro CLI) or the AI provider, "new
+CLI that couldn't start so until it is looked at again. The panel's header says who answered: the CLI (Claude, Codex, Antigravity, Kiro) or the model; its footer says "new
 conversation" when the CLI's conversation is new with that answer (the first question, or one it couldn't resume after a
 restart, so it doesn't have the rounds before), and the tokens the turn used when the CLI reports them (`12k tokens`).
 An answer that says nothing for 3 minutes, or doesn't stop within 5 seconds of Esc, ends the session's process; the next
@@ -515,7 +515,7 @@ To open the session yourself and read its history, in Terminal (one line per age
 
 ### Recent questions (new)
 
-`@question` with nothing typed after it lists your last 5 questions, newest first, with when they were asked ("3 hours
+`@question` with nothing typed after it lists your last 5 questions, newest first, with when they were asked ("3 hr
 ago"). Typing narrows them down: every word anywhere in the question, in any case (Chinese without spaces too). A digit,
 ↑↓ then ⏎, or a click shows a question's saved answer at once, without going online: ⇧⏎ inserts it, ⌘C copies
 it, ⌘R asks it again for a fresh answer (a conversation: its latest question), Esc goes back to the list. A saved

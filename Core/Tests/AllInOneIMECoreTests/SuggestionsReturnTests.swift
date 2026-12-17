@@ -118,7 +118,7 @@ struct SuggestionsReturnTests {
     /// The footer says the keys, the same in every app and for every kind of row (decision 31).
     @Test func theFooterIsTheSameEverywhere() async throws {
         try await inEnglish {
-            let footer = "Tab or \(Self.enter) inserts · ↑↓ to pick · → or Esc hides"
+            let footer = "Tab or \(Self.enter) insert · ↑↓ choose · → or Esc close"
             let world = try Self.coding()
             for (app, terminal) in [(Self.notes, false), (SuggestionsApps.slack, false), (SuggestionsApps.vsCode, false), (Self.terminal, true)] {
                 let coding = world.codeField(app: app, terminal: terminal)

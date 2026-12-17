@@ -3254,6 +3254,53 @@
         }
       }
     },
+    "%@ / Esc as typed" : {
+      "comment" : "%@ / Esc 原样输入",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / Esc wie getippt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / Esc tal como está"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / Esc tel quel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / Esc 入力のまま"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / Esc 입력한 그대로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / Esc como digitado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ / Esc 原樣輸入"
+          }
+        }
+      }
+    },
     "%@ / Space add to Reminders · Esc back to edit · %@ copy" : {
       "comment" : "%@ / 空格 加到提醒事项 · Esc 返回修改 · %@ 复制",
       "localizations" : {
@@ -3301,13 +3348,13 @@
         }
       }
     },
-    "%@ / Tab / Space choose · Esc cancel" : {
-      "comment" : "%@ / Tab / 空格 选择 · Esc 取消",
+    "%@ / Tab / Space pick · Esc cancel" : {
+      "comment" : "%@ / Tab / 空格 选 · Esc 取消",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab / Leertaste auswählen · Esc abbrechen"
+            "value" : "%@ / Tab / Leertaste wählen · Esc abbrechen"
           }
         },
         "es" : {
@@ -3337,60 +3384,60 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab / Espaço selecionar · Esc cancelar"
+            "value" : "%@ / Tab / Espaço escolher · Esc cancelar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab / 空白鍵 選擇 · Esc 取消"
+            "value" : "%@ / Tab / 空白鍵 選取 · Esc 取消"
           }
         }
       }
     },
-    "%@ / Tab pick the recipient · ↑↓ · Esc cancel" : {
-      "comment" : "%@ / Tab 选择收件人 · ↑↓ · Esc 取消",
+    "%@ / Tab pick the recipient · ↑↓ choose · Esc cancel" : {
+      "comment" : "%@ / Tab 选收件人 · ↑↓ 选择 · Esc 取消",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab Empfänger wählen · ↑↓ · Esc abbrechen"
+            "value" : "%@ / Tab Empfänger wählen · ↑↓ auswählen · Esc abbrechen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab elegir destinatario · ↑↓ · Esc cancelar"
+            "value" : "%@ / Tab elegir destinatario · ↑↓ seleccionar · Esc cancelar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab choisir le destinataire · ↑↓ · Esc annuler"
+            "value" : "%@ / Tab choisir le destinataire · ↑↓ sélectionner · Esc annuler"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab 宛先を選択 · ↑↓ · Esc キャンセル"
+            "value" : "%@ / Tab 宛先を選択 · ↑↓ 移動 · Esc キャンセル"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab 받는 사람 선택 · ↑↓ · Esc 취소"
+            "value" : "%@ / Tab 받는 사람 선택 · ↑↓ 이동 · Esc 취소"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab escolher o destinatário · ↑↓ · Esc cancelar"
+            "value" : "%@ / Tab escolher o destinatário · ↑↓ selecionar · Esc cancelar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab 選擇收件人 · ↑↓ · Esc 取消"
+            "value" : "%@ / Tab 選收件人 · ↑↓ 選擇 · Esc 取消"
           }
         }
       }
@@ -3533,6 +3580,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再按 %@ 連同它一起傳送"
+          }
+        }
+      }
+    },
+    "%@ as typed · Esc cancel" : {
+      "comment" : "%@ 原样输入 · Esc 取消",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wie getippt · Esc abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tal como está · Esc cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tel quel · Esc annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 入力のまま · Esc キャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 입력한 그대로 · Esc 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ como digitado · Esc cancelar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 原樣輸入 · Esc 取消"
           }
         }
       }
@@ -3773,49 +3867,49 @@
         }
       }
     },
-    "%@ ask it · ↑↓ pick one to see its answer · Esc clear" : {
-      "comment" : "%@ 问这个新问题 · ↑↓ 选一个看答案 · Esc 清除",
+    "%@ ask · ↑↓ choose · Esc clear" : {
+      "comment" : "%@ 提问 · ↑↓ 选择 · Esc 清除",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fragen · ↑↓ eine wählen, um die Antwort zu sehen · Esc leeren"
+            "value" : "%@ fragen · ↑↓ auswählen · Esc leeren"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ preguntar · ↑↓ elegir una para ver su respuesta · Esc limpiar"
+            "value" : "%@ preguntar · ↑↓ seleccionar · Esc limpiar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ la poser · ↑↓ en choisir une pour voir sa réponse · Esc effacer"
+            "value" : "%@ demander · ↑↓ sélectionner · Esc effacer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 質問する · ↑↓ 選んで回答を表示 · Esc クリア"
+            "value" : "%@ 質問 · ↑↓ 移動 · Esc クリア"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 질문하기 · ↑↓ 선택하여 답변 보기 · Esc 지우기"
+            "value" : "%@ 질문 · ↑↓ 이동 · Esc 지우기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ perguntar · ↑↓ escolher uma para ver a resposta · Esc limpar"
+            "value" : "%@ perguntar · ↑↓ selecionar · Esc limpar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 詢問這個問題 · ↑↓ 選一個查看答案 · Esc 清除"
+            "value" : "%@ 提問 · ↑↓ 選擇 · Esc 清除"
           }
         }
       }
@@ -4290,53 +4384,6 @@
         }
       }
     },
-    "%@ d ago" : {
-      "comment" : "%@ 天前",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "vor %@ T."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hace %@ d"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "il y a %@ j"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 日前"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@일 전"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "há %@ d"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 天前"
-          }
-        }
-      }
-    },
     "%@ days ago" : {
       "comment" : "%@ 天前",
       "localizations" : {
@@ -4384,49 +4431,49 @@
         }
       }
     },
-    "%@ deletes · Esc hides" : {
-      "comment" : "%@ 删字 · Esc 隐藏",
+    "%@ delete · Esc close" : {
+      "comment" : "%@ 删字 · Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ löscht · Esc blendet aus"
+            "value" : "%@ löschen · Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ borra · Esc oculta"
+            "value" : "%@ borrar · Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ efface · Échap masque"
+            "value" : "%@ effacer · Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で削除 · Esc で隠す"
+            "value" : "%@ 削除 · Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 삭제 · Esc 숨기기"
+            "value" : "%@ 삭제 · Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ apaga · Esc oculta"
+            "value" : "%@ apagar · Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 刪字 · Esc 隱藏"
+            "value" : "%@ 刪字 · Esc 關閉"
           }
         }
       }
@@ -4762,53 +4809,6 @@
         }
       }
     },
-    "%@ h ago" : {
-      "comment" : "%@ 小时前",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "vor %@ Std."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hace %@ h"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "il y a %@ h"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@時間前"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@시간 전"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "há %@ h"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 小時前"
-          }
-        }
-      }
-    },
     "%@ hr ago" : {
       "comment" : "%@ 小时前",
       "localizations" : {
@@ -4856,378 +4856,378 @@
         }
       }
     },
-    "%@ inserts · ↑↓ to pick · ← → page · ⇧↓ selects more · Esc hides" : {
-      "comment" : "%@ 插入 · ↑↓ 选择 · ← → 翻页 · ⇧↓ 多选 · Esc 隐藏",
+    "%@ insert · ↑↓ choose · ← → page · ⇧↓ select more · Esc close" : {
+      "comment" : "%@ 上屏 · ↑↓ 选择 · ← → 翻页 · ⇧↓ 多选 · Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fügt ein · ↑↓ zum Wählen · ← → blättern · ⇧↓ wählt mehr · Esc blendet aus"
+            "value" : "%@ einfügen · ↑↓ auswählen · ← → blättern · ⇧↓ mehr wählen · Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ inserta · ↑↓ para elegir · ← → pasar página · ⇧↓ elige más · Esc oculta"
+            "value" : "%@ insertar · ↑↓ seleccionar · ← → pasar página · ⇧↓ elegir más · Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insère · ↑↓ pour choisir · ← → changer de page · ⇧↓ en choisit plus · Échap masque"
+            "value" : "%@ insérer · ↑↓ sélectionner · ← → changer de page · ⇧↓ en choisir plus · Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で挿入 · ↑↓ で選択 · ← → でページ送り · ⇧↓ で複数選択 · Esc で隠す"
+            "value" : "%@ 挿入 · ↑↓ 移動 · ← → ページ送り · ⇧↓ 複数選択 · Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 삽입 · ↑↓ 선택 · ← → 페이지 넘기기 · ⇧↓ 여러 개 선택 · Esc 숨기기"
+            "value" : "%@ 입력 · ↑↓ 이동 · ← → 페이지 넘기기 · ⇧↓ 여러 개 선택 · Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insere · ↑↓ para escolher · ← → mudam de página · ⇧↓ escolhe mais · Esc oculta"
+            "value" : "%@ inserir · ↑↓ selecionar · ← → mudar de página · ⇧↓ escolher mais · Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 插入 · ↑↓ 選擇 · ← → 翻頁 · ⇧↓ 多選 · Esc 隱藏"
+            "value" : "%@ 插入 · ↑↓ 選擇 · ← → 翻頁 · ⇧↓ 多選 · Esc 關閉"
           }
         }
       }
     },
-    "%@ inserts · ↑↓ to pick · ← → page · type to filter · ⇧↓ selects more · Esc hides" : {
-      "comment" : "%@ 插入 · ↑↓ 选择 · ← → 翻页 · 打字筛选 · ⇧↓ 多选 · Esc 隐藏",
+    "%@ insert · ↑↓ choose · ← → page · type to filter · ⇧↓ select more · Esc close" : {
+      "comment" : "%@ 上屏 · ↑↓ 选择 · ← → 翻页 · 打字筛选 · ⇧↓ 多选 · Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fügt ein · ↑↓ zum Wählen · ← → blättern · tippen zum Filtern · ⇧↓ wählt mehr · Esc blendet aus"
+            "value" : "%@ einfügen · ↑↓ auswählen · ← → blättern · tippen zum Filtern · ⇧↓ mehr wählen · Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ inserta · ↑↓ para elegir · ← → pasar página · escribe para filtrar · ⇧↓ elige más · Esc oculta"
+            "value" : "%@ insertar · ↑↓ seleccionar · ← → pasar página · escribe para filtrar · ⇧↓ elegir más · Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insère · ↑↓ pour choisir · ← → changer de page · tapez pour filtrer · ⇧↓ en choisit plus · Échap masque"
+            "value" : "%@ insérer · ↑↓ sélectionner · ← → changer de page · tapez pour filtrer · ⇧↓ en choisir plus · Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で挿入 · ↑↓ で選択 · ← → でページ送り · 入力で絞り込み · ⇧↓ で複数選択 · Esc で隠す"
+            "value" : "%@ 挿入 · ↑↓ 移動 · ← → ページ送り · 入力で絞り込み · ⇧↓ 複数選択 · Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 삽입 · ↑↓ 선택 · ← → 페이지 넘기기 · 입력으로 필터링 · ⇧↓ 여러 개 선택 · Esc 숨기기"
+            "value" : "%@ 입력 · ↑↓ 이동 · ← → 페이지 넘기기 · 입력으로 필터링 · ⇧↓ 여러 개 선택 · Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insere · ↑↓ para escolher · ← → mudam de página · digite para filtrar · ⇧↓ escolhe mais · Esc oculta"
+            "value" : "%@ inserir · ↑↓ selecionar · ← → mudar de página · digite para filtrar · ⇧↓ escolher mais · Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 插入 · ↑↓ 選擇 · ← → 翻頁 · 打字篩選 · ⇧↓ 多選 · Esc 隱藏"
+            "value" : "%@ 插入 · ↑↓ 選擇 · ← → 翻頁 · 打字篩選 · ⇧↓ 多選 · Esc 關閉"
           }
         }
       }
     },
-    "%@ inserts · ↑↓ to pick · ⇧↓ selects more · → or Esc hides" : {
-      "comment" : "%@ 插入 · ↑↓ 选择 · ⇧↓ 多选 · → 或 Esc 隐藏",
+    "%@ insert · ↑↓ choose · ⇧↓ select more · → or Esc close" : {
+      "comment" : "%@ 上屏 · ↑↓ 选择 · ⇧↓ 多选 · → 或 Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fügt ein · ↑↓ zum Wählen · ⇧↓ wählt mehr · → oder Esc blendet aus"
+            "value" : "%@ einfügen · ↑↓ auswählen · ⇧↓ mehr wählen · → oder Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ inserta · ↑↓ para elegir · ⇧↓ elige más · → o Esc oculta"
+            "value" : "%@ insertar · ↑↓ seleccionar · ⇧↓ elegir más · → o Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insère · ↑↓ pour choisir · ⇧↓ en choisit plus · → ou Échap masque"
+            "value" : "%@ insérer · ↑↓ sélectionner · ⇧↓ en choisir plus · → ou Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で挿入 · ↑↓ で選択 · ⇧↓ で複数選択 · → か Esc で隠す"
+            "value" : "%@ 挿入 · ↑↓ 移動 · ⇧↓ 複数選択 · → か Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 삽입 · ↑↓ 선택 · ⇧↓ 여러 개 선택 · → 또는 Esc 숨기기"
+            "value" : "%@ 입력 · ↑↓ 이동 · ⇧↓ 여러 개 선택 · → 또는 Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insere · ↑↓ para escolher · ⇧↓ escolhe mais · → ou Esc oculta"
+            "value" : "%@ inserir · ↑↓ selecionar · ⇧↓ escolher mais · → ou Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 插入 · ↑↓ 選擇 · ⇧↓ 多選 · → 或 Esc 隱藏"
+            "value" : "%@ 插入 · ↑↓ 選擇 · ⇧↓ 多選 · → 或 Esc 關閉"
           }
         }
       }
     },
-    "%@ inserts · ↑↓ to pick · ⇧↓ selects more · → types the filter · Esc hides" : {
-      "comment" : "%@ 插入 · ↑↓ 选择 · ⇧↓ 多选 · → 输入筛选的字 · Esc 隐藏",
+    "%@ insert · ↑↓ choose · ⇧↓ select more · → type the filter · Esc close" : {
+      "comment" : "%@ 上屏 · ↑↓ 选择 · ⇧↓ 多选 · → 输入筛选的字 · Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fügt ein · ↑↓ zum Wählen · ⇧↓ wählt mehr · → tippt den Filter ein · Esc blendet aus"
+            "value" : "%@ einfügen · ↑↓ auswählen · ⇧↓ mehr wählen · → Filter eintippen · Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ inserta · ↑↓ para elegir · ⇧↓ elige más · → escribe el filtro · Esc oculta"
+            "value" : "%@ insertar · ↑↓ seleccionar · ⇧↓ elegir más · → escribir el filtro · Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insère · ↑↓ pour choisir · ⇧↓ en choisit plus · → saisit le filtre · Échap masque"
+            "value" : "%@ insérer · ↑↓ sélectionner · ⇧↓ en choisir plus · → saisir le filtre · Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で挿入 · ↑↓ で選択 · ⇧↓ で複数選択 · → で絞り込みの文字を入力 · Esc で隠す"
+            "value" : "%@ 挿入 · ↑↓ 移動 · ⇧↓ 複数選択 · → 絞り込みの文字を入力 · Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 삽입 · ↑↓ 선택 · ⇧↓ 여러 개 선택 · → 필터 글자 입력 · Esc 숨기기"
+            "value" : "%@ 입력 · ↑↓ 이동 · ⇧↓ 여러 개 선택 · → 필터 글자 입력 · Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insere · ↑↓ para escolher · ⇧↓ escolhe mais · → digita o filtro · Esc oculta"
+            "value" : "%@ inserir · ↑↓ selecionar · ⇧↓ escolher mais · → digitar o filtro · Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 插入 · ↑↓ 選擇 · ⇧↓ 多選 · → 輸入篩選的字 · Esc 隱藏"
+            "value" : "%@ 插入 · ↑↓ 選擇 · ⇧↓ 多選 · → 輸入篩選的字 · Esc 關閉"
           }
         }
       }
     },
-    "%@ inserts · ↑↓ to pick · type to filter · ⇧↓ selects more · → or Esc hides" : {
-      "comment" : "%@ 插入 · ↑↓ 选择 · 打字筛选 · ⇧↓ 多选 · → 或 Esc 隐藏",
+    "%@ insert · ↑↓ choose · type to filter · ⇧↓ select more · → or Esc close" : {
+      "comment" : "%@ 上屏 · ↑↓ 选择 · 打字筛选 · ⇧↓ 多选 · → 或 Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fügt ein · ↑↓ zum Wählen · tippen zum Filtern · ⇧↓ wählt mehr · → oder Esc blendet aus"
+            "value" : "%@ einfügen · ↑↓ auswählen · tippen zum Filtern · ⇧↓ mehr wählen · → oder Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ inserta · ↑↓ para elegir · escribe para filtrar · ⇧↓ elige más · → o Esc oculta"
+            "value" : "%@ insertar · ↑↓ seleccionar · escribe para filtrar · ⇧↓ elegir más · → o Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insère · ↑↓ pour choisir · tapez pour filtrer · ⇧↓ en choisit plus · → ou Échap masque"
+            "value" : "%@ insérer · ↑↓ sélectionner · tapez pour filtrer · ⇧↓ en choisir plus · → ou Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で挿入 · ↑↓ で選択 · 入力で絞り込み · ⇧↓ で複数選択 · → か Esc で隠す"
+            "value" : "%@ 挿入 · ↑↓ 移動 · 入力で絞り込み · ⇧↓ 複数選択 · → か Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 삽입 · ↑↓ 선택 · 입력으로 필터링 · ⇧↓ 여러 개 선택 · → 또는 Esc 숨기기"
+            "value" : "%@ 입력 · ↑↓ 이동 · 입력으로 필터링 · ⇧↓ 여러 개 선택 · → 또는 Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insere · ↑↓ para escolher · digite para filtrar · ⇧↓ escolhe mais · → ou Esc oculta"
+            "value" : "%@ inserir · ↑↓ selecionar · digite para filtrar · ⇧↓ escolher mais · → ou Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 插入 · ↑↓ 選擇 · 打字篩選 · ⇧↓ 多選 · → 或 Esc 隱藏"
+            "value" : "%@ 插入 · ↑↓ 選擇 · 打字篩選 · ⇧↓ 多選 · → 或 Esc 關閉"
           }
         }
       }
     },
-    "%@ inserts them, one per line · ⇧↑⇧↓ select · ← → page · Esc hides" : {
-      "comment" : "%@ 一行一条插入 · ⇧↑⇧↓ 多选 · ← → 翻页 · Esc 隐藏",
+    "%@ insert, one per line · ⇧↑⇧↓ select · ← → page · Esc close" : {
+      "comment" : "%@ 一行一条上屏 · ⇧↑⇧↓ 多选 · ← → 翻页 · Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fügt sie ein, je eine Zeile · ⇧↑⇧↓ wählen · ← → blättern · Esc blendet aus"
+            "value" : "%@ einfügen, je eine Zeile · ⇧↑⇧↓ wählen · ← → blättern · Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ los inserta, uno por línea · ⇧↑⇧↓ eligen · ← → pasar página · Esc oculta"
+            "value" : "%@ insertar, uno por línea · ⇧↑⇧↓ elegir · ← → pasar página · Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ les insère, un par ligne · ⇧↑⇧↓ choisissent · ← → changer de page · Échap masque"
+            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · ← → changer de page · Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で1行ずつ挿入 · ⇧↑⇧↓ で選択 · ← → でページ送り · Esc で隠す"
+            "value" : "%@ 1行ずつ挿入 · ⇧↑⇧↓ 選択 · ← → ページ送り · Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 한 줄에 하나씩 삽입 · ⇧↑⇧↓ 선택 · ← → 페이지 넘기기 · Esc 숨기기"
+            "value" : "%@ 한 줄에 하나씩 입력 · ⇧↑⇧↓ 선택 · ← → 페이지 넘기기 · Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insere, um por linha · ⇧↑⇧↓ escolhem · ← → mudam de página · Esc oculta"
+            "value" : "%@ inserir, um por linha · ⇧↑⇧↓ escolher · ← → mudar de página · Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 一行一條插入 · ⇧↑⇧↓ 多選 · ← → 翻頁 · Esc 隱藏"
+            "value" : "%@ 一行一條插入 · ⇧↑⇧↓ 多選 · ← → 翻頁 · Esc 關閉"
           }
         }
       }
     },
-    "%@ inserts them, one per line · ⇧↑⇧↓ select · → or Esc hides" : {
-      "comment" : "%@ 一行一条插入 · ⇧↑⇧↓ 多选 · → 或 Esc 隐藏",
+    "%@ insert, one per line · ⇧↑⇧↓ select · → or Esc close" : {
+      "comment" : "%@ 一行一条上屏 · ⇧↑⇧↓ 多选 · → 或 Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fügt sie ein, je eine Zeile · ⇧↑⇧↓ wählen · → oder Esc blendet aus"
+            "value" : "%@ einfügen, je eine Zeile · ⇧↑⇧↓ wählen · → oder Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ los inserta, uno por línea · ⇧↑⇧↓ eligen · → o Esc oculta"
+            "value" : "%@ insertar, uno por línea · ⇧↑⇧↓ elegir · → o Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ les insère, un par ligne · ⇧↑⇧↓ choisissent · → ou Échap masque"
+            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · → ou Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で1行ずつ挿入 · ⇧↑⇧↓ で選択 · → か Esc で隠す"
+            "value" : "%@ 1行ずつ挿入 · ⇧↑⇧↓ 選択 · → か Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 한 줄에 하나씩 삽입 · ⇧↑⇧↓ 선택 · → 또는 Esc 숨기기"
+            "value" : "%@ 한 줄에 하나씩 입력 · ⇧↑⇧↓ 선택 · → 또는 Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insere, um por linha · ⇧↑⇧↓ escolhem · → ou Esc oculta"
+            "value" : "%@ inserir, um por linha · ⇧↑⇧↓ escolher · → ou Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 一行一條插入 · ⇧↑⇧↓ 多選 · → 或 Esc 隱藏"
+            "value" : "%@ 一行一條插入 · ⇧↑⇧↓ 多選 · → 或 Esc 關閉"
           }
         }
       }
     },
-    "%@ inserts them, one per line · ⇧↑⇧↓ select · → types the filter · Esc hides" : {
-      "comment" : "%@ 一行一条插入 · ⇧↑⇧↓ 多选 · → 输入筛选的字 · Esc 隐藏",
+    "%@ insert, one per line · ⇧↑⇧↓ select · → type the filter · Esc close" : {
+      "comment" : "%@ 一行一条上屏 · ⇧↑⇧↓ 多选 · → 输入筛选的字 · Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fügt sie ein, je eine Zeile · ⇧↑⇧↓ wählen · → tippt den Filter ein · Esc blendet aus"
+            "value" : "%@ einfügen, je eine Zeile · ⇧↑⇧↓ wählen · → Filter eintippen · Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ los inserta, uno por línea · ⇧↑⇧↓ eligen · → escribe el filtro · Esc oculta"
+            "value" : "%@ insertar, uno por línea · ⇧↑⇧↓ elegir · → escribir el filtro · Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ les insère, un par ligne · ⇧↑⇧↓ choisissent · → saisit le filtre · Échap masque"
+            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · → saisir le filtre · Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ で1行ずつ挿入 · ⇧↑⇧↓ で選択 · → で絞り込みの文字を入力 · Esc で隠す"
+            "value" : "%@ 1行ずつ挿入 · ⇧↑⇧↓ 選択 · → 絞り込みの文字を入力 · Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 한 줄에 하나씩 삽입 · ⇧↑⇧↓ 선택 · → 필터 글자 입력 · Esc 숨기기"
+            "value" : "%@ 한 줄에 하나씩 입력 · ⇧↑⇧↓ 선택 · → 필터 글자 입력 · Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insere, um por linha · ⇧↑⇧↓ escolhem · → digita o filtro · Esc oculta"
+            "value" : "%@ inserir, um por linha · ⇧↑⇧↓ escolher · → digitar o filtro · Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 一行一條插入 · ⇧↑⇧↓ 多選 · → 輸入篩選的字 · Esc 隱藏"
+            "value" : "%@ 一行一條插入 · ⇧↑⇧↓ 多選 · → 輸入篩選的字 · Esc 關閉"
           }
         }
       }
@@ -7353,13 +7353,13 @@
         }
       }
     },
-    "%@ run · Tab / Space choose · Esc cancel" : {
-      "comment" : "%@ 运行 · Tab / 空格 选择 · Esc 取消",
+    "%@ run · Tab / Space pick · Esc cancel" : {
+      "comment" : "%@ 运行 · Tab / 空格 选 · Esc 取消",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ausführen · Tab / Leertaste auswählen · Esc abbrechen"
+            "value" : "%@ ausführen · Tab / Leertaste wählen · Esc abbrechen"
           }
         },
         "es" : {
@@ -7389,13 +7389,13 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ executar · Tab / Espaço selecionar · Esc cancelar"
+            "value" : "%@ executar · Tab / Espaço escolher · Esc cancelar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 執行 · Tab / 空白鍵 選擇 · Esc 取消"
+            "value" : "%@ 執行 · Tab / 空白鍵 選取 · Esc 取消"
           }
         }
       }
@@ -7636,7 +7636,7 @@
         }
       }
     },
-    "%@ send · Esc back to editing" : {
+    "%@ send · Esc back to edit" : {
       "comment" : "%@ 发送 · Esc 返回修改",
       "localizations" : {
         "de" : {
@@ -7672,7 +7672,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ enviar · Esc voltar a editar"
+            "value" : "%@ enviar · Esc voltar para editar"
           }
         },
         "zh-Hant" : {
@@ -8102,100 +8102,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ tokens"
-          }
-        }
-      }
-    },
-    "%@ types it as typed · Esc as typed" : {
-      "comment" : "%@ 原样输入 · Esc 原样输入",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ fügt es wie getippt ein · Esc wie getippt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ lo escribe tal como está · Esc tal como está"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ l'insère tel quel · Esc tel quel"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 入力のまま入れる · Esc 入力のまま"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 입력한 그대로 넣기 · Esc 입력한 그대로"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ insere como digitado · Esc como digitado"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 原樣輸入 · Esc 原樣輸入"
-          }
-        }
-      }
-    },
-    "%@ types it as typed · Esc cancel" : {
-      "comment" : "%@ 原样输入 · Esc 取消",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ fügt es wie getippt ein · Esc abbrechen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ lo escribe tal como está · Esc cancelar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ l'insère tel quel · Esc annuler"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 入力のまま入れる · Esc キャンセル"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 입력한 그대로 넣기 · Esc 취소"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ insere como digitado · Esc cancelar"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 原樣輸入 · Esc 取消"
           }
         }
       }
@@ -24262,49 +24168,49 @@
         }
       }
     },
-    "Digits / ↑↓ pick one to see its answer · %@ paste · Esc clear" : {
-      "comment" : "数字 / ↑↓ 选一个看答案 · %@ 粘贴 · Esc 清除",
+    "Digits pick · ↑↓ choose · %@ paste · Esc clear" : {
+      "comment" : "数字选择 · ↑↓ 选择 · %@ 粘贴 · Esc 清除",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ziffern / ↑↓ eine wählen, um die Antwort zu sehen · %@ einsetzen · Esc leeren"
+            "value" : "Ziffern wählen · ↑↓ auswählen · %@ einsetzen · Esc leeren"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Números / ↑↓ elegir una para ver su respuesta · %@ pegar · Esc limpiar"
+            "value" : "Números elegir · ↑↓ seleccionar · %@ pegar · Esc limpiar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chiffres / ↑↓ en choisir une pour voir sa réponse · %@ coller · Esc effacer"
+            "value" : "Chiffres choisir · ↑↓ sélectionner · %@ coller · Esc effacer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "数字 / ↑↓ 選んで回答を表示 · %@ ペースト · Esc クリア"
+            "value" : "数字で選択 · ↑↓ 移動 · %@ ペースト · Esc クリア"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "숫자 / ↑↓ 선택하여 답변 보기 · %@ 붙여넣기 · Esc 지우기"
+            "value" : "숫자 선택 · ↑↓ 이동 · %@ 붙여넣기 · Esc 지우기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Números / ↑↓ escolher uma para ver a resposta · %@ colar · Esc limpar"
+            "value" : "Números escolhem · ↑↓ selecionar · %@ colar · Esc limpar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "數字 / ↑↓ 選一個查看答案 · %@ 貼上 · Esc 清除"
+            "value" : "數字 選取 · ↑↓ 選擇 · %@ 貼上 · Esc 清除"
           }
         }
       }
@@ -40159,12 +40065,12 @@
       }
     },
     "oneAt.pickByPlace" : {
-      "comment" : "直接选",
+      "comment" : "选",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "direkt wählen"
+            "value" : "wählen"
           }
         },
         "en" : {
@@ -40188,13 +40094,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "直接選択"
+            "value" : "選択"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "바로 선택"
+            "value" : "선택"
           }
         },
         "pt-BR" : {
@@ -40206,7 +40112,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "直接選"
+            "value" : "選取"
           }
         }
       }
@@ -46730,25 +46636,25 @@
         }
       }
     },
-    "Refining… · type the next step meanwhile · Esc previous results" : {
-      "comment" : "修改中… · 可以接着打下一步要求 · Esc 回到上一版",
+    "Refining… · type the next step meanwhile · Esc previous" : {
+      "comment" : "修改中… · 可以接着打下一步要求 · Esc 上一版",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wird verfeinert … · nächsten Schritt schon tippen · Esc vorherige Ergebnisse"
+            "value" : "Wird verfeinert … · nächsten Schritt schon tippen · Esc vorherige"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Refinando… · escribe el siguiente paso mientras tanto · Esc resultados anteriores"
+            "value" : "Refinando… · escribe el siguiente paso mientras tanto · Esc anterior"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Affinage… · tapez l’étape suivante en attendant · Esc résultats précédents"
+            "value" : "Affinage… · tapez l’étape suivante en attendant · Esc précédent"
           }
         },
         "ja" : {
@@ -46766,13 +46672,13 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Refinando… · digite o próximo passo enquanto isso · Esc resultados anteriores"
+            "value" : "Refinando… · digite o próximo passo enquanto isso · Esc anterior"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在修改⋯ · 可以先輸入下一步 · Esc 回到上一版結果"
+            "value" : "正在修改⋯ · 可以先輸入下一步 · Esc 上一版"
           }
         }
       }
@@ -47385,53 +47291,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除 config.json 中重複的語言（其他不變）"
-          }
-        }
-      }
-    },
-    "reply" : {
-      "comment" : "回复",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antwort"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "respuesta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "réponse"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返信"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "답장"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "resposta"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回覆"
           }
         }
       }
@@ -50501,7 +50360,7 @@
       }
     },
     "saved %@" : {
-      "comment" : "保存于%@",
+      "comment" : "%@保存",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50542,7 +50401,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "儲存於 %@"
+            "value" : "%@儲存"
           }
         }
       }
@@ -57670,49 +57529,49 @@
         }
       }
     },
-    "Tab or %@ inserts · ↑↓ to pick · → or Esc hides" : {
-      "comment" : "Tab 或 %@ 插入 · ↑↓ 选择 · → 或 Esc 隐藏",
+    "Tab or %@ insert · ↑↓ choose · → or Esc close" : {
+      "comment" : "Tab 或 %@ 上屏 · ↑↓ 选择 · → 或 Esc 关闭",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab oder %@ fügt ein · ↑↓ zum Wählen · → oder Esc blendet aus"
+            "value" : "Tab oder %@ einfügen · ↑↓ auswählen · → oder Esc schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab o %@ inserta · ↑↓ para elegir · → o Esc oculta"
+            "value" : "Tab o %@ insertar · ↑↓ seleccionar · → o Esc cerrar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab ou %@ insère · ↑↓ pour choisir · → ou Échap masque"
+            "value" : "Tab ou %@ insérer · ↑↓ sélectionner · → ou Échap fermer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab か %@ で挿入 · ↑↓ で選択 · → か Esc で隠す"
+            "value" : "Tab か %@ 挿入 · ↑↓ 移動 · → か Esc 閉じる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab 또는 %@ 삽입 · ↑↓ 선택 · → 또는 Esc 숨기기"
+            "value" : "Tab 또는 %@ 입력 · ↑↓ 이동 · → 또는 Esc 닫기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab ou %@ insere · ↑↓ para escolher · → ou Esc oculta"
+            "value" : "Tab ou %@ inserir · ↑↓ selecionar · → ou Esc fechar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab 或 %@ 插入 · ↑↓ 選擇 · → 或 Esc 隱藏"
+            "value" : "Tab 或 %@ 插入 · ↑↓ 選擇 · → 或 Esc 關閉"
           }
         }
       }
@@ -66170,49 +66029,49 @@
         }
       }
     },
-    "Type a command's name, or what you want · %@ / Tab picks · ↑↓ · Esc cancel" : {
-      "comment" : "打命令名，或者想做的事 · %@ / Tab 选择 · ↑↓ · Esc 取消",
+    "Type a command's name, or what you want · %@ / Tab pick · ↑↓ choose · Esc cancel" : {
+      "comment" : "打命令名，或者想做的事 · %@ / Tab 选 · ↑↓ 选择 · Esc 取消",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einen Befehlsnamen eingeben oder was du möchtest · %@ / Tab wählt · ↑↓ · Esc abbrechen"
+            "value" : "Einen Befehlsnamen eingeben oder was du möchtest · %@ / Tab wählen · ↑↓ auswählen · Esc abbrechen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe el nombre de un comando o lo que quieras · %@ / Tab elige · ↑↓ · Esc cancelar"
+            "value" : "Escribe el nombre de un comando o lo que quieras · %@ / Tab elegir · ↑↓ seleccionar · Esc cancelar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tapez le nom d'une commande, ou ce que vous voulez · %@ / Tab choisit · ↑↓ · Esc annuler"
+            "value" : "Tapez le nom d'une commande, ou ce que vous voulez · %@ / Tab choisir · ↑↓ sélectionner · Esc annuler"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コマンド名か、したいことを入力 · %@ / Tab 選択 · ↑↓ · Esc キャンセル"
+            "value" : "コマンド名か、したいことを入力 · %@ / Tab 選択 · ↑↓ 移動 · Esc キャンセル"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "명령 이름이나 원하는 것을 입력 · %@ / Tab 선택 · ↑↓ · Esc 취소"
+            "value" : "명령 이름이나 원하는 것을 입력 · %@ / Tab 선택 · ↑↓ 이동 · Esc 취소"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Digite o nome de um comando ou o que quiser · %@ / Tab escolhe · ↑↓ · Esc cancelar"
+            "value" : "Digite o nome de um comando ou o que quiser · %@ / Tab escolher · ↑↓ selecionar · Esc cancelar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打命令名，或者想做的事 · %@ / Tab 選擇 · ↑↓ · Esc 取消"
+            "value" : "打命令名，或者想做的事 · %@ / Tab 選取 · ↑↓ 選擇 · Esc 取消"
           }
         }
       }

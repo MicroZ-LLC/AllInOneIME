@@ -284,14 +284,14 @@ extension SelfTest {
 
     /// The chat's rows after round 1 (`answer` its answer) or round 2: 你 and AI, each round's name over its question
     /// once there are two, the earlier dimmed, no row highlighted (the next question's line is, 接着问… while empty), ⇧⏎'s
-    /// mark on the latest answer, the header with the round.
+    /// mark on the latest answer, the header with the round from round 2.
     static func checkChatRows(_ panel: PanelModel, round: Int, answer: String) {
         func pair(_ round: String?) -> [PanelModel.ChatLine?] {
             [.question(badge: "你", prefix: "问：", round: round), .answer(badge: "AI", prefix: "答：")]
         }
         guard round == 2 else {
             check(panel.transcript && panel.rows.map(\.said) == ["what is rust", answer] && panel.rows.map(\.chatLine) == pair(nil)
-                  && panel.highlighted == nil && panel.chat?.title == "Apple Intelligence · 第 1 轮" && panel.chat?.inserts == 1,
+                  && panel.highlighted == nil && panel.chat?.title == "Apple Intelligence" && panel.chat?.inserts == 1,
                   "round 1: 你 and the question, AI and its answer, no row highlighted (the next question's line is), ⇧⏎'s mark "
                   + "on the answer (\(panel.rows.map(\.text)) | \(panel.chat?.title ?? "-"))")
             check(panel.inputText == "▏" && panel.chat?.placeholder == "接着问…" && panel.footer == "⏎ 追问 · ⇧⏎ 上屏 · 1 选 · Esc 关闭",

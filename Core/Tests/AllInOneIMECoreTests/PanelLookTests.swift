@@ -47,8 +47,8 @@ struct PanelLookTests {
         // Of several keys for one thing, the action key's (else the first), Esc where it is one of them (fixafter078 F4:
         // Esc shown wherever it does something); ↑↓ left out. Esc said where fewer than three other keys fill the footer
         // (owner, 0.7.8).
-        #expect(read("Tab 或 ⏎ 插入 · ↑↓ 选择 · → 或 Esc 隐藏").hints == hints([("⏎", "插入"), ("Esc", "隐藏")]))
-        #expect(read("⏎ / Tab / 空格 选择 · Esc 取消").hints == hints([("⏎", "选择"), ("Esc", "取消")]))
+        #expect(read("Tab 或 ⏎ 上屏 · ↑↓ 选择 · → 或 Esc 关闭").hints == hints([("⏎", "上屏"), ("Esc", "关闭")]))
+        #expect(read("⏎ / Tab / 空格 选 · Esc 取消").hints == hints([("⏎", "选"), ("Esc", "取消")]))
         #expect(read("⌃V paste · ⌫ delete · Esc clear").hints == hints([("⌃V", "paste"), ("⌫", "delete"), ("Esc", "clear")]))
         #expect(read("Ctrl+V paste · Backspace delete · Esc clear").hints == hints([("Ctrl+V", "paste"), ("Backspace", "delete"), ("Esc", "clear")]))
         // Esc alone is said; something going on is the note.
@@ -126,7 +126,7 @@ struct PanelLookTests {
         try #require(c.engineState.isComposing)
         let composing = zh.model(for: c)
         // Composing, → is the engine's: Esc gives the keys back; Space picks a word, said at the candidates' end.
-        #expect(composing.hints == hints([("Esc", "交还给 App"), ("⌥+数字", "直接选")]))
+        #expect(composing.hints == hints([("Esc", "交还给 App"), ("⌥+数字", "选")]))
         #expect(composing.candidatesHint == PanelModel.Hint("空格", "选词"))
         #expect(en.model(for: c).candidatesHint == PanelModel.Hint("Space", "picks a word"))
         #expect(composing.rows.allSatisfy { $0.action != nil }, "\(composing.rows.map(\.text))")
@@ -156,7 +156,7 @@ struct PanelLookTests {
         type("3*7", c)
         try #require(c.oneAtRows.first == .value("21"))
         let row = try #require(en.model(for: c).rows.first)
-        #expect(row.text == "= 21" && row.comment == "insert")
+        #expect(row.text == "= 21" && row.comment.isEmpty)
         #expect(row.lead == "3*7" && row.action == "insert")
     }
 }

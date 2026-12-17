@@ -955,7 +955,7 @@ struct OneAtTests {
             host.type("@hello")
             #expect(host.composer.oneAtRows.isEmpty, "\(names(host.composer.oneAtRows))")
             let footer = host.panel?.footer ?? ""
-            #expect(footer.contains("types it as typed") && !footer.contains("do it"), "\(footer)")
+            #expect(footer == "⏎ / Esc as typed" && !footer.contains("do it"), "\(footer)")
             host.press(FakeHost.enter)
             #expect(host.document == "@hello" && !host.composer.isComposing, "\(host.document)")
         }
