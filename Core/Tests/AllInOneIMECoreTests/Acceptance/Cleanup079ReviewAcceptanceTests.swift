@@ -12,9 +12,11 @@ import Testing
 // 2. R4.2, refined: the line under Ask AI's rows goes only where it repeats them. With ⏎ the action key it said "⏎ → ask"
 //    beside rows that say "do it ⏎": gone (Cleanup079HeaderAndRepeatsAcceptanceTests). With Space the action key in
 //    English mode it says "Space twice → …", which the rows' keycap doesn't: it stays.
-// 3. Keycaps in every interface language: in each catalog language, a footer's Esc part is drawn as a key with its words
-//    (`PanelModel.footerHints`), as the English one is. How (the catalog saying "Esc", or the key recognition learning
-//    the language's word and connector) is the implementer's.
+// 3. Keycaps in every interface language: in each catalog language, each part of a footer is drawn as the English one
+//    is (`PanelModel.footerHints`): the same key, then only the action's words, nothing of the keys or of the words
+//    between them left in them ("→ ou Esc fermer" drawn as [→] "ou Esc fermer" is wrong; [Esc] "fermer" is right). How
+//    (the catalog writing "/" and key names the parser knows, or the parser learning the language's connectors and key
+//    names) is the implementer's.
 // 4. One word per action in each language: every footer with "↑↓ choose" says the word after ↑↓ the same way in a
 //    language, and that word is not the word the same footer uses for "pick"; and in a footer with both ⌫ delete and
 //    Esc clear, the two words differ.
@@ -70,6 +72,17 @@ struct Cleanup079ReviewAcceptanceTests {
             #expect(after == answered.shortName && !after.contains(setNow.shortName),
                     "\(language): answered by \(answered.shortName), \(setNow.shortName) set now: the title says \"\(after)\"")
             c.questionSessionAgent = answered
+        }
+    }
+
+    /// A guard: where the AI provider answered in place of the session, the title is the model's name.
+    @Test func whenTheProviderAnsweredForTheSessionTheTitleIsTheModel() throws {
+        let c = try asked(session: .kiro)
+        for language in ["en", "zh-Hans"] {
+            let presenter = PanelPresenter(config: .default, language: language, terms: .mac, elapsed: 1,
+                                           note: "Kiro couldn't answer", answer: .init(by: .provider))
+            let title = presenter.model(for: c).chat?.title ?? ""
+            #expect(title == presenter.modelName && !title.contains("Kiro"), "\(language): \(title)")
         }
     }
 
@@ -138,32 +151,66 @@ struct Cleanup079ReviewAcceptanceTests {
         return model.footerHints.hints.first { !$0.key.isEmpty }
     }
 
-    // MARK: - 3. Esc a key in every language
+    // MARK: - 3. Every part's keys drawn in every language
 
-    @Test func everyLanguagesFooterDrawsEscAsAKeyWithItsWords() throws {
+    /// How many tokens at the start of an English part are its keys and the words between them ("→ or Esc close": 3,
+    /// "⏎ / Tab / Space pick": 5, "← → page": 2), and the place of each key among them.
+    static func englishKeys(_ part: String) -> (length: Int, places: [String: Int]) {
+        let tokens = part.split(separator: " ").map(String.init)
+        var places: [String: Int] = [:], index = 0
+        if tokens.count >= 2, tokens[0] == "←", tokens[1] == "→" {
+            places["← →"] = 0
+            index = 2
+        }
+        if places.isEmpty {
+            guard let first = tokens.first, PanelModel.isKey(Substring(first)) else { return (0, [:]) }
+            places[first] = 0
+            index = 1
+        }
+        while index + 1 < tokens.count, ["/", "or", "或"].contains(tokens[index]), PanelModel.isKey(Substring(tokens[index + 1])) {
+            places[tokens[index + 1]] = index + 1
+            index += 2
+        }
+        return (index, places)
+    }
+
+    /// Every part of every footer, in every catalog language, is drawn as the English one is (`PanelModel.footerHints`,
+    /// the part read alone): the same key, and after it the translation's words for the action only, nothing of the keys
+    /// before them, no word between two keys. The key drawn may be the English key's name ("Esc", "Space") or the
+    /// translation's name for it, in the same place among the part's keys ("Espace"); the words drawn are the
+    /// translation's tokens after as many as the English part has keys and words between them.
+    @Test func everyLanguageDrawsEachFootersKeysAsEnglishDoes() throws {
         let footers = try Self.footers()
         try #require(footers.count > 30, "the premise: the catalog's footers: \(footers.count)")
         var wrong: [String] = []
         for footer in footers {
             let english = Self.parts(footer.english)
-            for (index, part) in english.enumerated() where Self.keycap(part)?.key == "Esc" {
+            for (index, part) in english.enumerated() {
+                guard let drawnInEnglish = Self.keycap(part) else { continue }  // a part without a key drawn (↑↓, digits, words)
+                let (length, places) = Self.englishKeys(part)
+                guard let place = places[drawnInEnglish.key] else {
+                    Issue.record("the premise: English \"\(part)\" draws [\(drawnInEnglish.key)], not one of its keys \(places)")
+                    continue
+                }
                 for (language, text) in footer.languages.sorted(by: { $0.key < $1.key }) {
                     let translated = Self.parts(text)
                     guard translated.count == english.count else {
                         wrong.append("\(language): \"\(text)\" has \(translated.count) parts, English \(english.count): \"\(footer.english)\"")
                         continue
                     }
-                    let other = Set(Self.parts(footer.english).compactMap { Self.keycap($0)?.key }).subtracting(["Esc"])
+                    let tokens = translated[index].split(separator: " ").map(String.init)
+                    let ownName = drawnInEnglish.key == "← →" ? "← →" : tokens.indices.contains(place) ? tokens[place] : ""
+                    let words = tokens.count > length ? tokens[length...].joined(separator: " ") : ""
                     let drawn = Self.keycap(translated[index])
-                    guard let drawn, !other.contains(drawn.key), !drawn.text.isEmpty, !drawn.text.contains(drawn.key) else {
-                        wrong.append("\(language): \"\(translated[index])\" draws \(drawn.map { "[\($0.key)] \($0.text)" } ?? "no key"), "
-                                     + "English \"\(part)\" draws [Esc] \(Self.keycap(part)?.text ?? "")")
-                        continue
+                    let right = drawn.map { [drawnInEnglish.key, ownName].contains($0.key) && $0.text == words && !words.isEmpty } ?? false
+                    if !right {
+                        wrong.append("\(language): \"\(translated[index])\" draws \(drawn.map { "[\($0.key)] \"\($0.text)\"" } ?? "no key"); "
+                                     + "English \"\(part)\" draws [\(drawnInEnglish.key)] \"\(drawnInEnglish.text)\" (in \"\(text)\")")
                     }
                 }
             }
         }
-        #expect(wrong.isEmpty, "Esc not drawn as a key with its words:\n\(wrong.joined(separator: "\n"))")
+        for line in wrong { Issue.record("not drawn as in English: \(line)") }
     }
 
     // MARK: - 4. One word per action in each language
