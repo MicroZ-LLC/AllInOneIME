@@ -321,7 +321,7 @@ def graphql(query: str, number: int, cursor: str | None) -> dict:
 
 APPROVAL = """query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   repository(owner: $owner, name: $name) { issue(number: $number) {
-    userContentEdits(last: 100) { nodes { editedAt editor { login } } }
+    userContentEdits(last: 100) { pageInfo { hasPreviousPage } nodes { editedAt editor { login } } }
     timelineItems(itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT, REOPENED_EVENT], last: 100, before: $cursor) {
       pageInfo { hasPreviousPage startCursor } nodes {
       __typename
@@ -332,24 +332,35 @@ APPROVAL = """query($owner: String!, $name: String!, $number: Int!, $cursor: Str
 
 def approval(issue: dict) -> str:
     """build or fix, from the latest agent:build or agent:fix label on the issue, which a maintainer (admin or maintain)
-    added. After that label, the issue still says what the maintainer approved:
+    added. After that label (at the same second counts as after: it can't be told apart), the issue still says what the
+    maintainer approved:
       - every edit of its body or title, and every reopen, after the label is a maintainer's, whoever wrote the issue;
       - every agent:queued label added after it is a maintainer's or the GitHub Actions bot's.
     The GitHub Actions bot is never a maintainer here (`maintainers`). The pipeline's own label moves are that bot's
     (the gate and a Queued build add agent:queued; the build adds agent:working, agent:stuck, ...): agent:queued from it
     only starts again what a maintainer approved and nobody changed since, so it grants nothing; and no other label
     counts. The timeline is read back, a page at a time, until that label (each run adds labels). The comments the
-    agents read are checked apart (`issue_text`)."""
-    maintainer, current = maintainers(), {label["name"] for label in issue["labels"]} & {BUILD, FIX}
+    agents read are checked apart (`issue_text`). Run by `read` (before the agents), `publish` and `--finish`."""
+    return approved(issue)[0]
+
+
+def timeline(number: int, current: set[str]) -> tuple[list[dict], dict]:
+    """The issue's timeline (APPROVAL), read back a page at a time until a label in `current`, and its edits."""
     events, cursor = [], None
     while True:
-        data = graphql(APPROVAL, issue["number"], cursor)
+        data = graphql(APPROVAL, number, cursor)
         page = data["timelineItems"]
         events[:0] = [e for e in page["nodes"] if e]
         if any(e["__typename"] == "LabeledEvent" and e["label"]["name"] in current for e in events) or \
                 not page["pageInfo"]["hasPreviousPage"]:
-            break
+            return events, data["userContentEdits"] or {}
         cursor = page["pageInfo"]["startCursor"]
+
+
+def approved(issue: dict) -> tuple[str, list[dict]]:
+    """`approval`, and the timeline it read (from the label on)."""
+    maintainer, current = maintainers(), {label["name"] for label in issue["labels"]} & {BUILD, FIX}
+    events, edits = timeline(issue["number"], current)
     labelled = [e for e in events if e["__typename"] == "LabeledEvent" and e["label"]["name"] in current]
     if not labelled:
         raise Stuck("The issue has no agent:build or agent:fix label.")
@@ -359,17 +370,31 @@ def approval(issue: dict) -> str:
                     f"of this repository.")
     since = last["createdAt"]
     what = {"LabeledEvent": "queued it", "RenamedTitleEvent": "changed its title", "ReopenedEvent": "reopened it"}
-    later = [(e["createdAt"], e.get("actor"), what[e["__typename"]]) for e in events if e["createdAt"] > since and
-             (e["__typename"] != "LabeledEvent" or e["label"]["name"] == QUEUED)]
-    later += [(e["editedAt"], e.get("editor"), "edited it") for e in data["userContentEdits"]["nodes"] or []
-              if e and e["editedAt"] > since]
+    later = [(e["createdAt"], e.get("actor"), what[e["__typename"]]) for e in events
+             if e is not last and e["createdAt"] >= since and (e["__typename"] != "LabeledEvent" or e["label"]["name"] == QUEUED)]
+    edited = [e for e in edits.get("nodes") or [] if e and e["editedAt"] >= since]
+    if edited and len(edited) == len(edits.get("nodes") or []) and (edits.get("pageInfo") or {}).get("hasPreviousPage"):
+        raise Stuck("The issue was edited more than 100 times since it was labelled. A maintainer has to read it and "
+                    "label it again.")
+    later += [(e["editedAt"], e.get("editor"), "edited it") for e in edited]
     for _, who, did in sorted(later, key=lambda item: item[0]):
         login = (who or {}).get("login") or "someone"
         if did == "queued it" and login.removesuffix("[bot]") == ACTIONS_BOT or maintainer(who):
             continue
         raise Stuck(f"@{login} {did} after it was labelled, and isn't a maintainer. A maintainer has to read it and "
                     f"label it again.")
-    return "fix" if last["label"]["name"] == FIX else "build"
+    return ("fix" if last["label"]["name"] == FIX else "build"), events[events.index(last):]
+
+
+def authorised(issue: dict) -> None:
+    """For `--finish`: the approval still holds (`approval`), and agent:merging was added after it by the pipeline
+    (`publish`, as the GitHub Actions bot) or a maintainer. Raises Stuck."""
+    _, events = approved(issue)
+    merging = [e for e in events if e["__typename"] == "LabeledEvent" and e["label"]["name"] == MERGING]
+    who = (merging[-1].get("actor") if merging else None) or {}
+    if not merging or not ((who.get("login") or "").removesuffix("[bot]") == ACTIONS_BOT or maintainers()(who)):
+        raise Stuck(f"agent:merging was added by @{who.get('login', 'nobody')}, not by the pipeline after the "
+                    f"maintainer's label.")
 
 
 COMMENTS = """query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
@@ -400,19 +425,38 @@ def issue_text(issue: dict) -> str:
         cursor = page["pageInfo"]["endCursor"]
 
 
-def ensure_pr(repo: str, branch: str, base: str, title: str, body: str, draft: bool) -> dict:
-    """The branch's open PR in `repo`, made or updated (with the App's token), a draft or not as asked."""
+def claim(repo: str, folder: Path, branch: str, base: str) -> tuple[str, dict | None]:
+    """Before anything is pushed: where `branch` of `repo` may go (in `folder`, a clone of it). A new branch (the push
+    creates it, and fails if it is there by then), or the head of the App's own open PR from it into `base` (the push
+    replaces that head only); with that PR. Refused when any other open PR is on the branch (a person's, or the App's
+    into another base), or the branch is there without the App's PR at its head: it isn't the pipeline's to change."""
+    prs = gh("api", f"repos/{repo}/pulls?head={OWNER}:{branch}&state=open", app=True) or []
+    ours = [pr for pr in prs if is_app(pr.get("user")) and (pr.get("base") or {}).get("ref") == base and
+            ((pr.get("head") or {}).get("repo") or {}).get("full_name") == repo]
+    if others := [pr for pr in prs if pr not in ours]:
+        raise Refused(f"{repo}#{others[0]['number']} is open on `{branch}`, and isn't the pipeline's for `{base}`: "
+                      f"nothing was pushed. Close it (or rename its branch) and add the label again.")
+    listed = run([*GIT, "ls-remote", "--heads", "origin", f"refs/heads/{branch}"], cwd=folder, check=True).stdout.split()
+    if not listed:
+        return f"refs/heads/{branch}:", None
+    if ours and (ours[0].get("head") or {}).get("sha") == listed[0]:
+        return f"refs/heads/{branch}:{listed[0]}", ours[0]
+    raise Refused(f"`{branch}` is already in {repo}, and isn't the head of an open PR the pipeline opened: nothing was "
+                  f"pushed. Delete the branch (after keeping what it holds) and add the label again.")
+
+
+def ensure_pr(repo: str, branch: str, base: str, title: str, body: str, draft: bool, pr: dict | None) -> dict:
+    """The branch's PR in `repo` (`pr`, the App's own that `claim` found, updated; else a new one, with the App's token),
+    a draft or not as asked."""
     body = scrub(body)
-    prs = gh("api", f"repos/{repo}/pulls?head={OWNER}:{branch}&state=open", app=True)
-    if not prs:
+    if pr is None:
         return gh("api", "-X", "POST", f"repos/{repo}/pulls", "--input", "-", app=True,
                   input=json.dumps({"title": title, "head": branch, "base": base, "body": body, "draft": draft}))
-    pr = prs[0]
     gh("api", "-X", "PATCH", f"repos/{repo}/pulls/{pr['number']}", "--input", "-", app=True,
        input=json.dumps({"title": title, "body": body}))
     if pr["draft"] != draft:
         set_draft(pr["node_id"], draft)
-    return pr
+    return dict(pr, draft=draft)
 
 
 def set_draft(node_id: str, draft: bool) -> None:
@@ -423,21 +467,18 @@ def set_draft(node_id: str, draft: bool) -> None:
 
 # MARK: git
 
-def push(*refspecs: str, cwd: Path, lease: str | None = None) -> bool:
-    """Pushes with the App's token, which is never stored in the clone nor on a command line. Only on GitHub's machine,
-    in a fresh clone (`scratch_clone`). Forced; with `lease` ("<ref>:<commit>") only while the ref is still there, else
-    False (logged)."""
+def push(refspec: str, cwd: Path, lease: str | None = None) -> bool:
+    """Pushes one `<commit>:<ref>` with the App's token, which is never stored in the clone nor on a command line. Only
+    on GitHub's machine, in a fresh clone (`scratch_clone`). Never a plain force: only while the ref is as `lease`
+    ("<ref>:<commit>") says, and with no lease only to create the ref (it isn't there). False (logged) when refused."""
     env = dict(tokenless_env(), GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
                GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic_auth(os.environ['AGENT_APP_TOKEN'])}")
-    force = f"--force-with-lease={lease}" if lease else "--force"
-    result = run([*GIT, "push", "-q", force, "origin", *refspecs], env=env, cwd=cwd)
-    if result.returncode and lease:
-        log(f"not pushed: {lease} moved\n{result.stdout[-1000:]}")
-        return False
+    lease = lease or f"{refspec.split(':', 1)[1]}:"
+    result = run([*GIT, "push", "-q", f"--force-with-lease={lease}", "origin", refspec], env=env, cwd=cwd)
     if result.returncode:
-        raise RuntimeError(f"git push failed ({result.returncode}):\n{result.stdout[-3000:]}")
+        log(f"not pushed: {refspec} (lease {lease})\n{result.stdout[-1000:]}")
+        return False
     return True
-
 
 
 def commit(message: str, start: str, cwd: Path = WORK) -> str | None:
@@ -549,20 +590,24 @@ def prepare(base: str, branch: str) -> dict[str, str]:
     return heads()
 
 
+def newer_releases(heads: list[str], tags: list[str]) -> list[str]:
+    """The release-X.Y.Z branches (of these refs/heads/...) newer than every vX.Y.Z tag (of these refs/tags/...),
+    newest first."""
+    def versions(refs: list[str], prefix: str) -> list[tuple]:
+        return [tuple(int(n) for n in m.groups()) for ref in refs
+                if (m := re.fullmatch(prefix + r"(\d+)\.(\d+)\.(\d+)", ref.removesuffix("^{}")))]
+    released = versions(tags, "refs/tags/v")
+    newer = [v for v in versions(heads, "refs/heads/release-") if not released or v > max(released)]
+    return ["release-" + ".".join(map(str, v)) for v in sorted(set(newer), reverse=True)]
+
+
 def open_release() -> str | None:
     """The newest release-X.Y.Z branch newer than every vX.Y.Z tag (this repository's; the core's has the same)."""
-    def versions(listing: str, prefix: str) -> list[tuple]:
-        found = []
-        for line in listing.splitlines():
-            ref = line.split("\t")[-1].removesuffix("^{}")
-            if m := re.fullmatch(prefix + r"(\d+)\.(\d+)\.(\d+)", ref):
-                found.append(tuple(int(n) for n in m.groups()))
-        return found
     url = f"https://github.com/{REPO}.git"
-    branches = versions(run([*GIT, "ls-remote", "--heads", url], check=True).stdout, "refs/heads/release-")
-    released = versions(run([*GIT, "ls-remote", "--tags", url], check=True).stdout, "refs/tags/v")
-    newer = [v for v in branches if not released or v > max(released)]
-    return "release-" + ".".join(map(str, max(newer))) if newer else None
+    def refs(kind: str) -> list[str]:
+        return [line.split("\t")[-1] for line in run([*GIT, "ls-remote", kind, url], check=True).stdout.splitlines()]
+    newer = newer_releases(refs("--heads"), refs("--tags"))
+    return newer[0] if newer else None
 
 
 # MARK: checks
@@ -1042,29 +1087,27 @@ def pin_commit(mac_dir: Path, core_dir: Path, at: str, sha: str, message: str) -
 
 def publish(number: int, out: Path) -> int:
     """Checks the build's bundles and opens the PRs (see the top of this file); runs nothing from the bundles."""
-    issue = gh("api", f"repos/{REPO}/issues/{number}")
-    result = json.loads((out / "result.json").read_text())
+    out = out.resolve()  # git reads the bundles from the scratch clones' folders
     try:
-        base = os.environ.get("AGENT_BASE") or open_release()
-        if result.get("issue") != number or result.get("base") != base or base is None:
-            raise Stuck(f"The build's result is for #{result.get('issue')} on `{result.get('base')}`, not this "
-                        f"issue on `{base}`.")
+        issue = gh("api", f"repos/{REPO}/issues/{number}")
+        if issue["state"] != "open":
+            raise Stuck("The issue was closed while it was built.")
+        approval(issue)  # still what a maintainer approved: nothing is published for a changed issue
+        result = read_result(out, number)
+        base = result["base"]
         branch, dirs, heads = branch_for(base, number), {}, {}
         for clone in CLONES:
             if (out / f"{clone.key}.bundle").exists():
                 dirs[clone.key] = scratch_clone(clone, base)
                 heads[clone.key] = verify_bundle(dirs[clone.key], out / f"{clone.key}.bundle", branch, base,
                                                  result["base_sha"][clone.key], clone is MAC)
-        if result["status"] != "ready":
-            links = []
-            for clone in (c for c in CLONES if c.key in heads):
-                push(f"{heads[clone.key]}:refs/heads/{branch}", cwd=dirs[clone.key])
-                pr = ensure_pr(clone.repo, branch, base, issue["title"], f"Work on {REPO}#{number} by the agent "
-                               f"pipeline. {result['report']}\n\n[Run]({RUN_URL})", draft=True)
-                links.append(f"{clone.repo}#{pr['number']}")
-            comment(number, f"The work so far is in {' and '.join(links)} (drafts).")
-            return 0
-        open_prs(number, issue["title"], base, branch, result, dirs, heads)
+        if not heads:
+            raise Refused("The build's work has no bundle.")
+        # Ready only when the workflow says the build job itself succeeded, and the build said so.
+        if result["status"] != "ready" or os.environ.get("AGENT_BUILD_RESULT", "success") != "success":
+            publish_drafts(number, issue["title"], base, branch, result, dirs, heads)
+        else:
+            open_prs(number, issue["title"], base, branch, result, dirs, heads)
         return 0
     except Stuck as stuck:
         log(f"stuck: {stuck.reason}\n{stuck.details}")
@@ -1077,8 +1120,40 @@ def publish(number: int, out: Path) -> int:
     return 1
 
 
+def read_result(out: Path, number: int) -> dict:
+    """The build's result.json, for this issue and the open release branch. Raises Stuck."""
+    try:
+        result = json.loads((out / "result.json").read_text())
+    except (OSError, ValueError) as error:
+        raise Stuck(f"The build's work has no readable result.json ({error.__class__.__name__}).")
+    base = open_release()
+    if not isinstance(result, dict) or result.get("issue") != number or result.get("base") != base or base is None:
+        found = result if isinstance(result, dict) else {}
+        raise Stuck(f"The build's result is for #{found.get('issue')} on `{found.get('base')}`, not this issue on "
+                    f"`{base}`.")
+    if not isinstance(result.get("base_sha"), dict) or not all(SHA.fullmatch(str(sha)) for sha in
+                                                               result["base_sha"].values()):
+        raise Stuck("The build's result names no full base commit.")
+    return result
+
+
+def publish_drafts(number: int, title: str, base: str, branch: str, result: dict, dirs: dict, heads: dict) -> None:
+    """Work that isn't ready (a stuck build, or a build job that failed): its branches and draft PRs, as they are."""
+    claims = {c.key: claim(c.repo, dirs[c.key], branch, base) for c in CLONES if c.key in heads}
+    links = []
+    for clone in (c for c in CLONES if c.key in heads):
+        lease, pr = claims[clone.key]
+        if not push(f"{heads[clone.key]}:refs/heads/{branch}", cwd=dirs[clone.key], lease=lease):
+            raise Refused(f"`{branch}` of {clone.repo} changed while this ran: nothing more was pushed.")
+        pr = ensure_pr(clone.repo, branch, base, title, f"Work on {REPO}#{number} by the agent pipeline. "
+                       f"{result['report']}\n\n[Run]({RUN_URL})", draft=True, pr=pr)
+        links.append(f"{clone.repo}#{pr['number']}")
+    comment(number, f"The work so far is in {' and '.join(links)} (drafts).")
+
+
 def open_prs(number: int, title: str, base: str, branch: str, result: dict, dirs: dict, heads: dict) -> None:
-    """Core PR (a draft), then the PR here (pinning its head; a draft while it is open), then the Core PR ready."""
+    """Core PR (a draft), then the PR here (pinning its head; a draft while it is open), then the Core PR ready. Each
+    branch is claimed (`claim`) before anything is pushed."""
     footer = "\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
     report = (f"{result['report']}\n\nChecked on the Mac mini, with the core's clone edited in: `swift build`, "
               f"`make lint-local` and `make test` in {REPO}, `make lint` and `Scripts/test.sh` in {CORE_REPO}. It "
@@ -1087,11 +1162,15 @@ def open_prs(number: int, title: str, base: str, branch: str, result: dict, dirs
     def core_body(sibling: str) -> str:
         return f"For {REPO}#{number}, built by the agent pipeline ([run]({RUN_URL})).{sibling}\n\n{report}{footer}"
 
+    mac_dir = dirs.get("mac") or scratch_clone(MAC, base)
+    claims = {"mac": claim(REPO, mac_dir, branch, base)}
+    if "core" in heads:
+        claims["core"] = claim(CORE_REPO, dirs["core"], branch, base)
     core_pr = None
     if "core" in heads:
-        push(f"{heads['core']}:refs/heads/{branch}", cwd=dirs["core"])
-        core_pr = ensure_pr(CORE_REPO, branch, base, title, core_body(""), draft=True)
-    mac_dir = dirs.get("mac") or scratch_clone(MAC, base)
+        if not push(f"{heads['core']}:refs/heads/{branch}", cwd=dirs["core"], lease=claims["core"][0]):
+            raise Refused(f"`{branch}` of {CORE_REPO} changed while this ran: nothing was pushed.")
+        core_pr = ensure_pr(CORE_REPO, branch, base, title, core_body(""), draft=True, pr=claims["core"][1])
     head = heads.get("mac") or result["base_sha"]["mac"]
     if core_pr is not None:
         if "mac" not in heads and run([*GIT, "merge-base", "--is-ancestor", result["base_sha"]["mac"],
@@ -1100,17 +1179,20 @@ def open_prs(number: int, title: str, base: str, branch: str, result: dict, dirs
         head = pin_commit(mac_dir, dirs["core"], head, heads["core"],
                           f"Core: the pin moves to {CORE_REPO}#{core_pr['number']}'s head ({heads['core'][:7]}), "
                           f"until it merges")
-    push(f"{head}:refs/heads/{branch}", cwd=mac_dir)
+    if not push(f"{head}:refs/heads/{branch}", cwd=mac_dir, lease=claims["mac"][0]):
+        raise Refused(f"`{branch}` of {REPO} changed while this ran" +
+                      (f"; {CORE_REPO}#{core_pr['number']} stays a draft." if core_pr else "."))
     pairing = "" if core_pr is None else (
         f"\n\n**The core's change** is {CORE_REPO}#{core_pr['number']}. This PR pins its head, so its mac-test runs "
         f"the app on it; its lint (core-pin) fails until that merges (AGENTS.md rule 16). The pipeline merges the "
         f"core's PR once its gate is green and this PR's mac-test passed, then moves the pin here to its merge commit "
         f"and marks this PR ready.")
     mac_pr = ensure_pr(REPO, branch, base, title, f"Closes #{number}. Built by the agent pipeline ([run]({RUN_URL}))."
-                       f"{pairing}\n\n{report}{footer}", draft=core_pr is not None)
+                       f"{pairing}\n\n{report}{footer}", draft=core_pr is not None, pr=claims["mac"][1])
     if core_pr is not None:
         ensure_pr(CORE_REPO, branch, base, title, core_body(
-            f" The PR that pins it in the app: {REPO}#{mac_pr['number']}, which merges after this one."), draft=False)
+            f" The PR that pins it in the app: {REPO}#{mac_pr['number']}, which merges after this one."), draft=False,
+            pr=core_pr)
     order = f"#{mac_pr['number']}" if core_pr is None else \
         f"{CORE_REPO}#{core_pr['number']} (the core's change), then #{mac_pr['number']} (its pin here)"
     comment(number, f"Ready in {order}. It merges into `{base}` after its required checks pass (the quality gate and "
