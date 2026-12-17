@@ -10,15 +10,23 @@ import InputMethodKit
 /// every conversion). Local composing is also turned off in the app that reports owning it, in
 /// terminals (their password prompts don't restrict input sources), and when the owner is unknown.
 enum SecureInput {
-    static var isOn: Bool { IsSecureEventInputEnabled() }
+    /// This Mac's secure event input, the one place it is read (`isOn`, `ownerPID`, `blocksComposing` go by it): nil
+    /// when it's off; when it's on, how to ask which process turned it on (-1 when macOS doesn't tell), asked only when
+    /// the owner is wanted. The tests' children replace it: the Mac that runs them may hold secure input itself (its
+    /// lock screen's password field), which isn't theirs.
+    nonisolated(unsafe) static var probe: () -> (() -> pid_t)? = {
+        guard IsSecureEventInputEnabled() else { return nil }
+        return {
+            let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+            guard let pid = session?["kCGSSessionSecureInputPID"] as? NSNumber else { return -1 }
+            return pid_t(truncating: pid)
+        }
+    }
+
+    static var isOn: Bool { probe() != nil }
 
     /// Process that turned on secure event input: nil when off, -1 when on but the owner is unknown.
-    static func ownerPID() -> pid_t? {
-        guard isOn else { return nil }
-        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        guard let pid = session?["kCGSSessionSecureInputPID"] as? NSNumber else { return -1 }
-        return pid_t(truncating: pid)
-    }
+    static func ownerPID() -> pid_t? { probe()?() }
 
     /// Terminal apps, by bundle ID. A terminal runs every line it's given, so output goes in as one line there
     /// (InputController.isTerminal); ⌘V is left to it (`pastesIntoDraft`), and nothing is composed in it during

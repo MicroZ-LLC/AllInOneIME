@@ -179,17 +179,38 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
 
 发布新版本（应用内更新读 https://allinoneime.com/update-v2.json，用发布专用的密钥签名）：
 
-1. 改版本号（`AppVersion.swift` 和三个 Info.plist，`AppVersionTests` 会检查它们一致），再写更新日志：
-   `mkdir -p build && python3 Scripts/changelog.py release <版本> <YYYY-MM-DD> > build/release-notes.md`
-   把两份更新日志里未发布的那一节标上日期，并把 `changes/` 里的片段加进去（每个改动写一个，见 AGENTS.md 第 15 条），
-   用 `git rm` 删掉这些片段，再把第 4 步要用的发布说明存下来（`python3 Scripts/changelog.py preview` 可以事先看，什么都不改）。
-2. `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样）。
+1. 核心的版本号，在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里：开一个 pull request，在它的 `release-<版本>`
+   上改 `Sources/AllInOneIMECore/AppVersion.swift`，Quality gate 通过后合并（用 merge commit）。先不要打标签：标签打了就不再移动，
+   所以要等这个仓库用这个提交通过检查之后再打（第 2 步的最后）。
+2. 发布提交，在这个仓库里，从 `release-<版本>` 开一个分支 `<版本>/release`：
+   - 把核心固定到它改完版本号、合并后的那个提交，和平时一样按 revision 固定：`Package.swift` 里的 `coreRevision`
+     改成它，再 `swift package resolve`。
+   - 改三个 Info.plist（`AppVersionTests` 会检查它们和核心的 `AppVersion.swift` 一致）。
+   - 写更新日志：`mkdir -p build && python3 Scripts/changelog.py release <版本> <YYYY-MM-DD> > build/release-notes.md`
+     把两份更新日志里未发布的那一节标上日期，并把 `changes/` 里的片段加进去（每个改动写一个，见 AGENTS.md 第 15 条），
+     用 `git rm` 删掉这些片段，再把第 6 步要用的发布说明存下来（`python3 Scripts/changelog.py preview` 可以事先看，什么都不改）。
+   - `make lint`，然后全部提交（`Package.swift`、`Package.resolved`、Info.plist、更新日志、删掉的片段），开一个合并到
+     `release-<版本>` 的 pull request，等它的「Quality gate」和「review」都通过后合并。
+   - 在没锁屏的 Mac 上跑 `make test-screen`：需要真的在屏幕上画窗口的测试，Mac mini 锁屏时 CI 会跳过它们（Quality 的运行会
+     给出警告并写进摘要，每周的健康报告也会统计）。除非发布提交自己的 Quality 运行没有跳过它们，这一步不能省。
+   - 到这里，gate、`make test-screen` 和真机检查都在这个提交上通过了，才给核心打标签：
+     `git push <核心的 remote> <固定的那个提交>:refs/tags/v<版本>`。发布固定的就是这个提交，Windows 版
+     （MicroZ-LLC/AllInOneIME-Windows）也基于这个标签。核心仓库的「Release tags」规则不允许移动或删除它：
+     打完标签之后才发现的核心问题，只能发新版本。
+   - 再开一个小的 pull request 合并到 `release-<版本>`，固定到标签：`Package.swift` 里核心的依赖把
+     `revision: coreRevision` 换成 `exact: "<版本>"`（删掉 `coreRevision` 这个常量），再 `swift package resolve`，
+     它把版本和同一个提交写进 `Package.resolved`。`make core-pin` 检查这两个文件一致、标签就是固定的提交、核心的
+     `AppVersion.string` 就是 `<版本>`。核心的代码还是同一个提交，变的只有固定的写法。
+3. 发布的 pull request：从 `release-<版本>` 合并到 `mainline`（它的 gate 会按发布再检查一次固定：`exact:`，有标签）。
+   「Quality gate」和「review」都通过后合并，再给合并提交打标签：
+   `git fetch origin && git tag v<版本> <合并提交> && git push origin v<版本>`。第 4 到 8 步都在这个标签上做（`git checkout v<版本>`）。
+4. `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样）。
    App 和磁盘映像用钥匙串里的 Developer ID Application 证书签名，磁盘映像再用这个 `xcrun notarytool` 钥匙串配置公证并装订（staple）。
    输入法带着 Developer ID 描述文件（`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`，`DIST_PROFILE`），钥匙串权限来自它；
    描述文件没列出签名用的证书、不是所有设备都能用、或剩下不到 30 天时，构建会停下（`Scripts/profile-entitlements.sh`），签名里没有钥匙串权限也会停下，
    签好后还会运行一次输入法（描述文件不对的话 macOS 会直接杀掉它）。`DIST_PROFILE` 为空也会停下：没有这些权限的版本，会看不到所有已经移进 iCloud 钥匙串的密钥。描述文件只列了团队的三张 Developer ID Application 证书（都是 G1）：换用别的证书（G2 的）签名前，先在开发者网站上手动做一个列出它的
    新描述文件（这个 App ID 的签名不要再交给 Xcode 自动管理），提交进来。
-3. 中文语言包的数据变了时（Makefile 里的 `PACK_VERSION` 改大了：和 0.7.7 一起的 1.1.0 在 `lua/` 里带上了雾凇拼音的 Lua
+5. 中文语言包的数据变了时（Makefile 里的 `PACK_VERSION` 改大了：和 0.7.7 一起的 1.1.0 在 `lua/` 里带上了雾凇拼音的 Lua
    脚本和农历数据库，还有速成的数据和仓颉辅助码的码表，App 都不再带），**先**发布语言包，再发布 App：`make deps && make pack`
    生成 `build/packs/zh-pinyin-<版本>.tar.xz`、它的 `.sha256` 和 `packs.json` 条目（`.json`，最低 App 版本是 `PACK_MIN_APP`）；
    检查一下（`tar -tJf` 列出 `lua/date_translator.lua`、`lua/lunar.db`、`lua/LICENSE`、`quick5.schema.yaml` 和
@@ -198,12 +219,12 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
    带上新条目和 `packs.json` 现在列着的每一个（各存成一个文件；包括 zh-pinyin 1.0.0：0.7.6 及更早的版本还要用它，1.1.0 的
    最低 App 版本让它们看不到 1.1.0，它们也会拒收带 `lua/` 的语言包、丢掉墨奇、鹤形和五笔的码表），写出 `packs.json` 并签名成
    `packs.json.sig`，在那个仓库提交并推送。用 `AllInOneIME --install-pack zh-pinyin --packs-dir <空目录>` 确认能装上新版本。
-   然后才发布 App（第 4 步）：它发布以后，遇到 1.0.0 会自己更新到新的语言包（`LanguagePackAutoUpdate`），设置 →「常用」的
+   然后才发布 App（第 6 步）：它发布以后，遇到 1.0.0 会自己更新到新的语言包（`LanguagePackAutoUpdate`），设置 →「常用」的
    「下载」也马上能拿到；要是先发布 App，在语言包发布以前，拼音照常打，但没有雾凇拼音 Lua 脚本的功能。`make app`（所以
    `make dmg` 也一样）发现 App 里有任何 GPL 的文件就停下（`Scripts/check-bundle-licenses.sh`）。
-4. 把两个文件传到 GitHub 的 `v<版本>` release 并发布，发布说明用 `build/release-notes.md`，在每种语言前面加一段摘要
+6. 把两个文件传到 GitHub 的 `v<版本>` release（第 3 步的标签上）并发布，发布说明用 `build/release-notes.md`，在每种语言前面加一段摘要
    （`**New:** …`、`**新功能：** …`），最后加上磁盘映像的 SHA-256 那一行，和以前的版本一样。
-5. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出 `site/public/update-v2.json`
+7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出 `site/public/update-v2.json`
    （版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、更新说明的地址和摘要），再用登录钥匙串里的密钥
    （`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。两个文件都提交。0.7.1 及以后读
    update-v2.json；0.7.0 及以前读的 `update.json`（和它的 `.sig`）只在 App 还是旧系统身份的版本（0.7.1，它们能装的最后一个版本）
@@ -211,7 +232,11 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
    0.7.2 的摘要（0.7.1 安装它之前会显示）要说 macOS 会重新询问给过 AllInOneIME 的权限，比如
    `UPDATE_SUMMARY_EN="AllInOneIME gets its own system identity: your settings and keys come along, and macOS asks once more for the permissions you gave it (Accessibility, Paste from Other Apps, Automation, Contacts, Reminders, Notifications); About says which."`
    和 `UPDATE_SUMMARY_ZH="AllInOneIME 换成自己的系统身份：设置和密钥都会带过来，macOS 会再问一次你给过它的权限（辅助功能、从其他 App 粘贴、自动化、通讯录、提醒事项、通知），「关于」页会说是哪些。"`。
-6. 等 release 的文件能下载了，再部署网站（`cd site && npx wrangler@4 deploy`）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
+8. 等 release 的文件能下载了，再部署网站（`cd site && npx wrangler@4 deploy`）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
+9. 在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里，开一个从 `release-<版本>` 合并到它的 `mainline` 的
+   pull request，合并（用 merge commit）。然后两个仓库一起从 `mainline` 开下一个 `release-<下一版>`；在这个仓库里，下一个周期的
+   第一个 pull request（合并到新的 `release-<下一版>`）把核心重新按提交固定：`revision: coreRevision`，`coreRevision` 是核心
+   `release-<下一版>` 的 head，再 `swift package resolve`（周期里固定在别的版本的 `exact:` 上，`make core-pin` 会不通过）。
 
 ## 许可证
 

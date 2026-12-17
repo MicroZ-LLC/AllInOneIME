@@ -204,10 +204,12 @@ struct CommandTriggerTextTests {
     }
 
     /// Each translation of a text that names commands keeps their ASCII @ (not ＠, not left out), so that the swap works
-    /// in every language: the app's catalog and the core's.
-    @Test(arguments: ["Resources/Localizable.xcstrings", "Core/Resources/Localizable.xcstrings"])
+    /// in every language: the app's catalog and the core's (in the core's checkout).
+    @Test(arguments: ["app", "core"])
     func translationsKeepTheAt(_ catalog: String) throws {
-        let data = try Data(contentsOf: Self.root.appendingPathComponent(catalog))
+        let url = catalog == "core" ? try CoreCheckout.file("Resources/Localizable.xcstrings")
+            : Self.root.appendingPathComponent("Resources/Localizable.xcstrings")
+        let data = try Data(contentsOf: url)
         let strings = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: Any])
         var wrong: [String] = []
         for (key, entry) in strings where Self.commandAts(key) > 0 && !Self.aboutTheTriggerItself.contains(where: key.contains) {

@@ -13,7 +13,8 @@ $issue
 3. Write the changelog entry, in English and Chinese, as the fragment `changes/issue-$number.md` (not in the
    changelogs themselves), and update the feature's page under `docs/` and `docs/zh-CN/`, `docs/app-support.md` and
    the READMEs where they describe it.
-4. Run `swift build`, `make lint` and `make test` until they pass.
+4. Run `swift build`, the static checks (`make lint`; with the core edited, only its local part, as the rules say) and
+   `make test` until they pass.
 
 After you, a separate agent writes acceptance tests from the issue text, the pipeline runs the checks, and a verifier
 reviews the whole change. Acceptance tests written so far, which you may not change:

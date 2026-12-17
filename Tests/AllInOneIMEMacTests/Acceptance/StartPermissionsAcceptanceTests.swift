@@ -333,8 +333,11 @@ struct StartPermissionsAcceptanceTests {
     /// English it is.
     static func catalogEntries(_ english: String) throws -> [[String: Any]] {
         var found: [[String: Any]] = []
-        for path in ["Resources/Localizable.xcstrings", "Core/Resources/Localizable.xcstrings"] {
-            let data = try Data(contentsOf: StartPermissionsChild.repository.appendingPathComponent(path))
+        // The app's catalog, then the core's (in the core's checkout).
+        for url in [StartPermissionsChild.repository.appendingPathComponent("Resources/Localizable.xcstrings"),
+                    try CoreCheckout.file("Resources/Localizable.xcstrings")] {
+            let path = url.path
+            let data = try Data(contentsOf: url)
             let catalog = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any], "\(path)")
             let strings = try #require(catalog["strings"] as? [String: [String: Any]], "\(path)")
             for (key, entry) in strings {

@@ -222,7 +222,7 @@ echo "Flights from $1 to $2"
 
 指令也可以不接收輸入（`input none`：在名稱上按 ⏎ 即執行）、在背景（`background`）執行並在完成時通知你（期間會列在選單列面板中）、在指令清單中的名稱旁顯示狀態（`status`），或先詢問（`confirm`）。它在自己的資料夾中執行，使用你登入 shell 的 PATH 以及 `ALLINONEIME_*` 變數：介面語言和輸入語言、你正在輸入的 App、文字。**套件**（bundle）是一個含有 `extension.json` 的資料夾，裡面列出它的指令：這些指令共用程式碼和偏好設定，偏好設定會顯示在設定中（密碼存到鑰匙圈）。設定會列出每個指令並附有開關，也會列出被略過的腳本及原因。
 
-Raycast 的模式對應如下：`fullOutput` → `show`，`compact` 和 `silent` → `silent`，搭配 `refreshTime` 的 `inline` → 狀態。完整的協定請見 [docs/extensions.md](../extensions.md)；[Core/Examples/extensions](../../Core/Examples/extensions) 中每種各有一個範例。擴充功能會在你的 Mac 上執行程式碼：請使用你信任的。它們只在你執行時才執行（狀態或清單則在你輸入時執行），絕不在安全輸入期間執行，並會在輸入法結束時停止。
+Raycast 的模式對應如下：`fullOutput` → `show`，`compact` 和 `silent` → `silent`，搭配 `refreshTime` 的 `inline` → 狀態。完整的協定請見 [docs/extensions.md](../extensions.md)；[AllInOneIME-Core/Examples/extensions](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Examples/extensions) 中每種各有一個範例。擴充功能會在你的 Mac 上執行程式碼：請使用你信任的。它們只在你執行時才執行（狀態或清單則在你輸入時執行），絕不在安全輸入期間執行，並會在輸入法結束時停止。
 
 #### 擴充功能來源（新）
 
@@ -566,7 +566,7 @@ Settings → AI Provider → Privacy →「Hide sensitive information before sen
 make test         # unit tests, plus tests that run the real Rime engine (and make strings-check)
 make strings      # adds new interface text to Resources/Localizable.xcstrings, marks what's unused stale
 make pack         # the Chinese language pack: build/packs/zh-pinyin-<version>.tar.xz, its sha256, its packs.json entry
-make packs        # all the language packs: Chinese, and Korean and Hindi from Core/LanguagePacks/ (ko-hangul, hi-phonetic)
+make packs        # all the language packs: Chinese, and Korean and Hindi from the core's LanguagePacks/ (ko-hangul, hi-phonetic)
 make selftest     # drives the input method through a simulated text field: real Bedrock calls
 make realtest     # types into a real app's text field (needs the screen unlocked; takes over the foreground for about 1 minute)
 make screenshots  # regenerates the screenshots in docs/
@@ -579,15 +579,15 @@ make update-test  # the in-app updater end to end: a temporary install, a test s
 
 `make selftest` 和 `make realtest` 不受你的設定影響。自我測試使用自己的設定（Amazon Bedrock，沿用你設定中的 AWS 設定檔和區域，其他一律使用預設值）；真實 App 測試在執行期間把供應商設為 Bedrock，結束後再改回你的設定。當下無法檢查的項目會略過，而不是算作失敗：沒有該設定檔憑證時的 Bedrock 即時檢查，以及安全輸入開啟時（螢幕鎖定、密碼欄位）要輸入的一切。最後一行會統計通過、失敗和略過的檢查；只有失敗會讓這次執行失敗，有略過項目的執行會以 INCOMPLETE 結束，若沒有任何會打字的檢查執行則以 SKIPPED 結束（BLOCKED：真實 App 測試在螢幕鎖定時開始），絕不會是 PASSED。
 
-介面文字寫成 `tr("中文", "English")`：簡體中文和英文來自程式碼，其他語言來自 String Catalog：核心的文字在 `Core/Resources/Localizable.xcstrings`，App 自己的文字在 `Resources/Localizable.xcstrings`（由 Makefile 用 Xcode 的 `xcstringstool` 合併並編譯進每個 App），以英文文字為鍵，每個內插值寫成 `%@`。新增或修改文字後，請執行 `make strings`（在那之前 `make test` 會失敗；自我測試的文字在 `*SelfTest.swift` 中，不交給譯者翻譯）。同一段英文有兩種意思時（`make strings` 會列出它們，`make strings-check` 會因此失敗），請給其中一個專屬的鍵，用簡短的點分名稱說明它用在哪裡或怎麼用：`tr("删除", "Remove", key: "remove.delete")`；它的英文就是 catalog 中該鍵的英文值。新增一種語言，就是在 catalog 中加入它的一欄：審閱過的翻譯，每種語言一個 JSON 檔案（`"core\t<key>"` 或 `"app\t<key>"` → 它的翻譯），用 `Scripts/import-translations.py <folder>` 匯入；這個腳本絕不更動英文，並會拒絕預留位置與鍵不符的翻譯。核心自己的文字取用介面語言的代碼，以同樣的方式查詢（`InterfaceText.lookup`，由各個 App 設定：在 macOS 上是它的 `.lproj` 套件；在其他平台上由 `StringCatalog` 讀取 catalog 的表格）。
+介面文字寫成 `tr("中文", "English")`：簡體中文和英文來自程式碼，其他語言來自 String Catalog：核心的文字在 [`AllInOneIME-Core/Resources/Localizable.xcstrings`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings)，App 自己的文字在 `Resources/Localizable.xcstrings`（由 Makefile 用 Xcode 的 `xcstringstool` 合併並編譯進每個 App），以英文文字為鍵，每個內插值寫成 `%@`。新增或修改文字後，請執行 `make strings`（在那之前 `make test` 會失敗；自我測試的文字在 `*SelfTest.swift` 中，不交給譯者翻譯）。同一段英文有兩種意思時（`make strings` 會列出它們，`make strings-check` 會因此失敗），請給其中一個專屬的鍵，用簡短的點分名稱說明它用在哪裡或怎麼用：`tr("删除", "Remove", key: "remove.delete")`；它的英文就是 catalog 中該鍵的英文值。新增一種語言，就是在 catalog 中加入它的一欄：審閱過的翻譯，每種語言一個 JSON 檔案（`"core\t<key>"` 或 `"app\t<key>"` → 它的翻譯），用 `Scripts/import-translations.py <folder>` 匯入；這個腳本絕不更動英文，並會拒絕預留位置與鍵不符的翻譯。核心自己的文字取用介面語言的代碼，以同樣的方式查詢（`InterfaceText.lookup`，由各個 App 設定：在 macOS 上是它的 `.lproj` 套件；在其他平台上由 `StringCatalog` 讀取 catalog 的表格）。
 
-程式碼結構：根目錄是 macOS App；`Core/` 是各平台共用的核心，自成一個 Swift package（可以單獨建置和測試，在 macOS、Linux 和 Windows 上皆可）；`Windows/` 是 Windows App 的起步。
+程式碼結構：這個儲存庫是 macOS App；各平台共用的核心自成一個 Swift package，在自己的儲存庫 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 裡（可以單獨建置和測試，在 macOS、Linux 和 Windows 上皆可），這裡的 `Package.swift` 把它固定在一個提交上。Windows App 目前暫停開發，在自己的儲存庫 MicroZ-LLC/AllInOneIME-Windows 裡。
 
-- `Core/Sources/AllInOneIMECore`：Bedrock 用戶端、SigV4、提示詞、兩層式輸入狀態機（包括 @ 指令）；不依賴 AppKit
-- `Core/Sources/AllInOneIMEText`：介面文字及其語言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在沒有 `.lproj` 套件的地方讀取 catalog 的 `StringCatalog`）；設定啟動器只連結這一個模組（`AllInOneIMECore` 會重新匯出它）
-- `Core/Sources/AllInOneIMEQuickJS`：QuickJS-ng（它的 C 原始碼在 `Core/Sources/CQuickJS` 中），在沒有 JavaScriptCore 的地方（Windows、Linux、Android）執行外掛程式和 `@js` 的 JavaScript
-- `Core/Sources/AllInOneIMERime`：librime 包裝層
-- `Core/Sources/AllInOneIMECLI`：命令列工具 `allinoneime-cli`（`make cli`），由各平台自己的 `main` 執行
+- [`AllInOneIME-Core/Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore)：Bedrock 用戶端、SigV4、提示詞、兩層式輸入狀態機（包括 @ 指令）；不依賴 AppKit
+- [`AllInOneIME-Core/Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText)：介面文字及其語言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在沒有 `.lproj` 套件的地方讀取 catalog 的 `StringCatalog`）；設定啟動器只連結這一個模組（`AllInOneIMECore` 會重新匯出它）
+- [`AllInOneIME-Core/Sources/AllInOneIMEQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEQuickJS)：QuickJS-ng（它的 C 原始碼在 [`AllInOneIME-Core/Sources/CQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/CQuickJS) 中），在沒有 JavaScriptCore 的地方（Windows、Linux、Android）執行外掛程式和 `@js` 的 JavaScript
+- [`AllInOneIME-Core/Sources/AllInOneIMERime`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMERime)：librime 包裝層
+- [`AllInOneIME-Core/Sources/AllInOneIMECLI`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECLI)：命令列工具 `allinoneime-cli`（`make cli`），由各平台自己的 `main` 執行
 - `Sources/AllInOneIMEMac`：只有 Mac 才有的部分（鍵盤配置、程式碼簽署、Spotlight、AppleScript、更新程式的安裝步驟），以及 `Platform.mac`
 - `Sources/AllInOneIME`：InputMethodKit 輸入法、候選視窗、設定視窗
 - `Sources/AllInOneIMESettings`：「AllInOneIME Settings」啟動器

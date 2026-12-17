@@ -361,17 +361,29 @@ struct InstantFilesTests {
     @Test func aNameSearchAsksForMoreOnlyWhileWhatItFoundIsntEnough() async {
         // In /System/Applications nothing changes while the test runs: what each query finds is known.
         let scopes = ["/System/Applications"]
-        let (yesterday, month, all) = (await names("a", within: 1).count, await names("a", within: 30).count, await names("a").count)
-        let b = await names("b").count
+        // Asked of this Mac's Spotlight: `Spotlight` takes no stand-in for its queries. On the Mac mini a query of the
+        // home folder (as `recentNamesAreTheAppsAndWhatWasUsedOrChangedLately` asks, alongside) went unanswered for
+        // minutes, and meanwhile no other query was answered, this one or mdfind's (2026-12-17). So the counts are
+        // asked together, a minute in all, and without them the test ends there, saying so, instead of comparing
+        // nothing for minutes more.
+        async let yesterdays = names("a", within: 1), months = names("a", within: 30), alls = names("a"), bs = names("b")
+        let (yesterday, month, all, b) = await (yesterdays.count, months.count, alls.count, bs.count)
+        guard all > 0, b > 0 else {
+            let mdfind = Self.spotlightAnswers("a", in: scopes) ? "answers mdfind" : "doesn't answer mdfind either"
+            Issue.record("Spotlight found no app named a (\(all)) or b (\(b)) in \(scopes[0]): this Mac's Spotlight \(mdfind)")
+            return
+        }
         /// The counts of what each keyword found ("a" asked up to `steps` times, from yesterday on), and what `enough` was told.
         func each(_ steps: Int, recent: [Int] = [1, 30]) async -> (found: [Int]?, told: [Int]) {
             let told = Locked(initialState: [Int]())
+            let spotlight = Spotlight(until: .now() + 60)
             let found = await inBackground {
-                Spotlight(until: .now() + 60).names(each: ["a"], in: scopes, recentFirst: recent, enough: { found in
+                spotlight.names(each: ["a"], in: scopes, recentFirst: recent, enough: { found in
                     told.withLock { $0.append(found.count) }
                     return told.withLock { $0.count } >= steps
                 })?.map(\.count)
             }
+            if !spotlight.hasTimeLeft { Issue.record("Spotlight didn't answer a in 60 s (\(steps) steps, recent \(recent))") }
             return (found, told.withLock { $0 })
         }
         #expect(await each(1) == ([yesterday], [yesterday]), "what was used or changed since yesterday only")

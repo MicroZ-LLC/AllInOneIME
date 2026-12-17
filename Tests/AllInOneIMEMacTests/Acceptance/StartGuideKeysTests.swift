@@ -16,16 +16,17 @@ import Testing
 //      event's unicode string (CGEventKeyboardSetUnicodeString), keeping its key code (the input method tells keys by
 //      their key code and usage, and reads the text from the characters) and its Shift flag.
 //
-// What Esc does in the @ list (read in Core/Sources/AllInOneIMECore/Composer+OneAt.swift, `handleOneAtKey`): with
-// text typed after the trigger it does NOT discard the draft: it puts it in as typed (`finishOneAsTyped`, "Esc leaves
-// the text as typed"); the trigger alone is given up (the draft emptied); with a selection nothing goes in. But in a
-// command's result list (`Composer.swift`, `phase == .choosing`) one Esc only goes back to the draft (`backToDraft`),
-// so ONE Escape cannot cancel there: it leaves the draft open, and the example would stack onto it. Hence two (decided
-// by the owner's coordinator): the first drops a result list back to the draft; the second gives the draft up, or puts
-// it in as typed, which leaves the old "@…" in the field: the view (not these tests) has to clear the field once the
-// Escapes are handled, before the trigger arrives. No other key cancels a draft without putting it in: the only path
-// that drops it outright is the app's `cancelComposition` (`SessionEvent.cancel`), which is no key, and the view's
-// `discardMarkedText()` leaves the draft as it is today (defect 1). Escape, the panels' cancel key, is used as asked.
+// What Esc does in the @ list (read in the core's checkout's Sources/AllInOneIMECore/Composer+OneAt.swift,
+// `handleOneAtKey`): with text typed after the trigger it does NOT discard the draft: it puts it in as typed
+// (`finishOneAsTyped`, "Esc leaves the text as typed"); the trigger alone is given up (the draft emptied); with a
+// selection nothing goes in. But in a command's result list (`Composer.swift`, `phase == .choosing`) one Esc only goes
+// back to the draft (`backToDraft`), so ONE Escape cannot cancel there: it leaves the draft open, and the example would
+// stack onto it. Hence two (decided by the owner's coordinator): the first drops a result list back to the draft; the
+// second gives the draft up, or puts it in as typed, which leaves the old "@…" in the field: the view (not these tests)
+// has to clear the field once the Escapes are handled, before the trigger arrives. No other key cancels a draft without
+// putting it in: the only path that drops it outright is the app's `cancelComposition` (`SessionEvent.cancel`), which
+// is no key, and the view's `discardMarkedText()` leaves the draft as it is today (defect 1). Escape, the panels'
+// cancel key, is used as asked.
 //
 // The code has no seam for this, so this file pins a CONTRACT the implementer must provide on `StartModel`
 // (Sources/AllInOneIME/StartWindow.swift), with the US-layout key tables moved out of StartView so the model has them:

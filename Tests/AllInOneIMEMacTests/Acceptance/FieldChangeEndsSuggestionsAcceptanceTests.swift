@@ -129,7 +129,8 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
         static let keys: [String: (String, UInt16)] = ["return": ("\r", 36), "tab": ("\t", 48),
                                                        "down": ("\u{F701}", 125), "up": ("\u{F700}", 126)]
 
-        /// Python, as the core's test pack (Core/Tests/…/Fixtures/Suggestions/packs/python.json), smaller.
+        /// Python, as the core's test pack (Tests/…/Fixtures/Suggestions/packs/python.json in the core's checkout),
+        /// smaller.
         static let python = CodingLanguagePack(
             language: "python", title: "Python", version: "1.0.0", keywords: ["def", "class", "return", "import"],
             snippets: [CodingLanguagePack.Snippet(trigger: "def", body: "def ${1:name}(${2}):\n    $0", title: "function"),

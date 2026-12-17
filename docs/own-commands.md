@@ -186,8 +186,8 @@ commands: they share code and preferences, which Settings shows (passwords go to
 command with a switch, and the scripts left out with why.
 
 Raycast's modes map as `fullOutput` → `show`, `compact` and `silent` → `silent`, `inline` with `refreshTime` → a
-status. The whole protocol is in [docs/extensions.md](extensions.md); [Core/Examples/extensions](../Core/Examples/extensions)
-has one of each kind. Extensions run code on your Mac: use ones you trust. They run only when you run them (a status
+status. The whole protocol is in [docs/extensions.md](extensions.md); the core's
+[Examples/extensions](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Examples/extensions) has one of each kind. Extensions run code on your Mac: use ones you trust. They run only when you run them (a status
 or a list as you type it), never during secure input, and stop when the input method quits.
 
 ### Extension sources (new)

@@ -154,7 +154,7 @@ echo "Flights from $1 to $2"
 列出它的命令：它们共用代码和偏好设置，设置里能填（密码存在钥匙串里）。设置里每个命令都有开关，没加载的脚本会写明原因。
 
 Raycast 的 mode 对应关系：`fullOutput` → `show`，`compact` 和 `silent` → `silent`，带 `refreshTime` 的 `inline` → 状态。
-完整的协议见 [docs/extensions.md](../extensions.md)（英文），[Core/Examples/extensions](../../Core/Examples/extensions) 里每种都有例子。
+完整的协议见 [docs/extensions.md](../extensions.md)（英文），核心的 [Examples/extensions](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Examples/extensions) 里每种都有例子。
 扩展会在你的 Mac 上执行代码，只用信得过的；只在你运行时运行（状态和边打字边出的列表也算），安全输入时不运行，输入法退出时会停止。
 
 ### 扩展来源（新）

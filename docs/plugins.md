@@ -55,7 +55,7 @@ browser. Nothing is inserted; the draft is cleared, as when `@open` opens someth
 - Custom commands have the same type (`{"name": "google", "type": "link", "url": "https://www.google.com/search?q={input}"}`,
   or "Open a web page" in Settings → Commands → Your Commands).
 
-[Core/Plugins/](../Core/Plugins/) in the repository has `@x`, `@threads`, `@bsky` and `@weibo`, and a script plugin, `@xe`
+[Plugins/](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Plugins) in the core's repository (MicroZ-LLC/AllInOneIME-Core) has `@x`, `@threads`, `@bsky` and `@weibo`, and a script plugin, `@xe`
 (currency conversion, `@xe 100 USD CNY`); the library publishes them.
 
 ## How a script runs
@@ -252,7 +252,7 @@ update adds is off until turned on.
 A plugin with completions is an @ command too (`@github`); next to its sources' switches, **Show in the @ list** (on by
 default) takes it out of the command list while its completions keep working: `@github` typed is then just text, as a
 name no command has is, and its name stays its own (`hiddenFromCommandList` in the config, this Mac's own).
-[Core/Plugins/github](../Core/Plugins/github/) is the example.
+The core's [Plugins/github](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Plugins/github) is the example.
 
 ### Without a plugin: a custom command
 

@@ -115,12 +115,15 @@ private enum SettingsSearchCatalogChild {
 
     static func run(scheme: String, searches: [(interface: String, query: String)]) throws -> TypingPickerSearchChild.Report {
         let executable = try compiled.get()
+        let core = try CoreCheckout.require()
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appendingPathComponent("settings-search-catalog-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
         let arguments = [scheme] + searches.flatMap { [$0.interface, $0.query] }
-        let result = try command(executable, arguments, environment: ["CFFIXED_USER_HOME": home.path, "HOME": home.path], timeout: 60)
+        // The child reads the core's catalog from the core's checkout, which it is told (CoreCheckout.variable).
+        let environment = ["CFFIXED_USER_HOME": home.path, "HOME": home.path, CoreCheckout.variable: core.path]
+        let result = try command(executable, arguments, environment: environment, timeout: 60)
         if result.status != 0 { throw TypingPickerSearchChild.Failure(description: "the child failed (\(result.status)):\n\(result.output)") }
         let found = result.output.split(separator: "\n").filter { $0.hasPrefix("FOUND\t") }.compactMap { line -> TypingPickerSearchChild.Search? in
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
@@ -203,8 +206,14 @@ MainActor.assumeIsolated {
         exit(2)
     }
     var tables: [String: [String: String]] = [:]
-    for relative in ["Core/Resources/Localizable.xcstrings", "Resources/Localizable.xcstrings"] {
-        let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(relative)
+    // The core's catalog (in the core's checkout, ALLINONEIME_CORE_DIR), then the app's (the child runs in the repository).
+    let core = ProcessInfo.processInfo.environment["ALLINONEIME_CORE_DIR"] ?? ""
+    guard !core.isEmpty else {
+        print("FAIL ALLINONEIME_CORE_DIR (the core's checkout) isn't set")
+        exit(3)
+    }
+    for url in [URL(fileURLWithPath: core).appendingPathComponent("Resources/Localizable.xcstrings"),
+                URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Localizable.xcstrings")] {
         guard let data = try? Data(contentsOf: url), let catalog = try? StringCatalog.tables(from: data) else {
             print("FAIL could not load String Catalog at \(url.path)")
             exit(3)

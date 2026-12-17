@@ -1,8 +1,10 @@
-# SwiftLint for the shipped Swift code (Sources/ and Core/Sources/), run by `make lint` through Scripts/swiftlint.sh
-# (which pins the version). A focused set: rules that catch crashes, swallowed errors, leaks and code that grows past
-# what one person can review. No style rules: the code's style is whatever the code around it does (AGENTS.md).
+# SwiftLint for the shipped Swift code (Sources/), run by `make lint` through the core's Scripts/swiftlint.sh (which pins
+# the version; the Core repository lints its own Sources/ with the same rules, and keeps its own copy of this file). A
+# focused set: rules that catch crashes, swallowed errors, leaks and code that grows past what one person can review. No
+# style rules: the code's style is whatever the code around it does (AGENTS.md).
 # Today's violations are in .swiftlint.baseline.json, so only new ones fail; `make lint-baseline` lowers it after a fix.
-# File length is Scripts/check-ratchet.sh's (it also stops a long file from growing, which a baseline can't).
+# File length is the size ratchet's (the core's Scripts/check-ratchet.sh, with Scripts/oversized-files.txt: it also stops
+# a long file from growing, which a baseline can't).
 # Tests aren't linted: a crash there is a failed test, and the acceptance tests' author must not be blocked by rules
 # the implementer can't fix.
 
@@ -35,7 +37,6 @@ only_rules:
 
 included:
   - Sources
-  - Core/Sources
 
 no_empty_block:
   # Empty functions, initializers and closures are often meant (a protocol's default, a no-op handler).

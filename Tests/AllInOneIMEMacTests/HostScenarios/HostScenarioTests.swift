@@ -3,15 +3,14 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// The host scenarios (`Core/Tests/HostScenarios/*.hostcase`, the host scenario contract v1) replayed through the input
-/// method's own reading and anchoring code (`HostReplayer`), on every profile each names: what the core's runner checks
-/// against its model of a host, checked here against the Mac's code over an `IMKTextInput` that behaves as each host
-/// does (`ProfiledTextClient`).
+/// The host scenarios (`Tests/HostScenarios/*.hostcase` in the core's checkout, the host scenario contract v1) replayed
+/// through the input method's own reading and anchoring code (`HostReplayer`), on every profile each names: what the
+/// core's runner checks against its model of a host, checked here against the Mac's code over an `IMKTextInput` that
+/// behaves as each host does (`ProfiledTextClient`).
 @MainActor
 struct HostScenarioTests {
-    /// The scenario files, where the core's tests keep them.
-    nonisolated static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Core/Tests/HostScenarios")
+    /// The scenario files, where the core's tests keep them (in the core's checkout).
+    nonisolated static var folder: URL { CoreCheckout.tests.appendingPathComponent("HostScenarios", isDirectory: true) }
 
     nonisolated static var files: [URL] {
         ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
@@ -20,8 +19,9 @@ struct HostScenarioTests {
 
     /// Every scenario file, on each of its profiles: each expectation that doesn't hold is an issue, with the file and
     /// line, the profile, and what happened before it.
-    @Test(.enabled(if: !files.isEmpty, "no Core/Tests/HostScenarios/*.hostcase yet"))
-    func theScenarioFilesHoldOnEveryProfile() throws {
+    @Test func theScenarioFilesHoldOnEveryProfile() throws {
+        try CoreCheckout.require()
+        try #require(!Self.files.isEmpty, "no *.hostcase in \(Self.folder.path) (the core's checkout)")
         for file in Self.files {
             let scenario = try HostCase.parse(String(contentsOf: file, encoding: .utf8), source: file.lastPathComponent)
             for profile in scenario.profiles {
