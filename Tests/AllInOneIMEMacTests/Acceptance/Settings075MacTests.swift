@@ -4,7 +4,7 @@ import Testing
 
 // 0.7.5 settings: lighter, one place for AI commands (owner-approved 2026-11-12/13), the Mac window's side. The
 // acceptance tests, written from the spec by an author other than the implementation's (whose changes don't edit them);
-// the core's side is Core/Tests/AllInOneIMECoreTests/Acceptance/Settings075Tests.swift.
+// the core's side is Tests/AllInOneIMECoreTests/Acceptance/Settings075Tests.swift in the core's checkout.
 //
 // What the spec moves is the Mac window's (SwiftUI, Sources/AllInOneIME), not the core's settings document's (Windows'
 // window, whose sections the spec doesn't name). These tests look at it as the sidebar's search does

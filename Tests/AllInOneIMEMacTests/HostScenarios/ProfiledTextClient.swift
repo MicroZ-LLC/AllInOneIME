@@ -4,8 +4,8 @@ import InputMethodKit
 
 /// A host's kind of text field, as the host scenario contract (v1) has them: what each tells the input method through
 /// IMK, and what it does with the marked text on a click or when it loses the focus. The core's runner has the same
-/// profiles (Core/Tests/AllInOneIMEHostTests/HostProfile.swift, with the sources each one's behaviour comes from); a
-/// terminal's is the core's only (the Mac's terminal rules are its controller's, not its library's).
+/// profiles (Tests/AllInOneIMEHostTests/HostProfile.swift in the core's checkout, with the sources each one's behaviour
+/// comes from); a terminal's is the core's only (the Mac's terminal rules are its controller's, not its library's).
 enum HostProfile: String, CaseIterable, Sendable, CustomStringConvertible {
     /// NSTextView: the real length, document-wide offsets, a real caret rectangle; a click outside the marked text gets
     /// commitComposition.

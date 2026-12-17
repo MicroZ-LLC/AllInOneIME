@@ -15,7 +15,12 @@ struct QuestionSessionMacAcceptanceTests {
 
     /// The Swift sources of the input method, without comments.
     func code(_ path: String) throws -> String {
-        try read(path).split(separator: "\n", omittingEmptySubsequences: false)
+        Self.withoutComments(try read(path))
+    }
+
+    /// `text` without its `//` comments.
+    static func withoutComments(_ text: String) -> String {
+        text.split(separator: "\n", omittingEmptySubsequences: false)
             .map { line -> Substring in
                 guard let comment = line.range(of: "//") else { return line }
                 return line[..<comment.lowerBound]
@@ -151,9 +156,11 @@ struct QuestionSessionMacAcceptanceTests {
     /// servers listed in Settings → AI), writing is not.
     @Test func theUsersGeminiAndCodexSettingsAreNeverWritten() throws {
         var sources = try inputMethodSources().map(\.code)
-        let core = Self.root.appendingPathComponent("Core/Sources/AllInOneIMECore")
+        // The core's sources, from the core's checkout.
+        let core = try CoreCheckout.file("Sources/AllInOneIMECore")
         for name in try FileManager.default.contentsOfDirectory(atPath: core.path) where name.hasSuffix(".swift") {
-            sources.append(try code("Core/Sources/AllInOneIMECore/" + name))
+            let text = try String(contentsOf: core.appendingPathComponent(name), encoding: .utf8)
+            sources.append(Self.withoutComments(text))
         }
         for code in sources {
             // Codex's config (config.toml in CODEX_HOME or ~/.codex) is read (the user's MCP servers), never written.

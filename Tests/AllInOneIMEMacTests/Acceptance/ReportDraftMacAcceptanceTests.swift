@@ -17,11 +17,11 @@ struct ReportDraftMacAcceptanceTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The shipped Swift files (Sources/, Core/Sources/), each its path and its code without `//` comments.
+    /// The shipped Swift files (Sources/, and Sources/ in the core's checkout), each its path and its code without `//`
+    /// comments.
     static func shippedCode() throws -> [(path: String, code: String)] {
         var files: [(String, String)] = []
-        for folder in ["Sources", "Core/Sources"] {
-            let root = repository.appendingPathComponent(folder)
+        for root in [repository.appendingPathComponent("Sources"), try CoreCheckout.file("Sources")] {
             guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { continue }
             for case let url as URL in walk where url.pathExtension == "swift" {
                 let text = try String(contentsOf: url, encoding: .utf8)
@@ -29,7 +29,8 @@ struct ReportDraftMacAcceptanceTests {
                     guard let comment = line.range(of: "//") else { return line }
                     return line[..<comment.lowerBound]
                 }.joined(separator: "\n")
-                files.append((url.path.replacingOccurrences(of: repository.path + "/", with: ""), code))
+                let shown = url.path.replacingOccurrences(of: CoreCheckout.root.path + "/", with: "core: ")
+                files.append((shown.replacingOccurrences(of: repository.path + "/", with: ""), code))
             }
         }
         return files
