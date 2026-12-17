@@ -169,12 +169,15 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         T.expectHasNot(plugins, "没能从钥匙串里删除", "PluginCompletionsSettings.swift")
     }
 
-    /// Addendum after the review of group B: in es and fr every live "Remove…" / "Couldn't remove…" entry (and "Removed")
-    /// of the app's catalog says Quitar / Retirer, never Eliminar / Supprimer (the stems "elimin", "supprim", any case).
-    /// The core's catalog: Cleanup079RemoveWordAcceptanceTests.
+    /// Addendum after the review of group B, widened by the second review: in es and fr every live entry of the app's
+    /// catalog whose English holds "remove" in any case says Quitar / Retirer, never Eliminar / Supprimer (the stems
+    /// "elimin", "supprim", any case). The one exception, named: an entry whose English says "delete" too (the
+    /// uninstaller's "removes it from your input sources, and deletes the input method"), where the deleting is
+    /// Eliminar / Supprimer. The core's catalog: Cleanup079RemoveWordAcceptanceTests.
     @Test func r7_spanishAndFrenchSayQuitarAndRetirerInTheAppsCatalog() throws {
         let removes = try T.appEntries().filter {
-            ($0.english ?? $0.key).range(of: #"^(Remove\b|Couldn't remove|Removed$)"#, options: .regularExpression) != nil
+            let english = $0.english ?? $0.key
+            return english.range(of: "remove", options: .caseInsensitive) != nil && english.range(of: "delete", options: .caseInsensitive) == nil
         }
         #expect(removes.count >= 10, "the premise: the app's remove entries: \(removes.map(\.key))")
         var wrong: [String] = []

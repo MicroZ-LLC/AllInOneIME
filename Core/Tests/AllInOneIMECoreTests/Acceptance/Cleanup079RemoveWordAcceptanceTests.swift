@@ -16,9 +16,16 @@ import Testing
 // The app's catalog (Resources/Localizable.xcstrings) is checked the same way by the Mac file,
 // Tests/AllInOneIMEMacTests/Acceptance/Cleanup079SettingsTextMacAcceptanceTests.swift.
 //
-// Assumption: a "Remove…" / "Couldn't remove…" entry is one whose English (the key, or its "en" text for a keyed entry)
-// starts with the word "Remove" or with "Couldn't remove", or is "Removed"; that includes entries such as "Remove the
-// repeated languages from config.json" (spec: "every … entry").
+// The second review widens it:
+//   - In es and fr, every live entry whose English (the key, or its "en" text for a keyed entry) holds "remove" in any
+//     case ("remove that source first", "this setting can't be removed", "Removed candidates") says no "elimin" / "supprim".
+//     The one exception, named (`deletes`): an entry whose English says "delete" too says it of something else (the
+//     uninstaller "removes it from your input sources, and deletes the input method"), where Eliminar / Supprimer is the
+//     right word for the deleting; it is left out of this check.
+//   - The settings document's `action.delete` and `confirm.delete` (custom commands' and AI command presets', which the
+//     Mac calls Remove and which can be added back) say "Remove…" / 移除… and "Remove “{name}”?" / 移除「{name}」？; the
+//     action's ID stays "delete" (the wire format).
+//   - On Windows, the key store's failure says 无法从凭据管理器里移除.
 struct Cleanup079RemoveWordAcceptanceTests {
     static let catalogURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/Localizable.xcstrings")
@@ -43,7 +50,7 @@ struct Cleanup079RemoveWordAcceptanceTests {
     }
 
     static func isRemove(_ english: String) -> Bool {
-        english.range(of: #"^(Remove\b|Couldn't remove|Removed$)"#, options: .regularExpression) != nil
+        english.range(of: "remove", options: .caseInsensitive) != nil && english.range(of: "delete", options: .caseInsensitive) == nil
     }
 
     @Test func spanishAndFrenchSayQuitarAndRetirer() throws {
@@ -69,6 +76,26 @@ struct Cleanup079RemoveWordAcceptanceTests {
         #expect(chinese["confirm.removeItem"] == "移除「{name}」？", "\(chinese["confirm.removeItem"] ?? "none")")
         let english = await withInterfaceLanguage("en") { UIText.settingsWindowStrings }
         #expect(english["action.removeKey"] == "Remove…" && english["confirm.removeKey"] == "Remove “{name}”?", "\(english)")
+    }
+
+    @Test func theDocumentsDeleteActionSaysRemoveAndKeepsItsID() async {
+        let chinese = await withInterfaceLanguage("zh") { UIText.settingsWindowStrings }
+        #expect(chinese["action.delete"] == "移除…", "\(chinese["action.delete"] ?? "none")")
+        #expect(chinese["confirm.delete"] == "移除「{name}」？", "\(chinese["confirm.delete"] ?? "none")")
+        let english = await withInterfaceLanguage("en") { UIText.settingsWindowStrings }
+        #expect(english["action.delete"] == "Remove…", "\(english["action.delete"] ?? "none")")
+        #expect(english["confirm.delete"] == "Remove “{name}”?", "\(english["confirm.delete"] ?? "none")")
+        // Must not change: the action's ID, the wire format's.
+        #expect(SettingsAction.delete == "delete")
+    }
+
+    @Test func theWindowsKeyStoreFailureSaysYiChu() async {
+        let windows = await withInterfaceLanguage("zh") { Platform.$override.withValue(Platform(terms: .windows)) { SettingsStore.couldntRemoveKey } }
+        #expect(windows == "无法从凭据管理器里移除：", "\(windows)")
+        let mac = await withInterfaceLanguage("zh") { Platform.$override.withValue(Platform(terms: .mac)) { SettingsStore.couldntRemoveKey } }
+        #expect(mac == "无法从钥匙串里移除：", "\(mac)")
+        let english = await withInterfaceLanguage("en") { Platform.$override.withValue(Platform(terms: .windows)) { SettingsStore.couldntRemoveKey } }
+        #expect(english == "Couldn't remove it from the Credential Manager: ", "\(english)")
     }
 
     @Test func theKeychainFailureSaysYiChu() throws {
