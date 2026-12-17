@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+# The agent pipeline v1's workflows read as data (aio-notes/gpt-079/pipeline-v1-delta.md W1–W7, T13–T17): one workflow
+# of three jobs (gate, build, publish), where each secret, token and runner is, and the draft rule of quality.yml and
+# the checkout of wiki-zh.yml. Written before the change (AGENTS.md rule 11): each test names its rule and fails until
+# v1 is in, but those in the class Guards, which pass today and must keep passing. Reads YAML with
+# test_pipeline_workflows.py's reader. Not in `make pipeline-check` until the implementer wires it with the fix.
+#
+#   python3 -B .github/agent/test_pipeline_v1_workflows.py
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_pipeline_workflows import WORKFLOWS, read_yaml  # noqa: E402
+
+AGENT = WORKFLOWS / "agent.yml"
+EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)
+PINNED = re.compile(r"@[0-9a-f]{40}$")
+
+
+def as_map(value) -> dict:
+    """A block map as the reader gives it, or a flow map (`{a: b, c: d}`) that it leaves as text."""
+    if isinstance(value, dict):
+        return value
+    text = str(value or "").strip()
+    if not (text.startswith("{") and text.endswith("}")):
+        return {"?": text}
+    pairs = [part.split(":", 1) for part in text[1:-1].split(",") if part.strip()]
+    return {k.strip(): v.strip().strip("'\"") for k, v in pairs}
+
+
+def steps(job: dict) -> list:
+    return job.get("steps") or []
+
+
+def all_workflows():
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        yield path.name, path.read_text(), read_yaml(path)
+
+
+class Agent(unittest.TestCase):
+    def setUp(self):
+        self.flow = read_yaml(AGENT)
+        self.jobs = self.flow["jobs"]
+
+    def test_the_queue_workflow_is_gone(self):
+        """W1/T13: agent-queue.yml does not exist."""
+        self.assertFalse((WORKFLOWS / "agent-queue.yml").exists())
+
+    def test_only_the_label_starts_it(self):
+        """W2/T13: `on` is exactly issues: labeled; no schedule, no workflow_dispatch; the gate's `if` names the two
+        labels and nothing about a schedule."""
+        self.assertEqual(self.flow["on"], {"issues": {"types": ["labeled"]}})
+        gate_if = self.jobs["gate"]["if"]
+        for word in ("github.event.label.name == 'agent:build'", "github.event.label.name == 'agent:fix'"):
+            self.assertIn(word, gate_if)
+        self.assertNotIn("schedule", repr(self.flow))
+
+    def test_the_gate(self):
+        """W3: ubuntu-latest; permissions exactly contents read + issues write; outputs issue, kind, base, digest; the
+        base from vars.AGENT_BASE and the issue's title and body from the event, each through env; `pipeline.py gate`;
+        the base branch checked with `git ls-remote --exit-code`."""
+        gate = self.jobs["gate"]
+        self.assertEqual(gate["runs-on"], "ubuntu-latest")
+        self.assertEqual(as_map(gate["permissions"]), {"contents": "read", "issues": "write"})
+        self.assertEqual(set(gate.get("outputs") or {}), {"issue", "kind", "base", "digest"})
+        envs = {k: v for s in steps(gate) for k, v in (s.get("env") or {}).items()}
+        values = " ".join(map(str, envs.values()))
+        for source in ("vars.AGENT_BASE", "github.event.issue.title", "github.event.issue.body"):
+            self.assertIn(source, values, f"the gate reads {source} through env")
+        scripts = "\n".join(s.get("run") or "" for s in steps(gate))
+        self.assertIn("pipeline.py gate", scripts)
+        source = (WORKFLOWS.parent / "agent/pipeline.py").read_text()
+        self.assertTrue("ls-remote --exit-code" in scripts or re.search(r"'ls-remote', '--exit-code'|\"ls-remote\", "
+                                                                         r"\"--exit-code\"", source))
+
+    def test_the_build_holds_nothing(self):
+        """W4/T14: permissions {}; runner exactly [self-hosted, macmini-agent]; no secret, no github.token, no GH_TOKEN
+        or GITHUB_TOKEN, no credential helper or extraheader; inputs only from needs.gate.outputs (and runner.temp);
+        no `read` step; concurrency agent-build, not cancelled; the artifact exactly result.json and mac.bundle."""
+        build = self.jobs["build"]
+        self.assertEqual(as_map(build["permissions"]), {})
+        self.assertEqual(build["runs-on"], ["self-hosted", "macmini-agent"])
+        text = repr(build)
+        for word in ("secrets.", "github.token", "GH_TOKEN", "GITHUB_TOKEN", "credential", "extraheader",
+                     "x-access-token", "AGENT_APP", "pipeline.py read"):
+            with self.subTest(word=word):
+                self.assertNotIn(word, text)
+        for expression in EXPRESSION.findall(text):
+            with self.subTest(expression=expression):
+                self.assertRegex(expression.strip(), r"^(needs\.gate\.outputs\.\w+|runner\.temp)$")
+        envs = {k: v for s in steps(build) for k, v in (s.get("env") or {}).items()}
+        for name in ("AGENT_BASE", "AGENT_KIND", "AGENT_DIGEST"):
+            self.assertIn(f"needs.gate.outputs.", envs.get(name, ""), name)
+        self.assertEqual(as_map(build["concurrency"]), {"group": "agent-build", "cancel-in-progress": "false"})
+        upload, = [s for s in steps(build) if "upload-artifact" in s.get("uses", "")]
+        self.assertEqual(sorted(Path(p).name for p in upload["with"]["path"].split()), ["mac.bundle", "result.json"])
+
+    def test_publish_holds_the_app_key_alone(self):
+        """W5/T15: ubuntu-latest, environment agent-app, permissions contents read + issues write; runs when the gate
+        gave an issue, always; the token step always (no condition on the build's outputs), for AllInOneIME only, with
+        contents and pull-requests write and nothing else; no `report` step; one `pipeline.py publish` step whose env
+        has AGENT_BASE and AGENT_DIGEST from the gate."""
+        publish = self.jobs["publish"]
+        self.assertEqual((publish["runs-on"], publish.get("environment")), ("ubuntu-latest", "agent-app"))
+        self.assertEqual(as_map(publish["permissions"]), {"contents": "read", "issues": "write"})
+        self.assertIn("always()", publish["if"])
+        self.assertIn("needs.gate.outputs.issue != ''", publish["if"])
+        self.assertFalse("needs.build.outputs" in repr(publish), "a publish step waits on the build's outputs")
+        self.assertFalse("pipeline.py report" in repr(publish), "the report step is still there")
+        token, = [s for s in steps(publish) if "create-github-app-token" in s.get("uses", "")]
+        given = token["with"]
+        self.assertEqual(given.get("repositories"), "AllInOneIME")
+        self.assertEqual({k: v for k, v in given.items() if k.startswith("permission-")},
+                         {"permission-contents": "write", "permission-pull-requests": "write"})
+        runs = [s for s in steps(publish) if "pipeline.py" in (s.get("run") or "")]
+        self.assertEqual(len(runs), 1)
+        self.assertIn("pipeline.py publish", runs[0]["run"])
+        for name in ("AGENT_BASE", "AGENT_DIGEST"):
+            self.assertIn("needs.gate.outputs.", (runs[0].get("env") or {}).get(name, ""), name)
+
+    def test_the_app_key_and_environment_in_one_job(self):
+        """W5/T15: across every workflow, exactly one job has environment agent-app (agent.yml's publish) and
+        secrets.AGENT_APP_PRIVATE_KEY appears in no other job."""
+        holders, keyed = [], []
+        for file, _, flow in all_workflows():
+            for name, job in (flow.get("jobs") or {}).items():
+                if job.get("environment") == "agent-app" or "agent-app" in repr(job.get("environment")):
+                    holders.append(f"{file}:{name}")
+                if "AGENT_APP_PRIVATE_KEY" in repr(job):
+                    keyed.append(f"{file}:{name}")
+        self.assertEqual(holders, ["agent.yml:publish"])
+        self.assertEqual(keyed, ["agent.yml:publish"])
+
+
+class Others(unittest.TestCase):
+    def test_mac_test_skips_drafts(self):
+        """W6/T16: quality.yml runs on opened, synchronize, reopened, ready_for_review; mac-test's `if` excludes
+        drafts (github.event.pull_request.draft)."""
+        quality = read_yaml(WORKFLOWS / "quality.yml")
+        types = (quality["on"]["pull_request"] or {}).get("types") or []
+        self.assertLessEqual({"opened", "synchronize", "reopened", "ready_for_review"}, set(types))
+        condition = quality["jobs"]["mac-test"].get("if", "")
+        self.assertRegex(condition, r"!\s*github\.event\.pull_request\.draft|github\.event\.pull_request\.draft\s*"
+                                    r"(==\s*false|!=\s*true)")
+
+    def test_wiki_keeps_no_token_in_its_checkout(self):
+        """W7/19/T16: wiki-zh.yml's checkout has persist-credentials false; github.token appears only in the push
+        step's env, never in a script."""
+        job = read_yaml(WORKFLOWS / "wiki-zh.yml")["jobs"]["translate"]
+        for step in steps(job):
+            if "actions/checkout" in step.get("uses", ""):
+                self.assertEqual((step.get("with") or {}).get("persist-credentials"), "false")
+            self.assertNotIn("${{", step.get("run") or "", step.get("name"))
+        holders = [s.get("name") for s in steps(job) if "github.token" in repr(s)]
+        self.assertEqual(holders, ["Push"])
+        push, = [s for s in steps(job) if s.get("name") == "Push"]
+        self.assertIn("github.token", repr(push.get("env")))
+
+
+class Guards(unittest.TestCase):
+    """What already holds (passes today) and must keep holding in v1."""
+
+    def test_the_three_jobs_and_their_runners(self):
+        flow = read_yaml(AGENT)
+        self.assertEqual(set(flow["jobs"]), {"gate", "build", "publish"})
+        self.assertEqual(flow["permissions"], {})
+        self.assertEqual(flow["jobs"]["build"]["runs-on"], ["self-hosted", "macmini-agent"])
+        self.assertEqual(flow["jobs"]["publish"]["runs-on"], "ubuntu-latest")
+
+    def test_the_gate_admits_admin_and_maintain_only(self):
+        """W3: the role from `.role_name`, of the label's sender; only admin|maintain go on."""
+        gate = read_yaml(AGENT)["jobs"]["gate"]
+        script = "\n".join(s.get("run") or "" for s in steps(gate))
+        self.assertIn(".role_name", script)
+        self.assertRegex(script, r"\n\s*admin\|maintain\)")
+        self.assertNotRegex(script, r"admin\|maintain\|\w|write\)|triage\)")
+        self.assertIn("github.event.sender.login", repr(gate))
+
+    def test_checkouts_pinned_and_without_credentials(self):
+        for name, job in read_yaml(AGENT)["jobs"].items():
+            for step in steps(job):
+                if "uses" in step:
+                    self.assertRegex(step["uses"], PINNED, f"{name}: {step['uses']}")
+                if "actions/checkout" in step.get("uses", ""):
+                    self.assertEqual(step["with"]["persist-credentials"], "false", name)
+
+    def test_no_event_text_in_a_script(self):
+        """No `${{ }}` in agent.yml's scripts: event text (title, body, labels, logins) reaches them only via env."""
+        for name, job in read_yaml(AGENT)["jobs"].items():
+            for step in steps(job):
+                self.assertNotIn("${{", step.get("run") or "", f"{name}: {step.get('name')}")
+
+    def test_no_event_expression_in_any_run_of_any_workflow(self):
+        """T16 (broadened): no `${{ github.event.* }}` inside a `run:` of any workflow."""
+        for file, _, flow in all_workflows():
+            for name, job in (flow.get("jobs") or {}).items():
+                for step in steps(job):
+                    for expression in EXPRESSION.findall(step.get("run") or ""):
+                        self.assertNotIn("github.event", expression, f"{file}:{name}")
+
+    def test_the_agents_runner_is_only_the_build(self):
+        """T17: macmini-agent in no workflow but agent.yml's build; no macmini-ci in agent.yml; review keeps its
+        draft guard."""
+        for file, text, flow in all_workflows():
+            for name, job in (flow.get("jobs") or {}).items():
+                if "macmini-agent" in repr(job.get("runs-on")):
+                    self.assertEqual(f"{file}:{name}", "agent.yml:build")
+        self.assertNotIn("macmini-ci", AGENT.read_text())
+        self.assertIn("!github.event.pull_request.draft", read_yaml(WORKFLOWS / "review.yml")["jobs"]["review"]["if"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)
