@@ -168,7 +168,7 @@ struct WeekStatsTests {
         #expect(text.barLabels == ["–", "–", "–", "4", "3", "–", "–"])
         #expect(text.weekdayLabels(forShare: false) == ["一", "二", "三", "四", "今天", "六", "日"])
         #expect(text.weekdayLabels(forShare: true) == ["一", "二", "三", "四", "五", "六", "日"])
-        #expect(text.commandHint == "在输入框开头打 @，可以看到全部指令")
+        #expect(text.commandHint == "在行首打 @，可以看到全部命令")
         #expect(text.clipboardFooter.contains("只记次数，不记内容"))
         #expect(text.clipboardFooter.contains("1"))
     }
@@ -201,7 +201,7 @@ struct WeekStatsTests {
         #expect(week.sourceCounts.plugin == 19)
         #expect(WeekStatsText(week, language: "zh-Hans").otherCommands == "另外 4 个指令共 32 次")
         #expect(WeekStatsText(Clock().recorder().snapshot(for: .current), language: "zh-Hans").commandHint ==
-                "在输入框开头打 @，可以看到全部指令")
+                "在行首打 @，可以看到全部命令")
     }
 
     @Test func sharingHidesOnlyOwnNamesByRankAndKeepsThePageUnchanged() {

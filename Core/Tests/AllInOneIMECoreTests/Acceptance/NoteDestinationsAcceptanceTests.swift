@@ -679,7 +679,7 @@ struct NoteDestinationsAcceptanceTests {
             NotionAPI.error(status: status, body: Data(#"{"object":"error","status":\#(status),"code":"\#(code)","message":"x"}"#.utf8))
                 .message(language: "en")
         }
-        #expect(text(401, "unauthorized") == "The Notion token isn't valid: paste a new one in Settings → Plugins")
+        #expect(text(401, "unauthorized") == "The Notion token isn't valid: paste a new one in Settings → Commands → Notes")
         #expect(text(403, "restricted_resource") == "The Notion page isn't shared with your integration: ··· → Connections")
         #expect(text(404, "object_not_found") == "The Notion page isn't shared with your integration: ··· → Connections")
         #expect(text(429, "rate_limited") == "Notion is busy: try again in a moment")
@@ -691,7 +691,7 @@ struct NoteDestinationsAcceptanceTests {
         let target = try ND.pageSettings().notion
         let session = NDNotionStub.session()
         let answers: [(NDReply, String)] = [
-            (NDNotion.error(401, "unauthorized"), "The Notion token isn't valid: paste a new one in Settings → Plugins"),
+            (NDNotion.error(401, "unauthorized"), "The Notion token isn't valid: paste a new one in Settings → Commands → Notes"),
             (NDNotion.error(403, "restricted_resource"), "The Notion page isn't shared with your integration: ··· → Connections"),
             (NDNotion.error(404, "object_not_found"), "The Notion page isn't shared with your integration: ··· → Connections"),
             (NDNotion.error(429, "rate_limited"), "Notion is busy: try again in a moment"),
@@ -723,7 +723,7 @@ struct NoteDestinationsAcceptanceTests {
                 _ = try await destination.save(ND.draft("Groceries\nmilk"))
                 Issue.record("saved without a token or a target")
             } catch {
-                #expect(ND.english(error) == "Notion isn't set up: Settings → Plugins → Notes", "\(error)")
+                #expect(ND.english(error) == "Notion isn't set up: Settings → Commands → Notes", "\(error)")
             }
         }
         #expect(NDRoutes.shared.requests(unused).isEmpty)

@@ -54,22 +54,25 @@ struct Settings075MacTests {
     }
 
     /// "The settings search finds each moved control on its new page": each by its own title, in both interface languages
-    /// (the jargon list shown: a list named), and by the command it belongs to.
+    /// (the jargon list shown: a list named), and by the command it belongs to. (Cleanup 0.7.9, R9, by the acceptance
+    /// author: "@improve also translates" has a row, its Restore Default row, only while it is on: searched with it on.)
     @Test func theSearchFindsEachMovedRowOnTheAIPage() throws {
+        func variant(_ row: String) -> Settings075Child.Variant { row == "improveTranslates" ? .improveOn : .jargon }
         var asks: [Ask] = []
         for interface in Self.interfaces {
-            asks += Self.aiCommands.map { Ask(.jargon, interface, "title:" + $0) }
+            asks += Self.aiCommands.map { Ask(variant($0), interface, "title:" + $0) }
             asks += ["@improve", "@translate", "@question"].map { Ask(.jargon, interface, $0) }
+            asks.append(Ask(.improveOn, interface, "@improve"))
         }
         let report = try Settings075Child.run(asks)
         for interface in Self.interfaces {
             for row in Self.aiCommands {
-                let found = report.found(Ask(.jargon, interface, "title:" + row))
+                let found = report.found(Ask(variant(row), interface, "title:" + row))
                 #expect(found?.contains(.init(row, Self.page(row))) == true, "\(interface): searching \(row)'s title lists \(found ?? []): \(report)")
             }
             for (command, rows) in [("@improve", ["improveTranslates"]), ("@translate", ["outputLanguages"]),
                                     ("@question", ["questionContinueIn", "rememberQuestions"])] {
-                let found = report.found(Ask(.jargon, interface, command))
+                let found = report.found(Ask(command == "@improve" ? .improveOn : .jargon, interface, command))
                 for row in rows {
                     #expect(found?.contains(.init(row, Self.page(row))) == true, "\(interface): searching \(command) lists \(found ?? []): \(report)")
                 }
@@ -127,9 +130,9 @@ struct Settings075MacTests {
 
 enum Settings075Child {
     /// The config a search is made with: the default (Chinese and English typed); with a jargon list named (its row
-    /// shown); with `useSelection` off.
+    /// shown); with `useSelection` off; with `improveTranslates` on (cleanup 0.7.9, R9: its row shows only then).
     enum Variant: String, Sendable {
-        case plain, jargon, selectionOff
+        case plain, jargon, selectionOff, improveOn
     }
 
     /// What the child is asked: a search (`query`: what is typed, or "title:<row>", the row's own title in the interface
@@ -280,6 +283,7 @@ MainActor.assumeIsolated {
         case "plain": break
         case "jargon": config.jargonFile = "~/team-jargon.txt"
         case "selectionOff": config.useSelection = false
+        case "improveOn": config.improveTranslates = true
         default:
             print("FAIL no variant \(variant)")
             exit(2)

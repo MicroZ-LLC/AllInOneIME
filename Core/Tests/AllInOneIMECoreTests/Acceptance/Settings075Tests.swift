@@ -143,13 +143,15 @@ struct Settings075Tests {
         #expect(Config.allKeys.contains("useSelection") && Config.allKeys.contains("rememberQuestions"))
     }
 
-    /// The moved fields, set in the document, write the keys they always wrote.
+    /// The moved fields, set in the document, write the keys they always wrote. (Cleanup 0.7.9, R9.4, by the acceptance
+    /// author: `improveTranslates` is a field of the document only while it is on, so the file starts with it on and the
+    /// field, Restore Default's way, sets it off.)
     @Test func theMovedFieldsWriteTheSameKeys() async throws {
-        let (service, url) = try service(Self.config("en"))
+        let (service, url) = try service(Self.config("en", #""improveTranslates": true"#))
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let changes: [(String, AIConfig.JSONValue)] = [
             ("outputLanguages", .array([.string("ja"), .string("en")])),
-            ("improveTranslates", .bool(true)),
+            ("improveTranslates", .bool(false)),
             ("jargonFile", .string("~/team-jargon.txt")),
             ("rememberQuestions", .bool(false)),
         ]
@@ -159,10 +161,10 @@ struct Settings075Tests {
         }
         let config = try Config.load(from: url)
         #expect(config.outputLanguages.map(\.code) == ["ja", "en"])
-        #expect(config.improveTranslates && config.jargonFile == "~/team-jargon.txt" && !config.rememberQuestions)
+        #expect(!config.improveTranslates && config.jargonFile == "~/team-jargon.txt" && !config.rememberQuestions)
         let keys = try Self.fileKeys(url)
         #expect(keys["outputLanguages"] as? [String] == ["ja", "en"])
-        #expect(keys["improveTranslates"] as? Bool == true)
+        #expect(keys["improveTranslates"] as? Bool == false || keys["improveTranslates"] == nil)
         #expect(keys["jargonFile"] as? String == "~/team-jargon.txt")
         #expect(keys["rememberQuestions"] as? Bool == false)
     }
