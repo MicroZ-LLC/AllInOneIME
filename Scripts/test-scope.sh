@@ -5,7 +5,7 @@
 # method or the Mac mini; update: the updater's end-to-end test too (`make update-test`, Scripts/test-update.sh, in
 # mac-test). The core's own tests run in the Core repository's gate, on its own pull requests: a change here reaches the
 # core only through its pin (Package.swift, Package.resolved). A path counts for
-#   - neither: the docs nobody's tests read (docs/, site/, AGENTS.md, CLAUDE.md);
+#   - neither: the docs nobody's tests read (docs/, AGENTS.md, CLAUDE.md);
 #   - mac: anything else: Sources/, Tests/, Scripts/, Resources/, the files the shell's tests read (README.md,
 #     CHANGELOG.md and their translations, THIRD_PARTY_NOTICES.md, LICENSE), .github/, the Package files (the core's
 #     pin), the Makefile, a new folder.
@@ -26,7 +26,7 @@ set -eu
 mac=false update=false
 while IFS= read -r path || [ -n "$path" ]; do
     case $path in
-    '' | docs/* | site/* | AGENTS.md | CLAUDE.md) ;;
+    '' | docs/* | AGENTS.md | CLAUDE.md) ;;
     *) mac=true ;;
     esac
     case $path in

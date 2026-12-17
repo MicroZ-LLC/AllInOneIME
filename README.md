@@ -2024,11 +2024,11 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
    added atop each language (`**New:** …`, `**新功能：** …`) and the disk image's SHA-256 line at the end, as earlier
    releases have them.
 7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"` (a sentence or two each): writes
-   `site/public/update-v2.json` (version, build and minimum macOS read from the apps, the asset's address, size and SHA-256,
+   `public/update-v2.json` in the website's repository, MicroZ-LLC/AllInOneIME-site, checked out beside this one
+   (`../AllInOneIME-site`, or where `SITE_DIR` says) (version, build and minimum macOS read from the apps, the asset's address, size and SHA-256,
    the release notes' address and the summary) and signs it into `update-v2.json.sig` with the key from the login keychain
-   (`allinoneime-releases-signing`; macOS may ask to allow access). Commit both on a branch and merge it into `mainline`
-   through a pull request: `mainline` and `release-*` take no direct push (`Scripts/protect-branches.sh`), only a PR whose
-   "Quality gate" and "review" checks passed. 0.7.1 and later read update-v2.json;
+   (`allinoneime-releases-signing`; macOS may ask to allow access). Commit both there, in the website's repository, and don't push them yet.
+   0.7.1 and later read update-v2.json;
    `update.json` (and its `.sig`), which 0.7.0 and earlier read, is written as well only for a release whose apps still
    have the old system identity, 0.7.1 (the last version those can install), and is left as it is from 0.7.2 on: it names
    0.7.1 for good, which moves AllInOneIME to the new identity.
@@ -2037,7 +2037,7 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
    along, and macOS asks once more for the permissions you gave it (Accessibility, Paste from Other Apps, Automation,
    Contacts, Reminders, Notifications); About says which."` and `UPDATE_SUMMARY_ZH="AllInOneIME 换成自己的系统身份：设置和密钥都会
    带过来，macOS 会再问一次你给过它的权限（辅助功能、从其他 App 粘贴、自动化、通讯录、提醒事项、通知），「关于」页会说是哪些。"`.
-8. Deploy the site (`cd site && npx wrangler@4 deploy`), only once the release's assets download: the apps check once a day,
+8. Push that commit to the website's repository's `main`, which deploys the site (its `Deploy` workflow), only once the release's assets download: the apps check once a day,
    and `AllInOneIME --check-update` shows what they see.
 9. In [the core's repository](https://github.com/MicroZ-LLC/AllInOneIME-Core), a pull request from `release-<version>`
    into its `mainline`; merge it (a merge commit). Then cut the next `release-<next>` from `mainline` in both
@@ -2086,7 +2086,7 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
 
 - **Quality gate** (`.github/workflows/quality.yml`): `make lint`, and `make test` (`make test-mac`) on the
   maintainer's Mac, with the pinned core's tests that need the input method or that Mac. A pull request runs the tests
-  only when its files can affect them (`Scripts/test-scope.sh`: `docs/` or `site/` alone don't); a push to `mainline`
+  only when its files can affect them (`Scripts/test-scope.sh`: `docs/` alone doesn't); a push to `mainline`
   or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline) runs on the
   maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
   on every push to `release-*`. Run `make check` before you push. The core's own tests run in

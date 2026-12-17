@@ -1,11 +1,12 @@
 #!/bin/bash
-# The website's panel pictures (site/public/images/panel-swipe.jpg, panel-swipe-zh.jpg): the menu bar panel drawn
+# The website's panel pictures (public/images/panel-swipe.jpg, panel-swipe-zh.jpg in MicroZ-LLC/AllInOneIME-site, the
+# website's repository, checked out beside this one unless OUT-DIR says otherwise): the menu bar panel drawn
 # offscreen by `--showcase … site` (the colorful backdrop without its slide's text, 1520:900 around the panel), scaled
-# to 1520 × 900 and written as JPEG. Usage: Scripts/make-site-images.sh APP-BINARY [OUT-DIR (default site/public/images)]
+# to 1520 × 900 and written as JPEG. Usage: Scripts/make-site-images.sh APP-BINARY [OUT-DIR (default ../AllInOneIME-site/public/images)]
 set -euo pipefail
 bin=${1:?usage: make-site-images.sh APP-BINARY [OUT-DIR]}
 root=$(cd "$(dirname "$0")/.." && pwd)
-out=${2:-$root/site/public/images}
+out=${2:-$root/../AllInOneIME-site/public/images}
 mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
