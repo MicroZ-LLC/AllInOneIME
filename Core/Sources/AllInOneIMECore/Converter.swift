@@ -259,27 +259,18 @@ public final class Converter: Sendable {
             return
         }
         let stream = self.stream(protected, route, drafts: ai)
-        func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: command == .question || ai, unfenced: ai, complete: complete)
-            return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
-        }
-        var text = ""
-        var firstToken: TimeInterval?
-        var stopReason: String?
-        for try await event in stream {
-            if case let .messageStop(reason) = event { stopReason = reason }
-            guard event.apply(to: &text) else { continue }
-            if firstToken == nil { firstToken = elapsed() }
-            if text.utf8.count > Self.maxOutputBytes { stopReason = "max_tokens"; break }
+        let drafts = command == .question || ai
+        let (text, firstToken, stopReason) = try await Self.readStream(stream, since: started) { text, firstToken in
             continuation.yield(ConversionUpdate(
-                result: answer(text, complete: false), rawText: text, isFinal: false, elapsed: elapsed(),
-                firstTokenLatency: firstToken, fromCache: false, hidden: hidden, shortened: shortened, note: note,
-                answeredBy: answeredBy))
+                result: Self.commandResult(text, drafts: drafts, unfenced: ai, complete: false, redaction: redaction), rawText: text,
+                isFinal: false, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false, hidden: hidden,
+                shortened: shortened, note: note, answeredBy: answeredBy))
         }
         try Task.checkCancellation()
         // Cut off at the token limit, the text still reads as an answer: keep it (an AI command's without the version it
         // was writing then: `whole`), but don't cache it.
-        let final = Self.whole(text, ai: ai, stopReason: stopReason).map { answer($0, complete: true) } ?? .empty
+        let final = Self.whole(text, ai: ai, stopReason: stopReason)
+            .map { Self.commandResult($0, drafts: drafts, unfenced: ai, complete: true, redaction: redaction) } ?? .empty
         // Only control tags: no answer to keep (`AnswerTags`).
         if !final.isEmpty, stopReason != "max_tokens", !AnswerTags.isTagsOnly(text, request: AnswerTags.request(command, input: rawInput, turns: turns)) { cache.withLock { $0.set(key, final) } }
         continuation.yield(ConversionUpdate(
@@ -300,10 +291,6 @@ public final class Converter: Sendable {
                               started: ContinuousClock.Instant, ai: Bool, told: [QuestionChat.Round], question: String,
                               tagsRequest: [String], continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
-        func answer(_ text: String, complete: Bool) -> ConversionResult {
-            let lines = Self.lines(text, drafts: true, unfenced: ai, complete: complete)
-            return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
-        }
         var text = ""
         var firstToken: TimeInterval?
         var latest = SessionReply(text: ""), cut = false
@@ -315,15 +302,17 @@ public final class Converter: Sendable {
                 if firstToken == nil, !text.isEmpty { firstToken = elapsed() }
                 if text.utf8.count > Self.maxOutputBytes { cut = true; break }
                 continuation.yield(ConversionUpdate(
-                    result: answer(text, complete: false), rawText: text, isFinal: false, elapsed: elapsed(),
-                    firstTokenLatency: firstToken, fromCache: false, hidden: hidden, shortened: shortened, answeredBy: answeredBy,
+                    result: Self.commandResult(text, drafts: true, unfenced: ai, complete: false, redaction: redaction), rawText: text,
+                    isFinal: false, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false, hidden: hidden,
+                    shortened: shortened, answeredBy: answeredBy,
                     newConversation: reply.newConversation, tokens: reply.tokens))
             }
         } catch let error as ClaudeSessionError where !text.isEmpty {
             throw DescribedError(message: error.description(for: session.backend.agent))
         }
         try Task.checkCancellation()
-        let final = Self.whole(text, ai: ai, stopReason: cut ? "max_tokens" : nil).map { answer($0, complete: true) } ?? .empty
+        let final = Self.whole(text, ai: ai, stopReason: cut ? "max_tokens" : nil)
+            .map { Self.commandResult($0, drafts: true, unfenced: ai, complete: true, redaction: redaction) } ?? .empty
         // An answer of only control tags is no round of the conversation (`AnswerTags`: asked again); the earlier rounds
         // told with it were sent all the same.
         let current = QuestionChat.Round(question: question, answer: final.versions.first?.text ?? "")
@@ -375,6 +364,31 @@ public final class Converter: Sendable {
     static func seconds(since start: ContinuousClock.Instant) -> TimeInterval {
         let d = ContinuousClock.now - start
         return Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
+    }
+
+    /// A provider's answer read from `stream`: its text (each delta added, a replacement in its place), when its first
+    /// text came (seconds since `started`) and why it stopped. `progress` is told the text and that time after each change
+    /// of the text; past `maxOutputBytes` the reading stops there, as if cut off at the token limit ("max_tokens").
+    static func readStream(_ stream: AsyncThrowingStream<BedrockStreamEvent, Error>, since started: ContinuousClock.Instant,
+                           _ progress: (_ text: String, _ firstToken: TimeInterval?) -> Void = { _, _ in }) async throws
+        -> (text: String, firstToken: TimeInterval?, stopReason: String?) {
+        var text = ""
+        var firstToken: TimeInterval?
+        var stopReason: String?
+        for try await event in stream {
+            if case let .messageStop(reason) = event { stopReason = reason }
+            guard event.apply(to: &text) else { continue }
+            if firstToken == nil { firstToken = seconds(since: started) }
+            if text.utf8.count > maxOutputBytes { stopReason = "max_tokens"; break }
+            progress(text, firstToken)
+        }
+        return (text, firstToken, stopReason)
+    }
+
+    /// A command's answer `text` as the result's one version (`lines`), its hidden values put back (`redaction`).
+    static func commandResult(_ text: String, drafts: Bool, unfenced: Bool, complete: Bool, redaction: Redaction?) -> ConversionResult {
+        let lines = Self.lines(text, drafts: drafts, unfenced: unfenced, complete: complete)
+        return ConversionResult(versions: [CandidateLine(redaction?.restore(lines, complete: complete) ?? lines, isComplete: complete)])
     }
 
     /// `config` as it applies in `app` (`Config.applying`); nothing is sent from an app with no AI.

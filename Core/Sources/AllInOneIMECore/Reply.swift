@@ -398,17 +398,10 @@ extension Converter {
                 CandidateLine(redaction?.restore(line.text, complete: line.isComplete) ?? line.text, isComplete: line.isComplete)
             })
         }
-        var text = ""
-        var firstToken: TimeInterval?
-        var stopReason: String?
         var last = ConversionResult.empty
-        for try await event in stream {
-            if case let .messageStop(reason) = event { stopReason = reason }
-            guard event.apply(to: &text) else { continue }
-            if firstToken == nil { firstToken = elapsed() }
-            if text.utf8.count > Self.maxOutputBytes { stopReason = "max_tokens"; break }
+        let (text, firstToken, stopReason) = try await Self.readStream(stream, since: started) { text, firstToken in
             let result = replies(text, final: false)
-            guard result != last else { continue }
+            guard result != last else { return }
             last = result
             continuation.yield(ConversionUpdate(result: result, rawText: text, isFinal: false, elapsed: elapsed(),
                                                 firstTokenLatency: firstToken, fromCache: false, hidden: hidden))

@@ -416,24 +416,7 @@ extension Converter {
         }
         let request = Prompt.translateModeRequest(for: input, target: target, tone: tone, config: config)
         let stream = self.stream(redaction?.protect(request, sent: sent) ?? request, route)
-        var text = ""
-        var firstToken: TimeInterval?
-        var stopReason: String?
-        for try await event in stream {
-            if case let .messageStop(reason) = event { stopReason = reason }
-            if case let .textDelta(delta) = event {
-                text += delta
-            } else if case let .textReplaced(whole) = event {
-                text = whole
-            } else {
-                continue
-            }
-            if firstToken == nil { firstToken = elapsed() }
-            if text.utf8.count > Self.maxOutputBytes {
-                stopReason = "max_tokens"
-                break
-            }
-        }
+        let (text, firstToken, stopReason) = try await Self.readStream(stream, since: started)
         try Task.checkCancellation()
         let parsed = Self.finalResult(text, stopReason: stopReason, output: nil, translations: [target])
         let final = redaction?.restore(parsed) ?? parsed
