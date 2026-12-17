@@ -314,11 +314,6 @@ extension Output: Codable {
 public struct WireErrorCode: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.singleValueContainer()
-        try c.encode(rawValue)
-    }
     public var description: String { rawValue }
 
     /// Bad length or invalid UTF-8/JSON: fatal, the sender closes.
@@ -378,17 +373,6 @@ public struct Hello: Codable, Equatable, Sendable {
         pid = try c.decodeIfPresent(UInt32.self, forKey: .pid)
         tid = try c.decodeIfPresent(UInt32.self, forKey: .tid)
         capabilities = try c.decodeIfPresent([String].self, forKey: .capabilities) ?? []
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(versions, forKey: .versions)
-        try c.encode(client, forKey: .client)
-        try c.encode(platform, forKey: .platform)
-        try c.encode(arch, forKey: .arch)
-        try c.encodeIfPresent(pid, forKey: .pid)
-        try c.encodeIfPresent(tid, forKey: .tid)
-        try c.encode(capabilities, forKey: .capabilities)
     }
 
     /// The client capability for the `allowForeground` op (§9).
@@ -752,21 +736,19 @@ extension EngineFrame: Codable {
         try c.encode(v, forKey: .v)
         try c.encode(id, forKey: .id)
         try c.encode(message.type, forKey: .type)
+        try c.encodeIfPresent(message.re, forKey: .re)
         switch message {
-        case let .welcome(re, welcome):
-            try c.encode(re, forKey: .re)
+        case let .welcome(_, welcome):
             try welcome.encode(to: encoder)
-        case let .result(re, handled, outputs):
-            try c.encode(re, forKey: .re)
+        case let .result(_, handled, outputs):
             try c.encodeUnlessDefault(handled, forKey: .handled)
             try c.encodeUnlessDefault(outputs, forKey: .outputs)
-        case let .error(re, code, message, versions):
-            try c.encodeIfPresent(re, forKey: .re)
+        case let .error(_, code, message, versions):
             try c.encode(code, forKey: .code)
             try c.encode(message, forKey: .message)
             try c.encodeIfPresent(versions, forKey: .versions)
-        case let .pong(re):
-            try c.encode(re, forKey: .re)
+        case .pong:
+            break
         case let .apply(sid, focus, outputs):
             try c.encode(sid, forKey: .sid)
             try c.encode(focus, forKey: .focus)
@@ -774,8 +756,7 @@ extension EngineFrame: Codable {
         case let .bye(reason, retryMs):
             try c.encode(reason, forKey: .reason)
             try c.encodeUnlessDefault(retryMs, forKey: .retryMs)
-        case let .settings(re, answer):
-            try c.encode(re, forKey: .re)
+        case let .settings(_, answer):
             try c.encode(answer.revision, forKey: .revision)
             try c.encodeIfPresent(answer.document, forKey: .document)
             try c.encodeIfPresent(answer.problem, forKey: .problem)
