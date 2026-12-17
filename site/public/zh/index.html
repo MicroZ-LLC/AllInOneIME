@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AllInOneIME — 读得到上下文，@reply 一下就好</title>
-<meta name="description" content="读得到上下文的 macOS 输入法：在任何 App 里打 @reply，它读你眼前的对话，用对方的语言写好三个回复。也可以打 @ 再随便写：一个问题、要润色或翻译的句子、一个算式、要打开的 App。用你自己的 AI 服务，免费，源码公开。也是完整的拼音输入法。">
+<title>AllInOneIME — 在哪打字，就在哪和 AI 对话</title>
+<meta name="description" content="macOS 输入法：在任何 App 里打 @，后面写你想做的事：一个问题、要润色或翻译的句子、一个算式、要打开的 App，按回车就行。用你自己的 AI 服务，免费，源码公开。也是完整的拼音输入法。">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="alternate" hreflang="en" href="https://allinoneime.com/">
 <link rel="alternate" hreflang="zh-Hant-TW" href="https://allinoneime.com/zh-tw/">
-<meta property="og:title" content="AllInOneIME — 读得到上下文，@reply 一下就好">
-<meta property="og:description" content="在 Mac 的任何 App 里打 @reply：它读你眼前的对话，写好三个回复。也可以打 @ 再随便写：问 AI、润色或翻译、算算式、打开 App。">
+<meta property="og:title" content="AllInOneIME — 在哪打字，就在哪和 AI 对话">
+<meta property="og:description" content="在 Mac 的任何 App 里打 @，后面写你想做的事：问 AI、润色或翻译、算算式、打开 App。最可能要做的排在第一行。">
 <meta property="og:image" content="https://allinoneime.com/images/one-at-zh.png">
 <meta property="og:url" content="https://allinoneime.com/zh/">
 <link rel="stylesheet" href="/style.css">
@@ -37,8 +37,8 @@
     <div class="wrap">
       <img class="hero-icon" src="/images/icon.png" alt="AllInOneIME">
       <div class="eyebrow">macOS 输入法</div>
-      <h1>读得到上下文，<br>@reply 一下就好。</h1>
-      <p class="lead">在 Mac 的任何 App 里打 <code>@reply</code>：它读你正在打字的那个窗口里的对话，用对方的语言写好三个回复。按回车就上屏。</p>
+      <h1>在哪打字，<br>就在哪和 AI 对话。</h1>
+      <p class="lead">在 Mac 的任何 App 里打 <code>@</code>，后面写你想做的事：一个问题、要润色或翻译的句子、一个算式、要打开的 App。最可能要做的排在第一行，按回车就行。</p>
       <div class="cta">
         <a class="btn btn-primary" href="/download">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.2.1 2.3-.6 3-1.5z"/></svg>
@@ -47,38 +47,9 @@
         <a class="btn btn-ghost" href="https://github.com/MicroZ-LLC/AllInOneIME">在 GitHub 上看</a>
       </div>
       <p class="fineprint">免费 · macOS 14 及以上 · Apple 芯片和 Intel 都能用 · 经过 Apple 公证</p>
-      <div class="shot fade">
-        <div class="demo" role="img" aria-label="在 Slack 的对话里打 @reply 再写几个字：候选框写明读到了这段对话，列出三个回复任选">
-          <div class="demo-app">Slack · #launch</div>
-          <p class="demo-msg"><b>Maya</b>Can you join the launch review tomorrow at 3?</p>
-          <p class="demo-msg"><b>Maya</b>It should take about 30 minutes.</p>
-          <p class="demo-field"><span>@reply</span> 可以，但问能不能改到 4 点</p>
-          <div class="demo-read">Slack：对话，12 条消息</div>
-          <div class="demo-row on"><kbd>1</kbd><span>Yes, I can join! Could we make it 4 pm instead of 3?</span></div>
-          <div class="demo-row"><kbd>2</kbd><span>Count me in. Would 4 pm work for everyone?</span></div>
-          <div class="demo-row"><kbd>3</kbd><span>Sure, though 4 pm would suit me better. Can we move it?</span></div>
-          <div class="demo-foot"><kbd>⏎</kbd>上屏<kbd>⌘R</kbd>再写三条</div>
-        </div>
-      </div>
+      <div class="shot fade"><img src="/images/one-at-zh.png" alt="@ 后面打算式、App 名的拼音首字母、带时间的一句话或一个问题：最可能要做的排在第一行"></div>
     </div>
   </div>
-
-  <section class="tight">
-    <div class="wrap">
-      <div class="section-head fade">
-        <h2>你在看什么，它都知道。</h2>
-        <p>不用复制粘贴，也不用切到聊天窗口。你正在打字的窗口就是上下文：只在本机读，按了回车才发出去。</p>
-      </div>
-      <div class="grid fade">
-        <div class="card"><div class="cmd"><span class="dot" style="background:#10b981">↩</span>聊天里</div><p>在 Slack、信息、WhatsApp 或 Telegram 里打 <code>@reply</code>，带上你打字那一栏里的对话。回复是聊天的语气，用对方的语言。</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">✉</span>邮件和浏览器里</div><p>在邮件 App 里，每个回复都是一封完整的邮件，语气正式。在 Chrome、Safari、Edge、Arc 或 Brave 里带上网页，或者只带你正在写的那个回复框所在的讨论。</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#8b5cf6">✎</span>说怎么回</div><p>后面用任何语言写你的意思：<code>@reply 委婉拒绝</code>。⌘R 再写三条；打「更短」再按回车接着改。</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#3b82f6">?</span>就着它提问</div><p>打 <code>@</code> 再写请求，比如「总结这个」，列表里会有一行「问 AI · 带上眼前的内容」：同一个窗口和你的问题一起发，这一行写明要带上什么。</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#f59e0b">▣</span>读不到的地方</div><p>有些 App（比如微信）不让读。截一张图，打 <code>@reply</code> 再按 ⌃V：截图里的文字在本机读出来，图片本身哪里都不去。</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#334155">●</span>先让你看到</div><p>发出去之前，候选框先写明读到了什么，比如「Slack：对话，12 条消息」。通过「辅助功能」读，从不截屏；设置里一个开关就能关掉。</p></div>
-      </div>
-    </div>
-  </section>
 
   <section id="features">
     <div class="wrap">
@@ -92,7 +63,36 @@
         <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">↗</span>App 和网址</div><p><code>@xtsz</code> 就是「系统设置」：App 的中文名，用拼音或首字母也能找到。文件夹和网址也一样，回车打开。</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#ef4444">◷</span>提醒</div><p><code>@明天下午3点开会</code>，回车就加到「提醒事项」里，时间是明天 15:00。</p></div>
       </div>
-      <div class="shot fade"><img src="/images/one-at-zh.png" alt="@ 后面打算式、App 名的拼音首字母、带时间的一句话或一个问题：最可能要做的排在第一行"></div>
+    </div>
+  </section>
+
+  <section id="reply">
+    <div class="wrap">
+      <div class="section-head fade">
+        <h2>读得到上下文，<br>@reply 一下就好。</h2>
+        <p>在任何 App 里打 <code>@reply</code>：它读你正在打字的那个窗口里的对话，用对方的语言写好三个回复。不用复制粘贴，也不用切到聊天窗口。你正在打字的窗口就是上下文：只在本机读，按了回车才发出去。</p>
+      </div>
+      <div class="shot fade">
+        <div class="demo" role="img" aria-label="在 Slack 的对话里打 @reply 再写几个字：候选框写明读到了这段对话，列出三个回复任选">
+          <div class="demo-app">Slack · #launch</div>
+          <p class="demo-msg"><b>Maya</b>Can you join the launch review tomorrow at 3?</p>
+          <p class="demo-msg"><b>Maya</b>It should take about 30 minutes.</p>
+          <p class="demo-field"><span>@reply</span> 可以，但问能不能改到 4 点</p>
+          <div class="demo-read">Slack：对话，12 条消息</div>
+          <div class="demo-row on"><kbd>1</kbd><span>Yes, I can join! Could we make it 4 pm instead of 3?</span></div>
+          <div class="demo-row"><kbd>2</kbd><span>Count me in. Would 4 pm work for everyone?</span></div>
+          <div class="demo-row"><kbd>3</kbd><span>Sure, though 4 pm would suit me better. Can we move it?</span></div>
+          <div class="demo-foot"><kbd>⏎</kbd>上屏<kbd>⌘R</kbd>再写三条</div>
+        </div>
+      </div>
+      <div class="grid fade">
+        <div class="card"><div class="cmd"><span class="dot" style="background:#10b981">↩</span>聊天里</div><p>在 Slack、信息、WhatsApp 或 Telegram 里打 <code>@reply</code>，带上你打字那一栏里的对话。回复是聊天的语气，用对方的语言。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">✉</span>邮件和浏览器里</div><p>在邮件 App 里，每个回复都是一封完整的邮件，语气正式。在 Chrome、Safari、Edge、Arc 或 Brave 里带上网页，或者只带你正在写的那个回复框所在的讨论。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#8b5cf6">✎</span>说怎么回</div><p>后面用任何语言写你的意思：<code>@reply 委婉拒绝</code>。⌘R 再写三条；打「更短」再按回车接着改。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#3b82f6">?</span>就着它提问</div><p>打 <code>@</code> 再写请求，比如「总结这个」，列表里会有一行「问 AI · 带上眼前的内容」：同一个窗口和你的问题一起发，这一行写明要带上什么。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#f59e0b">▣</span>读不到的地方</div><p>有些 App（比如微信）不让读。截一张图，打 <code>@reply</code> 再按 ⌃V：截图里的文字在本机读出来，图片本身哪里都不去。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#334155">●</span>先让你看到</div><p>发出去之前，候选框先写明读到了什么，比如「Slack：对话，12 条消息」。通过「辅助功能」读，从不截屏；设置里一个开关就能关掉。</p></div>
+      </div>
     </div>
   </section>
 
