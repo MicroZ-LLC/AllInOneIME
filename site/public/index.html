@@ -72,7 +72,7 @@
         <div class="split-text">
           <span class="tag">@improve</span>
           <h3>Say it better, right where you wrote it.</h3>
-          <p>Type <code>@</code> and a rough sentence: Improve comes first. Return gives three versions: natural, more formal, shorter. Always in the language you wrote. Not quite? Type what to change, “shorter” or “for my boss”, and press Return again. Its prompt is yours to edit in Settings.</p>
+          <p>Type <code>@improve</code> and a rough sentence, or <code>@</code> and the sentence, then pick Improve. Return gives three versions: natural, more formal, shorter. Always in the language you wrote. Not quite? Type what to change, “shorter” or “for my boss”, and press Return for another round. Its prompt is yours to edit in Settings.</p>
           <p>Pick one with a digit, or press Shift-Return for the first. <code>0</code> keeps what you typed.</p>
         </div>
         <div class="shot"><img src="/images/improve.png" alt="@improve on a rough sentence: polished versions to pick" loading="lazy"></div>
@@ -86,8 +86,8 @@
         <div class="split-text">
           <span class="tag">@translate · @question</span>
           <h3>Translate into your languages. Ask anything.</h3>
-          <p><code>@translate</code> writes a line in each language you add: Spanish, French, German, Japanese, Chinese and more, in your order. A sentence in another language gets Translate first.</p>
-          <p>A question gets Ask AI first, and the answer shows in place: insert it, or copy it with ⌘C.</p>
+          <p><code>@translate</code> writes a line in each language you add: Spanish, French, German, Japanese, Chinese and more, in your order. With one language, it gives three versions in it.</p>
+          <p>A question, or any sentence, gets Ask AI first, and the answer shows in place: insert it with ⇧Return, or copy it with ⌘C. Writing an email or a reply? It offers two or three finished versions to pick.</p>
         </div>
         <div class="shot"><img src="/images/commands.png" alt="Type @ for the command list; @question and a question, then Return for the answer" loading="lazy"></div>
       </div>
@@ -98,11 +98,13 @@
     <div class="wrap">
       <div class="section-head fade">
         <h2>Keep asking. Set it up by saying so.</h2>
-        <p>An answer leads to the next question. A setting is a sentence away, and a check of your whole setup a click.</p>
+        <p>An answer leads to the next question, and can start from what's already on your screen. A setting is a sentence away, and a check of your whole setup a click.</p>
       </div>
       <div class="grid fade">
-        <div class="card"><div class="cmd"><span class="dot" style="background:#a855f7">⇄</span>Conversations</div><p>After an answer, type the next question and press ⇧Return: the panel becomes the conversation, five rounds by default.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#a855f7">⇄</span>Conversations</div><p>After an answer, type the next question and press Return: the panel becomes a chat, for as many rounds as you like.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#f97316">↗</span>Hand it off</div><p>⌘Return takes the conversation, as you saw it, on to your coding agent (Claude Code …), Claude or ChatGPT.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">◫</span>What's in front</div><p>Ask about the window you're typing in without copying it: a chat's conversation, the page in your browser, the files selected in Finder. A second row, “Ask AI · with what's in front”, says what would go.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#10b981">↩</span>@reply</div><p>Writes three replies to the message you're answering, in the other person's language and the app's tone. Say how: <code>@reply politely decline</code>. A screenshot pasted with ⌃V works too.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#a855f7">✦</span>Settings in a sentence</div><p>Type “candidates in a column” or “use Claude” in Settings' search: each change shows old → new before it's applied, with Undo. Never your keys.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#22c55e">✚</span>Troubleshoot</div><p>Settings → About → Troubleshoot checks the input method, your AI provider, permissions and language packs, with a button for what it can fix. Ask it why something fails.</p></div>
       </div>
@@ -116,10 +118,10 @@
         <p>The answer isn't quite right? Say what to change. Something in it is private? It needn't reach the AI.</p>
       </div>
       <div class="grid fade">
-        <div class="card"><div class="cmd"><span class="dot" style="background:#3b82f6">↻</span>Refine</div><p>Type <code>shorter</code> or <code>more formal</code> after the results and press ⇧Return: new ones replace them in place, as often as you like.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#3b82f6">↻</span>Refine</div><p>Every AI command is a conversation: type <code>shorter</code> or <code>more formal</code> under the results and press Return for a new round, as often as you like. The earlier rounds stay above.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#14b8a6">▭</span>On the selection</div><p>Select text in any app and type <code>@</code>: translate or improve it, reply to it in a chat app, or ask about it. The version you pick replaces it.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#f59e0b">▦</span>Per app</div><p>Each app learns the input you start in there. Turn AI off in the apps you choose.</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#334155">●</span>Hide sensitive info</div><p>Turn it on, and emails, phone numbers, card numbers, keys and your own words become placeholders before the AI sees them, then come back in the result.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#334155">●</span>Hide sensitive info</div><p>On by default on a new install: emails, phone numbers, card numbers, keys and your own words become placeholders before the AI sees them, then come back in the result.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">◎</span>Apple Intelligence</div><p>On a Mac with Apple Intelligence (macOS 26), use the model built into macOS: no key, no cost, nothing leaves the Mac.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#22c55e">↓</span>Updates</div><p>A notification says when a new version is out; Update installs it in a click, checked against a signed manifest first.</p></div>
       </div>
@@ -134,10 +136,10 @@
       </div>
       <div class="grid fade">
         <div class="card"><div class="cmd"><span class="dot" style="background:#f97316">✦</span>@agent</div><p>Hands a task to your coding agent (Claude Code, Gemini CLI, Kiro CLI …); Claude Code can work in the background and notify you when it's done.</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#eab308">✎</span>@note</div><p>Saves the text to Notes, line breaks and all.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#eab308">✎</span>@note</div><p>Saves the text to Notes, Notion or a folder of Markdown files such as an Obsidian vault, line breaks and all.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">›_</span>@js</div><p>Runs a line of JavaScript and inserts the result. For Python, add <code>@py</code> from Settings' examples.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#10b981">✉</span>@imessage</div><p>Sends an iMessage without leaving the app you're in.</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#64748b">⌃V</span>Clipboard history</div><p>⌃V lists what you copied, text and images; point at an image for a larger preview.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#64748b">⌃V</span>Clipboard history</div><p>⌃V lists what you copied, text and images; type to filter it, and point at an image for a larger preview.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#8b5cf6">＋</span>Your own</div><p>Your own AI instructions, programs or web links, and plugins like <code>@stock</code> or <code>@calculator</code> from a signed library.</p></div>
       </div>
     </div>
@@ -164,7 +166,7 @@
         <div class="split-text">
           <span class="tag">Menu bar</span>
           <h3>Your notes, reminders and Claude tasks, a click away.</h3>
-          <p>Click the ∞ in the menu bar for what you saved with <code>@note</code>, the reminders you added, and the tasks Claude Code is working on. Swipe a row left to clear it.</p>
+          <p>Click the ∞ in the menu bar for widgets on one pane of glass: the notes you saved with <code>@note</code>, your reminders to tick off, this week's commands, and the tasks Claude Code is working on. Swipe a row left to clear it.</p>
           <p>It's glass like the rest of macOS, and follows your system settings.</p>
         </div>
         <div class="shot plain"><img src="/images/panel-swipe.jpg" alt="The menu bar panel: notes, reminders and Claude tasks on frosted glass" loading="lazy"></div>
@@ -176,18 +178,18 @@
     <div class="wrap">
       <div class="section-head fade">
         <h2>Your AI. Your keys. Your Mac.</h2>
-        <p>Start with AllInOneIME Cloud, 200 free requests a day with no key to set up, or bring your own key for the provider you choose. Either way, it talks to the AI only when you ask it to.</p>
+        <p>Start with AllInOneIME Cloud, 200 free requests a day with no key to set up; use the Claude Code, Codex, Antigravity or Kiro CLI you already subscribe to; or bring your own key for the provider you choose. Either way, it talks to the AI only when you ask it to.</p>
       </div>
       <div class="pillars fade">
-        <div class="card pillar"><h4>Nothing sent until you pick</h4><p>What you type after <code>@</code> stays on your Mac until you pick an AI row; Autocomplete, if you turn it on, sends at a pause. No AI rows during secure input, such as a password field.</p></div>
+        <div class="card pillar"><h4>Nothing sent until you pick</h4><p>What you type after <code>@</code> stays on your Mac until you pick an AI row; Autocomplete, if you turn it on, sends at a pause. The window in front is read on your Mac, and goes along only when you pick its row. No AI rows during secure input, such as a password field.</p></div>
         <div class="card pillar"><h4>Keys in your keychain</h4><p>API keys stay in the macOS keychain, and each goes only to the service it was saved for.</p></div>
         <div class="card pillar"><h4>On-device where it can be</h4><p>The rows after <code>@</code> are worked out on your Mac; sums, apps, folders and <code>@reminder</code> never leave it.</p></div>
-        <div class="card pillar"><h4>Sensitive values hidden</h4><p>Optionally, emails, numbers, keys and words you list are replaced with placeholders on your Mac before a request goes out.</p></div>
+        <div class="card pillar"><h4>Sensitive values hidden</h4><p>On a new install, emails, phone and card numbers, keys and the words you list are replaced with placeholders on your Mac before a request goes out. You can turn it off.</p></div>
         <div class="card pillar"><h4>Or no cloud at all</h4><p>Choose Apple Intelligence on macOS 26, and the model built into your Mac answers. In apps you choose, no AI runs at all.</p></div>
         <div class="card pillar"><h4>Signed and notarized</h4><p>Signed with a Developer ID and notarized by Apple. An update installs only after it's checked against a signed manifest.</p></div>
       </div>
       <div class="providers fade">
-        <span>AllInOneIME Cloud, no key</span><span>Amazon Bedrock</span><span>Claude API</span><span>Gemini</span><span>OpenAI</span><span>DeepSeek</span><span>Ollama, on your Mac</span><span>Apple Intelligence, on your Mac</span>
+        <span>AllInOneIME Cloud, no key</span><span>Claude Code, Codex, Antigravity or Kiro CLI, your subscription</span><span>Amazon Bedrock</span><span>Claude API</span><span>Gemini</span><span>OpenAI</span><span>DeepSeek</span><span>Ollama, on your Mac</span><span>Apple Intelligence, on your Mac</span>
       </div>
     </div>
   </section>
@@ -198,8 +200,9 @@
         <div class="split-text">
           <span class="tag">Input languages</span>
           <h3>English, Chinese, French, Korean and Hindi.</h3>
-          <p>Type English, Chinese in pinyin (built on Rime and rime-ice, with fuzzy pinyin) in Simplified or Traditional characters (Taiwan or Hong Kong), French on its own keyboard layout, Korean Hangul, or Hindi in Devanagari from Latin letters. Tap Shift for the next one.</p>
+          <p>Type English, Chinese by full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick (built on Rime and rime-ice, with fuzzy pinyin and shape codes) in Simplified or Traditional characters (Taiwan or Hong Kong), French on its own keyboard layout, Korean Hangul, or Hindi in Devanagari from Latin letters. Tap Shift, or Caps Lock if you prefer, for the next one.</p>
           <p>Right-click a pinyin candidate to remove it for good; Settings brings it back.</p>
+          <p>A Code input sits beside the languages, with keywords and snippets for Python, Java, Go, TypeScript, JavaScript, C or C++.</p>
           <p>Chinese, Korean and Hindi are language packs, downloaded when you add them.</p>
         </div>
         <div class="shot"><img src="/images/settings-chinese.png" alt="Settings → Input: Chinese in Traditional characters (Taiwan), with fuzzy pinyin" loading="lazy"></div>
