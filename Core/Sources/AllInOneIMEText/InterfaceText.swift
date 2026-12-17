@@ -116,32 +116,33 @@ public enum InterfaceText {
     /// The text in the interface language `language` (`InterfaceLanguage`): `chinese` for Simplified Chinese,
     /// `english` for English, else the translation `lookup` has (by `key`, if given), or `english` without one.
     public static func text(_ chinese: UIString, _ english: UIString, key: String? = nil, language: String) -> String {
-        switch language {
-        case "zh-Hans": return chinese.text
-        case "en": return english.text
-        default: return text(chinese, english, key: key, language: language, lookup: lookup)
+        chosen(chinese, english, language: language) {
+            lookup(key ?? english.format, language).flatMap { fill($0, english.arguments) }
         }
     }
 
     /// `text`, with the translations from `lookup` rather than the process's.
     public static func text(_ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
                             lookup: Lookup) -> String {
-        switch language {
-        case "zh-Hans": return chinese.text
-        case "en": return english.text
-        default: return lookup(key ?? english.format, language).flatMap { fill($0, english.arguments) } ?? english.text
+        chosen(chinese, english, language: language) {
+            lookup(key ?? english.format, language).flatMap { fill($0, english.arguments) }
         }
     }
 
     /// `text`, with the translations in `app`'s `<language>.lproj`.
     public static func text(_ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
                             app: Bundle) -> String {
+        chosen(chinese, english, language: language) {
+            bundle(language, app: app).flatMap { translate(english, key: key ?? english.format, in: $0) }
+        }
+    }
+
+    /// `chinese` in Simplified Chinese, `english` in English, else what `translated` finds, or `english` without it.
+    private static func chosen(_ chinese: UIString, _ english: UIString, language: String, translated: () -> String?) -> String {
         switch language {
         case "zh-Hans": return chinese.text
         case "en": return english.text
-        default:
-            guard let bundle = bundle(language, app: app) else { return english.text }
-            return translate(english, key: key ?? english.format, in: bundle) ?? english.text
+        default: return translated() ?? english.text
         }
     }
 
