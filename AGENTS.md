@@ -42,7 +42,7 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
    tests use `throws` and `#require`. *Why: a crash in an input method takes the user's typing with it.*
 8. **Small units.** New functions at most 60 lines of code, complexity 15, types 400 lines, files 400 lines of code
    (not counting comments and blank lines); a file over 400 today may not grow, so a change there moves code out first
-   **(checked: SwiftLint, Scripts/check-ratchet.sh)**. *Why: what one reviewer can hold in their head.*
+   **(checked: SwiftLint, `make ratchet`: the core's Scripts/check-ratchet.sh)**. *Why: what one reviewer can hold in their head.*
 9. **Match the code around it**: naming, idiom, comment density (comments say why), Swift 6 strict concurrency. No
    style rules beyond that; no unrelated refactors, version bumps or reformatting in a change.
    *Why: reviewable diffs.*

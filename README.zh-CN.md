@@ -1418,7 +1418,7 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
 `Scripts/import-translations.py <文件夹> --core <核心仓库的一份 clone>` 合进去；它从不改英文，占位符和 key 对不上的译文不收。核心里的文字也用界面语言的代码，用同一个查找表（`InterfaceText.lookup`，由各个 App 设置：macOS 上是它的
 `.lproj`；别的平台用 `StringCatalog` 读 catalog 里的表）。
 
-代码结构：这个仓库是 macOS App；各平台共用的核心是一个独立的 Swift 包，在自己的仓库 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 里（能单独在 macOS、Linux 和 Windows 上编译和测试：那边的 `make check`），有自己的 pull request 和 Quality gate。这里的 `Package.swift` 把它固定在一个提交上（`coreRevision`，核心 `release-<版本>` 上的提交；发布时改成版本号 `exact:`，那边打上 `v<版本>` 标签），SwiftPM 把它 checkout 到 `.build/checkouts/AllInOneIME-Core`（`Scripts/core-dir.sh` 会打印位置）。要在核心的改动上构建：`swift package edit allinoneime-core --path <你的核心 clone>`（`swift package unedit allinoneime-core` 结束）；两个仓库都要改时，先开核心的 pull request，再在这里开一个固定到它的 head 的（核心那个合并之前，`make lint` 的 `core-pin` 不通过）。Windows App 目前暂停开发，在单独的仓库 MicroZ-LLC/AllInOneIME-Windows 里，基于核心的标签。
+代码结构：这个仓库是 macOS App；各平台共用的核心是一个独立的 Swift 包，在自己的仓库 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 里（能单独在 macOS、Linux 和 Windows 上编译和测试：那边的 `make check`），有自己的 pull request 和 Quality gate。这里的 `Package.swift` 把它固定在一个提交上（`coreRevision`，核心 `release-<版本>` 上的提交；发布时改成版本号 `exact:`，那边打上 `v<版本>` 标签），SwiftPM 把它 checkout 到 `.build/checkouts/AllInOneIME-Core`（`Scripts/core-dir.sh` 会打印位置）。要在核心的改动上构建：`swift package edit allinoneime-core --path <你的核心 clone>`（`swift package unedit allinoneime-core` 结束）；两个仓库都要改时，先开核心的 pull request，再在这里开一个固定到它的 head 的（核心那个合并之前，`make lint` 的 `core-pin` 不通过；分支名不是 `<版本>/<名字>` 或 `release-<版本>` 时它认不出是哪个版本，要自己说：`make lint LINT_BASE=origin/release-<版本>`）。Windows App 目前暂停开发，在单独的仓库 MicroZ-LLC/AllInOneIME-Windows 里，基于核心的标签。
 
 - 核心的 [`Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore)：Bedrock 客户端、SigV4、提示词、两级输入状态机（含命令），不依赖 AppKit
 - 核心的 [`Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText)：界面文字及其语言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在没有 `.lproj` 的平台上直接读 catalog 的 `StringCatalog`）；设置启动器只链接它（`AllInOneIMECore` 重新导出它）
@@ -1433,13 +1433,11 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
 发布新版本（应用内更新读 https://allinoneime.com/update-v2.json，用发布专用的密钥签名）：
 
 1. 核心的版本号，在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里：开一个 pull request，在它的 `release-<版本>`
-   上改 `Sources/AllInOneIMECore/AppVersion.swift`，Quality gate 通过后合并（用 merge commit）。再给合并后的 head 打上
-   `v<版本>` 标签：`git fetch <核心的 remote> release-<版本>`，然后 `git push <核心的 remote> FETCH_HEAD:refs/tags/v<版本>`。
-   发布固定的就是这个提交，Windows 版（MicroZ-LLC/AllInOneIME-Windows）也基于这个标签；标签打了就不再移动。
+   上改 `Sources/AllInOneIMECore/AppVersion.swift`，Quality gate 通过后合并（用 merge commit）。先不要打标签：标签打了就不再移动，
+   所以要等这个仓库用这个提交通过检查之后再打（第 2 步的最后）。
 2. 发布提交，在这个仓库里，从 `release-<版本>` 开一个分支 `<版本>/release`：
-   - 把核心固定到它的版本：`Package.swift` 里核心的依赖把 `revision: coreRevision` 换成 `exact: "<版本>"`（删掉
-     `coreRevision` 这个常量），再 `swift package resolve`，它把版本和打了标签的提交写进 `Package.resolved`。
-     `make core-pin` 检查这两个文件一致、标签就是固定的提交、核心的 `AppVersion.string` 就是 `<版本>`。
+   - 把核心固定到它改完版本号、合并后的那个提交，和平时一样按 revision 固定：`Package.swift` 里的 `coreRevision`
+     改成它，再 `swift package resolve`。
    - 改三个 Info.plist（`AppVersionTests` 会检查它们和核心的 `AppVersion.swift` 一致）。
    - 写更新日志：`mkdir -p build && python3 Scripts/changelog.py release <版本> <YYYY-MM-DD> > build/release-notes.md`
      把两份更新日志里未发布的那一节标上日期，并把 `changes/` 里的片段加进去（每个改动写一个，见 AGENTS.md 第 15 条），
@@ -1448,6 +1446,14 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
      `release-<版本>` 的 pull request，等它的「Quality gate」和「review」都通过后合并。
    - 在没锁屏的 Mac 上跑 `make test-screen`：需要真的在屏幕上画窗口的测试，Mac mini 锁屏时 CI 会跳过它们（Quality 的运行会
      给出警告并写进摘要，每周的健康报告也会统计）。除非发布提交自己的 Quality 运行没有跳过它们，这一步不能省。
+   - 到这里，gate、`make test-screen` 和真机检查都在这个提交上通过了，才给核心打标签：
+     `git push <核心的 remote> <固定的那个提交>:refs/tags/v<版本>`。发布固定的就是这个提交，Windows 版
+     （MicroZ-LLC/AllInOneIME-Windows）也基于这个标签。核心仓库的「Release tags」规则不允许移动或删除它：
+     打完标签之后才发现的核心问题，只能发新版本。
+   - 再开一个小的 pull request 合并到 `release-<版本>`，固定到标签：`Package.swift` 里核心的依赖把
+     `revision: coreRevision` 换成 `exact: "<版本>"`（删掉 `coreRevision` 这个常量），再 `swift package resolve`，
+     它把版本和同一个提交写进 `Package.resolved`。`make core-pin` 检查这两个文件一致、标签就是固定的提交、核心的
+     `AppVersion.string` 就是 `<版本>`。核心的代码还是同一个提交，变的只有固定的写法。
 3. 发布的 pull request：从 `release-<版本>` 合并到 `mainline`（它的 gate 会按发布再检查一次固定：`exact:`，有标签）。
    「Quality gate」和「review」都通过后合并，再给合并提交打标签：
    `git fetch origin && git tag v<版本> <合并提交> && git push origin v<版本>`。第 4 到 8 步都在这个标签上做（`git checkout v<版本>`）。
@@ -1518,7 +1524,7 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
   （`Scripts/test-scope.sh`：只改 docs/ 或 site/ 的不用跑）；推到 `mainline` 或 `release-*` 时总是跑。改动涉及更新器、
   安装器、核心的固定版本或 App 的构建方式时，以及每次推到 `release-*` 时，维护者的 Mac 上还会跑更新器的端到端测试
   （`make update-test`，不联网）。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
-  里跑，用 GitHub 的 Linux、macOS 和 Windows 机器（那边的 `make check`，或者 `Scripts/test.sh`，它在 Linux 上也能跑）。
+  里跑，以 macOS 的结果为准，Linux 和 Windows 也跑、暂时不作数（那边的 `make check`，或者 `Scripts/test.sh`，它在 Linux 上也能跑）。
 - **review**（`.github/workflows/review.yml`）：另一个模型（Codex CLI，没有时用 Claude Code）按 AGENTS.md 独立审查改动，
   在 pull request 上留一条评论。只有高把握的正确性或隐私问题才会让它失败。
 

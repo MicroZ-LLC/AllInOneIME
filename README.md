@@ -1937,7 +1937,8 @@ commit on the core's `release-<version>`; at a release its version, `exact:`, ta
 checks it out in `.build/checkouts/AllInOneIME-Core` (`Scripts/core-dir.sh` prints where). To build on a change to the
 core, `swift package edit allinoneime-core --path <your clone of it>` (`swift package unedit allinoneime-core` ends it);
 a change that needs both repositories is a core pull request first, then one here that pins its head (`make lint`'s
-`core-pin` fails until the core's is merged). The Windows app, on hold, is in its own repository,
+`core-pin` fails until the core's is merged; on a branch not named `<version>/<name>` or `release-<version>` it can't tell
+the release, so say it: `make lint LINT_BASE=origin/release-<version>`). The Windows app, on hold, is in its own repository,
 MicroZ-LLC/AllInOneIME-Windows, on the core's tags.
 
 - [`Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore) (the core's): Bedrock client, SigV4, prompts, the two-level input state machine (including commands); no AppKit dependency
@@ -1963,14 +1964,11 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
 
 1. The core's version, in [the core's repository](https://github.com/MicroZ-LLC/AllInOneIME-Core): a pull request on
    its `release-<version>` bumps `Sources/AllInOneIMECore/AppVersion.swift`; merge it once its Quality gate passes
-   (with a merge commit). Then tag the merged head `v<version>`: `git fetch <the core's remote> release-<version>` and
-   `git push <the core's remote> FETCH_HEAD:refs/tags/v<version>`. That is the commit the release pins, and the tag the
-   Windows shell (MicroZ-LLC/AllInOneIME-Windows) builds on; a tag is never moved.
+   (with a merge commit). Don't tag it yet: a tag is never moved, so it waits until this Mac has passed its checks
+   with that commit (the end of step 2).
 2. The release commit, here, on a branch `<version>/release` off `release-<version>`:
-   - Pin the core's release: in `Package.swift`, the core's dependency takes `exact: "<version>"` in place of
-     `revision: coreRevision` (and the `coreRevision` constant goes); then `swift package resolve`, which writes the
-     version and the tagged commit into `Package.resolved`. `make core-pin` checks the pair, that the tag is the pinned
-     commit and that the core's `AppVersion.string` is `<version>`.
+   - Pin the core's merged version commit, by revision as during the cycle: `coreRevision` in `Package.swift` takes
+     it, then `swift package resolve`.
    - Bump the three Info.plists (`AppVersionTests` checks they agree with the core's `AppVersion.swift`).
    - Write the changelogs: `mkdir -p build && python3 Scripts/changelog.py release <version> <YYYY-MM-DD> >
      build/release-notes.md` dates the unreleased section of both, with the fragments in `changes/` added to it (each
@@ -1982,6 +1980,15 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
    - On an unlocked Mac, `make test-screen`: the tests that need windows drawn on screen, which CI skips while the Mac
      mini's screen is locked (its Quality run says so in a warning and in its summary, and the weekly health report
      counts the runs that skipped them). Not optional unless the release commit's own Quality run didn't skip them.
+   - Only now, with the gate, `make test-screen` and the on-screen checks passed on that commit, tag the core:
+     `git push <the core's remote> <the pinned commit>:refs/tags/v<version>`. That is the commit the release pins, and
+     the tag the Windows shell (MicroZ-LLC/AllInOneIME-Windows) builds on. The core's "Release tags" rule refuses to
+     move or delete it: a core bug found after this needs a new version.
+   - Pin the tag, in a second small pull request into `release-<version>`: in `Package.swift`, the core's dependency
+     takes `exact: "<version>"` in place of `revision: coreRevision` (and the `coreRevision` constant goes); then
+     `swift package resolve`, which writes the version and the same commit into `Package.resolved`. `make core-pin`
+     checks the pair, that the tag is the pinned commit and that the core's `AppVersion.string` is `<version>`. The
+     core's code is the same commit's as before, so nothing but the pin's form changes.
 3. The release pull request, from `release-<version>` into `mainline` (its gate checks the pin as a release's again:
    `exact:`, tagged). Merge it once its "Quality gate" and "review" pass, then tag its merge commit:
    `git fetch origin && git tag v<version> <its merge commit> && git push origin v<version>`. Steps 4 to 8 work
@@ -2083,7 +2090,7 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline) runs on the
   maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
   on every push to `release-*`. Run `make check` before you push. The core's own tests run in
-  [its repository](https://github.com/MicroZ-LLC/AllInOneIME-Core)'s Quality gate, on GitHub's Linux, macOS and Windows machines (`make check` there,
+  [its repository](https://github.com/MicroZ-LLC/AllInOneIME-Core)'s Quality gate: macOS decides it, Linux and Windows run too and don't yet (`make check` there,
   or `Scripts/test.sh`, which runs them on Linux too).
 - **review** (`.github/workflows/review.yml`): an independent review of the diff against AGENTS.md by another model
   (Codex CLI, else Claude Code), as one comment on the pull request. It fails only for a high-confidence correctness
