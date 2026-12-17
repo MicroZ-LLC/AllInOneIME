@@ -16,9 +16,10 @@ import Testing
 // How it is seen: the Mac's real CandidateView, compiled with AppKit into a small program as CandidatePanelLayoutTests
 // and PanelContrastTests do, shows one strip in which the same candidate comes twice, once with a reading too long to fit
 // beside it and once with none. The reading not drawn means the two cells are drawn alike: the same text frame, no cut
-// (`RowLayout.cut` nil), and the same pixels (both not highlighted, rendered with `cacheDisplay`). Neither is the first
-// cell (the first may be as wide as the row: `cellTextLimit`). A reading that fits widens its cell beside its twin
-// without one; a candidate too long alone is still cut (`cut` set).
+// (`RowLayout.cut` nil), and the same pixels beside their number keycaps (both not highlighted, rendered with
+// `cacheDisplay`; the keycaps, 2 and 3, differ). Neither is the first cell (the first may be as wide as the row:
+// `cellTextLimit`). A reading that fits widens its cell beside its twin without one; a candidate too long alone is
+// still cut (`cut` set).
 @Suite(.serialized)
 struct Cleanup079ReadingNeverCutAcceptanceTests {
     @Test func aReadingTooLongBesideItsCandidateIsNotDrawn() throws {
@@ -114,6 +115,12 @@ private enum ReadingChild {
             return panel
         }
 
+        /// The part of a cell beside its number keycap: the two cells compared are candidates 2 and 3, so their keycaps differ.
+        static func beside(_ layout: CandidateView.RowLayout) -> NSRect {
+            NSRect(x: layout.labelFrame.maxX, y: layout.frame.minY,
+                   width: layout.frame.maxX - layout.labelFrame.maxX, height: layout.frame.height)
+        }
+
         /// The pixels of `rect` of `view`, as it draws them.
         static func pixels(_ view: NSView, _ rect: NSRect) -> (width: Int, height: Int, bytes: [UInt8])? {
             guard let rep = view.bitmapImageRepForCachingDisplay(in: rect) else { return nil }
@@ -140,7 +147,7 @@ private enum ReadingChild {
                    "R10.1: the cell with the long reading is \(layouts[1].textFrame.size), its twin without one \(layouts[2].textFrame.size)")
             expect(layouts[1].frame.size == layouts[2].frame.size,
                    "R10.1: cell sizes \(layouts[1].frame.size) / \(layouts[2].frame.size)")
-            if let a = pixels(view, layouts[1].frame), let b = pixels(view, layouts[2].frame) {
+            if let a = pixels(view, beside(layouts[1])), let b = pixels(view, beside(layouts[2])) {
                 let same = a.width == b.width && a.height == b.height && a.bytes.count == b.bytes.count
                 let differing = same ? zip(a.bytes, b.bytes).filter { abs(Int($0) - Int($1)) > 8 }.count : Int.max
                 expect(same && differing <= a.bytes.count / 200,
