@@ -182,7 +182,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -658,16 +658,21 @@ test-screen: deps
 # baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
-# against its table: Scripts/test-scope-test.sh); the core's pin (Scripts/check-core-pin.sh, after its own test: the
-# pinned commit is on the Core repository's release branch, and never moves back; needs the network), after
-# core-resolved (Scripts/core-resolved.sh: Package.swift and Package.resolved agree before SwiftPM reads them, resolving
-# changes neither, and the core's checkout is at the pin, unchanged), which runs first: every other rule here runs the
-# core's scripts from that checkout.
+# against its table: Scripts/test-scope-test.sh); the agent pipeline's own test (.github/agent/test_pipeline.py: who
+# gets a token, what --finish does next, the bundles it publishes, what it puts back, the pin it computes; offline);
+# the core's pin (Scripts/check-core-pin.sh, after its own test: the pinned commit is on the Core repository's release
+# branch, and never moves back; needs the network), after core-resolved (Scripts/core-resolved.sh: Package.swift and
+# Package.resolved agree before SwiftPM reads them, resolving changes neither, and the core's checkout is at the pin,
+# unchanged), which runs first: every other rule here runs the core's scripts from that checkout.
 # LINT_BASE=<a branch> (CI: the PR's base) also fails when a baseline went up or the pin moved back since it, or a
 # changelog's unreleased section was edited by hand. CORE_PIN_BASE=<a commit> (CI: a push's previous commit) is the
 # base of the pin's alone; with neither, core-pin compares with origin/<the branch it goes into>, as last fetched. `make lint-baseline` lowers the baselines after a fix. `make check`
 # is everything a PR has to pass: lint, then test. The core's own lint is the Core repository's.
-lint: core-resolved core-pin swiftlint ratchet strings-check changelog-check scope-check
+# `make lint-local` is lint without the pinned part (core-resolved, core-pin), which refuses an edited core: what the
+# agent pipeline and its agents run with the core's clone edited in (.github/agent/rules.md).
+lint: core-resolved core-pin lint-local
+
+lint-local: swiftlint ratchet strings-check changelog-check scope-check pipeline-check
 
 swiftlint:
 	"$(CORE)/Scripts/swiftlint.sh"
@@ -687,6 +692,9 @@ changelog-check:
 
 scope-check:
 	Scripts/test-scope-test.sh
+
+pipeline-check:
+	python3 -B .github/agent/test_pipeline.py
 
 lint-baseline:
 	"$(CORE)/Scripts/swiftlint.sh" --write-baseline
