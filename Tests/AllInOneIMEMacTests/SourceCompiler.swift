@@ -38,7 +38,8 @@ public enum SourceCompiler {
             arguments += ["-framework", framework]
         }
         arguments += ["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]
-        arguments += sources + extraObjects + (try libraryObjects(in: products)) + ["-o", executable.path]
+        arguments += sources + (try atStart(for: sources, repository: repository)) + extraObjects
+            + (try libraryObjects(in: products)) + ["-o", executable.path]
         Scratch.removeAtExit(executable)
         try copyCoreResources(from: products, besides: executable)
         let asked = Date()
@@ -59,16 +60,80 @@ public enum SourceCompiler {
             return path
         }
     }
-    private static let platform = PlatformPath()
+    private static let platform = Remembered<String>()
 
-    private final class PlatformPath: @unchecked Sendable {
+    /// What every child does as it starts, before its main.swift, so that it depends on nothing of the Mac that runs
+    /// the tests but what it is given:
+    /// - It keeps no window state (`ApplePersistenceIgnoreState`, as `-ApplePersistenceIgnoreState YES` would set it):
+    ///   AppKit otherwise looks for saved state at the first event, in ~/Library/Autosave Information, and on the Mac
+    ///   mini every open of that folder stalled 5 to 22 s and failed (EINTR, 2026-12-17; other Library folders opened at
+    ///   once), so a child's first event came seconds late and its timed waits ran out (StartFieldSettleTests: "never
+    ///   settled"). Set here, the one place every child is built: a hundred tests start their own.
+    /// - One compiled from the input method's SecureInput.swift is told secure input is off (`SecureInput.probe`): the
+    ///   Mac may hold secure input itself (the Mac mini's lock screen took it on 2026-12-16 and kept it, and the
+    ///   children's controllers handed their keys on), and a child's fields are its own. A child that wants it on sets
+    ///   it itself (the probe, or its session's `secureInputActive`).
+    private static func atStart(for sources: [String], repository: URL) throws -> [String] {
+        var files = try initializer("no_saved_state", repository: repository, """
+            import Foundation
+
+            @_cdecl("allinoneime_tests_no_saved_state")
+            public func allinoneimeTestsNoSavedState() {
+                let defaults = UserDefaults.standard
+                var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+                arguments["ApplePersistenceIgnoreState"] = true
+                defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+            }
+
+            """)
+        if sources.contains(where: { $0.hasSuffix("/Sources/AllInOneIME/SecureInput.swift") }) {
+            files += try initializer("secure_input_off", repository: repository, """
+                @_cdecl("allinoneime_tests_secure_input_off")
+                public func allinoneimeTestsSecureInputOff() { SecureInput.probe = { nil } }
+
+                """)
+        }
+        return files
+    }
+
+    /// `swift`, which defines the C function `allinoneime_tests_<name>`, and a C initializer that calls it as the child
+    /// starts: no Swift runs before main.swift. Written and compiled once, by the first compile that wants it.
+    private static func initializer(_ name: String, repository: URL, _ swift: String) throws -> [String] {
+        try initializers.withLock { made in
+            if let files = made?[name] { return files }
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("source-compiler-\(name)-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let source = folder.appendingPathComponent("\(name).swift")
+            let initializer = folder.appendingPathComponent("\(name).c")
+            let object = folder.appendingPathComponent("\(name).o")
+            Scratch.removeAtExit(object)
+            try swift.write(to: source, atomically: true, encoding: .utf8)
+            try """
+                void allinoneime_tests_\(name)(void);
+                __attribute__((constructor)) static void start(void) { allinoneime_tests_\(name)(); }
+
+                """.write(to: initializer, atomically: true, encoding: .utf8)
+            let clang = try run(["clang", "-c", initializer.path, "-o", object.path], repository: repository,
+                                timeout: 60)
+            guard clang.status == 0 else {
+                throw CompileError("compiling \(initializer.lastPathComponent):\n\(clang.output)")
+            }
+            made = (made ?? [:]).merging([name: [source.path, object.path]]) { $1 }
+            return [source.path, object.path]
+        }
+    }
+    private static let initializers = Remembered<[String: [String]]>()
+
+    /// A value worked out once, by the first compile that wants it, while the others wait.
+    private final class Remembered<Value>: @unchecked Sendable {
         private let lock = NSLock()
-        private var path: String?
+        private var value: Value?
 
-        func withLock<T>(_ body: (inout String?) throws -> T) rethrows -> T {
+        func withLock<T>(_ body: (inout Value?) throws -> T) rethrows -> T {
             lock.lock()
             defer { lock.unlock() }
-            return try body(&path)
+            return try body(&value)
         }
     }
 
