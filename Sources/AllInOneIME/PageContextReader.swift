@@ -82,7 +82,9 @@ enum PageContextReader {
         UserDefaults.standard.removeObject(forKey: ownedKey)
         queue.async {
             boundCalls()
-            for pid in pids.map(pid_t.init) where NSRunningApplication(processIdentifier: pid).map({ ChromiumApps.isBrowser($0.bundleIdentifier ?? "") }) == true {
+            for pid in pids.map(pid_t.init) where NSRunningApplication(processIdentifier: pid).map({
+                AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface($0.bundleIdentifier)
+            }) == true {
                 _ = turnOff(pid)
                 log.notice("page context: Chrome's accessibility tree turned off again (left on by an earlier run)")
             }

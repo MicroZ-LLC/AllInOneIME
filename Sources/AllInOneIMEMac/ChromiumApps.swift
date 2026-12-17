@@ -12,11 +12,17 @@ import Foundation
 /// (`otherApps`), or a bundle with Electron's, a Chromium browser's or any Chromium, CEF or Chromium Mojo framework in
 /// Contents/Frameworks. Of these, only an Electron app (`hasElectron`: Slack, Obsidian, VS Code) has its accessibility
 /// tree woken for its focused element (`AllInOneIMEInputController.wakesTree`); a browser, a CEF app or WeChat never.
+/// A third kind is a web view host (`hasWebView`: Microsoft Teams, on Microsoft's Chromium web view): no browser and no
+/// Electron app, its fields a Chromium page's all the same, and its tree built only with `AXEnhancedUserInterface` on,
+/// as a browser's is (`Known.wakesWithEnhancedUserInterface`); Electron's `AXManualAccessibility` does nothing there.
 public enum ChromiumApps {
     /// Electron's framework, in an Electron app's Contents/Frameworks.
     static let electronFramework = "Electron Framework.framework"
     /// Frameworks in an app's Contents/Frameworks that make it one: Electron's and the Chromium Embedded Framework's.
     static let frameworks: Set<String> = [electronFramework, "Chromium Embedded Framework.framework"]
+    /// Frameworks in an app's Contents/Frameworks that make it a web view host: Microsoft's Chromium web view (WebView2,
+    /// Microsoft Teams's). By its whole name, as written.
+    static let webViewFrameworks: Set<String> = ["MSWebView2.framework"]
     /// What in the name of anything else in Contents/Frameworks (a framework, a library) makes it one too: Chromium's
     /// or the Chromium Embedded Framework's under another name ("CEF.framework", "libcef.dylib"), or Chromium's Mojo
     /// (WeChat's "libmmmojo.dylib"). As written, case and all: "PlaceFramework" has no CEF in it.
@@ -43,7 +49,8 @@ public enum ChromiumApps {
         let folder = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return false }
         return names.contains { name in
-            guard !frameworks.contains(name), !frameworkNameParts.contains(where: { name.contains($0) }) else { return true }
+            guard !frameworks.contains(name), !webViewFrameworks.contains(name),
+                  !frameworkNameParts.contains(where: { name.contains($0) }) else { return true }
             guard name.hasSuffix(" Framework.framework") else { return false }
             let stem = name.dropLast(" Framework.framework".count)
             return browserFrameworks.contains { stem == $0 || stem.hasPrefix($0 + " ") }
@@ -55,6 +62,14 @@ public enum ChromiumApps {
     public static func hasElectron(bundle: URL) -> Bool {
         let framework = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).appendingPathComponent(electronFramework)
         return FileManager.default.fileExists(atPath: framework.path)
+    }
+
+    /// Whether the app at `bundle` (its .app) is a web view host: one of `webViewFrameworks` in its Contents/Frameworks
+    /// and not Electron's (an Electron app stays one, whatever else it carries).
+    public static func hasWebView(bundle: URL) -> Bool {
+        let folder = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
+        guard !hasElectron(bundle: bundle), let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return false }
+        return names.contains(where: webViewFrameworks.contains)
     }
 
     /// Whether apps are Chromium's or Electron's (`isChromium`), and whether they are Electron's (`isElectron`), by
@@ -71,6 +86,8 @@ public enum ChromiumApps {
         private struct Kind {
             var chromium: Bool
             var electron: Bool
+            /// A web view host (`hasWebView`): never a browser, an Electron app or one of `otherApps`.
+            var webView = false
             /// No app told, or not found: neither, for now.
             static let neither = Kind(chromium: false, electron: false)
         }
@@ -93,6 +110,19 @@ public enum ChromiumApps {
         /// whatever bundle would be found for it.
         public func isElectron(_ bundleID: String?) -> Bool { kind(of: bundleID).electron }
 
+        /// Whether the app is a web view host (`ChromiumApps.hasWebView`: Microsoft Teams): Chromium's, no browser and no
+        /// Electron app.
+        public func isWebViewHost(_ bundleID: String?) -> Bool { kind(of: bundleID).webView }
+
+        /// Whether the app builds its accessibility tree only with `AXEnhancedUserInterface` on, so a read the user asked
+        /// for turns it on first and off again after (`PageContextReader.wake`, `release`): a Chromium browser (a web app
+        /// of one too) or a web view host. Never an Electron app (woken with `AXManualAccessibility`, once), WeChat or a
+        /// CEF app. The one rule every such read asks.
+        public func wakesWithEnhancedUserInterface(_ bundleID: String?) -> Bool {
+            guard let bundleID, !bundleID.isEmpty else { return false }
+            return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID)
+        }
+
         /// What the app is, as told once found (`neither` where it can't be told: no id, not found).
         private func kind(of bundleID: String?) -> Kind {
             guard let bundleID, !bundleID.isEmpty else { return .neither }
@@ -107,7 +137,8 @@ public enum ChromiumApps {
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
-                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle), electron: ChromiumApps.hasElectron(bundle: bundle))
+                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle), electron: ChromiumApps.hasElectron(bundle: bundle),
+                             webView: ChromiumApps.hasWebView(bundle: bundle))
             } else {
                 lock.withLock { missing[bundleID] = time }
                 return .neither
