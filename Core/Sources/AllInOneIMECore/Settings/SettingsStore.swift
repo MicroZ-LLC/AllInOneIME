@@ -206,16 +206,28 @@ public final class SettingsStore {
 
     // MARK: Lists edited while sync may change them
 
+    /// `edit` of what `path` holds in the settings as the file has them now (`refresh`), saved if it changed; under
+    /// `AIConfig.fileLock` when `locked`. What it holds then: as edited when that changed nothing, else as saved (a save
+    /// reads the file back).
+    @discardableResult
+    private func editing<Value: Equatable>(_ path: WritableKeyPath<Config, Value>, locked: Bool,
+                                           _ edit: (inout Value) -> Void) -> Value {
+        if locked { AIConfig.fileLock.lock() }
+        defer { if locked { AIConfig.fileLock.unlock() } }
+        refresh()
+        var value = config[keyPath: path]
+        edit(&value)
+        guard value != config[keyPath: path] else { return value }
+        config[keyPath: path] = value
+        save()
+        return config[keyPath: path]
+    }
+
     /// The hidden-words field saved (Return, or leaving the page): its edit since it showed `shown`
     /// (`RedactionSettings.edited`) on the words as the file has them now. The list to show.
     @discardableResult
     public func saveWords(field text: String, shown: [String]) -> [String] {
-        refresh()
-        let list = RedactionSettings.edited(config.redaction.customWords, field: text, shown: shown)
-        guard list != config.redaction.customWords else { return list }
-        config.redaction.customWords = list
-        save()
-        return config.redaction.customWords
+        editing(\.redaction.customWords, locked: false) { $0 = RedactionSettings.edited($0, field: text, shown: shown) }
     }
 
     /// Settings → Input → English Words' Add: the words of `text` added to the English words pinyin offers, marked as the
@@ -239,13 +251,7 @@ public final class SettingsStore {
 
     /// A word's ✕: `word` gone from the English words (`EnglishWords.remove`), wherever it is in the list now.
     public func removeEnglishWord(_ word: String) {
-        AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }
-        refresh()
-        var changed = config
-        EnglishWords.remove(word, from: &changed)
-        guard changed != config else { return }
-        config = changed
-        save()
+        editing(\.self, locked: true) { EnglishWords.remove(word, from: &$0) }
     }
 
     /// Settings → Input → Removed Candidates' ✕: `text` back among pinyin's candidates (`RemovedCandidates.restoring`),
@@ -253,12 +259,7 @@ public final class SettingsStore {
     /// as it was, never taken out of them.
     public func restoreCandidate(_ text: String) {
         // From the file's read to its write: a candidate removed meanwhile (`EnglishWords.Writer`) stays.
-        AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }
-        refresh()
-        let list = RemovedCandidates.restoring(text, from: config.removedCandidates)
-        guard list != config.removedCandidates else { return }
-        config.removedCandidates = list
-        save()
+        editing(\.removedCandidates, locked: true) { $0 = RemovedCandidates.restoring(text, from: $0) }
     }
 
     /// The custom commands an edit of the one named `original` (nil: one being added) is checked against.
@@ -404,23 +405,24 @@ public final class SettingsStore {
 
     // MARK: Providers
 
-    /// The settings of an API-key provider as stored (unset fields use the defaults).
-    public func providerSettings(_ provider: Provider) -> ProviderSettings {
+    /// Where the settings of an API-key provider are kept (nil: it has none).
+    private static func settingsPath(_ provider: Provider) -> WritableKeyPath<Config, ProviderSettings>? {
         switch provider {
-        case .anthropic: return config.anthropic
-        case .gemini: return config.gemini
-        case .openai: return config.openai
-        case .bedrock, .hosted, .apple: return ProviderSettings()
+        case .anthropic: return \.anthropic
+        case .gemini: return \.gemini
+        case .openai: return \.openai
+        case .bedrock, .hosted, .apple: return nil
         }
     }
 
+    /// The settings of an API-key provider as stored (unset fields use the defaults).
+    public func providerSettings(_ provider: Provider) -> ProviderSettings {
+        Self.settingsPath(provider).map { config[keyPath: $0] } ?? ProviderSettings()
+    }
+
     public func setProviderSettings(_ settings: ProviderSettings, for provider: Provider) {
-        switch provider {
-        case .anthropic: config.anthropic = settings
-        case .gemini: config.gemini = settings
-        case .openai: config.openai = settings
-        case .bedrock, .hosted, .apple: return
-        }
+        guard let path = Self.settingsPath(provider) else { return }
+        config[keyPath: path] = settings
         save()
     }
 
