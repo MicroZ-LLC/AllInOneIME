@@ -39,15 +39,7 @@ public enum AIConfig {
         public var path: String { rawValue }
 
         /// An on/off setting.
-        public var isFlag: Bool {
-            switch self {
-            case .typeOut, .typeOutVaries, .typeOutMistakes, .useSelection, .rememberQuestions, .redactionEnabled,
-                 .redactionEmails, .redactionPhones, .redactionCards, .redactionKeys, .redactionIPs, .checkForUpdates:
-                return true
-            default:
-                return false
-            }
-        }
+        public var isFlag: Bool { AIConfig.flagPath(self) != nil }
 
         /// The model setting of `provider` (nil for those without one to choose).
         public static func model(of provider: Provider) -> Setting? {
@@ -584,40 +576,31 @@ public enum AIConfig {
         return object
     }
 
-    static func flag(_ setting: Setting, in config: Config) -> Bool {
+    /// Where an on/off setting (`Setting.isFlag`) is kept in the settings; nil for the others.
+    static func flagPath(_ setting: Setting) -> WritableKeyPath<Config, Bool>? {
         switch setting {
-        case .typeOut: return config.typeOut
-        case .typeOutVaries: return config.typeOutVaries
-        case .typeOutMistakes: return config.typeOutMistakes
-        case .useSelection: return config.useSelection
-        case .rememberQuestions: return config.rememberQuestions
-        case .redactionEnabled: return config.redaction.enabled
-        case .redactionEmails: return config.redaction.emails
-        case .redactionPhones: return config.redaction.phones
-        case .redactionCards: return config.redaction.cards
-        case .redactionKeys: return config.redaction.keys
-        case .redactionIPs: return config.redaction.ips
-        case .checkForUpdates: return config.checkForUpdates
-        default: return false
+        case .typeOut: return \.typeOut
+        case .typeOutVaries: return \.typeOutVaries
+        case .typeOutMistakes: return \.typeOutMistakes
+        case .useSelection: return \.useSelection
+        case .rememberQuestions: return \.rememberQuestions
+        case .redactionEnabled: return \.redaction.enabled
+        case .redactionEmails: return \.redaction.emails
+        case .redactionPhones: return \.redaction.phones
+        case .redactionCards: return \.redaction.cards
+        case .redactionKeys: return \.redaction.keys
+        case .redactionIPs: return \.redaction.ips
+        case .checkForUpdates: return \.checkForUpdates
+        default: return nil
         }
     }
 
+    static func flag(_ setting: Setting, in config: Config) -> Bool {
+        flagPath(setting).map { config[keyPath: $0] } ?? false
+    }
+
     static func setFlag(_ setting: Setting, _ on: Bool, in config: inout Config) {
-        switch setting {
-        case .typeOut: config.typeOut = on
-        case .typeOutVaries: config.typeOutVaries = on
-        case .typeOutMistakes: config.typeOutMistakes = on
-        case .useSelection: config.useSelection = on
-        case .rememberQuestions: config.rememberQuestions = on
-        case .redactionEnabled: config.redaction.enabled = on
-        case .redactionEmails: config.redaction.emails = on
-        case .redactionPhones: config.redaction.phones = on
-        case .redactionCards: config.redaction.cards = on
-        case .redactionKeys: config.redaction.keys = on
-        case .redactionIPs: config.redaction.ips = on
-        case .checkForUpdates: config.checkForUpdates = on
-        default: break
-        }
+        if let path = flagPath(setting) { config[keyPath: path] = on }
     }
 
     /// The model as stored for `provider` (nil: its default).
