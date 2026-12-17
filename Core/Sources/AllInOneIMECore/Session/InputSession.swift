@@ -886,7 +886,9 @@ public final class InputSession {
         keyContext = context
         defer { keyContext = nil; keyBeingHandled = nil }
         prepareKeyField(context)
-        if event.printableText == nil || context.selectedRange?.isEmpty == false { lastTyped.forget() }
+        // ⌫ alone takes the last one typed out again (`LastTyped.answered`), where it goes on to the app; any other key
+        // that types nothing, or a selection the key works on: nothing is known.
+        if event.printableText == nil && !LastTyped.deletesBackward(event) || context.selectedRange?.isEmpty == false { lastTyped.forget() }
         // Password fields and prompts turn on secure event input. Never compose (so nothing can be sent to the model) in
         // the app that turned it on; anything already typed goes in as typed.
         if context.secure || field.secure {

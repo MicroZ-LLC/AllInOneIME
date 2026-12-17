@@ -6,7 +6,8 @@ import ApplicationServices
 /// The window the field is in, read for a request that points at it (`FrontContext`, `SessionServices.frontContext`;
 /// the core decides when, and what of it goes): through Accessibility only, never the screen, and never asked for here
 /// (`AXIsProcessTrusted`). By the app: a chat app's conversation above the field (`ConversationWalk`), a browser's page
-/// (`PageContextReader`: every Chromium browser the input method knows, `ChromiumApps.isBrowser`, its tree woken for the
+/// (`PageContextReader`: every Chromium browser the input method knows and a web view host,
+/// `ChromiumApps.Known.wakesWithEnhancedUserInterface`, its tree woken for the
 /// read and let go after, as `@agent`'s; Safari's, always built), an Electron app's page (its tree woken once, as its
 /// fields' reads wake it: `FocusedField`), Finder's selected files, and any other app's focused window, its visible text
 /// (`FrontWindowReader`); a way that reads nothing falls back to the window's text, but a chat app's, whose window holds
@@ -51,7 +52,8 @@ enum FrontContextReader {
         // A Chromium browser tells no field of its page until its tree is woken (its password check answers unknown
         // then: `FieldInfo.chromiumBrowser`): woken first, as for `@agent` (only where it was off, counted with
         // `@agent`'s wake), its focused element waited for as the tree is built, and let go after the read.
-        let browser = ChromiumApps.isBrowser(app)
+        // A web view host (Microsoft Teams) is woken the same way and by the same rules: one rule tells both.
+        let browser = AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface(app)
         if browser { PageContextReader.wake(pid: pid) }
         defer { if browser { PageContextReader.release(pid: pid) } }
         let deadline = ProcessInfo.processInfo.systemUptime + (browser ? wokenBudget : budget)

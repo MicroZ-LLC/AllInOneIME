@@ -57,7 +57,8 @@ extension InputSession {
     /// says, whoever typed it (nothing there: the start); where it says nothing (not read, a terminal, a password
     /// manager), what the session knows: the key typed straight in last, else the last text the input method put in
     /// (`LastTyped.insertedCharacter`: a candidate picked with a key or a click, pinyin put in as typed, punctuation).
-    /// Nil where none of these is known either: the list opens, as at the start.
+    /// Nil where none of these is known either: the list opens, as at the start. What the field says isn't believed
+    /// where it is a character ⌫ took out since the last one typed (`LastTyped.deleted`): what was typed is.
     private func characterBeforeTrigger(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
         guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else {
@@ -66,7 +67,14 @@ extension InputSession {
         switch context.beforeCaret {
         case .unknown: return remembered(lastTyped.character) ?? remembered(lastTyped.insertedCharacter)
         case .nothing: return nil
-        case let .text(before): return before.last
+        case let .text(before):
+            // A field that still tells a character ⌫ just took out hasn't caught up with the ⌫ (Microsoft Teams's web
+            // view tells its caret where it was before it, 2.5 s later too: measured 2026-12-17): what was typed there
+            // is believed, as where the field tells nothing. One the run still ends with is the same either way.
+            if let told = before.last, lastTyped.deleted.contains(told), lastTyped.character != told {
+                return remembered(lastTyped.character)
+            }
+            return before.last
         }
     }
 

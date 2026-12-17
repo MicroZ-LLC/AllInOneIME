@@ -107,7 +107,7 @@ extension AllInOneIMEInputController {
         let chromium = wakesTree(app)
         DispatchQueue.global(qos: .userInitiated).async {
             // A Chromium browser's field: told no password field only once its page is woken (`readInBrowser`).
-            let text = if let app, ChromiumApps.isBrowser(app) {
+            let text = if let app, AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface(app) {
                 SelectedText.readInBrowser(app)
             } else {
                 SelectedText.readWithAccessibility(in: app, chromium: chromium)

@@ -123,7 +123,7 @@ public struct SessionServices {
     /// Whether the shell has permission to read windows, without making a reader or asking for permission.
     public var frontContextAllowed: () -> Bool = { true }
     /// Whether `app` is one whose accessibility tree the shell wakes for its read of the window (the Mac: an Electron
-    /// app, Slack or Obsidian), which then tells the focused element itself and reads nothing in a password field: there
+    /// app, Slack or Obsidian, or a web view host, Microsoft Teams), which then tells the focused element itself and reads nothing in a password field: there
     /// a field the password check couldn't tell (asleep at the focus) doesn't keep the window from being asked for, as in
     /// a Chromium browser (`InputSession.frontMayBeRead`). None by default.
     public var wakesTree: (_ app: String?) -> Bool = { _ in false }
