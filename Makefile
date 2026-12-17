@@ -559,7 +559,8 @@ update-zip:
 # Its summary, in a sentence or two each: make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"
 # 0.7.2's (the move to AllInOneIME's own system identity, shown by 0.7.1 before it installs it) says that macOS asks again
 # for the permissions given to AllInOneIME (README: Releasing a version, step 4, has a summary to use).
-# Commit it there and deploy the site afterwards (in SITE_DIR: npx wrangler@4 deploy); the apps check it once a day.
+# Commit it there, and push it once the release's assets download: a push to that repository's main deploys the site,
+# and the apps check it once a day.
 SITE_DIR ?= ../AllInOneIME-site
 RELEASE_DOWNLOADS := https://github.com/MicroZ-LLC/AllInOneIME/releases/download/v$(VERSION)
 UPDATE_SUMMARY_EN ?=
