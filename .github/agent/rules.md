@@ -6,9 +6,9 @@ agent, CI's quality gate and an independent review merges with no human review. 
 assumed. If the issue can't be done well without an answer (it is ambiguous in a way that matters, or it asks for
 something the repository's rules argue against), stop: reply with status "blocked" and the question.
 
-The pipeline commits your changes with your commit message, in each repository you changed, pushes them, and runs
-`swift build`, `make lint-local` and `make test` here and `make lint` and `Scripts/test.sh` in the core's folder after
-you. Don't commit, push or use `gh` yourself.
+The pipeline commits your changes with your commit message, in each repository you changed, and runs `swift build`,
+`make lint-local` and `make test` here and `make lint` and `Scripts/test.sh` in the core's folder after you; a later
+job, not on this machine, pushes them. Don't commit, push or use `gh` yourself.
 
 ## The repository's rules
 
@@ -27,8 +27,9 @@ a Swift package of its own that this one pins (`coreRevision` in `Package.swift`
 Config `config.json`), with its tests in its `Tests/`. The pipeline checks the core's repository out beside this one
 and puts it in place of the pinned one (`swift package edit allinoneime-core --path <that clone>`), so you see one
 tree: the core's folder is the one `Scripts/core-dir.sh` prints, and a change to the core is made there. After you,
-the pipeline opens a pull request in each repository you changed. Features finish in seconds, in place, in one step, with no setup; bigger jobs are
-handed off (`@agent`, `@question`'s "continue in"), not built in.
+the pipeline opens a pull request in each repository you changed (for the core, also one here that pins it).
+Features finish in seconds, in place, in one step, with no setup; bigger jobs are handed off (`@agent`,
+`@question`'s "continue in"), not built in.
 
 ## In the pipeline
 
@@ -46,8 +47,9 @@ handed off (`@agent`, `@question`'s "continue in"), not built in.
   committed pin, SwiftPM's checkout of it, and the pin on the Core repository's release branch). `make lint` is both.
   - You changed only this repository (the core not edited): `make lint`, until it passes.
   - The core is edited (`swift package edit`, as the pipeline sets it up): the local checks only. The pinned gate
-    refuses an edited core, and can't pass before the core's pull request is merged: the pipeline merges that first,
-    moves the pin to it and runs the gate then. Don't change `Package.swift` or `Package.resolved` to make it pass.
+    refuses an edited core, and can't pass before the core's pull request is merged: the pipeline pins it, merges it
+    first, moves the pin to its merge commit and runs the gate then. Don't change the core's pin (`coreRevision`,
+    Package.swift's dependency on the core, `Package.resolved`): the pipeline puts it back.
   - After `swift package unedit allinoneime-core`, the pin is the committed one again: if `git status` shows
     `Package.resolved` changed (SwiftPM drops the core's pin while it is edited), `git checkout -- Package.resolved`.
     `Packages/` (the edit's link) is never committed.
