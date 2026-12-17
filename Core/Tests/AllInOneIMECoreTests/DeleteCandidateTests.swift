@@ -170,7 +170,8 @@ struct DeleteCandidateTests {
         type("nihao", c)
         _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(enterKey)
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi."), CandidateLine("Hello.")]), isFinal: true, id: 1)
+        // An AI command's conversation (0.7.8): its two versions and the original.
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHi.\n---\nHello.\n```")]), isFinal: true, id: 1)
         let choices = c.choices.map(\.text)
         #expect(choices.count == 3 && c.isLevelTwo, "\(choices)")
         for index in choices.indices { #expect(c.deleteCandidate(index: index).isEmpty) }

@@ -93,11 +93,13 @@ struct WeekStatsCharactersTests {
             command.press(FakeHost.enter)
             #expect(command.document.contains("Private signature 71382"))
 
+            // Free text: ⏎ asks AI (0.7.8, "pickable drafts" point 0: Ask AI first), the conversation opens; ⇧⏎ on its
+            // empty line inserts the answer (point 4), which isn't typed.
             let ai = host(stats, english: true)
             ai.type("@please improve this sentence")
             ai.press(FakeHost.enter)
-            #expect(ai.settle(timeout: 5) { stats.snapshot(for: .current).commandCount >= 2 })
-            ai.press(FakeHost.enter)
+            #expect(ai.settle(timeout: 5) { stats.snapshot(for: .current).commandCount >= 2 && ai.composer.phase == .choosing })
+            ai.press(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift))
             #expect(!ai.document.isEmpty)
 
             let paste = host(stats, english: true)

@@ -6,6 +6,9 @@ import Foundation
 /// learned and where the shell tells it so (`FieldContext.passwordFieldFollows`); and with each read autocomplete's pause
 /// makes.
 extension InputSession {
+    /// The field the password check belongs to. A key can precede activation, and its typing pause can outlive the key.
+    var currentField: FieldInfo { keyContext?.field ?? keyField ?? field }
+
     /// A key or a modifier change may arrive for another field before activate; stop carrying private text, rows, a
     /// completion or what was told of the field before into it (`anotherField`). Then what its own read says of the
     /// field is taken (`takePasswordField`), and only then is the text read with it kept (`fieldText`, what `@reply`
@@ -76,7 +79,7 @@ extension InputSession {
     /// an app that tells no field (`FieldInfo.tellsNoField`: WeChat), where unknown is all the shell can ever answer,
     /// reads as one told none (`mayBeRead`).
     func fieldMayNotBeRead() -> Bool {
-        secureInputActive() || !Self.mayBeRead(passwordField, in: keyContext?.field ?? keyField ?? field)
+        secureInputActive() || !Self.mayBeRead(passwordField, in: currentField)
     }
 
     /// Whether a command may read the field once `context` (a key's reads so far) is taken (`takePasswordField`): told
@@ -132,10 +135,37 @@ extension InputSession {
         usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere && fieldMayBeReadOrAsks()
     }
 
-    /// `selected`, read after the "@" key, where the draft may take it (`selectionMayBeRead`: a field told a password field
-    /// meanwhile too).
+    /// Whether the selection may be read after the "@" key (`SessionOutput.readSelection`): where it may be read
+    /// (`selectionMayBeRead`), or in a Chromium browser's field its password check can't tell yet (`readTellsField`),
+    /// whose read wakes the page and reads only once the focused element is told no password field, as the window's
+    /// read does (#319).
+    func selectionMayBeReadAfterKey() -> Bool {
+        selectionMayBeRead() || usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere && readTellsField
+    }
+
+    /// Whether the selection is read after the "@" key being handled (`Composer.selectionFollows`), where it may be
+    /// (`selectionMayBeReadAfterKey`): the shell said so with the key (`FieldContext.selectionFollows`), or, in a field
+    /// whose read after the key tells it (`readTellsField`: Chrome's, its password check unknown), the key's read of where
+    /// the selection is (`selectionRangeMayBeRead`) found something selected. The draft waits for it in the panel then,
+    /// nothing marked over the selection.
+    func selectionFollowsKey() -> Bool {
+        guard let context = keyContext, selectionMayBeReadAfterKey() else { return false }
+        return context.read.contains(.selection) ? context.selectionFollows : readTellsField && context.selectedRange?.isEmpty == false
+    }
+
+    /// Whether a key's read of a field a command may not read (`fieldMayBeRead(given:)`) asks where its selection is all
+    /// the same, never its text: one the shell couldn't tell, in a browser whose read after the key tells it
+    /// (`readTellsField`), so that "@" on a selection there waits for that read (`selectionFollowsKey`). A Chromium
+    /// browser's only: its read wakes the page and reads only once the field is told no password field; an Electron app's
+    /// selection read doesn't, so there an unknown answer stays unread.
+    func selectionRangeMayBeRead(given context: FieldContext) -> Bool {
+        passwordField(for: context) == .unknown && readTellsField && currentField.chromiumBrowser
+    }
+
+    /// `selected`, read after the "@" key, where the draft may take it (`selectionMayBeReadAfterKey`: a field told a
+    /// password field meanwhile too).
     func usable(_ selected: Composer.Selection?) -> Composer.Selection? {
-        guard let selected, !selected.text.isEmpty, selectionMayBeRead() else { return nil }
+        guard let selected, !selected.text.isEmpty, selectionMayBeReadAfterKey() else { return nil }
         return selected
     }
 
@@ -223,7 +253,8 @@ extension InputSession {
         guard before != .yes, passwordField == .yes else { return }
         autocompleteLeft(.unseen)
         suggestionsSecure()
-        if composer.oneAt != nil { perform([.showPanel]) }
+        let ahead = composer.aheadGateChanged()
+        if !ahead.isEmpty { perform(ahead) } else if composer.oneAt != nil { perform([.showPanel]) }
     }
 
     /// Whether the shell was asked about this field (`askPasswordField`: as it took the focus, mostly) and hasn't
@@ -259,5 +290,7 @@ extension InputSession {
         takePasswordField(told.map { $0 ? .yes : .no } ?? .unknown)
         if before == nil, passwordField != .yes, !composesBesidesCodeWord { suggestionsUpdate() }
         autoLanguagePasswordTold()  // known to be none: the conversation may be read with the field's text
+        // Ask AI with what's in front: offered or not as the field is told now, the panel shown so at once (R10.6).
+        perform(composer.aheadGateChanged())
     }
 }

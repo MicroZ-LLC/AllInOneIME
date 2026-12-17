@@ -524,9 +524,9 @@ struct OneAtCustomCommandsAcceptanceTests {
 
     // MARK: - Offered as actions once used
 
-    /// `@formal` used twice in the editor: for a sentence there, a row after the rule row (Improve, for a statement in the
-    /// user's language) and before Ask AI, the last; ⏎ on it sends what `@formal` with the sentence sends. `@pirate`,
-    /// never used, isn't there.
+    /// `@formal` used twice in the editor: for a sentence there, a row after the first (0.7.8: free text has Ask AI
+    /// first, once, then Translate and Improve; where `@formal` goes among the writing actions isn't pinned here); ⏎ on it
+    /// sends what `@formal` with the sentence sends. `@pirate`, never used, isn't there.
     @Test func aUsedPromptCommandIsAWritingActionForASentence() async {
         await inEnglish {
             let world = World()
@@ -536,8 +536,8 @@ struct OneAtCustomCommandsAcceptanceTests {
             field.type("@")
             field.write(pinyin: "zhejiadiandecaihenhaochi")
             let kinds = field.kinds
-            #expect(kinds.first == "improve" && kinds.last == "question", "\(field.texts)")
-            #expect(field.isBetweenTheFirstAndLastRows("formal"), "\(field.texts)")
+            #expect(kinds.first == "question" && kinds.filter { $0 == "question" }.count == 1, "\(field.texts)")
+            #expect(kinds.firstIndex(of: "formal").map { $0 > 0 } == true, "\(field.texts)")
             #expect(!kinds.contains("pirate"), "\(field.texts)")
             #expect(field.highlight("formal"), "\(field.texts)")
             let sent = field.returnSends()

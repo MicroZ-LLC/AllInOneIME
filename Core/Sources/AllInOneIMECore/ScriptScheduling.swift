@@ -125,6 +125,7 @@ public struct CatalogCache: Sendable {
         var generation: Int
         var disabled: [String]
         var hidden: [String]
+        var presets: [String: PresetOverride]
     }
 
     private var key: Key?
@@ -132,15 +133,22 @@ public struct CatalogCache: Sendable {
 
     public init() {}
 
+    /// `catalog` as `config` has it: its custom commands, the extensions turned off and taken out of the list, the presets.
+    public mutating func catalog(_ config: Config, plugins: [InstalledPlugin], index: ExtensionIndex) -> (commands: [Command], changed: Bool) {
+        catalog(config.customCommands, plugins: plugins, index: index, disabled: config.disabledExtensions,
+                hidden: config.hiddenFromCommandList, presets: config.presetCommands)
+    }
+
     /// The catalog (`Command.catalog`, less `hidden`: `Config.hiddenFromCommandList`), and whether it's another than last
     /// time.
     public mutating func catalog(_ custom: [CustomCommand], plugins: [InstalledPlugin], index: ExtensionIndex,
-                                 disabled: [String], hidden: [String] = []) -> (commands: [Command], changed: Bool) {
-        let new = Key(custom: custom, plugins: plugins, generation: index.generation, disabled: disabled, hidden: hidden)
+                                 disabled: [String], hidden: [String] = [],
+                                 presets: [String: PresetOverride] = [:]) -> (commands: [Command], changed: Bool) {
+        let new = Key(custom: custom, plugins: plugins, generation: index.generation, disabled: disabled, hidden: hidden, presets: presets)
         guard new != key else { return (commands, false) }
         key = new
         commands = Command.catalog(custom, plugins: plugins, scripts: index.enabled(disabled), snippets: index.enabledSnippets(disabled),
-                                   hidden: hidden)
+                                   hidden: hidden, presets: presets)
         return (commands, true)
     }
 }

@@ -2,10 +2,12 @@ import Foundation
 
 /// One @ (0.7.0): the magic key, then whatever the user wants. The list says what can be done with the text, the likeliest
 /// first, each row what ⏎ does with it: the commands its letters start (a power user's `@tr`), what is known at once
-/// (a sum's value, a web address, an app or folder, a reminder for a time in it), the writing actions (Improve,
-/// Translate, the user's own AI instructions once used), and Ask AI last, so that nothing is a dead end. Nothing is sent,
-/// run or read before ⏎. The same on every platform: the sources are the session's services (an app index, a reminder's
-/// reading of a time); where a platform has none, those rows don't appear.
+/// (a sum's value, a web address, an app or folder, a reminder for a time in it), else Ask AI (the `@question`
+/// conversation, 0.7.8), the writing actions (Translate, Improve, the user's own AI instructions once used), and Ask AI
+/// always, so that nothing is a dead end; where the window in front may go with it, Ask AI with what's in front right
+/// after Ask AI (0.7.8, revision 10: `Composer+AskRows.swift`). Nothing is sent or run before ⏎; only the window in front
+/// is read, on the device, for the row that would take it. The same on every platform: the sources are the session's
+/// services (an app index, a reminder's reading of a time); where a platform has none, those rows don't appear.
 public enum OneAt {
     /// What a row does with ⏎.
     public enum Action: Equatable, Sendable {
@@ -22,6 +24,9 @@ public enum OneAt {
         case write(Command)
         /// The selection rewritten as the text typed says (`Command.edit`, what `@improve text` does on a selection).
         case edit
+        /// Ask AI with what is in front: the text typed, and the window the field is in, read on the device as it is typed
+        /// (`Composer+AskRows.swift`). Next to Ask AI's own row (`.write(.question)`), which sends only what was typed.
+        case askFront
 
         /// What tells two rows apart while the list changes: a highlight stays on its row.
         public var id: String {
@@ -32,6 +37,7 @@ public enum OneAt {
             case let .reminder(reminder): return "reminder:" + reminder.title
             case let .write(command): return "write:" + command.name
             case .edit: return "edit"
+            case .askFront: return "askFront"
             }
         }
 
@@ -43,24 +49,29 @@ public enum OneAt {
             case .open: return .open
             case .reminder: return .reminder
             case .edit: return .improve
+            case .askFront: return .question
             }
         }
     }
 
     /// Why a row listed can't be done where the text is typed (`Composer.oneAtUnavailable`): an AI command typed by its
-    /// name in an app with No AI or in a password field. It is listed, so that its name still finds it, dimmed with the
-    /// reason; picking it only says why.
+    /// name in an app with No AI or in a password field; Ask AI with what's in front where nothing can be read. It is
+    /// listed, so that its name still finds it (and the rows keep their places), dimmed with the reason; picking it only
+    /// says why.
     public enum Unavailable: Equatable, Sendable {
         /// The app has No AI (Settings → Privacy's apps without AI).
         case noAI
         /// A password field: secure input on, or a field known as one.
         case passwordField
+        /// Ask AI with what's in front, where nothing in the window could be read (`Composer.aheadUnreadable`).
+        case frontUnreadable
 
         /// What its row says in place of what the command does.
         public func reason(_ t: InterfaceWords) -> String {
             switch self {
             case .noAI: return t.tr("这个 App 里不用 AI", "No AI in this app")
             case .passwordField: return t.tr("密码框里不用 AI", "No AI in a password field")
+            case .frontUnreadable: return t.tr("读不到当前应用", "Can't read this app")
             }
         }
     }
@@ -94,6 +105,10 @@ public enum OneAt {
         /// The words of the user's commands (summary, title, keywords), split and folded as `OneAt.words` does: what a
         /// text finds them by besides their names.
         public var words: (Command) -> [String]
+        /// Whether Ask AI with what's in front is offered beside Ask AI (`Composer.offersAhead`), and whether the text
+        /// points at what is in front (`FrontPointer`: that row first then).
+        public var front = false
+        public var pointed = false
 
         public init(text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
                     usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,
@@ -122,17 +137,28 @@ public enum OneAt {
     /// The most of the user's own writing actions listed for a sentence or a selection.
     public static let ownLimit = 3
 
-    /// The rows for `input`, in order ("The order, exactly"): the first rule that applies decides the first row, the
-    /// others that apply follow in the same order, then the writing actions by use in this app (then overall), Ask AI last
-    /// unless a question put it first. With a selection and nothing typed: Reply first in a chat app, Translate or Improve
-    /// by the selected text, the writing actions, Ask AI about it last; text typed with a selection is an instruction for
-    /// it. AI rows aren't offered in an app with No AI, nor Reply outside chat apps, nor a command that is off.
+    /// `command` among `builtins`, the built-in writing actions offered (`actions`): a preset by what it is, whatever it
+    /// is called now (`Config.presetCommands`); deleted, it isn't offered.
+    static func builtin(_ command: Command, in builtins: ArraySlice<Command>) -> Command? {
+        builtins.first { offered in command.preset.map { offered.preset == $0 } ?? (offered.name == command.name) }
+    }
+
+    /// The rows for `input`, in order ("The order, exactly"): 1 the commands the letters start (and the user's own found
+    /// by their words), then the instant rules that apply, in this order: 2 a sum's value, 3 a web address, 4 an app,
+    /// folder or file, 5 a reminder for a time. 6 Free text that none of these match (a question, a sentence, one in
+    /// another language) has Ask AI first, the `@question` conversation (owner, 0.7.8), then the writing actions by use
+    /// in this app (then overall; unused, Translate then Improve). 7 After a row of 1–5: Ask AI for a question, Translate
+    /// for another language, the writing actions by use, Ask AI last. Ask AI with what's in front right after Ask AI where
+    /// it is offered, both first where the text points at what is in front (`withAskFront`). With a selection and nothing
+    /// typed: Reply first in a chat app, Translate or Improve by the selected text, the writing actions, Ask AI about it
+    /// last; text typed with a selection is an instruction for it. AI rows aren't offered in an app with No AI, nor Reply
+    /// outside chat apps, nor a command that is off.
     public static func actions(_ input: Input) -> [Action] {
         let text = input.text.trimmingCharacters(in: .whitespaces)
         let ai = !input.noAI
         // The built-in writing actions, where they are offered (not off): the catalog has them first.
         let builtins = input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
-        func offered(_ command: Command) -> Command? { builtins.first { $0.name == command.name } }
+        func offered(_ command: Command) -> Command? { builtin(command, in: builtins) }
         var rows: [Action] = []
         var listed = Set<String>()
         func add(_ action: Action) { if listed.insert(action.id).inserted { rows.append(action) } }
@@ -142,7 +168,8 @@ public enum OneAt {
             input.named.forEach { add(.command($0)) }
             if !text.isEmpty {
                 // An instruction for the selection ("改正式一点"), then a reply that says it, then a question about it.
-                if ai, offered(.improve) != nil { add(.edit) }
+                // @edit doesn't depend on the presets (spec rule 4): offered whether or not @improve is.
+                if ai { add(.edit) }
                 if ai, input.chat, let reply = offered(.reply) { add(.write(reply)) }
                 if ai, let question = offered(.question) { add(.write(question)) }
                 return rows
@@ -183,7 +210,7 @@ public enum OneAt {
         if web == nil, Arithmetic.value(of: text) == nil {
             var known: [SearchResult] = []
             for query in [input.letters, text].compactMap({ $0 }) where !query.isEmpty {
-                for result in input.instant(query) where !known.contains(where: { $0.path == result.path }) { known.append(result) }
+                known += unlisted(input.instant(query), after: known)
             }
             instant = known.prefix(openLimit)
             instant.forEach { add(.open($0)) }
@@ -194,31 +221,58 @@ public enum OneAt {
             add(.reminder(reminder))
             ruled = true
         }
-        // 6. A question: Ask AI.
-        let question = isQuestion(text)
-        if question, ai, let ask = offered(.question), !input.named.contains(ask) {
-            add(.write(ask))
-            ruled = true
-        }
-        // 7. Mostly another language than the main input language: Translate.
         let other = isOtherLanguage(text, main: input.mainLanguage)
-        if other, ai, let translate = offered(.translate), !input.named.contains(translate) {
-            add(.write(translate))
-            ruled = true
-        }
-        // 8. Otherwise (no earlier rule applied): Improve.
-        if !ruled, input.named.isEmpty, ai, let improve = offered(.improve) { add(.write(improve)) }
-        // The writing actions by use, then Ask AI last; not one whose command the letters named (its row is there).
+        // 6. Free text, no command named and no instant rule above (a question, a sentence, another language): Ask AI
+        // first, the conversation (`QuestionChat`), then Translate and Improve (owner, 0.7.8).
+        let free = !ruled && input.named.isEmpty
+        if free, ai, let ask = offered(.question) { add(.write(ask)) }
+        // 7. After a command named or an instant row: a question, Ask AI; mostly another language than the main input
+        // language, Translate.
+        if !free, isQuestion(text), ai, let ask = offered(.question), !input.named.contains(ask) { add(.write(ask)) }
+        if !free, other, ai, let translate = offered(.translate), !input.named.contains(translate) { add(.write(translate)) }
+        // The writing actions by use (free text, or another language: Translate before Improve when neither was used),
+        // then Ask AI last; not one whose command the letters named (its row is there).
         let named = Set(input.named.map(\.name))
-        writingActions(input, other: other).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
+        writingActions(input, other: other || free).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
         if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
-        let files = input.files.filter { file in !instant.contains { $0.path == file.path } }.prefix(openLimit)
-        return withFiles(rows, files.map(Action.open))
+        let files = unlisted(input.files, after: Array(instant)).prefix(openLimit)
+        return withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed)
+    }
+
+    /// `results` without what `listed` has, each once: one row per app, its copies (an old build, a second install: the
+    /// same `bundleID` and name, as the platform told them; nothing read here, on the key) one, as the same path is. Two
+    /// apps with one bundle ID but their own names (Xcode, Xcode-beta) keep a row each.
+    static func unlisted(_ results: [SearchResult], after listed: [SearchResult]) -> [SearchResult] {
+        func same(_ a: SearchResult, _ b: SearchResult) -> Bool { a.path == b.path || a.bundleID != nil && a.bundleID == b.bundleID && a.name == b.name }
+        var kept: [SearchResult] = []
+        for result in results where !(listed + kept).contains(where: { same($0, result) }) { kept.append(result) }
+        return kept
+    }
+
+    /// `rows` with Ask AI with what's in front where it is offered (`front`): right after Ask AI, wherever that is (0.7.8,
+    /// revision 10); where the text points at what is in front (`pointed`), the two first, that one leading. None where
+    /// Ask AI isn't listed (No AI, its name typed).
+    static func withAskFront(_ rows: [Action], front: Bool, pointed: Bool) -> [Action] {
+        guard front, let ask = rows.firstIndex(of: .write(.question)) else { return rows }
+        var rows = rows
+        guard pointed else {
+            rows.insert(.askFront, at: ask + 1)
+            return rows
+        }
+        rows.remove(at: ask)
+        return [.askFront, .write(.question)] + rows
+    }
+
+    /// Ask AI's two rows, in their order: Ask AI, then with what's in front; where the text points at what is in front
+    /// (`pointed`), the other way round.
+    static func askRows(pointed: Bool) -> [Action] {
+        pointed ? [.askFront, .write(.question)] : [.write(.question), .askFront]
     }
 
     /// `rows` with Spotlight's files: they come after the rows are shown, so they never take the first row nor move the
     /// highlight (⏎ does the same whether Spotlight answered yet or not): below the rows, above Ask AI when it is the
-    /// last; none where there is no row of the rules (nothing to keep first).
+    /// last (and above Ask AI with what's in front, which `withAskFront` puts after it); none where there is no row of
+    /// the rules (nothing to keep first).
     static func withFiles(_ rows: [Action], _ files: [Action]) -> [Action] {
         let files = files.filter { !rows.contains($0) }
         guard !rows.isEmpty, !files.isEmpty else { return rows }
@@ -233,7 +287,8 @@ public enum OneAt {
         let builtins = Set(input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }.map(\.name))
         var actions: [Command] = []
         if !input.noAI {
-            actions += (other ? [Command.translate, .improve] : [.improve, .translate]).filter { builtins.contains($0.name) }
+            let presets: [PresetCommand] = other ? [.translate, .improve] : [.improve, .translate]
+            actions += presets.compactMap { preset in input.commands.first { $0.preset == preset && builtins.contains($0.name) } }
         }
         // The user's own used anywhere, the most used in this app first, then overall, then in the catalog's order.
         let own = input.commands.enumerated().filter { _, command in

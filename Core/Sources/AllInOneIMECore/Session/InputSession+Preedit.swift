@@ -35,6 +35,15 @@ extension InputSession {
         showPanel()
     }
 
+    /// `panel` told to the shell (`emit`), as `withPreedit` made it: what is being typed as it shows now
+    /// (`followPreedit`), and the rows the keys and clicks act on until the next one is told (`Composer.panelShown`,
+    /// R10.6: the composer's panel, nothing of it where another or none shows).
+    func panelTold(_ panel: PanelModel?) -> PanelModel? {
+        preeditShown = SessionText.panelInput(composer)
+        composer.panelShown(panel != nil && composer.wantsPanel && !clipboard.shown)
+        return panel
+    }
+
     /// `panel` as the shell is told it (`emit`): with the input line on top while something is being typed, on its own
     /// (the notice up now beside it) where nothing else shows; never over clipboard history's. Nil: none.
     func withPreedit(_ panel: PanelModel?) -> PanelModel? {

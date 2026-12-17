@@ -47,15 +47,20 @@ enum ClipboardFilter {
     /// between rows and within a long one's pinyin.
     final class Index: Sendable {
         private let keys: Task<[Key?], Never>
+        /// The keys, once all are worked out (`rowsNow`).
+        private let workedOut: Locked<[Key?]?>
 
         /// Starts working out the keys of `rows`, an image's in `language`.
         init(_ rows: [ClipboardHistoryField.Row], language: String) {
+            let workedOut = Locked<[Key?]?>(initialState: nil)
+            self.workedOut = workedOut
             keys = Task(priority: .userInitiated) {
                 var keys: [Key?] = []
                 for row in rows {
-                    guard !Task.isCancelled else { break }
+                    guard !Task.isCancelled else { return keys }
                     keys.append(ClipboardFilter.key(row, language: language))
                 }
+                workedOut.withLock { $0 = keys }
                 return keys
             }
         }
@@ -80,20 +85,16 @@ enum ClipboardFilter {
             return found
         }
 
-        /// The rows `filter` keeps (`rows`), waited for on the calling thread: by a key that can't wait for them in the
-        /// session's place (typed after ⏎ while they are on their way: `InputSession.clipboardBeforeKey`). Worked out
-        /// off it as ever, so no longer than they'd have taken to come; the keys most likely by now, from when the panel
-        /// opened.
-        func rowsNow(_ filter: String) -> [Int] {
-            let found = Locked<[Int]>(initialState: []), done = DispatchSemaphore(value: 0)
-            Task.detached(priority: .userInitiated) {
-                let rows = await self.rows(filter) ?? []
-                found.withLock { $0 = rows }
-                done.signal()
-            }
-            done.wait()
-            return found.withLock { $0 }
+        /// The rows `filter` keeps (`rows`), found now, on the calling thread: by a key that can't wait for them in the
+        /// session's place (typed after ⏎ while they are on their way: `InputSession.clipboardBeforeKey`). Never waited
+        /// for (the session's thread is the Mac's main one): nil where the keys aren't all worked out yet (the session's
+        /// own search for the rows goes on); else matched here, as `rows` matches them.
+        func rowsNow(_ filter: String) -> [Int]? {
+            workedOut.withLock { $0 }.map { keys in keys.indices.filter { keys[$0].map { matches($0, filter) } ?? false } }
         }
+
+        /// The longest `rowsNow` waits: never.
+        static let waitLimit: TimeInterval = 0
     }
 
     /// What `row` is found by, its words in `language` (an image's); nil: never found.

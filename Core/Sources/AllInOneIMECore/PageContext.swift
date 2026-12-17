@@ -1,8 +1,9 @@
 import Foundation
 
 /// One element of a web page as the Accessibility API reports it (`PageContextReader` in the input method builds the
-/// tree, only what's visible and the focused field's way to it). Roles are the AX role strings ("AXTextField",
-/// "AXStaticText", …). A password field's `value` is never read (nil).
+/// tree, only what's visible and the focused field's way to it, of what it leaves out off screen only its place: no role,
+/// its frame; a message box's thread again whole: `make`). Roles are the AX role strings ("AXTextField", "AXStaticText",
+/// …). A password field's `value` is never read (nil).
 public struct PageNode: Sendable, Equatable {
     public var role: String
     public var subrole: String?
@@ -77,9 +78,15 @@ public struct PageContext: Sendable, Equatable {
     public var threadBox: Range<Int>?
     /// `thread` is the box's own pane (too little before the box to be a thread: a new chat, a short mail).
     public var threadPane: Bool
+    /// Where the message the box answers starts in `thread`'s lines, where it was told (`threadText`): a cut keeps its
+    /// start with its end (`nearBox`).
+    public var threadStart: Int?
     /// The caret is in a message box (`scope`): only its thread or pane goes, in place of the visible page, even where
     /// it shows nothing; never the visible page or the window's text then (`FrontContextWays`).
     public var scoped: Bool
+    /// Who the user is on it (`Config.yourName`, as the session had it when it was read): said with it, by `@agent`
+    /// (`prompt`) and `@reply` (`Prompt.replyMessage(_:page:)`). Empty: nothing said.
+    public var yourName = ""
 
     public init(url: String, title: String, field: String? = nil, surrounding: String? = nil, underPointer: String? = nil,
                 selection: String? = nil, visible: String? = nil, thread: String? = nil, threadBox: Range<Int>? = nil,
@@ -104,7 +111,10 @@ public struct PageContext: Sendable, Equatable {
     /// The layers of `page` (its web area): the focused field and its form or section (within the message box's thread
     /// or pane, when it has one), else the section under the pointer; `selection` as read; the text inside `viewport`
     /// (the window), nil: all of it, or, with the caret in a message box, its thread or pane (`scope`) in its place.
-    public static func make(page: PageNode, url: String, title: String, selection: String?, viewport: CGRect?) -> PageContext {
+    /// `readWhole`: the node `hops` levels above the box on its way, read again whole (off-screen too), for the thread's
+    /// text (`threadText`), asked only for a thread (`takesWhole`); nil: what was in view.
+    public static func make(page: PageNode, url: String, title: String, selection: String?, viewport: CGRect?,
+                            readWhole: (_ hops: Int) -> PageNode? = { _ in nil }) -> PageContext {
         var context = PageContext(url: url, title: title)
         let taken = scope(in: page, viewport: viewport)
         if let path = path(to: { $0.focused && $0.isField }, in: page), let field = path.last, !field.isPassword {
@@ -121,8 +131,10 @@ public struct PageContext: Sendable, Equatable {
             // The box's thread or pane in place of the visible page, never with it (nothing at all where it shows nothing,
             // never the window's text either: `scoped`).
             context.scoped = true
-            if let thread = threadText(taken, viewport: viewport) {
+            let whole = takesWhole(taken, viewport: viewport) ? readWhole(taken.way.count) : nil
+            if let thread = threadText(taken, viewport: viewport, whole: whole) {
                 (context.thread, context.threadBox, context.threadPane) = (thread.text, thread.box, !taken.thread)
+                context.threadStart = thread.start
             }
         } else {
             let visible = render(page, viewport: viewport, limit: Limits.visible)
@@ -131,9 +143,17 @@ public struct PageContext: Sendable, Equatable {
         return context
     }
 
-    /// The prompt `@agent` sends: what was typed, then the page's layers as tags (empty ones left out).
+    /// The page with who the user is on it (`yourName`).
+    public func with(yourName: String) -> PageContext {
+        var page = self
+        page.yourName = yourName
+        return page
+    }
+
+    /// The prompt `@agent` sends: what was typed, then who the user is (`Prompt.yourName`) and the page's layers as tags
+    /// (empty ones left out).
     public func prompt(request: String) -> String {
-        var layers = self.layers()
+        var layers = [Prompt.yourName(yourName)].compactMap { $0 } + self.layers()
         let spot = field != nil ? "in the field marked ★ (<you_are_here>)"
             : underPointer != nil ? "with the mouse pointer over <under_pointer>" : "on this page"
         layers.append("<note>The user typed the request \(spot). It may be about that spot, about the whole page, or "
@@ -163,6 +183,39 @@ public struct PageContext: Sendable, Equatable {
             if let text { layers.append("<\(tag)>\n\(escaped(text))\n</\(tag)>") }
         }
         return layers
+    }
+
+    /// `layers()` joined by `separator` together with the exact UTF-16 ranges of every XML-escaped attribute and body.
+    public func layersWithRanges(separator: String = "\n") -> PromptText {
+        func escaped(_ text: String) -> String {
+            text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+        }
+        func attribute(_ text: String) -> String {
+            escaped(text).replacingOccurrences(of: "\"", with: "&quot;").replacingOccurrences(of: "\n", with: " ")
+        }
+        var out = "<page url=\""
+        var ranges: [NSRange] = []
+        func appendEscaped(_ value: String) {
+            let start = (out as NSString).length
+            out += value
+            let len = (value as NSString).length
+            if len > 0 { ranges.append(NSRange(location: start, length: len)) }
+        }
+        appendEscaped(attribute(url))
+        out += "\" title=\""
+        appendEscaped(attribute(title))
+        out += "\"/>"
+        let page = thread.map { ("thread", $0) } ?? ("visible", visible)
+        for (tag, text) in [("you_are_here", field), ("surrounding", surrounding), ("under_pointer", underPointer),
+                            ("selection", selection), page] {
+            if let text {
+                out += "\(separator)<\(tag)>\n"
+                appendEscaped(escaped(text))
+                out += "\n</\(tag)>"
+            }
+        }
+        return PromptText(out, escapedLayers: ranges)
     }
 
     // MARK: Layers
@@ -273,7 +326,9 @@ public struct PageContext: Sendable, Equatable {
                 current += (current.isEmpty ? "" : " ") + text
                 return
             }
-            if node.role == "AXHeading" { flush() }
+            // Out of view (a thread read whole), a block is a line of its own: no place tells its lines.
+            let block = isPinned(node) && wholeBlockRoles.contains(node.role)
+            if node.role == "AXHeading" || block { flush() }
             let list = way.flatMap { composerThread(in: node, way: $0, viewport) }
             for (index, child) in node.children.enumerated() {
                 let below = way.flatMap { $0.first == index ? $0.dropFirst() : nil }
@@ -285,7 +340,7 @@ public struct PageContext: Sendable, Equatable {
                 }
                 walk(child, below, cutting)
             }
-            if node.role == "AXHeading" { flush() }
+            if node.role == "AXHeading" || block { flush() }
         }
         walk(node, field.map { ArraySlice($0) }, !panes)
         flush()

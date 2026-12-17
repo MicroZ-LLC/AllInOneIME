@@ -22,16 +22,18 @@ extension KeyEvent {
 
 extension Composer {
     /// ⌥1 … ⌥9 (Alt on Windows: `ModifierRoles.pick` alone, Caps Lock ignored) pick a numbered choice shown, the n-th:
-    /// one @'s rows (`PanelPresenter`'s labels, by place among the rows shown), done as a click on the row does it
-    /// (`choose(index:)`), and where a conversation can go on (`handOff(digit:)`). A number with nothing shown at it does
+    /// one @'s rows (`PanelPresenter`'s labels, by place among the rows shown), `@question`'s with Ask AI's two
+    /// (`questionAskRows`, then the recent questions), done as a click on the row does it (`choose(index:)`), and where a
+    /// conversation can go on (`handOff(digit:)`). A number with nothing shown at it does
     /// nothing, the key taken all the same. Digits alone are the text's in one @ (`@1+2`, `@base64`) or pick a pinyin
     /// candidate. Read before a dead key would wait (⌥ and a digit is one on some layouts). Nil: no numbered choices
     /// shown, or not such a key: it acts as usual (⌥ and a digit types its character).
     func handleNumberedPick(_ event: KeyEvent) -> Response? {
         guard placesPick(event), let digit = event.placeDigit else { return nil }
         if isQuestionChat, phase == .choosing, showsHandoff { return .consumed(digit >= 1 ? handOff(digit: digit) : []) }
-        guard oneAt != nil else { return nil }
-        guard digit >= 1, digit <= oneAtVisible.count else { return .consumed() }
+        let question = questionAskRows.count + (questionAskRows.isEmpty ? 0 : questionMatches.count)
+        guard oneAt != nil || question > 0 else { return nil }
+        guard digit >= 1, digit <= (oneAt == nil ? question : oneAtVisible.count) else { return .consumed() }
         return .consumed(choose(index: digit - 1))
     }
 

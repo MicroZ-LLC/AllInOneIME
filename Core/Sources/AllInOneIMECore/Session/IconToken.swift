@@ -144,9 +144,9 @@ extension IconToken {
         if let plugin = command.plugin { return Self.plugin(plugin) }
         if let custom = command.custom { return Self.custom(custom) }
         if let script = command.script { return Self.script(script) }
+        // A preset by what it is, renamed too.
+        if let preset = command.preset { return preset == .improve ? IconToken(.improve, color: .purple) : IconToken(.translate, color: .blue) }
         switch command {
-        case .improve: return IconToken(.improve, color: .purple)
-        case .translate: return IconToken(.translate, color: .blue)
         case .question: return IconToken(.question, color: .blue)
         case .reply: return IconToken(.reply, color: .green)
         case .agent: return IconToken(.agent, color: .orange)

@@ -101,10 +101,11 @@ public enum SessionWeb: Hashable, Sendable {
         self = untrusted ? .only(Self.addresses(in: typed)) : .open
     }
 
-    /// The same, with the addresses in `typed` (a follow-up the user typed) too.
-    public func allowing(_ typed: String) -> SessionWeb {
+    /// The same, with the addresses in `typed` (a follow-up the user typed) too, but for those on the sites in `pasted`
+    /// (lowercased hosts of addresses pasted on its line, not typed: `Composer.followUpPasted`).
+    public func allowing(_ typed: String, except pasted: Set<String> = []) -> SessionWeb {
         guard case let .only(urls) = self else { return self }
-        return .only(urls + Self.addresses(in: typed).filter { !urls.contains($0) })
+        return .only(urls + Self.addresses(in: typed).filter { !urls.contains($0) && !pasted.contains($0.host?.lowercased() ?? "") })
     }
 
     /// The sites (lowercased hosts) of `only`'s addresses, each once, in order; none for `open`.
@@ -181,25 +182,7 @@ public enum ClaudeSession {
     /// The session's folder: ~/Library/Application Support/AllInOneIME/claude-session on the Mac.
     public static var directory: URL { CorePaths.dataDir.appendingPathComponent("claude-session", isDirectory: true) }
 
-    /// The CLAUDE.md written into the session's folder when it has none (the user may edit it). Web search isn't
-    /// promised: on Amazon Bedrock Claude Code offers WebFetch only.
-    public static let instructions = """
-        You are the assistant inside an input method. Answer short, ready to paste, in the language of the question.
-        Earlier messages in this session are earlier questions from the same user.
-        Write plain text: your answer is inserted at the user's cursor as it is, so no Markdown (no headings, bold, tables \
-        or code fences) and no preamble. When a question needs current facts, you may read web pages, or search the web \
-        when you have a tool for it; without one, answer from what you know and say it may be out of date.
-
-        """
-
-    /// Earlier CLAUDE.md texts written as `instructions`: a folder still holding one as written gets the new one.
-    static let earlierInstructions = ["""
-        You are the assistant inside an input method. Answer short, ready to paste, in the language of the question.
-        Earlier messages in this session are earlier questions from the same user.
-        Write plain text: your answer is inserted at the user's cursor as it is, so no Markdown (no headings, bold, tables \
-        or code fences) and no preamble. When a question needs current facts, you may search the web (WebSearch, WebFetch).
-
-        """]
+    // Its CLAUDE.md, `instructions`, and the earlier ones: ClaudeSession+Instructions.swift.
 
     /// The files written into the session's folder: its CLAUDE.md.
     public static let files = [SessionFile(path: "CLAUDE.md", content: instructions, earlier: earlierInstructions)]
@@ -288,9 +271,11 @@ public enum ClaudeSession {
 
     /// `message` with the excerpts of AllInOneIME's user guide for a conversation about it (`UserGuide.excerpts`), as
     /// the provider gets them (`Prompt.userGuide`): after the question, since the session's instructions are its
-    /// CLAUDE.md. Its tools read the web, not files: excerpts, not the guide's path (`ChatHandoff.guideNote`).
+    /// CLAUDE.md. Its tools read the web, not files: excerpts, not the guide's path (`ChatHandoff.guideNote`). Then, as
+    /// the provider has it in @question's system prompt, the rule about versions to insert (`Prompt.draftsRule`): with
+    /// each question, never in the CLAUDE.md, which the writing tasks sent to the session have too (review of 0.7.8).
     public static func message(_ message: String, guide: String?) -> String {
-        guide.map { message + "\n\n" + Prompt.userGuide($0) } ?? message
+        (guide.map { message + "\n\n" + Prompt.userGuide($0) } ?? message) + "\n\n(" + Prompt.draftsRule + ")"
     }
 
     /// What stands for an answer the session gave or was told (`ClaudeSessionStore.Memory.answered`): a short hash of
@@ -624,20 +609,7 @@ public struct ClaudeSessionStore: Sendable {
         }
     }
 
-    /// The provider settings in `user` (the user's settings.json) written for `--settings`, readable by the user only
-    /// (an `env` may hold a key); nil, and no file, when there are none or `user` can't be read.
-    public func writeProviderSettings(from user: URL) -> URL? {
-        guard let settings = (try? Data(contentsOf: user)).flatMap(ClaudeSession.providerSettings),
-              (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
-            try? FileManager.default.removeItem(at: providerSettingsFile)
-            return nil
-        }
-        if (try? Data(contentsOf: providerSettingsFile)) != settings {
-            guard (try? settings.write(to: providerSettingsFile, options: .atomic)) != nil else { return nil }
-        }
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)
-        return providerSettingsFile
-    }
+    // The provider settings written for `--settings` (`writeProviderSettings`): ClaudeSession+UserSettings.swift.
 
     /// What the input method keeps of a session besides its id: the highest placeholder number given out per kind
     /// (`Redaction.Kind`), so that a value hidden in a later question never gets a placeholder an earlier one had (the

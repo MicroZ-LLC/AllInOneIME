@@ -12,8 +12,8 @@ extension SettingsSchema {
         let apps = (Array(config.appProfiles.keys) + added.apps)
             .sorted { Self.appName($0).localizedCaseInsensitiveCompare(Self.appName($1)) == .orderedAscending }
         var list = Field(id: "apps.profiles", kind: .items, label: tr("按 App 设置", "Per-App Settings"),
-                         help: tr("在不同的 App 里用不同的设置：比如 Slack 里用英文开始、改写得口语一些，邮件里改写得正式一些，某个 App 里完全不用 AI。没设的跟全局设置一样。",
-                                  "Different settings in different apps: say Slack starts in English with casual rewrites, Mail rewrites formally, and one app gets no AI at all. Anything not set follows the settings for every app."))
+                         help: tr("在不同的 App 里用不同的设置：比如 Slack 里用英文开始，某个 App 里完全不用 AI。没设的跟全局设置一样。",
+                                  "Different settings in different apps: say Slack starts in English, and one app gets no AI at all. Anything not set follows the settings for every app."))
         (list.actions, list.textActions) = ([SettingsAction.add], [SettingsAction.add])
         list.placeholder = platform == .windows ? tr("程序名，比如 notepad.exe", "Its program, e.g. notepad.exe") : "com.apple.Safari"
         let offered = recentApps.filter { app in
@@ -50,8 +50,7 @@ extension SettingsSchema {
         return fields
     }
 
-    /// An app's own settings: where it starts, its rewrite styles, AI off; results typed out and Translate as You Type
-    /// always on are the Mac's.
+    /// An app's own settings: where it starts, AI off; results typed out and Translate as You Type always on are the Mac's.
     mutating func appFields(_ app: String) -> [Field] {
         var fields: [Field] = []
         let store = store
@@ -75,18 +74,6 @@ extension SettingsSchema {
             starts.choices?.append(Choice(value: .string(own.rawValue), label: Self.inputName(own, config), disabled: true))
         }
         add(starts, to: &fields, set: change { $0.startingInput = $1.string.flatMap(Input.init(rawValue:)) })
-        let global = RewriteStyle.resolve(config.rewriteStyles)
-        let globalNames = global.isEmpty ? tr("无", "None") : global.map(UIText.name).joined(separator: tr("、", ", "))
-        add(toggle(prefix + "ownStyles", tr("自己的改写风格", "Rewrite styles of its own"),
-                   profile.rewriteStyles == nil ? tr("跟全局一样（\(globalNames)）", "Same as everywhere (\(globalNames))") : nil,
-                   profile.rewriteStyles != nil),
-            to: &fields, set: change { profile, on in profile.rewriteStyles = Self.bool(on) ? global.map(\.name) : nil })
-        if let own = profile.rewriteStyles {
-            var styles = Field(id: prefix + "rewriteStyles", kind: .choices, label: tr("改写风格", "Rewrite styles"),
-                               value: .array(own.map(JSON.string)))
-            styles.choices = RewriteStyle.catalog.map { Choice($0.name, UIText.name($0), note: UIText.summary($0)) }
-            add(styles, to: &fields, set: change { $0.rewriteStyles = Self.strings($1) })
-        }
         let typed = config.typeOut ? tr("跟全局一样（开）", "Same as everywhere (on)") : tr("跟全局一样（关）", "Same as everywhere (off)")
         add(choice(prefix + "typeOut", tr("逐字上屏", "Type results out"), value: profile.typeOut.map(JSON.bool) ?? .null,
                    choices: [(Choice(value: .null, label: typed), nil), (Choice(value: .bool(true), label: tr("开", "On")), nil),

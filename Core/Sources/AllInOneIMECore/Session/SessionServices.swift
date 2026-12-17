@@ -115,10 +115,18 @@ public struct SessionServices {
     /// The web page the field is in, for `@agent` and `@reply` (`PageSource`; nil: none, or not to be read: the setting,
     /// no permission).
     public var page: (_ app: String?) -> PageSource?
-    /// The window the field in `app` is in, read for a request that points at it (`Composer+FrontContext.swift`): a reader
-    /// made now, on the session's thread, run off it (it may block for seconds), nil from it when nothing is readable.
-    /// Nil: this shell reads no window (the default: Windows and the others answer "nothing readable" through it).
-    public var frontContext: (_ app: String?) -> (@Sendable () -> FrontContext?)? = { _ in nil }
+    /// The window the field in `app` is in, read for a request that points at it (`Composer+FrontContext.swift`) or for
+    /// Ask AI with what's in front (Composer+AskRows.swift): a reader made now, on the session's thread, run off it (it
+    /// may block for seconds), nil from it when nothing is readable. Nil: this shell reads no window (the default: Windows
+    /// and the others answer "nothing readable" to a request that points, and never list Ask AI with what's in front).
+    public var frontContext: ((_ app: String?) -> (@Sendable () throws -> FrontContext?)?)?
+    /// Whether the shell has permission to read windows, without making a reader or asking for permission.
+    public var frontContextAllowed: () -> Bool = { true }
+    /// Whether `app` is one whose accessibility tree the shell wakes for its read of the window (the Mac: an Electron
+    /// app, Slack or Obsidian), which then tells the focused element itself and reads nothing in a password field: there
+    /// a field the password check couldn't tell (asleep at the focus) doesn't keep the window from being asked for, as in
+    /// a Chromium browser (`InputSession.frontMayBeRead`). None by default.
+    public var wakesTree: (_ app: String?) -> Bool = { _ in false }
     /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be
     /// shorter).
     public var frontPause: TimeInterval = FrontPointer.pause
@@ -152,6 +160,9 @@ public struct SessionServices {
     public var continueClaudeSession: (_ followUp: String) async throws -> Void
     /// Whether an agent is installed (a custom one by its command), for the `@question` hand-off's choices.
     public var agentInstalled: (AgentKind, _ custom: [String]) -> Bool
+    /// Whether the app with this bundle id is on this device (`ChatHandoff.claudeAppID` …), where the conversation's button
+    /// goes when its maker's CLI isn't (`ChatHandoff.continueDestination`).
+    public var appInstalled: (_ bundleID: String) -> Bool = { _ in false }
     /// A custom `terminal` command: runs its arguments in a terminal window.
     public var launchInTerminal: ([String]) throws -> Void
     /// Whether a command's program is installed (`@agent`'s agent, a custom command's `argv[0]`).
@@ -236,6 +247,16 @@ public struct SessionServices {
 
     /// Clipboard history: what the shell keeps (`ClipboardHistoryServices`, Session/ClipboardHistory.swift); none by default.
     public var clipboardHistory: ClipboardHistoryServices
+
+    // MARK: Reporting an issue
+
+    /// `@reportissue` (0.7.8): the event trace every field records into, in memory only (`ReportTraceRecorder`: the shell
+    /// gives the process's, `ReportTraceRecorder.shared`; the default is these services' own); the recent problems' lines
+    /// (`RecentProblems.lines`; none by default); the screenshot ⏎ puts on the clipboard (`ReportScreenshot`: none by
+    /// default), `typed` when the report was started by typing its command.
+    public var reportTrace = ReportTraceRecorder()
+    public var recentProblems: () -> [String] = { [] }
+    public var reportScreenshot: (_ typed: Bool) -> ReportScreenshot = { _ in .none }
 
     public init(converter: Converter = Converter(), loadSettings: @escaping () -> Config = { .default }) {
         self.converter = converter

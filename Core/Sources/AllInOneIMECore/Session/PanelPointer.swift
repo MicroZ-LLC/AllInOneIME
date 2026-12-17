@@ -16,7 +16,8 @@ public final class PanelPointer<ChipPart> {
     /// the panel, rows to move (down positive; 0 short of a row); `chip` a click on a part of the chip; `handoff` a click
     /// on one of where a conversation can go on (`PanelModel.handoff`), by its place (one-based, the digit of its ⌥digit);
     /// `caret` a click on the line of input, at the boundary between its text's characters nearest it
-    /// (`SessionEvent.placeCaret`).
+    /// (`SessionEvent.placeCaret`); `text` part of a conversation's message dragged over, or nil, a click that takes it
+    /// away (`SessionEvent.selectText`).
     public struct Handlers {
         public var select: ((Int) -> Void)?
         public var delete: ((Int) -> Void)?
@@ -24,17 +25,19 @@ public final class PanelPointer<ChipPart> {
         public var chip: ((ChipPart) -> Void)?
         public var handoff: ((Int) -> Void)?
         public var caret: ((Int) -> Void)?
+        public var text: ((ChatTextSelection?) -> Void)?
 
-        /// Every one given, nil for none: none can be left out, but `caret`, which came later (nil: a click on the line of
-        /// input does nothing).
+        /// Every one given, nil for none: none can be left out, but `caret` and `text`, which came later (nil: a click on
+        /// the line of input, a drag over a message, does nothing).
         public init(select: ((Int) -> Void)?, delete: ((Int) -> Void)?, scroll: ((Int) -> Void)?, chip: ((ChipPart) -> Void)?,
-                    handoff: ((Int) -> Void)?, caret: ((Int) -> Void)? = nil) {
+                    handoff: ((Int) -> Void)?, caret: ((Int) -> Void)? = nil, text: ((ChatTextSelection?) -> Void)? = nil) {
             self.select = select
             self.delete = delete
             self.scroll = scroll
             self.chip = chip
             self.handoff = handoff
             self.caret = caret
+            self.text = text
         }
 
         /// None: what no text field shows (a notice near the pointer).
@@ -48,7 +51,7 @@ public final class PanelPointer<ChipPart> {
                                    chip: ((ChipPart) -> Void)? = nil) -> Handlers {
             Handlers(select: rows ? { send(.pick($0)) } : nil, delete: rows ? { send(.delete($0)) } : nil,
                      scroll: { send(.scroll($0)) }, chip: chip, handoff: rows ? { send(.handoff($0)) } : nil,
-                     caret: rows ? { send(.placeCaret($0)) } : nil)
+                     caret: rows ? { send(.placeCaret($0)) } : nil, text: rows ? { send(.selectText($0)) } : nil)
         }
     }
 
@@ -72,4 +75,5 @@ public final class PanelPointer<ChipPart> {
     public func chipClicked(_ part: ChipPart) { handlers.chip?(part) }
     public func handoffClicked(_ digit: Int) { handlers.handoff?(digit) }
     public func caretClicked(_ index: Int) { handlers.caret?(index) }
+    public func textSelected(_ selection: ChatTextSelection?) { handlers.text?(selection) }
 }

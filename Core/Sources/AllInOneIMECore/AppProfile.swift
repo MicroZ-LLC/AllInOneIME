@@ -14,8 +14,8 @@ public struct AppProfile: Codable, Equatable, Sendable {
         get { startingInput?.language }
         set { startingInput = newValue.map(Input.language) }
     }
-    /// The rewrite styles @improve offers in the app (else `Config.rewriteStyles`), names from `RewriteStyle.catalog`;
-    /// empty: the main versions only.
+    /// The rewrite styles @improve offered in the app before 0.7.8 (names from `RewriteStyle.catalog`): ignored now, kept
+    /// as the file has it (`Config.writeRewriteStyleMigration` leaves it there).
     public var rewriteStyles: [String]?
     /// Results typed out character by character in the app, or not (else `Config.typeOut`).
     public var typeOut: Bool?
@@ -168,12 +168,11 @@ extension Config {
         for key in appProfiles.keys where key.caseInsensitiveCompare(app) == .orderedSame { appProfiles[key] = nil }
     }
 
-    /// These settings as they apply in `app`: its rewrite styles and typing out where its profile sets them, the
-    /// others as they are. Without a profile, exactly these settings.
+    /// These settings as they apply in `app`: its typing out where its profile sets it, the others as they are (its own
+    /// rewrite styles, from before 0.7.8, are ignored). Without a profile, exactly these settings.
     public func applying(app: String?) -> Config {
         guard let profile = profile(for: app) else { return self }
         var config = self
-        if let styles = profile.rewriteStyles { config.rewriteStyles = styles }
         if let typeOut = profile.typeOut { config.typeOut = typeOut }
         return config
     }
@@ -217,7 +216,7 @@ extension AppProfile {
     /// The per-app settings that stay are `noAI` and Insert ("In these apps": `suggestionsInsert`, or Off, `suggestions`
     /// false; the owner's decision of 2026-10-24).
     public enum PreviousField: String, CaseIterable, Sendable {
-        case startingInput, translateAlways, autocomplete, typeOut, rewriteStyles
+        case startingInput, translateAlways, autocomplete, typeOut
     }
 
     /// The previous fields it sets, in `PreviousField`'s order: `translateAlways` when on, as `isEmpty` counts it.
@@ -228,7 +227,6 @@ extension AppProfile {
             case .translateAlways: return translateAlways == true
             case .autocomplete: return autocomplete != nil
             case .typeOut: return typeOut != nil
-            case .rewriteStyles: return rewriteStyles != nil
             }
         }
     }
@@ -291,9 +289,6 @@ extension Config {
             return profile.autocomplete == true ? tr("总是续写", "Autocomplete always on") : tr("从不续写", "Autocomplete always off")
         case .typeOut:
             return profile.typeOut == true ? tr("逐字上屏", "results typed out") : tr("不逐字上屏", "results not typed out")
-        case .rewriteStyles:
-            let names = RewriteStyle.resolve(profile.rewriteStyles ?? []).map(UIText.name)
-            return tr("改写：", "rewrites: ") + (names.isEmpty ? tr("无", "none") : names.joined(separator: tr("、", ", ")))
         }
     }
 }

@@ -2832,7 +2832,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另外 %@ 個檔案夾沒有新指令"
+            "value" : "另外 %@ 個資料夾沒有新指令"
           }
         }
       }
@@ -3775,7 +3775,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@：它的檔案夾（%2$@）會移到垃圾桶，還可以從那裡放回來。"
+            "value" : "%1$@：它的資料夾（%2$@）會移到垃圾桶，還可以從那裡放回來。"
           }
         }
       }
@@ -3874,49 +3874,144 @@
         }
       }
     },
-    "⌘⏎ in an @question conversation continues it in one of these; the first is the default." : {
-      "comment" : "@question 对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+    "＋ New AI Command" : {
+      "comment" : "＋ 新的 AI 命令",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ in einem @question-Gespräch führt es an einem dieser Orte weiter; der erste ist der Standard."
+            "value" : "＋ Neuer KI-Befehl"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ en una conversación de @question la continúa en uno de estos; el primero es el predeterminado."
+            "value" : "＋ Nuevo comando de IA"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ dans une conversation @question la poursuit dans l’un de ceux-ci ; le premier est celui par défaut."
+            "value" : "＋ Nouvelle commande IA"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@question の会話で ⌘⏎ を押すと、これらのどれかで続けます。最初のものがデフォルトです。"
+            "value" : "＋ 新しいAIコマンド"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@question 대화에서 ⌘⏎를 누르면 이 중 한 곳에서 이어 갑니다. 첫 번째가 기본입니다."
+            "value" : "＋ 새 AI 명령"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⌘⏎ numa conversa do @question a continua em um destes; o primeiro é o padrão."
+            "value" : "＋ Novo comando de IA"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@question 對話裡按 ⌘⏎，到這些地方接著聊；第一個是預設。"
+            "value" : "＋ 新的 AI 指令"
+          }
+        }
+      }
+    },
+    "⌘⏎ in a conversation of @question or an AI command continues it in one of these; the first is the default." : {
+      "comment" : "@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ in einer Unterhaltung von @question oder einem KI-Befehl führt sie an einem dieser Orte fort; der erste ist der Standard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ en una conversación de @question o de un comando de IA la continúa en uno de estos; el primero es el predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ dans une conversation de @question ou d’une commande IA la poursuit dans l’un de ceux-ci ; le premier est celui par défaut."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@question や AI コマンドの会話で ⌘⏎ を押すと、これらのどこかで続けます。最初のものが既定です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@question 또는 AI 명령 대화에서 ⌘⏎를 누르면 이 중 한 곳에서 이어 갑니다. 첫 번째가 기본값입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ em uma conversa de @question ou de um comando de IA a continua em um destes; o primeiro é o padrão."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 @question 或 AI 命令的對話裡按 ⌘⏎，到這些地方接著聊；第一個是預設。"
+          }
+        }
+      }
+    },
+    "⌘⏎ in an @question or AI command conversation continues it in one of these; the first is the default." : {
+      "comment" : "@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ in einer Unterhaltung von @question oder einem KI-Befehl setzt sie an einem dieser Orte fort; der erste ist der Standard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ en una conversación de @question o de un comando de IA la continúa en uno de estos; el primero es el predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ dans une conversation @question ou d’une commande IA la poursuit dans l’un de ceux-ci ; le premier est celui par défaut."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@question やAIコマンドの会話で ⌘⏎ を押すと、これらのどれかで続けます。最初のものがデフォルトです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@question 또는 AI 명령 대화에서 ⌘⏎를 누르면 이 중 한 곳에서 이어 갑니다. 첫 번째가 기본입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘⏎ em uma conversa do @question ou de um comando de IA a continua em um destes; o primeiro é o padrão."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@question 或 AI 指令的對話裡按 ⌘⏎，到這些地方接著聊；第一個是預設。"
           }
         }
       }
@@ -4292,7 +4387,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另外 1 個檔案夾沒有新指令"
+            "value" : "另外 1 個資料夾沒有新指令"
           }
         }
       }
@@ -5435,6 +5530,53 @@
         }
       }
     },
+    "Add Back" : {
+      "comment" : "加回来",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a añadir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rajouter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "追加し直す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 추가"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar de volta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加回來"
+          }
+        }
+      }
+    },
     "Add Chinese and download its language pack first." : {
       "comment" : "先添加中文并下载语言包。",
       "localizations" : {
@@ -5618,7 +5760,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加入檔案夾⋯"
+            "value" : "加入資料夾⋯"
           }
         }
       }
@@ -6137,7 +6279,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在輸入語言後面，單按 Shift 切到它：列出這種程式語言的關鍵字和程式碼片段"
+            "value" : "在輸入語言後面，按一下 Shift 鍵切到它：列出這種程式語言的關鍵字和程式碼片段"
           }
         }
       }
@@ -6542,7 +6684,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tant qu’il n’est pas ajouté, AllInOneIME ne peut pas écrire, et vous seul pouvez l’ajouter. S'il n'apparaît pas sous Anglais, fermez d'abord la session ou redémarrez le Mac. Passez-y ensuite avec Ctrl+Espace ou la touche 🌐."
+            "value" : "Tant qu’il n’est pas ajouté, AllInOneIME ne peut pas écrire, et vous seul pouvez l’ajouter. S’il n’apparaît pas sous Anglais, fermez d’abord la session ou redémarrez le Mac. Passez-y ensuite avec Ctrl+Espace ou la touche 🌐."
           }
         },
         "ja" : {
@@ -6895,7 +7037,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME 現在有了自己的系統身分，所以 macOS 會重新詢問你給過它的權限：輔助使用（讀取選取的文字、自動完成）、從其他 App 貼上（剪貼簿歷史）、自動化（@agent、@note 和 @imessage 用到的終端機、備忘錄和訊息）、聯絡人（@imessage）、提醒事項（@reminder）和通知（新版本）。macOS 詢問時選允許，或在 系統設定 → 隱私權與安全性 裡打開；「疑難排解⋯」會列出還沒允許的。在輸入方式列表裡，它在「英文」底下。"
+            "value" : "AllInOneIME 現在有了自己的系統身分，所以 macOS 會重新詢問你給過它的權限：輔助使用（讀取選取的文字、續寫）、從其他 App 貼上（剪貼簿歷史）、自動化（@agent、@note 和 @imessage 用到的終端機、備忘錄和訊息）、聯絡人（@imessage）、提醒事項（@reminder）和通知（新版本）。macOS 詢問時選允許，或在 系統設定 → 隱私權與安全性 裡打開；「疑難排解⋯」會列出還沒允許的。在輸入方式列表裡，它在「英文」底下。"
           }
         }
       }
@@ -7511,6 +7653,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "也要刪除%@語言套件嗎？"
+          }
+        }
+      }
+    },
+    "Also filled in:" : {
+      "comment" : "会一起填进去：",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ebenfalls ausgefüllt:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se rellena:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Également renseigné :"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あわせて入力される情報："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "함께 입력되는 정보:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também preenchido:"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也會一併填入："
           }
         }
       }
@@ -9617,11 +9806,27 @@
     },
     "Automatic (now: the AI provider; kiro-cli isn't installed)" : {
       "comment" : "自动（现在：AI 服务，没装 kiro-cli）",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動（現在：AI 服務，未安裝 kiro-cli）"
+          }
+        }
+      }
     },
     "Automatic (now: the AI provider; kiro-cli isn't signed in)" : {
       "comment" : "自动（现在：AI 服务，kiro-cli 没登录）",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動（現在：AI 服務，kiro-cli 尚未登入）"
+          }
+        }
+      }
     },
     "Automatic (now: the Claude session)" : {
       "comment" : "自动（现在：Claude 会话）",
@@ -9673,7 +9878,15 @@
     },
     "Automatic (now: the Kiro session)" : {
       "comment" : "自动（现在：Kiro 会话）",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動（現在：Kiro 工作階段）"
+          }
+        }
+      }
     },
     "Available" : {
       "comment" : "可下载",
@@ -10093,7 +10306,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "擴充套件檔案夾"
+            "value" : "擴充套件資料夾"
           }
         }
       }
@@ -10234,7 +10447,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "脫字符"
+            "value" : "脫字號"
           }
         }
       }
@@ -11317,7 +11530,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選擇檔案夾⋯"
+            "value" : "選擇資料夾⋯"
           }
         }
       }
@@ -14718,7 +14931,6 @@
     },
     "Delete" : {
       "comment" : "删除",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15092,7 +15304,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "詞庫副本已保存在這台 Mac 上。"
+            "value" : "詞庫副本已儲存在這台 Mac 上。"
           }
         }
       }
@@ -16179,6 +16391,53 @@
         }
       }
     },
+    "e.g. Alex Chen, alexc" : {
+      "comment" : "例如：张伟, zhangwei",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "z. B. Alex Chen, alexc"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ej., Alex Chen, alexc"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ex. Alex Chen, alexc"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例：Alex Chen, alexc"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예: Alex Chen, alexc"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ex.: Alex Chen, alexc"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如：陳小明, alexc"
+          }
+        }
+      }
+    },
     "e.g. translate into Japanese and English" : {
       "comment" : "例如：翻译成日语和英语",
       "extractionState" : "stale",
@@ -16245,7 +16504,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque conversation @question est ici une nouvelle conversation, ses questions de suivi y restent. « Recommencer » en ouvre une nouvelle maintenant (l’ancienne reste dans l’historique de %@)."
+            "value" : "Chaque conversation @question est ici une nouvelle conversation, ses questions de suivi y restent. « Recommencer » en ouvre une nouvelle maintenant (l’ancienne reste dans l’historique de %@)."
           }
         },
         "ja" : {
@@ -17549,7 +17808,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "檔案夾和來源⋯"
+            "value" : "資料夾和來源⋯"
           }
         }
       }
@@ -20080,7 +20339,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elle se souvient de vos questions. « Recommencer » ouvre une nouvelle session qui ne s’en souvient pas (l’ancienne reste dans l’historique de %@)."
+            "value" : "Elle se souvient de vos questions. « Recommencer » ouvre une nouvelle session qui ne s’en souvient pas (l’ancienne reste dans l’historique de %@)."
           }
         },
         "ja" : {
@@ -21154,11 +21413,27 @@
     },
     "Kiro session" : {
       "comment" : "Kiro 会话",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 工作階段"
+          }
+        }
+      }
     },
     "Kiro session: the input method's own Kiro CLI session (@agent's agent is Kiro CLI), on your Kiro account, which remembers earlier questions; ⌘⏎ continues it in Terminal. Rewriting, translating and autocomplete always use the provider above." : {
       "comment" : "Kiro 会话：输入法自己的一个 Kiro CLI 会话（@agent 选的是 Kiro CLI），用你的 Kiro 账号，记得以前问过的问题；⌘⏎ 可以在终端里接着聊。改写、翻译、补全总是用上面的 AI 服务。",
-      "extractionState" : "stale"
+      "extractionState" : "stale",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiro 工作階段：輸入法自己的一個 Kiro CLI 工作階段（@agent 選的是 Kiro CLI），使用你的 Kiro 帳號，記得以前問過的問題；⌘⏎ 可以在終端機中繼續。改寫、翻譯、續寫一律使用上面的 AI 服務。"
+          }
+        }
+      }
     },
     "Language pack" : {
       "comment" : "语言包",
@@ -23564,7 +23839,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還沒有擴充功能。把腳本、擴充套件或 Raycast 腳本指令放進「檔案夾和來源⋯」裡的檔案夾即可。"
+            "value" : "還沒有擴充功能。把腳本、擴充套件或 Raycast 腳本指令放進「資料夾和來源⋯」裡的資料夾即可。"
           }
         }
       }
@@ -25870,7 +26145,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不會自動更新：每天檢查一次，新提交在這裡提示；「更新」只做快轉，不執行鉤子。"
+            "value" : "不會自動更新：每天檢查一次，新提交在這裡提示；「更新」只做快轉，不執行 hook。"
           }
         }
       }
@@ -26818,6 +27093,53 @@
         }
       }
     },
+    "Open on GitHub" : {
+      "comment" : "在 GitHub 打开",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf GitHub öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en GitHub"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir sur GitHub"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubで開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub에서 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir no GitHub"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 GitHub 打開"
+          }
+        }
+      }
+    },
     "Open Plugins Folder" : {
       "comment" : "打开插件文件夹",
       "localizations" : {
@@ -26860,7 +27182,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開外掛檔案夾"
+            "value" : "打開外掛資料夾"
           }
         }
       }
@@ -27001,7 +27323,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開 Rime 使用者檔案夾"
+            "value" : "打開 Rime 使用者資料夾"
           }
         }
       }
@@ -27149,6 +27471,7 @@
     },
     "Opens a new GitHub issue in the browser with the versions, languages and kinds of settings, never your text, paths, keys or command names; you submit it." : {
       "comment" : "在浏览器里打开 GitHub 的新问题页，附上版本、语言和设置的种类，不含你打的字、路径、密钥和命令名；你看过再提交。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27898,7 +28221,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "語言包來自語言庫，下載後逐個核對簽名的索引；只有你點了才會連網（%@）。"
+            "value" : "語言包來自語言庫，下載後逐個核對簽署過的索引；只有你點了才會連網（%@）。"
           }
         }
       }
@@ -29711,7 +30034,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框裡先打 @，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME 雲（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
+            "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框裡先打 @，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME Cloud（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
           }
         }
       }
@@ -30277,6 +30600,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讀取選取的文字給指令用，把結果放回原處，讓面板用到的按鍵不傳給 App，並把面板放在游標旁。"
+          }
+        }
+      }
+    },
+    "Ready" : {
+      "comment" : "都已就绪",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備完了"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "준비됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prontos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "都已就緒"
           }
         }
       }
@@ -32553,7 +32923,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些會從 iCloud 雲碟移除：設定、自訂指令和黑話庫、學到的詞、隱藏的詞和最近的問題（AllInOneIME 檔案夾移到垃圾桶），這台 Mac 也不再同步；這台 Mac 上的都保留。還在同步的 Mac 會把它們的再放回去：先在那些 Mac 上關掉。"
+            "value" : "這些會從 iCloud 雲碟移除：設定、自訂指令和行話詞庫、學到的詞、隱藏的詞和最近的問題（AllInOneIME 資料夾移到垃圾桶），這台 Mac 也不再同步；這台 Mac 上的都保留。還在同步的 Mac 會把它們的再放回去：先在那些 Mac 上關掉。"
           }
         }
       }
@@ -32984,6 +33354,7 @@
     },
     "Rewrite Styles" : {
       "comment" : "改写风格",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33213,7 +33584,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rime 使用者檔案夾"
+            "value" : "Rime 使用者資料夾"
           }
         }
       }
@@ -33425,7 +33796,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancé sans entrée, il affiche tous les éléments : un par ligne, « correspondance⇥titre⇥url » (titre et url facultatifs), ou le JSON des plug-ins. Tapez le préfixe et les lignes qui correspondent s’affichent sous le curseur ; Tab insère. Jamais via un shell (pour en avoir un, écrivez zsh -c …) ; mettez entre guillemets les arguments avec des espaces."
+            "value" : "Lancé sans entrée, il affiche tous les éléments : un par ligne, « correspondance⇥titre⇥url » (titre et url facultatifs), ou le JSON des plug-ins. Tapez le préfixe et les lignes qui correspondent s’affichent sous le curseur ; Tab insère. Jamais via un shell (pour en avoir un, écrivez zsh -c …) ; mettez entre guillemets les arguments avec des espaces."
           }
         },
         "ja" : {
@@ -33881,6 +34252,7 @@
     },
     "Say “this”, “above” or “what he said” after @ (as in “@ summarize this”) and the text you can see in the window in front goes along: a chat's conversation, a web page, Finder's selected files or another app's window, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility." : {
       "comment" : "在 @ 后说“这个”“上面”“他说的”（如“@ 总结这个”），就读眼前窗口里看得到的文字：聊天的对话、网页、访达里选中的文件，或别的 App 的窗口，发送前先显示出来；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33897,7 +34269,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Écrivez « ceci », « ça » ou « ci-dessus » après @ (comme dans « @ résume ceci ») et le texte visible dans la fenêtre au premier plan est joint : la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app, affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
+            "value" : "Écrivez « ceci », « ça » ou « ci-dessus » après @ (comme dans « @ résume ceci ») et le texte visible dans la fenêtre au premier plan est joint : la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app, affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
           }
         },
         "ja" : {
@@ -34016,6 +34388,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想改什麼，直接說，例如：翻譯成英文和日文，候選直排"
+          }
+        }
+      }
+    },
+    "Screenshot copied: press ⌘V on the GitHub page (it replaces the clipboard)" : {
+      "comment" : "截图已复制：在 GitHub 页面上按 ⌘V（会替换剪贴板）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirmfoto kopiert: auf der GitHub-Seite ⌘V drücken (ersetzt die Zwischenablage)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura copiada: pulsa ⌘V en la página de GitHub (reemplaza el portapapeles)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture copiée : appuyez sur ⌘V sur la page GitHub (elle remplace le presse-papiers)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリーンショットをコピー済み：GitHubのページで ⌘V を押して貼り付け（クリップボードは置き換わります）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크린샷 복사됨: GitHub 페이지에서 ⌘V를 누르세요 (클립보드 내용이 바뀜)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captura copiada: pressione ⌘V na página do GitHub (substitui a área de transferência)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖已拷貝：在 GitHub 頁面上按 ⌘V（會取代剪貼簿）"
           }
         }
       }
@@ -34391,7 +34810,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "會話：%@"
+            "value" : "工作階段：%@"
           }
         }
       }
@@ -36008,6 +36427,53 @@
         }
       }
     },
+    "Speech models and microphone" : {
+      "comment" : "语音模型和麦克风",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachmodelle und Mikrofon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos de voz y micrófono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèles vocaux et micro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声モデルとマイク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 모델과 마이크"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos de voz e microfone"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音模型和麥克風"
+          }
+        }
+      }
+    },
     "Spotlight finds scripts with @raycast metadata; their folders are listed below, and you can hide the ones you don't want." : {
       "comment" : "用聚焦（Spotlight）找带 @raycast 元数据的脚本，它们所在的文件夹会列在下面，用不着的可以隐藏。",
       "localizations" : {
@@ -36050,7 +36516,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spotlight 會找出帶有 @raycast 中繼資料的腳本；它們所在的檔案夾列在下方，不需要的可以隱藏。"
+            "value" : "Spotlight 會找出帶有 @raycast 中繼資料的腳本；它們所在的資料夾列在下方，不需要的可以隱藏。"
           }
         }
       }
@@ -37184,7 +37650,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單按 Shift 切換；按一下某個語言查看它的設定"
+            "value" : "按一下 Shift 鍵切換；按一下某個語言查看它的設定"
           }
         }
       }
@@ -37719,6 +38185,100 @@
         }
       }
     },
+    "The AI drafts an issue from what you just did (kinds of keys and events, never your text), the versions and kinds of settings, and opens it on GitHub in the browser; no paths, keys or command names. You submit it." : {
+      "comment" : "AI 按你刚才做的（只有按键和事件的种类，不含你打的字）、版本和设置的种类写一份问题草稿，在浏览器里打开 GitHub 的新问题页；不含路径、密钥和命令名，你看过再提交。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI entwirft ein Issue aus dem, was du gerade getan hast (Arten von Tasten und Ereignissen, nie dein Text), den Versionen und Arten der Einstellungen, und öffnet es auf GitHub im Browser; keine Pfade, Schlüssel oder Befehlsnamen. Du sendest es ab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA redacta una incidencia a partir de lo que acabas de hacer (tipos de teclas y eventos, nunca tu texto), las versiones y los tipos de ajustes, y la abre en GitHub en el navegador; sin rutas, claves ni nombres de comandos. Tú la envías."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA rédige un ticket à partir de ce que vous venez de faire (types de touches et d’événements, jamais votre texte), des versions et des types de réglages, et l’ouvre sur GitHub dans le navigateur ; aucun chemin, clé ou nom de commande. C’est vous qui l’envoyez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直前の操作（キーとイベントの種類のみ、入力したテキストは含みません）、バージョン、設定の種類からAIがIssueの下書きを作り、ブラウザでGitHubに開きます。パス、キー、コマンド名は含みません。送信は自分で行います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방금 한 작업(키와 이벤트의 종류만, 입력한 텍스트는 제외), 버전, 설정 종류로 AI가 이슈 초안을 작성해 브라우저의 GitHub에서 엽니다. 경로, 키, 명령 이름은 포함하지 않습니다. 제출은 직접 하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA redige uma issue a partir do que você acabou de fazer (tipos de teclas e eventos, nunca o seu texto), das versões e dos tipos de ajustes, e a abre no GitHub no navegador; sem caminhos, chaves ou nomes de comandos. Você a envia."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 依你剛才做的事（只有按鍵和事件的種類，不含你輸入的文字）、版本和設定的種類寫一份問題草稿，在瀏覽器中打開 GitHub 的新問題頁；不含路徑、金鑰和指令名稱，你看過再提交。"
+          }
+        }
+      }
+    },
+    "The AI is writing the report…" : {
+      "comment" : "AI 在写问题报告…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI schreibt den Bericht …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA está escribiendo el informe…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA rédige le rapport…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIがレポートを作成中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 보고서를 작성 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA está escrevendo o relatório…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 正在撰寫問題回報⋯"
+          }
+        }
+      }
+    },
     "The AllInOneIME folder in iCloud Drive goes to the Trash, and this Mac stops syncing; your settings on this Mac stay as they are. Macs that still sync put theirs back: turn it off there first." : {
       "comment" : "iCloud 云盘里的 AllInOneIME 文件夹会移到废纸篓，这台 Mac 也不再同步；这台 Mac 上的设置保持不变。还在同步的 Mac 会把它们的设置再放回去：先在那些 Mac 上关掉。",
       "extractionState" : "stale",
@@ -38186,7 +38746,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "詞庫副本已保存在這台 Mac 上，但 Rime 部署失敗。請查看 Rime 日誌，處理後從輸入法選單選擇「重新部署詞庫」。"
+            "value" : "詞庫副本已儲存在這台 Mac 上，但 Rime 部署失敗。請查看 Rime 日誌，處理後從輸入法選單選擇「重新部署詞庫」。"
           }
         }
       }
@@ -38233,7 +38793,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "詞庫副本已保存在這台 Mac 上，部署仍在等待或進行。稍後可從輸入法選單選擇「重新部署詞庫」。"
+            "value" : "詞庫副本已儲存在這台 Mac 上，部署仍在等待或進行。稍後可從輸入法選單選擇「重新部署詞庫」。"
           }
         }
       }
@@ -38985,7 +39545,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rime 使用者檔案夾中有你自己的 %@：未做更改，因此模糊音和字形沒有生效。"
+            "value" : "Rime 使用者資料夾中有你自己的 %@：未做更改，因此模糊音和字形沒有生效。"
           }
         }
       }
@@ -41161,6 +41721,53 @@
         }
       }
     },
+    "Type @ and the name. The presets can be renamed and edited too, and added back once deleted." : {
+      "comment" : "打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe @ und den Namen. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Löschen wieder hinzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe @ y el nombre. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de eliminarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez @ et le nom. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois supprimés."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ と名前を入力します。プリセットも名前やプロンプトを変えられ、削除しても追加し直せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@와 이름을 입력하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 삭제한 뒤 다시 추가할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite @ e o nome. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de apagadas."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，刪除後還能加回來。"
+          }
+        }
+      }
+    },
     "Type a few letters and the English words they start (yours, your jargon list's and %@ common ones) come up among pinyin's candidates: bedr → Bedrock." : {
       "comment" : "打几个字母，以它们开头的英文词（你的、黑话库里的和 %@ 个常用词）就出现在拼音的候选里：bedr → Bedrock。",
       "localizations" : {
@@ -41203,7 +41810,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打幾個字母，以它們開頭的英文詞（你的、黑話庫裡的和 %@ 個常用詞）就出現在拼音的候選裡：bedr → Bedrock。"
+            "value" : "打幾個字母，以它們開頭的英文詞（你的、行話詞庫裡的和 %@ 個常用詞）就出現在拼音的候選裡：bedr → Bedrock。"
           }
         }
       }
@@ -41298,7 +41905,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用拉丁字母按發音打出天城文（namaste → नमस्ते）：空格上屏第一種寫法，數字選別的。"
+            "value" : "用拉丁字母按發音打出天城文（namaste → नमस्ते）：空白鍵插入第一種寫法，數字選別的。"
           }
         }
       }
@@ -42630,6 +43237,54 @@
         }
       }
     },
+    "Use letters only for the name, one no other command has, and write a prompt." : {
+      "comment" : "名字只用英文字母，不能和别的命令重名；提示词不能空着。",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwende für den Namen nur Buchstaben, einen, den kein anderer Befehl hat, und schreibe einen Prompt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa solo letras para el nombre, uno que no tenga otro comando, y escribe un prompt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez seulement des lettres pour le nom, un nom qu’aucune autre commande n’a, et écrivez un prompt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前は英字のみで、ほかのコマンドと重ならないものにし、プロンプトを書いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름은 영문자만, 다른 명령과 겹치지 않게 쓰고, 프롬프트를 적어 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use só letras no nome, um que nenhum outro comando tenha, e escreva um prompt."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名稱只能用英文字母，不可與其他指令重複；提示詞不可留空。"
+          }
+        }
+      }
+    },
     "Use My Own AI…" : {
       "comment" : "使用我自己的 AI…",
       "localizations" : {
@@ -42673,6 +43328,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用我自己的 AI⋯"
+          }
+        }
+      }
+    },
+    "Used to tell which messages in the window in front are yours, so replies and summaries don't mix you up with others. Sent only with requests that take the window in front; leave it empty to send nothing." : {
+      "comment" : "读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit lässt sich im Fenster im Vordergrund erkennen, welche Nachrichten von dir sind, sodass Antworten und Zusammenfassungen dich nicht mit anderen verwechseln. Wird nur mit Anfragen gesendet, die das Fenster im Vordergrund mitnehmen; leer lassen, um nichts zu senden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sirve para saber qué mensajes de la ventana en primer plano son tuyos, para que las respuestas y los resúmenes no te confundan con otras personas. Solo se envía con las solicitudes que llevan la ventana en primer plano; déjalo vacío para no enviar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sert à reconnaître vos messages dans la fenêtre au premier plan, pour que les réponses et les résumés ne vous confondent pas avec d’autres personnes. Envoyé seulement avec les requêtes qui prennent la fenêtre au premier plan ; laissez vide pour ne rien envoyer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手前のウインドウでどのメッセージがあなたのものかを見分け、返信や要約で他の人と取り違えないようにします。手前のウインドウの内容を付けたリクエストにだけ添えて送ります。空欄なら何も送りません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞에 있는 창에서 어떤 메시지가 내가 보낸 것인지 구분해, 답장과 요약에서 다른 사람과 헷갈리지 않게 합니다. 앞에 있는 창을 함께 보내는 요청에만 포함되며, 비워 두면 아무것도 보내지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serve para saber quais mensagens da janela em primeiro plano são suas, para que respostas e resumos não confundam você com outras pessoas. Enviado só com solicitações que levam a janela em primeiro plano; deixe vazio para não enviar nada."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀眼前的內容時用來分清哪些訊息是你發的，回覆和摘要才不會弄反。只隨帶上眼前內容的請求傳送；不填就不傳送。"
           }
         }
       }
@@ -43673,6 +44375,53 @@
         }
       }
     },
+    "While you type after @ or @question, this Mac reads the text you can see in the window you type in (a chat's conversation, a web page, Finder's selected files or another app's window), so the list can offer “Ask AI · with what's in front” and say what it would send; it leaves the Mac only if you pick that row. @translate, @improve, @reply and your prompt commands take it when you say “this” or “above”, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility." : {
+      "comment" : "在 @ 或 @question 后面打字时，这台 Mac 会读你打字的那个窗口里看得到的文字（聊天的对话、网页、访达里选中的文件，或别的 App 的窗口），列表里多一行「问 AI · 带上眼前的内容」，写明会带什么；只有选这一行才发出去。@translate、@improve、@reply 和你的提示词命令在你说“这个”“上面”时带上它，发送前先显示；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während du nach @ oder @question schreibst, liest dieser Mac den sichtbaren Text im Fenster, in dem du schreibst (die Unterhaltung eines Chats, eine Webseite, die im Finder ausgewählten Dateien oder das Fenster einer anderen App), damit die Liste „KI fragen · mit dem, was vor dir ist“ anbieten und zeigen kann, was mitginge; er verlässt den Mac nur, wenn du diese Zeile wählst. @translate, @improve, @reply und deine Prompt-Befehle nehmen ihn mit, wenn du „das hier“ oder „oben“ sagst, angezeigt, bevor etwas gesendet wird; @agent und @reply nehmen auch die Chrome-Seite mit. Nur was sichtbar ist, nie ein Passwortfeld, kein Bildschirmfoto; erfordert Bedienungshilfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras escribes después de @ o @question, este Mac lee el texto que ves en la ventana donde escribes (la conversación de un chat, una página web, los archivos seleccionados en Finder o la ventana de otra app), para que la lista ofrezca “Preguntar a la IA · con lo que tienes delante” y diga qué enviaría; solo sale del Mac si eliges esa fila. @translate, @improve, @reply y tus comandos de prompt lo llevan cuando dices “esto” o “arriba”, y se muestra antes de enviar nada; @agent y @reply también llevan la página de Chrome. Solo lo visible, nunca un campo de contraseña, sin capturas de pantalla; necesita Accesibilidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant que vous tapez après @ ou @question, ce Mac lit le texte visible dans la fenêtre où vous tapez (la conversation d’une messagerie, une page web, les fichiers sélectionnés dans le Finder ou la fenêtre d’une autre app), pour que la liste propose « Demander à l’IA · avec ce qui est à l’écran » et indique ce qui serait envoyé ; il ne quitte le Mac que si vous choisissez cette ligne. @translate, @improve, @reply et vos commandes de prompt le joignent quand vous dites « ceci » ou « ci-dessus », affiché avant tout envoi ; @agent et @reply joignent aussi la page Chrome. Seulement ce qui est visible, jamais un champ de mot de passe, aucune capture d’écran ; nécessite l’Accessibilité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ や @question の後に入力している間、この Mac は入力中のウインドウで見えているテキスト（チャットの会話、Web ページ、Finder で選択したファイル、ほかの App のウインドウ）を読み取り、リストに「AI に聞く · 目の前の内容と一緒に」を出して何を送るかを示します。その行を選んだときだけ Mac の外に送られます。@translate、@improve、@reply とプロンプトコマンドは「これ」「上記」と書いたときに一緒に送り、送信前に表示します。@agent と @reply は Chrome のページも一緒に送ります。見えている部分だけで、パスワード欄は読まず、画面の撮影もしません。アクセシビリティが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ 또는 @question 뒤에 입력하는 동안 이 Mac은 입력 중인 창에 보이는 텍스트(채팅의 대화, 웹 페이지, Finder에서 선택한 파일, 다른 앱의 창)를 읽어, 목록에 ‘AI에게 묻기 · 눈앞의 내용과 함께’를 보여 주고 무엇을 보낼지 표시합니다. 그 줄을 고를 때만 Mac 밖으로 나갑니다. @translate, @improve, @reply와 프롬프트 명령은 ‘이거’, ‘위의’라고 쓰면 함께 보내며 보내기 전에 먼저 표시됩니다. @agent와 @reply는 Chrome 페이지도 함께 보냅니다. 보이는 부분만 읽고 암호 필드는 읽지 않으며 화면을 캡처하지 않습니다. 손쉬운 사용이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto você digita depois de @ ou @question, este Mac lê o texto que você vê na janela em que digita (a conversa de um chat, uma página web, os arquivos selecionados no Finder ou a janela de outro app), para que a lista ofereça “Perguntar à IA · com o que está à sua frente” e diga o que enviaria; ele só sai do Mac se você escolher essa linha. @translate, @improve, @reply e seus comandos de prompt o levam quando você diz “isto” ou “acima”, mostrado antes de qualquer envio; @agent e @reply levam também a página do Chrome. Só o que está visível, nunca um campo de senha, sem captura de tela; requer Acessibilidade."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 @ 或 @question 後面打字時，這台 Mac 會讀取你打字的那個視窗裡看得到的文字（聊天的對話、網頁、Finder 裡選取的檔案，或其他 App 的視窗），列表裡多一行「問 AI · 帶上眼前的內容」，寫明會帶什麼；只有選這一行才會傳出去。@translate、@improve、@reply 和你的提示詞指令在你說「這個」「上面」時帶上它，傳送前先顯示；@agent 和 @reply 也帶上 Chrome 的網頁。只讀看得到的部分，不讀密碼框，不截圖；需要「輔助使用」權限。"
+          }
+        }
+      }
+    },
     "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)" : {
       "comment" : "选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）",
       "localizations" : {
@@ -43720,8 +44469,56 @@
         }
       }
     },
+    "With a CLI: @question uses it (a second or more)" : {
+      "comment" : "选了 CLI：@question 用它（要 1 秒以上）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einer CLI: @question nutzt sie (eine Sekunde oder mehr)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con una CLI: @question la usa (un segundo o más)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec une CLI : @question l’utilise (une seconde ou plus)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI を選ぶと：@question はそれを使います（1 秒以上）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI 선택 시: @question이 CLI를 씁니다(1초 이상)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com uma CLI: @question a usa (um segundo ou mais)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選了 CLI：@question 用它（要 1 秒以上）"
+          }
+        }
+      }
+    },
     "With a CLI: @question uses it; what has to be fast may go to a faster AI" : {
       "comment" : "选了 CLI：@question 用它，要快的功能可能交给更快的 AI",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44047,6 +44844,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的指令"
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "comment" : "你的名字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu nombre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre nom"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたの名前"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 이름"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu nome"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的名字"
           }
         }
       }

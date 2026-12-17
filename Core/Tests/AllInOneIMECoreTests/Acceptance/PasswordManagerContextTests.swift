@@ -345,6 +345,8 @@ struct PasswordManagerContextTests {
     /// and reads no page, sends nothing and shows what a terminal given the same page shows (the same notice, the same
     /// panel, the same requests: ASSUMPTION A); in an ordinary app the page is still read. (Fails today: the page is read
     /// and sent from a password manager too.)
+    /// Revised (owner, 2026-12-15): with the window in front on, as shipped, @reply no longer takes a page no chip named,
+    /// in any app; the control is run with it off, where @reply still takes the page as in 0.7.6.
     @Test func noPageIsReadInAPasswordManager() async {
         await withInterfaceLanguage("en") {
             let terminalPage = PMContextPage()
@@ -364,12 +366,16 @@ struct PasswordManagerContextTests {
                     """)
             }
 
-            // Control: an ordinary app still takes its page.
+            // Control: an ordinary app still takes its page, so the page source above was one the session would read.
+            // With the window in front as shipped, @reply takes no page no chip named (owner, 2026-12-15), so the control
+            // runs with it off, where @reply takes the page as in 0.7.6.
             let page = PMContextPage()
             let model = PMContextModel()
-            let host = PMContext.host(app: PMContext.editor, field: .caretInside, model: model, page: page)
-            PMContext.write(host, "reply")
-            host.settle(timeout: 5) { !model.requests.isEmpty }
+            Features.$frontContextInTests.withValue(false) {
+                let host = PMContext.host(app: PMContext.editor, field: .caretInside, model: model, page: page)
+                PMContext.write(host, "reply")
+                host.settle(timeout: 5) { !model.requests.isEmpty }
+            }
             #expect(page.read > 0, "the editor's page wasn't read")
             #expect(model.texts.contains { $0.contains(PMContextPage.secret) }, "the editor's page wasn't sent: \(model.texts)")
         }

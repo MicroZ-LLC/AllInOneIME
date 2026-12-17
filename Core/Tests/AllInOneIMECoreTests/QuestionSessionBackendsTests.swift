@@ -502,10 +502,11 @@ struct QuestionSessionBackendsTests {
             let (fake, runs) = (FakeClaude(), Counted())
             let session = local(.kiro, ready: true, runs, launcher: fake)
             let host = host(settings, session: session)
-            // The magic key alone, another row highlighted: nothing looked at, nothing started.
+            // The magic key alone, another row highlighted (a command's name: free text, every letter of it, has Ask AI
+            // first since 0.7.8): nothing looked at, nothing started.
             host.press(FakeHost.at)
-            host.type("hello")
-            #expect(host.composer.oneAtRows.first == .write(.improve))
+            host.type("tr")
+            #expect(host.composer.oneAtRows.first == .command(.translate), "\(host.composer.oneAtRows.map(\.id))")
             Thread.sleep(forTimeInterval: 0.1)
             #expect(runs.runs == 0 && fake.processes.isEmpty)
             // A question typed: Ask AI highlighted, the session chosen started, once (its sign-in not looked at: since 0.7.4
@@ -545,9 +546,9 @@ struct QuestionSessionBackendsTests {
             host.press(FakeHost.at)
             Thread.sleep(forTimeInterval: 0.1)
             #expect(fake.processes.isEmpty, "the magic key alone")
-            host.type("hello")
+            host.type("tr")
             Thread.sleep(forTimeInterval: 0.1)
-            #expect(fake.processes.isEmpty, "Improve highlighted")
+            #expect(fake.processes.isEmpty, "a command's name highlighted")
             let ask = host.composer.oneAtRows.firstIndex(of: .write(.question))
             #expect(ask != nil, "\(host.composer.oneAtRows.map(\.id))")
             while let ask, host.composer.oneAtHighlighted < ask { host.press(FakeHost.down) }

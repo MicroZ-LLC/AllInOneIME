@@ -18,6 +18,10 @@ import Testing
 // them: SwiftUI draws them without an NSButton). The test reads config.json after. The child's home is a folder of the
 // test's (the config file is never the user's), its keychain an in-memory one and the window looks up no keys
 // (`SettingsModel.looksUpKeys`): nothing asks the user's keychain or the network.
+//
+// 0.7.8 (AI commands, spec rules 5 and 6): a prompt command is an AI command, no longer on the Commands page but in
+// Settings → AI → AI commands, where its row opens its editor under it (Name, Description, Prompt, Save). The prompt
+// case edits it there (its row opened as the list first shows, `AICommandsList.openedForImage`), with the same promise.
 
 @Suite(.serialized)
 struct Issue53Tests {
@@ -115,7 +119,8 @@ enum Issue53Child {
             throw Failure(description: "config.json doesn't read back the command as written: \(describe(edited.command))")
         }
 
-        let result = try command(executable, [edited.command.summary ?? "", typed],
+        let aiCommand = edited.command.type == .prompt ? edited.command.name : ""
+        let result = try command(executable, [edited.command.summary ?? "", typed, aiCommand],
                                  environment: ["CFFIXED_USER_HOME": home.path, "HOME": home.path], timeout: 60)
         let lines = result.output.split(separator: "\n")
         let typed = lines.last(where: { $0.hasPrefix("TYPED ") }).map { String($0.dropFirst("TYPED ".count)) }
@@ -194,6 +199,9 @@ enum Issue53Child {
     /// The command's description as config.json has it: what the editor's Description field shows when it opens.
     static let before = arguments.count > 0 ? arguments[0] : ""
     static let typed = arguments.count > 1 ? arguments[1] : ""
+    /// The AI command edited in Settings → AI → AI commands (0.7.8: a prompt command), its editor under its row; "": the
+    /// command is on the Commands page, edited in its sheet.
+    static let aiCommand = arguments.count > 2 ? arguments[2] : ""
 
     static func say(_ line: String) {
         print(line)
@@ -214,6 +222,15 @@ enum Issue53Child {
         // SwiftUI builds the views' accessibility (their buttons) for an assistive app only, which says so with
         // `AXEnhancedUserInterface` on the app: set on this process's own, as AssistantSelfTest does.
         _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
+        guard aiCommand.isEmpty else {
+            AICommandsList.openedForImage = aiCommand
+            SettingsWindow.shared.show(page: .ai, spot: .aiCommands)
+            waitFor("the AI command's Description field showing \"\(before)\"", until: Date().addingTimeInterval(20),
+                    { descriptionField(in: visibleWindows()) }) { field, window in
+                type(into: field, in: window)
+            }
+            return
+        }
         SettingsWindow.shared.show(page: .commands)
         waitFor("the command's Edit button", until: Date().addingTimeInterval(20), { () -> Bool? in press("Edit", in: visibleWindows()) }) { _ in
             waitFor("the editor's Description field showing \"\(before)\"", until: Date().addingTimeInterval(20), { descriptionField() }) { field, window in
@@ -293,8 +310,8 @@ enum Issue53Child {
     }
 
     /// The editor's Description field, showing the command's description.
-    static func descriptionField() -> (NSTextField, NSWindow)? {
-        for window in editorWindows() {
+    static func descriptionField(in windows: [NSWindow]? = nil) -> (NSTextField, NSWindow)? {
+        for window in windows ?? editorWindows() {
             if let field = views(NSTextField.self, in: window.contentView).first(where: { $0.isEditable && $0.isEnabled && $0.stringValue == before }) {
                 return (field, window)
             }
@@ -317,13 +334,18 @@ enum Issue53Child {
         }
     }
 
-    /// Save clicked; the editor closes once it has saved.
+    /// Save clicked; the editor closes once it has saved: the sheet, or the AI command's editor under its row (no field
+    /// showing what was typed any more).
     static func save(_ sheet: NSWindow) {
         guard press("Save", in: [sheet]) != nil else { fail("no Save button in the editor; buttons: \(buttonTitles())") }
         let deadline = Date().addingTimeInterval(5)
+        func gone() -> Bool {
+            guard !aiCommand.isEmpty else { return !sheet.isVisible }
+            return !views(NSTextField.self, in: sheet.contentView).contains { $0.isEditable && $0.stringValue == typed }
+        }
         func closed() {
-            if !sheet.isVisible || Date() >= deadline {
-                say("CLOSED \(!sheet.isVisible)")
+            if gone() || Date() >= deadline {
+                say("CLOSED \(gone())")
                 // Read once Settings has written config.json; then the child ends without anything else saving.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { _exit(0) }
                 return

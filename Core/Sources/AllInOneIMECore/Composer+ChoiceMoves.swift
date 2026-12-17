@@ -9,8 +9,10 @@ extension Composer {
         return true
     }
 
-    /// ↑ (-1) or ↓ (1) among the rows (`movesOnto`; any, where none is), round the ends.
+    /// ↑ (-1) or ↓ (1) among the rows (`movesOnto`; any, where none is), round the ends. A conversation's:
+    /// `moveChatHighlight`.
     func moveHighlight(by delta: Int) -> [Effect] {
+        if isQuestionChat { return moveChatHighlight(by: delta) }
         let all = choices, count = all.count
         guard count > 0 else { return [] }
         let anyRow = !all.contains(where: Self.movesOnto)

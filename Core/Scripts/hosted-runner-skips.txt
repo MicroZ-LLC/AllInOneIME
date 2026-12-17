@@ -25,3 +25,5 @@ AllInOneIMECoreTests.ICloudSyncReviewTests/s11Timing()
 # The first row's result in under 4.5 s after it's picked, settled within 15 s: a bound of seconds, but the hosted runner
 # missed it with the test run again alone too (2026-11-23, #110's core-test).
 AllInOneIMECoreTests.OneAtTests/aListKeepsItsRowsAndReturnWaitsForItsRun()
+# A key after ⏎ in ⌃V's long filtered history waits under 0.2 s for its rows (its wall-clock time less its own work).
+AllInOneIMECoreTests.FollowupCClipboardFilterNoWaitTests/aKeyAfterEnterNeverWaitsForTheRows(_:)

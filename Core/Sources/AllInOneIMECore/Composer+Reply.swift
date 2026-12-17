@@ -70,9 +70,11 @@ extension Composer {
     public var replyContext: ReplyContext? { replyState.context }
 
     /// `@reply` runs, or ran, with nothing selected, copied or pasted: the shell adds the web page, if it applies
-    /// (`pageContextApplies`).
+    /// (`pageContextApplies`), where the window in front gave nothing. Not once the window was taken off with ⌫
+    /// (`pageOff`): what the user took off never goes back in another form.
     public var replyTakesPage: Bool {
-        draftCommand == .reply && selectionInUse == nil && attachment == nil
+        draftCommand == .reply && selectionInUse == nil && attachment == nil && !replyState.frontRefused
+            && !replyState.pageOff && pageContextApplies()
     }
 
     /// A screenshot's text was read for recognition `id` (`Effect.recognizeText`): the attachment is ready. The AI's
@@ -178,16 +180,11 @@ extension Composer {
         return [.updateMarkedText, .showPanel]
     }
 
-    /// ⌫ with nothing typed after the command, or, the window in front's chip only, after the magic key (one @; a
-    /// screenshot there goes with the "@", as before 0.7.7): the attachment goes (a screenshot still being read is
-    /// forgotten; the window in front isn't asked for again in this draft).
+    /// ⌫ with nothing typed after the command: the attachment goes (a screenshot still being read is forgotten; the window
+    /// in front isn't asked for again in this draft). After one @'s magic key, a screenshot goes with the "@", as before.
     func removeAttachment() -> Bool {
-        guard attachment != nil else { return false }
-        if let command = draftCommand {
-            guard draft == "\(commandTrigger)\(command.name) " else { return false }
-        } else {
-            guard draft == commandTrigger, oneAt != nil, frontOnDraft else { return false }
-        }
+        guard attachment != nil, let command = draftCommand, draft == "\(commandTrigger)\(command.name) " else { return false }
+        if case .front? = attachment { replyState.pageOff = true }
         attachment = nil
         (replyState.frontID, replyState.frontAside, replyState.frontHeld) = (nil, nil, false)
         replyState.recognitionID = nil
@@ -229,11 +226,14 @@ extension Composer {
         // Snippets inside what is typed (`@sig`) are put in at once (`innerPlan`): the intent is the text with them.
         let (plan, snippets, codeLeft) = innerPlan(typed)
         let intent = plan.isEmpty ? plan.input(outputs: []) : typed
-        let context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
+        var context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
                                         window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
-        if context.isEmpty, !pageContextApplies() { return .consumed([.notice(messages.reply.hint)]) }
+        if case let .front(.ready(read))? = attachment { (context.yourName, context.followUp) = (read.yourName, read.latestIsYours) }
+        if context.isEmpty, !(pageContextApplies() && !replyState.frontRefused) { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
-        let input = Prompt.replyMessage(context)
+        let built = Prompt.replyMessageWithLayers(context)
+        replyState.escapedPrompt = built
+        let input = built.text
         replyState.context = context
         let id = beginRequest(command)
         let start: Effect
@@ -245,13 +245,23 @@ extension Composer {
             refineRequest = nil
             start = .startPlan(outer: command, plan: plan, id: id)
         }
-        return requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
+        var response = requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
+        // The window's latest message is the user's own: the panel says the replies follow it up.
+        if context.followUp { response.effects.append(.notice(FrontContext.followUp(InterfaceWords(language: messages.language)))) }
+        return response
     }
 
     /// The response to the action key once `start` is the request's effect (`beginRequest`): the panel shows it, each of
     /// `commands` (it and those inside its text) counts as used, and code in the text that wasn't run (`codeLeft`) is said.
     func requestStarted(_ start: Effect, commands: [Command], codeLeft: Bool) -> Response {
         .consumed([start, .updateMarkedText, .showPanel] + commands.map(used) + (codeLeft ? [.notice(messages.codeNotRun)] : []))
+    }
+
+    /// The UTF-16 ranges of XML-escaped context layers in `input` when `input` was built by `Prompt` with escaped
+    /// layers (`Prompt.replyMessageWithLayers`, `Prompt.withScreenshotWithLayers`, `Prompt.withFrontContextWithLayers`);
+    /// empty for raw user input.
+    public func escapedLayers(for input: String) -> [NSRange] {
+        replyState.escapedPrompt?.text == input ? replyState.escapedPrompt?.escapedLayers ?? [] : []
     }
 
     /// `@reply`'s rows: "0" what was typed (none when nothing was), "1"–"3" the replies.
@@ -395,12 +405,32 @@ struct ReplyState {
     var followUpRecognition: Int?
     /// The follow-up's screenshot as it was sent last: back on the line if that follow-up fails (`popRound`).
     var sentFollowUp: (text: ScreenText, image: PromptImage?)?
+    /// The sites (lowercased hosts) of the addresses pasted on the next question's line in this draft's conversation
+    /// (`Composer.followUpPasted`): never taken for ones the user typed (`SessionWeb.allowing`), whatever is typed around
+    /// them, nor after that follow-up failed and is back on the line (review of 0.7.8: a pasted address was reached).
+    /// They go with the conversation (`Composer.resetRefine`).
+    var pastedSites: Set<String> = []
+    /// Text was pasted on the next question's line since it was last sent (`Composer.followUpPasted`), and on the one
+    /// sent last, or it was a saved question asked again (back on the line with it if that follow-up fails:
+    /// `Composer.refineFailed`): none of its addresses is taken for typed (`Composer.followUpWeb`), which of its
+    /// characters were typed isn't known (review of 0.7.8: "https://" typed, the rest pasted). The line set anew, with
+    /// nothing to undo (`dropNextQuestion`, `previousResults`, `resetRefine`, `loadThread`), has nothing pasted on it.
+    var linePasted = false
+    var sentLinePasted = false
     var seesImages: () -> Bool = { false }
     /// Whether the window in front may be read (`Composer.readsFrontContext`); the read it waits for, and whether it was
     /// asked for (or taken away, or read too slowly) in this draft (`Composer+FrontContext.swift`).
     var readsFront: () -> Bool = { false }
+    /// Whether it may not be read only because the field isn't known to be no password field (`Composer.frontFieldUntold`).
+    var frontUntold: () -> Bool = { false }
+    /// Whether the shell reads windows at all (`Composer.readsWindow`).
+    var readsWindow: () -> Bool = { true }
     var frontID: Int?
     var frontDone = false
+    /// Reading the window in front was refused for privacy in this draft: `@reply` won't independently retry the page.
+    var frontRefused = false
+    /// The window taken off with ⌫ in this draft: `@reply` adds no web page in its place (`replyTakesPage`).
+    var pageOff = false
     /// The window read while the draft doesn't take it (`Composer.frontInUse`): back on it once it does.
     var frontAside: Composer.Front?
     /// The typing pause waited for (`Composer.Effect.frontPause`) and the text it is for; the text typing paused on, or
@@ -409,28 +439,32 @@ struct ReplyState {
     var frontPaused: String?
     /// Whether the window's chip was on the draft as the panel last showed it: the action key sends it only then
     /// (`Composer.waitForFront`). Whether the action key asked for it, or came while it was read, nothing sent
-    /// (`Composer.holdForFront`), whether that key does one @'s row as ⏎ does (`frontHeldRuns`; Tab only picks a command)
-    /// should nothing be read, and the draft it was pressed on (it is done only on the same), and whether the next key
+    /// (`Composer.holdForFront`), and the draft it was pressed on (it is done only on the same), and whether the next key
     /// sending it was said in this draft.
     var frontShown = false
     var frontHeld = false
-    var frontHeldRuns = true
     var frontHeldOn: Composer.HeldDraft?
     var frontHeldSaid = false
-    /// The read timed out in this draft: one @ puts Ask AI first (`Composer.attachmentPutsAskFirst`).
-    var frontTimedOut = false
+    /// The window read ahead for Ask AI's rows (Composer+AskRows.swift).
+    var ahead = Composer.FrontAhead()
+    /// The last prompt constructed with explicit XML-escaped context layers, so `Redaction` unescapes only those spans.
+    var escapedPrompt: PromptText?
 
     /// The draft is done: what it had attached goes (the hooks stay).
     mutating func draftEnded() {
         attachment = nil
         frontID = nil
         frontDone = false
+        frontRefused = false
+        pageOff = false
         frontAside = nil
-        (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, frontTimedOut) = (nil, nil, false, false, false, false)
+        (frontPause, frontPaused, frontShown, frontHeld, frontHeldSaid, ahead) = (nil, nil, false, false, false, Composer.FrontAhead())
         recognitionID = nil
         startWhenRead = false
         context = nil
         image = nil
+        escapedPrompt = nil
+        (pastedSites, linePasted, sentLinePasted) = ([], false, false)
         followUpEnded()
     }
 

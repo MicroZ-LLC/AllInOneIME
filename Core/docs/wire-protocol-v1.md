@@ -616,8 +616,8 @@ given and sends back what the user did. It opens no sessions.
 | `info` | text to show | — |
 | `button` | — | — : its `actions` (one); `status`: what the last run said |
 
-- **Values outside the choices:** a `choice` or `choices` value the field doesn't offer (another platform's, a later
-  version's rewrite style, a translation language only `config.json` names, a thinking level written by hand) is in
+- **Values outside the choices:** a `choice` or `choices` value the field doesn't offer (another platform's, a translation
+  language only `config.json` names, a thinking level written by hand) is in
   `choices` too, `disabled`, labelled as well as the engine can. It is kept as it is: sent back (in a `choices` list,
   moved), it is taken; left out of a `choices` list, it stays where it was; it is never picked anew. The field can
   always be changed.
@@ -642,17 +642,17 @@ given and sends back what the user did. It opens no sessions.
 |---|---|
 | `general` | `actionKey`, `commandTrigger` (the magic key), `typeOut`, `typeOutRate`, `typeOutVaries`, `typeOutMistakes`, `useSelection`, `rememberQuestions`, `suggestions`, `suggestionsInsert` (what a suggestion row inserts, under the Suggestions switch), `uiLanguage`; the Mac's: `menuBarIcon`, `iCloudSync`, `checkForUpdates`, `notifiesUpdates` (a new version's notification, while `checkForUpdates` is on) |
 | `input` | `inputLanguages`, `codingLanguage` (Code), `code.installed`, `code.library` (the coding packs), `candidateLayout`, `chineseCharacters`, `fuzzyPinyin`, `learnsEnglishWords`, `englishWords`; the Mac's: `voiceInput` (while voice input is on) |
-| `writing` | `outputLanguages`, `rewriteStyles`, `improveTranslates`, `jargonFile` |
+| `writing` | `ai.commands` (the AI commands: an item per preset, `preset:improve` and `preset:translate`, marked Preset, then per prompt command by its name; each item's `value` is `{"name", "summary", "prompt"}`, the list's `schema` those three fields; `save` and `delete` on an item, `restore` on an edited preset, `add` on a deleted preset to add it back, or on the list with a `value` for a new prompt command), `outputLanguages`, `improveTranslates`, `jargonFile` |
 | `provider` | `provider`; `<p>.model`, `<p>.key`, `<p>.baseURL`, `<p>.effort` for `anthropic`, `gemini`, `openai`; `bedrock.modelId`, `bedrock.awsProfile`, `bedrock.region`; `provider.test` |
 | `request` | `maxTokens`, `temperature` (Bedrock), `timeoutSeconds` |
 | `privacy` | `redaction.enabled`, `redaction.emails`, `.phones`, `.cards`, `.keys`, `.ips`, `redaction.customWords` |
 | `agent` | `agent`, `agentCommand` (a custom agent), `claudeInBackground` (Claude Code); the Mac's: `agentPageContext` |
-| `apps` | `apps.profiles`: an item per app with settings of its own (`win:notepad.exe`), its fields `apps.<app>.inputLanguage`, `.ownStyles`, `.rewriteStyles` (with its own styles), `.noAI`, `.suggestions`, `.suggestionsInsert`; the Mac's: `.typeOut`, `.translateAlways` |
+| `apps` | `apps.profiles`: an item per app with settings of its own (`win:notepad.exe`), its fields `apps.<app>.inputLanguage`, `.noAI`, `.suggestions`, `.suggestionsInsert`; the Mac's: `.typeOut`, `.translateAlways` |
 | `plugins` | `plugins.installed`: an item per plugin, its fields `plugins.completion.<plugin>.<source>` (a completion source's switch), `plugins.refused.<plugin>` (its completions not used, and why) and `plugins.preference.<plugin>.<name>` (a password is a `secret`); `plugins.suggestionsInsert` (where what a row inserts is chosen: General), `plugins.library` |
 | `extensions` | `extensions.folders` (an item per folder), `extensions.installed`: an item per bundle (`bundle:<name>`) or script, its fields `extensions.on.<id>` (its switch; a bundle's commands' too, `<bundle>/<command>`) and a bundle's preferences `extensions.preference.<bundle>.<name>` (a password is a `secret`) |
 | `search` | `search.key` |
 | `notes` | `notes.destination`, `notes.folder`, `notes.notionToken`, `notes.notion` |
-| `commands` | `commands.custom` |
+| `commands` | `commands.custom` (the custom commands but those of type `prompt`, which are in `ai.commands`) |
 | `advanced` | `configFile` |
 
 - **The Mac's window** lays these settings, and some the document doesn't have (`autocomplete`, `questionContinueIn`,
@@ -727,13 +727,14 @@ given and sends back what the user did. It opens no sessions.
 | `save` | `commands.custom` | `value` (the command's definition, as `config.json` has it and the field's `schema` describes; `argv` may be the command line as typed), `item` (its name before; none for a new one) | saves it with the command editor's rules: a name taken, an empty prompt … are `badValue` |
 | `delete` | `commands.custom` | `item` | deletes the command |
 | `test` | `commands.custom`'s items (the Mac's document) | `item`; `value`: the sample (the text after the command, or the selection), or `{"sample": …, "confirmed": true}` | runs the command once on the sample as the action key would, with its limits, inserting and opening nothing: what it gives (a program's output, a link's address, a snippet's text, the AI's answer) is the `message` ("✓ …") and the item's `detail`; an AI instruction without `confirmed` is answered `confirm`, nothing sent |
-| `add` | `apps.profiles`, `extensions.folders` | `value`: the app (its program, "notepad.exe", or its id), the folder's path | an app listed with its own fields (saved once one is set), a folder read for extensions |
+| `add` | `apps.profiles`, `extensions.folders`, `ai.commands` | `value`: the app (its program, "notepad.exe", or its id), the folder's path, a new prompt command's `{"name", "summary", "prompt"}`; or `item`: a deleted preset | an app listed with its own fields (saved once one is set), a folder read for extensions, a prompt command, a preset added back |
+| `restore` | `ai.commands` | `item`: an edited preset (`preset:improve`) | its entry of `presetCommands` removed: the default again |
 | `remove` | `apps.profiles`, `extensions.folders` | `item` | the app's settings, the folder |
 | `hide`, `show` | `extensions.folders` | `item` | a folder the Mac found (Spotlight), hidden or shown again |
 | `cancel` | a field with `test`, `browse` or `install` (and `item`, an install's plugin) | — | stops what runs there (§12.5, "Takes a while") |
 
 - An action must be in the field's `actions` (or its item's).
-- **Done at once:** `setKey`, `removeKey`, `remove`, `save`, `delete`, `add`, `hide`, `show`, `cancel`: the answer comes
+- **Done at once:** `setKey`, `removeKey`, `remove`, `save`, `delete`, `add`, `restore`, `hide`, `show`, `cancel`: the answer comes
   as any other.
 - **Takes a while:** `test`, `browse`, `install` (a request to an AI provider, a download): the answer comes when it is
   done, perhaps after other frames; match it by `re`. The connection goes on meanwhile. A failed test is a `problem`
@@ -866,7 +867,7 @@ What the Swift side (`AllInOneIMEWire`, the Windows engine) found while building
 - **Canonical form exceptions:** `composition.text` is always written (empty ends the composition), and so are `panel.shown` and `welcome.capabilities` (`[]`).
 - **The key rate** (§8) counts every `keyDown` and `keyUp`, including those refused with `badMessage`. Over 200 in a second they get `error limit` (no work done), which the DLL treats as `handled:false` (§3).
 - **The engine's `app` and `process`** (§4) are the executable's file name in lower case (`win:notepad.exe`; Windows names aren't case-sensitive), or `win:<AUMID>` for packaged apps.
-- **Untrusted clients** (§8, Open question 5): until `Command` has a classification, the engine refuses for untrusted clients, and for a key from a process that doesn't own the foreground, every effect that runs, opens, searches, reads the clipboard, records, keeps or sends. That includes `@question` and `@agent` (`startCommand`). Typing and AI rewriting and translating (`startConversion`, `startRefine`, `startTranslateMode`) are allowed.
+- **Untrusted clients** (§8, Open question 5): until `Command` has a classification, the engine refuses for untrusted clients, and for a key from a process that doesn't own the foreground, every effect that runs, opens, searches, reads the clipboard, records, keeps or sends. That includes `@question` and `@agent` (`startCommand`), and a conversation's next round (`startRefine` of an AI command's or `@question`'s conversation: since 0.7.8 it goes where `@question` goes, the CLI's session with the web and its MCP servers). Typing and AI rewriting and translating (`startConversion`, a command's `startRefine`, `startTranslateMode`) are allowed.
 - **Type-out** (§6): `typeOut` is committed in one `commit` for now. The step-by-step `apply` series isn't built.
 - **The panel and the foreground** (§6, §8, the Windows engine): the engine draws its panel and notices only while the
   client's process is the app in front: the foreground window is its own, or the focus window of that window's thread

@@ -44,7 +44,12 @@ enum JSONFileText {
             let indent = members.last.map { indentation(of: $0, in: bytes) } ?? "  "
             let at = members.last?.valueEnd ?? open + 1
             let added = inserts.map { "\n" + indent + quoted($0.0) + " : " + encode($0.1, indent: indent) }.joined(separator: ",")
-            edits.append((at..<at, Array(((members.isEmpty ? "" : ",") + added + (members.isEmpty ? "\n" : "")).utf8)))
+            // Every member removed (the one there was, for another key): the object is the new ones alone.
+            if !members.isEmpty, members.allSatisfy({ keys.contains($0.key) && object[$0.key] == nil }) {
+                edits = [(open + 1..<close, Array((added + "\n").utf8))]
+            } else {
+                edits.append((at..<at, Array(((members.isEmpty ? "" : ",") + added + (members.isEmpty ? "\n" : "")).utf8)))
+            }
         }
         // Edits that would overlap (two members removed at the end): not in place.
         let ordered = edits.sorted { ($0.range.lowerBound, $0.range.upperBound) < ($1.range.lowerBound, $1.range.upperBound) }
@@ -52,6 +57,9 @@ enum JSONFileText {
         for edit in edits.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
             bytes.replaceSubrange(edit.range, with: edit.text)
         }
+        // Defensive: no known edit leaves the text invalid, but if one ever did, nil has the caller write the file whole
+        // rather than write text nothing can read back.
+        guard (try? JSONSerialization.jsonObject(with: Data(bytes))) is [String: Any] else { return nil }
         return String(decoding: bytes, as: UTF8.self)
     }
 

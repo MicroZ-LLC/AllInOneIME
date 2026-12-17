@@ -8,11 +8,13 @@ import Testing
 struct EnglishWordsWriterTests {
     @Test func whatWasLearnedIsDrainedBeforeTheInputMethodEnds() throws {
         let main = try InputMenuWritesTests.source("main.swift")
-        let terminate = try #require(InputMenuWritesTests.body(of: "applicationWillTerminate", in: main))
-        #expect(terminate.contains("SessionServices.englishWordsWriter.drain(within:"))
+        let terminate = try #require(InputMenuWritesTests.body(of: "applicationShouldTerminate", in: main))
+        #expect(terminate.contains("finishQuit"))
+        let finish = try #require(InputMenuWritesTests.body(of: "finishQuit", in: main))
+        #expect(finish.contains("SessionServices.englishWordsWriter.drain(within:"))
         let signal = try #require(main.range(of: "source.setEventHandler {").map { main[$0.upperBound...] })
-        let handler = try #require(signal.range(of: "_exit(0)\n").map { signal[..<$0.lowerBound] })
-        #expect(handler.contains("SessionServices.englishWordsWriter.drain(within:"), "\(handler)")
+        let handler = try #require(signal.range(of: "return source").map { signal[..<$0.lowerBound] })
+        #expect(handler.contains("finishQuit"), "\(handler)")
     }
 
     @Test func whatCouldntBeWrittenIsTriedAgainOnceTheFileParses() throws {

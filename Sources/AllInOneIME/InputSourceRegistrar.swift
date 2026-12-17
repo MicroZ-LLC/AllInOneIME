@@ -33,6 +33,18 @@ enum InputSourceRegistrar {
         }
     }
 
+    /// `waitForSource` for the running input method: on the main actor (a UI app calls Text Input Sources on the main
+    /// thread only), which is free between looks.
+    @MainActor
+    static func waitForSource(timeout: TimeInterval) async -> TISInputSource? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            if let source = source() { return source }
+            if Date() >= deadline { return nil }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     static func bool(_ source: TISInputSource, _ key: CFString) -> Bool {
         guard let pointer = TISGetInputSourceProperty(source, key) else { return false }
         return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(pointer).takeUnretainedValue())
@@ -45,6 +57,17 @@ enum InputSourceRegistrar {
             if let source = source(), bool(source, kTISPropertyInputSourceIsEnabled) { return true }
             if Date() >= deadline { return false }
             Thread.sleep(forTimeInterval: 0.1)
+        }
+    }
+
+    /// `waitUntilEnabled` for the running input method: on the main actor, which is free between looks.
+    @MainActor
+    static func waitUntilEnabled(timeout: TimeInterval) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            if let source = source(), bool(source, kTISPropertyInputSourceIsEnabled) { return true }
+            if Date() >= deadline { return false }
+            try? await Task.sleep(for: .milliseconds(100))
         }
     }
 

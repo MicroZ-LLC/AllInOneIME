@@ -163,12 +163,12 @@ struct Issue179RedactionDefaultTests {
         let sample = Issue179Sample.english
         let rig = LeakRig(wire: .anthropic, tag: "i179new\(mode == .improve ? "i" : "t")")
         let config = rig.configure(try withConfigFile(nil) { try Config.load(from: $0) })
-        rig.reply(echoLines(WritingPlan.make(mode, text: sample.text, config: config).lineTags))
+        rig.reply(echoDrafts())  // 0.7.8: an AI command's versions, in its `drafts` block
         let updates = try await leakCollect(rig.converter(config).convert(sample.text, mode: mode))
         #expect(rig.requests.count == 1)
         #expect(leaked(rig.requests, sample.values).isEmpty, "\(leaked(rig.requests, sample.values))")
         let final = try #require(updates.last)
-        let rows = leakRows(final.result)
+        let rows = AIDrafts.versions(final.result)
         #expect(!rows.isEmpty)
         #expect(rows.allSatisfy { $0 == sample.text }, "\(rows)")
         #expect(final.hidden == sample.values.count)
@@ -373,15 +373,15 @@ struct Issue179RedactionDefaultTests {
         base.redaction = RedactionSettings(enabled: true)
         base.setOrder([OutputLanguage.chinese, .english])
         let config = rig.configure(base)
-        let tags = WritingPlan.make(.translate, text: sample.text, config: config).lineTags
-        rig.reply { _ in tags.map { "\($0): 明天请拨打 [PHONE_1]，或发邮件到 [EMAIL_1]。\n" } }
+        // 0.7.8: an AI command's versions, in its `drafts` block (one target: three versions in it).
+        rig.reply { _ in [AIDrafts.block(Array(repeating: "明天请拨打 [PHONE_1]，或发邮件到 [EMAIL_1]。", count: 3))] }
         let updates = try await leakCollect(rig.converter(config).convert(sample.text, mode: .translate))
         let request = try #require(rig.requests.first)
         #expect(leaked(rig.requests, sample.values).isEmpty, "\(leaked(rig.requests, sample.values))")
         #expect(sentText(request, .anthropic).contains(sample.sent))
         #expect(systemText(request).contains(Redaction.note))
         let final = try #require(updates.last)
-        let rows = leakRows(final.result)
+        let rows = AIDrafts.versions(final.result)
         #expect(!rows.isEmpty)
         #expect(rows.allSatisfy { $0 == "明天请拨打 +1 415 555 0100，或发邮件到 jane.doe@example.com。" }, "\(rows)")
         #expect(final.hidden == 2)

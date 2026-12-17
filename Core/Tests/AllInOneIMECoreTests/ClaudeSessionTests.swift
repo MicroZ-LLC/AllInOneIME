@@ -448,6 +448,9 @@ struct ClaudeSessionTests {
 
     // MARK: - @question through the converter
 
+    /// `question` as the session is asked it: with the rule about versions to insert after it (review of 0.7.8).
+    static func asked(_ question: String) -> String { ClaudeSession.message(question, guide: nil) }
+
     @Test func aQuestionGoesToTheSessionAloneAndItsFollowUpAlone() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
@@ -458,7 +461,7 @@ struct ClaudeSessionTests {
         let apple = StubAppleModel(answer: ["from the provider"])
         let converter = Converter(loadConfig: { config }, appleModel: apple, claudeSession: session)
         let stream = converter.generate(.question, input: "what is rust")
-        #expect(await Timing.eventually { fake.last?.messages == ["what is rust"] })
+        #expect(await Timing.eventually { fake.last?.messages == [Self.asked("what is rust")] })
         answer(try #require(fake.last), "A systems language.")
         var last: ConversionUpdate?
         for try await update in stream { last = update }
@@ -468,7 +471,7 @@ struct ClaudeSessionTests {
         let turns = [Refinement.Turn(answer: ConversionResult(versions: [CandidateLine("A systems language.")]), instruction: "刚才那个问题的答案再短一点")]
         let followUp = converter.generate(.question, input: "what is rust", turns: turns)
         #expect(await Timing.eventually { fake.last?.messages.count == 2 })
-        #expect(fake.last?.messages.last == "刚才那个问题的答案再短一点")
+        #expect(fake.last?.messages.last == Self.asked("刚才那个问题的答案再短一点"))
         answer(try #require(fake.last), "Rust.")
         last = nil
         for try await update in followUp { last = update }
@@ -493,10 +496,10 @@ struct ClaudeSessionTests {
                 && message.contains("Settings → Input → Chinese → Typing."))
         answer(try #require(fake.last), "Settings → Input → Chinese → Typing.")
         for try await _ in about {}
-        // Any other question goes as it was typed.
+        // Any other question goes as it was typed (with the drafts rule, as every question).
         let other = converter.generate(.question, input: "what is rust")
         #expect(await Timing.eventually { fake.last?.messages.count == 2 })
-        #expect(fake.last?.messages.last == "what is rust")
+        #expect(fake.last?.messages.last == Self.asked("what is rust"))
         answer(try #require(fake.last), "A systems language.")
         for try await _ in other {}
         #expect(apple.requests.isEmpty)
@@ -526,7 +529,6 @@ struct ClaudeSessionTests {
 
     @Test func inTheSessionThereIsNoLastRoundAndTheHandOffResumesIt() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
-        c.questionRounds = 2
         c.questionSession = true
         c.handoffChoices = ChatHandoff.withSession([.claudeCode, .claudeWeb, .copy])
         #expect(c.handoffChoices == [.claudeSession, .claudeWeb, .copy])
@@ -553,7 +555,7 @@ struct ClaudeSessionTests {
             }
             _ = c.receive(ConversionResult(versions: [CandidateLine(question)]), isFinal: true, id: id)
         }
-        #expect(c.chatRound == 3 && !c.chatAtLimit && !c.showsHandoff)  // past `questionRounds` (2)
+        #expect(c.chatRound == 3 && !c.showsHandoff)  // no last round, as with every AI
         let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
         _ = c.handleKeyDown(commandReturn)
         #expect(c.showsHandoff)

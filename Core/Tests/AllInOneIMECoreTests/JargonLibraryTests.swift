@@ -70,19 +70,7 @@ struct JargonLibraryTests {
         #expect(JargonLibrary.annotation(for: "Let's write a PRFAQ.", entries: wordy) == "PRFAQ＝新功能提案文档，先写新闻稿…")
     }
 
-    @Test func promptGetsTheListOnlyWithTheJargonStyle() {
-        let jargon = [JargonEntry(term: "PRFAQ", meaning: "新功能提案文档"), JargonEntry(term: "LP")]
-        var config = Config.default
-        config.rewriteStyles = ["简洁", "黑话"]
-        let system = Prompt.request(for: "你好", config: config, jargon: jargon).system.first?.text ?? ""
-        #expect(system.contains("user's own jargon list") && system.contains("  - PRFAQ (新功能提案文档)\n  - LP"))
-        config.rewriteStyles = ["简洁"]
-        let without = Prompt.request(for: "你好", config: config, jargon: jargon).system.first?.text ?? ""
-        #expect(!without.contains("jargon list") && !without.contains("PRFAQ"))
-        config.rewriteStyles = ["黑话"]
-        let empty = Prompt.request(for: "你好", config: config, jargon: []).system.first?.text ?? ""
-        #expect(!empty.contains("jargon list"))
-        // The list stays within its budget.
+    @Test func promptListStaysWithinItsBudget() {
         let huge = (1...150).map { JargonEntry(term: "term\($0)", meaning: String(repeating: "意", count: 100)) }
         #expect(JargonLibrary.promptList(huge).count <= 4000)
     }

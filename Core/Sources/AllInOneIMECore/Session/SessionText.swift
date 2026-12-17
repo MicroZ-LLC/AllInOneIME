@@ -81,9 +81,13 @@ public enum SessionText {
     // MARK: - Inserting after a selection
 
     /// What of `text` goes in after `selection` and where (at the selection's end, in UTF-16), when `text` starts with
-    /// it and the field told where it is; nil otherwise (it's replaced).
+    /// it and the field told where it is; nil otherwise (it's replaced). It starts with it in its very UTF-16 units, as
+    /// well as at a character's end: `hasPrefix` alone compares by canonical equivalence, so a selection in another
+    /// normalization form (Finder's NFD names, Hangul as jamo) would be cut by a length that isn't the result's, inside
+    /// a character or past its end (an NSRangeException).
     public static func afterSelection(_ text: String, _ selection: Composer.Selection) -> (text: String, at: Int)? {
-        guard let range = selection.range, !selection.text.isEmpty, text.hasPrefix(selection.text) else { return nil }
+        guard let range = selection.range, !selection.text.isEmpty, text.hasPrefix(selection.text),
+              text.utf16.starts(with: selection.text.utf16) else { return nil }
         let rest = (text as NSString).substring(from: (selection.text as NSString).length)
         guard !rest.isEmpty else { return nil }
         return (rest, range.upperBound)
@@ -92,14 +96,18 @@ public enum SessionText {
     /// Whether a field didn't take `result` in place of `selection` (`Composer.Effect.replaceSelection`), as `read` tells
     /// the field's text in a range (UTF-16; nil: it doesn't say): the selection's text still where it was, and the result
     /// not there. Nil where that can't be told: no range (read with Accessibility), an empty selection, a result that
-    /// starts with it (only the rest goes in, after it: `afterSelection`), or the field doesn't say.
+    /// starts with it as `afterSelection` has it (in its very units: only the rest goes in, after it; one that starts with
+    /// it only in another normalization form replaces it, and is told), the same text, a range no Int can end (a buggy
+    /// field's, near Int.max), or the field doesn't say.
     public static func selectionNotReplaced(_ selection: Composer.Selection, by result: String,
                                             read: (Range<Int>) -> String?) -> Bool? {
-        guard let range = selection.range, !selection.text.isEmpty, !result.hasPrefix(selection.text) else { return nil }
+        guard let range = selection.range, !selection.text.isEmpty,
+              !(result.hasPrefix(selection.text) && result.utf16.starts(with: selection.text.utf16)) else { return nil }
         let start = range.lowerBound
-        guard let there = read(start..<start + selection.text.utf16.count) else { return nil }
+        func readFromStart(_ count: Int) -> String? { count <= Int.max - start ? read(start..<start + count) : nil }
+        guard let there = readFromStart(selection.text.utf16.count) else { return nil }
         guard there == selection.text else { return false }
-        guard let resultThere = read(start..<start + result.utf16.count) else { return nil }
+        guard let resultThere = readFromStart(result.utf16.count) else { return nil }
         return resultThere != result
     }
 
@@ -132,12 +140,14 @@ public enum SessionText {
         if let preview = composer.snippetPreview { return "\(how) → “" + selectionPreview(preview, limit: 80) + "”" }
         // On the selection: what the action key does with it; `@improve` / `@translate` with something typed rewrite it as asked.
         if let selected = composer.selectionInUse {
-            if command.kind == .convert, !WritingMode.parse(command, composer.sentText, trigger: composer.commandTrigger).text.isEmpty {
+            let other = (command.preset?.other).flatMap { Command.preset($0, in: composer.commands)?.name }
+            if command.kind == .convert,
+               !WritingMode.parse(command, composer.sentText, trigger: composer.commandTrigger, offered: other).text.isEmpty {
                 return "\(how) → " + t.tr("按你写的要求改选中的文字", "rewrite the selection as you asked")
             }
             let text = composer.sentText.isEmpty ? selected : composer.sentText
             return "\(how) → " + t.action(command, input: config.language(of: text), config: config, draft: composer.draft, terms: terms,
-                                          text: text)
+                                          text: text, commands: composer.commands)
         }
         // @reply with nothing to reply to yet: what it takes.
         if command == .reply, composer.sentText.isEmpty, composer.attachment == nil {
@@ -153,7 +163,7 @@ public enum SessionText {
         // Japanese (pasted) is no input language: told by the text itself (`Language.isJapanese`).
         let japanese = Language.isJapanese(composer.sentText) ? composer.sentText : nil
         return "\(how) → " + t.action(command, input: config.language(of: composer.sentText), config: config, draft: composer.draft,
-                                       terms: terms, text: japanese)
+                                       terms: terms, text: japanese, commands: composer.commands)
     }
 
     /// The instructions the results shown were refined with, oldest first ("Refined: shorter · more formal"); Esc goes
@@ -257,6 +267,8 @@ public enum SessionText {
         case .chatgpt: return t.tr("ChatGPT 网页版", "ChatGPT (web)")
         case .gemini: return t.tr("Gemini 网页版", "Gemini (web)")
         case .copy: return t.tr("复制对话", "Copy the conversation")
+        case .codexCLI, .claudeApp, .codexApp:
+            return shortName(destination, picked: picked, custom: custom, session: session, language: language)
         }
     }
 
@@ -277,6 +289,9 @@ public enum SessionText {
         case .chatgpt: return "ChatGPT"
         case .gemini: return "Gemini"
         case .copy: return t.tr("复制", "Copy")
+        case .codexCLI: return SessionAgent.codex.displayName
+        case .claudeApp: return t.tr("Claude Code（Claude 桌面版）", "Claude Code (Claude app)")
+        case .codexApp: return t.tr("Codex 桌面版", "Codex app")
         }
     }
 

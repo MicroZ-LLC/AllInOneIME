@@ -68,6 +68,8 @@ public final class Composer {
         case continueInClaudeCode(prompt: String)
         /// The same in another agent (Gemini CLI, Kiro CLI, the custom one), started as `@agent` starts it.
         case continueInAgent(AgentKind, prompt: String)
+        /// The same in Codex CLI (`ChatHandoff.codexArguments`), started the same way.
+        case continueInCodex(prompt: String)
         /// Go on in the input method's own Claude session in Terminal (`claude --resume`, `ChatHandoff.Destination
         /// .claudeSession`): our process ends first; `followUp` (the next question typed, maybe empty) is its first message.
         case continueClaudeSession(followUp: String)
@@ -139,6 +141,8 @@ public final class Composer {
         case hidePanel
         /// Briefly show a status message near the caret.
         case notice(String)
+        /// What `@reportissue` has the session do (`ReportStep`, Composer+Report.swift): its draft's deadline, the screenshot.
+        case report(ReportStep)
         /// The input language changed (Shift): the controller types with its keyboard layout. Into Code or out of it too
         /// (`input`): its language is English, whose letters it types.
         case inputLanguageChanged(Language)
@@ -302,10 +306,7 @@ public final class Composer {
             confirmScript.replacingOccurrences(of: "{title}", with: script.title).replacingOccurrences(of: "{key}", with: actionKeyName)
         }
 
-        /// The notice of a hand-off to `agent` (`openedAgent`).
-        public func opened(_ agent: AgentKind) -> String {
-            openedAgent.replacingOccurrences(of: "{agent}", with: agentNames[agent] ?? agent.displayName())
-        }
+        // `opened(_:)`: Composer+QuestionChat.swift.
 
         /// The notice of a switch of input language.
         public func mode(_ language: Language) -> String {
@@ -389,7 +390,15 @@ public final class Composer {
 
     /// The follow-up instruction being typed for the results shown ("shorter", "更口语一点"): letters typed in level two
     /// start it (`canRefine`), ⏎ runs it (`startRefine`), Esc clears it. Pinyin goes through the engine as in a draft.
-    public internal(set) var refineText = ""
+    /// Set anew, the caret is at its end, nothing selected, nothing to undo (`refineEditor`).
+    public internal(set) var refineText: String {
+        get { refineEditor.text }
+        set { refineEditor = LineEditor(newValue) }
+    }
+    /// `refineText` edited as a text field: its caret, selection and undo (Composer+ChatLine.swift).
+    var refineEditor = LineEditor()
+    /// Text dragged over in the conversation's messages (Composer+ChatSelection.swift).
+    var chatTextSelection: ChatTextSelection?
     /// The instructions run on these results so far, each with the results it replaced: Esc on an empty refine line
     /// goes back one. The last is the one in flight while a refine runs.
     public internal(set) var refinements: [Refinement.Turn] = []
@@ -408,10 +417,8 @@ public final class Composer {
 
     // MARK: An @question conversation (`QuestionChat`; Composer+QuestionChat.swift)
 
-    /// Rounds in the panel before it offers to go on elsewhere (`Config.questionRounds`, set by the controller).
-    public var questionRounds = QuestionChat.defaultRounds
-    /// The questions go to the input method's Claude session (`ClaudeSessionManager`, set by the controller): no round
-    /// limit, and the hand-off offers going on in that session first (`ChatHandoff.withSession`).
+    /// The questions go to the input method's Claude session (`ClaudeSessionManager`, set by the controller): the
+    /// hand-off offers going on in that session first (`ChatHandoff.withSession`).
     public var questionSession = false
     /// Whose session that is (`Config.questionSessionAgent`): Claude Code's, Codex's, Antigravity's or Kiro CLI's.
     public var questionSessionAgent = SessionAgent.claude
@@ -420,20 +427,27 @@ public final class Composer {
     /// The agent "@agent's agent" (`ChatHandoff.Destination.atAgent`) stands for: the one `@agent` hands to, when it's
     /// installed (set by the controller); nil: none, and a hand-off to `.atAgent` does nothing.
     public var pickedAgent: AgentKind?
+    /// Where the conversation's button goes when a provider answers (`ChatHandoff.continueDestination`, set by the
+    /// controller): its model's maker's coding CLI, app or web chat; nil: a model of another maker (⌘⏎'s first then,
+    /// `continueTarget`). Where the questions go to the input method's session, only once the provider answered in its
+    /// place (`providerAnswered`).
+    public var providerContinue: ChatHandoff.Destination?
+    /// The conversation (`QuestionConversation.id`) an answer of which came from the provider (set by the controller,
+    /// `ConversionUpdate.answeredBy`), in the input method's session's place where the questions go to it: then the
+    /// conversation isn't in the session, which isn't offered to go on in (`providerAnsweredHere`). A new conversation
+    /// has an id of its own. A saved one picked again is marked so too (`loadThread`).
+    public var providerAnswered: String?
     /// What the hand-off says, in the interface language (set by the controller).
     public var chatMessages = ChatMessages.chinese
     /// AllInOneIME's user guide as a file (`Converter.userGuideFile`, set by the controller; nil: none): a coding agent a
     /// conversation about AllInOneIME goes on in is told where it is (`ChatHandoff.guideNote`).
     public var userGuidePath: String?
-    /// ⌘⏎ showed where the conversation can go on before its last round (Esc hides it again).
+    /// ⌘⏎ showed where the conversation can go on (⌫ hides it again).
     var handoffRequested = false
+    /// The conversation's rounds and picks as last worked out (`chatWorkedOut`).
+    var chatMemo: ChatMemo?
 
-    /// Whether the results shown can be refined now: they are an AI request's, and all in.
-    public var canRefine: Bool { phase == .choosing && refineRequest != nil }
-
-    /// Whether keys go into the refine line: while results can be refined, a refine runs or an @question answer comes in,
-    /// the first too (what is typed is the next step, run with ⏎ once its results are in; the running one goes on).
-    public var typesRefine: Bool { canRefine || isRefining || chatIsAnswering }
+    // `typesRefine`: Composer+QuestionChat.swift.
 
     /// A refine is running (`refinements.last` is its instruction).
     public var isRefining: Bool {
@@ -448,7 +462,7 @@ public final class Composer {
     /// The refine line as the panel shows it: the instruction so far and the pinyin being typed (nil: none started).
     public var refineLine: String? {
         guard typesRefine, !refineText.isEmpty || engineState.isComposing else { return nil }
-        return refineText + (engineState.isComposing ? engineState.preedit : "")
+        return refineLineShown.text  // the pinyin at the caret
     }
 
     /// The instructions run on the results shown, oldest first (the one in flight too).
@@ -504,7 +518,7 @@ public final class Composer {
     /// The time zone of a snippet's `{date}` and `{time}` (tests set their own).
     public var timeZone: TimeZone = .autoupdatingCurrent
     /// The recent question highlighted with ↑↓, for the draft it was picked in (once the draft changes: none).
-    private var questionPick: (index: Int, draft: String)?
+    var questionPick: (index: Int, draft: String)?
     /// The saved answer shown in level two (`showsSavedAnswer`), and the draft it was picked in (Esc goes back to it).
     var recalled: (entry: QuestionHistory.Entry, draftBefore: String)?
     /// `@agent` starts a background session instead of a Terminal window.
@@ -523,9 +537,12 @@ public final class Composer {
     /// its keys too (a tone, ㄅ, ㄝ…), and Latin letters are never pinyin, nor words.
     var typesZhuyin: Bool { pinyinScheme == .zhuyin && engine?.language == .chinese && !engineState.isAsciiMode }
     /// The reminder read from an `@reminder` text (`receiveReminder`), shown to confirm.
-    public private(set) var pendingReminder: ReminderDraft?
-    /// The issue `@reportissue` shows before it opens the page (its title and `IssueReport.lines`).
-    public private(set) var pendingIssue: IssueReport?
+    public internal(set) var pendingReminder: ReminderDraft?
+    /// The issue `@reportissue` shows before it opens the page (its title and `IssueReport.lines`): the template, then
+    /// the AI's draft once it is in (Composer+Report.swift).
+    public internal(set) var pendingIssue: IssueReport?
+    /// What `@reportissue` asks of the session (`ReportHooks`): what it collected, whether the AI writes the draft.
+    public var report = ReportHooks()
     /// What a report says about this Mac and the settings (`IssueReport.Diagnostics`), read by the controller when
     /// `@reportissue` runs.
     public var issueDiagnostics: () -> IssueReport.Diagnostics = {
@@ -533,7 +550,7 @@ public final class Composer {
                                 languagePacks: [], provider: "-", model: nil, actionKey: "-", customCommands: 0, plugins: 0, extensions: 0)
     }
     /// Files and apps found for `@open`.
-    public private(set) var searchResults: [SearchResult] = []
+    public internal(set) var searchResults: [SearchResult] = []
     /// The rows for the `@open` text as it is typed (`currentLiveResults`, a `LiveRows`): the text they are for, the
     /// highlighted one, and what the full search found for the texts typed last in this field's session (at most
     /// `recentLiveLimit`: coming back to one lists them at once). ↑↓ moved the highlight among them (back to the first
@@ -746,7 +763,7 @@ public final class Composer {
     static let recentListLimit = 16
     /// Text the user didn't type is in the draft (pasted, dictated, a draft given back): a command in it that
     /// runs code (`Command.runsCode`) stays text. Something copied from a web page may hide "@py …".
-    private var draftHasOutsideText = false
+    var draftHasOutsideText = false
     /// Last known state of the level-one engine; its line with the caret at either end is the whole pinyin's
     /// (`wholePinyinSeen`, Composer+PinyinCaret.swift).
     public internal(set) var engineState = EngineSnapshot.empty { didSet { rememberWholePinyin() } }
@@ -1112,32 +1129,12 @@ public final class Composer {
             guard let line = result.versions.first, !line.text.isEmpty else { return [] }
             return [Choice(label: "⏎", kind: .send, text: line.text, isComplete: line.isComplete)]
         case .report?:
-            return pendingIssue.map { [Choice(label: "⏎", kind: .issue($0.url), text: $0.title, isComplete: true)] } ?? []
+            return reportChoices
         case .convert?, .terminal?, .settings?, .note?, .snippet?, nil:
             break
         }
-        let original = originalText
-        var out = [Choice(label: "0", kind: .original, text: original, isComplete: true)]
-        var shownWordings: Set<String> = [original.wordingKey]
-        var label = 1
-        for line in result.versions {
-            // A version that only re-punctuates the original or another version adds nothing.
-            if line.isComplete, !shownWordings.insert(line.text.wordingKey).inserted { continue }
-            out.append(Choice(label: String(label), kind: .version, text: line.text, isComplete: line.isComplete))
-            label += 1
-        }
-        for translation in result.translations where label <= 9 {
-            out.append(Choice(label: String(label), kind: .translation(translation.language.code), text: translation.line.text,
-                              isComplete: translation.line.isComplete))
-            label += 1
-        }
-        for rewrite in result.rewrites where rewrite.line.isComplete && label <= 9 {
-            let key = rewrite.line.text.wordingKey
-            guard !key.isEmpty, shownWordings.insert(key).inserted else { continue }
-            out.append(Choice(label: String(label), kind: .rewrite(rewrite.style), text: rewrite.line.text, isComplete: true))
-            label += 1
-        }
-        return out
+        // An AI command's conversation (`isAIChat`); else `@edit`'s rewrite on a selection, or a failure (`editChoices`).
+        return chatChoices ?? editChoices
     }
 
     /// Index into `choices`. Defaults to the first main version, even before it has streamed in,
@@ -1168,6 +1165,9 @@ public final class Composer {
 
     /// `highlighted`, with `all` the `choices` already worked out (each time they are, every row's wording is read).
     func highlighted(in all: [Choice]) -> Int {
+        // A conversation: the latest version 1 or answer (still coming in, it can't be picked yet), what ⇧⏎ inserts, or
+        // the one highlighted where a digit picks it (`chatHighlighted`).
+        if isQuestionChat { return chatHighlighted() }
         if let highlightOverride { return all.isEmpty ? 0 : min(highlightOverride, all.count - 1) }
         // A script's: the first row that can be picked (none for what a `show` prints).
         if activeCommand?.script != nil {
@@ -1178,8 +1178,6 @@ public final class Composer {
         }
         if activeCommand?.kind == .search || activeCommand?.kind == .agents || activeCommand?.kind == .reminder
             || activeCommand?.kind == .message || activeCommand?.kind == .report { return 0 }
-        // A conversation: its latest answer (still coming in, it can't be picked yet).
-        if isQuestionChat { return max(all.count - 1, 0) }
         if let first = replyHighlight(all) { return first }
         if case .translating = phase { return 1 }
         // The first version, answer or translation (`@translate` into several languages has no versions).
@@ -1448,7 +1446,8 @@ public final class Composer {
         if isLevelTwo, activeCommand?.script?.output == .show, let output = scriptOutput, !output.isEmpty { return output.copyText }
         if !isLevelTwo, let item = listItem { return item.copyText }
         if isLevelTwo {
-            let all = choices, index = highlighted(in: all)
+            // A conversation's: the row ⇧⏎ inserts, an earlier round's too.
+            let (all, index) = isQuestionChat ? (chatPicks, chatInsertChoice ?? -1) : (choices, highlighted(in: choices))
             guard all.indices.contains(index), all[index].isComplete, !all[index].text.isEmpty else { return nil }
             if case let .file(path) = all[index].kind {
                 return searchResults.first { $0.path == path }?.detail ?? path  // a task: its reply
@@ -1581,6 +1580,8 @@ public final class Composer {
             || isLevelTwo && event.printableText?.first?.isNumber == true {
             return .consumed()
         }
+        // The conversation's line as a text field, and text selected in it with the mouse (Composer+ChatLine.swift).
+        if let response = handleChatEditingKey(event) { return response }
         if isActionKey(event), let effects = actionKeyPressed() {
             draftEndsWithVoice = false
             return .consumed(effects)
@@ -1796,7 +1797,7 @@ public final class Composer {
     /// candidates are on a line of their own): the one clicked is picked as with the line typed, which goes, its pinyin too.
     public func pickClicked(_ choice: Int) -> [Effect] {
         guard refineIsComposing else { return choose(index: choice) }
-        return forField(commitChoice(at: choice))
+        return forField(isQuestionChat ? commitChatPick(choice) : commitChoice(at: choice))
     }
 
     /// A row of the panel right-clicked, by its `PanelModel.Row.choice`: `deleteCandidate(index:)`, but nothing while a
@@ -1834,7 +1835,7 @@ public final class Composer {
             guard engine.selectCandidate(onPage: index) else { return [] }
             return afterEngineChange(engine, effects: [])
         }
-        if isLevelTwo { return commitChoice(at: index) }
+        if isLevelTwo { return isQuestionChat ? commitChatPick(index) : commitChoice(at: index) }
         guard voice == .off else { return [] }  // the panel shows what is heard, no rows
         // One @'s rows (the pinyin's candidates are above them, not rows).
         if oneAt != nil { return chooseOneAt(index) }
@@ -1861,14 +1862,15 @@ public final class Composer {
             return finish(committing: "") + [opening(path)]
         }
         if recipientQuery != nil { return pickRecipient(at: index) }
-        if !questionMatches.isEmpty { return showSavedAnswer(at: index) }
+        if !questionMatches.isEmpty || !questionAskRows.isEmpty { return chooseQuestionRow(index) }
         return []
     }
 
     /// Switches level one to Chinese or English input, e.g. to the configured default.
-    /// Ignored while something is being composed.
+    /// Ignored while something is being composed, but on a conversation's (or a refine's) line with no pinyin on it, which
+    /// takes either language, as Shift switches it there (`switchInputLanguage`).
     public func setInputMode(_ language: Language) {
-        guard engine != nil, !isComposing, hangul.isEmpty else { return }
+        guard engine != nil, !isComposing || typesRefine && !engineState.isComposing, hangul.isEmpty else { return }
         enter(language)
     }
 
@@ -1906,7 +1908,8 @@ public final class Composer {
     public func receive(_ newResult: ConversionResult, isFinal: Bool, id: Int) -> [Effect] {
         guard phase == .translating(id: id) else { return [] }
         if id == modeRequestID { return receiveModeTranslation(newResult, isFinal: isFinal) }
-        result = newResult
+        if activeCommand?.kind == .report { return receiveReport(newResult, isFinal: isFinal) }  // its draft
+        keepingChatHighlight { result = newResult }
         if isFinal, activeCommand?.kind == .link {
             // The commands inside a link's text have run: open it with their outputs.
             let text = result.versions.first?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -1923,9 +1926,10 @@ public final class Composer {
             let answered = !result.versions.isEmpty || choices.contains { $0.kind != .original && !$0.text.isEmpty }
             // A refine that brought nothing leaves the results before it.
             if !answered, id == refineID { return refineFailed(messages.noResult) }
+            if !answered, let failed = aiFirstRoundFailed(messages.noResult) { return failed }
             if id == refineID { refineID = nil }
             phase = answered ? .choosing : failing(activeCommand?.isCode == true ? messages.noOutput : messages.noResult)
-            return [.showPanel] + rememberAnswer()
+            return [.showPanel] + answerIn()
         }
         return [.showPanel]
     }
@@ -1965,8 +1969,10 @@ public final class Composer {
             return [.notice(message)]
         }
         guard phase == .translating(id: id) else { return [] }
+        if activeCommand?.kind == .report { return reportFellBack() }  // the template: no error stops a report
         if id == modeRequestID { return modeFailed(message) }
         if id == refineID { return refineFailed(message) }
+        if place == nil, let failed = aiFirstRoundFailed(message) { return failed }
         phase = failing(message)
         failureFix = place.map { (message, $0) }
         return [.showPanel]
@@ -2178,7 +2184,6 @@ public final class Composer {
         if composing, let response = endForSuggestionPrefix(event, engine) { return response }
         // One @: the magic key and a text (Composer+OneAt.swift).
         if let response = handleDigitPunctuation(event, composing: composing) ?? handleOneAtKey(event, composing: composing) { return response }
-        if let response = typeOneAtInZhuyin(event, composing: composing, afterVoice: afterVoice) { return response }
         if !composing, let response = handlePaletteKey(event) { return response }
         // Return runs a command draft ("@question …"), like the action key; text keeps Return = as typed.
         if event.key == .enter || event.key == .keypadEnter, modifiers.isEmpty,
@@ -2271,19 +2276,6 @@ public final class Composer {
         return .consumed(finishAsTyped(engine.rawInput + text) + [.updateMarkedText])
     }
 
-    /// One @ while Zhuyin is typed (`typesZhuyin`): its text is Latin letters, command names found by them as with pinyin
-    /// ("@im" finds @improve, `@base64`), and no Zhuyin in it in this version, so no candidates under it either. A key
-    /// librime would take as Zhuyin goes into the text as typed. Nil: the key is as usual (Space, ⏎, ⌫, the list's keys
-    /// were the draft's before this); after a command written ("@improve "), its text is Zhuyin again.
-    private func typeOneAtInZhuyin(_ event: KeyEvent, composing: Bool, afterVoice: Bool) -> Response? {
-        guard typesZhuyin, !composing, oneAt != nil, event.key != .space, event.key != .enter, event.key != .keypadEnter,
-              event.modifiers.subtracting([.capsLock, .shift]).isEmpty, let text = event.printableText, text.count == 1,
-              let c = text.first, c.isASCII, !c.isWhitespace else { return nil }
-        if let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
-        appendTyped(text, afterVoice: afterVoice)
-        return .consumed([.updateMarkedText, .showPanel])
-    }
-
     // MARK: - Paste
 
     /// The most text ⌘V puts into a draft, in Characters (a long paragraph; the answer grows with it).
@@ -2315,11 +2307,12 @@ public final class Composer {
         return true
     }
 
-    /// ⌃V into the draft (`takesPasteAnywhere`; nil: it takes none now), with `content` what it takes: clipboard history's
-    /// row chosen in a command, as if the clipboard had it (`pasted`: lines made one, `@note`'s kept, `@reply`'s message).
+    /// ⌃V into the draft (`takesPasteAnywhere`) or onto a conversation's follow-up line (`takesFollowUpPaste`; nil: it
+    /// takes none now), with `content` what it takes: clipboard history's row chosen there, as if the clipboard had it
+    /// (`pasted`: lines made one, `@note`'s kept, `@reply`'s message; on the follow-up line at its caret).
     /// Nil `content`: ⌃V as it is, the clipboard read (`Effect.readClipboard`).
     public func pasteAnywhere(_ content: ClipboardContent?) -> [Effect]? {
-        guard let response = pasteIntoDraft(evenWhereTheAppPastes: true) else { return nil }
+        guard let response = takesFollowUpPaste ? followUpPaste() : pasteIntoDraft(evenWhereTheAppPastes: true) else { return nil }
         guard let content else { return forField(response.effects) }
         let effects = response.effects.filter { if case .readClipboard = $0 { false } else { true } }
         return forField(effects) + pasted(content, id: pasteCounter)
@@ -2504,9 +2497,9 @@ public final class Composer {
             let effects = startAction().effects
             return phase == .idle ? effects : [.updateMarkedText, .showPanel] + effects
         }
-        // A script extension that takes no input runs when the action key picks it (or asks first); Tab and
-        // Space only complete its name.
-        if run, command.script?.input == ScriptCommand.Input.none, !nested {
+        // A script extension that takes no input runs when the action key picks it (or asks first), and so does
+        // `@reportissue` (its sentence is optional: the report starts with none); Tab and Space only complete its name.
+        if run, command.script?.input == ScriptCommand.Input.none || command.kind == .report, !nested {
             draft = "\(commandTrigger)\(command.name) "
             paletteHighlight = 0
             setLevelOnePhase()
@@ -2606,12 +2599,13 @@ public final class Composer {
         case .space where plain && actionKey == .space:
             // In English (Latin) mode Space separates words; a second Space in a row runs the command.
             // Right after dictation the sentence is finished, so one Space does. (With the other
-            // action keys, Space in a draft is just a space: it goes on below.)
+            // action keys, Space in a draft is just a space: it goes on below.) `@question` acts on the row the panel
+            // showed highlighted, as the other action keys do (Composer+AskRows.swift).
             if engineState.isAsciiMode, !beforeCursor.hasSuffix(" "), !afterVoice {
-                insertIntoDraft(" ")
+                insertSpaceKeepingRow()
                 return .consumed([.updateMarkedText, .showPanel])
             }
-            return startAction()
+            return startOnShownRow()
         case .enter, .keypadEnter:
             // ⇧⏎ (⏎ alone runs the command): as typed, except a note with line breaks (`finishAsTyped`).
             return .consumed(finishAsTyped(draft))
@@ -2663,7 +2657,7 @@ public final class Composer {
     /// results, the recipients, the recent questions. They're a page at a time (`ListPage`).
     private var showsResultRows: Bool {
         currentList?.items.isEmpty == false || !currentLiveResults.isEmpty || recipientQuery != nil && !currentRecipients.isEmpty
-            || !questionMatches.isEmpty
+            || !questionMatches.isEmpty || !questionAskRows.isEmpty
     }
 
     /// Collects the engine's commit and new state after it processed something.
@@ -2836,8 +2830,7 @@ public final class Composer {
     private func handleLevelTwo(_ event: KeyEvent) -> Response {
         refineError = nil
         if let response = handleModeTranslatingKey(event) { return response }
-        if let response = handleChatKey(event) { return response }
-        if let response = handleRefineKey(event) { return response }
+        if let response = handleChatKey(event) ?? handleRefineKey(event) { return response }
         switch event.key {
         case .space:
             // A message is sent by ⏎ (or the action key), never by a Space typed on the way; nor is an issue opened.
@@ -2866,9 +2859,9 @@ public final class Composer {
             }
             return .consumed(commitChoice(at: highlighted))
         case .escape, .backspace:
-            // Where a conversation can go on, shown with ⌘⏎ before its last round: ⌫ hides it again (at the last
-            // round it stays, and ⌫ goes back a round). Esc never gets here in a conversation: it closes (`handleChatKey`).
-            if handoffRequested, !chatAtLimit, phase == .choosing {
+            // Where a conversation can go on, shown with ⌘⏎: ⌫ hides it again. Esc never gets here in a conversation: it
+            // closes (`handleChatKey`).
+            if handoffRequested, phase == .choosing {
                 handoffRequested = false
                 return .consumed([.showPanel])
             }
@@ -2903,90 +2896,11 @@ public final class Composer {
         return .consumed(back + next.effects)
     }
 
-    /// Keys while AI results can be refined (`canRefine`), or an @question conversation goes on (`isQuestionChat`: the
-    /// line is the next question). A letter starts the line (pinyin through the engine, its candidates shown on a line of
-    /// their own beside the results, Space and digits picking them, ↑↓ still moving among the results), in Zhuyin any
-    /// key that starts a syllable (`PinyinScheme.zhuyinInitials`: 1 ㄅ, - ㄦ, as in level one); once there is
-    /// one, Space, digits and punctuation are part of it, ⌫ deletes, ⇧⏎ sends it,
-    /// Esc clears it. ⏎ always inserts the result selected, dropping the line. With the line empty every other key
-    /// does what it did: digits pick, Space and ⏎ insert, ↑↓ Tab move, Esc and ⌫ go back, ⇧⏎ inserts as typed. While a
-    /// refine runs the same keys write the next step's line (the running request goes on), except that ⇧⏎ only converts
-    /// pinyin (it is sent once the results are in) and Esc goes back to the results before the running refine, as
-    /// always. In a conversation ⏎ sends the line and ⇧⏎ inserts, Esc closes the panel at once whatever is typed, and
-    /// Space with the line empty does nothing (`handleChatKey`, before this). Nil: the key acts
-    /// as usual.
-    private func handleRefineKey(_ event: KeyEvent) -> Response? {
-        guard typesRefine else { return nil }
-        let modifiers = event.modifiers.subtracting(.capsLock)
-        guard modifiers.isSubset(of: .shift) else { return nil }
-        let isReturn = event.key == .enter || event.key == .keypadEnter
-        // ⏎ inserts the result selected, whatever is typed (the line goes with the rest); ⇧⏎ sends the line.
-        if isReturn, modifiers != .shift { return nil }
-        if isRefining, event.key == .escape { return nil }
-        if let engine, engine.snapshot().isComposing {
-            if isReturn { return .consumed(runRefine()) }
-            if event.key == .escape {
-                engine.clearComposition()
-                engineState = engine.snapshot()
-                return .consumed([.showPanel])
-            }
-            // ↑↓ move among the results, as among one @'s rows: the candidates are on a line of their own, Space picks the first.
-            if event.key == .arrow(.up) || event.key == .arrow(.down), modifiers.isEmpty { return nil }
-            return .consumed(typeIntoRefine(event))
-        }
-        if refineText.isEmpty {
-            // Only a letter starts one, or in Zhuyin a key that starts a syllable (its digits and punctuation too, as
-            // in level one): other digits pick, Space inserts, other keys are as they were (⇧⏎ as typed).
-            guard let text = event.printableText, text.count == 1, let c = text.first,
-                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) else { return nil }
-            return .consumed(typeIntoRefine(event))
-        }
-        switch event.key {
-        case .enter, .keypadEnter:
-            return .consumed(runRefine())  // ⇧⏎; while one runs: nothing yet (the line waits for its results)
-        case .escape:
-            refineText = ""
-            return .consumed([.showPanel])
-        case .backspace:
-            refineText.removeLast()
-            return .consumed([.showPanel])
-        case .tab, .arrow(.up), .arrow(.down), .pageUp, .pageDown:
-            return nil  // move the highlight
-        default:
-            return event.printableText == nil ? .consumed() : .consumed(typeIntoRefine(event))
-        }
-    }
-
-    /// A key typed into the refine line: through the engine (pinyin, its punctuation), or as it is. Its candidates are a
-    /// line of pills, a row in either layout: ← → move along it (`candidateKey`; ↑↓ are the results').
-    private func typeIntoRefine(_ event: KeyEvent) -> [Effect] {
-        var event = event
-        if let engine, engineState.isComposing, !engineState.candidates.isEmpty, event.modifiers.subtracting(.capsLock).isEmpty,
-           case let .send(key)? = candidateKey(event.key, engine, inARow: true) {
-            event = event.replacingKey(key)
-        }
-        guard let engine, let key = RimeKey.map(event) else {
-            if let text = event.printableText { appendRefine(text) }
-            return [.showPanel]
-        }
-        let handled = engine.processKey(key.keycode, mask: key.mask)
-        if let committed = engine.takeCommit(), !committed.isEmpty { appendRefine(committed) }
-        engineState = engine.snapshot()
-        if !handled, !engineState.isComposing, let text = event.printableText { appendRefine(text) }
-        return [.showPanel]
-    }
-
-    /// `text` at the end of the refine line, up to `Refinement.maxInstructionLength` (a conversation's next question: up to
-    /// `QuestionChat.maxFollowUpLength`).
-    private func appendRefine(_ text: String) {
-        refineText = String((refineText + text).prefix(isQuestionChat ? QuestionChat.maxFollowUpLength : Refinement.maxInstructionLength))
-    }
-
     /// ⇧⏎ on the refine line: pinyin still being typed is converted, then the results shown go to the model again with
     /// the instruction (`Effect.startRefine`). The rows stream in in their place; the selection, if any, stays as it is.
-    /// In an @question conversation the line is the next question (`QuestionChat`), asked the same way by ⏎; at its last
-    /// round, or with where it can go on shown (⌘⏎), nothing is asked: the choices are shown (`showsHandoff`), the line
-    /// stays as the hand-off's first message, and only ⌥1–⌥5 send it.
+    /// In an @question conversation the line is the next question (`QuestionChat`), asked the same way by ⏎; with where
+    /// it can go on shown (⌘⏎), nothing is asked: the choices are shown (`showsHandoff`), the line stays as the
+    /// hand-off's first message, and only ⌥1–⌥5 send it.
     /// `fresh`: asked again past the cache (⌘R on a saved conversation: its latest question, `reaskSaved`).
     func runRefine(fresh: Bool = false) -> [Effect] {
         if let engine, engine.snapshot().isComposing {
@@ -3008,10 +2922,9 @@ public final class Composer {
         // A saved conversation goes on: its next answer is a new one (kept again: `rememberAnswer`).
         if isQuestionChat {
             recalled = nil
-            // An address typed in the follow-up may be read too; not one in a saved question asked again (`fresh`,
-            // `reaskSaved`), which the user may not have typed (`loadThread`).
+            // An address typed in the follow-up may be read too (`followUpWeb`).
             var conversation = withFollowUpAttachment(questionConversation ?? QuestionConversation())
-            if !fresh { conversation.web = conversation.web.allowing(instruction) }
+            conversation.web = followUpWeb(instruction, web: conversation.web, fresh: fresh)
             questionConversation = conversation
         }
         requestCounter += 1
@@ -3034,7 +2947,7 @@ public final class Composer {
         result = last.answer
         refineID = nil
         refineError = nil
-        refineText = ""
+        (refineText, replyState.linePasted) = ("", false)
         highlightOverride = nil
         phase = .choosing
         return effects + [.showPanel]
@@ -3046,8 +2959,9 @@ public final class Composer {
         guard let last = popRound(failed: true) else { return [.showPanel] }
         result = last.answer
         refineID = nil
-        // Its instruction back in the line, unless the next one was typed meanwhile (that one stays).
-        if refineText.isEmpty, !engineState.isComposing { refineText = last.instruction }
+        // Its instruction back in the line, unless the next one was typed meanwhile (that one stays), with whether text
+        // was pasted on it (`ReplyState.linePasted`).
+        if refineText.isEmpty, !engineState.isComposing { (refineText, replyState.linePasted) = (last.instruction, replyState.sentLinePasted) }
         refineError = message
         highlightOverride = nil
         phase = .choosing
@@ -3061,11 +2975,12 @@ public final class Composer {
             engineState = engine.snapshot()
         }
         (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition) = ("", nil, nil, nil)
-        refinements = []
+        (refinements, replyState.pastedSites, replyState.linePasted, replyState.sentLinePasted) = ([], [], false, false)
         refineRequest = nil
         refineID = nil
         refineError = nil
         handoffRequested = false
+        chatTextSelection = nil
     }
 
     /// The action key on the draft: its command starts. `saved`: the draft is a saved question asked again
@@ -3110,7 +3025,7 @@ public final class Composer {
         }
         if let script = command.script { return startScript(command, script, input: input) }
         // A report needs no title: it can be written on GitHub.
-        if command.kind == .report { return startReport(command, title: input) }
+        if command.kind == .report { return startReport(command, sentence: input) }
         // Nothing after the command: a hint (the clipboard's text comes in with ⌃V or ⌘V).
         guard !input.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
@@ -3172,22 +3087,18 @@ public final class Composer {
         case .reminder: start = .previewReminder(input: input, id: id)
         default: start = .startConversion(input: input, id: id)
         }
-        // What the results can be refined from: the AI's answers (not a program's output, nor a text with commands
-        // inside it, whose outputs the model saw but the composer doesn't have).
-        // Not @translate's (typing after them goes back to its text, translated again with ⏎).
-        switch start {
-        case _ where command == .translate: refineRequest = nil
-        case let .startConversion(input, _): refineRequest = .writing(command, input: input)
-        case let .startCommand(command, input, _) where command.kind == .generate: refineRequest = .command(command, input: input)
-        default: refineRequest = nil
-        }
+        refineRequest = refinable(start, command: command, input: input)
         // Text the user didn't type in the question (the selection, a screenshot's text, the output of a command inside
         // it): the session's web tools may reach only the addresses typed (`SessionWeb`). A saved
         // question asked again (`saved`) may hold text the user didn't type, and doesn't say which: it reaches no
-        // address, and has no web search, as a saved conversation (`loadThread`).
+        // address, and has no web search, as a saved conversation (`loadThread`). Nor an AI command's on text the user
+        // didn't type in the draft (`draftHasOutsideText`: pasted, dictated), its later rounds the session's (review of
+        // 0.7.8), nor a question with such text in its draft as well as the text above (`untrusted`): which of its
+        // addresses were typed isn't known.
         let untrusted = selected != nil || screenshot != nil || plan?.isEmpty == false
-        let web = saved ? SessionWeb.only([]) : SessionWeb(untrusted: untrusted, typed: typed)
-        questionConversation = command == .question ? QuestionConversation(web: web, attachments: questionAttachments(command)) : nil
+        let web = saved || (command.isAICommand || untrusted) && draftHasOutsideText ? SessionWeb.only([]) : SessionWeb(untrusted: untrusted, typed: typed)
+        questionConversation = command == .question || command.isAICommand
+            ? QuestionConversation(web: web, attachments: questionAttachments(command)) : nil
         return requestStarted(start, commands: [command] + (inner?.snippets ?? []) + (plan?.inner.map(\.command) ?? []), codeLeft: codeLeft)
     }
 
@@ -3198,7 +3109,8 @@ public final class Composer {
         phase = .translating(id: requestCounter)
         result = .empty
         searchResults = []
-        pendingReminder = nil
+        // A paste still on its way was for the draft now sent: dropped (`pasted`), never put on a conversation's line.
+        (pendingReminder, pendingPaste) = (nil, nil)
         highlightOverride = nil
         activeCommand = command
         return requestCounter
@@ -3270,12 +3182,13 @@ public final class Composer {
         return !template.needsTyping && !typed.isEmpty ? text + " " + typed : text
     }
 
-    /// `@improve` / `@translate` on the selection: its versions and rewrites as for a typed sentence when nothing else is
-    /// typed and it is one line (the answer has a line per version); otherwise one rewrite of it, its lines kept, as the
-    /// text typed after the command asks ("ja", "more formal": `Command.edit`).
+    /// `@improve` / `@translate` on the selection: the AI command's conversation on it when nothing else is typed, one line
+    /// or several (`isAIChat`); otherwise one rewrite of it, its lines kept, as the text typed after the command asks
+    /// ("ja", "more formal": `Command.edit`).
     private func writing(_ command: Command, typed: String, selection: String, id: Int) -> Effect {
-        let (mode, rest) = WritingMode.parse(command, typed, trigger: commandTrigger)
-        if rest.isEmpty, !selection.contains(where: \.isNewline) {
+        let other = command.preset == .translate ? PresetCommand.improve : .translate
+        let (mode, rest) = WritingMode.parse(command, typed, trigger: commandTrigger, offered: Command.preset(other, in: commands)?.name)
+        if rest.isEmpty {
             // The other writing command typed after it ("@translate @improve") goes along, as for a typed sentence.
             return .startConversion(input: typed.isEmpty ? selection : typed + " " + selection, id: id)
         }
@@ -3509,21 +3422,6 @@ public final class Composer {
         case refused(String)
     }
 
-    /// `@reportissue`: the issue to open, with the text as its title, shown in the panel to confirm (⏎ opens the
-    /// page, Esc goes back to the text). The diagnostics are read now (`issueDiagnostics`). Not during secure input:
-    /// a password field's text must not end up in an address.
-    private func startReport(_ command: Command, title: String) -> Response {
-        guard !secureInputActive() else { return .consumed([.updateMarkedText, .notice(messages.secureInputCommand)]) }
-        requestCounter += 1
-        result = .empty
-        searchResults = []
-        highlightOverride = nil
-        activeCommand = command
-        pendingIssue = IssueReport(title: title, diagnostics: issueDiagnostics())
-        phase = .choosing
-        return .consumed([.updateMarkedText, .showPanel])
-    }
-
     /// A send command: picks the highlighted recipient while there is none; then runs the commands
     /// inside the message (`@stock AAPL`) and shows the message to confirm (`Choice.Kind.send`).
     private func startMessage(_ command: Command, input: String) -> Response {
@@ -3614,7 +3512,7 @@ public final class Composer {
     }
 
     /// The action key: pinyin still being typed is converted as Space would pick it, then the draft's
-    /// @ command runs. In level two it accepts like Space; during dictation the command runs once the
+    /// @ command runs (`@question` on the row of its own the panel showed highlighted). In level two it accepts like Space; during dictation the command runs once the
     /// transcript is final. In an @question conversation it is ⏎ there: it goes on (`continueChat`). Nil without an @
     /// command: the key is then the app's, as in any input method.
     func actionKeyPressed() -> [Effect]? {
@@ -3632,10 +3530,7 @@ public final class Composer {
             let path = currentLiveResults[liveHighlight].path  // before `finish` clears them
             return finish(committing: "") + [opening(path)]
         }
-        let composing = engine.snapshot().isComposing
-        let effects = composing ? convertComposition(engine) : []
-        setLevelOnePhase()
-        return effects + startAction().effects
+        return convertAndStart(engine)
     }
 
     /// The action key during dictation: recording stops (as if the key was released) and the
@@ -3649,10 +3544,11 @@ public final class Composer {
     private static let maxPicks = 16
 
     /// Picks the highlighted candidate as Space would until no pinyin is left (a long input can take
-    /// several picks); the words go to the draft.
+    /// several picks); the words go to the draft. Zhuyin's Space is a key of its own (the first tone, or a pick its
+    /// fluency editor takes back on the next, never putting it in, #298): its composition goes in as ⏎ puts it, as shown.
     func convertComposition(_ engine: PinyinEngine) -> [Effect] {
         var effects: [Effect] = []
-        for _ in 0..<Self.maxPicks {
+        for _ in 0..<(typesZhuyin ? 0 : Self.maxPicks) {
             let before = engine.snapshot()
             guard before.isComposing else { break }
             _ = engine.processKey(RimeKey.space, mask: 0)
@@ -3717,11 +3613,7 @@ public final class Composer {
     func commitChoice(at index: Int) -> [Effect] {
         let all = choices
         guard all.indices.contains(index), all[index].isComplete else { return [] }
-        if case let .issue(url) = all[index].kind, let command = activeCommand {
-            // Opened in the browser, where the user submits it (or not); nothing is inserted. Its text is the title,
-            // which may be empty: written on GitHub then.
-            return finish(committing: "") + [.openLink(url), used(command)]
-        }
+        if case let .issue(url) = all[index].kind, let command = activeCommand { return openReport(url, command) }
         guard !all[index].text.isEmpty else { return [] }
         // Row 0 on the selection: it stays as it is (and selected), nothing inserted over it.
         if all[index].kind == .original, selection != nil { return finish(committing: "", selection: .kept) }
@@ -3815,120 +3707,5 @@ public final class Composer {
     func asTyped(_ effects: [Effect]) -> [Effect] {
         for case let .commit(text) in effects { typedIntoField(text) }
         return effects
-    }
-}
-
-// MARK: - Recent questions
-
-extension Composer {
-    /// The text after "@question" while it's written (nil otherwise, or with the setting off): what the recent questions
-    /// are listed for. Not on selected text: a question there is about it.
-    public var questionQuery: String? {
-        guard remembersQuestions, !isLevelTwo, voice == .off, !engineState.isComposing, selection == nil,
-              draftCommand == .question else { return nil }
-        return sentText
-    }
-
-    /// The recent questions with the text typed in them (`QuestionHistory.matching`), newest first: all of them with
-    /// nothing typed. None: ⏎ asks as usual.
-    public var questionMatches: [QuestionHistory.Entry] {
-        guard let query = questionQuery, !questionHistory.entries.isEmpty else { return [] }
-        return questionHistory.matching(query)
-    }
-
-    /// The recent question highlighted with ↑↓ (nil: none yet, and ⏎ asks the text typed).
-    public var questionHighlight: Int? {
-        guard let pick = questionPick, pick.draft == draft, pick.index < questionMatches.count else { return nil }
-        return pick.index
-    }
-
-    /// Nothing is typed after "@question": the digits 1–5 pick from the list (with text, they're part of the question).
-    public var questionDigitsPick: Bool { commandAtStart(of: draft)?.content == draft.endIndex && !questionMatches.isEmpty }
-
-    /// Level two shows a saved answer (picked from the recent questions), not one just asked for; ⌘R asks again.
-    public var showsSavedAnswer: Bool { phase == .choosing && recalled != nil }
-
-    /// When the saved answer shown was given.
-    public var savedAnswerDate: Date? { showsSavedAnswer ? recalled?.entry.date : nil }
-
-    /// Keys while the recent questions are listed: ↑↓ highlight one (from none), a digit with nothing typed shows one's
-    /// answer, so does Space as the action key on one highlighted. Nil: the key acts as usual.
-    func handleQuestionKey(_ event: KeyEvent) -> Response? {
-        let found = questionMatches
-        guard !found.isEmpty, event.modifiers.subtracting(.capsLock).isEmpty else { return nil }
-        switch event.key {
-        case .arrow(.up), .arrow(.down):
-            let up = event.key == .arrow(.up)
-            let next = questionHighlight.map { ($0 + (up ? -1 : 1) + found.count) % found.count } ?? (up ? found.count - 1 : 0)
-            questionPick = (next, draft)
-            return .consumed([.showPanel])
-        case .space where actionKey == .space:
-            guard let index = questionHighlight else { return nil }
-            return .consumed(showSavedAnswer(at: index))
-        default:
-            break
-        }
-        if questionDigitsPick, let text = event.printableText, text.count == 1, let c = text.first, c.isASCII,
-           let n = c.wholeNumberValue, n >= 1, found.indices.contains(n - 1) {
-            return .consumed(showSavedAnswer(at: n - 1))
-        }
-        return nil
-    }
-
-    /// Shows the answer kept for a recent question in level two, as if it had just arrived: nothing is asked. Row 0 is
-    /// the question; Esc goes back to the list.
-    func showSavedAnswer(at index: Int) -> [Effect] {
-        let found = questionMatches
-        guard found.indices.contains(index), let command = draftCommand else { return [] }
-        let entry = found[index]
-        recalled = (entry, draft)
-        questionPick = (index, draft)  // highlighted again when Esc comes back to the list
-        cursorTail = ""
-        draft = "\(commandTrigger)\(command.name) " + entry.question
-        result = ConversionResult(versions: [CandidateLine(entry.answer, isComplete: true)])
-        // Its rounds, to go on with (`QuestionChat`).
-        loadThread(entry, command: command)
-        searchResults = []
-        pendingReminder = nil
-        highlightOverride = nil
-        activeCommand = command
-        phase = .choosing
-        return [.updateMarkedText, .showPanel]
-    }
-
-    /// ⌘R on a saved answer: its question is asked again, past any answer kept (`Effect.reask`), and the new answer
-    /// takes the old one's place in the list (a saved conversation's: `reaskSaved`). Its conversation reaches no web
-    /// address, and has no web search (`startAction(saved:)`), as a saved conversation's (`loadThread`).
-    func reaskQuestion() -> [Effect] {
-        guard recalled != nil else { return [] }
-        // In an app with no AI the saved answers may still be shown (nothing is sent), but not asked again: the answer
-        // stays up, with the notice.
-        if let refusal = aiRefusal() { return [.notice(refusal), .showPanel] }
-        recalled = nil
-        questionPick = nil
-        result = .empty
-        activeCommand = nil
-        // Read from a file, not typed now: a command in it that runs code stays text, and no address in it is reached.
-        draftHasOutsideText = true
-        setLevelOnePhase()
-        return startAction(saved: true).effects.map {
-            if case let .startCommand(command, input, id) = $0, command == .question { return .reask(command, input: input, id: id) }
-            return $0
-        }
-    }
-
-    /// An `@question` answered (`receive`, final): kept with its question, newest first (`questionHistory`), unless the
-    /// setting is off, secure input is on, it was asked on selected text or with something attached (a screenshot's text,
-    /// someone else's, isn't kept, nor synced; asked again later, it wouldn't be there), or it's a saved answer shown again.
-    func rememberAnswer() -> [Effect] {
-        guard remembersQuestions, phase == .choosing, recalled == nil, activeCommand == .question, selection == nil,
-              attachment == nil, !hasQuestionScreenshot, !secureInputActive(), let answer = result.versions.first, answer.isComplete,
-              !answer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-        let question = sentText
-        guard !question.isEmpty else { return [] }
-        // A conversation is kept whole, by its first question.
-        let entry = QuestionHistory.Entry(rounds: QuestionChat.rounds(first: question, turns: refinements, latest: answer.text), date: now())
-        questionHistory.record(entry)
-        return [.rememberQuestion(entry)]
     }
 }

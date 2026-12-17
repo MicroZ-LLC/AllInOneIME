@@ -22,7 +22,7 @@ struct InputMenuWritesTests {
 
     /// Each place the menu changes the settings: the file and the function.
     static let writers = [
-        ("InputMenu.swift", "toggleStyle"), ("InputMenu.swift", "setOutputLanguage"), ("InputMenu.swift", "toggleImproveTranslates"),
+        ("InputMenu.swift", "setOutputLanguage"), ("InputMenu.swift", "toggleImproveTranslates"),
         ("InputMenu.swift", "setDefaultInput"), ("InputMenu.swift", "setCodingLanguage"),
         ("AppProfiles.swift", "changeAppProfile"), ("AutocompleteOverlay.swift", "set"), ("Suggestions.swift", "toggleSuggestions"),
         ("Suggestions.swift", "markLapsed"), ("Suggestions.swift", "markFollowed"),

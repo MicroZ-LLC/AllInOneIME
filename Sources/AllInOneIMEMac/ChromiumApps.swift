@@ -1,3 +1,4 @@
+import AllInOneIMECore
 import Foundation
 
 /// Apps built on Chromium or Electron (Slack, VS Code, Claude, Chrome, Edge, Brave, Arc, WeChat …): their text fields
@@ -25,22 +26,12 @@ public enum ChromiumApps {
     static let browserFrameworks = ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser", "Arc", "Vivaldi", "Opera",
                                     "Yandex", "Whale"]
 
-    /// The Chromium browsers by bundle id, their beta, dev and nightly builds too. A web app one of them installed
-    /// ("Install page as app") is "<its id>.app.<the app's>".
-    public static let browsers: Set<String> = [
-        "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.dev", "com.google.Chrome.canary",
-        "org.chromium.Chromium",
-        "com.microsoft.edgemac", "com.microsoft.edgemac.Beta", "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary",
-        "com.brave.Browser", "com.brave.Browser.beta", "com.brave.Browser.nightly",
-        "company.thebrowser.Browser", "company.thebrowser.dia",
-        "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "com.operasoftware.OperaGX",
-        "ru.yandex.desktop.yandex-browser", "com.naver.Whale",
-    ]
+    /// The Chromium browsers by bundle id, their beta, dev and nightly builds too (`ChromiumBrowsers`: the session tells
+    /// them as well). A web app one of them installed ("Install page as app") is "<its id>.app.<the app's>".
+    public static let browsers = ChromiumBrowsers.ids
 
     /// Whether `bundleID` is one of `browsers`, or a web app of one.
-    public static func isBrowser(_ bundleID: String) -> Bool {
-        browsers.contains(bundleID) || browsers.contains { bundleID.hasPrefix($0 + ".app.") }
-    }
+    public static func isBrowser(_ bundleID: String) -> Bool { ChromiumBrowsers.contains(bundleID) }
 
     /// Apps other than the browsers whose fields are a Chromium page's, by bundle id: told so even where their bundle
     /// isn't found. WeChat's (#193).

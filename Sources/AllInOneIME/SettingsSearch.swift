@@ -23,7 +23,7 @@ extension SettingsSpot {
         case .menuBarIcon, .interfaceLanguage, .iCloudSync, .keyHints: return .interface
         case .typeOut, .useSelection, .previousAppSettings, .configFile, .rimeFolder: return .advanced
         case .provider, .model, .apiKey, .awsProfile, .baseURL, .testConnection,
-             .rewriteStyles, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions:
+             .aiCommands, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions:
             return .ai
         case .customCommands, .agent, .notes, .plugins, .scriptExtensions, .extensionSources:
             return .commands
@@ -59,7 +59,7 @@ extension SettingsSpot {
         case .englishWords: return tr("你的英文词", "Your English words")
         case .codingLanguage: return tr("代码", "Code")
         case .outputLanguages: return tr("翻译成", "Translate to")
-        case .rewriteStyles: return tr("改写风格", "Rewrite styles")
+        case .aiCommands: return tr("AI 命令", "AI commands")
         case .improveTranslates: return UIText.triggered(tr("@improve 同时翻译", "@improve also translates"))
         case .jargonList: return tr("黑话库", "Jargon list")
         case .autocomplete: return tr("续写（Beta）", "Autocomplete (Beta)")
@@ -161,28 +161,34 @@ extension SettingsSpot {
     /// CLI's rows under the cards (`AIChoice.fallbackNote`), hidden while choosing, so this line points nowhere.
     static func providerNote(cli: Bool) -> String {
         guard cli else { return provider.note ?? "" }
-        return UIText.triggered(tr("选了 CLI：@question 用它，要快的功能可能交给更快的 AI", "With a CLI: @question uses it; what has to be fast may go to a faster AI"))
+        return UIText.triggered(tr("选了 CLI：@question 用它（要 1 秒以上）", "With a CLI: @question uses it (a second or more)"))
     }
 
     /// Words its settings go by besides its title and note, in both languages.
     private var keywords: String {
         switch self {
-        case .inputLanguages: return "pinyin english chinese french korean hindi shift default chips 拼音 中文 英文 法语 韩语 印地语 默认 语言包 language pack"
+        case .inputLanguages:
+            return "pinyin english chinese mandarin french français francais azerty korean hangul hangeul dubeolsik "
+                + "hindi devanagari inscript shift default chips language pack "
+                + "拼音 中文 汉语 漢語 华语 華語 国语 國語 普通话 普通話 英文 英语 英語 "
+                + "法语 法文 法語 韩语 韩文 韓語 韓文 朝鲜语 朝鮮語 한국어 한글 "
+                + "印地语 印地文 印地語 हिन्दी हिंदी 默认 預設 语言包 語言包"
         // The ways (`TypingWay`) and the schemes by their names in either language (`PinyinScheme.name`): the Shuangpin
         // schemes' row, shown only with Shuangpin, has no spot of its own, so a scheme's name lands here, on the row
-        // always shown right above it. Zhuyin by its other names too (Bopomofo, 注音符號, 大千, ㄅㄆㄇ), Wubi by its
-        // others (五筆, wubi86, 五笔字型), Quick by its (Sucheng, 簡易 Jianyi, Cangjie, quick5; not "simplified", which is
-        // the Characters row's: Simplified Cangjie's first word would list this row above it). The shape codes (`ShapeCode`,
-        // no row of the search's own) the same.
+        // always shown right above it. Zhuyin by its other names too (Bopomofo, 注音符號, 大千, ㄅㄆㄇㄈ), Wubi by its
+        // others (五筆, wubi86, 五笔字型), Quick by its (Sucheng, 簡易 Jianyi, Cangjie, quick5; "Simplified Cangjie" is a
+        // phrase below so "simplified" alone stays on the Characters row). The shape codes (`ShapeCode`, no row of the
+        // search's own) the same.
         case .pinyinScheme:
-            return "shuangpin double pinyin full pinyin typing scheme 双拼 全拼 雙拼 双拼方案 雙拼方案 输入方式 方案 拼音 中文 "
-                + "zhuyin bopomofo daqian taiwan 注音 注音符號 注音符号 大千 標準 标准 ㄅㄆㄇ 台灣 台湾 "
-                + "wubi wubi86 86 五笔 五筆 五笔86 五笔字型 "
-                + "quick quick5 sucheng jianyi cangjie 速成 簡易 简易 简化仓颉 簡化倉頡 速成输入法 速成輸入法 "
+            return "shuangpin double pinyin full pinyin quanpin typing scheme flypy zrm mspy "
+                + "双拼 全拼 雙拼 双拼方案 雙拼方案 输入方式 輸入方式 方案 拼音 中文 小鶴 自然碼 微軟 "
+                + "zhuyin bopomofo bpmf daqian taiwan 注音 注音符號 注音符号 注音输入法 注音輸入法 大千 標準 标准 ㄅㄆㄇㄈ 台灣 台湾 "
+                + "wubi wubi86 86 五笔 五筆 五笔86 五筆86 五笔字型 五筆字型 五笔输入法 五筆輸入法 "
+                + "quick quick5 sucheng jianyi cangjie 速成 簡易 简易 简化仓颉 簡化倉頡 简易仓颉 簡易倉頡 速成输入法 速成輸入法 简易输入法 簡易輸入法 "
                 + PinyinScheme.others.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
-                + " shape codes aux code 辅助码 辅码 形码 " + UIText.shapeCodeLabel + " "
+                + " shape codes aux code 辅助码 辅码 形码 輔助碼 輔碼 形碼 墨奇碼 鶴形 倉頡 " + UIText.shapeCodeLabel + " "
                 + ShapeCode.allCases.map { $0.name(in: "en") + " " + $0.name(in: "zh-Hans") }.joined(separator: " ")
-        case .chineseCharacters: return "simplified traditional taiwan hong kong characters chinese pinyin 简体 繁体 繁體 台湾 台灣 香港 字形 中文 拼音"
+        case .chineseCharacters: return "simplified traditional taiwan hong kong characters chinese pinyin 简体 簡體 繁体 繁體 台湾 台灣 香港 字形 中文 拼音"
         case .fuzzyPinyin: return "zh ch sh z c s 拼音 pinyin"
         case .personalDictionaries: return "dictionary import dict yaml vocabulary 词库 导入 个人"
         case .removedCandidates: return "removed candidates delete remove right-click ⌃⌦ control delete restore 删掉 删除 候选词 右键 恢复 不再出现"
@@ -192,7 +198,7 @@ extension SettingsSpot {
         case .englishWords: return "english words dictionary bedrock 英文词 词典"
         case .codingLanguage: return "code coding languages programming packs python java go typescript javascript c++ keywords snippets 代码 编程语言 语言包 关键字 代码片段"
         case .outputLanguages: return "@translate ai commands translate languages 翻译 语言 AI 命令"
-        case .rewriteStyles: return "@improve ai commands rewrite styles polish concise formal casual tactful jargon 改写 润色 简洁 正式 口语 委婉 黑话 风格 AI 命令"
+        case .aiCommands: return "AI 命令 ai commands @improve @translate improve translate prompt preset polish rewrite style 润色 翻译 改写 风格 提示词 预设"
         case .improveTranslates: return "improve translate 润色 翻译"
         case .jargonList: return "jargon terms team 黑话 术语 团队"
         case .autocomplete: return "autocomplete continue ghost gray tab 续写 灰字"
@@ -216,7 +222,7 @@ extension SettingsSpot {
         case .wordsToHide: return "words codename names hide 词 代号 名字"
         case .appsWithoutAI: return "no ai apps off 不用 AI 关掉"
         case .pageContext:
-            return Features.frontContext ? "@agent @reply chrome page context window front this above accessibility 网页 窗口 这个 上面 辅助功能"
+            return Features.frontContext ? "@agent @reply chrome page context window front this above accessibility your name names profile signed 网页 窗口 这个 上面 辅助功能 你的名字 名字 署名"
                 : "@agent @reply chrome page context accessibility 网页 辅助功能"
         case .rememberQuestions: return "@question ai commands recent questions history forget 最近的问题 提问 记录 历史 忘掉 AI 命令"
         case .learnEnglishWords: return "learn english words 学习 英文词"
@@ -242,6 +248,32 @@ extension SettingsSpot {
         }
     }
 
+    /// Multi-word names that match only when the query names the phrase as a whole (each word of the phrase starts with
+    /// a different word of the query), so "simplified cangjie" finds Chinese typing without "simplified" alone pulling
+    /// it above Chinese characters.
+    private var phrases: [String] {
+        switch self {
+        case .pinyinScheme: return ["simplified cangjie"]
+        default: return []
+        }
+    }
+
+    /// The phrases of this row that `words` names as a whole.
+    private func matchedPhrases(_ words: [Substring]) -> String {
+        phrases.filter { phrase in
+            let parts = phrase.lowercased().split(whereSeparator: \.isWhitespace)
+            guard words.count >= parts.count else { return false }
+            var used = Set<Int>()
+            return parts.allSatisfy { part in
+                guard let index = words.indices.first(where: { !used.contains($0) && part.hasPrefix(words[$0]) }) else {
+                    return false
+                }
+                used.insert(index)
+                return true
+            }
+        }.joined(separator: " ")
+    }
+
     /// Whether every word of `query` is in its title, what it says or its words; a command named with the command trigger
     /// (`trigger`: "~agent") as its words name it ("@agent").
     func matches(_ query: String, trigger: String = "@") -> Bool {
@@ -251,7 +283,7 @@ extension SettingsSpot {
     /// `matches` with the query's words (`words`) split already: the search splits them once for every row.
     private func matches(_ words: [Substring], trigger: String) -> Bool {
         guard !words.isEmpty else { return false }
-        let text = [title, note ?? "", keywords, page.title].joined(separator: " ").lowercased()
+        let text = [title, note ?? "", keywords, matchedPhrases(words), page.title].joined(separator: " ").lowercased()
             .replacingOccurrences(of: trigger, with: "@")
         return words.allSatisfy { text.contains($0) }
     }
@@ -270,7 +302,8 @@ extension SettingsSpot {
         }
         func rank(_ spot: SettingsSpot) -> (Int, Int) {
             if has(spot.title) { return (0, spot.title.count) }
-            return has(spot.title + " " + spot.keywords) ? (1, 0) : (2, 0)
+            if has(spot.title + " " + spot.keywords) { return (1, 0) }
+            return has(spot.title + " " + spot.keywords + " " + spot.matchedPhrases(words)) ? (1, 1) : (2, 0)
         }
         // Each row found ranked once, not again at each comparison of the sort.
         let found = allCases.enumerated().filter { $0.element.isShown(config) && $0.element.matches(words, trigger: trigger) }
@@ -315,8 +348,8 @@ extension SettingsSpot {
             return UIText.triggered(tr("网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
                                        "The address and what's on screen go along, never a password field; needs Accessibility."))
         }
-        return UIText.triggered(tr("在 @ 后说“这个”“上面”“他说的”（如“@ 总结这个”），就读眼前窗口里看得到的文字：聊天的对话、网页、访达里选中的文件，或别的 App 的窗口，发送前先显示出来；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
-                            "Say “this”, “above” or “what he said” after @ (as in “@ summarize this”) and the text you can see in the window in front goes along: a chat's conversation, a web page, Finder's selected files or another app's window, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility."))
+        return UIText.triggered(tr("在 @ 或 @question 后面打字时，这台 Mac 会读你打字的那个窗口里看得到的文字（聊天的对话、网页、访达里选中的文件，或别的 App 的窗口），列表里多一行「问 AI · 带上眼前的内容」，写明会带什么；只有选这一行才发出去。@translate、@improve、@reply 和你的提示词命令在你说“这个”“上面”时带上它，发送前先显示；@agent 和 @reply 也带上 Chrome 的网页。只读看得到的部分，不读密码框，不截屏；需要「辅助功能」权限。",
+                            "While you type after @ or @question, this Mac reads the text you can see in the window you type in (a chat's conversation, a web page, Finder's selected files or another app's window), so the list can offer “Ask AI · with what's in front” and say what it would send; it leaves the Mac only if you pick that row. @translate, @improve, @reply and your prompt commands take it when you say “this” or “above”, shown before anything is sent; @agent and @reply take the Chrome page too. Only what's visible, never a password field, no screen capture; needs Accessibility."))
     }
 
     static var learnEnglishWordsNote: String {

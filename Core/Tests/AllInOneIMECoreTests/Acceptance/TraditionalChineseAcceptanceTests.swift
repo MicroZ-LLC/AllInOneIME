@@ -518,7 +518,6 @@ struct TraditionalChineseAcceptanceTests {
     ])
     func s5_improveNamesTheVariantAndTeachesInIt(characters: ChineseCharacters, typed: String, name: String) async throws {
         let world = TCAWorld(characters)
-        world.config.rewriteStyles = ["润色", "口语"]
         RAStubProtocol.enqueue(world.host, .answer("OK"))
         try await withInterfaceLanguage("en") {
             let field = world.field()
@@ -534,37 +533,20 @@ struct TraditionalChineseAcceptanceTests {
             for other in ["Simplified Chinese", "Traditional Chinese (Taiwan)", "Traditional Chinese (Hong Kong)"] where other != name {
                 #expect(!sent.system.contains(other), "never \(other) for \(characters):\n\(sent.system)")
             }
-            let chinese = sent.examples.filter(TCA.han)
-            #expect(!chinese.isEmpty, "Chinese examples: \(sent.examples)")
-            if characters.isTraditional {
-                for text in chinese { #expect(TCA.simplified(in: text).isEmpty, "an example in Simplified characters: \(text)") }
-                #expect(chinese.contains { !TCA.traditional(in: $0).isEmpty }, "the examples in Traditional characters: \(chinese)")
-                #expect(sent.examples.contains("這個功能太難用了"), "the example sentence as typed in Traditional: \(sent.examples)")
-            } else {
-                for text in chinese { #expect(TCA.traditional(in: text).isEmpty, "an example in Traditional characters: \(text)") }
-                #expect(sent.examples.contains("这个功能太难用了"))
-            }
+            #expect(sent.system.lowercased().contains("drafts"))
+            #expect(!sent.system.contains("STYLE_"))
         }
     }
 
-    @Test func s5_rewriteStylesStayInTheVariant() {
+    @Test func s5_improvePromptKeepsTheTypedVariant() {
         for (characters, name) in [(ChineseCharacters.taiwan, "Traditional Chinese (Taiwan)"), (.hongkong, "Traditional Chinese (Hong Kong)")] {
-            var config = TCA.config(characters, outputs: [.english])
-            config.rewriteStyles = ["润色", "正式", "口语"]
-            // Writing mode (translations and styles), and @improve.
+            let config = TCA.config(characters, outputs: [.english])
             for mode in [WritingMode.both, .improve] {
                 let request = Prompt.request(for: "明天的會我可能去不了", mode: mode, config: config)
                 let system = request.system.map(\.text).joined(separator: "\n")
-                #expect(system.contains(name), "\(characters) \(mode): the rewrites are in \(name):\n\(system)")
+                #expect(system.contains(name), "\(characters) \(mode): \(system)")
                 #expect(!system.contains("Simplified Chinese"), "\(characters) \(mode):\n\(system)")
-                let examples = request.messages.dropLast().map { (role: $0.role, text: $0.content.map(\.text).joined(separator: "\n")) }
-                let answers = examples.filter { $0.role == "assistant" }.map(\.text)
-                let styleLines = answers.flatMap { $0.split(separator: "\n").map(String.init) }.filter { $0.hasPrefix("STYLE_") && TCA.han($0) }
-                #expect(!styleLines.isEmpty, "\(characters) \(mode): style examples in Chinese: \(answers)")
-                for line in styleLines { #expect(TCA.simplified(in: line).isEmpty, "\(characters) \(mode): \(line)") }
-                for example in examples where TCA.han(example.text) {
-                    #expect(TCA.simplified(in: example.text).isEmpty, "\(characters) \(mode): an example in Simplified: \(example.text)")
-                }
+                #expect(system.lowercased().contains("drafts"))
             }
         }
     }

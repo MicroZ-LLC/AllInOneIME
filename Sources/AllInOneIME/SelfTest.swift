@@ -225,10 +225,7 @@ enum SelfTest {
         }
     }
 
-    /// ⇧Return: the draft as typed, without AI (in an @question conversation: the answer selected).
-    static func shiftEnter(_ c: AllInOneIMEInputController, _ client: FakeTextClient) -> Bool {
-        press(c, client, "\r", code: VirtualKey.returnKey, flags: .shift)
-    }
+    // ⇧Return (`shiftEnter`): ChatEditingSelfTest.swift.
 
     /// "@i" and Tab: an @improve draft ("@improve "), whose sentence the action key then improves.
     @discardableResult
@@ -689,12 +686,11 @@ enum SelfTest {
         model.aws.load(profile: model.config.awsProfile)
         check(model.credentialsReady, "credentials found: \(model.credentialStatus)")
         needing([])
-        let casual = RewriteStyle.named("口语")!
-        let wasOn = model.isStyleOn(casual)
-        model.setStyle(casual, on: !wasOn)
-        let saved = (try? Config.load(from: url))?.rewriteStyles ?? []
-        check(saved.contains("口语") == !wasOn, "toggling 口语 saves at once (\(saved))")
-        model.setStyle(casual, on: wasOn)
+        // An AI command edited saves at once: @improve's summary (Settings → AI → AI commands), then restored.
+        model.store.savePreset(.improve, name: "improve", summary: "Self-test summary", prompt: model.config.preset(.improve).prompt)
+        let saved = (try? Config.load(from: url))?.presetCommands["improve"]?.summary
+        check(saved == "Self-test summary", "editing @improve's summary saves at once (\(saved ?? "none"))")
+        model.store.restorePreset(.improve)
         let key = model.config.actionKey
         model.config.actionKey = key == .optionSpace ? .space : .optionSpace
         model.save()
@@ -795,7 +791,7 @@ enum SelfTest {
         // A config file that doesn't parse is shown as an error and never overwritten.
         try? Data("{ broken".utf8).write(to: url)
         let broken = SettingsModel(configURL: url)
-        broken.setStyle(casual, on: true)
+        broken.config.improveTranslates.toggle()
         broken.save()
         check(!broken.canSave && broken.loadError != nil
               && (try? String(contentsOf: url, encoding: .utf8)) == "{ broken",
@@ -996,20 +992,20 @@ enum SelfTest {
         let voiced = settings
         controller.services.converter = Converter(loadConfig: { voiced })
         for language in [Language.chinese, .english] {
-            if runAsync(5, { await VoiceInput.isModelInstalled(language) }) == true {
+            if runAsync(5, { await VoiceInput.isModelInstalled(language, chinese: voiced.typedChinese) }) == true {
                 check(true, "\(language.displayName) speech model installed")
                 continue
             }
             print("  downloading the \(language.displayName) speech model (one time)…")
             var last = -1
             let ok = runAsync(900) {
-                try await VoiceInput.downloadModel(language) { p in
+                try await VoiceInput.downloadModel(language, chinese: voiced.typedChinese) { p in
                     let percent = Int(p * 100)
                     if percent / 20 > last / 20 { print("    \(percent)%"); last = percent }
                 }
                 return true
             }
-            check(ok == true && runAsync(5, { await VoiceInput.isModelInstalled(language) }) == true,
+            check(ok == true && runAsync(5, { await VoiceInput.isModelInstalled(language, chinese: voiced.typedChinese) }) == true,
                   "\(language.displayName) speech model downloaded")
         }
 
@@ -1788,13 +1784,14 @@ enum SelfTest {
         section("@reportissue (nothing opened)", needs: .composing)
         _ = pump(timeout: 8) { controller.panelModel().detail == nil }  // a notice from before: not in the image
         var opened: [String] = []
-        let saved = controller.openItem
+        let (saved, usesAI) = (controller.openItem, controller.composer.report.usesAI)
         controller.openItem = { opened.append($0) }
         controller.setCommands(Command.catalog([]), recheck: true)
-        controller.composer.commands = Command.catalog([])
+        // The template, no live request (the AI's draft is the core's tests'): what it shows is the same.
+        (controller.composer.commands, controller.composer.report.usesAI) = (Command.catalog([]), { false })
         controller.composer.setInputMode(.english)
         defer {
-            controller.openItem = saved
+            (controller.openItem, controller.composer.report.usesAI) = (saved, usesAI)
             controller.commitComposition(client)
             controller.composer.setInputMode(settings.defaultInput)
         }
@@ -2599,8 +2596,10 @@ enum SelfTest {
         uniquingKeysWith: { first, _ in first })
 
     static func run(snapshotDirectory: URL, typingLagOnly: Bool = false, autocompleteOnly: Bool = false, settingsOnly: Bool = false,
-                    suggestionsOnly: Bool = false, clipboardOnly: Bool = false) -> Int32 {
+                    suggestionsOnly: Bool = false, clipboardOnly: Bool = false, aiCommandsOnly: Bool = false) -> Int32 {
         waitForOtherSelfTests()
+        // The AI commands' images are drawn offscreen, with secure input stood in for: a locked screen doesn't stop them.
+        drawsOffscreen = aiCommandsOnly
         endIfScreenLocked()
         _ = NSApplication.shared
         KeyGuard.shared.disabled = true  // the user's real keys meanwhile are never the fake fields'
@@ -2704,7 +2703,7 @@ enum SelfTest {
         // dropped by the checks that use them.
         controller.passPasteKey = {}
         controller.passCommandV = {}
-        controller.pasteImage = { _, _ in }
+        controller.pasteImage = { _, _, _ in }
         controller.setCapsLock = { _ in }  // the user's Caps Lock (its light) left as it is
         controller.services.pointerUsedWithin = { _ in false }  // the user's own clicks meanwhile aren't Shift-clicks
         controller.services.buttonUsedWithin = { _ in false }  // …nor clicks in the fake field
@@ -2722,7 +2721,8 @@ enum SelfTest {
         // (the Chromium section says which of them is).
         (controller.chromiumApp, controller.electronApp) = ({ _ in false }, { _ in false })
         giveUp = { for _ in 0..<4 where controller.composer.isComposing { _ = escape(controller, client) } }
-        if clipboardOnly { return SelfTest.clipboardOnly(controller, client, snapshotDirectory: snapshotDirectory, userConfig: userConfig) }
+        if let status = sectionOnly(clipboard: clipboardOnly, aiCommands: aiCommandsOnly, controller, client,
+                                    snapshotDirectory: snapshotDirectory, userConfig: userConfig) { return status }
         testTypingLag(controller, client)
         if typingLagOnly {
             needing([])  // read whatever the last section needed
@@ -3286,7 +3286,7 @@ enum SelfTest {
         testRowKeysInChromium(controller, client, snapshotDirectory: snapshotDirectory)
         testCustomSuggestions(controller, client, snapshotDirectory: snapshotDirectory)
         testRecentQuestions(controller, client, snapshotDirectory: snapshotDirectory)
-        testQuestionChat(controller, client, snapshotDirectory: snapshotDirectory)
+        testConversation(controller, client, snapshotDirectory: snapshotDirectory)
         testContinueListOffersAtAgentAgain(snapshotDirectory: snapshotDirectory)
         testAppleModel(controller, client, snapshotDirectory: snapshotDirectory)
         testRedaction(controller, client, snapshotDirectory: snapshotDirectory)
@@ -3337,21 +3337,10 @@ enum SelfTest {
         let menuTitles = menu?.items.map(\.title) ?? []
         check(menuTitles.count > 2 && menuTitles[2].hasPrefix("模型："), "menu shows the model right after 设置… (\(menuTitles.prefix(3)))")
         check(menuTitles.suffix(2) == ["报告问题…", "检查更新…"], "the menu ends with 报告问题… and 检查更新… (\(menuTitles.suffix(2)))")
-        // The styles sit in a submenu, whose title names the ones that are on.
-        let stylesItem = menu?.items.first { $0.title.hasPrefix("改写风格：") }
-        let styleItems = stylesItem?.submenu?.items.filter { $0.action == #selector(AllInOneIMEInputController.toggleStyle(_:)) } ?? []
-        check(menu?.items.contains { $0.action == #selector(AllInOneIMEInputController.toggleStyle(_:)) } == false
-              && stylesItem.map { item in RewriteStyle.resolve((try? Config.load())?.rewriteStyles ?? []).allSatisfy { item.title.contains($0.name) } } == true,
-              "rewrite styles in a submenu titled with the ones on (\(stylesItem?.title ?? "none"))")
-        let configured = Set(RewriteStyle.resolve((try? Config.load())?.rewriteStyles ?? []).map(\.name))
-        check(styleItems.compactMap { $0.representedObject as? String } == RewriteStyle.catalog.map(\.name)
-              && styleItems.allSatisfy { ($0.state == .on) == configured.contains($0.representedObject as? String ?? "") },
-              "menu lists the presets, checked per config (\(styleItems.map { "\($0.state == .on ? "✓" : "·")\($0.representedObject ?? "")" }.joined(separator: " ")))")
-        // The toggle logic and IMK's info-dictionary form of the sender (no config is written here).
-        check(AllInOneIMEInputController.toggled("口语", in: ["正式", "润色"]) == ["正式", "润色", "口语"]
-              && AllInOneIMEInputController.toggled("润色", in: ["正式", "润色"]) == ["正式"],
-              "style toggle adds at the end and removes in place")
-        if let item = styleItems.first {
+        // No rewrite styles any more (0.7.8): they are in @improve's prompt (Settings → AI → AI commands).
+        check(!menuTitles.contains { $0.hasPrefix("改写风格") }, "the menu has no rewrite styles (\(menuTitles))")
+        // IMK's info-dictionary form of the sender (no config is written here).
+        if let item = menu?.items.first(where: { $0.action == #selector(AllInOneIMEInputController.toggleImproveTranslates(_:)) }) {
             let info: NSDictionary = [kIMKCommandMenuItemName as Any: item]
             check(AllInOneIMEInputController.menuItem(from: info) === item, "menu action finds its item in IMK's info dictionary")
         }

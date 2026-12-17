@@ -156,7 +156,10 @@ struct QuestionSessionStuckTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
         #expect(await session.checkAvailability() == .cannotStart)
         now.withLock { $0 += ClaudeSessionManager.recheckInterval }
-        #expect(await session.checkAvailability() == .ready)
+        // What it found, said: on Linux under load the check sometimes gets no answer at all (signed out at its
+        // timeout, 120 s as well as 15 s), the program's line and its end never told.
+        let found = await session.checkAvailability()
+        #expect(found == .ready, "\(found)")
     }
 
     func kiro(_ fake: FakeClaude, in name: String = "kiro") -> ClaudeSessionManager {
@@ -200,8 +203,9 @@ struct QuestionSessionStuckTests {
             == ["/u/claude", "--resume", id, "--"])
         #expect(claude.terminalArguments(program: "/u/claude", sessionID: id, agentSessionID: nil, resume: true, followUp: false)
             == ["/u/claude", "--resume", id])
+        // Kiro CLI 3.11.0 drops a first message after "--", so its separator is empty (owner 2026-12-15).
         #expect(ACPBackend.kiro.terminalArguments(program: "/u/kiro-cli", sessionID: id, agentSessionID: "sess_1", resume: true, followUp: true)
-            == ["/u/kiro-cli", "chat", "--resume-id", "sess_1", "--"])
+            == ["/u/kiro-cli", "chat", "--resume-id", "sess_1"])
         #expect(AntigravityBackend().terminalArguments(program: "/u/agy", sessionID: id, agentSessionID: "4f1c", resume: true, followUp: true)
             == ["/u/agy", "--conversation", "4f1c", "-i"])
     }

@@ -39,6 +39,19 @@ public enum Timing {
         #endif
     }
 
+    /// How long this thread has waited for a core while it could run (Linux's run-queue wait, in nanoseconds,
+    /// `/proc/thread-self/schedstat`): time a loaded machine takes from it, which a thread that waits for something
+    /// (a lock, a semaphore) doesn't count there. Nil where the system doesn't tell it (Apple's, Windows).
+    public static func threadRunQueueNanoseconds() -> UInt64? {
+        #if os(Linux)
+        guard let stat = try? String(contentsOfFile: "/proc/thread-self/schedstat", encoding: .utf8) else { return nil }
+        let fields = stat.split(separator: " ")
+        return fields.count >= 2 ? UInt64(fields[1]) : nil
+        #else
+        return nil
+        #endif
+    }
+
     /// What `body` returns, and the CPU time this thread spent in it in seconds.
     public static func cpuSeconds<T>(_ body: () throws -> T) rethrows -> (value: T, seconds: Double) {
         var value: T?

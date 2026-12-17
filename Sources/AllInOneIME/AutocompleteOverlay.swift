@@ -49,8 +49,7 @@ final class GhostOverlay: NSPanel {
     /// shows a suggestion, the app shown again first if it was hidden (never activated).
     private func resurface() {
         guard !ghost.text.isEmpty else { return }
-        CandidatePanel.unhideAppIfHidden()
-        orderFrontRegardless()
+        showWindow()
     }
 
     override var canBecomeKey: Bool { false }
@@ -90,16 +89,23 @@ final class GhostOverlay: NSPanel {
         ghost.needsDisplay = true
         alphaValue = Self.invisible ? 0 : 1
         // Coming up: the app shown again first if it was hidden, never activated (GitHub #61).
-        if !isVisible { CandidatePanel.unhideAppIfHidden() }
-        orderFrontRegardless()
+        showWindow()
         watchPointer()
         return true
+    }
+
+    private func showWindow() {
+        CandidatePanel.publishKeys?(true)
+        CandidatePanel.unhideAppIfHidden()
+        orderFrontRegardless()
+        CandidatePanel.publishKeys?(false)
     }
 
     func hide() {
         // Its text too: one AppKit took off the screen (the app hidden) isn't put back once hidden (`resurface`).
         guard isVisible || monitor != nil || !ghost.text.isEmpty else { return }
         orderOut(nil)
+        CandidatePanel.publishKeys?(false)
         ghost.text = ""
         monitor.map(NSEvent.removeMonitor)
         monitor = nil
@@ -424,6 +430,7 @@ extension AllInOneIMEInputController {
         ghostFieldAsked += 1
         if let fieldFrame { return ghostField = .some(fieldFrame()) }
         ghostField = .some(nil)
+        guard !FocusedField.isOwn(app: client.bundleIdentifier()) else { return }  // never this process's own field
         let asked = ghostFieldAsked
         let (box, held, top, read) = (WeakBox(self), MainThreadBox(client), FocusedField.screenTop, Self.focusedFieldReaders.frame)
         DispatchQueue.global(qos: .userInitiated).async {

@@ -51,11 +51,11 @@ enum AppNames {
 }
 
 /// Profiles for the settings pages' images (`--settings-image`, the self-test) when there are none: apps any Mac has
-/// (Mail, Terminal) and WeChat. Mail inserts with title and link, Terminal has no AI; WeChat and Mail keep settings of
-/// an earlier version (where they start, their rewrite styles, typing out).
+/// (Mail, Terminal) and WeChat. Mail inserts with title and link, Terminal has no AI; WeChat keeps settings of an earlier
+/// version (where it starts, typing out).
 enum AppProfileSamples {
     static let profiles: [String: AppProfile] = [
-        "com.apple.mail": AppProfile(rewriteStyles: ["正式", "委婉"], suggestionsInsert: .titleAndLink),
+        "com.apple.mail": AppProfile(suggestionsInsert: .titleAndLink),
         "com.tencent.xinWeChat": AppProfile(inputLanguage: .chinese, typeOut: false),
         "com.apple.Terminal": AppProfile(noAI: true),
     ]

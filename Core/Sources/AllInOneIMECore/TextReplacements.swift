@@ -127,7 +127,8 @@ public final class TextReplacementsEngine: PinyinEngine {
     private func onPage(_ keycode: Int32, mask: Int32, _ shown: Shown) -> Bool? {
         if let place = shown.keys.place(of: keycode, mask: mask) {
             if place == shown.place { return pick(shown.phrase) }
-            guard place > shown.place, let key = shown.keys.key(for: place - 1) else { return nil }
+            guard place > shown.place, place - 1 < shown.snap.candidates.count,
+                  let key = shown.keys.key(for: place - 1) else { return nil }
             chosen = false
             return base.processKey(key, mask: mask)
         }

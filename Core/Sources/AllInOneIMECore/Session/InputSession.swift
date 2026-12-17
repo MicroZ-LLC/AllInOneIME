@@ -1,6 +1,6 @@
 import Foundation
 
-private struct SessionSendableBox<Value>: @unchecked Sendable { let value: Value }
+struct SessionSendableBox<Value>: @unchecked Sendable { let value: Value }
 
 /// One text field's input session, the same on every platform: the `Composer`, and what goes on around it. Before a key:
 /// secure input (nothing composed, keys go straight in), the settings and the commands read again, dead keys, a selection moved under a command. Then what the composer asks for (`Composer.Effect`)
@@ -39,7 +39,7 @@ public final class InputSession {
     /// (`ConversionUpdate.answeredBy`, `newConversation`, `tokens`): the panel's footer.
     public private(set) var lastAnswer: PanelPresenter.Answer?
     /// The session `@question` goes to was asked to start for the question about to be asked (`prewarmQuestionSession`).
-    private var questionSessionWarmed = false
+    var questionSessionWarmed = false
     /// The coding agent `@agent` hands the text to, and a custom one's command (`Config.agent`).
     public private(set) var agent = AgentKind.claude
     public private(set) var agentCommand: [String] = []
@@ -173,9 +173,9 @@ public final class InputSession {
     /// for a page being read.
     var wokenPage: PageSource?
     var pageLookedFor = -1
-    private var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
+    var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
     /// `@reply`'s message as the composer sent it and with the web page added, for its refines.
-    private var replyWithPage: (input: String, full: String)?
+    var replyWithPage: (input: String, full: PromptText)?
     /// What the model was last made ready for (InputSession+Warming.swift): the AI command the draft is, or Translate as
     /// You Type.
     var modelWarmedFor: String?
@@ -183,7 +183,7 @@ public final class InputSession {
     /// (`applyChatSettings`), as last made, with the language and the terms they were made for: both run with each key
     /// with nothing composed, and these are made again only when those change, or the settings are taken over.
     private var agentMessages: (language: String, terms: PlatformTerms, openedTerminal: String, secureInputTerminal: String)?
-    private var chatMessages: (language: String, messages: Composer.ChatMessages)?
+    var chatMessages: (language: String, messages: Composer.ChatMessages)?
     /// What the shell is to do, gathered while an event is handled.
     private var outputs: [SessionOutput] = []
     private var depth = 0
@@ -192,6 +192,8 @@ public final class InputSession {
     private var turn = 0
     /// Whether AI may run in the app, as read in a turn (`aiAllowedNow`).
     private var aiAllowedRead: (turn: Int, app: String?, allowed: Bool)?
+    /// What the composer was as the outermost `collect` began: `@reportissue`'s trace compares it with after (`traced`).
+    private var traceBefore = TraceState()
 
     public init(composer: Composer = Composer(), services: SessionServices, deliver: @escaping @Sendable (SessionEvent) -> Void) {
         self.composer = composer
@@ -203,8 +205,8 @@ public final class InputSession {
         composer.characterBeforeCaret = { [weak self] in self?.characterBeforeCaret() }
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
         composer.readFieldText = { [weak self] in self?.readFieldText() }
-        composer.pageContextApplies = { [weak self] in self.map { $0.agentPageContext && $0.pageSource() != nil } ?? false }
-        composer.readsFrontContext = { [weak self] in self?.frontMayBeRead() ?? false }
+        connectFrontContext()  // whether the window in front may be read, and is (InputSession+FrontContext.swift)
+        connectReport()  // `@reportissue`'s trace, AI and screenshot (InputSession+Report.swift)
         composer.finishesSuggestionPrefix = { [weak self] typed in self?.suggestionsPrefixFinished(by: typed) ?? false }
         // This week's stats: the characters typed, as a number (InputSession+WeekStats.swift).
         composer.typedIntoField = { [weak self] typed in self?.countTyped(typed) }
@@ -215,12 +217,9 @@ public final class InputSession {
         }
         // One @: the app counted for, whether it has AI, a time read as `@reminder` reads it.
         composer.appInUse = { [weak self] in self?.app }
-        composer.aiAllowed = { [weak self] in self?.aiAllowedNow() ?? true }
+        composer.aiAllowed = { [weak self] in self.map { $0.aiAllowedNow(in: $0.app) } ?? true }
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
-        composer.selectionFollows = { [weak self] in
-            guard let self, let context = keyContext, context.read.contains(.selection), context.selectionFollows else { return false }
-            return selectionMayBeRead()
-        }
+        composer.selectionFollows = { [weak self] in self?.selectionFollowsKey() ?? false }
         // The recipients in the address book as last read, on the key.
         composer.instantRecipients = { [weak self] query in
             guard let self, let contacts = services.cachedContacts() else { return nil }
@@ -262,8 +261,8 @@ public final class InputSession {
             case let .pick(row):
                 // Clipboard history's rows and suggestions' put in what a click picks; one @'s row nothing picks says why.
                 if clipboardPick(row) || suggestionsPick(row) || oneAtSaidWhy(row) { lastTyped.forget(); return }
-                // What a click on the row picks (`PanelModel.Row.choice`): its number's, a conversation's answer by its
-                // round, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
+                // What a click on the row picks (`PanelModel.Row.choice`): its number's, a conversation's answer or
+                // version, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
                 let rows = panelModel().rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 pickClicked(choice)
@@ -276,6 +275,7 @@ public final class InputSession {
                 lastTyped.forget()
             case let .handoff(digit): perform(composer.handOff(digit: digit))
             case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
+            case let .selectText(selected): textSelected(selected)
             case let .scroll(steps):
                 panelWheelAt = services.uptime()
                 // The wheel short of a row (a trackpad's small steps, its momentum): nothing moves.
@@ -288,8 +288,7 @@ public final class InputSession {
                 let content = secureInputActive() ? ClipboardContent.none : content
                 if id < 0 { clipboardRead(content, id: id) } else { perform(composer.pasted(content, id: id)); lastTyped.forget() }
             case .clipboardHistoryChanged: clipboardHistoryChanged()
-            case let .field(context, id, focus):
-                fieldRead(context, id: id, focus: focus)
+            case let .field(context, id, focus): fieldRead(context, id: id, focus: focus)
             case let .passwordField(told, focus):
                 passwordFieldTold(told, focus: focus)
             case let .conversation(read, focus): conversationRead(read, focus: focus)
@@ -323,7 +322,8 @@ public final class InputSession {
                 fieldLeft()  // a save still on its way tells its outcome elsewhere; nothing told of the field is kept
             }
         }
-        return SessionResponse(handled: handled, outputs: outputs)
+        // What `@reportissue`'s trace adds (InputSession+Report.swift), by what the composer was before (`traceBefore`).
+        return SessionResponse(handled: handled, outputs: traced(event, traceBefore, outputs))
     }
 
     /// The composer's answer to something the shell did to it (Translate as You Type turned on, the menu's commit): what
@@ -337,7 +337,7 @@ public final class InputSession {
 
     /// Runs `body`, gathering what it has the shell do: returned by the outermost call.
     func collect(_ body: () -> Void) -> [SessionOutput] {
-        if depth == 0 { turn &+= 1 }
+        if depth == 0 { (turn, traceBefore) = (turn &+ 1, traceState) }
         depth += 1
         body()
         depth -= 1
@@ -350,19 +350,18 @@ public final class InputSession {
     func emit(_ output: SessionOutput) {
         var output = output
         if case let .panel(model) = output {
-            output = .panel(withPreedit(model))
-            preeditShown = SessionText.panelInput(composer)
+            output = .panel(panelTold(withPreedit(model)))
         }
         outputs.append(output)
         autocompleteFollow(output)  // what goes into the field, for a kept suggestion on the key
     }
 
-    /// The app of the key being handled, else the field's.
-    var app: String? { keyContext?.field?.app ?? field.app }
-    var terminal: Bool { keyContext?.field?.terminal ?? field.terminal }
+    /// The app the keys came for, even before activation (`currentField`).
+    var app: String? { currentField.app }
+    var terminal: Bool { currentField.terminal }
     /// Whether the text of the field of the key being handled (else the focused one's) stays on this device: a terminal, a
     /// password manager (`FieldInfo.textStaysHere`). No command reads its selection, its text or its page.
-    var fieldTextStaysHere: Bool { (keyContext?.field ?? field).textStaysHere }
+    var fieldTextStaysHere: Bool { currentField.textStaysHere }
 
     /// `text` as it goes into the field: into a terminal, line breaks, tabs and other control characters only as a paste
     /// (`Composer.actsInTerminal`: a line break typed there is Return, the shell runs the line; a tab is completion, ^D
@@ -620,8 +619,8 @@ public final class InputSession {
         }
         (typeOutRate, typeOutVaries, typeOutMistakes) = (config.typeOutRate, config.typeOutVaries, config.typeOutMistakes)
         applyAgent(config)  // before the program check: it's the agent's program `@agent` needs
-        setCommandList(catalog.catalog(config.customCommands, plugins: pluginsRescanned(), index: services.loadExtensions(config, true),
-                                       disabled: config.disabledExtensions, hidden: config.hiddenFromCommandList).commands, recheck: true)
+        setCommandList(catalog.catalog(config, plugins: pluginsRescanned(), index: services.loadExtensions(config, true)).commands,
+                       recheck: true)
         // The interface language (config `uiLanguage`, else the system's) for the panel, notices and menu.
         UIText.choice = config.uiLanguage
         composer.messages = .make(language: UIText.language, terms: terms)
@@ -739,29 +738,6 @@ public final class InputSession {
         return (base.openedTerminal, base.secureInputTerminal)
     }
 
-    /// An `@question` conversation's settings: the rounds, and where it can go on (`ChatHandoff`): the agents installed,
-    /// the one `@agent` hands to first; what the hand-off says in the interface language.
-    private func applyChatSettings(_ config: Config) {
-        composer.questionRounds = config.questionRounds
-        let installed = services.agentInstalled
-        let choices = ChatHandoff.choices(config.questionContinueIn, picked: config.agent, installed: { installed($0, config.agentCommand) })
-        // The questions go to the input method's session: no round limit, going on in it offered first.
-        let sessionAgent = config.questionSessionAgent
-        composer.questionSession = sessionAgent.flatMap { services.converter.questionSessions[$0] } != nil
-        composer.questionSessionAgent = sessionAgent ?? .claude
-        composer.handoffChoices = composer.questionSession ? ChatHandoff.withSession(choices, agent: sessionAgent ?? .claude) : choices
-        composer.pickedAgent = installed(config.agent, config.agentCommand) ? config.agent : nil
-        composer.userGuidePath = services.converter.userGuideFile?.path
-        let language = UIText.language
-        if let made = chatMessages, made.language == language {
-            composer.chatMessages = made.messages
-        } else {
-            let messages = Composer.ChatMessages.make(language: language)
-            chatMessages = (language, messages)
-            composer.chatMessages = messages
-        }
-    }
-
     /// The plugins as last looked for; looked for again once a field takes the focus (one installed or removed shows up
     /// there): in the background where the shell can (`SessionServices.rescanPlugins`, once a focus), what it found taken
     /// in once it's done (`pluginsScanned`): the keys meanwhile have the commands as they were.
@@ -801,9 +777,7 @@ public final class InputSession {
         let listOpen = composer.oneAt != nil || composer.paletteQuery != nil
         guard !composer.isComposing || listOpen else { return }
         let config = services.loadSettings()
-        let (commands, changed) = catalog.catalog(config.customCommands, plugins: services.plugins(false),
-                                                  index: services.loadExtensions(config, false),
-                                                  disabled: config.disabledExtensions, hidden: config.hiddenFromCommandList)
+        let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
         guard changed else { return }
         setCommandList(commands, recheck: false)
         if listOpen { showPanel() }
@@ -869,13 +843,16 @@ public final class InputSession {
         // caret, whoever typed it, and where the selection is, which wins over what was typed or put in; then the
         // selection, unless something is before it on its line ("bob@example.com"). A field not told yet is asked whether
         // it's a password field (a command run there must know), and its selection isn't read unless that says none
-        // (`fieldMayBeRead`). Where the field's text stays here (a terminal, a password manager) neither the character
-        // before the caret nor the selection is read: the command starts as in a terminal.
+        // (`fieldMayBeRead`); where the shell's read after the key tells it (Chrome's, its check unknown), where the
+        // selection is is read all the same, never its text (`selectionRangeMayBeRead`). Where the field's text stays here
+        // (a terminal, a password manager) neither the character before the caret nor the selection is read: the command
+        // starts as in a terminal.
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         if key.printableText == config.commandTrigger, !composer.isLevelTwo, composer.draft.isEmpty, let engine = composer.engine,
            !engine.snapshot().isComposing {
             let staysHere = (context.field ?? field).textStaysHere
-            if !staysHere { wants.formUnion(mayRead ? [.beforeCaret, .selectedRange] : .beforeCaret) }
+            let range = mayRead || selectionRangeMayBeRead(given: context)
+            if !staysHere { wants.formUnion(range ? [.beforeCaret, .selectedRange] : .beforeCaret) }
             if passwordField(for: context) == nil { wants.insert(.passwordField) }
             let notAtStart = context.read.contains(.beforeCaret) && !Composer.opensList(after: characterBeforeCaret(in: context, key: key))
             if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !notAtStart, !staysHere,
@@ -959,9 +936,7 @@ public final class InputSession {
             let config = services.loadSettings()
             composer.commandTrigger = config.commandTrigger
             UIText.commandTrigger = config.commandTrigger
-            let (commands, changed) = catalog.catalog(config.customCommands, plugins: services.plugins(false),
-                                                      index: services.loadExtensions(config, false), disabled: config.disabledExtensions,
-                                                      hidden: config.hiddenFromCommandList)
+            let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
             applyAgent(config)
             // Another agent picked in the settings: its program is checked (`setCommands` sees it changed).
             if changed || agentChanged && !checkedCommands.isEmpty {
@@ -993,7 +968,7 @@ public final class InputSession {
         let english = typesEnglishStraightIn
         let held = composer.codeWord ?? ""
         let pending = composer.selectionPending
-        var response = composer.handleKeyDown(key)
+        var response = handleKeyDownDrawingChatSelection(key)
         // The "@" key started a draft whose selection the field reads after it: asked for now, off this thread.
         if composer.selectionPending, !pending {
             selectionReads += 1
@@ -1070,9 +1045,10 @@ public final class InputSession {
         return composer.tookModifierChange
     }
 
-    /// Whether AI may run in the app typed in (`Config.allowsAI`), read once a turn (`turn`): one @ asks on each read of
-    /// its rows, several times a key, and each read of the settings looks at the config file's date.
-    private func aiAllowedNow() -> Bool {
+    /// Whether AI may run in `app` (the app typed in: `app`; the trace's: `tracePaused`) by `Config.allowsAI`, read once a
+    /// turn (`turn`): one @ asks on each read of its rows, several times a key, and each read of the settings looks at the
+    /// config file's date.
+    func aiAllowedNow(in app: String?) -> Bool {
         if let read = aiAllowedRead, read.turn == turn, read.app == app { return read.allowed }
         let allowed = services.loadSettings().allowsAI(in: app)
         aiAllowedRead = (turn, app, allowed)
@@ -1088,12 +1064,12 @@ public final class InputSession {
     }
 
     /// The selection a draft starts on (`Composer.readSelection`), as the field said it with the key, where it may be read
-    /// (`selectionMayBeRead`).
+    /// (`selectionMayBeRead`; one read after the key, where that read may tell: `selectionMayBeReadAfterKey`).
     private func readSelection() -> Composer.Selection? {
-        guard let context = keyContext, context.read.contains(.selection), selectionMayBeRead() else { return nil }
-        guard let selection = context.selection else {
-            // Read after the key (`selectionFollows`): where the field's selection is now, as it reports it.
-            if context.selectionFollows { selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
+        guard let context = keyContext, selectionMayBeReadAfterKey() else { return nil }
+        guard context.read.contains(.selection), let selection = context.selection, selectionMayBeRead() else {
+            // Read after the key (`selectionFollowsKey`): where the field's selection is now, as it reports it.
+            if selectionFollowsKey() { selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
             return nil
         }
         selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : selection.range)
@@ -1185,34 +1161,23 @@ public final class InputSession {
             case let .startCommand(command, input, id):
                 if refusedForSecureInput(id: id) { break }
                 // @reply with nothing selected, copied or pasted: the web page as its context, when that applies.
-                if command == .reply, composer.replyTakesPage {
-                    withPage(input, render: { Prompt.replyMessage($1, page: $0) }) { [weak self] prompt, _ in
-                        guard let self else { return }
-                        // ⌘R and refines send the page again (while the draft is up).
-                        if self.composer.isComposing { self.replyWithPage = (input, prompt) }
-                        self.startConversion(prompt, id: id, command: command)
-                    }
-                    break
-                }
-                startConversion(input, id: id, command: command, conversation: conversation(of: command))
+                if command == .reply, composer.replyTakesPage { startReplyWithPage(input, id: id, command: command); break }
+                startConversion(input, escapedLayers: composer.escapedLayers(for: input), id: id, command: command,
+                                conversation: conversation(of: command))
             case let .startRefine(refinement, id):
                 // Sent to the model like the request it refines: refused during secure input the same way.
                 if refusedForSecureInput(id: id) { break }
                 startRefine(refinement, id: id)
             case let .reask(command, input, id):
                 if refusedForSecureInput(id: id) { break }
-                startConversion(input, id: id, command: command, fresh: true, conversation: conversation(of: command))
+                startConversion(input, escapedLayers: composer.escapedLayers(for: input), id: id, command: command, fresh: true,
+                                conversation: conversation(of: command))
             case let .startPlan(outer, plan, id):
                 // Inner commands run programs or reach the network: refused during secure input like any.
                 if refusedForSecureInput(id: id, running: true) { break }
                 // @reply with nothing selected, copied or pasted: the web page goes along with the text the commands
                 // inside it make, as without them.
-                if outer == .reply, composer.replyTakesPage {
-                    withPage("", render: { Prompt.replyMessage($1, page: $0) }) { [weak self] page, _ in
-                        self?.startConversion("", id: id, command: outer, plan: plan, replyPage: page)
-                    }
-                    break
-                }
+                if outer == .reply, composer.replyTakesPage { startReplyPlanWithPage(outer: outer, plan: plan, id: id); break }
                 startConversion("", id: id, command: outer, plan: plan, conversation: outer.flatMap(conversation(of:)))
             case let .startRun(command, input, id):
                 if refusedForSecureInput(id: id, running: true) { break }
@@ -1282,10 +1247,9 @@ public final class InputSession {
                         self.say(UIText.describe(error))
                     }
                 }
-            case let .continueInClaudeCode(prompt):
-                handOff(prompt, to: .claude)
-            case let .continueInAgent(kind, prompt):
-                handOff(prompt, to: kind)
+            case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
+            case let .continueInAgent(kind, prompt): handOff(prompt, to: kind)
+            case let .continueInCodex(prompt): handOff(prompt, arguments: ChatHandoff.codexArguments, name: "codex")
             case let .continueClaudeSession(followUp):
                 // Off the key's thread: it waits for our process to end (on the task, holding no thread). A failure says
                 // why (`SessionHandOffError`).
@@ -1336,8 +1300,8 @@ public final class InputSession {
                 tasks.translate(input, session: session, id: id, in: place(generates: false), converter: services.converter)
             case let .addReminder(reminder, input):
                 addToReminders(reminder, input: input)
-            case let .copy(text):
-                emit(.copy(text))
+            case let .copy(text): emit(.copy(text))
+            case let .report(step): reportStep(step)
             case .copyWeekStatsImage:
                 emit(.platform(.copyWeekStatsImage))
             case let .sendMessage(recipient, text, command):
@@ -1394,22 +1358,7 @@ public final class InputSession {
             suggestionsTimer(timer)
         case let .autoLanguage(token):
             autoLanguageTimer(token)
-        }
-    }
-
-    /// An `@question` conversation handed to `kind` (`ChatHandoff`): started in a terminal as `@agent` starts it, the
-    /// conversation its first message. A custom agent without a command isn't offered; one emptied meanwhile starts nothing.
-    private func handOff(_ prompt: String, to kind: AgentKind) {
-        guard let arguments = kind.terminalArguments(custom: agentCommand) else {
-            log.error("@question: no command for the custom agent")
-            return
-        }
-        do {
-            try services.continueInAgent(arguments, prompt)
-            log.notice("@question: conversation handed to \(kind.rawValue) (\(prompt.count) chars)")
-        } catch {
-            log.error("@question: could not start the terminal: \(String(describing: error))")
-            say(UIText.describe(error))
+        case let .reportDraft(id): reportDraftTimedOut(id)
         }
     }
 
@@ -1435,8 +1384,8 @@ public final class InputSession {
     /// Streams level two for `input` (`SessionTasks.convert`): the improve conversion, a `.generate` command's answer, or
     /// what a `.run` command's program printed. `replyPage`: `@reply`'s web page (`Prompt.replyMessage(_:page:)` of
     /// nothing), added after its message once the commands inside it have run (`plan`).
-    private func startConversion(_ input: String, id: Int, command: Command? = nil, plan: CommandPlan? = nil, fresh: Bool = false,
-                                 replyPage: String = "", conversation: QuestionConversation? = nil) {
+    func startConversion(_ input: String, escapedLayers: [NSRange] = [], id: Int, command: Command? = nil, plan: CommandPlan? = nil,
+                         fresh: Bool = false, replyPage: PromptText = PromptText(""), conversation: QuestionConversation? = nil) {
         tasks.cancel(.request)
         lastElapsed = nil
         lastFromCache = false
@@ -1453,13 +1402,14 @@ public final class InputSession {
         // (`Composer.failureFixedIn`). Not opened at once: a window taking the focus from a key ends the field's text,
         // the notice gone with it and the draft put in as typed ("@translate …"); one the system keeps the focus from
         // comes up unfocused, unexplained.
-        if command == .translate, !SessionText.hasTranslationTarget(for: input, config: services.loadSettings()) {
+        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: input, config: services.loadSettings()) {
             log.notice("conversion \(id): no language to translate into")
             perform(composer.fail(noTranslationTargetText, id: id, fixedIn: .translationLanguages))
             return
         }
-        let request = SessionTasks.Request(input: input, command: command, plan: plan, fresh: fresh, replyPage: replyPage,
-                                           replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation)
+        let request = SessionTasks.Request(input: input, escapedLayers: escapedLayers, command: command, plan: plan, fresh: fresh,
+                                           replyPage: replyPage.text, replyPageEscapedLayers: replyPage.escapedLayers,
+                                           replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation, yourName: composer.yourNameForText)
         tasks.convert(request, id: id, in: place(generates: command?.kind == .generate), services: services)
     }
 
@@ -1484,22 +1434,18 @@ public final class InputSession {
         lastShortened = false
         lastNote = nil
         lastAnswer = nil
-        let step = composer.isQuestionChat ? "@question round \(refinement.turns.count + 1)" : "refine, step \(refinement.turns.count)"
+        let step = composer.isQuestionChat ? "conversation round \(refinement.turns.count + 1)" : "refine, step \(refinement.turns.count)"
         log.notice("conversion \(id) started (\(step))")
-        var sent: String?
-        var generates = false
-        if case let .command(command, input) = refinement.request {
-            // @reply with the web page: asked again with it (the composer has the message without it).
-            sent = command == .reply && replyWithPage?.input == input ? replyWithPage?.full ?? input : input
-            generates = true
-        }
-        tasks.refine(refinement, id: id, sent: sent, in: place(generates: generates), converter: services.converter,
-                     conversation: composer.isQuestionChat ? composer.questionConversation : nil)
+        let target = refineTarget(for: refinement)
+        tasks.refine(refinement, id: id, sent: target.sent, escapedLayers: target.escapedLayers,
+                     in: place(generates: target.generates), converter: services.converter,
+                     conversation: composer.isQuestionChat ? composer.questionConversation : nil, plugins: services.plugins(false).map(\.name))
     }
 
-    /// `@question`'s conversation in the panel (`Composer.questionConversation`) for a request of `command`.
+    /// The conversation in the panel (`Composer.questionConversation`: `@question`'s, an AI command's) for a request of
+    /// `command`.
     private func conversation(of command: Command) -> QuestionConversation? {
-        command == .question ? composer.questionConversation : nil
+        command == .question || command.isAICommand ? composer.questionConversation : nil
     }
 
     /// What the session's work answered, while it still counts.
@@ -1510,9 +1456,7 @@ public final class InputSession {
             lastHidden = update.hidden
             lastShortened = update.shortened
             lastNote = update.note
-            lastAnswer = update.answeredBy.map {
-                PanelPresenter.Answer(by: $0, newConversation: update.newConversation, tokens: update.tokens)
-            }
+            lastAnswer = answer(of: update)
             if update.isFinal {
                 lastElapsed = update.elapsed
                 lastFromCache = update.fromCache
@@ -1554,7 +1498,8 @@ public final class InputSession {
         case let .recipients(found, note, query):
             perform(composer.receiveRecipients(found, note: note, for: query))
         case let .page(context):
-            pageWaiters.removeValue(forKey: id)?(context)
+            // Who the user is on it (`Config.yourName`), said with it (`PageContext.prompt`, `Prompt.replyMessage(_:page:)`).
+            pageWaiters.removeValue(forKey: id)?(context?.with(yourName: services.loadSettings().yourName))
         case let .notice(text):
             say(text)
         case let .agentStarted(page):
@@ -1584,31 +1529,8 @@ public final class InputSession {
             warmDue(head, target: target, focus: focus)
         case .pluginsScanned:
             pluginsScanned()
-        case let .clipboardFiltered(rows, filter):
-            clipboardFound(rows, filter: filter)
-        }
-    }
-
-    /// An error's kind without any server-provided text (safe for the public log).
-    public func errorKind(_ error: Error) -> String { services.errorKind(error) ?? Self.errorKind(error) }
-
-    public static func errorKind(_ error: Error) -> String {
-        switch error {
-        case let BedrockError.http(status, type, _): return "http \(status) \(type ?? "-")"
-        case let BedrockError.stream(type, _): return "stream \(type)"
-        case BedrockError.invalidResponse: return "invalid response"
-        case BedrockError.invalidRegion: return "invalid region"
-        case let ProviderError.http(provider, status, type, _): return "\(provider.rawValue) http \(status) \(type ?? "-")"
-        case let ProviderError.stream(provider, type, _): return "\(provider.rawValue) stream \(type)"
-        case let ProviderError.missingKey(provider): return "\(provider.rawValue) no key"
-        case let ProviderError.refused(provider): return "\(provider.rawValue) refused"
-        case ProviderError.signedOut: return "hosted signed out"
-        case ProviderError.quotaExhausted: return "hosted quota exhausted"
-        case let NoteError.notionRefused(code): return "notion refused \(code)"
-        case let NoteError.notionTrouble(status): return "notion http \(status)"
-        case let error as NoteError: return "note \(String(describing: error).prefix { $0 != "(" })"
-        case let urlError as URLError: return "url \(urlError.code.rawValue)"
-        default: return String(describing: type(of: error))
+        case let .clipboardFiltered(rows, filter): clipboardFound(rows, filter: filter)
+        case let .clipboardKeptImage(data, read): clipboardKeptImageRead(data, read: read)
         }
     }
 
@@ -1736,31 +1658,6 @@ public final class InputSession {
 
     // MARK: - The web page
 
-    /// An `@question` about to be asked (`modelAhead`: typed or picked, or one @'s Ask AI row highlighted) while the
-    /// questions go to a session (a CLI is the AI chosen, `Converter.questionSession`): the session's process starts now
-    /// (off this thread), so that the answer doesn't wait for the agent to start. Once while the question stays ahead;
-    /// never during secure input nor in an app with No AI, and not for the command trigger alone or any other row.
-    private func prewarmQuestionSession() {
-        guard modelAhead == Command.question.name else {
-            questionSessionWarmed = false
-            return
-        }
-        guard !questionSessionWarmed else { return }
-        questionSessionWarmed = true
-        // The settings are read here, on the session's thread, never in the task: the Mac's are the main thread's
-        // (`LiveConfig`).
-        let config = services.loadSettings()
-        let converter = services.converter
-        guard let session = converter.questionSession(config), !secureInputActive(), config.allowsAI(in: app) else { return }
-        let secureInput = SessionSendableBox(value: services.secureInputActive)
-        tasks.start(.questionPrewarm) { _ in
-            guard !Task.isCancelled, !secureInput.value() else { return }
-            converter.questionSessionsFollow(config)  // another CLI chosen since: the old one's process ends
-            guard !Task.isCancelled, !secureInput.value() else { return }
-            session.prewarm()
-        }
-    }
-
     deinit {
         wokenPage?.release()  // let go while it asked for a page
         services.suggestions.store.listen(ObjectIdentifier(self), nil)
@@ -1831,33 +1728,6 @@ public final class InputSession {
         return { shell($0) ?? Self.errorKind($0) }
     }
 
-    /// How a save went, told where the user is: in this field while it's the one the save came from, else in the one being
-    /// typed in now, else near the pointer (`SessionOutput.noticeElsewhere`). A failed save loses nothing: its text is back
-    /// in the draft when nothing else is being typed here, else on the clipboard; on the clipboard as well when the user has
-    /// to fix something first (going to the settings takes the focus, which commits the draft).
-    private func saved(_ outcome: SaveOutcome) {
-        guard outcome.fieldSession == fieldSession else {
-            let (notice, long, copy) = outcome.elsewhere
-            if let copy { emit(.copy(copy)) }
-            emit(.noticeElsewhere(notice, long: long, endingHere: outcome.progress))
-            return
-        }
-        switch outcome.result {
-        case let .saved(notice):
-            say(notice)
-        case let .failed(reason, command, text, needsTheUser):
-            if let effects = composer.restoreDraft(command, text: text) {
-                perform(effects)
-                if needsTheUser { emit(.copy(text)) }
-                say(needsTheUser ? tr("原文也复制到了剪贴板。", "The text is on the clipboard too. ") + reason : reason, long: needsTheUser)
-            } else {
-                let (notice, long, copy) = outcome.elsewhere
-                if let copy { emit(.copy(copy)) }
-                say(notice, long: long)
-            }
-        }
-    }
-
     // MARK: - The candidate panel and notices
 
     /// The candidate panel as it is now: clipboard history's while it shows, suggestions' rows where they show, else the
@@ -1872,19 +1742,10 @@ public final class InputSession {
         return suggestionsPanel()
     }
 
-    /// What the panel is made from besides the composer: the settings now, the interface language (`UIText.language`, set
-    /// from them), this field's notice, app and last result.
-    public func panelPresenter() -> PanelPresenter {
-        let config = services.loadSettings()
-        let jargon = services.jargon
-        return PanelPresenter(config: config, language: UIText.language, app: field.app, notice: notice, elapsed: lastElapsed,
-                              fromCache: lastFromCache, hidden: lastHidden, shortened: lastShortened, note: lastNote,
-                              answer: lastAnswer, agent: agent,
-                              agentCommand: agentCommand, jargon: { jargon(config) }, scriptStatus: services.scriptStatus,
-                              chip: services.translateChip, weekStats: { [weekStats = services.weekStats] in weekStats.snapshot(for: .current) })
-    }
+    // `panelPresenter`, what the panel is made from besides the composer: InputSession+Panel.swift.
 
     func showPanel() {
+        dropStaleChatSelection()  // an answer coming in changed the part selected
         emit(.panel(shownPanel()))
     }
 

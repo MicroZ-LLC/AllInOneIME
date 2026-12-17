@@ -59,6 +59,7 @@ enum DoctorSession {
         var pluginsIn = false
         await withTaskGroup(of: Part.self) { group in
             group.addTask(priority: .userInitiated) {
+                // swiftlint:disable:next main_actor_blocking_call - a task group's child: off the main thread
                 let data = try? Data(contentsOf: url)
                 let config = Result { try Config.load(from: url) }
                 // As Settings and the Assistant's requests see them (the item's attributes: no key read, no prompt).
@@ -201,6 +202,7 @@ enum DoctorSession {
             .filter { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) > weekAgo }
         var lines: [String] = []
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            // swiftlint:disable:next main_actor_blocking_call - nonisolated, run by a task group's child: off the main thread
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
             lines += text.split(separator: "\n").suffix(200).map(String.init)
         }
@@ -211,6 +213,27 @@ enum DoctorSession {
     /// What a fix does besides the settings (the self-test records them instead).
     static var perform: (AIConfig.Action) -> Void = { performLive($0) }
 
+    /// Turning the input method on (`performLive(.enableInputMethod)`), waited for with the main thread free; nil: none
+    /// under way.
+    private static var enabling: Task<Void, Never>?
+
+    /// `then` once turning the input method on is done (up to 4 s), at once where none is under way: the Assistant
+    /// probes again only then, else it found it still off and showed that.
+    static func whenEnabled(_ then: @escaping @MainActor () -> Void) {
+        guard let enabling else { return then() }
+        Task { @MainActor in
+            await enabling.value
+            then()
+        }
+    }
+
+    /// Once turning the input method on is done, if it is under way, and `moment` more for what a fix started elsewhere
+    /// (a download): what a fix's row waits for before the probes look again.
+    static func settle(moment: TimeInterval) async {
+        await enabling?.value
+        try? await Task.sleep(for: .seconds(moment))
+    }
+
     static func performLive(_ action: AIConfig.Action) {
         switch action {
         case .resaveConfig:
@@ -219,8 +242,14 @@ enum DoctorSession {
         case .enableInputMethod:
             typealias R = InputSourceRegistrar
             _ = R.register()
-            if let source = R.waitForSource(timeout: 2), !R.bool(source, kTISPropertyInputSourceIsEnabled) { _ = TISEnableInputSource(source) }
-            if R.waitUntilEnabled(timeout: 2) { _ = R.updateUserList { InputSourceList.adding(R.bundleID, to: $0) } }
+            // Waited for with the main thread free (Text Input Sources stays on it): up to 4 s; the probes after it wait
+            // for it (`whenEnabled`, `settle`).
+            let before = enabling
+            enabling = Task { @MainActor in
+                await before?.value
+                if let source = await R.waitForSource(timeout: 2), !R.bool(source, kTISPropertyInputSourceIsEnabled) { _ = TISEnableInputSource(source) }
+                if await R.waitUntilEnabled(timeout: 2) { _ = R.updateUserList { InputSourceList.adding(R.bundleID, to: $0) } }
+            }
         case let .openPrivacy(pane):
             NSWorkspace.shared.open(pane.url)
         case let .downloadPack(language):
@@ -229,7 +258,7 @@ enum DoctorSession {
             NSWorkspace.shared.open(AppleModel.settingsURL)
         case .checkForUpdates:
             UpdateController.shared.check(userInitiated: true)
-            SettingsWindow.shared.show(page: .about)
+            SettingsWindow.shared.show(page: .about, activating: true)
         case let .copyCommand(command):
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(command, forType: .string)

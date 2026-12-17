@@ -401,12 +401,13 @@ struct RedactionTests {
             + #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}"# + "\n\n").utf8)
     }
 
-    func converter(host: String, redaction: RedactionSettings, styles: [String] = [], jargon: [JargonEntry] = [],
+    /// `improve`: @improve's prompt (nil: its default); one that asks for jargon sends the jargon list.
+    func converter(host: String, redaction: RedactionSettings, improve: String? = nil, jargon: [JargonEntry] = [],
                    commands: [CustomCommand] = []) -> Converter {
         var config = Config.default
         config.provider = .anthropic
         config.anthropic.baseURL = "https://\(host)"
-        config.rewriteStyles = styles
+        if let improve { config.presetCommands["improve"] = PresetOverride(prompt: improve) }
         config.redaction = redaction
         config.customCommands = commands
         let fixed = config
@@ -416,12 +417,14 @@ struct RedactionTests {
 
     @Test func converterNeverSendsTheRealValues() async throws {
         let host = "redact.test"
+        // @improve's versions in their block (0.7.8), the placeholders written back as models do; cut mid-placeholder.
         StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: [
-            Self.claudeAnswer("EN: Please email [EMAIL_1] or call [PHONE_1].\nEN: Reach [ Email_1 ] at [PHONE_1].\n"
-                + "EN: Contact me at [EMAIL_2].\nSTYLE_JARGON: Ping [邮箱_1] re [ITEM_1].\n")]))
+            Self.claudeAnswer("```drafts\nlabel: Natural\nPlease email [EMAIL_1] or call [PHONE_1].\n---\nlabel: Formal\n"
+                + "Reach [ Email_1 ] at [PHONE_1].\n---\nlabel: Short\nContact me at [EMAIL_2].\n---\nlabel: Jargon of the team\n"
+                + "Ping [邮箱_1] re [ITEM_1].\n```\n")]))
         var settings = on
         settings.customWords = ["Phoenix"]
-        let converter = converter(host: host, redaction: settings, styles: ["黑话"],
+        let converter = converter(host: host, redaction: settings, improve: "Polish it, and once more in our team's jargon.",
                                   jargon: [JargonEntry(term: "bandwidth"), JargonEntry(term: "Phoenix", meaning: "the launch"),
                                            JargonEntry(term: "owner", meaning: "carol@acme.com")])
         let input = "Phoenix: email bob@acme.com or call +1 (555) 123-4567, bob@acme.com again"
@@ -433,13 +436,17 @@ struct RedactionTests {
         #expect(body.contains("bandwidth"))  // the rest of the jargon list goes
         let final = try #require(updates.last)
         #expect(final.isFinal && final.hidden == 3)
-        #expect(final.result.versions.map(\.text) == ["Please email bob@acme.com or call +1 (555) 123-4567.",
-                                                      "Reach bob@acme.com at +1 (555) 123-4567.", "Contact me at [EMAIL_2]."])
-        #expect(final.result.rewrites.first?.line.text == "Ping bob@acme.com re Phoenix.")
-        #expect(final.result.versions.map(\.text).map { Redaction.isAltered($0) } == [false, false, true])
-        // No update while streaming shows a placeholder or a part of one.
+        // Restored in what is shown: the versions the conversation reads out of the answer; the one the model made up stays.
+        let versions = final.result.aiCommandVersions()
+        #expect(versions == ["Please email bob@acme.com or call +1 (555) 123-4567.", "Reach bob@acme.com at +1 (555) 123-4567.",
+                             "Contact me at [EMAIL_2].", "Ping bob@acme.com re Phoenix."])
+        #expect(versions.map { Redaction.isAltered($0) } == [false, false, true, false])
+        // No update while streaming shows a placeholder or a part of one (but the made-up one, whole).
+        #expect(updates.contains { !$0.isFinal })
         for update in updates {
-            for line in update.result.versions where !line.isComplete { #expect(!line.text.contains("[")) }
+            for line in update.result.versions where !line.isComplete {
+                #expect(!line.text.replacingOccurrences(of: "[EMAIL_2]", with: "").contains("["), "\(line.text)")
+            }
         }
     }
 
@@ -461,6 +468,21 @@ struct RedactionTests {
         #expect(final?.result.versions.first?.text == "Hi Carol, your server 10.0.0.12 is fine. — sent from ops@acme.com")
     }
 
+    /// A preset's prompt the user wrote is hidden as a prompt command's is (0.7.8: `@improve`'s prompt can be edited), even
+    /// when the text has nothing to hide.
+    @Test func converterPresetsHideTheirOwnPromptToo() async throws {
+        let host = "redact-preset.test"
+        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: [
+            Self.claudeAnswer("```drafts\nThanks for the help. — [EMAIL_1]\n```\n")]))
+        let converter = converter(host: host, redaction: on, improve: "Polish it and sign as ops@acme.com.")
+        var final: ConversionUpdate?
+        for try await update in converter.convert("thanks for the help", mode: .improve) where update.isFinal { final = update }
+        let body = Self.body(StubURLProtocol.lastRequest(host: host))
+        #expect(!body.contains("ops@acme.com") && body.contains("sign as [EMAIL_1]"), "\(body)")
+        #expect(final?.hidden == 1)
+        #expect(final?.result.aiCommandVersions() == ["Thanks for the help. — ops@acme.com"])
+    }
+
     @Test func converterQuestionKeepsTheUsersOwnIdentifiers() async throws {
         let host = "redact-question.test"
         StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: [
@@ -480,7 +502,8 @@ struct RedactionTests {
             let host = "redact-same-\(index).test"
             StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"],
                                                        chunks: [Self.claudeAnswer("EN: Thanks a lot.\n")]))
-            let converter = converter(host: host, redaction: redaction, styles: ["简洁", "黑话"], jargon: [JargonEntry(term: "LGTM")])
+            let converter = converter(host: host, redaction: redaction, improve: "Make it shorter, then put it in our jargon.",
+                                      jargon: [JargonEntry(term: "LGTM")])
             var final: ConversionUpdate?
             for try await update in converter.convert("辛苦了，明天 10:30 见") where update.isFinal { final = update }
             #expect(final?.hidden == 0)

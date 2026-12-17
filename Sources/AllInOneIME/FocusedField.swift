@@ -5,19 +5,59 @@ import os
 /// The focused element as Accessibility tells it, where this app may use Accessibility already (never asked for here): a
 /// quarter of a second at most per call. Nil where it can't be told: not allowed, nothing focused, no answer in time.
 enum FocusedField {
+    /// Whether `pid` is this input method's own process (its AI window, Settings in it, its panels): never asked through
+    /// Accessibility. Asked of this process, Accessibility runs in it, on the asking thread, inside SwiftUI's view graph,
+    /// and the main thread waits on SwiftUI's lock meanwhile (the AI window froze, 2026-12-13). Any thread.
+    static func isOwn(_ pid: pid_t) -> Bool { pid == getpid() }
+
+    /// Whether `app` (a bundle id: the app being typed in) is this input method's own (`FrontContextReader.isOwn`): a
+    /// panel's field, the dashboard's search, may be focused without making this app the active one, and the system-wide
+    /// focused element asked then is this process's own. Refused before any call is made. Any thread.
+    static func isOwn(app: String?) -> Bool { app.map(FrontContextReader.isOwn) ?? false }
+
+    /// Whether this input method's own app is the one in front (its AI window), or one of its windows is the key one
+    /// without that (a nonactivating panel's field: the dashboard's search): the system-wide focused element is its own
+    /// then (`isOwn`). Any thread (`NSRunningApplication` is thread-safe; `ownWindowKey` is kept by the main thread).
+    static var ownAppInFront: Bool { NSRunningApplication.current.isActive || ownWindowKey.withLock { $0 } }
+
+    /// Whether one of this app's windows is the key window, as the main thread last saw it (`trackOwnKeyWindow`).
+    private static let ownWindowKey = OSAllocatedUnfairLock(initialState: false)
+
+    /// Keeps `ownWindowKey` as windows become and stop being key: set at once when one becomes key, told again on the
+    /// main queue's next turn when one resigns (another may be becoming key just then). Once, at launch.
+    @MainActor
+    static func trackOwnKeyWindow() {
+        let center = NotificationCenter.default
+        keyObservers = [center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+            ownWindowKey.withLock { $0 = true }
+        }, center.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async {
+                let key = MainActor.assumeIsolated { NSApp.keyWindow != nil }
+                ownWindowKey.withLock { $0 = key }
+            }
+        }]
+    }
+
+    /// The observers `trackOwnKeyWindow` keeps for the app's life.
+    @MainActor private static var keyObservers: [NSObjectProtocol] = []
+
     static func element() -> AXUIElement? {
-        guard AXIsProcessTrusted() else { return nil }
+        guard AXIsProcessTrusted(), !ownAppInFront else { return nil }
         return focusedElement(of: AXUIElementCreateSystemWide())
     }
 
     /// The focused element `root` tells (the system-wide element: whichever app's is in front just now; an app's: its
     /// own), a quarter of a second at most.
+    /// Nil where the element told is this process's own (`isOwn`: a panel's field focused without making this app the
+    /// active one, the dashboard's search field): nothing further is asked of it.
     private static func focusedElement(of root: AXUIElement) -> AXUIElement? {
         AXUIElementSetMessagingTimeout(root, 0.25)
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
         let element = focused as! AXUIElement  // checked just above
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, !isOwn(pid) else { return nil }  // no message to the app
         AXUIElementSetMessagingTimeout(element, 0.25)
         return element
     }
@@ -27,7 +67,7 @@ enum FocusedField {
     /// focused element may still be the app's before, and what it says isn't this field's. Nil where it can't be told:
     /// `element`'s reasons, no app told, or none running by that id.
     static func element(in app: String?) -> AXUIElement? {
-        guard AXIsProcessTrusted(), let pid = process(of: app) else { return nil }
+        guard AXIsProcessTrusted(), let pid = process(of: app), !isOwn(pid) else { return nil }
         return focusedElement(of: AXUIElementCreateApplication(pid))
     }
 
@@ -38,7 +78,8 @@ enum FocusedField {
     /// (no field focused) is asked once: no read waits on it again (an "@" parks the keys after it until it is read).
     /// Anywhere else `element(in:)`. Never woken while secure input is on. Never on the main thread: it may wait.
     static func element(in app: String?, chromium: Bool) -> AXUIElement? {
-        guard chromium, AXIsProcessTrusted(), !SecureInput.isOn, let running = running(app) else { return element(in: app) }
+        guard chromium, AXIsProcessTrusted(), !SecureInput.isOn, let running = running(app), !isOwn(running.processIdentifier)
+        else { return element(in: app) }
         let deadline = wake(running) + wakeTime
         let application = AXUIElementCreateApplication(running.processIdentifier)
         while true {
@@ -98,8 +139,9 @@ enum FocusedField {
     /// isn't this one. Where no process is found for `app` (none told, none running by that id), as it is: there is
     /// nothing to check it against. Any thread.
     static func systemWideElement(of app: String?) -> AXUIElement? {
-        guard let element = element() else { return nil }
+        guard !isOwn(app: app), let element = element() else { return nil }
         guard let pid = process(of: app) else { return element }
+        guard !isOwn(pid) else { return nil }
         var told: pid_t = 0
         return AXUIElementGetPid(element, &told) == .success && told == pid ? element : nil  // no message to the app
     }
@@ -128,6 +170,7 @@ enum FocusedField {
     /// `isSecure` has it: never "no password field" then); whether any element was told at all (`FieldRead.told`) tells
     /// none told (Obsidian's tree asleep) from one told that is no field. Any thread but the main one.
     static func identity(in app: String? = nil, chromium: Bool = false) -> FieldRead {
+        guard !isOwn(app: app) else { return FieldRead(field: nil, told: false) }
         guard let element = chromium ? element(in: app, chromium: true) ?? systemWideElement(of: app) : element() else {
             return FieldRead(field: nil, told: false)
         }
@@ -206,7 +249,7 @@ enum FocusedField {
     /// most. Nil: Accessibility not allowed (never asked for here), no window told. Any thread (the panel's anchor reads
     /// it off the main one).
     static func windowFrame(pid: pid_t, top: CGFloat, timeout: Float = 0.05) -> (frame: CGRect?, timedOut: Bool)? {
-        guard AXIsProcessTrusted() else { return nil }
+        guard AXIsProcessTrusted(), !isOwn(pid) else { return nil }
         let application = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(application, timeout)
         var found: CFTypeRef?
@@ -229,7 +272,7 @@ enum FocusedField {
     /// `top`: `screenTop`. Any thread (the panel's anchor reads it off the main one).
     static func caret(pid: pid_t, page: Bool, top: CGFloat, timeout: Float = 0.05,
                       budget: TimeInterval = 0.1) -> PanelAnchor.Accessibility? {
-        guard AXIsProcessTrusted() else { return nil }
+        guard AXIsProcessTrusted(), !isOwn(pid) else { return nil }
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         var read = PanelAnchor.Accessibility()
         // Every element asked waits `timeout` at most (set on each: the system-wide element's would be every call's).
@@ -271,14 +314,7 @@ enum FocusedField {
         if let selected = value(focused, kAXSelectedTextRangeAttribute), CFGetTypeID(selected) == AXValueGetTypeID() {
             var range = CFRange()
             if AXValueGetValue(selected as! AXValue, .cfRange, &range) {  // checked just above
-                if range.length > 0 {
-                    read.caret = bounds(focused, range.location + range.length - 1, 1)
-                } else if let caret = bounds(focused, range.location, 0), caret.height > 1 {
-                    read.caret = caret
-                } else if let previous = bounds(focused, range.location - 1, 1) {
-                    // No rect for an empty range: right after the character before.
-                    read.caret = CGRect(x: previous.maxX, y: previous.minY, width: 0, height: previous.height)
-                }
+                read.caret = PanelAnchor.accessibilityCaret(location: range.location, length: range.length) { bounds(focused, $0, $1) }
             }
         }
         if page {

@@ -3,6 +3,7 @@ import Foundation
 import os
 import Testing
 @testable import AllInOneIMECore
+import AllInOneIMETestSupport
 
 // Acceptance tests for "Screenshot context and @reply" (0.6.5/reply), written from the spec only, independently of the
 // implementation's own tests. Each test is one of the spec's core scenarios ("s4" = S4). What the input controller
@@ -686,12 +687,14 @@ struct ReplyAcceptanceTests {
 
     // MARK: S8. The app's tone
 
-    @Test func s8_casualInWeChatFormalWithItsProfileAndInMail() async throws {
+    /// 0.7.8 (AI commands, spec rule 21): the tone follows the app's class only; the per-app rewrite style that made
+    /// WeChat formal is gone, and an earlier version's left in the file changes nothing.
+    @Test func s8_casualInWeChatFormalInMailByTheAppsClassOnly() async throws {
         let config = Config.default
         #expect(TranslateMode.tone(app: ReplyAcc.wechat, config: config) == .casual)
         var formal = config
         formal.appProfiles = [ReplyAcc.wechat: AppProfile(rewriteStyles: ["正式"])]
-        #expect(TranslateMode.tone(app: ReplyAcc.wechat, config: formal) == .formal)
+        #expect(TranslateMode.tone(app: ReplyAcc.wechat, config: formal) == .casual)
         #expect(TranslateMode.tone(app: ReplyAcc.mail, config: config) == .formal)
 
         let chatCasual = Prompt.replySystem(tone: .casual, appClass: .chat)
@@ -711,7 +714,7 @@ struct ReplyAcceptanceTests {
 
         let withProfile = await ReplyAcc.generate(formal, input: input, app: ReplyAcc.wechat, answer: answer)
         let sentProfile = try #require(withProfile.bodies.first)
-        #expect(ReplyAcc.system(of: sentProfile).contains(chatFormal), "\(ReplyAcc.system(of: sentProfile))")
+        #expect(ReplyAcc.system(of: sentProfile).contains(chatCasual), "\(ReplyAcc.system(of: sentProfile))")
 
         let inMail = await ReplyAcc.generate(config, input: input, app: ReplyAcc.mail, answer: answer)
         let sentMail = try #require(inMail.bodies.first)
@@ -881,18 +884,21 @@ struct ReplyAcceptanceTests {
         let wrapped = Prompt.withScreenshot("what does it say", "Meeting moved to Friday\nRoom 4B at 3pm")
         #expect(wrapped.contains("what does it say") && wrapped.contains("Room 4B at 3pm"), "\(wrapped)")
 
-        // @translate on a screenshot of several lines: one rewrite of it, inserted at the caret.
+        // @translate on a screenshot of several lines: its text translated, the version picked inserted at the caret.
+        // 0.7.8: an AI command, in the conversation (its versions in the answer's `drafts` block; ⇧⏎ inserts version 1).
         let translate = ReplyAccRig(english: true)
         translate.pick("translate")
         try await translate.screenshot(lines)
         let translating = translate.act()
-        let edit = try #require(translating.compactMap { effect -> (String, Int)? in
-            if case let .startCommand(command, input, id) = effect, command == .edit { return (input, id) }
+        let run = try #require(translating.compactMap { effect -> (String, Int)? in
+            if case let .startConversion(input, id) = effect { return (input, id) }
+            if case let .startCommand(command, input, id) = effect, command.isAICommand { return (input, id) }
             return nil
         }.first, "\(translating)")
-        #expect(edit.0.contains("Meeting moved to Friday") && edit.0.contains("Room 4B at 3pm"), "\(edit.0)")
-        _ = translate.c.receive(ReplyAcc.replies("会议改到周五\n下午3点在4B会议室"), isFinal: true, id: edit.1)
-        let inserted = translate.key(enterKey)
+        #expect(run.0.contains("Meeting moved to Friday") && run.0.contains("Room 4B at 3pm"), "\(run.0)")
+        _ = translate.c.receive(ReplyAcc.replies(AIDrafts.block(["会议改到周五\n下午3点在4B会议室"])), isFinal: true, id: run.1)
+        #expect(translate.c.isQuestionChat)
+        let inserted = translate.key(acceptanceShiftReturn)
         #expect(commits(inserted) == ["会议改到周五\n下午3点在4B会议室"], "\(inserted)")
         #expect(!inserted.contains { if case .replaceSelection = $0 { return true } else { return false } })
 

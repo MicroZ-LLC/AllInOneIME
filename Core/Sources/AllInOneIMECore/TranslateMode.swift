@@ -13,11 +13,10 @@ import Foundation
 /// the controller keeps the state and asks the model (`Converter.translateMode`, a request of its own:
 /// `Prompt.translateModeRequest`).
 public enum TranslateMode {
-    /// The tone in `app` (`AppTone`, AppTone.swift): the first of the app's own rewrite styles, else its class's
-    /// (`AppClass`). `@reply` writes in it too.
-    public static func tone(app: String?, config: Config) -> AppTone {
-        if let first = config.profile(for: app)?.rewriteStyles.map(RewriteStyle.resolve)?.first { return AppTone(style: first) }
-        return AppClass(app: app).tone
+    /// The tone in `app` (`AppTone`, AppTone.swift): its class's (`AppClass`; an app's own rewrite styles of before
+    /// 0.7.8 are ignored). `@reply` writes in it too. `config`: what it was read with before, kept for the callers.
+    public static func tone(app: String?, config _: Config) -> AppTone {
+        AppClass(app: app).tone
     }
 
     /// The language it translates into: the one picked last (`last`, on the chip) while it is one of `outputs`, else

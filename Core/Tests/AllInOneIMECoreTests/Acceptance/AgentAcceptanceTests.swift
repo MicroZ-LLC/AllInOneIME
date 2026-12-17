@@ -259,7 +259,8 @@ struct AgentAcceptanceTests {
     @Test func s2_terminalArgumentsWithoutThePrompt() {
         #expect(AgentKind.claude.terminalArguments() == ["claude", "--"])
         #expect(AgentKind.gemini.terminalArguments() == ["gemini", "-i"])
-        #expect(AgentKind.kiro.terminalArguments() == ["kiro-cli", "chat", "--"])
+        // Kiro CLI 3.11.0 drops a prompt after "--" (owner 2026-12-15).
+        #expect(AgentKind.kiro.terminalArguments() == ["kiro-cli", "chat"])
         #expect(AgentKind.custom.terminalArguments(custom: ["muse", "--"]) == ["muse", "--"])
         // As is: nothing added, nothing taken away.
         #expect(AgentKind.custom.terminalArguments(custom: ["muse"]) == ["muse"])
@@ -349,10 +350,10 @@ struct AgentAcceptanceTests {
     }
 
     @Test func s3_theBuiltInAgentsTakeThePromptAsTheirLastArgumentsValue() {
-        // Claude Code and Kiro: after "--", so a prompt starting with "-" stays the prompt.
-        for kind in [AgentKind.claude, .kiro] {
-            #expect(kind.terminalArguments()?.last == "--", "\(kind)")
-        }
+        // Claude Code: after "--", so a prompt starting with "-" stays the prompt.
+        #expect(AgentKind.claude.terminalArguments()?.last == "--")
+        // Kiro CLI 3.11.0 drops a prompt after "--" (owner 2026-12-15): the prompt is the last argument, no "--".
+        #expect(AgentKind.kiro.terminalArguments()?.last == "chat")
         // Gemini CLI: the prompt is the value of -i (--prompt-interactive), so it can't be read as an option either.
         #expect(AgentKind.gemini.terminalArguments()?.last == "-i")
         #expect(AgentKind.gemini.terminalArguments()?.contains("--") == false)

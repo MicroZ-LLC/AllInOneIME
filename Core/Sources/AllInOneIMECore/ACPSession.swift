@@ -98,7 +98,10 @@ public struct ACPBackend: SessionBackend {
     /// The mode of Kiro's session with its web tools off (`kiroOfflineAgent`).
     public static let kiroOfflineMode = "allinoneime-offline"
 
-    /// Kiro's agent config for a conversation whose web tools are off (`SessionWeb`): no tools, no MCP servers.
+    /// Kiro's agent config for a conversation whose web tools are off (`SessionWeb`): no tools, no MCP servers. Its
+    /// `permissions` say so to Kiro's v3 engine too: without them Kiro CLI 3.11 rewrites the file on each start
+    /// ("kiroUpgrade", allowing reads of the folder), the file is no longer the one written, and the session isn't asked
+    /// (`ACPDriver.refusal`: the provider answered every question with text the user didn't type, owner 2026-12-15).
     public static let kiroOfflineAgent = """
         {
           "name": "allinoneime-offline",
@@ -107,7 +110,12 @@ public struct ACPBackend: SessionBackend {
           "allowedTools": [],
           "resources": ["file://.kiro/steering/**/*.md"],
           "mcpServers": {},
-          "includeMcpJson": false
+          "includeMcpJson": false,
+          "permissions": {
+            "rules": [
+              {"capability": "fs_read", "effect": "deny"}
+            ]
+          }
         }
 
         """
@@ -118,7 +126,7 @@ public struct ACPBackend: SessionBackend {
         files: [SessionFile(path: ".kiro/steering/allinoneime.md", content: ClaudeSession.instructions),
                 SessionFile(path: ".kiro/agents/allinoneime.json", content: kiroAgent, enforced: true),
                 SessionFile(path: ".kiro/agents/allinoneime-offline.json", content: kiroOfflineAgent, enforced: true)],
-        availability: ["whoami", "-f", "json"], resume: ["chat", "--resume-id"], start: ["chat"])
+        availability: ["whoami", "-f", "json"], resume: ["chat", "--resume-id"], start: ["chat"], followUp: [])
 
     public var directory: URL { (base ?? CorePaths.dataDir).appendingPathComponent(folderName, isDirectory: true) }
     public var usesProviderSettings: Bool { false }

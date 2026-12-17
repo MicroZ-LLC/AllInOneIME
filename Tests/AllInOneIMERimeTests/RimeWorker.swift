@@ -12,7 +12,7 @@ import Darwin
 /// `RemovedDerivedCandidatesRimeTests.scenarios`, `ShuangpinSchemaTests.scenarios`, `ZhuyinSchemaTests.scenarios`,
 /// `WubiSchemaTests.scenarios`, `QuickSchemaTests.scenarios`, `CandidateKeysSchemeTests.scenarios`, `DeploymentLogTests.scenarios`,
 /// `ShapeCodeRimeTests.scenarios`, `ConcurrentStartRimeTests.scenarios`, `BracketKeysEnglishCandidateRimeTests.scenarios`,
-/// `LuaStandInRimeTests.scenarios`.
+/// `LuaStandInRimeTests.scenarios`, `Audit078ARimeSchemaTests.scenarios`.
 enum RimeWorker {
     static let scenarioKey = "ALLINONEIME_RIME_WORKER"
     static let rootKey = "ALLINONEIME_RIME_WORKER_ROOT"
@@ -36,6 +36,7 @@ enum RimeWorker {
         .merging(ConcurrentStartRimeTests.scenarios) { first, _ in first }
         .merging(BracketKeysEnglishCandidateRimeTests.scenarios) { first, _ in first }
         .merging(LuaStandInRimeTests.scenarios) { first, _ in first }
+        .merging(Audit078ARimeSchemaTests.scenarios) { first, _ in first }
 
     /// Runs `scenario` in `root` (made here) and waits for it: it must exit cleanly, having run.
     static func run(_ scenario: String, root: URL) throws {

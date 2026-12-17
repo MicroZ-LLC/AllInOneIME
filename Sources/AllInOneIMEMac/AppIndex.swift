@@ -21,12 +21,15 @@ public final class AppIndex: @unchecked Sendable {
         /// Its Chinese names spelled in pinyin, whole and by their initials, lowercased ("weixin", "wx" for 微信;
         /// `spellings`): letters typed find it by them as they start one.
         public var spelled: [String]
+        /// An app's bundle ID (CFBundleIdentifier; nil: a place, or none): its copies are listed as one (`AppCopies`).
+        public var bundleID: String?
 
-        public init(path: String, chinese: String? = nil, names: [String], isPlace: Bool = false) {
+        public init(path: String, chinese: String? = nil, names: [String], isPlace: Bool = false, bundleID: String? = nil) {
             self.path = path
             self.chinese = chinese
             self.names = names
             self.isPlace = isPlace
+            self.bundleID = bundleID
             spelled = names.filter(\.containsHan).flatMap(AppIndex.spellings).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         }
     }
@@ -126,7 +129,7 @@ public final class AppIndex: @unchecked Sendable {
             contents = wrapped
             resources = wrapped
         }
-        let info = bundleNames(dictionary(at: contents + "/Info.plist"))
+        let plist = dictionary(at: contents + "/Info.plist"), info = bundleNames(plist)
         let table = dictionary(at: resources + "/InfoPlist.loctable")
         func names(_ languages: [String]) -> [String] {
             languages.flatMap { language in
@@ -141,7 +144,7 @@ public final class AppIndex: @unchecked Sendable {
         let chinese = simplified.first ?? (info + base).first(where: \.containsHan)
         var seen = Set<String>()
         let all = ([fileName] + info + english + simplified + traditional + base).filter { seen.insert(folded($0)).inserted }
-        return App(path: path, chinese: chinese, names: all)
+        return App(path: path, chinese: chinese, names: all, bundleID: plist["CFBundleIdentifier"] as? String)
     }
 
     /// The folders Finder names in its sidebar and Go menu, each with the English name macOS's localizations

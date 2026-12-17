@@ -24,11 +24,6 @@ enum IssueReporting {
         diagnostics(config: config, plugins: LivePlugins.current().count, extensions: LiveExtensions.current(config).commands.count)
     }
 
-    /// The new-issue page without a title (written there), for the menu and the settings.
-    static func open(config: Config) {
-        NSWorkspace.shared.open(IssueReport(title: "", diagnostics: current(config: config)).url)
-    }
-
     /// This build's architecture, and Rosetta when an Intel build runs on Apple silicon.
     static var architecture: String {
         #if arch(arm64)

@@ -110,8 +110,15 @@ enum AgentAvailability {
     }
 
     /// Whether `program` (`AgentKind.program`) is on this Mac, as the question sessions find it
-    /// (`ClaudeSessionMac.isInstalled`): an agent's CLI also where Terminal finds it or inside its desktop app.
+    /// (`ClaudeSessionMac.isInstalled`): an agent's CLI also where Terminal finds it or inside its desktop app. Looked up
+    /// off the main thread (a key may ask: the hand-off's choices), what was found given meanwhile.
     static func installed(program: String) -> Bool {
-        programs.installed(program) { ClaudeSessionMac.isInstalled(program) }
+        programs.installed(program, lookUpOffMain: { ClaudeSessionMac.isInstalled(program) })
+    }
+
+    /// Whether the app `bundleID` is on this Mac, as Launch Services knows it, whatever it is named (ChatGPT.app is
+    /// Codex's): looked up off the main thread like a program (a key may ask: the continue button), kept until `forget`.
+    static func installed(app bundleID: String) -> Bool {
+        programs.installed("app:" + bundleID, lookUpOffMain: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil })
     }
 }

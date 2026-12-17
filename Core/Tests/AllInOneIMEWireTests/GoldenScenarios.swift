@@ -23,7 +23,7 @@ enum GoldenScenarios {
         ("settings", settings),
     ]
 
-    /// Notepad, the handshake, "hi", a new line and "@improve hello" up to its level two.
+    /// Notepad, the handshake, "hi", a new line and "@improve hello" up to its conversation.
     static func improveHello(_ w: GoldenWriter) {
         w.hello()
         w.open(1)
@@ -41,7 +41,7 @@ enum GoldenScenarios {
         w.comment("\"improve helo\" (a typo: \"hello\" would hide \"Hello.\", which only punctuates it): the command list")
         w.comment("narrows to improve while its name is typed (shown without the \"@\"), then the text after it")
         w.type(1, "improve helo", step: 200)
-        w.comment("Return runs the command: level two, the draft converted while the versions stream in")
+        w.comment("Return runs the command: the conversation shows versions as they stream in")
         w.enter(1)
     }
 
@@ -67,8 +67,8 @@ enum GoldenScenarios {
         ])
         improveHello(w)
         w.directive("run tasks")
-        w.comment("The panel's rows: 0 the text as typed, then the versions. Row 1 is \"Hello.\"")
-        w.directive("click row 1")
+        w.comment("The panel's rows: versions first, then 0 the text as typed. Row 1 is \"Hello.\"")
+        w.directive("click row 0")
         w.blur(1)
         w.close(1)
         w.expectDocument(1)
@@ -104,15 +104,15 @@ enum GoldenScenarios {
 
     static func escMidStream(_ directory: URL) throws -> String {
         let w = try GoldenWriter(fixture: fixture, directory: directory, header: [
-            "Esc while the versions stream in (§7): an ordinary key. The request is cancelled and the draft comes back;",
+            "Esc while the versions stream in (§7): the request is cancelled and the conversation closes;",
             "what the stream sends later is dropped in the engine (its id no longer matches): no frames.",
         ])
         improveHello(w)
         w.directive("advance 150")
-        w.comment("Esc: back to the draft")
+        w.comment("Esc: close the conversation without inserting text")
         w.escape(1)
         w.directive("run tasks")
-        w.comment("Esc again: the draft is given up")
+        w.comment("A second Esc has no pending draft")
         w.escape(1)
         w.blur(1)
         w.close(1)
@@ -198,7 +198,7 @@ enum GoldenScenarios {
         let chineseLayout = WireField(app: "win:notepad.exe", process: "notepad.exe", scopes: [0], layout: "00000804")
         w.focus(1, serial: 1, field: chineseLayout)
         w.directive("run tasks")
-        w.directive("click row 1")
+        w.directive("click row 0")
         w.blur(1)
         w.close(1)
         w.expectDocument(1)

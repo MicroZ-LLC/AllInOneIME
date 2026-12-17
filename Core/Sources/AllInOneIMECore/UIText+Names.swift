@@ -75,9 +75,13 @@ extension InterfaceWords {
         if let custom = command.custom { return custom.summary ?? customKind(custom, terms: terms) }
         if let script = command.script { return summary(script) }
         let agentName = UIText.agentName, paste = terms.paste
+        // A preset (renamed too): the summary the user wrote, else its own.
+        if let preset = command.preset {
+            if let summary = command.presetSummary { return summary }
+            return preset == .improve ? tr("润色：同一种语言的几种说法", "Polish: a few ways to say it in the same language")
+                : UIText.triggered(tr("翻译成你加的语言；和 @improve 一起写就翻译加润色", "Translate into your languages; with @improve, both"))
+        }
         switch command {
-        case .improve: return tr("润色，再给几种改写（不翻译）", "Polish in the same language, plus rewrites")
-        case .translate: return UIText.triggered(tr("翻译成你加的语言；和 @improve 一起写就翻译加改写", "Translate into your languages; with @improve, both"))
         case .question: return tr("提问，答案可以直接上屏", "Ask a question; insert the answer")
         case .reply: return tr("回复对方：\(paste) 粘贴消息或截图", "Reply: \(paste) their message or a screenshot")
         case .agent: return tr("交给 \(agentName) 去做", "Hand it to \(agentName)")
@@ -132,9 +136,10 @@ extension InterfaceWords {
     }
 
     /// What the action key does with a command draft, after "⏎ →".
-    /// `draft`: the text typed, so `@translate @improve …` reads as both.
+    /// `draft`: the text typed, so `@translate @improve …` reads as both, the other preset by the name the command list
+    /// shown (`commands`) gives it (`Command.preset(_:in:)`: a plugin's name taken into account); nil: the config's.
     public func action(_ command: Command, input: Language, config: Config, draft: String = "",
-                       terms: PlatformTerms = Platform.current.terms, text: String? = nil) -> String {
+                       terms: PlatformTerms = Platform.current.terms, text: String? = nil, commands: [Command]? = nil) -> String {
         if command.plugin != nil, command.kind == .run { return tr("运行插件", "run the plugin") }
         if let script = command.script {
             if script.output == .list { return tr("选中这一项", "pick") }
@@ -149,10 +154,13 @@ extension InterfaceWords {
         case .snippet?: return tr("插入文字", "Insert text")
         case .link?, .suggestions?, nil: break  // a Suggestions command is no @ command (`Command.catalog`)
         }
+        // A preset by what it is, whatever it is called now and whatever its summary says.
+        if let preset = command.preset {
+            let other = commands.map { Command.preset(preset.other, in: $0)?.name } ?? config.offeredPresetName(preset.other)
+            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates, trigger: config.commandTrigger,
+                                            offered: other).mode, input: input, config: config, text: text)
+        }
         switch command {
-        case .improve, .translate:
-            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates,
-                                            trigger: config.commandTrigger).mode, input: input, config: config, text: text)
         case .question: return tr("提问", "ask")
         case .reply: return tr("写三条回复", "write three replies")
         case .agent:

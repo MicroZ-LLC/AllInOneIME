@@ -16,8 +16,11 @@ public enum FileOpenPolicy {
         case reveal
     }
 
-    /// What Terminal runs when they're opened, whatever their permissions.
-    static let runExtensions: Set<String> = ["command", "tool", "sh", "terminal", "term"]
+    /// What opening runs whatever its POSIX execute bit (Terminal scripts/sessions, Java archives, and script languages
+    /// whose default handler or launcher executes `0644` files on APFS).
+    static let runExtensions: Set<String> = [
+        "command", "tool", "sh", "zsh", "bash", "pl", "py", "rb", "jar", "terminal", "term",
+    ]
 
     /// What opening runs by its type, on a volume whose execute bit says nothing: a program (a Unix executable, a Java
     /// archive, a Windows `.exe`) or a script (shell, Perl, Python, Ruby: `public.script` covers them).
@@ -72,10 +75,9 @@ public enum FileOpenPolicy {
         }
         guard attributes?[.type] as? FileAttributeType == .typeRegular else { return .open }
         let permissions = (attributes?[.posixPermissions] as? NSNumber)?.intValue ?? 0
-        guard permissions & 0o111 != 0 else { return .open }
-        if volumeHonoursExecuteBit(resolved) { return .reveal }
-        // A volume that keeps no permissions gives every file the bit: there it's shown in Finder only when opening runs
-        // it, and a document (`report.pdf`) opens in its app.
+        if permissions & 0o111 != 0, volumeHonoursExecuteBit(resolved) { return .reveal }
+        // Either the file has no execute bit, or it sits on a volume that keeps no permissions: reveal when Launch
+        // Services takes it for a program or script, or its registered opener runs what it opens (e.g. `.fish` in kitty).
         return runsWhenOpened(resolved, openingAppID: openingAppID) ? .reveal : .open
     }
 
@@ -94,8 +96,13 @@ public enum FileOpenPolicy {
         return SessionText.openAction(result, UIText.words, terms: .mac)
     }
 
+    /// What opening one of AllInOneIME's own apps does instead (`AppCopies.isOwn`): the input method shows its settings,
+    /// in this process. Nil: they open as any app.
+    @MainActor public static var opensOwnApp: (@MainActor () -> Void)?
+
     /// Opens an `@open` result (`path`): a web address in the default browser; a file as `action` says, its metadata read
-    /// off the main thread, then opened or shown in Finder back on it.
+    /// off the main thread, then opened or shown in Finder back on it. One of AllInOneIME's own apps (its Settings app, the
+    /// input method) is the one running: `opensOwnApp`, never a copy on disk.
     @MainActor
     public static func open(_ path: String) {
         if let web = SearchResult(name: "", path: path).webURL {
@@ -104,9 +111,12 @@ public enum FileOpenPolicy {
         }
         let url = URL(fileURLWithPath: path)
         DispatchQueue.global(qos: .userInitiated).async {
-            let action = action(for: url)
+            let action = action(for: url), own = AppCopies.isOwn(AppCopies.bundleID(at: path))
             DispatchQueue.main.async {
-                if action == .reveal { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { _ = NSWorkspace.shared.open(url) }
+                MainActor.assumeIsolated {
+                    if own, let opensOwnApp { return opensOwnApp() }
+                    if action == .reveal { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { _ = NSWorkspace.shared.open(url) }
+                }
             }
         }
     }

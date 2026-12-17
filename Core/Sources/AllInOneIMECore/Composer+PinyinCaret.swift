@@ -167,7 +167,9 @@ extension Composer {
     /// in the line as shown (`pinyinLine`: a space between syllables, and between the letters of the caret's, counts no
     /// letter; before the pinyin: its start; after it: its end), the candidates the engine's for the text before it, the
     /// first highlighted. Nothing where the line has no such caret (`hasPinyinCaret`) or the engine has none to place.
+    /// A conversation's line (0.7.8): its caret there (`placeLineCaret`).
     public func placeCaret(atIndex index: Int) -> [Effect] {
+        if let effects = placeLineCaret(index) { return effects }
         guard hasPinyinCaret, let engine else { return [] }
         let line = pinyinLine
         // Where the pinyin starts in the line: the caret's place in it, less the caret's in the pinyin.

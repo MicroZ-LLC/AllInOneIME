@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 /// Suggestions (plugin completions and Code's rows, the core's `InputSession+Suggestions`) for the whole input method:
@@ -175,6 +176,7 @@ enum SuggestionsShared {
     /// texts from the config, the passwords from the keychain, as extensions' are.
     nonisolated static func pluginPreferences(_ plugin: InstalledPlugin) -> [String: String] {
         let read = { MainActor.assumeIsolated { LiveConfig.current.pluginPreferences[plugin.name] ?? [:] } }
+        // swiftlint:disable:next main_actor_blocking_call - nonisolated: main.sync only off the main thread
         return PluginPreference.stored(for: plugin, texts: Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read))
     }
 }
@@ -189,7 +191,7 @@ extension Notification.Name {
 /// each download's progress and error. Main thread.
 @MainActor
 final class CodingPackManager: ObservableObject {
-    static let shared = CodingPackManager()
+    static let shared = OffMainPublishLog.watched(CodingPackManager())
 
     enum State: Equatable {
         case idle

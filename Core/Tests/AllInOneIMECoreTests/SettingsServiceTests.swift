@@ -208,17 +208,15 @@ struct SettingsServiceTests {
         #expect(service.document().saveError != nil)
         #expect((try? service.set("maxTokens", to: .number(2000)).get()) != nil)
         #expect(service.document().saveError == nil)
-        // The style order saves itself.
-        let styles = try #require(service.document().field("rewriteStyles")?.value)
-        let reordered = AIConfig.JSONValue.array((styles.strings ?? []).reversed().map(AIConfig.JSONValue.string))
-        _ = try whileReadOnly(folder) { result = service.set("rewriteStyles", to: reordered) }
+        // A later change is refused while the file is read-only.
+        _ = try whileReadOnly(folder) { result = service.set("maxTokens", to: .number(3500)) }
         if case let .failure(problem) = result { #expect(problem.code == .failed) } else { Issue.record("a failed save was taken") }
         document = service.document()
-        #expect(document.field("rewriteStyles")?.value == styles && document.saveError != nil)
+        #expect(document.field("maxTokens")?.value == .number(2000) && document.saveError != nil)
     }
 
-    /// The rules each change follows are the store's: the first input language is the default, a style list is
-    /// resolved, the interface language is applied at once.
+    /// The rules each change follows are the store's: the first input language is the default,
+    /// and the interface language is applied at once.
     @Test func theStoresRules() throws {
         let (service, url) = try service()
         #expect((try? service.set("inputLanguages", to: .array([.string("zh"), .string("en")])).get()) != nil)
@@ -381,7 +379,7 @@ struct SettingsServiceTests {
     @Test func valuesOutsideTheChoices() throws {
         let (service, url) = try service(#"""
             {"provider": "anthropic", "anthropic": {"effort": "max"},
-             "outputLanguages": ["en", "nl", "zh"], "rewriteStyles": ["简洁", "STYLE_OF_LATER", "POLISH"]}
+             "outputLanguages": ["en", "nl", "zh"]}
             """#)
         func problem(_ id: String, _ value: AIConfig.JSONValue) -> SettingsProblem.Code? {
             if case let .failure(problem) = service.set(id, to: value) { return problem.code }
@@ -397,14 +395,7 @@ struct SettingsServiceTests {
         #expect(problem("outputLanguages", strings("en", "zh")) == nil)
         #expect(try Config.load(from: url).outputLanguages.map(\.code) == ["en", "nl", "zh"])
         #expect(problem("outputLanguages", strings("en", "nl", "zh", "xx")) == .badValue)
-        // A later version's style: on, in its place, disabled; kept through a reorder and when left out.
-        let styles = try #require(document.field("rewriteStyles"))
-        #expect(styles.value == strings("简洁", "STYLE_OF_LATER", "润色"))
-        #expect(styles.choices?.first { $0.value == .string("STYLE_OF_LATER") }?.disabled == true)
-        #expect(problem("rewriteStyles", strings("润色", "STYLE_OF_LATER", "简洁")) == nil)
-        #expect(try Config.load(from: url).rewriteStyles == ["润色", "STYLE_OF_LATER", "简洁"])
-        #expect(problem("rewriteStyles", strings("正式")) == nil)
-        #expect(try Config.load(from: url).rewriteStyles == ["正式", "STYLE_OF_LATER"])
+        #expect(document.field("rewriteStyles") == nil)
         // A single choice: sent back as it is, taken; another picked; then it is gone, and not to be picked again.
         let effort = try #require(document.field("anthropic.effort"))
         #expect(effort.value == .string("max") && effort.choices?.last == SettingsDocument.Choice(value: .string("max"), label: "max", disabled: true))
@@ -480,7 +471,8 @@ struct SettingsServiceTests {
 
     // MARK: Commands
 
-    /// Custom commands with the editor's rules: a name taken, an empty prompt, saved and deleted by name.
+    /// Custom commands with the editor's rules: a name taken, an empty prompt, saved and deleted by name. A prompt command
+    /// is an AI command (0.7.8): listed, and deleted, in AI → AI commands (`ai.commands`), not on the Commands page.
     @Test func customCommands() async throws {
         let (service, url) = try service()
         func save(_ definition: [String: AIConfig.JSONValue], as original: String? = nil) async -> SettingsProblem? {
@@ -500,9 +492,10 @@ struct SettingsServiceTests {
         #expect(await save(["nonsense": .bool(true)])?.code == .badValue)
         // Renamed in place.
         #expect(await save(["name": .string("courteous"), "type": .string("prompt"), "prompt": .string("Make it polite")], as: "polite") == nil)
-        let item = try #require(service.document().field("commands.custom")?.items?.first)
-        #expect(item.id == "courteous" && item.actions == ["save", "delete"] && item.value != nil)
-        let deleted = await service.perform(SettingsAction(field: "commands.custom", name: "delete", item: "courteous"))
+        #expect(service.document().field("commands.custom")?.items?.isEmpty == true)
+        let item = try #require(service.document().field("ai.commands")?.items?.first { $0.id == "courteous" })
+        #expect(item.actions == ["save", "delete"] && item.value != nil)
+        let deleted = await service.perform(SettingsAction(field: "ai.commands", name: "delete", item: "courteous"))
         #expect((try? deleted.get()) != nil)
         #expect(try Config.load(from: url).customCommands.isEmpty)
         // An action a field doesn't have.

@@ -135,7 +135,7 @@ struct PanelUpdateNotice: View {
     let panel: FloatingPanel
 
     var body: some View {
-        Button { panel.click { SettingsWindow.shared.show(page: .about) } } label: {
+        Button { panel.click { SettingsWindow.shared.show(page: .about, activating: true) } } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
                 Text(UpdateText.available(update.version)).font(.system(size: 12)).lineLimit(1)

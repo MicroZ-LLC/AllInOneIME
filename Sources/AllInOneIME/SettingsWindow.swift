@@ -128,7 +128,7 @@ final class SettingsModel: ObservableObject {
     /// profile is often named after its owner; the keys, region and Test Connection (测试连接) still use the real one.
     var profileShownAs: String?
     /// The AWS profiles' kinds and the chosen one's status line (`AWSProfileSettings`).
-    let aws = AWSProfileModel()
+    let aws = OffMainPublishLog.watched(AWSProfileModel())
 
     init(configURL: URL = Config.defaultURL, persists: Bool = true) {
         store = SettingsStore(configURL: configURL, persists: persists)
@@ -143,15 +143,7 @@ final class SettingsModel: ObservableObject {
 
     var canSave: Bool { store.canSave }
 
-    /// Writes the settings changed in the window since the file was read or last written here, and only those
-    /// (`SettingsStore.save`), Words to hide typed in without ⏎ too (`flushWords`). Nothing is written when nothing
-    /// changed. The window then shows the file as it now is; a command of the user's deleted or renamed keeps no name in
-    /// this week's stats from then on (`WeekStatsShared.keepOwnCommands`).
-    func save() {
-        flushWords()
-        store.save()
-        WeekStatsShared.keepOwnCommands()
-    }
+    var quitting = false
 
     /// Reads the config file again if something else changed it, so the window shows it and its next save
     /// doesn't put back what was there before.
@@ -210,7 +202,7 @@ final class SettingsModel: ObservableObject {
     /// saved, which an edit is measured against; `wordsEdited`: typed in since it last showed the list. Not being
     /// edited, it follows the list.
     @Published private(set) var wordsField = ""
-    private var wordsShown: [String] = []
+    private(set) var wordsShown: [String] = []
     private(set) var wordsEdited = false
 
     /// The words field showing `list`, not edited.
@@ -231,14 +223,14 @@ final class SettingsModel: ObservableObject {
     /// the list as the file has it now (`saveWords`): the words taken out of the field go, the words put in are added;
     /// the others, a word added elsewhere since included, stay. The field then shows the list.
     func commitWords() {
-        guard wordsEdited else { return }
+        guard !quitting, wordsEdited else { return }
         showWords(saveWords(field: wordsField, shown: wordsShown))
     }
 
     /// Any other save (`save`): the field's edit applied as `commitWords` applies it, the field left as typed (it may
     /// still be typed in) and measured from now on against what it holds: a word typed halfway and saved goes once
     /// the rest of it is typed.
-    private func flushWords() {
+    func flushWords() {
         guard wordsEdited else { return }
         saveWords(field: wordsField, shown: wordsShown)
         wordsShown = RedactionSettings.words(from: wordsField)
@@ -345,15 +337,6 @@ final class SettingsModel: ObservableObject {
     func setFuzzy(_ id: String, on: Bool) {
         setFuzzyPinyin(on ? config.fuzzyPinyin + [id] : config.fuzzyPinyin.filter { $0 != id })
     }
-
-    // MARK: Styles
-
-    func isStyleOn(_ style: RewriteStyle) -> Bool { store.isStyleOn(style) }
-
-    func setStyle(_ style: RewriteStyle, on: Bool) { store.setStyle(style, on: on) }
-
-    /// The styles in this order (dragged in the window): the candidates follow it.
-    func setStyleOrder(_ names: [String]) { store.setStyleOrder(names) }
 
     // MARK: Provider
 
@@ -937,9 +920,9 @@ final class SettingsModel: ObservableObject {
         microphone = VoiceInput.microphoneAccess
         // A download started by the input method (first dictation) shows its progress here too.
         for language in VoiceInput.downloads.keys where modelProgress[language] == nil { downloadModel(language) }
-        Task { [weak self] in
+        Task { [weak self, chinese = config.typedChinese] in  // the characters read here, on the main thread
             for language in [Language.chinese, .english] {
-                let installed = await VoiceInput.isModelInstalled(language)
+                let installed = await VoiceInput.isModelInstalled(language, chinese: chinese)
                 self?.installedModels[language] = installed
             }
         }
@@ -948,7 +931,7 @@ final class SettingsModel: ObservableObject {
     func downloadModel(_ language: Language) {
         voiceError = nil
         modelProgress[language] = 0
-        VoiceInput.startDownload(language, progress: { [weak self] in self?.modelProgress[language] = $0 }) { [weak self] error in
+        VoiceInput.startDownload(language, chinese: config.typedChinese, progress: { [weak self] in self?.modelProgress[language] = $0 }) { [weak self] error in
             self?.modelProgress[language] = nil
             if let error { self?.voiceError = tr("下载失败：", "Download failed: ") + UIText.describe(error) }
             self?.refreshVoice()
@@ -1355,37 +1338,20 @@ struct SettingsView: View {
                    : tr("添加输入语言", "Add an input language"))
     }
 
-    /// Settings → AI → AI Commands (owner, 0.7.5): what the AI commands do, each command's options together. `@improve`:
-    /// the rewrite styles, in order (drag to reorder), whether it also translates, and the jargon list (with the Jargon
-    /// style or a list chosen already). `@translate`: the languages it writes in, a line in each, in order. `@question`:
+    /// Settings → AI → AI Commands (owner, 0.7.5): what the AI commands do, each command's options together. The AI
+    /// commands themselves, presets and the user's prompt commands in one list (0.7.8: `AICommandsList`). `@improve`:
+    /// whether it also translates, and the jargon list (when its prompt asks for jargon, or a list is chosen already).
+    /// `@translate`: the languages it writes in, a line in each, in order. `@question`:
     /// where a conversation goes on (`ChatHandoff`; QuestionChatSettings.swift: the chips, scrolled sideways when they're
     /// more than the card's width), and the recent questions kept (`QuestionHistory`; off forgets them).
     @ViewBuilder var aiCommandsSection: some View {
         Section {
-            // Like the languages: the styles added, in the order they're shown; drag to reorder.
-            LabeledContent {
-                HStack(spacing: 6) {
-                    let on = RewriteStyle.resolve(model.config.rewriteStyles)
-                    LanguageChips(items: on.map(\.name), name: { RewriteStyle.named($0).map(UIText.name) ?? $0 },
-                                  firstNote: nil, keepsOne: false,
-                                  reorder: { model.setStyleOrder($0) },
-                                  remove: { name in RewriteStyle.named(name).map { model.setStyle($0, on: false) } })
-                    let missing = RewriteStyle.catalog.filter { !on.contains($0) }
-                    if !missing.isEmpty {
-                        Menu(tr("添加…", "Add…")) {
-                            ForEach(missing, id: \.name) { style in
-                                Button(UIText.name(style) + " — " + UIText.summary(style)) { model.setStyle(style, on: true) }
-                            }
-                        }
-                        .fixedSize()
-                    }
-                }
-            } label: {
-                titled(SettingsSpot.rewriteStyles.title, model.config.rewriteStyles.isEmpty
-                       ? tr("没有风格时只出 1–3 行", "With none, lines 1–3 only")
-                       : tr("用你写的语言改写，拖动排序", "In the language you wrote; drag to reorder"))
-            }
-            .settingsRow(.rewriteStyles, shown: model.spot)
+            // The AI commands, the presets first (owner, 0.7.8): each edited, renamed, deleted; new ones added.
+            Text(model.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
+                                    "Type @ and the name. The presets can be renamed and edited too, and added back once deleted.")))
+                .font(.callout).foregroundStyle(.secondary)
+                .settingsRow(.aiCommands, shown: model.spot)
+            AICommandsList(model: model)
             Toggle(isOn: $model.config.improveTranslates) {
                 titled(model.triggered(tr("@improve 同时翻译", "@improve also translates")), inputSummary)
             }
@@ -1400,16 +1366,16 @@ struct SettingsView: View {
                     }
                 } label: {
                     titled(SettingsSpot.jargonList.title, model.jargonExists ? model.jargonPath
-                           : tr("「黑话」风格用的词表：文本文件，每行一个词，可以加解释。",
-                                "The Jargon style's terms: a text file, one term per line, optionally with its meaning."))
+                           : model.triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
+                                                "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")))
                 }
                 .settingsRow(.jargonList, shown: model.spot)
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
                     titled(SettingsSpot.questionContinueIn.title,
-                           model.triggered(tr("@question 对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
-                                              "⌘⏎ in an @question conversation continues it in one of these; the first is the default.")))
+                           model.triggered(tr("@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+                                              "⌘⏎ in a conversation of @question or an AI command continues it in one of these; the first is the default.")))
                     Spacer()
                     let missing = model.missingContinueChoices
                     if !missing.isEmpty {
@@ -1495,9 +1461,9 @@ struct SettingsView: View {
         .settingsRow(.outputLanguages, shown: model.spot)
     }
 
-    /// The jargon list's row shows with the Jargon style on, or a list chosen already.
+    /// The jargon list's row shows when @improve's prompt asks for jargon (spec rule 20), or a list is chosen already.
     static func showsJargon(_ config: Config) -> Bool {
-        config.jargonFile != nil || RewriteStyle.resolve(config.rewriteStyles).contains { $0.tag == "JARGON" }
+        config.jargonFile != nil || config.improveAsksForJargon
     }
 
     /// Autocomplete's switch (the input menu's), where its text goes under it; then Suggestions. With a CLI chosen as the
@@ -1531,7 +1497,8 @@ struct SettingsView: View {
         Section {
             // By place: two of one name (a config edited by hand) are two rows. Edit and Delete still go by the name. Many,
             // collapsed (`CollapsedRows`), those that ask for something to be done still shown.
-            let commands = model.config.customCommands
+            // A prompt command is an AI command: in AI → AI commands (`AICommandsList`), not here (owner, 0.7.8).
+            let commands = model.config.customCommands.filter { $0.type != .prompt }
             let rows = model.rows(.commands, total: commands.count,
                                   always: commands.indices.filter { CustomCommandRow.isPinned(commands[$0], model.config) })
             ForEach(rows.shownIndexes, id: \.self) { index in
@@ -1554,7 +1521,7 @@ struct SettingsView: View {
                 }
             }
             Button(tr("添加命令…", "Add Command…")) {
-                commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .prompt))
+                commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run))
             }
         } header: {
             SectionTitle(SettingsSpot.customCommands.title, icon: CommandIcons.commands)
@@ -1752,8 +1719,9 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         IconTile(icon: CommandIcons.icon(for: plugin))
-                        Text(model.config.commandTrigger + plugin.name).font(.body.monospaced())
-                        Text(plugin.manifest.summary?.text(chinese: UIText.chinese) ?? "").foregroundStyle(.secondary).lineLimit(1)
+                        Text(model.config.commandTrigger + plugin.name).font(.body.monospaced()).fixedSize()
+                        // Its examples with the trigger in use ("~days +10"), all of it, wrapped: never cut with "…".
+                        Text(PanelPresenter.withTrigger(plugin.manifest.summary?.text(chinese: UIText.chinese) ?? "", model.config.commandTrigger)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if let update = model.libraryUpdate(for: plugin) {
                             Button(tr("更新到 \(update.version)", "Update to \(update.version)")) { pluginToInstall = update }
@@ -2272,11 +2240,11 @@ struct SettingsView: View {
             }
             // GitHub's page for a new issue, with the versions and settings that help; `@reportissue` does the same.
             LabeledContent {
-                Button(tr("报告问题…", "Report an Issue…")) { IssueReporting.open(config: model.config) }
+                ReportIssueButton(config: model.config)  // the draft in a sheet, then the page (ReportIssueSheet.swift)
             } label: {
                 titled(tr("反馈", "Feedback"),
-                       tr("在浏览器里打开 GitHub 的新问题页，附上版本、语言和设置的种类，不含你打的字、路径、密钥和命令名；你看过再提交。",
-                          "Opens a new GitHub issue in the browser with the versions, languages and kinds of settings, never your text, paths, keys or command names; you submit it."))
+                       tr("AI 按你刚才做的（只有按键和事件的种类，不含你打的字）、版本和设置的种类写一份问题草稿，在浏览器里打开 GitHub 的新问题页；不含路径、密钥和命令名，你看过再提交。",
+                          "The AI drafts an issue from what you just did (kinds of keys and events, never your text), the versions and kinds of settings, and opens it on GitHub in the browser; no paths, keys or command names. You submit it."))
             }
             .settingsRow(.reportIssue, shown: model.spot)
         }
@@ -2295,8 +2263,8 @@ struct SettingsView: View {
             Button(tr("保留", "Keep"), role: .cancel) { packToRemove = nil }
         } message: {
             if let pack = packToRemove {
-                Text(tr("占用 \(ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file))；以后用 ＋ 加回来时要重新下载。",
-                        "It takes \(ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file)); adding the language back with + downloads it again."))
+                Text(tr("占用 \(packs.sizeText(pack))；以后用 ＋ 加回来时要重新下载。",
+                        "It takes \(packs.sizeText(pack)); adding the language back with + downloads it again."))
             }
         }
         .confirmationDialog(packToDelete.map { tr("移除\($0.name.text(chinese: true))语言包？", "Remove the \($0.name.en) language pack?") } ?? "",
@@ -2308,8 +2276,8 @@ struct SettingsView: View {
             Button(tr("取消", "Cancel"), role: .cancel) { packToDelete = nil }
         } message: {
             if let pack = packToDelete {
-                Text(tr("\(pack.name.text(chinese: true))也会从输入语言里移除。占用 \(ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file))；以后用 ＋ 加回来时要重新下载。",
-                        "\(pack.name.en) is removed from your input languages too. It takes \(ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file)); adding it back with + downloads it again."))
+                Text(tr("\(pack.name.text(chinese: true))也会从输入语言里移除。占用 \(packs.sizeText(pack))；以后用 ＋ 加回来时要重新下载。",
+                        "\(pack.name.en) is removed from your input languages too. It takes \(packs.sizeText(pack)); adding it back with + downloads it again."))
             }
         }
     }
@@ -2472,14 +2440,8 @@ struct SettingsView: View {
             (packToRemove, packToDelete) = (nil, nil)
             shown()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            model.refreshJargonInBackground()  // the list may have been edited in the text editor
-            model.readExtensionDigests()  // and an extension source's files, which its suggestions' switch shows
-            model.refreshNotesFolder()  // a volume mounted or unmounted meanwhile
-            model.refreshRecentQuestions()
-            // So may the settings, or the input method's menu changed one: read off the main thread (the window becomes
-            // key as it opens, too). Back from Terminal after `aws sso login`, say: the AWS profile's line read again.
-            model.reloadIfChangedOffMainForKeyWindow()
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+            model.windowBecameKey(note.object)  // its own, or a sheet on it, reads again (`SettingsWindow.concerns`)
         }
         // Settings back in front (the input method's process active again), not any window of it becoming key.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -2606,7 +2568,7 @@ struct SettingsView: View {
     /// What a language's chip says about its pack: the version, its size, where it came from, and Remove….
     @ViewBuilder private func packInfo(_ pack: LanguagePack) -> some View {
         if case let .installed(record) = packs.state(pack) {
-            let size = ByteCountFormatter.string(fromByteCount: packs.store.size(pack), countStyle: .file)
+            let size = packs.sizeText(pack)
             LabeledContent {
                 Button(tr("移除…", "Remove…")) { packToDelete = pack }
             } label: {
@@ -2892,7 +2854,7 @@ struct SettingsView: View {
                             Text(model.config.commandTrigger + entry.name).font(.body.monospaced())
                             Text(entry.version).font(.caption).foregroundStyle(.secondary)
                         }
-                        Text(entry.summary?.text(chinese: UIText.chinese) ?? "").foregroundStyle(.secondary).lineLimit(2)
+                        Text(PanelPresenter.withTrigger(entry.summary?.text(chinese: UIText.chinese) ?? "", model.config.commandTrigger)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Text(libraryContacts(entry)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -3015,14 +2977,13 @@ final class SettingsWindow {
     /// Whether the window is open (an update opens it again once the input method restarts).
     var isVisible: Bool { window?.isVisible == true }
 
-    /// The window's settings saved as closing it saves them, the fields typed in without ⏎ (a model ID, the region)
-    /// too: before the input method ends (it quits for an update, SIGTERM). Nothing is written when nothing changed.
-    func save() { model?.save() }
+    /// Use only an existing model. Opening the settings for the first time here would read the file on main.
+    func saveOnQuit() -> (@Sendable () -> Void)? { model?.saveOnQuit() }
 
     /// Shows the window on `page` (already open: it turns to it), and outlines `spot` there if given (`SettingsModel.spot`);
     /// `card`, one of Settings → AI's choices, is pointed at among them (`SettingsModel.point`).
-    func show(page: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil) {
-        show(opening: page)
+    func show(page: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil, activating: Bool = false) {
+        show(opening: page, activating: activating)
         model?.point(at: spot, card: card)
         NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": page.rawValue])
     }
@@ -3031,19 +2992,19 @@ final class SettingsWindow {
     var spot: SettingsSpot? { model?.spot }
 
     /// Shows the window; opened now, it starts on General.
-    func show() { show(opening: nil) }
+    func show(activating: Bool = false) { show(opening: nil, activating: activating) }
 
     /// The settings the window shows, kept once built (closed, the window keeps them too): the start's step 3 shows the
     /// same ones (`StartWindow`), so the config file and the AWS files are read for both once, and what one looks at (a
     /// CLI's sign-in) the other sees. Built now, with the config file as it is, if there are none for it yet.
     var settings: SettingsModel {
         if let model, model.configURL == Config.defaultURL { return model }
-        let model = SettingsModel()
+        let model = OffMainPublishLog.watched(SettingsModel())
         self.model = model
         return model
     }
 
-    private func show(opening page: SettingsPage?) {
+    private func show(opening page: SettingsPage?, activating: Bool = false) {
         AgentAvailability.forget()  // an agent may have been installed meanwhile
         if let window, let model, !window.isVisible, model.configURL == Config.defaultURL {
             // Opened again: the window and its settings as they were kept since it was closed (building them again took
@@ -3084,10 +3045,13 @@ final class SettingsWindow {
             self.window = window
         }
         EditMenu.install()  // ⌘V, ⌘C, ⌘X, ⌘A, ⌘Z in the window's fields
-        // The input method is an agent app: activate it so the window can take keyboard focus. If macOS
-        // doesn't grant activation (another app is active), still put the window in front; a click
-        // into it then activates it.
-        NSApp.activate()
+        // The input method is an agent app: activate it so the window can take keyboard focus. Asked for in another app
+        // (`@settings` typed in TextEdit, its row picked), plain `activate()` is only a request the active app never
+        // yields to (macOS 14's cooperative activation): the window came up inactive, its controls grey. So on the user's
+        // own request (`activating`: the menu, `@settings`, its row in the list) it activates regardless; shown by itself
+        // (at launch, after an update) it only asks, never taking the keys from the app in front. Not granted, the window
+        // is put in front anyway; a click into it then activates it.
+        if activating { NSApp.activate(ignoringOtherApps: true) } else { NSApp.activate() }
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
     }
@@ -3097,31 +3061,6 @@ final class SettingsWindow {
 final class AuthPresenter: NSObject, ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         MainActor.assumeIsolated { NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor() }
-    }
-}
-
-/// OpenAI-compatible services offered under "Common Services…": their base URLs (a model to start
-/// with only where its ID is long-standing; otherwise the model is typed in).
-struct CompatibleService: Identifiable {
-    let name: String
-    let baseURL: String
-    let model: String?
-    var id: String { baseURL }
-
-    static var all: [CompatibleService] {
-        [
-            CompatibleService(name: "OpenAI", baseURL: "https://api.openai.com/v1", model: "gpt-6-luna"),
-            CompatibleService(name: "DeepSeek", baseURL: "https://api.deepseek.com/v1", model: "deepseek-chat"),
-            CompatibleService(name: tr("通义千问（阿里云百炼）", "Qwen (Alibaba Cloud Model Studio)"),
-                              baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: nil),
-            CompatibleService(name: tr("通义千问（海外）", "Qwen (international)"),
-                              baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: nil),
-            CompatibleService(name: tr("Kimi（月之暗面）", "Kimi (Moonshot)"), baseURL: "https://api.moonshot.cn/v1", model: nil),
-            CompatibleService(name: tr("智谱 GLM", "Zhipu GLM"), baseURL: "https://open.bigmodel.cn/api/paas/v4", model: nil),
-            CompatibleService(name: tr("硅基流动", "SiliconFlow"), baseURL: "https://api.siliconflow.cn/v1", model: nil),
-            CompatibleService(name: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", model: nil),
-            CompatibleService(name: tr("本机 Ollama", "Ollama on this Mac"), baseURL: "http://localhost:11434/v1", model: nil),
-        ]
     }
 }
 

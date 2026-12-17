@@ -38,6 +38,10 @@ struct KeyCap: View, Animatable {
         set { alone = newValue }
     }
 
+    /// A line one pixel wide at `displayScale`: 0.5 pt at 2x, a whole point at 1x and at a scale that isn't one (0, or
+    /// not a number), so that a line is never infinitely wide.
+    static func hairline(displayScale: CGFloat) -> CGFloat { displayScale >= 1 ? 1 / displayScale : 1 }
+
     /// How much the one in use shows as such (ring, accent, held down): all of it until, turning into the magic key, it
     /// is past half way; none at the end.
     private var mark: CGFloat { chosen ? min(1, max(0, 1 - alone) / 0.45) : 0 }
@@ -48,8 +52,7 @@ struct KeyCap: View, Animatable {
         // Down: pressed, or held down as the one in use; less of its side shows, and no shadow.
         let down = max(pressed ? Self.chosenDepth : 0, Self.chosenDepth * mark)
         let standing = 1 - down / Self.chosenDepth
-        // 0.5 pt, a whole pixel on a 1x screen.
-        let hairline = 1 / max(displayScale, 1)
+        let hairline = Self.hairline(displayScale: displayScale)
         ZStack {
             shape.fill(sideColor).offset(y: Self.side.down + (Self.side.standing - Self.side.down) * standing)
             face(shape)
@@ -196,6 +199,9 @@ enum KeyLegend {
             x += advance.width
         }
         let box = path.boundingBoxOfPath
+        // Nothing drawn (" ", or a character the font has no outline for): no box to center on (`CGRect.null`, its corner
+        // at infinity), so no shape, rather than one moved out to infinity.
+        guard !box.isNull, [box.minX, box.minY, box.width, box.height].allSatisfy(\.isFinite) else { return Path() }
         return Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
     }
 }
@@ -219,7 +225,7 @@ private struct KeyboardFrame: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let dark = scheme == .dark
-        let hairline = 1 / displayScale
+        let hairline = KeyCap.hairline(displayScale: displayScale)
         let colors = dark ? [Self.gray(0x55, blue: 0x5A), Self.gray(0x48, blue: 0x4C)]
                           : [Self.gray(0xDC, blue: 0xDA), Self.gray(0xD8, blue: 0xD6)]
         shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))

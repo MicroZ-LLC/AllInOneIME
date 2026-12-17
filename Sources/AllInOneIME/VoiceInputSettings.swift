@@ -22,7 +22,13 @@ struct VoiceInputRows: View {
             fnKeyAction = VoiceInput.fnKeyAction
         }
         if model.config.voiceInput { limitRow }
-        if VoiceInput.isSupported {
+        if VoiceInput.isSupported, let ready = voiceReady {
+            // Nothing to do: one quiet line for the three (owner, 0.7.8: three status rows read as settings to change),
+            // a spinner on it while the models are still being looked at (no three rows that then fold into one).
+            LabeledContent(tr("语音模型和麦克风", "Speech models and microphone")) {
+                if ready { Text(tr("都已就绪", "Ready")).foregroundStyle(.secondary) } else { ProgressView().controlSize(.small) }
+            }
+        } else if VoiceInput.isSupported {
             ForEach([Language.chinese, .english], id: \.self) { language in
                 LabeledContent(tr("\(language.displayName)语音模型", "\(UIText.name(language)) speech model")) {
                     modelStatus(language)
@@ -39,6 +45,14 @@ struct VoiceInputRows: View {
         } else {
             Text(tr("需要 macOS 26 或更新版本。", "Needs macOS 26 or later.")).font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// The microphone allowed and neither speech model missing or downloading: nothing to do, said in one line (true
+    /// both installed, false one still being looked at); nil, a row each, with what to do (download, allow).
+    private var voiceReady: Bool? {
+        guard case .granted = model.microphone, model.voiceError == nil else { return nil }
+        let installed = [Language.chinese, .english].map { model.modelProgress[$0] == nil ? model.installedModels[$0] : false }
+        return installed.contains(false) ? nil : !installed.contains(nil)
     }
 
     /// How long hands-free talking goes on in all: the minutes offered, and one set by hand in the file among them.

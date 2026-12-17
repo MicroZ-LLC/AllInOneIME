@@ -23,9 +23,9 @@ public struct Config: Codable, Equatable, Sendable {
     public var temperature: Double?
     /// Network idle timeout for one conversion request.
     public var timeoutSeconds: Double
-    /// Rewrite presets offered after the three main versions, in this order (names from
-    /// `RewriteStyle.catalog`, e.g. "润色" polish, "简洁" concise, "正式" formal); empty = main versions only.
-    /// Rewrites are in the language the sentence was typed in.
+    /// The rewrite styles a file from before 0.7.8 has (names from `RewriteStyle.catalog`): no setting any more, only
+    /// read, for the improve prompt they stand for until the file is moved on (`migratedImprovePrompt`,
+    /// `writeRewriteStyleMigration`); never written.
     public var rewriteStyles: [String]
     /// Language of the three main versions (1–3): a sentence in another language is translated,
     /// one already in this language is polished. Always the first of `outputLanguages`.
@@ -95,6 +95,9 @@ public struct Config: Codable, Equatable, Sendable {
     public var uiLanguage: String?
     /// The user's own @ commands, after the built-in ones (see `CustomCommand`).
     public var customCommands: [CustomCommand]
+    /// What of the preset AI commands (`PresetCommand`: `improve`, `translate`) differs from their defaults, by id
+    /// (`PresetOverride`); no entry: the default. An entry this version doesn't know is kept.
+    public var presetCommands: [String: PresetOverride] = [:]
     /// The entries of `customCommands` in the file this version can't read (a later one's type): kept as they are and
     /// written back after the others, never offered. Their names are taken (`unreadCustomCommandNames`).
     public var unreadCustomCommands: [AIConfig.JSONValue] = []
@@ -141,15 +144,16 @@ public struct Config: Codable, Equatable, Sendable {
     /// `@agent` typed in Chrome takes the page along (`PageContext`: the field, its form, the selection, the visible text),
     /// when the input method may use Accessibility. On by default.
     public var agentPageContext: Bool
+    /// Who the user is in the window in front (Settings → Privacy → Your name): their names as others see them there,
+    /// separated by commas (display names in Slack, WeChat, mail). Said to the AI only with a request that takes the
+    /// window (`Prompt.yourName`). Empty by default: nothing fills it in.
+    public var yourName: String = ""
     /// `@agent` with Claude Code runs as a Claude Code background session, with a notification when it's done
     /// (false: an interactive session in Terminal). Other agents always open in Terminal.
     public var claudeInBackground: Bool
     /// `@question` keeps the last few questions and answers on this Mac (`QuestionHistory`) and lists them when nothing
     /// is typed after it. On by default.
     public var rememberQuestions: Bool
-    /// Rounds of an `@question` conversation in the panel before it suggests going on elsewhere (`QuestionChat`):
-    /// 5 by default, 2–10. Only in the file.
-    public var questionRounds: Int
     /// Where an `@question` conversation can go on (`ChatHandoff`), in this order, the first the default; nil: the
     /// default list (`ChatHandoff.defaultList`). `agent` (`.atAgent`) in it is whatever `@agent` hands to.
     public var questionContinueIn: [ChatHandoff.Destination]?
@@ -319,13 +323,14 @@ public struct Config: Codable, Equatable, Sendable {
         #else
         let path = typed
         #endif
-        return URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        // A file's name, never looked up: whether it is a folder is asked of the file system otherwise, on every key (the
+        // jargon list followed, `LiveJargon`), where the file may be on a network volume.
+        return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: false)
     }
 
     public init(
         awsProfile: String, region: String?, modelId: String,
         maxTokens: Int, temperature: Double?, timeoutSeconds: Double,
-        rewriteStyles: [String] = RewriteStyle.defaultNames,
         outputLanguage: OutputLanguage = .english, outputLanguages: [OutputLanguage]? = nil,
         inputLanguages: [Language] = [.english], defaultInput: Language = .english,
         voiceInput: Bool = false, jargonFile: String? = nil,
@@ -343,7 +348,7 @@ public struct Config: Codable, Equatable, Sendable {
         self.maxTokens = maxTokens
         self.temperature = temperature
         self.timeoutSeconds = timeoutSeconds
-        self.rewriteStyles = rewriteStyles
+        self.rewriteStyles = RewriteStyle.defaultNames
         self.outputLanguage = outputLanguage
         self.outputLanguages = outputLanguages ?? [outputLanguage]
         self.inputLanguages = inputLanguages
@@ -365,7 +370,6 @@ public struct Config: Codable, Equatable, Sendable {
         self.agentPageContext = true
         self.claudeInBackground = true
         self.rememberQuestions = true
-        self.questionRounds = QuestionChat.defaultRounds
         self.questionContinueIn = nil
         self.questionBackend = nil
         self.menuBarIcon = true
@@ -400,22 +404,20 @@ public struct Config: Codable, Equatable, Sendable {
         // Three main versions plus the rewrites; only generated tokens are billed.
         maxTokens: 2000,
         temperature: 0.3,
-        timeoutSeconds: 15,
-        rewriteStyles: RewriteStyle.defaultNames
+        timeoutSeconds: 15
     )
-
-    /// The default `maxTokens` before 0.6.7, which a config file of then holds: read as `Config.default`'s.
-    static let oldDefaultMaxTokens = 1000
 
     /// Every key a config file may hold (`allKeys`: what the Assistant's checks and changes know as the config's own).
     enum CodingKeys: String, CodingKey, CaseIterable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
-        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, claudeInBackground, agent, agentCommand, agentPageContext
+        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext, yourName
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
+        // `questionRounds`: before 0.7.8 the rounds of an @question conversation; an upgraded user's file may still hold
+        // it, and nothing reads or writes it now (`retiredKeys`).
         case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
         case redaction
         case autocomplete
@@ -434,14 +436,20 @@ public struct Config: Codable, Equatable, Sendable {
         region = try c.decodeIfPresent(String.self, forKey: .region) ?? d.region
         modelId = try c.decodeIfPresent(String.self, forKey: .modelId) ?? d.modelId
         // 1000 was the default before 0.6.7, and every config written until then holds it (the default is written too):
-        // it is the old default, not a limit the user chose, and reads as today's. Any other value stays as it is.
-        maxTokens = try c.decodeIfPresent(Int.self, forKey: .maxTokens).flatMap { $0 == Self.oldDefaultMaxTokens ? nil : $0 }
-            ?? d.maxTokens
+        // it is the old default, not a limit the user chose, and reads as today's. Any other value stays as it is, at most
+        // Int32.max either side of 0: the Claude API's and Gemini's requests add room for thinking to it
+        // (`HTTPProviders.thinkingHeadroom`), which past Int.max would trap, and a follow-up question's fit takes it from
+        // the context (`QuestionChat.fitting`), which below Int.min would. One below 1 stays so, for Doctor to report.
+        maxTokens = try c.decodeIfPresent(Int.self, forKey: .maxTokens)
+            .flatMap { $0 == Self.oldDefaultMaxTokens ? nil : min(max($0, -Int(Int32.max)), Int(Int32.max)) } ?? d.maxTokens
         // An explicit `null` disables temperature; an absent key keeps the default.
         temperature = c.contains(.temperature)
             ? try c.decodeIfPresent(Double.self, forKey: .temperature)
             : d.temperature
-        timeoutSeconds = try c.decodeIfPresent(Double.self, forKey: .timeoutSeconds) ?? d.timeoutSeconds
+        // A day at most either way: a hand-edited number no Int or Duration holds (1e300) would trap where it is used
+        // (Settings shows it as an Int, the on-device model's watchdog makes a Duration of it). Doctor still reports one
+        // not above 0.
+        timeoutSeconds = try c.decodeIfPresent(Double.self, forKey: .timeoutSeconds).map { min(max($0, -86_400), 86_400) } ?? d.timeoutSeconds
         rewriteStyles = try c.decodeIfPresent([String].self, forKey: .rewriteStyles) ?? d.rewriteStyles
         // A file from before languages could be added had both, in the menu and on Shift: it keeps them.
         outputLanguages = try c.decodeIfPresent([OutputLanguage].self, forKey: .outputLanguages) ?? [.english, .chinese]
@@ -470,11 +478,11 @@ public struct Config: Codable, Equatable, Sendable {
         // read otherwise (a value of the wrong kind) is refused alone (decision 25); neither is an error for the file.
         let entries = try c.decodeIfPresent([CustomCommand.Entry].self, forKey: .customCommands)
         customCommands = entries?.compactMap(\.command) ?? d.customCommands
-        let unread = entries?.compactMap(\.unread) ?? []
-        unreadCustomCommands = unread
-        if !unread.isEmpty {
-            Self.log.notice("kept \(unread.count) custom command(s) of a type this version doesn't know, to write back as "
-                            + "they are: " + unread.compactMap(CustomCommand.Entry.name).map { "@" + $0 }.joined(separator: ", "))
+        presetCommands = Self.decodePresets(c)
+        unreadCustomCommands = entries?.compactMap(\.unread) ?? []
+        if !unreadCustomCommands.isEmpty {
+            let names = unreadCustomCommands.compactMap(CustomCommand.Entry.name).map { "@" + $0 }.joined(separator: ", ")
+            Self.log.notice("kept \(unreadCustomCommands.count) custom command(s) of a type this version doesn't know, to write back as they are: " + names)
         }
         refusedCustomCommands = entries?.compactMap(\.refused) ?? []
         if !refusedCustomCommands.isEmpty {
@@ -492,10 +500,9 @@ public struct Config: Codable, Equatable, Sendable {
         // A kind this version doesn't know (a later one's) is Claude Code, not an error.
         agent = (try? c.decodeIfPresent(AgentKind.self, forKey: .agent)).flatMap { $0 } ?? d.agent
         agentCommand = try c.decodeIfPresent([String].self, forKey: .agentCommand) ?? d.agentCommand
-        agentPageContext = try c.decodeIfPresent(Bool.self, forKey: .agentPageContext) ?? d.agentPageContext
+        (agentPageContext, yourName) = try Self.decodeFront(c, default: d)
         claudeInBackground = try c.decodeIfPresent(Bool.self, forKey: .claudeInBackground) ?? d.claudeInBackground
         rememberQuestions = try c.decodeIfPresent(Bool.self, forKey: .rememberQuestions) ?? d.rememberQuestions
-        questionRounds = QuestionChat.rounds((try? c.decodeIfPresent(Int.self, forKey: .questionRounds)).flatMap { $0 } ?? d.questionRounds)
         questionContinueIn = Self.questionContinueIn(in: c)
         questionBackend = Self.questionBackend(in: c)
         sessionMCP = (try? c.decodeIfPresent([String: [String: [String]]].self, forKey: .sessionMCP)).flatMap { $0 } ?? [:]
@@ -672,7 +679,6 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(maxTokens, forKey: .maxTokens)
         try c.encode(temperature, forKey: .temperature)
         try c.encode(timeoutSeconds, forKey: .timeoutSeconds)
-        try c.encode(rewriteStyles, forKey: .rewriteStyles)
         try c.encode(outputLanguage, forKey: .outputLanguage)
         try c.encode(outputLanguages, forKey: .outputLanguages)
         try c.encode(inputLanguages, forKey: .inputLanguages)
@@ -688,6 +694,7 @@ public struct Config: Codable, Equatable, Sendable {
         for command in customCommands { try commands.encode(command) }
         for entry in refusedCustomCommands { try commands.encode(entry.json) }
         for entry in unreadCustomCommands { try commands.encode(entry) }
+        try encodePresets(into: &c)  // and an earlier version's rewrite styles, until they are moved into it
         try c.encode(extensionFolders, forKey: .extensionFolders)
         try c.encode(findRaycastScripts, forKey: .findRaycastScripts)
         try c.encode(hiddenExtensionFolders, forKey: .hiddenExtensionFolders)
@@ -697,7 +704,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(extensionPreferences, forKey: .extensionPreferences)
         try c.encode(agent, forKey: .agent)
         try c.encode(agentCommand, forKey: .agentCommand)
-        try c.encode(agentPageContext, forKey: .agentPageContext)
+        try encodeFront(into: &c)
         try c.encode(claudeInBackground, forKey: .claudeInBackground)
         try encodeQuestions(into: &c)
         try c.encode(menuBarIcon, forKey: .menuBarIcon)
@@ -838,14 +845,6 @@ public struct Config: Codable, Equatable, Sendable {
     }
 }
 
-/// The candidate panel's layout for a word being typed (`Config.candidateLayout`).
-public enum CandidateArrangement: String, Codable, CaseIterable, Sendable {
-    /// One under the other, numbered on the left (↑↓ move, -/= turn the page): what 0.6.2 and earlier showed.
-    case vertical
-    /// Side by side, as macOS's own panel (← → move, ↑↓ or -/= turn the page): the default.
-    case horizontal
-}
-
 /// The key that switches the input language (`Config.switchKey`).
 public enum SwitchKey: String, Codable, CaseIterable, Sendable {
     /// A tap of Shift: the default.
@@ -875,6 +874,9 @@ extension Optional where Wrapped == String {
 
 extension Config {
     static let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "config")
+
+    /// The default `maxTokens` before 0.6.7, which a config file of then holds: read as `Config.default`'s.
+    static let oldDefaultMaxTokens = 1000
 }
 
 extension CustomCommand {

@@ -8,9 +8,10 @@ import Foundation
 public struct PanelPresenter {
     /// `text` with "@" before a command's name ("@calculator 23*17") written with `trigger`; an "@" not followed by a
     /// letter (an address's, "%@") left as it is.
-    static func withTrigger(_ text: String, _ trigger: String) -> String {
+    public static func withTrigger(_ text: String, _ trigger: String) -> String {
         guard trigger != "@" else { return text }
-        return commandAt.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: trigger)
+        // The trigger as it is: "$" is one, and a template's "$" names a group.
+        return commandAt.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: NSRegularExpression.escapedTemplate(for: trigger))
     }
 
     /// An "@" before a command's name (`withTrigger`), compiled once: each row of the command list asks, with each key.
@@ -90,8 +91,8 @@ public struct PanelPresenter {
         self.weekStats = weekStats
     }
 
-    /// The most of an earlier question or answer of a conversation shown (the latest answer is shown whole, up to
-    /// `latestLimit`).
+    /// The most of an earlier round's version a conversation shows, on one line (`PanelModel.Row.compact`); the rest of
+    /// it, up to `latestLimit` each.
     public static let earlierLimit = 160
     public static let latestLimit = 4000
 
@@ -103,14 +104,14 @@ public struct PanelPresenter {
 
     /// The model that writes the AI's results, by the name the settings give it ("Claude Haiku 4.5"); "AI" for one they
     /// don't name.
-    private var modelName: String {
+    var modelName: String {
         let config = config.applying(app: app)
         if config.provider == .apple { return "Apple Intelligence" }
         return SuggestedModel.suggested(for: config.provider).first { $0.id == config.modelId }?.title ?? "AI"
     }
 
     /// The time the last result took ("1.2s"), or that it was cached.
-    private var time: String? { fromCache ? t.tr("缓存", "cached") : elapsed.map { String(format: "%.1fs", $0) } }
+    var time: String? { fromCache ? t.tr("缓存", "cached") : elapsed.map { String(format: "%.1fs", $0) } }
 
     /// Who answered an `@question` (`answer`), short: "Claude Code · new conversation · 12k tokens", "AI provider".
     func answeredBy(_ answer: Answer) -> String {
@@ -219,12 +220,8 @@ public struct PanelPresenter {
                     return Row(label: choice.label, text: SessionText.preview(choice.text),
                                comment: t.when(reminder), kind: .candidate)
                 case .issue:
-                    // To confirm: the issue's title (none: written on GitHub); what goes with it is the status below. Return
-                    // opens it (its label).
-                    return Row(label: enter,
-                               text: choice.text.isEmpty ? t.tr("（标题在 GitHub 上写）", "(write the title on GitHub)") : choice.text,
-                               comment: t.tr("在 GitHub 上新建问题", "new issue on GitHub"), kind: .translation,
-                               icon: composer.activeCommand.map(IconToken.command))
+                    // To confirm: the issue's title, its draft's first lines (PanelPresenter+Report.swift).
+                    return reportRow(choice, composer)
                 }
             }
             // Only rows a click picks light up under the pointer (not one still coming in).
@@ -235,6 +232,8 @@ public struct PanelPresenter {
             if composer.choicesArePaged { pagedFrom = composer.choicesFirstShown }
             let command = composer.activeCommand
             switch composer.phase {
+            case _ where command?.kind == .report:
+                reportPanel(&model, composer)  // written, then to confirm (PanelPresenter+Report.swift)
             case .translating:
                 // Translate as You Type translates into its own target, whatever the config's output language is.
                 let polishing = !composer.modeTranslating && config.writtenLanguage(of: composer.selectionInUse ?? composer.sentText).isSame(as: config.outputLanguage)
@@ -246,13 +245,13 @@ public struct PanelPresenter {
                     : command == .tasks ? t.tr("读取后台任务…", "Reading the background tasks…")
                     : command?.kind == .message ? t.tr("运行句中的命令…", "Running the commands in the message…")
                     : polishing ? t.tr("AI 润色中…", "Polishing…") : t.tr("AI 翻译中…", "Translating…"))
-                let refining = composer.refineHistory.last.map {
-                    t.tr("按「\(SessionText.preview($0, limit: 40))」修改中…", "Refining: \(SessionText.preview($0, limit: 40))…")
-                }
+                let refining = composer.refineHistory.last.map { t.tr("按「\(SessionText.preview($0, limit: 40))」修改中…", "Refining: \(SessionText.preview($0, limit: 40))…") }
                 model.status = choices.count <= 1 ? .loading(composer.isRefining ? refining ?? loading : loading) : .none
                 // An AI writing versions (or an answer): their places held until they are in, three at most (one answer),
                 // and who writes them; Esc cancels (back to the draft).
                 let writing = command == nil || command?.kind == .convert, answering = command?.kind == .generate && command?.script == nil
+                // Their rows will be numbered (`@reply`'s three too): the shell keeps the panel's left edge where they will be.
+                model.numberedRowsComing = writing || answering
                 if writing || answering, !composer.isRefining, choices.first?.kind == .original {
                     model.pending = max(0, (writing ? 3 : 1) - (choices.count - 1))
                     model.note = t.tr("\(modelName) 在写…", "\(modelName) is writing…")
@@ -266,22 +265,14 @@ public struct PanelPresenter {
                     : command?.script != nil ? t.tr("运行中… · Esc 停止", "Running… · Esc stop")
                     : composer.isRefining ? t.tr("修改中… · 可以接着打下一步要求 · Esc 回到上一版",
                                                "Refining… · type the next step meanwhile · Esc previous results")
-                    : t.tr("生成中… · 0 原文 · Esc 返回", "Generating… · 0 original · Esc back")
+                    : loading + t.tr(" · 0 原文 · Esc 返回", " · 0 original · Esc back")  // the status's word (owner, 0.7.8)
             case .choosing where command?.kind == .message:
                 model.footer = t.tr("\(enter) 发送 · Esc 返回修改", "\(enter) send · Esc back to editing")
-            case .choosing where command?.kind == .report:
-                // Everything the page will hold besides the title, before it opens.
-                if let issue = composer.pendingIssue {
-                    model.status = .list(t.tr("会一起填进去（不含你打的其他字、路径、密钥和命令名）：",
-                                              "Also filled in (no other text you typed, no paths, keys or command names):"),
-                                         items: issue.lines)
-                }
-                model.footer = t.tr("\(enter) 在浏览器打开，在 GitHub 上点提交 · Esc 返回", "\(enter) open in the browser, submit it on GitHub · Esc back")
             case .choosing where composer.offersMoreReplies && composer.refineLine == nil && composer.refineError == nil:
                 // @reply's three: ⌘R three more; a letter starts an instruction for them, as for any AI's results.
                 model.footer = t.tr("\(terms.again) 再写三条 · 打字后 \(shiftEnter) 修改 · 空格 / \(enter) 上屏 · 数字选择 · Esc 返回",
                                     "\(terms.again) three more · Type, \(shiftEnter) refine · Space / \(enter) insert · digits pick · Esc back")
-                model.hints = [insert, PanelModel.Hint(terms.again, t.tr("再写三条", "three more"))]
+                model.hints = [insert, PanelModel.Hint(terms.again, t.tr("再写三条", "three more")), PanelModel.Hint("Esc", t.tr("返回", "back"))]
                 model.detail = time
             case .choosing where command == .tasks:
                 model.footer = terms.terminal == .terminalApp
@@ -381,8 +372,8 @@ public struct PanelPresenter {
             if let command = composer.draftCommand {
                 // Pinyin (or Hindi) in an @ command: the action key converts it and runs the command.
                 // Japanese pasted into it is no input language: told by the text itself (`Language.isJapanese`).
-                let action = t.action(command, input: composer.textLanguage(config: config), config: config, draft: composer.draft,
-                                      terms: terms, text: Language.isJapanese(composer.sentText) ? composer.sentText : nil)
+                let action = t.action(command, input: composer.textLanguage(config: config), config: config, draft: composer.draft, terms: terms,
+                                      text: Language.isJapanese(composer.sentText) ? composer.sentText : nil, commands: composer.commands)
                 model.footer = t.tr("空格 选词 · \(name(key)) \(action)", "Space picks · \(name(key)) to \(action)")
             } else {
                 model.footer = SessionText.translateModeFooter(composer, language: language, terms: terms)
@@ -452,22 +443,8 @@ public struct PanelPresenter {
             pagedFrom = composer.recipientFirstShown
             if let note = composer.recipientNote { model.status = .hint(note) }
             model.footer = t.tr("\(enter) / Tab 选择收件人 · ↑↓ · Esc 取消", "\(enter) / Tab pick the recipient · ↑↓ · Esc cancel")
-        } else if !composer.questionMatches.isEmpty {
-            // "@question " and nothing (or a few words) after it: the recent questions with them, newest first; one picked
-            // shows its saved answer.
-            let digits = composer.questionDigitsPick, key = name(composer.actionKey)
-            model.rows = composer.questionMatches.enumerated().map { index, entry in
-                Row(label: digits ? String(index + 1) : "", text: SessionText.preview(entry.question.replacingOccurrences(of: "\n", with: " ")),
-                    comment: t.ago(entry.date), kind: .candidate)
-            }
-            model.highlighted = composer.questionHighlight
-            model.status = .hint(composer.sentText.isEmpty
-                                 ? t.tr("最近问过的：选一个看当时的答案，或者写新问题", "Recently asked: pick one to see its answer again, or write a new question")
-                                 : SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms))
-            model.footer = composer.questionHighlight != nil
-                ? t.tr("\(key) 看保存的答案 · ↑↓ 选择 · Esc 清除", "\(key) show the saved answer · ↑↓ choose · Esc clear")
-                : digits ? t.tr("数字 / ↑↓ 选一个看答案 · \(paste) 粘贴 · Esc 清除", "Digits / ↑↓ pick one to see its answer · \(paste) paste · Esc clear")
-                : t.tr("\(key) 问这个新问题 · ↑↓ 选一个看答案 · Esc 清除", "\(key) ask it · ↑↓ pick one to see its answer · Esc clear")
+        } else if !composer.questionMatches.isEmpty || !composer.questionAskRows.isEmpty {
+            questionPanel(composer, into: &model)  // PanelPresenter+Question.swift
         } else if !composer.draft.isEmpty {
             // An @ command with what follows it (a command being typed is the palette, above).
             model.status = .hint(SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms))
@@ -509,16 +486,17 @@ public struct PanelPresenter {
         var parts = model.footer.isEmpty ? [] : model.footer.components(separatedBy: " · ")
         parts.insert(keys, at: parts.firstIndex { $0.hasPrefix("↑↓") }.map { $0 + 1 } ?? min(1, parts.count))
         model.footer = parts.joined(separator: " · ")
-        if !model.hints.isEmpty { model.hints.insert(PanelModel.Hint("← →", t.tr("翻页", "page")), at: min(1, model.hints.count)) }
+        // Three keys at most: Esc gives its place to the page's (`@reply`'s replies on two pages).
+        if !model.hints.isEmpty { model.hints.insert(PanelModel.Hint("← →", t.tr("翻页", "page")), at: min(1, model.hints.count)); if model.hints.count > 3 { model.hints.removeAll { $0.key == "Esc" } } }
     }
 
     // MARK: - Pinyin beside rows that aren't its candidates
 
     /// Pinyin composed with rows that aren't its candidates (one @'s after the magic key; the results, or a conversation,
     /// a follow-up is typed after): its candidates on a line of their own, which the shells draw on the side of the panel
-    /// nearest the caret, and what Space does at its end.
-    private func candidatesLine(_ composer: Composer, into model: inout PanelModel) {
-        guard composer.engineState.isComposing, composer.oneAt != nil || composer.refineIsComposing else { return }
+    /// nearest the caret, and what Space does at its end. None while it has no candidates (Zhuyin's, all of it picked).
+    func candidatesLine(_ composer: Composer, into model: inout PanelModel) {
+        guard composer.engineState.isComposing, !composer.engineState.candidates.isEmpty, composer.oneAt != nil || composer.refineIsComposing else { return }
         model.candidates = composer.engineState.candidates.map { "\($0.label) \($0.text)" }.joined(separator: "   ")
         model.candidatesHighlighted = composer.engineState.highlighted
         model.candidatesHint = PanelModel.Hint(t.tr("空格", "Space"), t.tr("选词", "picks a word"))
@@ -526,7 +504,7 @@ public struct PanelPresenter {
 
     /// A follow-up's pinyin composed after results (`Composer.refineIsComposing`): the rows stay as they are, the footer
     /// says what the keys do meanwhile (`footer`), and its keys are those after Space, which the candidates' line says.
-    private func followUpComposing(footer: String, into model: inout PanelModel) {
+    func followUpComposing(footer: String, into model: inout PanelModel) {
         let space = t.tr("空格", "Space")
         model.footer = footer
         model.hints = PanelModel(footer: footer).footerHints.hints.filter { $0.key != space }
@@ -538,111 +516,7 @@ public struct PanelPresenter {
         return true
     }
 
-    // MARK: - An @question conversation
-
-    /// The panel of an `@question` conversation (`Composer.isQuestionChat`): the next question's line at the top (or where
-    /// the conversation can go on, after its last round or ⌘⏎), then the rounds, oldest first, as 问/答 (Q/A) rows, the
-    /// earlier ones dimmed and shortened, the latest answer in full. The panel grows with them up to about half the
-    /// screen, then scrolls, the latest at the bottom (`PanelModel.transcript`). While the next question's pinyin is
-    /// composed, all of it stays, its candidates on a line of their own (`PanelModel.candidates`).
-    func chatModel(for composer: Composer) -> PanelModel {
-        var model = PanelModel()
-        model.transcript = true
-        let rounds = composer.chatRounds
-        let choices = composer.choices
-        let answering: Bool
-        if case .translating = composer.phase { answering = true } else { answering = false }
-        func line(_ text: String) -> String { text.split(whereSeparator: \.isNewline).joined(separator: " ↵ ") }
-        for (index, round) in rounds.enumerated() {
-            let latest = index == rounds.count - 1
-            model.rows.append(PanelModel.Row(label: "", text: t.tr("问：", "Q: ") + SessionText.preview(line(round.question), limit: Self.earlierLimit),
-                                             kind: .original, pickable: false, choice: nil))
-            let answer = latest ? SessionText.preview(round.answer, limit: Self.latestLimit)
-                : SessionText.preview(line(round.answer), limit: Self.earlierLimit)
-            let choice = choices.indices.contains(index) ? choices[index] : nil
-            model.rows.append(PanelModel.Row(label: String(index + 1), text: t.tr("答：", "A: ") + answer,
-                                             kind: latest ? .translation : .original, isComplete: choice?.isComplete ?? true,
-                                             pickable: choice.map(Composer.picks) ?? false, choice: index))
-        }
-        model.highlighted = 2 * composer.highlighted + 1
-        // The values hidden from the AI, and an answer whose placeholder it changed past telling.
-        if hidden > 0 {
-            let original = rounds.first?.question ?? ""
-            for (index, choice) in choices.enumerated() where choice.isComplete && Redaction.isAltered(choice.text, original: original) {
-                let row = 2 * index + 1
-                if model.rows.indices.contains(row) { model.rows[row].comment = PanelRedaction.changed(language: language) }
-            }
-        }
-        // On top: where the conversation can go on (and what was typed to take along), or the next question, the caret
-        // after what is typed.
-        let typed = composer.refineLine ?? ""
-        if composer.showsHandoff {
-            let title = composer.chatAtLimit
-                ? t.tr("已经聊了 \(composer.chatRound) 轮：在 Claude 或别的 AI 里接着聊", "\(composer.chatRound) rounds in: continue in Claude or another AI")
-                : t.tr("在 Claude 或别的 AI 里接着聊", "Continue in Claude or another AI")
-            // Each its number, ⌥ and it picks it, said in the footer (owner, 0.7.5).
-            model.handoff = PanelModel.Handoff(title: title, choices: numbered(composer.handoffChoices.map {
-                PanelModel.Handoff.Choice(shortcut: "", name: SessionText.shortName($0, picked: agent, custom: agentCommand,
-                                                                      session: composer.questionSessionAgent, language: language))
-            }))
-            model.input = composer.refineLine.map { PanelModel.Input(prompt: t.tr("接着说 › ", "then › "), text: $0, caret: $0.count) }
-        } else if composer.typesRefine, composer.questionSession {
-            // The Claude session: no last round.
-            let next = composer.chatRound + 1
-            model.input = PanelModel.Input(prompt: t.tr("追问 \(next) › ", "question \(next) › "), text: typed, caret: typed.count)
-        } else if composer.typesRefine {
-            let next = min(composer.chatRound + 1, QuestionChat.rounds(composer.questionRounds))
-            model.input = PanelModel.Input(prompt: t.tr("追问 \(next)/\(QuestionChat.rounds(composer.questionRounds)) › ",
-                                                        "question \(next)/\(QuestionChat.rounds(composer.questionRounds)) › "),
-                                           text: typed, caret: typed.count)
-        }
-        model.header = [SessionText.selectionHeader(composer, language: language)].compactMap { $0 } + SessionText.followUpHeader(composer, language: language)
-        if let error = composer.refineError { model.status = .error(error) }
-        if answering, rounds.last?.answer.isEmpty ?? true { model.status = .loading(t.tr("AI 回答中…", "Answering…")) }
-        let copy = terms.copy, again = terms.again, enter = terms.enter, shiftEnter = terms.shiftEnter
-        // The digits that pick an answer: up to the round limit (none with a question session), 9 at most (no digit after it).
-        let pick = "1–\(composer.questionSession ? 9 : min(QuestionChat.rounds(composer.questionRounds), 9))"
-        let footers = chatFooters(savedAnswer: composer.showsSavedAnswer, pick: pick)
-        if composer.refineIsComposing, !composer.showsHandoff {
-            // The next question's pinyin: the conversation stays, its candidates on a line of their own (⏎ converts it and
-            // asks, ⇧⏎ inserts the answer selected: `Composer.handleChatReturn`).
-            followUpComposing(footer: footers.composing, into: &model)
-        } else if answering {
-            model.footer = t.tr("回答中… · 可以接着打下一个问题 · Esc 关闭", "Answering… · type the next question meanwhile · Esc close")
-        } else if composer.showsHandoff {
-            model.footer = pickByNumber + " " + t.tr("接着聊", "continue")
-                + (composer.refineLine == nil ? "" : t.tr("，打的字一起带过去", ", with what you typed"))
-                + footers.handoff
-        } else if composer.showsSavedAnswer, composer.refineLine == nil {
-            // A saved answer: ⌘R asks it again for a fresh one (a conversation's latest question).
-            model.footer = composer.refinements.isEmpty
-                ? t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(again) 重新问 · \(copy) 复制 · Esc 返回",
-                       "\(enter) ask · \(shiftEnter) insert · \(again) re-ask · \(copy) copy · Esc back")
-                : t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · \(again) 重新问 · \(copy) 复制 · Esc 返回",
-                       "\(enter) ask · \(shiftEnter) insert · \(pick) pick · \(again) re-ask · \(copy) copy · Esc back")
-        } else {
-            // ⏎ asks the question typed (with nothing typed it does nothing), ⇧⏎ inserts the answer selected.
-            model.footer = footers.idle
-        }
-        // When it was saved, or how long the answer took; that earlier rounds were shortened to fit the model.
-        var details: [String] = []
-        if hidden > 0, !composer.showsSavedAnswer { details.append(PanelRedaction.hiddenLine(hidden, language: language)) }
-        if shortened, !composer.showsSavedAnswer { details.append(t.tr("前面几轮已缩短", "earlier rounds shortened")) }
-        if let note, !composer.showsSavedAnswer { details.append(note) }
-        // Who answered: the session's CLI (the provider's answer after it couldn't has its note).
-        if let answer, !composer.showsSavedAnswer, note == nil || answer.by != .provider { details.append(answeredBy(answer)) }
-        if !answering {
-            if let date = composer.savedAnswerDate {
-                details.append(t.tr("保存于\(t.ago(date))", "saved \(t.ago(date))"))
-            } else if let time {
-                details.append(time)
-            }
-        }
-        model.detail = details.isEmpty ? nil : details.joined(separator: " · ")
-        if let notice { model.detail = notice }
-        candidatesLine(composer, into: &model)
-        return model
-    }
+    // An @question conversation: PanelPresenter+Chat.swift.
 
     // MARK: - Translate as You Type's chip
 

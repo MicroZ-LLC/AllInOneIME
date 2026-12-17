@@ -24,8 +24,8 @@ void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t 
 signal(SIGTERM, SIG_DFL)
 Platform.current.secrets = .inMemory()
 
-/// The on-device model's stand-in: the selection improved, three versions, at once, tagged as English and as Chinese
-/// (the output language of `hello wrold` and of `你好 😀`; the other's lines are ignored).
+/// The on-device model's stand-in: the selection improved, three versions, at once, in the `drafts` block an AI
+/// command's answer has (0.7.8: `@improve` is an AI command, in the conversation).
 struct ReplaceModel: AppleModelBackend {
     var availability: AppleModelAvailability { .available }
     var contextSize: Int { 4096 }
@@ -33,7 +33,7 @@ struct ReplaceModel: AppleModelBackend {
     func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
         AsyncThrowingStream { continuation in
             let versions = ["Hello, world.", "Hello, world!", "Hello there, world."]
-            let text = (versions.map { "EN: \($0)" } + versions.map { "ZH: \($0)" }).joined(separator: "\n")
+            let text = "```drafts\n" + versions.joined(separator: "\n---\n") + "\n```"
             continuation.yield(AppleModelSnapshot(text: text))
             continuation.finish()
         }
@@ -269,24 +269,18 @@ enum WeChatReplace {
         type("improve")
     }
 
-    /// ⏎ ⏎ (the command, then run on the selection), the stand-in's versions, the one reading `result` highlighted, ⏎;
-    /// `before` changes the field first. What the field got for it (until the result is in and nothing marked, or 1.5 s:
-    /// the controller may wait for the field's selection), and what it holds then.
+    /// ⏎ ⏎ (the command, then run on the selection), the stand-in's versions in the conversation (0.7.8), ⇧⏎: version 1,
+    /// the one reading `result`, inserted; `before` changes the field first. What the field got for it (until the result
+    /// is in and nothing marked, or 1.5 s: the controller may wait for the field's selection), and what it holds then.
     static func pick(before change: (() -> Void)? = nil) {
         press("\r", VirtualKey.returnKey)
         if !controller.composer.isLevelTwo { press("\r", VirtualKey.returnKey) }
         say("choosing", pump(5) { controller.composer.phase == .choosing })
         say("rows", controller.composer.choices.map(\.text).joined(separator: " | "))
-        for _ in 0..<6 {
-            let choices = controller.composer.choices, at = controller.composer.highlighted
-            guard choices.indices.contains(at), choices[at].text != result else { break }
-            press("", VirtualKey.down)
-        }
-        let choices = controller.composer.choices, at = controller.composer.highlighted
-        say("picked", choices.indices.contains(at) ? choices[at].text : "")
+        say("picked", controller.composer.choices.first { $0.kind == .version }?.text ?? "")
         change?()
         let before = field.calls.count
-        press("\r", VirtualKey.returnKey)
+        press("\r", VirtualKey.returnKey, .shift)
         pump(1.5) { field.marked == nil && field.calls[before...].contains { $0.hasPrefix("insert \(result)@") } }
         pump(0.1)
         say("pickCalls", field.calls[before...].joined(separator: " | "))

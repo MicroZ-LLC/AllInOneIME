@@ -1149,7 +1149,7 @@ struct InputSessionTests {
             let settings = Settings()
             settings.config.provider = .apple
             settings.config.setOrder([OutputLanguage.english])
-            let stub = StubAppleModel(answer: ["EN: Hello there."])
+            let stub = StubAppleModel(answer: ["```drafts\nlabel: Fixed\nHello there.\n---\nHi there.\n```"])
             let converter = Converter(loadConfig: { settings.config }, loadCredentials: { _ in throw AWSConfigError.profileNotFound("none") },
                                       loadKey: { _, _ in nil }, loadJargon: { _ in [] }, appleModel: stub)
             let host = host(settings) { $0.converter = converter }
@@ -1158,9 +1158,11 @@ struct InputSessionTests {
             host.type("hello thre")
             host.press(FakeHost.enter)
             #expect(host.settle { host.composer.phase == .choosing }, "\(host.composer.phase)")
-            #expect(host.composer.choices.contains { $0.text == "Hello there." }, "\(host.composer.choices.map(\.text))")
-            host.press(FakeHost.enter)
-            #expect(host.document == "Hello there.", "the version highlighted goes in (\(host.document))")
+            // Its conversation (0.7.8): the versions of the answer's block, then the original.
+            #expect(host.composer.isAIChat && host.composer.choices.map(\.text) == ["Hello there.", "Hi there.", "hello thre"],
+                    "\(host.composer.choices.map(\.text))")
+            host.press(shiftEnterKey)
+            #expect(host.document == "Hello there.", "version 1 goes in (\(host.document))")
         }
     }
 }

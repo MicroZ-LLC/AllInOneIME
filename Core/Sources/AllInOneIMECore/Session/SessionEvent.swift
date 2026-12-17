@@ -34,12 +34,16 @@ public enum SessionEvent: Sendable {
     /// isn't a candidate.
     case delete(Int)
     /// One of where a conversation can go on (`PanelModel.handoff`) clicked, by its place (one-based): it goes on there as
-    /// its ⌥digit does (`Composer.handOff(digit:)`).
+    /// its ⌥digit does (`Composer.handOff(digit:)`). `0`: the conversation's button (`PanelModel.Chat.continueButton`),
+    /// ⌘⏎'s first without the list.
     case handoff(Int)
     /// The panel's line of input clicked, at the boundary between its text's characters nearest the click (an index into
     /// `PanelModel.Input.text`, 0 … its count): the caret in the pinyin goes to the letter boundary nearest it
     /// (`Composer.placeCaret(atIndex:)`). Nothing where the line has no caret to place.
     case placeCaret(Int)
+    /// Part of a conversation's message on the panel dragged over (`ChatTextSelection`: its row in `PanelModel.rows`, the
+    /// part, what ⌘C copies), or nil: a click on the panel took it away (`Composer.selectChatText`, `clearChatSelection`).
+    case selectText(ChatTextSelection?)
     /// The clipboard as `SessionOutput.readClipboard` asked for it, for the draft's request `id` (below 0: clipboard
     /// history's, whose image row needs only that there is one).
     case clipboard(ClipboardContent, id: Int)
@@ -218,9 +222,23 @@ public enum PlatformAction: Equatable, Sendable {
     /// This week's stats as a picture on the clipboard (`@stats`'s ⌘C): the card the settings page copies, as it is set
     /// there (the user's own command names hidden or not).
     case copyWeekStatsImage
+    /// `@reportissue`'s screenshot (`ReportPicture`): the panel kept as it is, the command trigger being typed; the picture
+    /// put on the clipboard just before the page opens.
+    case reportPicture(ReportPicture)
     /// Caps Lock's lock (its light, capitals) turned on or off: a press of Caps Lock, the switch key (`Config.switchKey`),
     /// switched the input language instead, so the lock its press turned on is turned off again. On the Mac through IOKit.
     case setCapsLock(Bool)
+}
+
+/// What a shell does for `@reportissue`'s screenshot (0.7.8, `PlatformAction.reportPicture`). Never a prompt for a
+/// permission: without screen recording's, only the input method's own panel is taken.
+public enum ReportPicture: Equatable, Sendable {
+    /// The command trigger is being typed: keep a picture of the panel as it is now, in memory (none shown: none kept,
+    /// the one before goes).
+    case keepPanel
+    /// Put the picture on the clipboard: the panel's kept (`panel`, when there is one), else the front window's (only
+    /// with screen recording allowed).
+    case copy(panel: Bool)
 }
 
 /// Dictation `id`, as the platform hears it.
@@ -248,6 +266,8 @@ public enum TimerID: Hashable, Sendable {
     /// The conversation the field is in read again (`AutoLanguage`): after a click or a key the app took, it may be
     /// another one in the same field (another channel).
     case autoLanguage(Int)
+    /// `@reportissue`'s draft (its request) had its time (`Composer.ReportStep.deadline`).
+    case reportDraft(Int)
 }
 
 /// A timer of suggestions' (`TimerID.suggestions`), counted: an older one of a kind does nothing.
@@ -310,6 +330,13 @@ public struct FieldInfo: Equatable, Sendable {
     /// The apps that tell no field (`tellsNoField`), by bundle id in small letters: WeChat 4.2 (`com.tencent.xinWeChat`),
     /// where "@" and the command trigger would otherwise never take the selection (0.7.6).
     static let appsTellingNoField: Set<String> = ["com.tencent.xinwechat"]
+
+    /// Whether the app is a Chromium browser (`ChromiumBrowsers`: Chrome, Edge, Brave, Arc …), which builds its pages'
+    /// accessibility tree only for an assistive app: while it is asleep the shell can't tell whether a page's field is a
+    /// password field (unknown), and its read of the window wakes it and reads nothing unless the focused element is
+    /// surely none (the Mac's `FrontContextReader`). There unknown doesn't keep the window from being asked for
+    /// (`InputSession.frontMayBeRead`); the selection and the text around the caret still aren't read.
+    public var chromiumBrowser: Bool { app.map(ChromiumBrowsers.contains) ?? false }
 
     /// Whether `other` is this field as far as either tells: the same app's, a terminal's or not. Not by `secure`, which
     /// is what is told of a field (a password field), not which one it is.

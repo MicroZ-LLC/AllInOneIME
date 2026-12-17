@@ -329,14 +329,17 @@ public final class ComposerSession: @unchecked Sendable {
 
     // MARK: - Trust (§8)
 
-    /// Why `effect` isn't done, if it isn't: an untrusted client gets no privileged effect, and one from a key needs the
-    /// client in the foreground.
+    /// Why `effect` isn't done, if it isn't: an untrusted client gets no privileged effect, one from a key needs the
+    /// client in the foreground, and a delayed window read (`.readFrontContext` after a typing pause) checks foreground
+    /// ownership again right before it runs.
     private func refusal(of effect: Composer.Effect, from origin: Origin) -> String? {
         guard Self.isPrivileged(effect) else { return nil }
         if !peer.trusted { return Self.untrustedNotice }
         if origin == .key {
             if keyInForeground == nil { keyInForeground = host.ownsForeground(peer) }
             if keyInForeground == false { return Self.backgroundNotice }
+        } else if case .readFrontContext = effect, !host.ownsForeground(peer) {
+            return Self.backgroundNotice
         }
         return nil
     }
@@ -346,10 +349,15 @@ public final class ComposerSession: @unchecked Sendable {
         host.perform(.notice(notice), in: self)
         switch effect {
         case let .startCommand(_, _, id), let .search(_, id), let .listAgents(id), let .previewReminder(_, id),
-             let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id):
+             let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
+             let .startRefine(_, id):
             return map(composer.fail(notice, id: id), from: origin)
         case let .readClipboard(id):
             return map(composer.pasted(nil, id: id), from: origin)
+        case let .readFrontContext(id):
+            return map(composer.frontContextFailed(notice, id: id), from: origin)
+        case let .recognizeText(_, id):
+            return map(composer.recognitionFailed(notice, id: id), from: origin)
         case let .startVoice(id, _):
             return map(composer.voiceFailed(notice, id: id), from: origin)
         default:
@@ -357,25 +365,42 @@ public final class ComposerSession: @unchecked Sendable {
         }
     }
 
-    /// Effects that run, open, search files, read the clipboard or history, send, record or keep (§8): an untrusted
-    /// client gets none. Typing, and AI rewriting and translating its own text, are the rest.
+    /// Effects that run, open, search files, read the clipboard, window context or history, send, record or keep (§8):
+    /// an untrusted client gets none. Typing, and AI rewriting and translating its own text, are the rest. Exhaustive
+    /// so every new effect is classified on purpose.
     static func isPrivileged(_ effect: Composer.Effect) -> Bool {
         switch effect {
-        case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueClaudeSession,
-             .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
+        case let .startRefine(refinement, _):
+            return isConversationRound(refinement)
+        case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex,
+             .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
              .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
-             .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .startVoice, .armVoice:
+             .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
+             .recognizeText, .startVoice, .armVoice, .report:
             return true
-        default:
+        case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion,
+             .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
+             .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
             return false
+        }
+    }
+
+    /// Whether `refinement` is a conversation's next round, as the converter runs it (`Converter.runCommand`): an AI
+    /// command's (a preset's, the `writing` request's too) or `@question`'s. Since 0.7.8 it goes where `@question` goes
+    /// (the CLI's session, with the web and its MCP servers), so it is privileged as `@question` is (`startCommand`);
+    /// a command's refine (`@reply`'s) stays the client's own text rewritten.
+    static func isConversationRound(_ refinement: Refinement) -> Bool {
+        switch refinement.request {
+        case .writing: return true
+        case let .command(command, _): return command == .question || command.isAICommand
         }
     }
 
     /// Effects after which the engine's window or another program comes to the front (§6 `allowForeground`).
     static func takesForeground(_ effect: Composer.Effect) -> Bool {
         switch effect {
-        case .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueClaudeSession, .launchInTerminal, .openSettings,
-             .openSettingsAt:
+        case .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex, .continueClaudeSession,
+             .launchInTerminal, .openSettings, .openSettingsAt:
             return true
         default:
             return false

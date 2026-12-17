@@ -14,7 +14,7 @@ let usage = """
       --settings        run as the input method and open the settings window
       --start           …and open the start once (a fresh install), else the settings window
       --selftest [DIR] [--rime-data DATA] [--typing-lag-only | --autocomplete-only | --settings-only |
-                 --suggestions-only | --clipboard-only]
+                 --suggestions-only | --clipboard-only | --ai-commands-only]
                         drive the input controller (real Rime engine on DATA, else the installed
                         Chinese pack; live Bedrock call) with a fake text field; writes panel snapshots
                         to DIR (default /tmp/allinoneime-selftest); --typing-lag-only runs just the
@@ -24,7 +24,7 @@ let usage = """
                         --suggestions-only just suggestions' (a stand-in for api.github.com, the
                         Electron harness where ALLINONEIME_ELECTRON_HARNESS names it; no AI requests);
                         --clipboard-only just clipboard history's (a history of its own, never the
-                        clipboard's; the Electron harness as for suggestions).
+                        clipboard's; the Electron harness as for suggestions); --ai-commands-only the AI commands' images.
                         The GitHub plugin and a coding pack come from the repository's Core/: the
                         checkout this build was made from, or ALLINONEIME_SOURCE_ROOT's (skipped where
                         neither is on this Mac).
@@ -79,47 +79,38 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated { SettingsWindow.shared.save() }  // what was typed in Settings without ⏎
-        // What script extensions started, and the questions' sessions (each agent's process and what it started), don't
-        // outlive the input method: stopped side by side, half a second at most.
-        DispatchQueue.concurrentPerform(iterations: 2) { $0 == 0 ? CommandRunner.stopAll() : sharedConverter.stopQuestionSessions() }
-        // The English words just learned and candidates removed into the file, and what clipboard history's files were
-        // still to have written or deleted (Clear History just before): side by side, half a second at most.
-        DispatchQueue.concurrentPerform(iterations: 2) { _ = $0 == 0 ? SessionServices.englishWordsWriter.drain(within: 0.5) : ClipboardHistoryStore.drain(within: 0.5) }
-        WeekStatsShared.store.flushNow()  // this week's counts not written yet
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        finishQuit {
+            // AppKit runs a modal loop while it waits for this reply.
+            RunLoop.main.perform(inModes: [.common, .modalPanel]) { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        return .terminateLater
     }
 }
 
-/// SIGTERM (an update, `make install`, logging out): what was typed in the settings window without ⏎ (a model ID, the
-/// region) is saved first, as closing the window saves it (`SettingsWindow.save`, on the main thread, waited for at
-/// most half a second), the programs running for script extensions and the questions' sessions' agents, and what they
-/// started, are stopped (`CommandRunner.stopAll`, `Converter.stopQuestionSessions`, side by side, at most half a
-/// second), the English words learned and the candidates removed not written yet go into the config file
-/// (`EnglishWords.Writer.drain`) and clipboard history's files are written or deleted as last asked
-/// (`ClipboardHistoryStore.drain`: Clear History just before), side by side, at most half a second, then the input
-/// method ends, as the signal's default would end it. Handled on a queue of its own, not in a signal handler and not on
-/// the main thread: a main thread that hangs doesn't keep it alive, and a hard exit is armed in case stopping hangs too.
+private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
+    guard QuitCleanup.begin() else { return }
+    QuitCleanup.run([
+        { CommandRunner.stopAll() }, { sharedConverter.stopQuestionSessions() }, { RimeService.shutDownBeforeExit() },
+        { _ = SessionServices.englishWordsWriter.drain(within: 0.5) }, { _ = ClipboardHistoryStore.drain(within: 0.5) }
+    ], snapshot: {
+        let stats = WeekStatsShared.given
+        let save = SettingsWindow.shared.saveOnQuit()
+        return [{ save?() }, { stats?.flushNow() }]
+    }, completion: completion)
+}
+
 private let terminationSignal: DispatchSourceSignal = {
     signal(SIGTERM, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: DispatchQueue(label: "AllInOneIME.terminate"))
-    source.setEventHandler {
-        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { _exit(0) }
-        let saved = DispatchSemaphore(value: 0)
-        DispatchQueue.main.async {
-            MainActor.assumeIsolated { SettingsWindow.shared.save() }
-            saved.signal()
-        }
-        _ = saved.wait(timeout: .now() + 0.5)
-        DispatchQueue.concurrentPerform(iterations: 2) { $0 == 0 ? CommandRunner.stopAll() : sharedConverter.stopQuestionSessions() }
-        DispatchQueue.concurrentPerform(iterations: 2) { _ = $0 == 0 ? SessionServices.englishWordsWriter.drain(within: 0.5) : ClipboardHistoryStore.drain(within: 0.5) }
-        WeekStatsShared.store.flushNow()
-        _exit(0)
-    }
+    source.setEventHandler { finishQuit { _exit(0) } }
     return source
 }()
 
 func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
+    // An Objective-C exception AppKit catches crashes the input method with a report, never runs on with a lock taken
+    // (`ExceptionLog.crashOnExceptions`): before the application, which reads it as it is made.
+    ExceptionLog.crashOnExceptions()
     let app = NSApplication.shared
     app.delegate = IMEAppDelegate.shared
     guard let name = Bundle.main.object(forInfoDictionaryKey: "InputMethodConnectionName") as? String,
@@ -131,6 +122,9 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     }
     log.info("IMKServer started: \(name, privacy: .public)")
     terminationSignal.resume()
+    // Quitting (an update, Quit, logging out: `exit`) waits a second at most for librime's deployment or the learned
+    // words' sync, then ends without them (`RimeService.exitWaitLimit`).
+    RimeService.exitWaitLimit = 1
     // What every field's panel shares, wired once (`SessionServices.wireUI`), before the first field's session.
     MainActor.assumeIsolated { SessionServices.wireUI() }
     // The login shell's PATH, read once in the background: a script extension's first run doesn't wait for it, and the
@@ -144,7 +138,8 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     // Older versions kept their sentence mode switch here (first as aiEnabled); nothing reads it now.
     for key in ["sentenceMode", "aiEnabled"] { UserDefaults.standard.removeObject(forKey: key) }
     // Background @agent tasks: notifications, and tasks from before a restart watched again.
-    MainActor.assumeIsolated { AgentMonitor.shared.setUp() }
+    // And which of this app's own windows is key, for never reading this process through Accessibility (`FocusedField`).
+    MainActor.assumeIsolated { AgentMonitor.shared.setUp(); FocusedField.trackOwnKeyWindow() }
     // Chrome's page tree turned on by an earlier run that didn't turn it off (a crash, a reinstall): off again.
     PageContextReader.releaseLeftOver()
     // The menu bar icon (on by default) and its panel, once the server and Rime are up. The notes @note
@@ -200,7 +195,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     // Sync through iCloud, if it is on: a first run in a moment, then as files change.
     MainActor.assumeIsolated { ICloudSyncController.shared.start() }
     // Clipboard history: a look at the clipboard's change count each second (⌃V lists what was copied).
-    MainActor.assumeIsolated { ClipboardHistoryShared.start() }
+    MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }) }
     // Without librime (no Chinese pack), what the first key and panel would wait for is made ready a moment after launch;
     // with it, once it is ready (`RimeReadinessLogger`).
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -212,30 +207,9 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
                                                                queue: .main) { _ in
         MainActor.assumeIsolated { RimeFuzzy.follow(LiveConfig.currentIfValid) }
     }
-    withExtendedLifetime((server, localeChanged)) { app.run() }
+    // A stall of the main thread and the Objective-C exceptions logged, with their threads and stacks (`HangLog`).
+    withExtendedLifetime((server, localeChanged, HangLog.start())) { app.run() }
     exit(0)
-}
-
-/// Logs once when librime has finished deploying after launch (keys pass through until then).
-final class RimeReadinessLogger: NSObject {
-    static let shared = RimeReadinessLogger()
-    private let started = Date()
-
-    func start() {
-        Timer.scheduledTimer(timeInterval: 0.05, target: self, selector: #selector(check(_:)), userInfo: nil, repeats: true)
-    }
-
-    @objc private func check(_ timer: Timer) {
-        let elapsed = Date().timeIntervalSince(started)
-        if RimeService.shared.isReady {
-            timer.invalidate()
-            log.info("Rime ready \(elapsed, format: .fixed(precision: 2))s after launch")
-            MainActor.assumeIsolated { LaunchWarmUp.run() }
-        } else if elapsed > 300 {
-            timer.invalidate()
-            log.error("Rime still deploying after 300s")
-        }
-    }
 }
 
 /// Deploys the Chinese pack into the user's directory now, so the first keystroke after installing
@@ -489,7 +463,7 @@ case "--selftest":
     exit(MainActor.assumeIsolated {
         SelfTest.run(snapshotDirectory: directory, typingLagOnly: arguments.contains("--typing-lag-only"),
                      autocompleteOnly: arguments.contains("--autocomplete-only"), settingsOnly: arguments.contains("--settings-only"),
-                     suggestionsOnly: arguments.contains("--suggestions-only"), clipboardOnly: arguments.contains("--clipboard-only"))
+                     suggestionsOnly: arguments.contains("--suggestions-only"), clipboardOnly: arguments.contains("--clipboard-only"), aiCommandsOnly: arguments.contains("--ai-commands-only"))
     })
 case "--showcase":
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-showcase")

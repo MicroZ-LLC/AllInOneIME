@@ -61,9 +61,10 @@ struct ClickPickTests {
         type("nihao", c)
         _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(enterKey)
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi."), CandidateLine("Hello.")]), isFinal: true, id: 1)
-        #expect(c.choices.map(\.label) == ["0", "1", "2"])
-        #expect(commits(c.choose(index: 2)) == ["Hello."] && c.phase == .idle)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHi.\n---\nHello.\n```")]), isFinal: true, id: 1)
+        // An AI command's conversation (0.7.8): its versions, then the original.
+        #expect(c.choices.map(\.label) == ["1", "2", "0"])
+        #expect(commits(c.choose(index: 1)) == ["Hello."] && c.phase == .idle)
     }
 
     @Test func onlyRowsThatCanBePickedLightUp() {
@@ -73,10 +74,11 @@ struct ClickPickTests {
         type("nihao", c)
         _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(enterKey)
-        // Still coming in: the row isn't picked by a click, nor highlighted under the pointer.
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi", isComplete: false)]), isFinal: false, id: 1)
-        #expect(c.choices.map(Composer.picks) == [true, false] && c.choose(index: 1).isEmpty && c.isLevelTwo)
-        _ = c.receive(ConversionResult(versions: [CandidateLine("Hi.")]), isFinal: true, id: 1)
+        // Still coming in: the version isn't picked by a click, nor highlighted under the pointer; the original (the
+        // conversation's last row) is.
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHi", isComplete: false)]), isFinal: false, id: 1)
+        #expect(c.chatPicks.map(Composer.picks) == [false, true] && c.choose(index: 0).isEmpty && c.isLevelTwo)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("```drafts\nHi.\n```")]), isFinal: true, id: 1)
         #expect(c.choices.map(Composer.picks) == [true, true])
         // A row of information, a line a script printed: never; the issue to open: also without a title.
         let info = Composer.Choice(label: "", kind: .item(ScriptItem(title: "People", valid: false)), text: "People", isComplete: true)

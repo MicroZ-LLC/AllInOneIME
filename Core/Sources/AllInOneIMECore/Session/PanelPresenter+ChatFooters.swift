@@ -8,17 +8,33 @@ extension PanelPresenter {
     func chatFooters(savedAnswer: Bool, pick: String) -> (composing: String, handoff: String, idle: String) {
         let copy = terms.copy, enter = terms.enter, shiftEnter = terms.shiftEnter
         guard savedAnswer else {
-            return (t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏答案 · Esc 关闭",
-                         "Space picks · \(enter) ask · \(shiftEnter) insert the answer · Esc close"),
+            // While the next question's pinyin is typed: the keys of point 6's footer (`idle`), but digits and Space pick
+            // its candidates, and ⏎ converts it and asks.
+            return (t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏 · Esc 关闭", "Space picks · \(enter) ask · \(shiftEnter) insert · Esc close"),
                     t.tr(" · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 关闭", " · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc close"),
-                    t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 关闭",
-                         "\(enter) ask · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc close"))
+                    // An answer in (owner, 0.7.8): ⏎ asks the next question, ⇧⏎ inserts the latest (`Composer.chatHighlight`).
+                    // "ask", as every footer of a conversation says it: "send" reads as sending the app's message.
+                    t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · Esc 关闭", "\(enter) ask · \(shiftEnter) insert · \(pick) pick · Esc close"))
         }
         return (t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏答案 · Esc 返回",
                      "Space picks · \(enter) ask · \(shiftEnter) insert the answer · Esc back"),
                 t.tr(" · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 返回", " · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc back"),
                 t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 返回",
                      "\(enter) ask · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc back"))
+    }
+
+    /// A conversation's footer while something is selected (0.7.8, as the design has it): text dragged over in a message,
+    /// which ⌘C copies and ⇧⏎ inserts; or part of the next question's line, which ⌘C copies, ⌘X cuts, ⌘Z gets back. Nil:
+    /// nothing selected.
+    func chatSelectionFooter(_ composer: Composer) -> String? {
+        let copy = terms.copy, shiftEnter = terms.shiftEnter
+        if composer.chatSelection != nil {
+            return t.tr("\(copy) 复制 · \(shiftEnter) 放进选中的部分 · Esc 取消选中",
+                        "\(copy) copy · \(shiftEnter) insert the selection · Esc deselect")
+        }
+        guard composer.refineSelection != nil else { return nil }
+        let cut = terms.command("X"), undo = terms.command("Z")
+        return t.tr("\(copy) 复制 · \(cut) 剪切 · \(undo) 撤销 · Esc 取消选中", "\(copy) copy · \(cut) cut · \(undo) undo · Esc deselect")
     }
 
     // MARK: - Numbers that ⌥ picks

@@ -16,7 +16,9 @@ extension PanelPresenter {
             model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) types it as typed · Esc cancel")
                 : t.tr("\(enter) 原样输入 · Esc 原样输入", "\(enter) types it as typed · Esc as typed")
         } else if composer.engineState.isComposing {
-            model.footer = t.tr("空格 选词 · \(enter) 执行选中的一行 · ↑↓ 选择", "Space picks a word · \(enter) do the highlighted row · ↑↓ choose")
+            // Space picks a word while there are words to pick (all of Zhuyin's picked, still composed: it takes one back).
+            model.footer = composer.engineState.candidates.isEmpty ? t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
+                : t.tr("空格 选词 · \(enter) 执行选中的一行 · ↑↓ 选择", "Space picks a word · \(enter) do the highlighted row · ↑↓ choose")
             // While pinyin is composed → is the engine's: Esc gives the keys back.
             model.hints = [PanelModel.Hint("Esc", t.tr("交还给 App", "back to the app"))]
         } else if composer.selection != nil {
@@ -41,6 +43,10 @@ extension PanelPresenter {
         }
         // ⌥ and a row's number picks it: said once in the keys at the bottom (owner, 0.7.5).
         if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("直接选", "pick", key: "oneAt.pickByPlace"))) }
+        // Esc said too, as the footer's text says it ("Esc 原样输入", "Esc 取消"), where there is room.
+        model.hints = model.withEscape(model.hints)
+        // Nothing readable in front, where the text points at it or a key was used on its dimmed row: how to give it.
+        if composer.aheadSaysUnreadable { model.status = .hint(FrontContext.cantRead(t, terms: terms)) }
     }
 
     /// A row of the one @ list: what ⏎ does, in the interface language, and the command's name with the magic key.
@@ -87,6 +93,8 @@ extension PanelPresenter {
             return Row(label: "", text: t.tr("提醒：\(when) \(reminder.title)", "Reminder: \(when) \(reminder.title)"),
                        comment: named(.reminder), kind: .candidate, icon: IconToken.command(.reminder),
                        action: t.tr("加到提醒事项", "add to Reminders"))
+        case .askFront, .write(.question):
+            return askRow(action, composer)  // PanelPresenter+Question.swift
         case let .write(command):
             return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
@@ -99,15 +107,18 @@ extension PanelPresenter {
     /// What a writing action does, in a few words: 「改写」, 「翻译成英文」 (the languages `@translate` would translate the
     /// text into), 「问 AI」, 「回复」; one of the user's by its summary.
     private func oneAtWriting(_ command: Command, _ composer: Composer) -> String {
-        switch command {
-        case .improve: return t.tr("改写", "Improve")
-        case .translate:
+        switch command.preset {
+        case .improve?: return command.presetSummary ?? t.tr("润色", "Improve")
+        case .translate?:
             let text = composer.selection?.text ?? composer.oneAt?.text ?? ""
             let plan = WritingPlan.make(.translate, text: text, config: config)
             let targets = ([plan.versions].compactMap { $0 }.filter { $0 != plan.input }) + plan.translations
             guard !targets.isEmpty else { return t.tr("翻译", "Translate") }
             let names = targets.map { t.name($0, typing: config.typedChinese) }.joined(separator: t.tr("、", ", "))
             return t.tr("翻译成\(names)", "Translate into \(names)")
+        case nil: break
+        }
+        switch command {
         case .question: return t.tr("问 AI", "Ask AI")
         case .reply: return t.tr("回复", "Reply")
         default:

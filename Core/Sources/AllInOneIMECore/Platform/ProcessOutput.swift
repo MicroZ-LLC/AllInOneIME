@@ -63,23 +63,36 @@ public enum ProcessOutput {
         return gathered.result
     }
 
+    /// A single run's time limit brought forward, even if the process never reports its exit.
+    public final class Cancellation: Sendable {
+        fileprivate let wake = DispatchSemaphore(value: 0)
+        public init() {}
+        public func cancel() { wake.signal() }
+    }
+
     /// `run`'s run, a program past its time ended the same way, with what it printed by then rather than an error (an
     /// mdfind stopped at the search's time limit, a login shell's values printed before it hung). `started` is told the
     /// program as soon as it runs, so that it can be stopped sooner (`LaunchedProcess.terminate`: a cancelled search).
     public static func gather(_ executable: URL, _ arguments: [String], environment: [String: String]? = nil,
                               directory: URL? = nil, input: Data? = nil, timeout: TimeInterval,
                               processes: any ProcessLauncher = Platform.current.processes,
-                              started: ((any LaunchedProcess) -> Void)? = nil) throws -> Gathered {
+                              cancellation: Cancellation? = nil, started: ((any LaunchedProcess) -> Void)? = nil) throws -> Gathered {
         let out = Pipe(), errors = Pipe(), feed = input.map { _ in Pipe() }
         let ended = DispatchSemaphore(value: 0)
         let launched = try processes.launch(LaunchSpec(executable: executable, arguments: arguments, environment: environment,
                                                        directory: directory, standardInput: feed.map(ProcessIO.pipe) ?? .null,
                                                        standardOutput: .pipe(out), standardError: .pipe(errors),
-                                                       onExit: { _ in ended.signal() }))
+                                                       onExit: { _ in
+                                                           ended.signal()
+                                                           cancellation?.wake.signal()
+                                                       }))
         started?(launched)
         if let feed, let input { write(input, to: feed.fileHandleForWriting) }
         let output = PipeReader(out.fileHandleForReading), said = PipeReader(errors.fileHandleForReading)
-        let exited = ended.wait(timeout: .now() + max(timeout, 0)) == .success
+        // Only the exit callback may signal `ended`: terminationStatus isn't safe to read on cancellation.
+        let deadline = DispatchTime.now() + max(timeout, 0)
+        _ = cancellation?.wake.wait(timeout: deadline)
+        let exited = ended.wait(timeout: cancellation == nil ? deadline : .now()) == .success
         let endedAtLast = exited || stop(launched, ended: ended)
         let pipes = DispatchTime.now() + (exited ? pipesAfterExit : pipesAfterKill)
         _ = output.done.wait(timeout: pipes)

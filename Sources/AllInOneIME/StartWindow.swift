@@ -253,7 +253,7 @@ enum StartWindow {
             NSApp.activate()
             return
         }
-        let model = StartModel(defaults: .standard, ourSourceID: InputSourceRegistrar.sourceID)
+        let model = OffMainPublishLog.watched(StartModel(defaults: .standard, ourSourceID: InputSourceRegistrar.sourceID))
         // Settings' own (kept by its window): read once for both, and a CLI's sign-in Settings looks at is seen here.
         let settings = SettingsWindow.shared.settings
         model.start(currentSourceID: InputSourceRegistrar.currentSourceID())

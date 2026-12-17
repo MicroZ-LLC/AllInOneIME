@@ -127,6 +127,12 @@ public enum HTTPStream {
             AsyncIterator(reader: reader)
         }
 
+        /// The request stopped before its end (the rest isn't wanted: a stream whose answer is over, its connection left
+        /// open): what arrived is still read, then `URLError(.cancelled)`. Nothing happens once it's done.
+        func cancel() {
+            reader.cancel()
+        }
+
         /// The body's lines (UTF-8).
         public var lines: Lines<Body> { Lines(self) }
     }
@@ -145,6 +151,9 @@ public enum HTTPStream {
             var bytes: Base.AsyncIterator
             var buffer: [UInt8] = []
             var leftover: UInt8?
+
+            /// What was read of a line with no line break yet: after an error, the line it cut short.
+            public var partial: String? { buffer.isEmpty ? nil : String(decoding: buffer, as: UTF8.self) }
 
             public mutating func next() async throws -> String? {
                 while let first = try await nextByte() {

@@ -23,7 +23,8 @@ signal(SIGTERM, SIG_DFL)
 Platform.current.secrets = .inMemory()
 
 /// The on-device model's stand-in (nothing sent anywhere): three versions of the selection improved, at once, as
-/// WeChatSelectionReplaceAcceptanceTests' stand-in gives them. Only `wechat-click-ai` asks it; the rest run snippets.
+/// WeChatSelectionReplaceAcceptanceTests' stand-in gives them (0.7.8: in an AI command's `drafts` block). Only
+/// `wechat-click-ai` asks it; the rest run snippets.
 struct ReselectModel: AppleModelBackend {
     var availability: AppleModelAvailability { .available }
     var contextSize: Int { 4096 }
@@ -31,7 +32,7 @@ struct ReselectModel: AppleModelBackend {
     func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
         AsyncThrowingStream { continuation in
             let versions = ["Hello, world.", "Hello, world!", "Hello there, world."]
-            let text = (versions.map { "EN: \($0)" } + versions.map { "ZH: \($0)" }).joined(separator: "\n")
+            let text = "```drafts\n" + versions.joined(separator: "\n---\n") + "\n```"
             continuation.yield(AppleModelSnapshot(text: text))
             continuation.finish()
         }
@@ -335,17 +336,18 @@ enum Reselect {
             make(app: weChat, typeOut: true)
             bold(clicking: false, expecting: wrapped)
         case "wechat-click-ai":
-            // `~improve` ⏎ ⏎ on the selection, then a click on the version reading `clipboard`'s text.
+            // `~improve` ⏎ ⏎ on the selection, then a click on the version reading `clipboard`'s text: its row in the
+            // conversation (0.7.8), after the round's question.
             make(app: weChat)
             command("improve")
             press("\r", VirtualKey.returnKey)
             if !controller.composer.isLevelTwo { press("\r", VirtualKey.returnKey) }
             say("choosing", pump(5) { controller.composer.phase == .choosing })
-            let choices = controller.composer.choices.map(\.text)
-            say("choices", choices.joined(separator: " | "))
-            let index = choices.firstIndex(of: clipboard) ?? -1
+            let rows = controller.panelModel().rows
+            say("choices", rows.map(\.text).joined(separator: " | "))
+            let index = rows.firstIndex { $0.text == clipboard && $0.choice != nil } ?? -1
             say("clickedRow", index)
-            say("clickedRowShown", controller.panelModel().rows.indices.contains(index) ? controller.panelModel().rows[index].text : "")
+            say("clickedRowShown", rows.indices.contains(index) ? rows[index].text : "")
             let pointer = CandidatePanel.shared.view.pointer
             say("clickable", pointer.owner === controller && pointer.handlers.select != nil)
             let before = field.calls.count

@@ -164,8 +164,8 @@ struct RefusedCustomCommandTests {
 
     // MARK: - Settings
 
-    /// Settings → Custom Commands (the settings document, Windows' and the Mac's) lists it after the others, by its name,
-    /// with why it isn't used, and only Delete; Delete takes it out of the file, nothing else.
+    /// Settings → Commands lists unreadable commands, even though prompt commands moved to Settings → AI.
+    /// They say why they are unused and offer only Delete; Delete takes only that entry out of the file.
     @Test func settingsSayWhyAndDeleteIt() async throws {
         let url = try Self.file([Self.good[0], #"{"name": "wrong", "type": "suggestions", "prefix": "W-", "argv": ["/bin/echo"], "minChars": "two"}"#,
                                  #""just text""#])
@@ -173,11 +173,13 @@ struct RefusedCustomCommandTests {
         for platform in [SettingsPlatform.windows, .mac] {
             let service = SettingsService(store: SettingsStore(configURL: url), platform: platform, library: library)
             let items = try await withInterfaceLanguage("en") { try #require(service.document().field("commands.custom")?.items) }
-            #expect(items.map(\.id) == ["polite", "refused:0", "refused:1"])
-            #expect(items.dropFirst().map(\.title) == ["@wrong", "@?"])
-            #expect(items.dropFirst().allSatisfy { $0.actions == ["delete"] && $0.value == nil })
-            #expect(items[1].detail == "This command isn't used: “minChars” should be a whole number")
-            #expect(items[2].detail == "This command isn't used: it can't be read as a command")
+            #expect(items.map(\.id) == ["refused:0", "refused:1"])
+            #expect(items.map(\.title) == ["@wrong", "@?"])
+            #expect(items.allSatisfy { $0.actions == ["delete"] && $0.value == nil })
+            #expect(items.first?.detail == "This command isn't used: “minChars” should be a whole number")
+            #expect(items.last?.detail == "This command isn't used: it can't be read as a command")
+            let ai = try await withInterfaceLanguage("en") { try #require(service.document().field("ai.commands")?.items) }
+            #expect(ai.contains { $0.id == "polite" })
         }
 
         let service = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library)

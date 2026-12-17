@@ -96,8 +96,10 @@ struct WeekStatsTests {
                 #expect(field.settle(timeout: 5) { stats.snapshot(for: .current).commandCount == index + 1 })
             }
             let week = stats.snapshot(for: .current)
+            // A sentence after the magic key is free text: its first row is Ask AI since 0.7.8 ("pickable drafts", point
+            // 0), so ⏎ ran @question, and that is what is counted.
             #expect(Dictionary(uniqueKeysWithValues: week.topCommands.map { ($0.id, $0.count) }) ==
-                    ["improve": 1, "shout": 1, "wordcount": 1, "tsconv": 1])
+                    ["question": 1, "shout": 1, "wordcount": 1, "tsconv": 1])
             #expect(week.sourceCounts.own == 1)
             #expect(week.sourceCounts.builtIn == 1)
             #expect(week.sourceCounts.plugin == 2)

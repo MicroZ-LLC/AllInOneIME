@@ -1141,6 +1141,8 @@ struct QuestionSessionAcceptanceTests {
         return host
     }
 
+    /// Another row highlighted: a sum (an instant rule, its value first). Free text such as "hello" highlights Ask AI
+    /// since 0.7.8 ("pickable drafts", point 0, the owner's), so it is no longer "another row".
     @Test func theMagicKeyAloneOrAnotherRowStartsNothing() async throws {
         try await withInterfaceLanguage("en") {
             let fakes = try FakeAgentCLIs()
@@ -1151,9 +1153,10 @@ struct QuestionSessionAcceptanceTests {
             host.press(FakeHost.at)
             Thread.sleep(forTimeInterval: 0.4)
             #expect(!fakes.anyStarted, "the magic key alone")
-            host.type("hello")
+            host.type("3*7+2")
             Thread.sleep(forTimeInterval: 0.4)
-            #expect(host.composer.oneAtRows.first != .write(.question))
+            #expect(host.composer.oneAtRows.first != .write(.question), "\(host.composer.oneAtRows.map(\.id))")
+            #expect(host.composer.oneAtRows.contains(.write(.question)), "\(host.composer.oneAtRows.map(\.id))")
             #expect(!fakes.anyStarted, "another row highlighted")
         }
     }
@@ -1200,22 +1203,29 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
+    /// The Ask AI row highlighted starts the CLI chosen (Kiro here), and no other. Free text ("hello") has it first and
+    /// highlighted since 0.7.8 ("pickable drafts", point 0, the owner's): it starts with no key pressed. After an instant
+    /// rule's row (a sum) it is further down: nothing starts until ↓ highlights it.
     @Test func theAskAIRowHighlightedStartsTheSession() async throws {
         try await withInterfaceLanguage("en") {
-            let fakes = try FakeAgentCLIs()
-            defer { fakes.cleanUp() }
-            let s = sessions(fakes)
-            defer { s.stop() }
-            let host = host(Settings(config(.kiroSession)), s)
-            host.press(FakeHost.at)
-            host.type("hello")
-            Thread.sleep(forTimeInterval: 0.3)
-            #expect(!fakes.anyStarted)
-            let ask = host.composer.oneAtRows.firstIndex(of: .write(.question))
-            #expect(ask != nil, "\(host.composer.oneAtRows.map(\.id))")
-            while let ask, host.composer.oneAtHighlighted < ask { host.press(FakeHost.down) }
-            #expect(settled(20) { fakes.sessionStarts("kiro-cli").count == 1 })
-            #expect(fakes.starts("claude").isEmpty)
+            for (text, first) in [("hello", true), ("3*7+2", false)] {
+                let fakes = try FakeAgentCLIs()
+                defer { fakes.cleanUp() }
+                let s = sessions(fakes)
+                defer { s.stop() }
+                let host = host(Settings(config(.kiroSession)), s)
+                host.press(FakeHost.at)
+                host.type(text)
+                let ask = host.composer.oneAtRows.firstIndex(of: .write(.question))
+                #expect(ask != nil && (ask == 0) == first, "\(text): \(host.composer.oneAtRows.map(\.id))")
+                if !first {
+                    Thread.sleep(forTimeInterval: 0.3)
+                    #expect(!fakes.anyStarted, "\(text): started before Ask AI was highlighted")
+                    while let ask, host.composer.oneAtHighlighted < ask { host.press(FakeHost.down) }
+                }
+                #expect(settled(20) { fakes.sessionStarts("kiro-cli").count == 1 }, "\(text)")
+                #expect(fakes.starts("claude").isEmpty, "\(text)")
+            }
         }
     }
 

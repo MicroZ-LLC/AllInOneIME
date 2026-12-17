@@ -1472,15 +1472,14 @@ final class Harness: NSObject, NSApplicationDelegate {
     }
 
     /// 6d. An @question conversation (live Bedrock): a question asked, a follow-up typed and sent with ⇧⏎ as round 2 (the
-    ///     input method's log says so) while the panel grows; with `questionRounds` 2 in the test's config the row of where
-    ///     to go on is then up, and its copy choice (⌘1 here: `questionContinueIn` ["copy", "chatgpt"]) puts the
+    ///     input method's log says so) while the panel shows it; there is no last round (0.7.8): ⌘⏎ brings up the row of
+    ///     where to go on, and its copy choice (⌘1 here: `questionContinueIn` ["copy", "chatgpt"]) puts the
     ///     conversation on the clipboard in Markdown, nothing inserted. Nothing is handed to Claude or a browser; the
-    ///     user's clipboard and the three keys it set are put back, and nothing is kept in the recent questions.
+    ///     user's clipboard and the two keys it set are put back, and nothing is kept in the recent questions.
     func questionConversation() {
         section("@question: a conversation (live Bedrock)")
-        let before = configValues(["questionRounds", "questionContinueIn", "rememberQuestions"])
+        let before = configValues(["questionContinueIn", "rememberQuestions"])
         _ = setConfig {
-            $0["questionRounds"] = 2
             $0["questionContinueIn"] = ["copy", "chatgpt"]
             $0["rememberQuestions"] = false
         }
@@ -1539,15 +1538,17 @@ final class Harness: NSObject, NSApplicationDelegate {
         check(roundTwo && (requests?.started(after: second, saying: "@question round 2") ?? true) && committed.isEmpty,
               "⇧⏎ asks it as round 2 of the conversation")
         let two = height()
-        check(two > one, "the panel grows with the conversation (\(Int(one)) → \(Int(two)) points)")
-        // Round 2 of 2: where to go on is up; ⌘1, its copy choice, copies the conversation.
+        check(two > 0, "the panel shows round 2, sized to it (\(Int(one)) → \(Int(two)) points)")
+        // ⌘⏎: where to go on is up; ⌘1, its copy choice, copies the conversation.
+        key("\r", returnCode, .command)
+        pump(0.3)
         pasteboard.clearContents()
         key("1", keyCodes["1"]!, .command)
         let copied = waitUntil(3) { pasteboard.string(forType: .string)?.contains("**A:**") == true }
         let text = pasteboard.string(forType: .string) ?? ""
         check(copied && text.hasPrefix("**Q:** what is the capital of france") && text.contains("**Q:** and its population")
               && text.components(separatedBy: "**A:** ").count == 3 && committed.isEmpty && marked.isEmpty,
-              "after round 2 the hand-off row is up and ⌘1 (copy) puts both rounds on the clipboard, nothing inserted")
+              "after ⌘⏎ the hand-off row is up and ⌘1 (copy) puts both rounds on the clipboard, nothing inserted")
     }
 
     /// The user's recent questions while the test asks its own (`recentQuestions`): empty when there was no file.

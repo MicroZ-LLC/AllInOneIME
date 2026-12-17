@@ -1,22 +1,10 @@
 import Foundation
 
-/// The tone of what the AI writes for an app: the app's first rewrite style (`AppProfile.rewriteStyles`), else one for the
-/// kind of app (`AppClass`). Translate as You Type translates in it (`rule`), `@reply` writes its replies in it
+/// The tone of what the AI writes for an app: the one for the kind of app (`AppClass`; an app's own rewrite style set
+/// it before 0.7.8). Translate as You Type translates in it (`rule`), `@reply` writes its replies in it
 /// (`replyRule`); `TranslateMode.tone(app:config:)` picks it.
 public enum AppTone: String, CaseIterable, Equatable, Sendable {
-    case natural, casual, formal, concise, tactful, jargon
-
-    /// The tone of a rewrite style (`RewriteStyle.catalog`): Polish is natural.
-    public init(style: RewriteStyle) {
-        switch style.tag {
-        case "CASUAL": self = .casual
-        case "FORMAL": self = .formal
-        case "CONCISE": self = .concise
-        case "TACTFUL": self = .tactful
-        case RewriteStyle.jargonTag: self = .jargon
-        default: self = .natural
-        }
-    }
+    case natural, casual, formal
 
     /// The tone itself, as the rules below say it.
     var wording: String {
@@ -24,9 +12,6 @@ public enum AppTone: String, CaseIterable, Equatable, Sendable {
         case .natural: return "natural and neutral, as a native speaker would normally write it"
         case .casual: return "casual and friendly, like chatting with a friend or a close colleague: relaxed everyday words, nothing stiff"
         case .formal: return "formal and polite, as for a manager, a client or an email: professional, courteous wording"
-        case .concise: return "concise: as short as possible while keeping every point"
-        case .tactful: return "tactful and considerate: bluntness, criticism or a refusal softened, the point kept"
-        case .jargon: return "playful big-tech corporate jargon where it fits naturally, the point still recognizable"
         }
     }
 

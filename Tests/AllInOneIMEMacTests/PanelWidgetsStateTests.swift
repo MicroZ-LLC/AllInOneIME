@@ -33,6 +33,17 @@ struct PanelWidgetsStateTests {
         #expect(report["week.none"] == "true", "no card before the first command: \(report["output"] ?? "")")
     }
 
+    /// The height the view measures (`FloatingPanel.measured(height:)`): not a number, infinite or within half a point of
+    /// the height now changes nothing; another changes neither the height nor the window inside the call (inside SwiftUI's
+    /// update, as the view measures), both on a later turn of the main queue, the last one measured by then. Dropped
+    /// down, it is at its measured height at once, as `show` returns.
+    @Test func aMeasuredHeightIsTakenOnALaterTurnTheLastOne() throws {
+        let report = try report()
+        for key in ["height.ignored", "height.notInsideTheCall", "height.lastOneLater", "height.back", "height.atOnce"] {
+            #expect(report[key] == "true", "\(key): \(report["output"] ?? "")")
+        }
+    }
+
     /// The cards draw what the panel holds: none of them reads the stats store itself.
     @Test func noWidgetReadsTheStatsStore() throws {
         let folder = PanelWidgetsStateChild.repository.appendingPathComponent("Sources/AllInOneIME")
@@ -74,8 +85,17 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     }
     panel.checksOcclusion = false
     panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
+    // As `show` returns, before any later turn: measured, and the window at that height (`measured(height:)` waits for
+    // a later turn only once it's shown).
+    if panel.listHeight <= 0 || panel.window?.frame.height != panel.height {
+        Opened.atItsHeight = false
+        print("opened at \(panel.window?.frame.height ?? -1), measured \(panel.listHeight)")
+    }
     return panel
 }
+
+/// Whether every panel `shown` showed was at its measured height at once.
+@MainActor enum Opened { static var atItsHeight = true }
 
 /// The panel's own view (its window's, invisible) drawn offscreen at its width and the height it measured: something
 /// was drawn.
@@ -94,6 +114,26 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     say("render.\(name)", drawn > 0 && view.bounds.width == FloatingPanel.width && panel.listHeight > 0
         && view.bounds.height == panel.height && panel.height == min(panel.listHeight, FloatingPanel.maxPanelHeight(
             screenVisibleHeight: NSScreen.screens.first?.visibleFrame.height ?? 875)))
+}
+
+/// `measured(height:)` on a panel dropped down and laid out.
+@MainActor func measuring(_ panel: FloatingPanel) {
+    _ = pump(1) { panel.listHeight > 0 && panel.window?.frame.height == panel.height }
+    guard let window = panel.window else { return say("height.ignored", false) }
+    let (settled, frame) = (panel.listHeight, window.frame)
+    for height in [CGFloat.nan, .infinity, -.infinity, settled + 0.5, settled - 0.4] { panel.measured(height: height) }
+    _ = pump(0.3) { false }
+    say("height.ignored", panel.listHeight == settled && window.frame == frame)
+    panel.measured(height: settled - 60)
+    panel.measured(height: settled - 40)
+    let inside = panel.listHeight == settled && window.frame == frame
+    var later: (list: CGFloat, window: CGFloat)?
+    DispatchQueue.main.async { MainActor.assumeIsolated { later = (panel.listHeight, window.frame.height) } }
+    _ = pump(1) { later != nil }
+    say("height.notInsideTheCall", inside)
+    say("height.lastOneLater", later?.list == settled - 40 && later?.window == min(settled - 40, panel.heightCap))
+    panel.measured(height: settled)
+    say("height.back", pump(1) { panel.listHeight == settled && window.frame == frame })
 }
 
 @MainActor func standIns() -> PanelStandIns {
@@ -167,6 +207,7 @@ MainActor.assumeIsolated {
     _ = pump(3) { if case .list = sample.tasks { return true }; return false }
     say("week.first", sample.weekStats == week("77") && sample.weekStats?.days == [3, 9, 4])
     render(sample, "sample")
+    measuring(sample)
     weekly.week = week("78")
     say("week.stale", sample.weekStats?.count == "77")
     sample.refresh()
@@ -196,6 +237,7 @@ MainActor.assumeIsolated {
         render(many, "swiped")
     }
     many.closeDropDown()
+    say("height.atOnce", Opened.atItsHeight)
     fflush(stdout)
 }
 exit(0)

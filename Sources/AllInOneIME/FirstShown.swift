@@ -29,9 +29,9 @@ extension UpdateController {
     /// has decided what it shows first (right after the move, the first look at the input source hasn't answered), once
     /// it has, and not over the step, which shows About itself: no other page before it. Decided, at once, every time.
     func settingsReopened() {
-        guard firstShown == nil else { return SettingsWindow.shared.show() }
+        guard firstShown == nil else { return SettingsWindow.shared.show(activating: true) }
         whenFirstShown { first in
-            if first != .inputSourceStep { SettingsWindow.shared.show() }
+            if first != .inputSourceStep { SettingsWindow.shared.show(activating: true) }
         }
     }
 

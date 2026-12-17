@@ -278,6 +278,8 @@ public struct SettingsAction: Equatable, Sendable {
     public static let save = "save"
     public static let delete = "delete"
     public static let add = "add"
+    /// A preset AI command back to its default (`SettingsSchema.aiCommands`).
+    public static let restore = "restore"
     public static let hide = "hide"
     public static let show = "show"
     /// Stops what a field (or, with `item`, one of its items) runs: an action that takes a while.

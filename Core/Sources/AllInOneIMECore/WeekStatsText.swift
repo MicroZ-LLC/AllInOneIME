@@ -39,7 +39,7 @@ public struct WeekStatsText: Equatable, Sendable {
     /// run of them, or the user's own in general when none ran.
     public var hideNamesNote: String {
         guard let own = week.topCommands.first(where: { $0.source == .own }) else { return words.hideNamesNoteGeneric }
-        return words.hideNamesNote("@" + own.id, words.ownCommand(1))
+        return words.hideNamesNote(UIText.commandTrigger + own.id, words.ownCommand(1))
     }
     public var saveImageLabel: String { words.saveImage }
     public var copyImageLabel: String { words.copyImage }
@@ -453,13 +453,14 @@ struct WeekStatsWords: Sendable {
                              ", %@ fois au total", ", %@ veces en total", ", %@ vezes no total"])
         return first + second
     }
+    /// With the user's command trigger in place of "@" (`UIText.triggered`).
     var hint: String {
-        pick(["在输入框开头打 @，可以看到全部指令", "Type @ at the start of a text field to see every command",
+        UIText.triggered(pick(["在输入框开头打 @，可以看到全部指令", "Type @ at the start of a text field to see every command",
               "在輸入框開頭打 @，可以看到全部指令", "入力欄の先頭で @ を打つと、すべてのコマンドが表示されます",
               "입력란 맨 앞에 @를 입력하면 모든 명령을 볼 수 있어요", "Tippe @ am Anfang eines Textfelds, um alle Befehle zu sehen",
               "Tapez @ au début d’un champ de texte pour voir toutes les commandes",
               "Escribe @ al principio de un campo de texto para ver todos los comandos",
-              "Digite @ no início de um campo de texto para ver todos os comandos"])
+              "Digite @ no início de um campo de texto para ver todos os comandos"]))
     }
 
     var from: String { pick(["来自", "From", "來自", "内訳", "출처", "Herkunft", "Provenance", "Origen", "Origem"]) }

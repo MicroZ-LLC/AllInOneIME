@@ -43,7 +43,8 @@ final class QuickJSValue: ScriptValue {
         runtime.enter {
             if JS_IsObject(value) {
                 var ancestors = [value]
-                return runtime.items(of: value, ancestors: &ancestors)
+                var budget = QuickJSRuntime.maxNodes
+                return runtime.items(of: value, ancestors: &ancestors, budget: &budget)
             }
             if !JS_IsNull(value) && !JS_IsUndefined(value) { runtime.throwError(.type, "Cannot convert primitive to NSArray") }
             return nil
@@ -56,7 +57,8 @@ final class QuickJSValue: ScriptValue {
         runtime.enter {
             if JS_IsObject(value) {
                 var ancestors = [value]
-                return runtime.properties(of: value, ancestors: &ancestors)
+                var budget = QuickJSRuntime.maxNodes
+                return runtime.properties(of: value, ancestors: &ancestors, budget: &budget)
             }
             if !JS_IsNull(value) && !JS_IsUndefined(value) { runtime.throwError(.type, "Cannot convert primitive to NSDictionary") }
             return nil
@@ -84,6 +86,8 @@ extension QuickJSRuntime {
     static let maxDepth = 256
     /// The most items `toArray` reads of an object's `length`, so that `{length: 4e9}` doesn't take all memory.
     static let maxItems = 1 << 20
+    /// Total converted nodes across one `toArray`/`toDictionary`/`object(of:)` walk, preventing DAG exponential blowup.
+    static let maxNodes = 65_536
     /// A property as an assignment makes it (JS_PROP_C_W_E, a macro Swift can't read).
     static let field = Int32(JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE | JS_PROP_ENUMERABLE)
 
@@ -186,10 +190,13 @@ extension QuickJSRuntime {
     /// and BigInts.
     func object(of value: JSValue) -> Any? {
         var ancestors: [JSValue] = []
-        return object(of: value, ancestors: &ancestors)
+        var budget = Self.maxNodes
+        return object(of: value, ancestors: &ancestors, budget: &budget)
     }
 
-    private func object(of value: JSValue, ancestors: inout [JSValue]) -> Any? {
+    private func object(of value: JSValue, ancestors: inout [JSValue], budget: inout Int) -> Any? {
+        guard budget > 0, !clock.isUp else { return nil }
+        budget -= 1
         if JS_IsBool(value) { return NSNumber(value: JS_ToBool(ctx, value) == 1) }
         if JS_IsNumber(value) {
             var number = 0.0
@@ -216,20 +223,22 @@ extension QuickJSRuntime {
         }
         ancestors.append(value)
         defer { ancestors.removeLast() }
-        return array ? items(of: value, ancestors: &ancestors) : properties(of: value, ancestors: &ancestors)
+        return array ? items(of: value, ancestors: &ancestors, budget: &budget)
+                     : properties(of: value, ancestors: &ancestors, budget: &budget)
     }
 
     /// Items 0 up to the object's `length`, undefined ones as NSNull.
-    func items(of value: JSValue, ancestors: inout [JSValue]) -> [Any] {
+    func items(of value: JSValue, ancestors: inout [JSValue], budget: inout Int) -> [Any] {
         var count: UInt32 = 0
         let length = JS_GetPropertyStr(ctx, value, "length")
         if JS_IsException(length) || JS_ToUint32(ctx, &count, length) < 0 { dropException() }
         JS_FreeValue(ctx, length)
         var items: [Any] = []
         for index in 0..<min(Int(count), Self.maxItems) {
+            guard budget > 0, !clock.isUp else { break }
             let item = JS_GetPropertyUint32(ctx, value, UInt32(index))
             if JS_IsException(item) { dropException() }
-            items.append(object(of: item, ancestors: &ancestors) ?? NSNull())
+            items.append(object(of: item, ancestors: &ancestors, budget: &budget) ?? NSNull())
             JS_FreeValue(ctx, item)
         }
         return items
@@ -237,11 +246,15 @@ extension QuickJSRuntime {
 
     /// The enumerable properties with text for names, its own and then its prototypes' (one a prototype shadows left
     /// out), those that are undefined left out.
-    func properties(of value: JSValue, ancestors: inout [JSValue]) -> [String: Any] {
+    func properties(of value: JSValue, ancestors: inout [JSValue], budget: inout Int) -> [String: Any] {
         var names: [(String, JSAtom)] = []
         var seen = Set<String>()
+        var prototypes: [JSValue] = []
+        defer { for proto in prototypes { JS_FreeValue(ctx, proto) } }
         var holder = JS_DupValue(ctx, value)
-        while JS_IsObject(holder) {
+        while JS_IsObject(holder), prototypes.count < Self.maxDepth, budget > 0, !clock.isUp {
+            if prototypes.contains(where: { JS_IsStrictEqual(ctx, $0, holder) }) { break }
+            prototypes.append(JS_DupValue(ctx, holder))
             var table: UnsafeMutablePointer<JSPropertyEnum>?
             var count: UInt32 = 0
             guard JS_GetOwnPropertyNames(ctx, &table, &count, holder, Int32(JS_GPN_STRING_MASK | JS_GPN_SET_ENUM)) == 0 else {
@@ -249,6 +262,7 @@ extension QuickJSRuntime {
                 break
             }
             for index in 0..<Int(count) {
+                guard budget > 0, !clock.isUp else { break }
                 guard let entry = table?[index], let name = atomName(entry.atom), seen.insert(name).inserted,
                       entry.is_enumerable else { continue }
                 names.append((name, JS_DupAtom(ctx, entry.atom)))
@@ -262,11 +276,12 @@ extension QuickJSRuntime {
         JS_FreeValue(ctx, holder)
         var fields: [String: Any] = [:]
         for (name, atom) in names {
+            defer { JS_FreeAtom(ctx, atom) }
+            guard budget > 0, !clock.isUp else { continue }
             let field = JS_GetProperty(ctx, value, atom)
             if JS_IsException(field) { dropException() }
-            if let converted = object(of: field, ancestors: &ancestors) { fields[name] = converted }
+            if let converted = object(of: field, ancestors: &ancestors, budget: &budget) { fields[name] = converted }
             JS_FreeValue(ctx, field)
-            JS_FreeAtom(ctx, atom)
         }
         return fields
     }

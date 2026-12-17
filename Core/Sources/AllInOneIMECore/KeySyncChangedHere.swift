@@ -12,12 +12,13 @@ extension KeySync {
     /// when no change of it is in flight and none started since; it holds the account (`writing`) from then until its
     /// writes are done. A change that starts while the account is held may reach the keychain before or after the move's
     /// writes, which nothing here can tell: once it went through it hands itself over (`redo`), and the move, its writes
-    /// done, waits until no change of the account is in flight, then makes the latest one handed over again (and again
-    /// while more are handed over meanwhile) before it lets the account go. So whatever order the keychain saw them in,
-    /// an account ends as this Mac's last change left it:
+    /// done, waits until no change of the account is in flight, then makes each one handed over again, in the order they
+    /// were handed over (and again while more are handed over meanwhile), before it lets the account go. So whatever
+    /// order the keychain saw them in, an account ends as this Mac's last change left it:
     /// - a change that started before the move came to the account was seen then (in flight, or since `since`): the move
     ///   leaves the account alone;
-    /// - one that started while the move held the account is made again after the move's last write, the latest last;
+    /// - each that started while the move held the account is made again after the move's last write, all in order, the
+    ///   latest last;
     /// - one that starts once the move let go reaches the keychain after all of the move's writes.
     /// A move never takes an account while a change of it is in flight, so a change finds the account held when it ends
     /// exactly when it was held as it started.
@@ -33,8 +34,8 @@ extension KeySync {
         private var inFlight: [String: Int] = [:]
         /// The accounts a move holds (`write`).
         private var writing: Set<String> = []
-        /// The last change of each held account that went through while it was held, to be made again.
-        private var redo: [String: @Sendable () -> Void] = [:]
+        /// Changes of each held account that went through while it was held, to be made again in order.
+        private var redo: [String: [@Sendable () -> Void]] = [:]
 
         /// The count now: a move that notes it before it reads anything leaves alone each account changed here since.
         func now() -> Int { locked { count } }
@@ -52,7 +53,7 @@ extension KeySync {
                 count += 1
                 changed[account] = count
                 inFlight[account] = inFlight[account].flatMap { $0 > 1 ? $0 - 1 : nil }
-                if writing.contains(account), made(result) { redo[account] = { _ = change() } }
+                if writing.contains(account), made(result) { redo[account, default: []].append { _ = change() } }
                 condition.broadcast()
             }
             return result
@@ -80,8 +81,9 @@ extension KeySync {
             return letGo(account) ? .madeAgain : .written
         }
 
-        /// `account`'s change handed over while a move held it made again, the latest, once none is in flight (again while
-        /// more are handed over meanwhile); then the account let go. True when one was made again.
+        /// `account`'s changes handed over while a move held it made again, all in the order they were handed over, once
+        /// none is in flight (again while more are handed over meanwhile); then the account let go. True when one was made
+        /// again.
         private func letGo(_ account: String) -> Bool {
             var madeAgain = false
             while true {
@@ -90,13 +92,13 @@ extension KeySync {
                 // change already being made to end.
                 // swiftlint:disable:next blocking_call
                 while inFlight[account] != nil { condition.wait() }
-                guard let change = redo.removeValue(forKey: account) else {
+                guard let changes = redo.removeValue(forKey: account), !changes.isEmpty else {
                     writing.remove(account)
                     condition.unlock()
                     return madeAgain
                 }
                 condition.unlock()
-                change()
+                for change in changes { change() }
                 madeAgain = true
             }
         }

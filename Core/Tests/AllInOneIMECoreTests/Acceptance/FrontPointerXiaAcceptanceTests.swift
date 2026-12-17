@@ -200,6 +200,8 @@ struct FrontPointerXiaAcceptanceTests {
 //  "The window is read": the shell is asked once and the chip that names it shows, before the action key.
 //  "Ask AI is the first row": One @'s first row, and the row chosen, once read.
 //  "Holds the window's text": a line of the window's text is in the request the model got on ⏎.
+// Points 7 and 4 rewritten to revision 10 (0.7.8: One @'s two ask rows), with FrontContextAskRowsRig.swift's readings
+// R1-R9; point 9 (`@translate`) keeps revisions 1-7.
 
 @Suite(.serialized, FrontContextOn())
 struct FrontContextXiaAcceptanceTests {
@@ -210,29 +212,17 @@ struct FrontContextXiaAcceptanceTests {
     typealias Revision5 = FrontContextRevision5AcceptanceTests
     typealias Request = FrontContextRevision5AcceptanceTests.Request
 
-    /// "@总结下这个", typed through the Chinese input: the window read, Ask AI first and chosen, ⏎ sends it with the window.
+    /// Rewritten (revision 10; was: the chip, then Ask AI first). "@总结下这个", typed through the Chinese input: the
+    /// second row first and highlighted, naming the window; one ⏎ sends the request with it.
     @Test func point7_summarizeXiaThisReadsTheWindowAndAskAISendsIt() async {
-        let field = Field(Shell(Suite.window))
-        field.type("@")
-        field.write(pinyin: "zongjiexiazhege")
-        #expect(field.host.composer.draft == "@总结下这个", "\(field.host.composer.draft)")
-        #expect(await field.settle { field.header.contains(Follows.windowChip) }, "the window wasn't read: \(field.header)")
-        #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
-        #expect(field.model.requests.isEmpty, "sent before the action key: \(field.model.requests.map(\.prompt))")
-        let rows = Follows.rows(field)
-        #expect(rows.first?.contains("Ask AI") == true, "Ask AI isn't the first row: \(rows)")
-        #expect(field.host.panel?.highlighted == 0, "the first row isn't chosen: \(String(describing: field.host.panel?.highlighted))")
-        let sent = await field.returnSends()?.prompt
-        #expect(sent != nil, "⏎ sent nothing; rows: \(rows)")
-        #expect(Follows.sentTheWindow(field), "the window's text isn't in the request: \(sent ?? "nil")")
-        #expect(sent?.contains("总结") == true, "the request itself isn't in what was sent: \(sent ?? "nil")")
-        #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
-        #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
+        guard let sent = await AskRowsRig.expectSecondFirstAndSent(Request("", "总结下这个", pinyin: "zongjiexiazhege")) else { return }
+        #expect(sent.contains("总结"), "the request itself isn't in what was sent: \(sent)")
     }
 
-    /// Point 4 through One @: "放下这个" (put this down) is as before the feature: never asked, the same request.
+    /// Rewritten (revision 10; was: never asked). Point 4 through One @: "放下这个" (put this down) doesn't point: the
+    /// usual order (the window read on the device, never sent), the same request.
     @Test func point4_putThisDownThroughOneAtIsAsBefore() async {
-        await Revision5.expectAsBeforeTheFeature(Request("", "放下这个", pinyin: "fangxiazhege"))
+        await AskRowsRig.expectUsualOrder(Request("", "放下这个", pinyin: "fangxiazhege"))
     }
 
     /// Point 9 through @translate: the 下 forms are translated as typed, the window never asked.

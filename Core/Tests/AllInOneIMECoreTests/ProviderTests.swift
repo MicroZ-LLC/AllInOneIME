@@ -150,8 +150,8 @@ struct ProviderTests {
         let sse = [
             #"event: message_start"#, #"data: {"type":"message_start","message":{"id":"msg_1"}}"#, "",
             #"event: content_block_delta"#,
-            #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"EN: Thanks for all\n"}}"#, "",
-            #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"EN: You worked hard.\nEN: Much appreciated.\n"}}"#, "",
+            #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"```drafts\nlabel: Warm\nThanks for all\n"}}"#, "",
+            #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"---\nYou worked hard.\n---\nMuch appreciated.\n```\n"}}"#, "",
             #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#, "",
             #"data: {"type":"message_stop"}"#, "",
         ].joined(separator: "\n")
@@ -160,13 +160,14 @@ struct ProviderTests {
         var config = Config.default
         config.provider = .anthropic
         config.anthropic.baseURL = "https://\(host)"
-        config.rewriteStyles = []
         let fixed = config
         let converter = Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { fixed },
                                   loadKey: { provider, _ in provider == .anthropic ? "sk-test" : nil })
         var final: ConversionUpdate?
         for try await update in converter.convert("辛苦了") where update.isFinal { final = update }
-        #expect(final?.result.versions.map(\.text) == ["Thanks for all", "You worked hard.", "Much appreciated."])
+        // The answer whole, its block of versions read out of it by the conversation (0.7.8).
+        #expect(final?.result.versions.map(\.text) == ["```drafts\nlabel: Warm\nThanks for all\n---\nYou worked hard.\n---\nMuch appreciated.\n```"])
+        #expect(final?.result.aiCommandVersions() == ["Thanks for all", "You worked hard.", "Much appreciated."])
         #expect(StubURLProtocol.lastRequest(host: host)?.value(forHTTPHeaderField: "x-api-key") == "sk-test")
 
         // Without a key: a clear error, nothing sent.

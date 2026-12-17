@@ -28,7 +28,6 @@ extension AIConfig {
             case .outputLanguages: return tr("翻译语言", "Translation languages")
             case .inputLanguages: return tr("输入语言", "Input languages")
             case .defaultInput: return tr("默认输入语言", "Default input language")
-            case .rewriteStyles: return tr("改写风格", "Rewrite styles")
             case .candidateLayout: return tr("候选排列", "Candidate layout")
             case .commandTrigger: return tr("魔法键", "Magic key")
             case .typeOut: return tr("逐字上屏", "Type results out")
@@ -105,11 +104,6 @@ extension AIConfig {
 
         public func inputs(_ languages: [Language]) -> String { languages.map(input).joined(separator: separator) }
 
-        public func styles(_ names: [String]) -> String {
-            let styles = RewriteStyle.resolve(names)
-            return styles.isEmpty ? tr("无", "none") : styles.map { $0.name(in: language) }.joined(separator: separator)
-        }
-
         public func layout(_ layout: CandidateArrangement) -> String {
             layout == .vertical ? tr("竖排", "Vertical") : tr("横排", "Horizontal")
         }
@@ -152,7 +146,6 @@ extension AIConfig {
         }
 
         /// A style's name in English ("Concise"), as the model is told it and may write it.
-        static func englishStyle(_ style: RewriteStyle) -> String { style.name(in: "en") }
 
         // MARK: Reasons
 
@@ -198,7 +191,6 @@ extension AIConfig {
         func notAnInputLanguage(_ language: Language) -> String {
             tr("\(language.displayName)还不是输入语言", "\(language.englishName) isn't one of your input languages")
         }
-        func unknownStyle(_ name: String) -> String { tr("没有「\(name)」这个风格", "no style called “\(name)”") }
         var outOfRange: String { tr("超出范围", "out of range") }
         var notOffered: String { tr("这台 Mac 上没有这个服务", "not offered on this Mac") }
         /// The sentence named one provider, the answer chose another.
@@ -317,7 +309,7 @@ extension AIConfig {
             switch edit {
             case .outputLanguages: return label(.outputLanguages)
             case .inputLanguages, .defaultInput: return label(.inputLanguages)
-            case .rewriteStyles: return label(.rewriteStyles)
+            case .rewriteStyles: return tr("改写风格", "Rewrite styles")
             case .candidateLayout: return label(.candidateLayout)
             case .commandTrigger: return label(.commandTrigger)
             case let .flag(setting, _): return label(setting)

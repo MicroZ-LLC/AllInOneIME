@@ -40,10 +40,10 @@ struct KeyShortcutTests {
     @Test func anUnreadableActionKeyIsTheDefaultAndTheRestLoads() throws {
         // A name a later version added, a recorded key with neither code nor usage, a value of the wrong type.
         for actionKey in [#""doubleTap""#, #"{"modifiers": 2, "name": "?"}"#, "42"] {
-            let json = #"{"actionKey": \#(actionKey), "voiceInputOn": true, "rewriteStyles": ["casual"]}"#
+            let json = #"{"actionKey": \#(actionKey), "voiceInputOn": true}"#
             let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
             #expect(config.actionKey == Config.default.actionKey, "\(actionKey)")
-            #expect(config.voiceInput && config.rewriteStyles == ["casual"], "\(actionKey)")
+            #expect(config.voiceInput, "\(actionKey)")
         }
     }
 

@@ -14,6 +14,10 @@ import Testing
 // (what the checks are told). A change is made as Settings makes it: the config file is rewritten and gets the Mac's
 // clock as its modification time. Nothing here touches ~/.config/allinoneime, iCloud Drive, the Rime folder or ~/.aws;
 // the one test of "Remove from iCloud…" takes its own uniquely named folder back out of the Trash.
+//
+// `questionRounds`, the whole-number setting with a range that the file leaves out at its default, was dropped in 0.7.8
+// ("@question conversation: pickable drafts", point 8, the owner's): `voiceLimitMinutes`, a setting of the same kind,
+// stands in for it where a test used it as an example.
 
 // MARK: - The rig
 
@@ -125,7 +129,7 @@ enum ICA {
         ICABadValue(key: "outputLanguages", json: #"["en","fr","de","ja","ko","es"]"#),
         ICABadValue(key: "inputLanguages", json: "[]"),
         ICABadValue(key: "region", json: "\"mars-1\""),
-        ICABadValue(key: "questionRounds", json: "99"),
+        ICABadValue(key: "voiceLimitMinutes", json: "99"),
         ICABadValue(key: "menuBarIcon", json: "\"yes\""),
         ICABadValue(key: "customCommands", json: #"[{"name":"bad name 1","type":"prompt","prompt":"x"}]"#),
         ICABadValue(key: "customCommands", json: #"[{"name":"twin","type":"prompt","prompt":"x"},{"name":"twin","type":"prompt","prompt":"y"}]"#),
@@ -386,14 +390,13 @@ struct ICloudSyncAcceptanceTests {
             c.timeoutSeconds = 30
             c.setOrder([OutputLanguage("ja"), OutputLanguage(.english)])
             c.setOrder([Language.chinese, .english, .french])
-            c.rewriteStyles = ["口语", "正式"]
             c.improveTranslates = true
             c.voiceInput = true  // off unless turned on (the owner, 2026-12-01): on here, so that it shows on B
             c.actionKey = .optionTap
             c.uiLanguage = .chinese
             c.claudeInBackground = false
             c.rememberQuestions = false
-            c.questionRounds = 8
+            c.voiceLimitMinutes = 8
             c.questionContinueIn = [.chatgpt, .copy]
             c.menuBarIcon = false
             c.typeOut = true
@@ -417,9 +420,9 @@ struct ICloudSyncAcceptanceTests {
         a.sync(at: 30)
         let theirs = ICA.encoded(b.config), ours = ICA.encoded(mine)
         let keys = ["provider", "awsProfile", "region", "modelId", "anthropic", "gemini", "openai", "maxTokens", "temperature",
-                    "timeoutSeconds", "outputLanguage", "outputLanguages", "inputLanguages", "defaultInput", "rewriteStyles",
+                    "timeoutSeconds", "outputLanguage", "outputLanguages", "inputLanguages", "defaultInput",
                     "improveTranslates", "voiceInputOn", "actionKey", "uiLanguage", "claudeInBackground", "rememberQuestions",
-                    "questionRounds", "questionContinueIn", "menuBarIcon", "typeOut", "typeOutRate", "typeOutVaries",
+                    "voiceLimitMinutes", "questionContinueIn", "menuBarIcon", "typeOut", "typeOutRate", "typeOutVaries",
                     "typeOutMistakes", "fuzzyPinyin", "keyboardLayouts", "candidateLayout", "checkForUpdates", "useSelection",
                     "appProfiles", "redaction", "customCommands"]
         for key in keys {
@@ -911,7 +914,9 @@ struct ICloudSyncAcceptanceTests {
             #expect(mac.config.appProfiles["com.apple.mail"]?.inputLanguage == .chinese, "Mac \(mac.name)")
             #expect(mac.config.appProfiles["com.tinyspeck.slackmacgap"]?.typeOut == true, "Mac \(mac.name)")
         }
-        a.edit(at: 300) { $0.appProfiles["com.apple.mail"]?.rewriteStyles = ["正式"] }
+        // (0.7.8: the app's rewrite styles this used are gone; another field that syncs. Autocomplete's switch is each
+        // Mac's own, never synced, so it can't show the older edit giving way.)
+        a.edit(at: 300) { $0.appProfiles["com.apple.mail"]?.translateAlways = true }
         b.edit(at: 310) { $0.appProfiles["com.apple.mail"]?.noAI = true }
         b.sync(at: 400)
         a.sync(at: 410)
@@ -919,26 +924,26 @@ struct ICloudSyncAcceptanceTests {
         for mac in [a, b] {
             let mail = mac.config.appProfiles["com.apple.mail"]
             #expect(mail?.noAI == true, "Mac \(mac.name)")
-            #expect(mail?.rewriteStyles == nil, "Mac \(mac.name): the older edit of the app survived")
+            #expect(mail?.translateAlways == nil, "Mac \(mac.name): the older edit of the app survived")
             #expect(mac.config.appProfiles["com.tinyspeck.slackmacgap"]?.typeOut == true, "Mac \(mac.name)")
         }
     }
 
     @Test("merge: a key both Macs set for the first time since they synced: the newer wins",
-          arguments: ["questionRounds", "appProfile", "jargon"])
+          arguments: ["voiceLimitMinutes", "appProfile", "jargon"])
     func newKeyOnBothNewerWins(what: String) throws {
         let (_, a, b) = ICA.pair()
         func set(_ mac: ICAMac, _ n: Int, at seconds: TimeInterval) {
             switch what {
-            case "questionRounds": mac.edit(at: seconds) { $0.questionRounds = n }
-            case "appProfile": mac.edit(at: seconds) { $0.appProfiles["com.apple.mail"] = AppProfile(rewriteStyles: n == 3 ? ["简洁"] : ["正式"]) }
+            case "voiceLimitMinutes": mac.edit(at: seconds) { $0.voiceLimitMinutes = n }
+            case "appProfile": mac.edit(at: seconds) { $0.appProfiles["com.apple.mail"] = AppProfile(typeOut: n == 3) }
             default: mac.writeJargon("list \(n)\n", at: seconds)
             }
         }
         func value(_ mac: ICAMac) -> String {
             switch what {
-            case "questionRounds": return "\(mac.config.questionRounds)"
-            case "appProfile": return mac.config.appProfiles["com.apple.mail"]?.rewriteStyles == ["简洁"] ? "3" : "8"
+            case "voiceLimitMinutes": return "\(mac.config.voiceLimitMinutes)"
+            case "appProfile": return mac.config.appProfiles["com.apple.mail"]?.typeOut == true ? "3" : "8"
             default: return mac.jargon == "list 3\n" ? "3" : mac.jargon == "list 8\n" ? "8" : "\(mac.jargon ?? "none")"
             }
         }
@@ -966,27 +971,23 @@ struct ICloudSyncAcceptanceTests {
         #expect(notes[0].first?.value == notes[1].first?.value)
     }
 
-    @Test("merge: lists are whole values (custom commands, styles): the newer list wins as it is")
+    @Test("merge: a custom-command list is one value: the newer list wins as it is")
     func listsAreWholeValues() throws {
         let (_, a, b) = ICA.pair { c in
             c.customCommands = [ICA.command("alpha"), ICA.command("beta")]
-            c.rewriteStyles = ["润色", "简洁", "正式"]
         }
         #expect(b.config.customCommands.map(\.name) == ["alpha", "beta"])
         a.edit(at: 100) { c in
             c.customCommands.append(ICA.command("gamma"))
-            c.rewriteStyles.append("口语")
         }
         b.edit(at: 110) { c in
             c.customCommands.removeFirst()
-            c.rewriteStyles = ["正式"]
         }
         a.sync(at: 200)
         b.sync(at: 210)
         a.sync(at: 220)
         for mac in [a, b] {
             #expect(mac.config.customCommands.map(\.name) == ["beta"], "Mac \(mac.name)")
-            #expect(mac.config.rewriteStyles == ["正式"], "Mac \(mac.name)")
         }
     }
 
@@ -1022,14 +1023,14 @@ struct ICloudSyncAcceptanceTests {
 
     @Test("merge: a setting put back to its default (left out of the file) is put back on the other Mac too")
     func backToDefaultSyncs() throws {
-        let (_, a, b) = ICA.pair { $0.questionRounds = 8; $0.questionContinueIn = [.chatgpt] }
-        #expect(b.config.questionRounds == 8)
+        let (_, a, b) = ICA.pair { $0.voiceLimitMinutes = 8; $0.questionContinueIn = [.chatgpt] }
+        #expect(b.config.voiceLimitMinutes == 8)
         #expect(b.config.questionContinueIn == [.chatgpt])
-        a.edit(at: 100) { $0.questionRounds = QuestionChat.defaultRounds; $0.questionContinueIn = nil }
-        #expect(a.file["questionRounds"] == nil)
+        a.edit(at: 100) { $0.voiceLimitMinutes = Config.defaultVoiceLimitMinutes; $0.questionContinueIn = nil }
+        #expect(a.file["voiceLimitMinutes"] == nil)
         a.sync(at: 200)
         b.sync(at: 210)
-        #expect(b.config.questionRounds == QuestionChat.defaultRounds)
+        #expect(b.config.voiceLimitMinutes == Config.defaultVoiceLimitMinutes)
         #expect(b.config.questionContinueIn == nil)
     }
 
@@ -1042,7 +1043,6 @@ struct ICloudSyncAcceptanceTests {
             c.maxTokens = 2000
             c.typeOut = true
             c.setOrder([OutputLanguage("ja")])
-            c.rewriteStyles = ["口语"]
             c.appProfiles["com.apple.mail"] = AppProfile(inputLanguage: .chinese)
             c.customCommands = [ICA.command("alpha")]
             c.redaction.enabled = true
@@ -1061,7 +1061,6 @@ struct ICloudSyncAcceptanceTests {
         #expect(bc.maxTokens == 2000)
         #expect(bc.typeOut == true)
         #expect(bc.outputLanguage == OutputLanguage("ja"))
-        #expect(bc.rewriteStyles == ["口语"])
         #expect(bc.appProfiles["com.apple.mail"]?.inputLanguage == .chinese)
         #expect(bc.customCommands.map(\.name) == ["alpha"])
         #expect(bc.redaction.enabled == true)
@@ -1076,7 +1075,7 @@ struct ICloudSyncAcceptanceTests {
         a.sync(at: 10)
         let b = world.mac("B", at: 3000) { c in
             c.maxTokens = 3000
-            c.questionRounds = 8
+            c.voiceLimitMinutes = 8
             c.appProfiles["com.apple.Notes"] = AppProfile(typeOut: true)
         }
         b.writeJargon("B's jargon\n", at: 3000)
@@ -1084,7 +1083,7 @@ struct ICloudSyncAcceptanceTests {
         a.sync(at: 3700)
         #expect(b.config.maxTokens == 2000, "iCloud had it")
         #expect(a.config.maxTokens == 2000)
-        #expect(a.config.questionRounds == 8, "iCloud lacked it")
+        #expect(a.config.voiceLimitMinutes == 8, "iCloud lacked it")
         #expect(a.config.appProfiles["com.apple.Notes"]?.typeOut == true, "iCloud lacked it")
         #expect(b.config.appProfiles["com.apple.mail"]?.inputLanguage == .chinese)
         #expect(b.config.appProfiles["com.apple.Notes"]?.typeOut == true)
@@ -1265,14 +1264,31 @@ struct ICloudSyncAcceptanceTests {
         }
     }
 
-    @Test("versions: a rewrite style from a newer version is left out of the list")
-    func newerStyleLeftOut() throws {
+    @Test("versions: incoming legacy rewrite styles are ignored")
+    func incomingRewriteStylesAreIgnored() throws {
         let world = ICAWorld()
         let b = world.mac("B")
         world.put(["rewriteStyles": ["正式", "FutureStyle"]], at: ICA.t(5))
         b.sync(at: 10)
-        #expect(b.config.rewriteStyles == ["正式"])
         #expect(!b.configText.contains("FutureStyle"))
+    }
+
+    @Test("AI presets sync without sending legacy rewrite-style removal")
+    func presetCommandsSyncAndOldStylesAreNotDeletedFromCloud() throws {
+        let world = ICAWorld()
+        world.put(["rewriteStyles": ["正式"]], at: ICA.t(5))
+        let a = world.mac("A")
+        let b = world.mac("B")
+        a.editFile(at: 10) { file in
+            file["presetCommands"] = ["improve": ["name": "polish", "prompt": "Keep the meaning."]]
+            file.removeValue(forKey: "rewriteStyles")
+        }
+        a.sync(at: 20)
+        b.sync(at: 30)
+        let presets = b.file["presetCommands"] as? [String: [String: String]]
+        #expect(presets?["improve"]?["name"] == "polish")
+        let cloud = ICA.object(try Data(contentsOf: world.settingsURL)) ?? [:]
+        #expect(cloud["rewriteStyles"] != nil)
     }
 
     // MARK: Files: placeholders, missing, corrupt
@@ -1325,7 +1341,7 @@ struct ICloudSyncAcceptanceTests {
             c.maxTokens = 2000
             c.appProfiles["com.apple.mail"] = AppProfile(inputLanguage: .chinese)
             c.customCommands = [ICA.command("alpha")]
-            c.questionRounds = 8
+            c.voiceLimitMinutes = 8
         }
         let aBefore = a.config, bBefore = b.config
         try FileManager.default.removeItem(at: world.settingsURL)

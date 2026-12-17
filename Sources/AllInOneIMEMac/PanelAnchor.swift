@@ -119,6 +119,21 @@ public enum PanelAnchor {
         CGRect(x: rect.minX, y: top - rect.minY - rect.height, width: rect.width, height: rect.height)
     }
 
+    /// The caret Accessibility tells (`Accessibility.caret`), from the focused element's selected range
+    /// (`AXSelectedTextRange`'s `location` and `length`) and the bounds it tells for a range (`bounds`,
+    /// `AXBoundsForRange`): the selection's last character where there is one; else the caret's own (an empty range's,
+    /// more than a point high), or right after the character before it. Nil where none is told, or where the range
+    /// doesn't add up (a buggy app's: a location negative or near Int.max, whose offsets would trap; a negative length),
+    /// as a field's range that doesn't is none (`FieldReading.range`).
+    public static func accessibilityCaret(location: Int, length: Int, bounds: (_ location: Int, _ length: Int) -> CGRect?) -> CGRect? {
+        guard location >= 0, length >= 0, length <= Int.max - location else { return nil }
+        if length > 0 { return bounds(location + length - 1, 1) }
+        if let caret = bounds(location, 0), caret.height > 1 { return caret }
+        // No rect for an empty range: right after the character before.
+        guard let previous = bounds(location - 1, 1) else { return nil }
+        return CGRect(x: previous.maxX, y: previous.minY, width: 0, height: previous.height)
+    }
+
     /// What a field's panel goes by, for one field at a time: the last rect to trust it told, the frames Accessibility
     /// told there (a rect at their top-left corner isn't one to trust either), and whether Accessibility is still asked
     /// there. Another field forgets all of it.

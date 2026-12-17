@@ -30,6 +30,22 @@ struct CustomCommandAppearanceAndTestRunAcceptanceTests {
         try await service.perform(SettingsAction(field: "commands.custom", name: "save", item: name, value: value)).get()
     }
 
+    /// Settings → AI → "AI commands" (0.7.8, spec rule 6), found by its label: where a prompt command is edited now.
+    private func aiCommands(_ service: SettingsService) -> SettingsDocument.Field? {
+        UIText.$scopedLanguage.withValue("en") {
+            service.document().sections.flatMap(\.fields).first { $0.kind == .items && $0.label.localizedCaseInsensitiveContains("AI commands") }
+        }
+    }
+
+    /// A prompt command added in the AI commands list.
+    private func addPrompt(_ name: String, in service: SettingsService) async throws -> SettingsDocument.Field {
+        let list = try #require(aiCommands(service))
+        try await service.perform(SettingsAction(field: list.id, name: "add", value: .object([
+            "name": .string(name), "summary": .string(""), "prompt": .string("Rewrite the sample"),
+        ]))).get()
+        return try #require(aiCommands(service))
+    }
+
     @Test func macDocumentOffersTheIconAndNamedColorChoices() throws {
         let (service, file) = try fixture()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
@@ -97,7 +113,9 @@ struct CustomCommandAppearanceAndTestRunAcceptanceTests {
         #expect(service.document().field("commands.custom")?.items?.first { $0.id == "shout" }?.detail?.contains("A SAMPLE") == true)
     }
 
-    @Test func testRunIsAvailableForEveryExecutableCommandKind() async throws {
+    /// Every kind the Commands page lists can be tried in its editor. 0.7.8: a prompt command is an AI command, listed in
+    /// Settings → AI → AI commands instead (spec rules 5 and 6), not on the Commands page.
+    @Test func testRunIsAvailableForEveryCommandKindOnTheCommandsPage() async throws {
         let (service, file) = try fixture()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         let definitions: [AIConfig.JSONValue] = [
@@ -108,13 +126,15 @@ struct CustomCommandAppearanceAndTestRunAcceptanceTests {
                      "url": .string("https://example.com/?q={input}")]),
             .object(["name": .string("insertion"), "type": .string("snippet"),
                      "text": .string("Hello, {input}")]),
-            definition("rewrite", type: "prompt"),
         ]
         for definition in definitions { try await save(definition, in: service) }
+        let ai = try await addPrompt("rewrite", in: service)
         let items = try #require(service.document().field("commands.custom")?.items)
-        for name in ["shell", "terminalcmd", "webpage", "insertion", "rewrite"] {
+        for name in ["shell", "terminalcmd", "webpage", "insertion"] {
             #expect(items.first { $0.id == name }?.actions?.contains("test") == true, "\(name) can be tried in the editor")
         }
+        #expect(!items.contains { $0.id == "rewrite" }, "a prompt command isn't on the Commands page")
+        #expect(ai.items?.contains { $0.id == "rewrite" } == true, "\(ai.items?.map(\.id) ?? [])")
     }
 
     @Test func failedTestRunShowsTheProgramError() async throws {
@@ -127,25 +147,35 @@ struct CustomCommandAppearanceAndTestRunAcceptanceTests {
         #expect(problem.message.contains("sample-failure") || problem.message.contains("7"))
     }
 
+    /// Nothing typed as a sample goes to the AI without the user's yes. 0.7.8: a prompt command is an AI command, edited
+    /// in Settings → AI → AI commands (spec rule 6), which offers no Test run; the Commands page no longer has it either:
+    /// a Test asked of either sends nothing, and one the list offers must ask first.
     @Test func aiPromptRequiresConfirmationBeforeAnyProviderRequest() async throws {
         let (service, file) = try fixture(#"{"provider":"openai"}"#)
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        try await save(definition("polite", type: "prompt"), in: service)
+        let list = try await addPrompt("polite", in: service)
         let requests = Locked<[String]>(initialState: [])
         // Assumed injectable seam: the production path uses its provider; this closure records requests in tests.
         service.commandTestAI = { (_: CustomCommand, sample: String) async throws -> String in
             requests.withLock { $0.append(sample) }
             return "polite answer"
         }
-        let unconfirmed = await service.perform(SettingsAction(field: "commands.custom", name: "test", item: "polite",
-                                                               value: .string("private sample")))
-        #expect(requests.withLock { $0 }.isEmpty)
-        guard case let .failure(problem) = unconfirmed else { Issue.record("AI test ran without confirmation"); return }
-        #expect(problem.message.contains("This sends the sample to") && problem.message.contains("OpenAI"))
-        let confirmed = try await service.perform(SettingsAction(field: "commands.custom", name: "test", item: "polite",
-                                                                 value: .object(["sample": .string("private sample"),
-                                                                                 "confirmed": .bool(true)]))).get()
-        #expect(confirmed.message?.contains("polite answer") == true)
-        #expect(requests.withLock { $0 } == ["private sample"])
+        for field in ["commands.custom", list.id] {
+            let unconfirmed = await service.perform(SettingsAction(field: field, name: "test", item: "polite",
+                                                                   value: .string("private sample")))
+            #expect(requests.withLock { $0 }.isEmpty, "\(field)")
+            guard case .failure = unconfirmed else { Issue.record("AI test ran without confirmation in \(field)"); return }
+        }
+        let offered = list.items?.first { $0.id == "polite" }?.actions?.contains("test") == true
+        let confirmed = await service.perform(SettingsAction(field: list.id, name: "test", item: "polite",
+                                                             value: .object(["sample": .string("private sample"),
+                                                                             "confirmed": .bool(true)])))
+        if offered, case let .success(outcome) = confirmed {
+            #expect(outcome.message?.contains("polite answer") == true)
+            #expect(requests.withLock { $0 } == ["private sample"])
+        } else {
+            #expect(!offered, "the list offers a Test that fails: \(confirmed)")
+            #expect(requests.withLock { $0 }.isEmpty)
+        }
     }
 }

@@ -16,7 +16,7 @@ enum SettingsSpot: String, CaseIterable {
     case magicKey, actionKey, menuBarIcon, interfaceLanguage, iCloudSync
     // AI: the AI, then the AI commands' options (@improve's, @translate's, @question's)
     case provider, model, apiKey, awsProfile, baseURL, testConnection
-    case rewriteStyles, improveTranslates, jargonList, outputLanguages, questionContinueIn, rememberQuestions
+    case aiCommands, improveTranslates, jargonList, outputLanguages, questionContinueIn, rememberQuestions
     // Privacy
     case hideSensitive, wordsToHide, appsWithoutAI, pageContext, learnEnglishWords, learned, installID
     // Commands
@@ -28,7 +28,7 @@ enum SettingsSpot: String, CaseIterable {
 }
 
 /// The input menu (the menu bar's input source menu while a field has the focus): the settings, the model, the languages,
-/// the rewrite styles, this app's own settings (AppProfiles.swift), the Rime folder, a report, updates. Its actions write
+/// @improve's translating, this app's own settings (AppProfiles.swift), the Rime folder, a report, updates. Its actions write
 /// the config file and tell the field's session (`applySettings`).
 extension AllInOneIMEInputController {
     @MainActor
@@ -109,25 +109,6 @@ extension AllInOneIMEInputController {
         inputItem.submenu = inputs
         menu.addItem(inputItem)
 
-        // The styles in a submenu: six rows with summaries made the menu too long. Its title says which
-        // are on, so the menu still shows the state without opening it.
-        let enabledStyles = RewriteStyle.resolve(config?.rewriteStyles ?? Config.default.rewriteStyles)
-        let enabled = Set(enabledStyles.map(\.name))
-        let on = enabledStyles.map(UIText.name).joined(separator: tr("、", ", "))
-        let stylesItem = NSMenuItem(title: tr("改写风格", "Rewrite Styles") + tr("：", ": ") + (on.isEmpty ? tr("无", "none") : on),
-                                    action: nil, keyEquivalent: "")
-        let styles = NSMenu()
-        for style in RewriteStyle.catalog {
-            let item = NSMenuItem(title: UIText.name(style) + tr("　", "  ") + UIText.summary(style),
-                                  action: #selector(toggleStyle(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = style.name
-            item.state = enabled.contains(style.name) ? .on : .off
-            item.isEnabled = config != nil  // don't overwrite a config file that failed to parse
-            styles.addItem(item)
-        }
-        stylesItem.submenu = styles
-        menu.addItem(stylesItem)
         let improveTranslates = NSMenuItem(title: tr("@improve 同时翻译", "@improve Also Translates")
                                                 .replacingOccurrences(of: "@", with: config?.commandTrigger ?? "@"),
                                            action: #selector(toggleImproveTranslates(_:)), keyEquivalent: "")
@@ -166,25 +147,6 @@ extension AllInOneIMEInputController {
         guard let info = sender as? NSDictionary else { return nil }
         return info[kIMKCommandMenuItemName as Any] as? NSMenuItem
     }
-
-    @objc func toggleStyle(_ sender: Any?) {
-        MainActor.assumeIsolated {
-            guard let name = Self.menuItem(from: sender)?.representedObject as? String else {
-                log.error("style menu action without a style")
-                return
-            }
-            do {
-                let config = try Config.change { $0.rewriteStyles = SessionText.toggled(name, in: $0.rewriteStyles) }
-                NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-                log.notice("rewrite styles now \(config.rewriteStyles.joined(separator: ","), privacy: .public)")
-            } catch {
-                log.error("could not update rewrite styles: \(String(describing: error), privacy: .public)")
-            }
-        }
-    }
-
-    /// Turns a preset on or off, keeping the user's order (`SessionText.toggled`).
-    static func toggled(_ name: String, in current: [String]) -> [String] { SessionText.toggled(name, in: current) }
 
     @objc func setOutputLanguage(_ sender: Any?) {
         MainActor.assumeIsolated {
@@ -345,9 +307,9 @@ extension AllInOneIMEInputController {
             // "Add Languages…" and "Add or Reorder Languages…" carry their row (`SettingsSpot`): Settings opens at it, on the
             // page it is on (`SettingsSpot.page`), so a row moved to another page keeps its link. Settings… opens on Common.
             if let spot = (Self.menuItem(from: sender)?.representedObject as? String).flatMap(SettingsSpot.init(rawValue:)) {
-                SettingsWindow.shared.show(page: spot.page, spot: spot)
+                SettingsWindow.shared.show(page: spot.page, spot: spot, activating: true)
             } else {
-                SettingsWindow.shared.show()
+                SettingsWindow.shared.show(activating: true)
             }
         }
     }
@@ -356,18 +318,29 @@ extension AllInOneIMEInputController {
     @objc func checkForUpdates(_ sender: Any?) {
         MainActor.assumeIsolated {
             perform(composer.commitAll(), client: nil)  // the window takes focus from the text field
-            SettingsWindow.shared.show(page: .about)
+            SettingsWindow.shared.show(page: .about, activating: true)
             if UpdateController.shared.available == nil { UpdateController.shared.check(userInitiated: true) }
         }
     }
 
-    /// The input menu's "Report an Issue…": the new-issue page in the browser (the browser takes the focus).
+    /// The input menu's "Report an Issue…": `@reportissue` with nothing after it (0.7.8), in this field: what was typed
+    /// goes in first, then the draft shows in the panel (the AI's, where AI may run here), and ⏎ opens it on GitHub. With
+    /// no text field being typed in here (the desktop, a window without one: no caret for the panel, no keys for it),
+    /// Settings → About's sheet instead, as its button opens it (ReportIssueSheet.swift). A field is typed in here only
+    /// if this is the controller typed in last (one no longer focused may still hold a stale client) and it has a client
+    /// now: `activateServer(nil)`, or the focus gone from a field with no `deactivateServer`, leaves the active one none,
+    /// and a draft started then would be asked for out of sight, its panel never shown.
     @objc func reportIssue(_ sender: Any?) {
         MainActor.assumeIsolated {
-            perform(composer.commitAll(), client: nil)
-            let config = services.loadSettings()
-            NSWorkspace.shared.open(IssueReport(title: "", diagnostics: IssueReporting.diagnostics(
-                config: config, plugins: LivePlugins.current().count, extensions: services.loadExtensions(config, false).commands.count)).url)
+            guard Self.activeController === self, let target = clientOverride ?? client() else {
+                log.notice("Report an Issue…: no text field being typed in, Settings' sheet")
+                // The app the report is started in (its No AI too): the one in front, read before Settings comes in front.
+                let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                SettingsWindow.shared.show(page: SettingsSpot.reportIssue.page, spot: .reportIssue, activating: true)
+                return SettingsReportDraft.shared.start(config: services.loadSettings(), frontApp: front)
+            }
+            perform(composer.commitAll(), client: target)
+            perform(composer.reportIssue(), client: target)
         }
     }
 

@@ -18,7 +18,7 @@ import SwiftUI
 /// Whether the installed input method's own input source is enabled (`InputSourceCheck`). Main thread.
 @MainActor
 final class InputSourceStatus: ObservableObject {
-    static let shared = InputSourceStatus()
+    static let shared = OffMainPublishLog.watched(InputSourceStatus())
 
     /// The installed input method's source isn't enabled: the About page shows the step.
     @Published var needsAdding = false

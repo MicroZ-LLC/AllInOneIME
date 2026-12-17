@@ -235,7 +235,9 @@ struct AIChoiceTests {
 
     @Test func theNoteUnderACLISaysWhereWhatIsFastGoes() async {
         await withInterfaceLanguage("zh") {
-            #expect(AIChoice.fallbackNote(.apple) == "@question 走 CLI（要 1 秒以上）；改写、翻译、续写这些要快的，自动用「Apple 本机」。")
+            // Where the questions go the page's header says; the note only what goes elsewhere (owner, 0.7.8: said twice).
+            #expect(AIChoice.fallbackNote(.apple) == "改写、翻译、续写这些要快的，自动用「Apple 本机」。")
+            #expect(!AIChoice.fallbackNote(.apple).contains("@question") && !AIChoice.fallbackNote(nil).contains("@question"))
             #expect(AIChoice.fallbackNote(nil).contains("续写关闭"))
         }
         await withInterfaceLanguage("en") {
@@ -309,21 +311,69 @@ struct AIChoiceTests {
         }
         #expect(fake.processes.isEmpty && apple.requests.isEmpty)
         // Rewriting: the request to the session, as one message (its instructions, then the text), the answer read as a
-        // provider's.
+        // provider's: @improve's block of versions whole, the conversation's rows read out of it (0.7.8).
         let stream = converter.convert("hello there", mode: .improve)
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let process = try #require(fake.last)
         let message = try #require(process.messages.first)
         #expect(message.hasPrefix("This is a writing task, not a question") && message.contains("<instructions>")
                 && message.hasSuffix("hello there"))
+        let block = "```drafts\nlabel: Warm\nHello there!\n---\nlabel: Short\nHi there!\n```"
         process.started()
-        process.text("1. Hello there!")
-        process.done("1. Hello there!")
+        process.text(block)
+        process.done(block)
         let last = try await final(stream)
-        #expect(last?.isFinal == true && last?.result.versions.first?.text == "Hello there!" && apple.requests.isEmpty)
+        #expect(last?.isFinal == true && last?.result.versions.first?.text == block && apple.requests.isEmpty)
+        #expect(last?.result.aiCommandVersions() == ["Hello there!", "Hi there!"])
         // A conversation of its own, with no web tools: the text rewritten may be one the user didn't type.
         let tools = try #require(process.arguments.firstIndex(of: "--tools"))
         #expect(process.arguments[tools + 1] == "" && !process.arguments.contains("--allowedTools"))
+    }
+
+    /// Review of 0.7.8: a block of versions the session writes for a writing task anyway (a CLAUDE.md that asks for one)
+    /// never shows: the text is the block's first version, without its fences, its "---" or the sentence about it. The
+    /// task's message has no drafts rule. Not an AI command's (`@improve`, `@translate`, a prompt command), which asks
+    /// for the block: `withNoFastAIWritingGoesToTheCLIsSessionAndAutocompleteIsOff`. Its opening fence read as the
+    /// converter reads it, controls gone (review of #308, 3).
+    @Test(arguments: ["I fixed the greeting.\n```drafts\nHello there!\n---\nHi there!\n```",
+                      "I fixed the greeting.\n\u{2066}```drafts\u{2069}\nHello there!\n---\nHi there!\n```"])
+    func aWritingTaskFromTheSessionNeverShowsABlockOfVersions(_ written: String) async throws {
+        var config = Config.default
+        config.ai = .provider(.openai)
+        config.ai = .cli(.claude)
+        let fake = FakeClaude()
+        let converter = converter(config, fake, apple: StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"]))
+        let stream = converter.generate(.edit, input: Prompt.editRequest(instruction: "improve", text: "hello there"))
+        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
+        let process = try #require(fake.last)
+        #expect(!(process.messages.first ?? "").contains(Prompt.draftsRule))
+        process.started()
+        process.text(written)
+        process.done(written)
+        var shown: [String] = []
+        for try await update in stream { shown += update.result.versions.map(\.text) }
+        #expect(shown.last == "Hello there!", "\(shown)")
+        #expect(!shown.contains { $0.contains("```") || $0.contains("---") || $0.contains("fixed") }, "\(shown)")
+    }
+
+    /// Second review of #308 (3): the session's text comes in with the block's opening fence split ("```dr", then
+    /// "afts"): the sentence before the block never shows, not even while the fence comes in.
+    @Test func aWritingTaskFromTheSessionNeverShowsTheSentenceWhileTheFenceComesIn() async throws {
+        var config = Config.default
+        config.ai = .provider(.openai)
+        config.ai = .cli(.claude)
+        let fake = FakeClaude()
+        let converter = converter(config, fake, apple: StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"]))
+        let stream = converter.generate(.edit, input: Prompt.editRequest(instruction: "improve", text: "hello there"))
+        #expect(await Timing.eventually { fake.last?.messages.count == 1 })
+        let process = try #require(fake.last)
+        process.started()
+        let chunks = ["I fixed the greeting.\n```dr", "afts\n", "Hello there!\n---\nHi there!\n```"]
+        for chunk in chunks { process.text(chunk) }
+        process.done(chunks.joined())
+        var shown: [String] = []
+        for try await update in stream { shown += update.result.versions.map(\.text) }
+        #expect(!shown.isEmpty && shown.allSatisfy { $0 == "Hello there!" }, "\(shown)")
     }
 
     @Test(TaskLanguage("en")) func aQuestionTheCLICantAnswerGoesToTheFallbackOrFails() async throws {

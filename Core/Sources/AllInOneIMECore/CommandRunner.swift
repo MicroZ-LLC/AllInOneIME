@@ -306,6 +306,9 @@ public enum CommandRunner {
         private var stopReason: RunError?
         /// A stop asked for after it started but before it was kept (`process`), applied once it is.
         private var pendingStop: RunError?
+        /// Whether `process.terminate()` has already been sent for this run (tracked separately from `stopReason`,
+        /// because `.tooMuchOutput` can set `stopReason` before `start` stores `process`).
+        private var terminated = false
         private var cancelled = false
         private var finished = false
         private let started = ContinuousClock.now
@@ -358,6 +361,7 @@ public enum CommandRunner {
                 lock.lock()
                 self.process = process
                 let stopped = cancelled, pending = pendingStop
+                pendingStop = nil
                 if !finished { CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = process } }
                 lock.unlock()
                 if stopped {
@@ -401,10 +405,14 @@ public enum CommandRunner {
                         return
                     }
                     lock.lock()
-                    append(self, chunk)
+                    let exceeded = stopReason == .tooMuchOutput || output.count + errors.count > launch.maxOutput
+                    if !exceeded {
+                        let room = max(0, launch.maxOutput + 1 - (output.count + errors.count))
+                        if room > 0 { append(self, chunk.prefix(room)) }
+                    }
                     let tooMuch = output.count + errors.count > launch.maxOutput
                     var sofar: Data?
-                    if streamPending, !finished, ContinuousClock.now - lastStreamed >= .seconds(CommandRunner.streamInterval) {
+                    if !tooMuch, streamPending, !finished, ContinuousClock.now - lastStreamed >= .seconds(CommandRunner.streamInterval) {
                         (sofar, streamPending, lastStreamed) = (output, false, ContinuousClock.now)
                     }
                     lock.unlock()
@@ -424,10 +432,13 @@ public enum CommandRunner {
             let process = process
             // Started but not kept yet (output can come before `start` keeps it): stopped once it is.
             if process == nil, !finished, let reason, pendingStop == nil { pendingStop = reason }
-            let running = !finished && stopReason == nil && process?.isRunning == true
-            if running, let reason { stopReason = reason }
+            let shouldTerminate = !finished && !terminated && process?.isRunning == true
+            if shouldTerminate { terminated = true }
+            if !finished, stopReason == nil, let reason, shouldTerminate || reason == .tooMuchOutput {
+                stopReason = reason
+            }
             lock.unlock()
-            guard running, let process else { return }
+            guard shouldTerminate, let process else { return }
             // Its whole tree: a script that ignores SIGTERM, or something it started, doesn't outlive it.
             process.terminate()
             DispatchQueue.global().asyncAfter(deadline: .now() + CommandRunner.stopGrace) { process.kill() }

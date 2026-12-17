@@ -642,7 +642,7 @@ extension WeekStats {
         /// Today's place among `days` (this week only).
         public var todayIndex: Int? { days.firstIndex { $0.isToday } }
 
-        /// `topCommands` as the picture names them: "@" and their names, the user's own as "My command 1", "My command
+        /// `topCommands` as the picture names them: the command trigger (`UIText.commandTrigger`) and their names, the user's own as "My command 1", "My command
         /// 2" … in their order when `hideOwnCommandNames` (in `language`: the design's Simplified Chinese by default).
         /// The page always shows the names.
         public func shareCommands(hideOwnCommandNames: Bool, language: String = "zh-Hans") -> [ShareCommand] {
@@ -651,7 +651,7 @@ extension WeekStats {
             return topCommands.map { command in
                 guard hideOwnCommandNames, command.source == .own else {
                     return ShareCommand(id: command.id, source: command.source, count: command.count,
-                                        displayName: "@" + command.id, isHidden: false)
+                                        displayName: UIText.commandTrigger + command.id, isHidden: false)
                 }
                 own += 1
                 return ShareCommand(id: command.id, source: command.source, count: command.count,

@@ -90,14 +90,15 @@ final class AllInOneIMEInputController: IMKInputController {
     /// Keeps the app a text field became active in, for Settings → Apps' "Add App…" (the self-test keeps none).
     var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) } }
     /// Opens an `@open` result: a web address in the default browser, anything else as a file, or shown in Finder where
-    /// opening would run it (`FileOpenPolicy`; the self-test opens nothing).
+    /// opening would run it (`FileOpenPolicy`; the self-test opens nothing). Once `@reportissue`'s screenshot of the
+    /// front window is on the clipboard (`ReportPictures.whenTaken`): its page, opened first, would come in front of it.
     var openItem: (String) -> Void = { path in
-        MainActor.assumeIsolated { FileOpenPolicy.open(path) }
+        MainActor.assumeIsolated { ReportPictures.whenTaken { FileOpenPolicy.open(path) } }
     }
     /// Opens a background `@agent` task (Claude Code's) in Terminal.
     var openAgent: (String) -> Void = { id in MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
     /// Opens the settings window on `page`, pointing at `spot` there if given (the self-test records it instead).
-    var openSettings: @MainActor (SettingsPage, SettingsSpot?) -> Void = { SettingsWindow.shared.show(page: $0, spot: $1) }
+    var openSettings: @MainActor (SettingsPage, SettingsSpot?) -> Void = { SettingsWindow.shared.show(page: $0, spot: $1, activating: true) }
     /// Puts this week's picture on the clipboard (`@stats`'s ⌘C), then tells whether it is there.
     var copyWeekStatsImage: (@escaping @MainActor (Bool) -> Void) -> Void = { done in
         MainActor.assumeIsolated { WeekStatsShared.copyImageSoon(then: done) }
@@ -126,14 +127,14 @@ final class AllInOneIMEInputController: IMKInputController {
         get { leftovers.copyText }
         set { leftovers.copyText = newValue }
     }
-    /// ⌘V or ⌃V in a draft: what the clipboard has for it (`clipboardContent`: its text, else an image), read only once
-    /// the key is answered and never during secure input (the self-test supplies its own and never reads the real
-    /// clipboard).
-    var readClipboard: () -> ClipboardContent = { AllInOneIMEInputController.clipboardContent(NSPasteboard.general) }
+    /// ⌘V or ⌃V in a draft: what the clipboard has for it (`SystemClipboard.content`: its text, else an image), read off
+    /// the main thread once the key is answered, never during secure input (`readClipboardAfterKey`). The self-test's own
+    /// here, used instead (it never reads the real clipboard).
+    var readClipboard: (() -> ClipboardContent)?
     /// ⌃V opening clipboard history (a read with an id below 0): the clipboard's text, or that it has an image, told by its
     /// types (`.image` with no data: the panel's first row says so, and what is chosen there never needs it; in a command
-    /// that row reads the clipboard again, with `readClipboard`). The self-test supplies its own.
-    var peekClipboard: () -> ClipboardContent = { AllInOneIMEInputController.clipboardContent(NSPasteboard.general, imageData: false) }
+    /// that row reads the clipboard again, as `readClipboard`). The self-test's own here, used instead.
+    var peekClipboard: (() -> ClipboardContent)?
     /// Whether a draft started with an image on the clipboard warms Vision up (`warmUpScreenshotReading`; not in the
     /// self-test: it would look at the real clipboard's types).
     var warmsUpVision = true
@@ -376,33 +377,12 @@ final class AllInOneIMEInputController: IMKInputController {
     var keysReachField: (@MainActor (IMKTextInput) -> Bool)?
     /// A kept image pasted with the app's paste key, the clipboard put back after (`TerminalPaste.pasteImage`; the
     /// self-test records it instead).
-    var pasteImage: @MainActor (Data, Bool) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1) }
+    var pasteImage: @MainActor (Data, Bool, pid_t?) async -> Void = { await TerminalPaste.pasteImage($0, controlV: $1, into: $2) }
 
     /// Whether the app's own paste key in `client` is ⌃V (a terminal, a code editor: its terminal's Claude Code takes
     /// images on it, its Vim mode selects a block), not ⌘V (0.6.8.2, clipboard history's image and ⌃V again).
     static func pastesOnControlV(_ client: IMKTextInput?) -> Bool {
         isTerminal(client) || CodeEditors.contains(client?.bundleIdentifier())
-    }
-
-    /// Clipboard history's kept image `id` (0.6.8.2), once the key being answered is done: pasted with the app's own paste
-    /// key where Accessibility lets it be posted; else put on the clipboard, for the user's own ⌘V (the row said so).
-    @MainActor
-    private func pasteKeptImage(_ id: String, into target: IMKTextInput?) {
-        guard let png = services.clipboardHistory.imageData(id) else {
-            log.notice("clipboard history: a kept image is gone")
-            showNotice(composer.messages.nothingToPaste, client: target)
-            return
-        }
-        let controlV = Self.pastesOnControlV(target)
-        guard services.clipboardHistory.canPassPasteKey() else {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setData(png, forType: .png)
-            log.notice("clipboard history: a kept image put on the clipboard (no Accessibility to paste it)")
-            return
-        }
-        let paste = pasteImage
-        Task { @MainActor in await paste(png, controlV) }
     }
 
     /// Inserts `text` into `client`; into a terminal, text with line breaks, tabs or other control characters goes in as
@@ -554,37 +534,6 @@ final class AllInOneIMEInputController: IMKInputController {
         // the field), or the key tap's key back from the app (the owner's "CR-" counted "CR--"): answered as the first
         // was, before anything sees it (the session, typing out, Translate as You Type's long press).
         return answeredOnce(event) { handleNewKeyDown(event, client: client) }
-    }
-
-    /// A key down at the key tap (`KeyGuard`), before any app has it: nil when it's no key for us there (the app hands it
-    /// over as usual); else answered here as when the app hands it over (`handleKeyDown`): true, the tap keeps it from the
-    /// app; false, it goes on to the app, which hands it over again and has the same answer (`KeyEchoes`). Ours while this
-    /// is the field being typed in, nothing of ours is marked in it (marked text keeps keys from any app already), and a
-    /// panel shows (suggestion rows, clipboard history's), this field's autocomplete suggestion shows after the caret
-    /// (`GhostOverlay`: its Esc and Tab, which a Chromium page acted on too), or the key is ⌃V (which opens clipboard
-    /// history's); and ⌘V into a command not run yet, with its text marked. The tap's event is made an NSEvent only then:
-    /// the tap has every key of every app.
-    @MainActor
-    func keyAtTap(_ event: CGEvent) -> Bool? {
-        // ⌃ (or ⌘) alone of the four (a key posted by another program carries other bits besides).
-        let flags = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]), isV = event.getIntegerValueField(.keyboardEventKeycode) == 0x09
-        // ⌘V in a command not run yet pastes into it in every app (`Composer.pastesIntoCommand`): taken here, marked text
-        // or not, before a terminal or Notes, which paste on ⌘V whatever the input method says, have it.
-        let commandV = isV && flags == .maskCommand && composer.pastesIntoCommand
-        guard !hasMarkedText || commandV, let client = client() else { return nil }
-        let controlV = isV && flags == .maskControl, ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
-        guard CandidatePanel.shared.isShowing || ghost || controlV || commandV, let key = NSEvent(cgEvent: event) else { return nil }
-        atTap = true
-        defer { atTap = false }
-        return handleKeyDown(key, client: client)
-    }
-
-    /// This controller's `keyAtTap` the one the key tap asks: from its field's activation, and from a key it is handed
-    /// without one (the input method started again while its field had the focus: no activation comes then).
-    @MainActor
-    private func attachKeyGuard() {
-        KeyGuard.shared.attach(self) { [weak self] event in self?.keyAtTap(event) ?? nil }
-        watchPointerDowns()  // the clicks that leave what is being typed
     }
 
     /// The key being answered came from the key tap (`keyAtTap`), or was held while typing out stopped and answered then
@@ -762,22 +711,13 @@ final class AllInOneIMEInputController: IMKInputController {
                 switch place {
                 case .translationLanguages?: openSettings(SettingsSpot.outputLanguages.page, .outputLanguages)  // its Add… outlined
                 case .weekStats?: openSettings(.week, nil)  // `@stats`
-                case nil: SettingsWindow.shared.show()
+                case nil: SettingsWindow.shared.show(activating: true)  // `@settings`: in front, its keys (F2)
                 }
             case let .copy(text):
                 copyText(text)
             case let .readClipboard(id):
                 if id < 0 { opensHistory = true }
-                // After the key has been answered: if macOS asks whether this may read the clipboard, the app isn't left
-                // waiting for the key (and doesn't paste on its own meanwhile).
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    // Nothing is read during secure input.
-                    let content = self.services.secureInputActive() ? .none : id < 0 ? self.peekClipboard() : self.readClipboard()
-                    // Only how much: never the text or the image itself.
-                    log.notice("clipboard for \(id < 0 ? "clipboard history" : "a command", privacy: .public): \(Self.logged(content), privacy: .public)")
-                    self.received(.clipboard(content, id: id))
-                }
+                readClipboardAfterKey(id: id)
             case .keyboardLayout:
                 applyKeyboardLayout(client: target)
                 // The menu bar icon shows Code's mark while the field being typed in is in Code.
@@ -805,14 +745,10 @@ final class AllInOneIMEInputController: IMKInputController {
                 stopVoice(id: id)
             case let .platform(.cancelVoice(id)):
                 cancelVoiceSession(id: id)
-            case .platform(.passPasteKey):
-                // Once this key is done: the app's own paste (clipboard history's image on the clipboard, ⌃V again): ⌃V in a
-                // terminal or a code editor (Claude Code's image paste, vim's and the shell's ⌃V), ⌘V in any other app
-                // (0.6.8.2: Slack's and WeChat's ⌃V paste nothing).
-                let pass = Self.pastesOnControlV(target) ? passPasteKey : passCommandV
-                DispatchQueue.main.async { pass() }
-            case let .platform(.pasteImage(id)):
-                pasteKeptImage(id, into: target)
+            case .platform(.passPasteKey): passPasteKeyOnceDone(target)  // InputController+KeyTap.swift
+            case let .platform(.pasteImage(id)): pasteKeptImage(id, into: target)
+            // `@reportissue`'s screenshot (InputController+Pictures.swift).
+            case let .platform(.reportPicture(step)): reportPicture(step)
             case .platform(.copyWeekStatsImage):
                 // `@stats`'s ⌘C: the week's picture, as Settings → This Week copies it; the session says it's copied once
                 // it is on the clipboard, or that it couldn't be: in this field only, nowhere once it was left.
@@ -981,7 +917,7 @@ final class AllInOneIMEInputController: IMKInputController {
         }
         cancelVoiceSession()  // never two recordings at once
         let session = DictationSession(
-            id: id, language: language,
+            id: id, language: language, chinese: services.loadSettings().typedChinese,
             onText: { [weak self] text in self?.received(.voice(.text(text, id: id))) },
             onFinish: { [weak self] result in
                 self?.voiceDidFinish(result, id: id, language: language)
@@ -1036,7 +972,7 @@ final class AllInOneIMEInputController: IMKInputController {
             received(.voice(.failed(tr("首次使用：正在下载\(name)语音模型，好了会提示",
                                        "First use: downloading the \(name) speech model. You'll be told when it's ready"),
                                     id: id)))
-            VoiceInput.startDownload(missing) { [weak self] error in
+            VoiceInput.startDownload(missing, chinese: services.loadSettings().typedChinese) { [weak self] error in
                 self?.showNotice(error.map { tr("语音模型下载失败：", "Speech model download failed: ") + UIText.describe($0) }
                                  ?? tr("\(name)语音模型已就绪：按住 fn 说话", "\(name) speech model ready: hold fn to talk"),
                                  client: nil)

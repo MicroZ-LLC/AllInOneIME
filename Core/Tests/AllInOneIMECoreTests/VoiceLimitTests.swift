@@ -216,7 +216,7 @@ struct VoiceLimitTests {
     // MARK: The config
 
     /// The value written back: clamped to 1…60; 10 for a file without it (an older config) or one that isn't a whole
-    /// number. Only once set otherwise than 10: a file from before the setting doesn't gain the key (as `questionRounds`).
+    /// number. Only once set otherwise than 10: a file from before the setting doesn't gain the key.
     @Test(arguments: [("1", 1), ("5", 5), ("60", 60), ("0", 1), ("-3", 1), ("61", 60), ("1000", 60), ("10", nil), (nil, nil),
                       (#""ten""#, nil), ("2.5", nil), ("null", nil)])
     func theFileIsReadClampedAndWrittenBack(_ limit: String?, _ minutes: Int?) throws {

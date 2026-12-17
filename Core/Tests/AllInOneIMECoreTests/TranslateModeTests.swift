@@ -572,20 +572,12 @@ struct TranslateModeToneTests {
         return config
     }
 
-    @Test func theAppsFirstRewriteStyle() {
-        let app = "com.example.notes"
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["正式", "口语"])])) == .formal)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["口语"])])) == .casual)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["CONCISE"])])) == .concise)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["委婉"])])) == .tactful)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["黑话"])])) == .jargon)
-        #expect(TranslateMode.tone(app: app, config: config([app: AppProfile(rewriteStyles: ["润色"])])) == .natural)
-        // Its bundle id in any case; an unknown name passed over.
-        #expect(TranslateMode.tone(app: "COM.EXAMPLE.NOTES", config: config([app: AppProfile(rewriteStyles: ["nope", "正式"])])) == .formal)
-        // No styles there: by the kind of app.
-        #expect(TranslateMode.tone(app: "com.apple.mail", config: config(["com.apple.mail": AppProfile(rewriteStyles: [])])) == .formal)
-        // A chat app's own style beats its kind.
-        #expect(TranslateMode.tone(app: "com.tencent.xinWeChat", config: config(["com.tencent.xinWeChat": AppProfile(rewriteStyles: ["正式"])])) == .formal)
+    @Test func legacyPerAppStylesCannotOverrideTheAppClass() throws {
+        let source = #"{"appProfiles":{"com.example.notes":{"rewriteStyles":["正式"]},"com.apple.mail":{"rewriteStyles":["口语"]},"com.tencent.xinWeChat":{"rewriteStyles":["正式"]}}}"#
+        let legacy = try JSONDecoder().decode(Config.self, from: Data(source.utf8))
+        #expect(TranslateMode.tone(app: "com.example.notes", config: legacy) == .natural)
+        #expect(TranslateMode.tone(app: "com.apple.mail", config: legacy) == .formal)
+        #expect(TranslateMode.tone(app: "com.tencent.xinWeChat", config: legacy) == .casual)
     }
 
     @Test func byTheKindOfApp() {
@@ -767,7 +759,7 @@ struct TranslateModeStateTests {
 
     @Test func aProfileThatDoesntSaySoIsAnyApp() {
         var config = config
-        config.appProfiles = [wechat: AppProfile(rewriteStyles: ["口语"], translateAlways: false)]
+        config.appProfiles = [wechat: AppProfile(translateAlways: false)]
         let s = StateProbe(config)
         _ = s.activated(notes)
         s.enter()
@@ -865,10 +857,15 @@ struct TranslateModeRequestTests {
         #expect(request.system.count == 1 && request.system[0].text == Prompt.system(plan) + "\n- " + AppTone.natural.rule)
         #expect(request.system[0].text.contains("EN: <the sentence in English, as a native speaker would most naturally say it>"))
         #expect(request.messages.count == 1 && request.messages[0].role == "user" && request.messages[0].content.first?.text == input)
-        // @translate's own request is still what it was, and so is every request the fixture holds, byte for byte.
+        // @translate's own request is what it was, and @question's and @edit's are still release 0.6.3's (the writing and
+        // custom prompt requests changed in 0.7.8, as AI commands: `RefineTests`).
         #expect(Prompt.request(for: input, mode: .translate, config: english) == golden["en-zh-translate"])
         let url = try #require(Bundle.module.url(forResource: "prompts-release-0.6.3", withExtension: "json", subdirectory: "Fixtures"))
-        #expect(try PromptGolden.json(withoutLiveDataRule: true) == Data(contentsOf: url))
+        let fixture = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let now = try #require(try JSONSerialization.jsonObject(with: PromptGolden.json(withoutLiveDataRule: true)) as? [String: Any])
+        for name in ["question", "question-about-selection", "edit"] {
+            #expect((now[name] as? NSDictionary) == (fixture[name] as? NSDictionary), "\(name) changed")
+        }
     }
 
     @Test func throughTheConverterWithHiddenValues() async throws {

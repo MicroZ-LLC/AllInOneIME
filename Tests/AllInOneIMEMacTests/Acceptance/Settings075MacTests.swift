@@ -34,7 +34,7 @@ struct Settings075MacTests {
     /// The interface languages (config `uiLanguage`).
     static let interfaces = ["en", "zh"]
     /// The AI commands' rows: @improve's, @translate's, @question's (its recent questions too).
-    static let aiCommands = ["rewriteStyles", "improveTranslates", "jargonList", "outputLanguages", "questionContinueIn",
+    static let aiCommands = ["improveTranslates", "jargonList", "outputLanguages", "questionContinueIn",
                              "rememberQuestions"]
     /// The page each AI command's row is on: #120 (later spec) moves @translate's languages to Common; the rest stay on AI.
     static func page(_ row: String) -> String { row == "outputLanguages" ? "common" : "ai" }
@@ -67,7 +67,7 @@ struct Settings075MacTests {
                 let found = report.found(Ask(.jargon, interface, "title:" + row))
                 #expect(found?.contains(.init(row, Self.page(row))) == true, "\(interface): searching \(row)'s title lists \(found ?? []): \(report)")
             }
-            for (command, rows) in [("@improve", ["rewriteStyles", "improveTranslates"]), ("@translate", ["outputLanguages"]),
+            for (command, rows) in [("@improve", ["improveTranslates"]), ("@translate", ["outputLanguages"]),
                                     ("@question", ["questionContinueIn", "rememberQuestions"])] {
                 let found = report.found(Ask(.jargon, interface, command))
                 for row in rows {

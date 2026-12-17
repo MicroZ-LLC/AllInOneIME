@@ -17,7 +17,8 @@ import Foundation
 //   none on Windows, where nothing here applies. The panel opens on it when the history is on (`clipboardHistory` not
 //   false), the shell keeps one (`state` not `.unavailable`), there's no secure input, and either nothing is composed (Code's
 //   word held in the panel goes in as typed first; suggestion rows showing go: a paste ends the token) or a command's
-//   text takes ⌃V (`Composer.takesPasteAnywhere`: a draft, not level two, no voice, no "@" alone). In a command with
+//   text takes ⌃V (`Composer.takesPasteAnywhere`: a draft, not level two, no voice, no "@" alone), or a conversation's
+//   follow-up line does (`Composer.takesFollowUpPaste`: as in a command, the row goes on the line at its caret). In a command with
 //   `state` `.notAllowed`, and anywhere with the history off or `.unavailable`, ⌃V is as before 0.6.8 (the composer's);
 //   so it is in a field where the shell couldn't keep the panel's keys from the app (`InputSession.clipboardPanelAllowed`
 //   false, told before ⌃V: the Mac's Chromium and Electron pages where nothing can be marked).
@@ -37,7 +38,9 @@ import Foundation
 //   ("+1 line") or its length ("N chars"), then " · " and how long ago it was copied (`RelativeTime`, `.short`, by `now`),
 //   or "on the clipboard" for the clipboard's text the history doesn't have ("5 chars · 5 min ago", "+2 lines · 2 hr
 //   ago", "5 chars · on the clipboard"); `label` "✓" on the rows selected with ⇧↓ ⇧↑ (else ""); no numbers; `choice` its
-//   index among all the rows. The image row: "Image on the clipboard", its comment "" where ⏎ can give ⌃V to the app (in
+//   index among all the rows; `fullText` the text as copied, whole, for the shell's preview of it (0.7.8,
+//   `ClipboardTextPreview`; nil on an image's row and the permission row). The image row: "Image on the clipboard",
+//   its comment "" where ⏎ can give ⌃V to the app (in
 //   a command, or `canPassPasteKey`, asked as the panel opens) and "⌃V again pastes it" where it can't. A kept image's
 //   row (0.6.8.2): "Image 1280 × 720", its comment how large it is and when it was copied ("2.4 MB · 2 min ago"; where
 //   ⏎ can't paste it, " · ⏎ puts it on the clipboard" after), its `icon` the thumbnail (`IconToken.Glyph.image`, else
@@ -161,6 +164,9 @@ public struct ClipboardHistoryServices {
     public var now: () -> Date
     /// A kept image's data (`ClipboardHistoryImage.id`), for a command (`@reply` reads it as a screenshot); nil: gone.
     public var imageData: (String) -> Data?
+    /// Where a kept image's data is, nothing of it read (the Mac pastes it, reading the file off its main thread); nil:
+    /// gone, or none (`imageData` then).
+    public var imageFile: (String) -> URL?
     /// Whether what's on the clipboard now is the history's newest (the copy recorded last, unchanged since): an image
     /// there then has its kept row only, not "Image on the clipboard" besides.
     public var clipboardIsNewest: () -> Bool
@@ -168,7 +174,8 @@ public struct ClipboardHistoryServices {
     public init(state: @escaping () -> ClipboardHistoryState = { .unavailable }, items: @escaping () -> [ClipboardHistoryItem] = { [] },
                 canPassPasteKey: @escaping () -> Bool = { false }, firstShowing: @escaping () -> Bool = { false },
                 openPermission: @escaping () -> Void = {}, now: @escaping () -> Date = { Platform.current.clock.now },
-                imageData: @escaping (String) -> Data? = { _ in nil }, clipboardIsNewest: @escaping () -> Bool = { false }) {
+                imageData: @escaping (String) -> Data? = { _ in nil }, imageFile: @escaping (String) -> URL? = { _ in nil },
+                clipboardIsNewest: @escaping () -> Bool = { false }) {
         self.state = state
         self.items = items
         self.canPassPasteKey = canPassPasteKey
@@ -176,6 +183,7 @@ public struct ClipboardHistoryServices {
         self.openPermission = openPermission
         self.now = now
         self.imageData = imageData
+        self.imageFile = imageFile
         self.clipboardIsNewest = clipboardIsNewest
     }
 }

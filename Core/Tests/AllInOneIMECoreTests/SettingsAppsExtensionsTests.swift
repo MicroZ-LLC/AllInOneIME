@@ -45,25 +45,19 @@ struct SettingsAppsExtensionsTests {
         let item = try #require(list.items?.first)
         #expect(item.id == "win:notepad.exe" && item.title == "notepad.exe" && item.actions == ["remove"])
         #expect(list.choices?.map(\.value) == [.string("win:slack.exe")])
-        // Windows' own fields: where it starts, its styles, AI off, suggestions and what their rows insert; the Mac's (typed
+        // Windows' own fields: where it starts, AI off, suggestions and what their rows insert; the Mac's (typed
         // out, always translate) left out.
         let ids = item.fields?.map(\.id) ?? []
-        #expect(ids == ["apps.win:notepad.exe.inputLanguage", "apps.win:notepad.exe.ownStyles", "apps.win:notepad.exe.noAI",
+        #expect(ids == ["apps.win:notepad.exe.inputLanguage", "apps.win:notepad.exe.noAI",
                         "apps.win:notepad.exe.suggestions", "apps.win:notepad.exe.suggestionsInsert"])
 
         #expect((try? service.set("apps.win:notepad.exe.noAI", to: .bool(true)).get()) != nil)
         #expect(try Config.load(from: url).appProfiles["win:notepad.exe"]?.noAI == true)
         #expect(service.document().field("apps.profiles")?.items?.first?.detail?.isEmpty == false)
-        // Its own styles: on, from the ones everywhere; then its own list.
-        #expect((try? service.set("apps.win:notepad.exe.ownStyles", to: .bool(true)).get()) != nil)
-        let styles = try #require(service.document().field("apps.win:notepad.exe.rewriteStyles"))
-        #expect(styles.kind == .choices && styles.choices?.isEmpty == false)
-        let first = try #require(styles.choices?.first?.value)
-        #expect((try? service.set(styles.id, to: .array([first])).get()) != nil)
-        #expect(try Config.load(from: url).appProfiles["win:notepad.exe"]?.rewriteStyles == [first.string ?? ""])
+        #expect(service.document().field("apps.win:notepad.exe.ownStyles") == nil)
+        #expect(service.document().field("apps.win:notepad.exe.rewriteStyles") == nil)
         // Nothing set any more: not saved, still listed.
         _ = service.set("apps.win:notepad.exe.noAI", to: .bool(false))
-        _ = service.set("apps.win:notepad.exe.ownStyles", to: .bool(false))
         #expect(try Config.load(from: url).appProfiles.isEmpty)
         #expect(service.document().field("apps.profiles")?.items?.map(\.id) == ["win:notepad.exe"])
 

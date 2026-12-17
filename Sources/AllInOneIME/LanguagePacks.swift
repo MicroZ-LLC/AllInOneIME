@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AllInOneIMERime
 import Foundation
 
@@ -7,7 +8,7 @@ import Foundation
 /// finishes); until then Chinese isn't an input mode and controllers type English (`LatinEngine`).
 @MainActor
 final class LanguagePackManager: ObservableObject {
-    static let shared = LanguagePackManager()
+    static let shared = OffMainPublishLog.watched(LanguagePackManager())
 
     enum State: Equatable {
         case notInstalled
@@ -53,6 +54,35 @@ final class LanguagePackManager: ObservableObject {
             log.error("\(pack.id, privacy: .public) unreadable: \(String(describing: error), privacy: .public)")
             return nil
         }
+    }
+
+    /// Each installed pack's size on disk as last measured, with its record then (`sizeText`).
+    @Published private var sizes: [String: (record: LanguagePackRecord, bytes: Int64)] = [:]
+    /// Each pack's measurement under way, by a token of its own: one the pack was removed since (its folder moved away
+    /// as it walked it, a partial size) is never kept, nor shown for the same version installed again (`remove`).
+    private var measuring: [String: UUID] = [:]
+
+    /// An installed pack's size on disk, as Settings shows it: measured off the main thread (`LanguagePackStore.size`
+    /// walks the pack's thousands of files, and a view's body asks each time it is drawn), once per installed version;
+    /// "…" until it is.
+    func sizeText(_ pack: LanguagePack) -> String {
+        guard case let .installed(record) = state(pack) else { return "…" }
+        if let size = sizes[pack.id], size.record == record { return ByteCountFormatter.string(fromByteCount: size.bytes, countStyle: .file) }
+        guard measuring[pack.id] == nil else { return "…" }
+        let (store, token) = (store, UUID())
+        measuring[pack.id] = token
+        DispatchQueue.global(qos: .utility).async {
+            let bytes = store.size(pack)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let packs = LanguagePackManager.shared
+                    guard packs.measuring[pack.id] == token else { return }
+                    packs.measuring[pack.id] = nil
+                    packs.sizes[pack.id] = (record, bytes)
+                }
+            }
+        }
+        return "…"
     }
 
     func isInstalled(_ pack: LanguagePack) -> Bool {
@@ -192,7 +222,8 @@ final class LanguagePackManager: ObservableObject {
         if pack == .chinesePinyin { silentUpdate?.cancel() }
         do {
             try store.remove(pack)
-            states[pack.id] = nil
+            // Known gone: `state` answers so, never reading its install.json again on the main thread.
+            (states[pack.id], sizes[pack.id], measuring[pack.id]) = (.notInstalled, nil, nil)
             log.notice("language pack \(pack.id, privacy: .public) removed")
         } catch {
             states[pack.id] = .failed((error as? LocalizedError)?.errorDescription ?? "\(error)")

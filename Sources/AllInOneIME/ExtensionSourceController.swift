@@ -19,7 +19,7 @@ import AppKit
 /// Main thread.
 @MainActor
 final class ExtensionSourceController: ObservableObject {
-    static let shared = ExtensionSourceController()
+    static let shared = OffMainPublishLog.watched(ExtensionSourceController())
 
     /// What is known of each source's clone, by address (sources.json).
     @Published private(set) var statuses: [String: ExtensionSourceStatus] = [:]
@@ -95,9 +95,11 @@ final class ExtensionSourceController: ObservableObject {
     }
 
     /// At launch: leftovers of an interrupted add or re-clone removed, unreviewed folders out of the load list, the
-    /// statuses, a check of the sources that check by themselves about 30 s later, then once a day.
+    /// statuses, a check of the sources that check by themselves about 30 s later, then once a day. The leftovers (whole
+    /// clones, an hour old at least: none an add under way makes) are deleted off the main thread.
     func start() {
-        plainManager.removeLeftovers()
+        let manager = plainManager
+        DispatchQueue.global(qos: .utility).async { manager.removeLeftovers() }
         reload()
         quarantineConfigFile()
         DistributedNotificationCenter.default().addObserver(forName: Self.changedNotification, object: nil, queue: .main) { _ in

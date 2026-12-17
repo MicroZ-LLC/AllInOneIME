@@ -49,7 +49,7 @@ public enum AIConfigPrompt {
     /// tools it needs. The on-device model gets the parts that fit in its context, those the sentence is about first
     /// (`AIConfigFit`); the others get them all.
     public enum Part: String, CaseIterable, Sendable {
-        case outputLanguages, inputLanguages, rewriteStyles, candidateLayout, magicKey, typing, selection, questions, privacy
+        case outputLanguages, inputLanguages, candidateLayout, magicKey, typing, selection, questions, privacy
         case updates, iCloudSync, provider, aws, apps
 
         /// The part a setting is in.
@@ -57,7 +57,6 @@ public enum AIConfigPrompt {
             switch setting {
             case .outputLanguages: return .outputLanguages
             case .inputLanguages, .defaultInput: return .inputLanguages
-            case .rewriteStyles: return .rewriteStyles
             case .candidateLayout: return .candidateLayout
             case .commandTrigger: return .magicKey
             case .typeOut, .typeOutRate, .typeOutVaries, .typeOutMistakes: return .typing
@@ -175,17 +174,12 @@ public enum AIConfigPrompt {
             let pack = LanguagePack.for(language) == nil ? "" : context.installedPacks.contains(language) ? ", pack installed" : ", needs a language pack"
             return "\(language.rawValue) (\(language.englishName)\(pack))"
         }.joined(separator: ", ")
-        let styles = RewriteStyle.catalog.map { "\($0.name) (\(AIConfig.Text.englishStyle($0)): \($0.instruction.prefix(60))…)" }
-            .joined(separator: ", ")
-        let styleNames = RewriteStyle.catalog.map { "\($0.name) (\(AIConfig.Text.englishStyle($0)))" }.joined(separator: ", ")
         var lines: [(part: Part, text: String)] = [
             (.outputLanguages, line("outputLanguages", "a list of 1–\(AIConfig.maxOutputLanguages) language codes; @translate writes a line in each, the first is the main one",
                                     outputCodes, json(config.outputLanguages.map(\.code)))),
             (.inputLanguages, line("inputLanguages", "a list of 1–\(Config.maxInputLanguages) language codes the user types in; the first is the default",
                                    inputCodes, json(config.inputLanguages.map(\.rawValue)))),
             (.inputLanguages, line("defaultInput", "one of the input languages: new text fields start in it", nil, json(config.defaultInput.rawValue))),
-            (.rewriteStyles, line("rewriteStyles", "a list of rewrite style names @improve offers, in order (empty: none)",
-                                  compact ? styleNames : styles, json(config.rewriteStyles))),
             // What the two values mean is said even to the on-device model: its schema has the words, not their meaning.
             (.candidateLayout, line("candidateLayout", "how the candidates of a word being typed are laid out: \"horizontal\" in a row (side by side, 横排), "
                                         + "\"vertical\" in a column (one under the other, 竖排)", "\"vertical\" (a column), \"horizontal\" (a row)",
@@ -292,7 +286,6 @@ public enum AIConfigPrompt {
         }
         let outputs = GuidedSchema.strings(name: "OutputLanguage", OutputLanguage.catalog.map(\.code))
         let inputs = GuidedSchema.strings(name: "InputLanguage", Language.allCases.map(\.rawValue))
-        let styles = GuidedSchema.array(.strings(name: "Style", RewriteStyle.catalog.map(\.name)), min: 0, max: RewriteStyle.catalog.count)
         let flags = AIConfig.Setting.allCases.filter { $0.isFlag && scope.has($0) }.map(\.path)
             + (scope.has(.iCloudSync) ? [AIConfig.Key.iCloudSync.path] : [])
             + (scope.has(.typing) ? [AIConfig.Key.autocomplete.path] : [])
@@ -303,7 +296,6 @@ public enum AIConfigPrompt {
         add(.outputLanguages, change("OutputLanguages", ["outputLanguages"], .array(outputs, min: 1, max: AIConfig.maxOutputLanguages)))
         add(.inputLanguages, change("InputLanguages", ["inputLanguages"], .array(inputs, min: 1, max: Config.maxInputLanguages)))
         add(.inputLanguages, change("DefaultInput", ["defaultInput"], inputs))
-        add(.rewriteStyles, change("RewriteStyles", ["rewriteStyles"], styles))
         // Said here too: the small model has made nothing of "candidates in a row" now and then.
         add(.candidateLayout, change("CandidateLayout", ["candidateLayout"], .strings(name: "Layout", ["vertical", "horizontal"]),
                                      meaning: Self.candidateLayoutMeaning))

@@ -72,20 +72,33 @@ extension Composer {
     }
 
     /// ⌃V (`ModifierRoles.pasteAnywhere`; where there is none, ⌘V outside the apps that paste on it themselves:
-    /// `pastesIntoDraft`) while a follow-up can be typed: the clipboard is read for it (`followUpPasted`). ⌘V on the Mac
-    /// stays the app's, as other shortcuts at level two. Nil: another key.
+    /// `pastesIntoDraft`) while a follow-up can be typed: the clipboard is read for it (`followUpPasted`). ⌘V too in a
+    /// conversation (0.7.8: its line is a text field, in every app; `handleChatLineKey` takes it before the app can); on
+    /// another AI's results it stays the app's, as other shortcuts at level two. Nil: another key.
     func followUpPasteKey(_ event: KeyEvent) -> Response? {
         guard typesRefine, !showsHandoff, event.charactersIgnoringModifiers.lowercased() == "v" else { return nil }
-        let modifiers = event.modifiers.subtracting(.capsLock), roles = modifierRoles
-        let paste = roles.pasteAnywhere.map { modifiers == Modifiers.kind($0) }
-            ?? (modifiers == Modifiers.kind(roles.primary) && pastesIntoDraft)
+        let modifiers = event.modifiers.subtracting(.capsLock), roles = modifierRoles, primary = Modifiers.kind(roles.primary)
+        let paste = roles.pasteAnywhere.map { modifiers == Modifiers.kind($0) } ?? false
+            || modifiers == primary && (pastesIntoDraft || isQuestionChat)
         guard paste else { return nil }
+        return followUpPaste()
+    }
+
+    /// Whether ⌃V puts the clipboard on the follow-up line now (`followUpPasteKey`, `followUpPasted`): clipboard history
+    /// opens on it then as on a command's text before it is sent (`InputSession.clipboardOpensIn`), the row picked going
+    /// on the line as ⌃V's clipboard does (`pasteAnywhere`).
+    public var takesFollowUpPaste: Bool { isQuestionChat && typesRefine && !showsHandoff }
+
+    /// ⌃V onto the follow-up line: pinyin being typed on it converted first, then the clipboard read (`followUpPasted`).
+    func followUpPaste() -> Response {
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         return .consumed(effects + [.showPanel, requestClipboard()])
     }
 
-    /// The clipboard read for a follow-up: its text goes on the line (one line), an image is a screenshot for it.
+    /// The clipboard read for a follow-up: its text goes on the line (one line) at the caret, in place of the selection (a
+    /// step of its own to undo: `LineEditor`), its addresses' sites never reached as typed (`ReplyState.pastedSites`);
+    /// an image is a screenshot for it.
     func followUpPasted(_ content: ClipboardContent) -> [Effect] {
         guard isQuestionChat, typesRefine else { return [] }
         switch content {
@@ -93,8 +106,12 @@ extension Composer {
             if text.utf16.count > Self.maxPasteLength * 8 { return [.notice(messages.pasteTooLong)] }
             let line = Self.oneLine(text)
             guard !line.isEmpty else { return [.notice(messages.nothingToPaste)] }
-            guard (refineText + line).count <= Self.maxPasteLength else { return [.notice(messages.pasteTooLong)] }
-            refineText += line
+            let kept = refineText.count - (refineEditor.selection?.count ?? 0)
+            guard kept + line.count <= Self.maxPasteLength else { return [.notice(messages.pasteTooLong)] }
+            refineEditor.insert(line, as: .other)
+            replyState.pastedSites.formUnion(SessionWeb.addresses(in: line).compactMap { $0.host?.lowercased() })
+            replyState.linePasted = true
+            (highlightOverride, chatTextSelection) = (nil, nil)  // on the next question's line, as typing it (`chatHighlight`)
             return [.showPanel]
         case let .image(image):
             guard image.count <= Self.maxImageBytes else { return [.notice(messages.reply.imageTooLarge), .showPanel] }
@@ -106,6 +123,16 @@ extension Composer {
         case .none:
             return [.notice(messages.nothingToPaste), .showPanel]
         }
+    }
+
+    /// What the session's web tools may reach once `instruction`, the next question's line, is sent (`runRefine`): `web`
+    /// and the addresses typed in it; not one pasted on its line (`ReplyState.pastedSites`), nor any on a line with text
+    /// pasted on it (`ReplyState.linePasted`), nor one in a saved question asked again (`fresh`, `reaskSaved`), which the
+    /// user may not have typed (`loadThread`); either, back on the line when it fails, is as pasted (`refineFailed`).
+    func followUpWeb(_ instruction: String, web: SessionWeb, fresh: Bool) -> SessionWeb {
+        let untyped = fresh || replyState.linePasted
+        (replyState.linePasted, replyState.sentLinePasted) = (false, untyped)
+        return untyped ? web : web.allowing(instruction, except: replyState.pastedSites)
     }
 
     /// The follow-up's screenshot read: ready (with no text, only for an AI that can see the image), or gone with a notice.
@@ -152,7 +179,8 @@ extension Composer {
         return insertPasted(text.text)
     }
 
-    /// One @'s rows with a screenshot attached (or the window read): Ask AI first (it is what a screenshot is pasted for).
+    /// One @'s rows with a screenshot attached (or the window's read too slow: `attachmentPutsAskFirst`): Ask AI first (it
+    /// is what a screenshot is pasted for).
     func screenshotFirst(_ rows: [OneAt.Action]) -> [OneAt.Action] {
         guard attachmentPutsAskFirst, let ask = rows.firstIndex(where: { if case .write(.question) = $0 { true } else { false } })
         else { return rows }

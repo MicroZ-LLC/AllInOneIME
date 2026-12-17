@@ -68,7 +68,7 @@ private enum Issue23AcceptanceChild {
         let c = try command(URL(fileURLWithPath: "/usr/bin/xcrun"),
                             ["clang", "-dynamiclib", observer.path, "-o", observerLibrary.path], timeout: 30)
         guard c.status == 0 else { throw ChildError(c.output) }
-        let sources = ["CandidatePanel.swift", "CommandIcons.swift", "LiveSettings.swift"]
+        let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CommandIcons.swift", "LiveSettings.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("acceptance")
         let swift = try SourceCompiler.compile(repository: repository, sources: sources + [menuURL.path, harness.path],

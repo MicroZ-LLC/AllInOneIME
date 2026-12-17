@@ -314,12 +314,13 @@ struct QuestionScreenshotTests {
         #expect(c.questionConversation?.attachments[1]?.image == image)
     }
 
-    @Test func commandVInTheConversationStaysTheAppsOnTheMac() {
+    /// 0.7.8: the conversation's line is a text field, ⌘V pastes on it in every app (it was the app's before).
+    @Test func commandVInTheConversationPastesOnItsLine() {
         let c = composer(sees: true)
         questionDraft(c, "what is rust")
         _ = c.handleKeyDown(enterKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine("A language.")]), isFinal: true, id: 1)
-        #expect(!c.handleKeyDown(commandV).effects.contains { if case .readClipboard = $0 { true } else { false } })
+        #expect(c.handleKeyDown(commandV).effects.contains { if case .readClipboard = $0 { true } else { false } })
     }
 
     @Test func noAIOneAtPastesTheScreenshotsTextAsBefore() {

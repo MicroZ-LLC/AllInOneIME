@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
@@ -9,7 +10,7 @@ import SwiftUI
 /// quits.
 @MainActor
 final class AssistantModel: ObservableObject {
-    static let shared = AssistantModel()
+    static let shared = OffMainPublishLog.watched(AssistantModel())
 
     // MARK: Change settings in a sentence
 
@@ -243,7 +244,7 @@ final class AssistantModel: ObservableObject {
         if preview.edits.isEmpty, preview.actions.isEmpty { applied = nil }
         if let provider = preview.needsKey { AIConfigSession.openKeyField(provider) }
         if preview.changesProvider { testConnection() }
-        reprobe()
+        DoctorSession.whenEnabled { [weak self] in self?.reprobe() }
     }
 
     /// "已改 2 项" / "Changed 2 settings".
@@ -501,7 +502,7 @@ final class AssistantModel: ObservableObject {
         lastProbe = nil
         // A moment for what it started (the input method enabled again, a download) before the probes look again.
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(0.5))
+            await DoctorSession.settle(moment: 0.5)
             self?.reprobe()
         }
     }
@@ -798,30 +799,6 @@ private struct StatusLabelStyle: LabelStyle {
         HStack(alignment: .firstTextBaseline) {
             configuration.icon.foregroundStyle(color).frame(width: 20)
             configuration.title
-        }
-    }
-}
-
-/// A disclosure drawn as a row of the card: the whole row opens and folds it, its chevron at the end (where the other
-/// rows' buttons are), what it holds as rows under it; the default style's chevron before the label would push the
-/// icon out of the other rows' column. VoiceOver still reads it as a disclosure, collapsed or expanded.
-struct RowDisclosureStyle: DisclosureGroupStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            withAnimation { configuration.isExpanded.toggle() }
-        } label: {
-            HStack {
-                configuration.label
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
-                    .accessibilityHidden(true)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        if configuration.isExpanded {
-            configuration.content
         }
     }
 }

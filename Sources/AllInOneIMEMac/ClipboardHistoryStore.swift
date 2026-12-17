@@ -365,8 +365,13 @@ public final class ClipboardHistoryStore: @unchecked Sendable {
 
     /// A kept image's PNG; nil: not kept (any more).
     public func imageData(_ id: String) -> Data? {
-        guard items.contains(where: { $0.image?.id == id }) else { return nil }
-        return try? Data(contentsOf: imageURL(id))
+        guard let file = imageFile(id) else { return nil }
+        return try? Data(contentsOf: file)
+    }
+
+    /// Where a kept image's PNG is, for a read off the main thread (nothing of it read here); nil: not kept (any more).
+    public func imageFile(_ id: String) -> URL? {
+        items.contains(where: { $0.image?.id == id }) ? imageURL(id) : nil
     }
 
     /// The kept image whose thumbnail is the file at `path` (a panel row's icon: `ClipboardHistoryImage.thumbnail`), and its
