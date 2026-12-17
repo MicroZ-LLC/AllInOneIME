@@ -1,15 +1,16 @@
 // The child of Review076RevAAcceptanceTests (the 0.7.6 review "revA", items 1, 3 and 4): what follows main.swift's
 // `let arguments = …` (the input controller, a field of the child's own, the keys pressed as they come on a Mac, the
 // panel's rows and the field's clicks), and C stand-ins, linked in ahead of the system's, that keep it from
-// Accessibility, posting keys and making a key tap. Its ways: Review076RevAHarnessB.swift.
+// Accessibility, secure input, posting keys and making a key tap. Its ways: Review076RevAHarnessB.swift.
 enum Review076RevAHarness {
     static let stubs = #"""
 #include <stdint.h>
 // No Accessibility of the Mac's own (nothing read of its apps; the harness says itself whether keys posted reach its
-// field); no key ever posted (one posted to the session is handed to the harness instead, which
+// field); secure input off; no key ever posted (one posted to the session is handed to the harness instead, which
 // moves its own field as the key would: `reva_event_posted`); no key tap made.
 unsigned char AXIsProcessTrusted(void) { return 0; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 0; }
+unsigned char IsSecureEventInputEnabled(void) { return 0; }
 extern void reva_event_posted(void *event);
 void CGEventPost(uint32_t tap, void *event) { reva_event_posted(event); }
 void CGEventPostToPid(int pid, void *event) {}

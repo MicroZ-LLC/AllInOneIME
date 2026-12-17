@@ -1,13 +1,14 @@
 // The child of WeChatReselectPathsAcceptanceTests: what follows main.swift's `let arguments = …` (the input controller,
 // a field of the child's own, the keys pressed and the panel's rows clicked as on screen), and C stand-ins, linked in
-// ahead of the system's, that keep it from Accessibility, posting keys and making a key tap.
+// ahead of the system's, that keep it from Accessibility, secure input, posting keys and making a key tap.
 enum WeChatReselectHarness {
     static let stubs = #"""
 #include <stdint.h>
-// No Accessibility (nothing is read of the Mac's own apps, and `AXIsProcessTrusted` says no); no key ever
-// posted; no key tap made.
+// No Accessibility (nothing is read of the Mac's own apps, and `AXIsProcessTrusted` says no); secure input off; no key
+// ever posted; no key tap made.
 unsigned char AXIsProcessTrusted(void) { return 0; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 0; }
+unsigned char IsSecureEventInputEnabled(void) { return 0; }
 void CGEventPost(uint32_t tap, void *event) {}
 void CGEventPostToPid(int pid, void *event) {}
 void CGEventPostToPSN(void *psn, void *event) {}

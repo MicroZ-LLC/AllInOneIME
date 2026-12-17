@@ -226,6 +226,7 @@ char *aio_ax_calls(void) {
 
 Boolean AXIsProcessTrusted(void) { return aio_trusted ? 1 : 0; }
 Boolean AXIsProcessTrustedWithOptions(CFDictionaryRef options) { return aio_trusted ? 1 : 0; }
+Boolean IsSecureEventInputEnabled(void) { return 0; }
 
 CFTypeID AXUIElementGetTypeID(void) { return CFStringGetTypeID(); }
 AXUIElementRef AXUIElementCreateSystemWide(void) { return (AXUIElementRef)CFStringCreateCopy(NULL, CFSTR("sys")); }
