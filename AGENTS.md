@@ -89,8 +89,9 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     `make test` runs in the Core repository's gate, on GitHub's machines (on Linux: its `Scripts/test.sh`). A PR runs
     the tests its paths can affect (`Scripts/test-scope.sh`), a push all of them. A change that needs both
     repositories is a Core PR first, then a PR here that pins its head (`coreRevision` in `Package.swift`, then `swift
-    package resolve`): `make lint`'s `core-pin` fails until the Core PR is merged (with a merge commit), so they merge
-    in that order. *Why: quality by machines, not memory.*
+    package resolve`): its mac-test runs the app on that core, and `make lint`'s `core-pin` fails until the Core PR is
+    merged (with a merge commit, once that mac-test passed), so they merge in that order; then the PR here pins the
+    merge commit. *Why: quality by machines, not memory.*
 17. **Baselines only go down.** Each repository's `.swiftlint.baseline.json` and `Scripts/oversized-files.txt` hold
     its debt today; after fixing some, `make lint-baseline` lowers them. A PR that raises them fails CI **(checked)**.
     *Why: a ratchet.*

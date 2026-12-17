@@ -7,13 +7,14 @@ $issue
 
 ## The change
 
-- The diff: `git diff $base_sha...HEAD`; the commits: `git log $base_sha..HEAD`.
+- The diff: `git diff $base_sha...HEAD`; the commits: `git log $base_sha..HEAD`. The core's, in its clone
+  (`$core_dir`, edited in): `git -C $core_dir diff $core_base_sha...HEAD`, `git -C $core_dir log $core_base_sha..HEAD`.
 - The implementer's summary: $implementation
 - Tests by a separate agent: $acceptance
 - Files the pipeline put back because the implementer may not change them: $put_back
 
-The pipeline has run `swift build`, `make lint` and `make test`: they pass, apart from tests that already failed on
-`$base`.
+The pipeline has run `swift build`, `make lint-local` and `make test` here, and `make lint` and `Scripts/test.sh` in
+the core's clone: they pass, apart from tests that already failed on `$base`.
 
 ## Check
 

@@ -114,7 +114,7 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
 
 - **Quality gate** (`.github/workflows/quality.yml`): `make lint`, and `make test` (`make test-mac`) on the
   maintainer's Mac, with the pinned core's tests that need the input method or that Mac. A pull request runs the tests
-  only when its files can affect them (`Scripts/test-scope.sh`: `docs/` or `site/` alone don't); a push to `mainline`
+  only when its files can affect them (`Scripts/test-scope.sh`: `docs/` alone doesn't); a push to `mainline`
   or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline) runs on the
   maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
   on every push to `release-*`. Run `make check` before you push. The core's own tests run in

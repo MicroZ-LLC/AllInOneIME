@@ -224,15 +224,16 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
    `make dmg` 也一样）发现 App 里有任何 GPL 的文件就停下（`Scripts/check-bundle-licenses.sh`）。
 6. 把两个文件传到 GitHub 的 `v<版本>` release（第 3 步的标签上）并发布，发布说明用 `build/release-notes.md`，在每种语言前面加一段摘要
    （`**New:** …`、`**新功能：** …`），最后加上磁盘映像的 SHA-256 那一行，和以前的版本一样。
-7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出 `site/public/update-v2.json`
+7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出官网仓库 MicroZ-LLC/AllInOneIME-site 里的 `public/update-v2.json`
+   （那个仓库检出在本仓库旁边的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）
    （版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、更新说明的地址和摘要），再用登录钥匙串里的密钥
-   （`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。两个文件都提交。0.7.1 及以后读
+   （`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。两个文件都提交到官网仓库，先不要推送。0.7.1 及以后读
    update-v2.json；0.7.0 及以前读的 `update.json`（和它的 `.sig`）只在 App 还是旧系统身份的版本（0.7.1，它们能装的最后一个版本）
    时一起写出，从 0.7.2 起不再动：它一直指向 0.7.1，由 0.7.1 把 AllInOneIME 换到新身份。
    0.7.2 的摘要（0.7.1 安装它之前会显示）要说 macOS 会重新询问给过 AllInOneIME 的权限，比如
    `UPDATE_SUMMARY_EN="AllInOneIME gets its own system identity: your settings and keys come along, and macOS asks once more for the permissions you gave it (Accessibility, Paste from Other Apps, Automation, Contacts, Reminders, Notifications); About says which."`
    和 `UPDATE_SUMMARY_ZH="AllInOneIME 换成自己的系统身份：设置和密钥都会带过来，macOS 会再问一次你给过它的权限（辅助功能、从其他 App 粘贴、自动化、通讯录、提醒事项、通知），「关于」页会说是哪些。"`。
-8. 等 release 的文件能下载了，再部署网站（`cd site && npx wrangler@4 deploy`）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
+8. 等 release 的文件能下载了，再把这个提交推到官网仓库的 `main`，推送会自动部署网站（它的 `Deploy` 工作流）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
 9. 在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里，开一个从 `release-<版本>` 合并到它的 `mainline` 的
    pull request，合并（用 merge commit）。然后两个仓库一起从 `mainline` 开下一个 `release-<下一版>`；在这个仓库里，下一个周期的
    第一个 pull request（合并到新的 `release-<下一版>`）把核心重新按提交固定：`revision: coreRevision`，`coreRevision` 是核心

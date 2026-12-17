@@ -4,7 +4,7 @@
 # core's tests that need the input method or the Mac mini. The core's own tests, its iOS build and its portability
 # guards run in the Core repository's own Quality gate (MicroZ-LLC/AllInOneIME-Core), on its pull requests: a change
 # here reaches the core only through its pin (Package.swift, Package.resolved). A pull request runs mac-test only when
-# its change can affect it (the `changes` job, Scripts/test-scope.sh: docs/ or site/ alone don't); a push to mainline
+# its change can affect it (the `changes` job, Scripts/test-scope.sh: docs/ alone doesn't); a push to mainline
 # or a release branch runs it always. mac-test also runs the updater end to end (`make update-test`, offline) when the
 # change touches the updater, the installer, the core's pin or how the apps are built (test-scope.sh's `update`), and
 # on every push to a release branch. mac-test keeps the names of the tests that failed under load and passed alone (the

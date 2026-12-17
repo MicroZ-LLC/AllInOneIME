@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Writes and signs the in-app updater's manifest (Updater in AllInOneIMECore) for the site (site/public/, served at
+// Writes and signs the in-app updater's manifest (Updater in AllInOneIMECore) for the site (public/ in MicroZ-LLC/AllInOneIME-site, served at
 // https://allinoneime.com/update-v2.json), which 0.7.1 and later read. update.json, which the versions before 0.7.1
 // read, is left as it is: it names 0.7.1 for good (they install no other bundle IDs than theirs), the version that
 // moves AllInOneIME to its own system identity. `make update-manifest` runs it.
