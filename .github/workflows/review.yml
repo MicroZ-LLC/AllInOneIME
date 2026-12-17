@@ -2,9 +2,8 @@
 # reads the diff against AGENTS.md with the fixed prompt in .github/review/prompt.md, then .github/review/review.py
 # posts one comment on the PR and sets the commit status `review` (failure only for a high-confidence correctness or
 # privacy finding; error when no reviewer could run: run this again). Never for a PR from a fork: the runner and its
-# sign-ins aren't for code nobody here has read. The reviewer runs read-only and without the GitHub token; nothing here
-# pushes. The agent pipeline starts it itself on its PRs (workflow_dispatch): a PR made with the job's token starts no
-# workflow.
+# sign-ins aren't for code nobody here has read. Nor for a draft (the agent pipeline opens its PRs as drafts): it runs
+# when one is marked ready for review. The reviewer runs read-only and without the GitHub token; nothing here pushes.
 name: Review
 
 on:

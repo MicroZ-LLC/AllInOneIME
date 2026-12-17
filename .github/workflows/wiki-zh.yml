@@ -23,15 +23,22 @@ jobs:
   translate:
     runs-on: [self-hosted, macmini-ci]
     steps:
+      # The job's token is in no checkout and no step but the push: the translation runs a CLI agent on this machine.
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # screenshots are pinned to commits; any of them may be looked up
+          persist-credentials: false
       - name: Clone the wiki
-        run: git clone "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.wiki.git" wiki
+        # Anonymously: the wiki of a public repository is public.
+        run: git clone "https://github.com/$GITHUB_REPOSITORY.wiki.git" wiki
       - name: Translate
-        run: python3 Scripts/translate-wiki.py wiki ${{ inputs.force && '--force' || '' }}
+        env:
+          FORCE: ${{ inputs.force && 'yes' || '' }}
+        run: python3 Scripts/translate-wiki.py wiki ${FORCE:+--force}
       - name: Push
         working-directory: wiki
+        env:
+          TOKEN: ${{ github.token }}
         run: |
           git add -A
           git diff --cached --quiet && exit 0
@@ -40,4 +47,7 @@ jobs:
           GIT_COMMITTER_DATE="$date" git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q --date="$date" -m "Chinese pages translated from the English ones"
-          git push -q
+          # The token for this push alone, in git's environment: not in the clone's configuration, not on a command line.
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git push -q
