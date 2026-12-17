@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AllInOneIME — Talk to AI wherever you type</title>
-<meta name="description" content="A macOS input method with AI in every text field: type @ and anything in any app, a question, a sentence to improve or translate, a sum, an app to open, and press Return. Your own AI provider, or Apple Intelligence on your Mac. Free, with source on GitHub.">
+<title>AllInOneIME — It reads the context. Just @reply.</title>
+<meta name="description" content="A macOS input method that reads the conversation in front of you: type @reply in any app and pick one of three replies, in the other person's language. Or type @ and anything: a question, a sentence to improve or translate, a sum, an app to open. Your own AI provider, or Apple Intelligence on your Mac. Free, with source on GitHub.">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="alternate" hreflang="zh" href="https://allinoneime.com/zh/">
 <link rel="alternate" hreflang="zh-Hant-TW" href="https://allinoneime.com/zh-tw/">
-<meta property="og:title" content="AllInOneIME — Talk to AI wherever you type">
-<meta property="og:description" content="Type @ and anything in any app on your Mac: ask the AI, improve or translate a sentence, work out a sum, open an app. The likeliest action comes first.">
+<meta property="og:title" content="AllInOneIME — It reads the context. Just @reply.">
+<meta property="og:description" content="Type @reply in any app on your Mac: it reads the conversation in front of you and writes three replies. Or @ and anything: ask the AI, improve or translate a sentence, work out a sum, open an app.">
 <meta property="og:image" content="https://allinoneime.com/images/one-at.png">
 <meta property="og:url" content="https://allinoneime.com/">
 <link rel="stylesheet" href="/style.css">
@@ -37,8 +37,8 @@
     <div class="wrap">
       <img class="hero-icon" src="/images/icon.png" alt="AllInOneIME">
       <div class="eyebrow">An input method for macOS</div>
-      <h1>Talk to AI<br>wherever you type.</h1>
-      <p class="lead">Type <code>@</code> and anything, in any app on your Mac: a question, a sentence to improve or translate, a sum, an app to open. The likeliest action comes first; press Return.</p>
+      <h1>It reads the context.<br>Just @reply.</h1>
+      <p class="lead">Type <code>@reply</code> in any app on your Mac. It reads the conversation in the window you're typing in and writes three replies, in the other person's language. Press Return to put one in.</p>
       <div class="cta">
         <a class="btn btn-primary" href="/download">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.2.1 2.3-.6 3-1.5z"/></svg>
@@ -47,9 +47,38 @@
         <a class="btn btn-ghost" href="https://github.com/MicroZ-LLC/AllInOneIME">View on GitHub</a>
       </div>
       <p class="fineprint">Free · macOS 14 or later · Apple silicon and Intel · Notarized by Apple</p>
-      <div class="shot fade"><img src="/images/one-at.png" alt="@ and a sum, the start of an app's name, a time or a question: the likeliest action is the first row"></div>
+      <div class="shot fade">
+        <div class="demo" role="img" aria-label="In a Slack conversation, @reply and a few words: the panel says it read the conversation and lists three replies to pick">
+          <div class="demo-app">Slack · #launch</div>
+          <p class="demo-msg"><b>Maya</b>Can you join the launch review tomorrow at 3?</p>
+          <p class="demo-msg"><b>Maya</b>It should take about 30 minutes.</p>
+          <p class="demo-field"><span>@reply</span> yes, but ask for 4 pm</p>
+          <div class="demo-read">Slack: conversation, 12 messages</div>
+          <div class="demo-row on"><kbd>1</kbd><span>Yes, I can join! Could we make it 4 pm instead of 3?</span></div>
+          <div class="demo-row"><kbd>2</kbd><span>Count me in. Would 4 pm work for everyone?</span></div>
+          <div class="demo-row"><kbd>3</kbd><span>Sure, though 4 pm would suit me better. Can we move it?</span></div>
+          <div class="demo-foot"><kbd>⏎</kbd>insert<kbd>⌘R</kbd>three more</div>
+        </div>
+      </div>
     </div>
   </div>
+
+  <section class="tight">
+    <div class="wrap">
+      <div class="section-head fade">
+        <h2>It knows what you're looking at.</h2>
+        <p>No copying, no pasting, no switching to a chat window. The window you're typing in is the context: read on your Mac, and sent only when you press Return.</p>
+      </div>
+      <div class="grid fade">
+        <div class="card"><div class="cmd"><span class="dot" style="background:#10b981">↩</span>In a chat</div><p><code>@reply</code> in Slack, Messages, WhatsApp or Telegram takes the conversation in the pane you're typing in. The replies are casual, in the other person's language.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">✉</span>In mail or a browser</div><p>In a mail app each reply is a whole email, in a formal tone. In Chrome, Safari, Edge, Arc or Brave it takes the page, or only the thread of the box you're writing in.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#8b5cf6">✎</span>Say how</div><p>Type what you mean after it, in any language: <code>@reply politely decline</code>. ⌘R writes three more; type “shorter” and press Return to refine them.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#3b82f6">?</span>Ask about it</div><p><code>@</code> and a request, “summarize this”, lists “Ask AI · with what's in front”: the same window goes with your question, and the row says what would go.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#f59e0b">▣</span>Where it can't read</div><p>Some apps, WeChat among them, show nothing to read. Take a screenshot, type <code>@reply</code> and press ⌃V: its text is read on your Mac, and the image goes nowhere.</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#334155">●</span>You see it first</div><p>The panel names what it read, “Slack: conversation, 12 messages”, before anything is sent. It reads through Accessibility, never the screen, and one switch in Settings turns it off.</p></div>
+      </div>
+    </div>
+  </section>
 
   <section id="features">
     <div class="wrap">
@@ -63,6 +92,7 @@
         <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">↗</span>Apps and links</div><p><code>@cal</code> lists Calendar and Calculator. Folders and web addresses open the same way.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#ef4444">◷</span>Reminders</div><p><code>@call Bob tomorrow at 3pm</code>, and Return adds it to Reminders for 3 PM tomorrow.</p></div>
       </div>
+      <div class="shot fade"><img src="/images/one-at.png" alt="@ and a sum, the start of an app's name, a time or a question: the likeliest action is the first row"></div>
     </div>
   </section>
 
@@ -98,13 +128,11 @@
     <div class="wrap">
       <div class="section-head fade">
         <h2>Keep asking. Set it up by saying so.</h2>
-        <p>An answer leads to the next question, and can start from what's already on your screen. A setting is a sentence away, and a check of your whole setup a click.</p>
+        <p>An answer leads to the next question. A setting is a sentence away, and a check of your whole setup a click.</p>
       </div>
       <div class="grid fade">
         <div class="card"><div class="cmd"><span class="dot" style="background:#a855f7">⇄</span>Conversations</div><p>After an answer, type the next question and press Return: the panel becomes a chat, for as many rounds as you like.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#f97316">↗</span>Hand it off</div><p>⌘Return takes the conversation, as you saw it, on to your coding agent (Claude Code …), Claude or ChatGPT.</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">◫</span>What's in front</div><p>Ask about the window you're typing in without copying it: a chat's conversation, the page in your browser, the files selected in Finder. A second row, “Ask AI · with what's in front”, says what would go.</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#10b981">↩</span>@reply</div><p>Writes three replies to the message you're answering, in the other person's language and the app's tone. Say how: <code>@reply politely decline</code>. A screenshot pasted with ⌃V works too.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#a855f7">✦</span>Settings in a sentence</div><p>Type “candidates in a column” or “use Claude” in Settings' search: each change shows old → new before it's applied, with Undo. Never your keys.</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#22c55e">✚</span>Troubleshoot</div><p>Settings → About → Troubleshoot checks the input method, your AI provider, permissions and language packs, with a button for what it can fix. Ask it why something fails.</p></div>
       </div>

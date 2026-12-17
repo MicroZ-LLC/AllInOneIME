@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AllInOneIME — 在哪裡打字，就在哪裡和 AI 對話</title>
-<meta name="description" content="macOS 輸入法：在任何 App 裡打 @，後面寫你想做的事：一個問題、要潤飾或翻譯的句子、一個算式、要開啟的 App，按 Enter 就行。用你自己的 AI 服務，免費，原始碼公開。也是完整的注音、拼音輸入法，直接出繁體字。">
+<title>AllInOneIME — 讀得到上下文，@reply 一下就好</title>
+<meta name="description" content="讀得到上下文的 macOS 輸入法：在任何 App 裡打 @reply，它讀你眼前的對話，用對方的語言寫好三個回覆。也可以打 @ 再隨便寫：一個問題、要潤飾或翻譯的句子、一個算式、要開啟的 App。用你自己的 AI 服務，免費，原始碼公開。也是完整的注音、拼音輸入法。">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="alternate" hreflang="en" href="https://allinoneime.com/">
 <link rel="alternate" hreflang="zh-Hans" href="https://allinoneime.com/zh/">
 <link rel="alternate" hreflang="zh-Hant-TW" href="https://allinoneime.com/zh-tw/">
-<meta property="og:title" content="AllInOneIME — 在哪裡打字，就在哪裡和 AI 對話">
-<meta property="og:description" content="在 Mac 的任何 App 裡打 @，後面寫你想做的事：問 AI、潤飾或翻譯、算算式、開啟 App。最可能要做的排在第一行。">
+<meta property="og:title" content="AllInOneIME — 讀得到上下文，@reply 一下就好">
+<meta property="og:description" content="在 Mac 的任何 App 裡打 @reply：它讀你眼前的對話，寫好三個回覆。也可以打 @ 再隨便寫：問 AI、潤飾或翻譯、算算式、開啟 App。">
 <meta property="og:image" content="https://allinoneime.com/images/one-at-zh.png">
 <meta property="og:url" content="https://allinoneime.com/zh-tw/">
 <link rel="stylesheet" href="/style.css">
@@ -38,8 +38,8 @@
     <div class="wrap">
       <img class="hero-icon" src="/images/icon.png" alt="AllInOneIME">
       <div class="eyebrow">macOS 輸入法</div>
-      <h1>在哪裡打字，<br>就在哪裡和 AI 對話。</h1>
-      <p class="lead">在 Mac 的任何 App 裡打 <code>@</code>，後面寫你想做的事：一個問題、要潤飾或翻譯的句子、一個算式、要開啟的 App。最可能要做的排在第一行，按 Enter 就行。</p>
+      <h1>讀得到上下文，<br>@reply 一下就好。</h1>
+      <p class="lead">在 Mac 的任何 App 裡打 <code>@reply</code>：它讀你正在打字的那個視窗裡的對話，用對方的語言寫好三個回覆。按 Enter 就送出。</p>
       <div class="cta">
         <a class="btn btn-primary" href="/download">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.2.1 2.3-.6 3-1.5z"/></svg>
@@ -48,9 +48,38 @@
         <a class="btn btn-ghost" href="https://github.com/MicroZ-LLC/AllInOneIME">在 GitHub 上看</a>
       </div>
       <p class="fineprint">免費 · 支援注音、繁體 · macOS 14 以上 · Apple 晶片和 Intel 都能用 · 經過 Apple 公證</p>
-      <div class="shot fade"><img src="/images/one-at-zh.png" alt="@ 後面打算式、App 名的拼音首字母、帶時間的一句話或一個問題：最可能要做的排在第一行"></div>
+      <div class="shot fade">
+        <div class="demo" role="img" aria-label="在 Slack 的對話裡打 @reply 再寫幾個字：候選框寫明讀到了這段對話，列出三個回覆任選">
+          <div class="demo-app">Slack · #launch</div>
+          <p class="demo-msg"><b>Maya</b>Can you join the launch review tomorrow at 3?</p>
+          <p class="demo-msg"><b>Maya</b>It should take about 30 minutes.</p>
+          <p class="demo-field"><span>@reply</span> 可以，但問能不能改到 4 點</p>
+          <div class="demo-read">Slack：對話，12 則訊息</div>
+          <div class="demo-row on"><kbd>1</kbd><span>Yes, I can join! Could we make it 4 pm instead of 3?</span></div>
+          <div class="demo-row"><kbd>2</kbd><span>Count me in. Would 4 pm work for everyone?</span></div>
+          <div class="demo-row"><kbd>3</kbd><span>Sure, though 4 pm would suit me better. Can we move it?</span></div>
+          <div class="demo-foot"><kbd>⏎</kbd>送出<kbd>⌘R</kbd>再寫三則</div>
+        </div>
+      </div>
     </div>
   </div>
+
+  <section class="tight">
+    <div class="wrap">
+      <div class="section-head fade">
+        <h2>你在看什麼，它都知道。</h2>
+        <p>不用複製貼上，也不用切到聊天視窗。你正在打字的視窗就是上下文：只在本機讀，按了 Enter 才發出去。</p>
+      </div>
+      <div class="grid fade">
+        <div class="card"><div class="cmd"><span class="dot" style="background:#10b981">↩</span>聊天裡</div><p>在 Slack、訊息、WhatsApp 或 Telegram 裡打 <code>@reply</code>，帶上你打字那一欄裡的對話。回覆是聊天的語氣，用對方的語言。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">✉</span>郵件和瀏覽器裡</div><p>在郵件 App 裡，每個回覆都是一封完整的郵件，語氣正式。在 Chrome、Safari、Edge、Arc 或 Brave 裡帶上網頁，或者只帶你正在寫的那個回覆框所在的討論。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#8b5cf6">✎</span>說怎麼回</div><p>後面用任何語言寫你的意思：<code>@reply 委婉拒絕</code>。⌘R 再寫三則；打「更短」再按 Enter 接著改。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#3b82f6">?</span>就著它提問</div><p>打 <code>@</code> 再寫請求，比如「總結這個」，列表裡會有一行「問 AI · 帶上眼前的內容」：同一個視窗和你的問題一起發，這一行寫明要帶上什麼。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#f59e0b">▣</span>讀不到的地方</div><p>有些 App（比如微信）不讓讀。截一張圖，打 <code>@reply</code> 再按 ⌃V：截圖裡的文字在本機讀出來，圖片本身哪裡都不去。</p></div>
+        <div class="card"><div class="cmd"><span class="dot" style="background:#334155">●</span>先讓你看到</div><p>發出去之前，候選框先寫明讀到了什麼，比如「Slack：對話，12 則訊息」。透過「輔助使用」讀，從不截圖畫面；設定裡一個開關就能關掉。</p></div>
+      </div>
+    </div>
+  </section>
 
   <section id="features">
     <div class="wrap">
@@ -64,6 +93,7 @@
         <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">↗</span>App 和網址</div><p><code>@xtsz</code> 就是「系統設定」：App 的中文名，用拼音首字母也能找到。資料夾和網址也一樣，Enter 開啟。</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#ef4444">◷</span>提醒</div><p><code>@明天下午3點開會</code>，Enter 就加到「提醒事項」裡，時間是明天 15:00。</p></div>
       </div>
+      <div class="shot fade"><img src="/images/one-at-zh.png" alt="@ 後面打算式、App 名的拼音首字母、帶時間的一句話或一個問題：最可能要做的排在第一行"></div>
     </div>
   </section>
 
@@ -99,13 +129,11 @@
     <div class="wrap">
       <div class="section-head fade">
         <h2>能接著問，說一句就設定好。</h2>
-        <p>答案出來可以接著問，也可以直接問螢幕上已有的內容。改設定說一句就行，整套設定也能一鍵查一遍。</p>
+        <p>答案出來可以接著問。改設定說一句就行，整套設定也能一鍵查一遍。</p>
       </div>
       <div class="grid fade">
         <div class="card"><div class="cmd"><span class="dot" style="background:#a855f7">⇄</span>接著問</div><p>答案出來後，接著打下一個問題再按 Enter：候選框變成一段聊天，想問幾輪都行。</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#f97316">↗</span>換個地方接著聊</div><p>按 ⌘Enter，把對話照你看到的樣子帶到你的程式設計 agent（Claude Code…）、Claude 或 ChatGPT 裡接著聊。</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#0ea5e9">◫</span>眼前的內容</div><p>不用複製，就能問你正在打字的那個視窗：聊天 App 裡的對話、瀏覽器裡的網頁、Finder 裡選中的檔案。多出來的一行「問 AI · 帶上眼前的內容」會寫明要帶上什麼。</p></div>
-        <div class="card"><div class="cmd"><span class="dot" style="background:#10b981">↩</span>@reply</div><p>給你正在回的那則訊息寫三個回覆，用對方的語言和這個 App 的語氣。還可以說怎麼回：<code>@reply 委婉拒絕</code>。用 ⌃V 貼一張截圖也行。</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#a855f7">✦</span>一句話改設定</div><p>在設定的搜尋框裡寫「候選豎排」「用 Claude」：每項改動先列出原來 → 改成再應用，還能撤銷。不碰你的金鑰。</p></div>
         <div class="card"><div class="cmd"><span class="dot" style="background:#22c55e">✚</span>排查問題</div><p>設定 →「關於」→「排查問題」檢查輸入法、AI 服務、權限和語言包，能修的給你一個按鈕。也可以問它哪裡不對。</p></div>
       </div>

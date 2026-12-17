@@ -158,3 +158,19 @@ footer a:hover { color: var(--text); }
 .fade { opacity: 0; transform: translateY(18px); transition: opacity 0.7s ease, transform 0.7s ease; }
 .fade.in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .fade { opacity: 1; transform: none; transition: none; } .btn, .card { transition: none; } }
+
+/* The hero's picture of @reply, drawn in HTML: a chat's last messages, what is typed, and the replies under it. */
+.demo { max-width: 620px; margin: 0 auto; text-align: left; font-size: 16px; line-height: 1.45; }
+.demo-app { font-size: 13px; color: var(--faint); margin-bottom: 12px; }
+.demo-msg { margin: 0 0 8px; color: var(--muted); }
+.demo-msg b { color: var(--text); font-weight: 600; margin-right: 10px; }
+.demo-field { margin: 18px 0 10px; padding: 11px 14px; border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); }
+.demo-field span { color: var(--blue-2); font-weight: 600; }
+.demo-field::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.2em; background: var(--blue-2); }
+.demo-read { font-size: 13px; color: var(--blue-2); margin: 0 0 8px 14px; }
+.demo-row { display: flex; gap: 12px; align-items: baseline; padding: 9px 14px; border-radius: 10px; }
+.demo-row.on { background: rgba(59,130,246,0.2); }
+.demo kbd { font: 600 12px ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); }
+.demo-row.on kbd { color: white; background: var(--blue); border-color: transparent; }
+.demo-foot { display: flex; gap: 8px; align-items: center; margin-top: 10px; padding: 12px 14px 0; border-top: 1px solid rgba(255,255,255,0.08); font-size: 13px; color: var(--faint); }
+.demo-foot kbd + kbd, .demo-foot kbd:nth-of-type(2) { margin-left: 12px; }
