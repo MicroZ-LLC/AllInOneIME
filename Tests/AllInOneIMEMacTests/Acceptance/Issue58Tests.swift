@@ -195,15 +195,13 @@ enum Issue58Child {
 }
 
 /// The child's sources: what follows main.swift's `let arguments = …` (the input controller in a terminal's field, the
-/// keys pressed as the scenario says), and C stand-ins for Accessibility and secure input, and that keep it from posting
+/// keys pressed as the scenario says), and C stand-ins for Accessibility, and that keep it from posting
 /// keys or making a key tap, linked in ahead of the system's.
 private enum Issue58Harness {
     static let stubs = #"""
 #include <stdint.h>
-// Accessibility granted (the paste key could be posted); secure input off (a login window or a password field elsewhere
-// on the Mac would keep the terminal from composing); no key ever posted to the Mac; no key tap made.
+// Accessibility granted (the paste key could be posted); no key ever posted to the Mac; no key tap made.
 unsigned char AXIsProcessTrusted(void) { return 1; }
-unsigned char IsSecureEventInputEnabled(void) { return 0; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return 1; }
 void CGEventPost(uint32_t tap, void *event) {}
 void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t mask, void *callback, void *info) { return 0; }

@@ -1,16 +1,14 @@
 // The child of WeChatSelectionReplaceAcceptanceTests: what follows main.swift's `let arguments = …` (the input
 // controller, a field of the child's own, the keys pressed as on screen), and C stand-ins, linked in ahead of the
-// system's, that keep it from Accessibility, secure input, posting keys and making a key tap.
+// system's, that keep it from Accessibility, posting keys and making a key tap.
 enum WeChatReplaceHarness {
     static let stubs = #"""
 #include <stdint.h>
-// No Accessibility (nothing is read of the Mac's own apps); secure input off (a login window elsewhere would keep the
-// field from composing); no key ever posted; no key tap made.
+// No Accessibility (nothing is read of the Mac's own apps); no key ever posted; no key tap made.
 // Accessibility is allowed only when the child sets AIO_WX_AX (a kept draft in WeChat comes back only with it).
 extern char *getenv(const char *name);
 unsigned char AXIsProcessTrusted(void) { return getenv("AIO_WX_AX") ? 1 : 0; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return getenv("AIO_WX_AX") ? 1 : 0; }
-unsigned char IsSecureEventInputEnabled(void) { return 0; }
 void CGEventPost(uint32_t tap, void *event) {}
 void CGEventPostToPid(int pid, void *event) {}
 void CGEventPostToPSN(void *psn, void *event) {}

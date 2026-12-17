@@ -37,7 +37,8 @@ public enum SourceCompiler {
             arguments += ["-framework", framework]
         }
         arguments += ["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]
-        arguments += sources + extraObjects + (try libraryObjects(in: products)) + ["-o", executable.path]
+        arguments += sources + (try secureInputOff(for: sources, repository: repository)) + extraObjects
+            + (try libraryObjects(in: products)) + ["-o", executable.path]
         Scratch.removeAtExit(executable)
         try copyCoreResources(from: products, besides: executable)
         let asked = Date()
@@ -58,16 +59,54 @@ public enum SourceCompiler {
             return path
         }
     }
-    private static let platform = PlatformPath()
+    private static let platform = Remembered<String>()
 
-    private final class PlatformPath: @unchecked Sendable {
+    /// A child compiled from the input method's SecureInput.swift is told secure input is off (`SecureInput.probe`) as
+    /// it starts, before its main.swift: the Mac that runs the tests may hold secure input itself (the Mac mini's lock
+    /// screen took it on 2026-12-16 and kept it, and the children's controllers handed their keys on), and a child's
+    /// fields are its own. A child that wants it on sets it itself (the probe, or its session's `secureInputActive`).
+    /// A C initializer calls the Swift that sets it: no Swift runs before main.swift. Written and compiled once.
+    private static func secureInputOff(for sources: [String], repository: URL) throws -> [String] {
+        guard sources.contains(where: { $0.hasSuffix("/Sources/AllInOneIME/SecureInput.swift") }) else { return [] }
+        return try secureInputOffFiles.withLock { made in
+            if let made { return made }
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("source-compiler-secure-input-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let swift = folder.appendingPathComponent("SecureInputOff.swift")
+            let initializer = folder.appendingPathComponent("SecureInputOff.c")
+            let object = folder.appendingPathComponent("SecureInputOff.o")
+            Scratch.removeAtExit(object)
+            try """
+                @_cdecl("allinoneime_tests_secure_input_off")
+                public func allinoneimeTestsSecureInputOff() { SecureInput.probe = { nil } }
+
+                """.write(to: swift, atomically: true, encoding: .utf8)
+            try """
+                void allinoneime_tests_secure_input_off(void);
+                __attribute__((constructor)) static void off(void) { allinoneime_tests_secure_input_off(); }
+
+                """.write(to: initializer, atomically: true, encoding: .utf8)
+            let clang = try run(["clang", "-c", initializer.path, "-o", object.path], repository: repository,
+                                timeout: 60)
+            guard clang.status == 0 else {
+                throw CompileError("compiling \(initializer.lastPathComponent):\n\(clang.output)")
+            }
+            made = [swift.path, object.path]
+            return [swift.path, object.path]
+        }
+    }
+    private static let secureInputOffFiles = Remembered<[String]>()
+
+    /// A value worked out once, by the first compile that wants it, while the others wait.
+    private final class Remembered<Value>: @unchecked Sendable {
         private let lock = NSLock()
-        private var path: String?
+        private var value: Value?
 
-        func withLock<T>(_ body: (inout String?) throws -> T) rethrows -> T {
+        func withLock<T>(_ body: (inout Value?) throws -> T) rethrows -> T {
             lock.lock()
             defer { lock.unlock() }
-            return try body(&path)
+            return try body(&value)
         }
     }
 

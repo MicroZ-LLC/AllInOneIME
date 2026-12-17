@@ -144,13 +144,12 @@ enum Review076RevFix1Child {
         return executable
     }
 
-    /// Accessibility allowed or not, as the child says (`revfix1_set_ax`); no key tap; secure input off.
+    /// Accessibility allowed or not, as the child says (`revfix1_set_ax`); no key tap.
     static let stubSource = #"""
 static volatile int revfix1_ax = 1;
 void revfix1_set_ax(int allowed) { revfix1_ax = allowed; }
 unsigned char AXIsProcessTrusted(void) { return revfix1_ax ? 1 : 0; }
 unsigned char AXIsProcessTrustedWithOptions(const void *options) { return revfix1_ax ? 1 : 0; }
-unsigned char IsSecureEventInputEnabled(void) { return 0; }
 """#
 
     static let harness = #"""
