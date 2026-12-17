@@ -44,11 +44,4 @@ struct RemovedCandidatesSection: View {
         .padding(.horizontal, 6).padding(.vertical, 2)
         .background(Color.secondary.opacity(0.1), in: Capsule())
     }
-
-    private func titled(_ title: String, _ note: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-    }
 }

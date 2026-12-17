@@ -95,7 +95,7 @@ commands below start with it (`~improve`), and so does the app's own text that n
 
 | Command | What it does |
 |---|---|
-| `@improve` | Polish, a preset AI command: three versions in the sentence's own language (natural, more formal, shorter), 0 is the original; type what to change and ⏎ for another round, ⇧⏎ inserts. Its prompt is yours to edit, rename or delete in Settings → AI → AI commands. No translation: `@translate @improve` together does both. See [AI commands](#ai-commands-new) |
+| `@improve` | Polish, a preset AI command: three versions in the sentence's own language (natural, more formal, shorter), 0 is the original; type what to change and ⏎ for another round, ⇧⏎ inserts. Its prompt is yours to edit, rename or remove in Settings → AI → AI commands. No translation: `@translate @improve` together does both. See [AI commands](#ai-commands-new) |
 | `@translate` | Translate, a preset AI command, into the languages you added (Settings → Common → Translate to, drag to reorder): a row each, three versions with only one; the sentence's own language is skipped. `@translate @improve` together translates and polishes in one request |
 | `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Writing an email, a reply or a post, it offers 2–3 finished versions to pick. Type on and ⏎ asks a follow-up: the panel becomes a conversation, for as many rounds as you like, and ⌘⏎ continues it in Claude or another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
 | `@reply` | Writes three replies to the message you're answering, in the other party's language and the tone of the app (casual in chat apps, formal in mail, where each reply is a whole email body). It answers the window you're typing in (a chat app's conversation, the page, the window's text); to answer something else, select it, or copy it and press ⌃V ⏎ in the draft, or take a screenshot (⌃⇧⌘4, or WeChat's own) and press ⌃V ⏎; what you type after it says how to reply: `@reply politely decline`. ⌘R writes three more; see [Replying](#replying-with-reply-new) |
@@ -902,8 +902,8 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   closes them with nothing changed. The page is closed each time it shows. Searching for "Choose the AI" or another AI's
   name (`kiro`) opens the cards at its card, as the start's Use My Own AI… and a banner's for an AI not in use do; then
   **AI Commands**: the list of [AI commands](#ai-commands-new), the presets `@improve` and `@translate` first, marked
-  Preset, then your prompt commands (each edited, renamed or deleted there, a preset restored to its default or added back
-  once deleted, "＋ New AI Command"), the jargon list (shown when `@improve`'s prompt asks
+  Preset, then your prompt commands (each edited, renamed or removed there, a preset restored to its default or added back
+  once removed, "＋ New AI Command"), the jargon list (shown when `@improve`'s prompt asks
   for jargon, or once a list is set), "@improve also translates: On" with Restore Default only while `improveTranslates`
   is on in the config, and `@question`'s: where a conversation continues and
   remembering recent questions (with Forget), their only place in Settings.
