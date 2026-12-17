@@ -46,7 +46,7 @@ struct AICommandsTests {
         let items = try #require(UIText.$scopedLanguage.withValue("en") { service.document().field(SettingsSchema.aiCommandsField)?.items })
         #expect(items.map(\.title) == ["@improve", "@translate", "@weekly"])
         #expect(items[0].actions == ["save", "delete", "restore"] && items[1].actions == ["add"] && items[2].actions == ["save", "delete"])
-        #expect(items[0].detail?.contains("Preset") == true && items[1].detail?.contains("Deleted") == true)
+        #expect(items[0].detail?.contains("Preset") == true && items[1].detail?.contains("Removed") == true)
     }
 
     /// Editing a prompt command in the AI commands list keeps what the form doesn't show (its icon, color, `ascii`), as the

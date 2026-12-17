@@ -63,7 +63,7 @@ extension UIText {
         [
             "window.title": tr("AllInOneIME 设置", "AllInOneIME Settings"),
             "action.setKey": tr("保存", "Save"),
-            "action.removeKey": tr("删除…", "Remove…", key: "action.removeKey"),
+            "action.removeKey": tr("移除…", "Remove…", key: "action.removeKey"),
             "action.test": tr("测试", "Test"),
             "action.browse": tr("打开插件库", "Open the Library"),
             "action.install": tr("安装", "Install"),
@@ -75,7 +75,7 @@ extension UIText {
             "action.hide": tr("隐藏", "Hide"),
             "action.show": tr("显示", "Show"),
             "action.cancel": tr("取消", "Cancel"),
-            "confirm.removeKey": tr("删除「{name}」？", "Remove “{name}”?"),
+            "confirm.removeKey": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.delete": tr("删除「{name}」？", "Delete “{name}”?"),
             "confirm.removeItem": tr("移除「{name}」？", "Remove “{name}”?", key: "confirm.removeItem"),
             "save": tr("保存", "Save"),

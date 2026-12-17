@@ -191,7 +191,7 @@ extension SettingsModel {
         do {
             try APIKeys.remove(account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name))
         } catch {
-            return tr("没能从钥匙串里删除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed")
+            return tr("没能从钥匙串里移除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed")
                 + error.localizedDescription
         }
         reloadLists(of: plugin)

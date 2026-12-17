@@ -1348,13 +1348,13 @@ struct SettingsView: View {
     @ViewBuilder var aiCommandsSection: some View {
         Section {
             // The AI commands, the presets first (owner, 0.7.8): each edited, renamed, deleted; new ones added.
-            Text(model.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
-                                    "Type @ and the name. The presets can be renamed and edited too, and added back once deleted.")))
+            Text(model.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
+                                    "Type @ and the name. The presets can be renamed and edited too, and added back once removed.")))
                 .font(.callout).foregroundStyle(.secondary)
                 .settingsRow(.aiCommands, shown: model.spot)
             AICommandsList(model: model)
             // No switch (owner, cleanup 0.7.9: option A): the key stays and does what it did; turned on in the config
-            // (by hand, an earlier version, the search's Change), it shows with Restore Default.
+            // (by hand, by an earlier version, or by a request in Common's field), it shows with Restore Default.
             if model.config.improveTranslates {
                 RestoreDefaultRow(title: SettingsSpot.improveTranslates.title + tr("：", ": ") + tr("开", "On"),
                                   note: RestoreDefaultRow.defaultIs(tr("关", "Off"))) {
@@ -2249,8 +2249,8 @@ struct SettingsView: View {
                 ReportIssueButton(config: model.config)  // the draft in a sheet, then the page (ReportIssueSheet.swift)
             } label: {
                 titled(tr("反馈", "Feedback"),
-                       tr("AI 按按键和事件的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
-                          "The AI drafts an issue from the kinds of keys and events, never your text. You read it, then submit it on GitHub."))
+                       tr("AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
+                          "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it."))
             }
             .settingsRow(.reportIssue, shown: model.spot)
         }

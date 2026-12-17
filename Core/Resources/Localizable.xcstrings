@@ -11640,7 +11640,7 @@
       }
     },
     "action.removeKey" : {
-      "comment" : "删除…",
+      "comment" : "移除…",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11657,13 +11657,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar…"
+            "value" : "Quitar…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer…"
+            "value" : "Retirer…"
           }
         },
         "ja" : {
@@ -11675,7 +11675,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "삭제…"
+            "value" : "제거…"
           }
         },
         "pt-BR" : {
@@ -11687,7 +11687,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刪除…"
+            "value" : "移除…"
           }
         }
       }
@@ -22721,13 +22721,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar del Administrador de credenciales: "
+            "value" : "No se pudo quitar del Administrador de credenciales: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de la supprimer du Gestionnaire d’identification : "
+            "value" : "Impossible de la retirer du Gestionnaire d’identification : "
           }
         },
         "ja" : {
@@ -22757,7 +22757,7 @@
       }
     },
     "Couldn't remove it from the keychain: " : {
-      "comment" : "无法从钥匙串里删除：",
+      "comment" : "无法从钥匙串里移除：",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22768,13 +22768,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar del llavero: "
+            "value" : "No se pudo quitar del llavero: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de la supprimer du trousseau : "
+            "value" : "Impossible de la retirer du trousseau : "
           }
         },
         "ja" : {
@@ -22815,13 +22815,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar el plugin: "
+            "value" : "No se pudo quitar el plugin: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de supprimer le plug-in : "
+            "value" : "Impossible de retirer le plug-in : "
           }
         },
         "ja" : {
@@ -23928,53 +23928,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除⋯"
-          }
-        }
-      }
-    },
-    "Deleted" : {
-      "comment" : "已删除",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gelöscht"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Borrado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimé"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除済み"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "삭제됨"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apagado"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已刪除"
           }
         }
       }
@@ -26147,7 +26100,7 @@
       }
     },
     "extensionKey.removeFailed" : {
-      "comment" : "没能从钥匙串里删除：",
+      "comment" : "没能从钥匙串里移除：",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26164,13 +26117,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar del llavero: "
+            "value" : "No se pudo quitar del llavero: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de la supprimer du trousseau : "
+            "value" : "Impossible de la retirer du trousseau : "
           }
         },
         "ja" : {
@@ -47202,7 +47155,7 @@
       }
     },
     "Remove “{name}”?" : {
-      "comment" : "删除「{name}」？",
+      "comment" : "移除「{name}」？",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47213,13 +47166,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Eliminar «{name}»?"
+            "value" : "¿Quitar «{name}»?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer « {name} » ?"
+            "value" : "Retirer « {name} » ?"
           }
         },
         "ja" : {
@@ -47231,7 +47184,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘{name}’을(를) 삭제할까요?"
+            "value" : "‘{name}’을(를) 제거할까요?"
           }
         },
         "pt-BR" : {
@@ -47243,7 +47196,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刪除「{name}」？"
+            "value" : "移除「{name}」？"
           }
         }
       }
@@ -47260,13 +47213,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar los idiomas repetidos de config.json (no cambia nada más)"
+            "value" : "Quitar los idiomas repetidos de config.json (no cambia nada más)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer les langues en double de config.json (rien d’autre ne change)"
+            "value" : "Retirer les langues en double de config.json (rien d’autre ne change)"
           }
         },
         "ja" : {
@@ -47291,6 +47244,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除 config.json 中重複的語言（其他不變）"
+          }
+        }
+      }
+    },
+    "Removed" : {
+      "comment" : "已移除",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retiré"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移除"
           }
         }
       }
@@ -65838,25 +65838,25 @@
         }
       }
     },
-    "Type @ and the name to use one. The presets can be renamed and edited too, and added back once deleted." : {
-      "comment" : "打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
+    "Type @ and the name to use one. The presets can be renamed and edited too, and added back once removed." : {
+      "comment" : "打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippe @ und den Namen, um einen zu verwenden. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Löschen wieder hinzufügen."
+            "value" : "Tippe @ und den Namen, um einen zu verwenden. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Entfernen wieder hinzufügen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe @ y el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de eliminarlos."
+            "value" : "Escribe @ y el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de quitarlos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tapez @ et le nom pour en utiliser une. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois supprimés."
+            "value" : "Tapez @ et le nom pour en utiliser une. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois retirés."
           }
         },
         "ja" : {
@@ -65868,19 +65868,19 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@와 이름을 입력해 사용하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 삭제한 뒤 다시 추가할 수 있습니다."
+            "value" : "@와 이름을 입력해 사용하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 제거한 뒤 다시 추가할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Digite @ e o nome para usar um. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de apagadas."
+            "value" : "Digite @ e o nome para usar um. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de removidas."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，刪除後還能加回來。"
+            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，移除後還能加回來。"
           }
         }
       }

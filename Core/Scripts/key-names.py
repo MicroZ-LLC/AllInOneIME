@@ -62,13 +62,16 @@ def key_length(part, names):
 
 
 def footer_words(strings, names):
-    """Each word that a translated footer (a key with "Esc" and " · ") says after a key, with the footer it is in."""
+    """Each word that a translated footer says after a key, with the footer it is in. A footer: an entry whose English
+    has " · " and a part that starts with a key ("Space pick · ⌫ erase", with or without Esc)."""
     filled = lambda text: re.sub(r"%(\d+\$)?@", "⏎", text)
     words = {}
     for key, entry in strings.items():
-        if "Esc" not in key or " · " not in key or entry.get("extractionState") == "stale":
+        if " · " not in key or entry.get("extractionState") == "stale":
             continue
         english = filled(key).split(" · ")
+        if not any(key_length(part, names) for part in english):
+            continue
         texts = [localization.get("stringUnit", {}).get("value", "") for language, localization
                  in entry.get("localizations", {}).items() if language != "en"]
         comment = entry.get("comment", "")

@@ -456,7 +456,7 @@ struct WeekStatsWords: Sendable {
     /// With the user's command trigger in place of "@" (`UIText.triggered`).
     var hint: String {
         UIText.triggered(pick(["在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command",
-              "在行首打 @，可以看到全部命令", "行頭で @ を打つと、すべてのコマンドが表示されます",
+              "在行首打 @，可以看到全部指令", "行頭で @ を打つと、すべてのコマンドが表示されます",
               "줄 맨 앞에 @를 입력하면 모든 명령을 볼 수 있어요", "Tippe @ am Anfang einer Zeile, um alle Befehle zu sehen",
               "Tapez @ en début de ligne pour voir toutes les commandes",
               "Escribe @ al principio de una línea para ver todos los comandos",

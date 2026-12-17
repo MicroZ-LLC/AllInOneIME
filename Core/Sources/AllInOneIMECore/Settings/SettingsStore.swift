@@ -476,7 +476,7 @@ public final class SettingsStore {
             : tr("无法保存到凭据管理器：", "Couldn't save to the Credential Manager: ")
     }
     static var couldntRemoveKey: String {
-        Platform.current.terms.device == .mac ? tr("无法从钥匙串里删除：", "Couldn't remove it from the keychain: ")
+        Platform.current.terms.device == .mac ? tr("无法从钥匙串里移除：", "Couldn't remove it from the keychain: ")
             : tr("无法从凭据管理器里删除：", "Couldn't remove it from the Credential Manager: ")
     }
 
@@ -583,7 +583,7 @@ public final class SettingsStore {
             return nil
         } catch {
             return (Platform.current.terms.device == .mac
-                ? tr("没能从钥匙串里删除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed") : Self.couldntRemoveKey)
+                ? tr("没能从钥匙串里移除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed") : Self.couldntRemoveKey)
                 + error.localizedDescription
         }
     }

@@ -2773,7 +2773,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "설정 %@개가 더 추가 설정에 있습니다."
+            "value" : "추가 설정에 %@개가 더 있습니다."
           }
         },
         "pt-BR" : {
@@ -14375,13 +14375,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar: "
+            "value" : "No se pudo quitar: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suppression impossible : "
+            "value" : "Retrait impossible : "
           }
         },
         "ja" : {
@@ -31508,13 +31508,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar de iCloud…"
+            "value" : "Quitar de iCloud…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer d’iCloud…"
+            "value" : "Retirer d’iCloud…"
           }
         },
         "ja" : {
@@ -32316,13 +32316,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Eliminar de iCloud los datos sincronizados?"
+            "value" : "¿Quitar de iCloud los datos sincronizados?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer les données synchronisées d’iCloud ?"
+            "value" : "Retirer les données synchronisées d’iCloud ?"
           }
         },
         "ja" : {
@@ -32458,13 +32458,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Eliminar este plugin?"
+            "value" : "¿Quitar este plugin?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer ce plug-in ?"
+            "value" : "Retirer ce plug-in ?"
           }
         },
         "ja" : {
@@ -37991,49 +37991,49 @@
         }
       }
     },
-    "The AI drafts an issue from the kinds of keys and events, never your text. You read it, then submit it on GitHub." : {
-      "comment" : "AI 按按键和事件的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
+    "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it." : {
+      "comment" : "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die KI entwirft ein Issue aus den Arten von Tasten und Ereignissen, nie aus deinem Text. Du liest es und reichst es dann auf GitHub ein."
+            "value" : "Die KI entwirft ein Issue aus den Versionen und den Arten von Tasten, Ereignissen und Einstellungen, nie aus deinem Text. Einreichen tust du es."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La IA redacta un issue a partir de los tipos de teclas y eventos, nunca de tu texto. Lo lees y luego lo envías en GitHub."
+            "value" : "La IA redacta un issue a partir de las versiones y los tipos de teclas, eventos y ajustes, nunca de tu texto. Tú lo envías."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’IA rédige un ticket à partir des types de touches et d’événements, jamais de votre texte. Vous le relisez, puis le soumettez sur GitHub."
+            "value" : "L’IA rédige un ticket à partir des versions et des types de touches, d’événements et de réglages, jamais de votre texte. C’est vous qui le soumettez."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI がキーとイベントの種類から Issue の下書きを作ります。あなたが入力したテキストは含みません。読んでから GitHub で送信します。"
+            "value" : "AI がバージョンと、キー・イベント・設定の種類から Issue の下書きを作ります。あなたが入力したテキストは含みません。送信するのはあなたです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI가 키와 이벤트의 종류로 이슈 초안을 씁니다. 입력한 텍스트는 넣지 않습니다. 읽어 본 뒤 GitHub에서 제출하세요."
+            "value" : "AI가 버전과 키·이벤트·설정의 종류로 이슈 초안을 씁니다. 입력한 텍스트는 넣지 않습니다. 제출은 직접 하세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A IA rascunha um issue a partir dos tipos de teclas e eventos, nunca do seu texto. Você o lê e depois o envia no GitHub."
+            "value" : "A IA rascunha um issue a partir das versões e dos tipos de teclas, eventos e ajustes, nunca do seu texto. Você o envia."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI 依按鍵和事件的種類寫一份草稿，不含你打的字。你看過以後，在 GitHub 上提交。"
+            "value" : "AI 依版本號和按鍵、事件、設定的種類寫一份草稿，不含你打的字。你看過以後，在 GitHub 上提交。"
           }
         }
       }
@@ -41527,25 +41527,25 @@
         }
       }
     },
-    "Type @ and the name. The presets can be renamed and edited too, and added back once deleted." : {
-      "comment" : "打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
+    "Type @ and the name. The presets can be renamed and edited too, and added back once removed." : {
+      "comment" : "打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippe @ und den Namen. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Löschen wieder hinzufügen."
+            "value" : "Tippe @ und den Namen. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Entfernen wieder hinzufügen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe @ y el nombre. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de eliminarlos."
+            "value" : "Escribe @ y el nombre. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de quitarlos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tapez @ et le nom. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois supprimés."
+            "value" : "Tapez @ et le nom. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois retirés."
           }
         },
         "ja" : {
@@ -41557,19 +41557,19 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@와 이름을 입력하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 삭제한 뒤 다시 추가할 수 있습니다."
+            "value" : "@와 이름을 입력하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 제거한 뒤 다시 추가할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Digite @ e o nome. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de apagadas."
+            "value" : "Digite @ e o nome. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de removidas."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，刪除後還能加回來。"
+            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，移除後還能加回來。"
           }
         }
       }
