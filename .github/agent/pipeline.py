@@ -1259,8 +1259,9 @@ PULL = """query($owner: String!, $name: String!, $number: Int!) {
 def open_bases() -> list[str]:
     """The release branches an issue's PR may go into: every release-X.Y.Z newer than every tag (a branch opened for
     the next release doesn't hide one not yet released), newest first, as the App reads them; else the open one."""
-    heads = gh("api", f"repos/{REPO}/git/matching-refs/heads/release-", app=True)
-    tags = gh("api", f"repos/{REPO}/git/matching-refs/tags/v", app=True)
+    # Every page: GitHub gives 30 refs a page by name, so one page hides the newest tags and a released branch looks open.
+    heads = gh("api", f"repos/{REPO}/git/matching-refs/heads/release-", "--paginate", app=True)
+    tags = gh("api", f"repos/{REPO}/git/matching-refs/tags/v", "--paginate", app=True)
     if isinstance(heads, list) and isinstance(tags, list):
         if found := newer_releases([r.get("ref", "") for r in heads], [r.get("ref", "") for r in tags]):
             return found
