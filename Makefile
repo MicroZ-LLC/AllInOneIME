@@ -182,7 +182,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -554,7 +554,8 @@ update-zip:
 	rm -rf "$(PAYLOAD_DIR)"
 	@echo "Built $(UPDATE_ZIP) ($$(du -h "$(UPDATE_ZIP)" | cut -f1 | tr -d ' '))"
 
-# site/public/update-v2.json and update-v2.json.sig: the update manifest (Scripts/build-update-manifest.swift), signed
+# The website's public/update-v2.json and update-v2.json.sig (MicroZ-LLC/AllInOneIME-site, checked out at SITE_DIR:
+# beside this repository unless you say otherwise): the update manifest (Scripts/build-update-manifest.swift), signed
 # with the releases' key from the login keychain, for the update archive as uploaded to the v<version> release on GitHub.
 # 0.7.1 and later read it. update.json (and .sig), which the versions before 0.7.1 read, is left as it is: it names 0.7.1
 # for good (they install no other bundle IDs than theirs), which moves AllInOneIME to its own system identity, and then
@@ -562,7 +563,9 @@ update-zip:
 # Its summary, in a sentence or two each: make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"
 # 0.7.2's (the move to AllInOneIME's own system identity, shown by 0.7.1 before it installs it) says that macOS asks again
 # for the permissions given to AllInOneIME (README: Releasing a version, step 4, has a summary to use).
-# Deploy the site afterwards (site/: npx wrangler@4 deploy); the apps check it once a day.
+# Commit it there, and push it once the release's assets download: a push to that repository's main deploys the site,
+# and the apps check it once a day.
+SITE_DIR ?= ../AllInOneIME-site
 RELEASE_DOWNLOADS := https://github.com/MicroZ-LLC/AllInOneIME/releases/download/v$(VERSION)
 UPDATE_SUMMARY_EN ?=
 UPDATE_SUMMARY_ZH ?=
@@ -582,7 +585,8 @@ update-test:
 
 update-manifest:
 	@test -f "$(UPDATE_ZIP)" || { echo "error: no $(UPDATE_ZIP); run make dmg"; exit 1; }
-	swift Scripts/build-update-manifest.swift --out site/public --zip "$(UPDATE_ZIP)" \
+	@test -d "$(SITE_DIR)/public" || { echo "error: no $(SITE_DIR)/public; check out MicroZ-LLC/AllInOneIME-site there, or set SITE_DIR"; exit 1; }
+	swift Scripts/build-update-manifest.swift --out "$(SITE_DIR)/public" --zip "$(UPDATE_ZIP)" \
 		--url "$(RELEASE_DOWNLOADS)/$(notdir $(UPDATE_ZIP))" \
 		--notes "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v$(VERSION)" \
 		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)"
@@ -654,16 +658,21 @@ test-screen: deps
 # baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
-# against its table: Scripts/test-scope-test.sh); the core's pin (Scripts/check-core-pin.sh, after its own test: the
-# pinned commit is on the Core repository's release branch, and never moves back; needs the network), after
-# core-resolved (Scripts/core-resolved.sh: Package.swift and Package.resolved agree before SwiftPM reads them, resolving
-# changes neither, and the core's checkout is at the pin, unchanged), which runs first: every other rule here runs the
-# core's scripts from that checkout.
+# against its table: Scripts/test-scope-test.sh); the agent pipeline's own test (.github/agent/test_pipeline.py: who
+# gets a token, what --finish does next, the bundles it publishes, what it puts back, the pin it computes; offline);
+# the core's pin (Scripts/check-core-pin.sh, after its own test: the pinned commit is on the Core repository's release
+# branch, and never moves back; needs the network), after core-resolved (Scripts/core-resolved.sh: Package.swift and
+# Package.resolved agree before SwiftPM reads them, resolving changes neither, and the core's checkout is at the pin,
+# unchanged), which runs first: every other rule here runs the core's scripts from that checkout.
 # LINT_BASE=<a branch> (CI: the PR's base) also fails when a baseline went up or the pin moved back since it, or a
 # changelog's unreleased section was edited by hand. CORE_PIN_BASE=<a commit> (CI: a push's previous commit) is the
 # base of the pin's alone; with neither, core-pin compares with origin/<the branch it goes into>, as last fetched. `make lint-baseline` lowers the baselines after a fix. `make check`
 # is everything a PR has to pass: lint, then test. The core's own lint is the Core repository's.
-lint: core-resolved core-pin swiftlint ratchet strings-check changelog-check scope-check
+# `make lint-local` is lint without the pinned part (core-resolved, core-pin), which refuses an edited core: what the
+# agent pipeline and its agents run with the core's clone edited in (.github/agent/rules.md).
+lint: core-resolved core-pin lint-local
+
+lint-local: swiftlint ratchet strings-check changelog-check scope-check pipeline-check
 
 swiftlint:
 	"$(CORE)/Scripts/swiftlint.sh"
@@ -683,6 +692,9 @@ changelog-check:
 
 scope-check:
 	Scripts/test-scope-test.sh
+
+pipeline-check:
+	python3 -B .github/agent/test_pipeline.py
 
 lint-baseline:
 	"$(CORE)/Scripts/swiftlint.sh" --write-baseline
@@ -849,8 +861,8 @@ screenshots: selftest
 # (Settings → General's interface language menu, open) and docs/note-save-to-menu.png (@note's Save to menu, open; the
 # release notes show them cropped), and docs/en/ in English. Run it with CFFIXED_USER_HOME set to a sample home, so the
 # Plugins page lists none of your plugins. Shows windows for a few seconds; needs the screen unlocked.
-# It also writes the website's pictures (site-images below).
-panel-images: app site-images
+# The website's pictures are site-images' (below), which writes into the website's own repository.
+panel-images: app
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs/en
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs zh
 	"$(APP)/Contents/MacOS/$(APP_NAME)" --showcase docs/en screen
@@ -858,10 +870,12 @@ panel-images: app site-images
 	mv docs/en/panel.png docs/en/panel-glass.png && mv docs/en/candidates.png docs/en/candidates-glass.png
 	mv docs/panel.png docs/panel-glass.png && mv docs/candidates.png docs/candidates-glass.png
 
-# The website's panel pictures, site/public/images/panel-swipe.jpg and panel-swipe-zh.jpg: drawn offscreen (no screen
-# needed), the backdrop without text, scaled to 1520 × 900 (Scripts/make-site-images.sh). Run on the Mac mini.
+# The website's panel pictures, public/images/panel-swipe.jpg and panel-swipe-zh.jpg in SITE_DIR (the checkout of
+# MicroZ-LLC/AllInOneIME-site): drawn offscreen (no screen needed), the backdrop without text, scaled to 1520 × 900
+# (Scripts/make-site-images.sh). Run on the Mac mini.
 site-images: app
-	Scripts/make-site-images.sh "$(APP)/Contents/MacOS/$(APP_NAME)"
+	@test -d "$(SITE_DIR)/public" || { echo "error: no $(SITE_DIR)/public; check out MicroZ-LLC/AllInOneIME-site there, or set SITE_DIR"; exit 1; }
+	Scripts/make-site-images.sh "$(APP)/Contents/MacOS/$(APP_NAME)" "$(SITE_DIR)/public/images"
 
 # Types into a real NSTextView in a separate app through the *installed* input method and the
 # system text input path (switches the input source for the test and restores it afterwards).

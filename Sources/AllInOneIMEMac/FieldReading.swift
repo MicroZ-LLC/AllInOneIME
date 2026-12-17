@@ -26,7 +26,8 @@ public struct FieldReading {
     /// (`FieldContext.selectionFollows`), given whether the field's app is built on Chromium or Electron; nil: the
     /// selection is never read with Accessibility (the self-test: it would read the user's own frontmost app).
     public var selectionMayBeUntold: ((IMKTextInput?, _ chromium: Bool) -> Bool)?
-    /// Whether an app (a bundle id) is built on Chromium or Electron (`ChromiumApps`).
+    /// Whether an app (a bundle id) is built on Chromium or Electron (`ChromiumApps`), for `selectionMayBeUntold`; the
+    /// input method's own says no for a web view host (Microsoft Teams), whose field's caret is believed.
     public var chromiumApp: (String?) -> Bool
 
     public init(isTerminal: @escaping (String?) -> Bool, secureInputActive: @escaping () -> Bool,
@@ -141,12 +142,30 @@ public struct FieldReading {
     nonisolated public static func beforeCaret(in target: IMKTextInput?) -> FieldContext.BeforeCaret {
         guard let target else { return .unknown }
         let caret = target.selectedRange()
-        guard caret.location != NSNotFound else { return .unknown }  // a field that tells no caret
-        guard caret.length == 0, caret.location > 0 else { return .nothing }  // a selection (a command may work on it), the start
+        // Where the caret is and what kind of character is before it, never which: why a magic key opened no list in an
+        // app (a field that answers late, a filler an editor leaves).
+        guard caret.location != NSNotFound else {  // a field that tells no caret
+            fieldLog.debug("before the caret: the field tells no caret")
+            return .unknown
+        }
+        guard caret.length == 0, caret.location > 0 else {  // a selection (a command may work on it), the start
+            fieldLog.debug("before the caret: nothing (at \(caret.location, privacy: .public), \(caret.length, privacy: .public) selected)")
+            return .nothing
+        }
         guard let before = target.attributedSubstring(from: NSRange(location: caret.location - 1, length: 1))?.string else {
+            fieldLog.debug("before the caret (at \(caret.location, privacy: .public)): nothing read back")
             return .unknown  // a field that reads nothing back
         }
+        fieldLog.debug("before the caret (at \(caret.location, privacy: .public)): \(Self.kind(of: before), privacy: .public)")
         return .text(before)
+    }
+
+    /// What kind of character `text` ends with, for the log: its Unicode general category and whether it is a line
+    /// break or a blank; never the character.
+    nonisolated static func kind(of text: String) -> String {
+        guard let last = text.last, let scalar = last.unicodeScalars.first else { return "nothing" }
+        let line = last.isNewline ? ", a line break" : last.isWhitespace ? ", a blank" : ""
+        return "\(text.unicodeScalars.count) scalar(s), category \(scalar.properties.generalCategory)\(line)"
     }
 
     /// The text selected in `client`'s field and its range, as the text input protocol tells them: the client's

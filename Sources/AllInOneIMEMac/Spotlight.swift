@@ -29,6 +29,12 @@ public final class Spotlight: @unchecked Sendable {
     /// Told each query of `names` once it runs, on the thread waiting for it (the tests hold its queue up, as Spotlight's
     /// own deliveries do under load).
     var queryRuns: (@Sendable (Query) -> Void)?
+    /// Answers each query of `names` instead of Spotlight (the tests script what each finds, no Spotlight asked): given
+    /// its keyword, scopes and days (`within`), what it found, as a query returns it (nil: stopped, as a cancelled one
+    /// is: nothing of it is kept, and the keyword is asked nothing more). Called on the thread that asks, once the time
+    /// limit and a cancel are looked at as for a query, and nothing of it is returned once the search is cancelled.
+    /// nil: Spotlight's own query (an MDQuery, `Query`).
+    var answers: (@Sendable (_ keyword: String, _ scopes: [String], _ days: Int?) -> [FileSearchRanking.Found]?)?
 
     /// What `mdfind arguments` printed by the time limit (its notes on stderr are dropped): it is stopped then, killed
     /// if it doesn't stop (`ProcessOutput.gather`); nil once the search is cancelled, even if it printed something before.
@@ -70,6 +76,10 @@ public final class Spotlight: @unchecked Sendable {
     /// starts, nothing is printed and read back. What it found by the time limit; nil once the search is cancelled.
     public func names(_ keyword: String, in scopes: [String], within days: Int? = nil) -> [FileSearchRanking.Found]? {
         guard hasTimeLeft else { return isCancelled ? nil : [] }
+        if let answers {
+            let found = answers(keyword, scopes, days)
+            return isCancelled ? nil : found
+        }
         let named = "kMDItemDisplayName == \"\(FileSearchRanking.escaped(keyword))*\"cdw"
         let predicate = days.map { days in
             ["kMDItemLastUsedDate >= $time.today(-\(days))", "kMDItemContentModificationDate >= $time.today(-\(days))",

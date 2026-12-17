@@ -67,7 +67,7 @@
 
 | 指令 | 作用 |
 |---|---|
-| `@improve` | 潤飾：1–3 是用句子本身語言寫的三個版本，4 之後是改寫風格（在設定中加入並排序），0 是原文。不會翻譯；開啟「@improve also translates」（@improve 同時翻譯）時，效果等同 `@translate @improve` |
+| `@improve` | 潤飾：1–3 是用句子本身語言寫的三個版本，4 之後是改寫風格（在設定中加入並排序），0 是原文。不會翻譯：`@translate @improve` 一起使用就兩樣都做 |
 | `@translate` | 翻譯成你加入的語言（設定 →「Translate」，拖曳可調整順序），每種一行；只有一種語言時提供三個版本；句子本身的語言會略過。`@translate @improve` 一起使用時，一次請求就能翻譯並改寫 |
 | `@question` | 提出問題；答案會出現在候選中，按 ⏎ 或 Space 插入，⌘C 拷貝。接著輸入並按 ⇧⏎ 就是追問：候選視窗會變成最多 5 輪的對話，之後建議到 Claude 或其他 AI 接著聊。後面沒有輸入任何內容時，會列出你最近的 5 個問題，最新的在前；接著輸入就能篩選（問題中任何位置的字詞，不分大小寫，中文也可以）。按數字鍵、↑↓ 再按 ⏎，或按一下，會立刻顯示該問題已儲存的答案，不需連網，照常插入或拷貝；在那裡按 ⌘R 會重新提問以取得新的答案。沒有符合的項目，或沒有選取任何項目時，⏎ 會提出你輸入的問題 |
 | `@reply` | 針對你要回覆的訊息寫出三則回覆，使用對方的語言和該 App 的語氣（Settings → Apps 中該 App 的第一種改寫風格；沒有的話，聊天 App 用口語，郵件用正式語氣，每則回覆都是完整的郵件內文）。把訊息交給它的方式：選取它；拷貝它，再在草稿中按 ⌃V；或截圖（⌃⇧⌘4，或 WeChat 自己的截圖）再按 ⌃V。它後面輸入的內容說明要怎麼回：`@reply politely decline`。⌘R 再寫三則；見[回覆訊息](#用-reply-回覆訊息新) |
@@ -222,7 +222,7 @@ echo "Flights from $1 to $2"
 
 指令也可以不接收輸入（`input none`：在名稱上按 ⏎ 即執行）、在背景（`background`）執行並在完成時通知你（期間會列在選單列面板中）、在指令清單中的名稱旁顯示狀態（`status`），或先詢問（`confirm`）。它在自己的資料夾中執行，使用你登入 shell 的 PATH 以及 `ALLINONEIME_*` 變數：介面語言和輸入語言、你正在輸入的 App、文字。**套件**（bundle）是一個含有 `extension.json` 的資料夾，裡面列出它的指令：這些指令共用程式碼和偏好設定，偏好設定會顯示在設定中（密碼存到鑰匙圈）。設定會列出每個指令並附有開關，也會列出被略過的腳本及原因。
 
-Raycast 的模式對應如下：`fullOutput` → `show`，`compact` 和 `silent` → `silent`，搭配 `refreshTime` 的 `inline` → 狀態。完整的協定請見 [docs/extensions.md](../extensions.md)；[Core/Examples/extensions](../../Core/Examples/extensions) 中每種各有一個範例。擴充功能會在你的 Mac 上執行程式碼：請使用你信任的。它們只在你執行時才執行（狀態或清單則在你輸入時執行），絕不在安全輸入期間執行，並會在輸入法結束時停止。
+Raycast 的模式對應如下：`fullOutput` → `show`，`compact` 和 `silent` → `silent`，搭配 `refreshTime` 的 `inline` → 狀態。完整的協定請見 [docs/extensions.md](../extensions.md)；[AllInOneIME-Core/Examples/extensions](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Examples/extensions) 中每種各有一個範例。擴充功能會在你的 Mac 上執行程式碼：請使用你信任的。它們只在你執行時才執行（狀態或清單則在你輸入時執行），絕不在安全輸入期間執行，並會在輸入法結束時停止。
 
 #### 擴充功能來源（新）
 
@@ -346,7 +346,7 @@ Settings → General → **Sync through iCloud**（透過 iCloud 同步，預設
 - **Personal Dictionaries**（個人詞庫，搭配中文輸入）：Settings → Input → Chinese → Personal Dictionaries → **Import or Update…**（匯入或更新），可以把 UTF-8 的 Rime 詞庫（`.dict.yaml`）加在 rime-ice 之外（需要先裝好中文語言包）。列表顯示每個詞庫的 Rime `name`、原檔名和詞條數；再次匯入相同 `name` 會更新已存的副本（只修改原檔不會更新）。每次匯入、更新或移除都會重新編譯拼音詞庫（rime-ice 的全部詞條加上你的），可能要一分鐘左右，這段期間暫時打不了中文，頁面會顯示進度或錯誤。副本只留在這台 Mac 上，不透過 iCloud 同步，也不會發給 AI；不過從詞庫裡選過的詞和別的詞一樣會學進 Rime 的使用者詞典，開了學到的詞的同步時會同步到你的其他 Mac，移除詞庫後也還在。如果有你自己的 `rime_ice.custom.yaml`，會在改動任何檔案之前拒絕匯入。
 - **Translate (@translate)**（翻譯）：加入要翻譯成的語言（西班牙文、法文、德文、日文、韓文、中文、印地文、孟加拉文、坦米爾文及其他主要印度語言…），並拖曳排序。以拉丁字母輸入的印地文（「aap kaise ho」）會以天城文傳回。`@translate` 依這個順序，每種語言寫一行（只有一種時提供三個版本）；句子本身的語言會略過。新安裝時，會翻譯成 Mac 偏好語言中第一個不是英文的語言；如果只有英文，`@translate` 會提示還沒有要翻譯成的語言，在提示上按 ⏎ 會開啟這個頁面，「Add…」（加入…）加上外框標示（句子照輸入的原樣插入）。這時邊打邊譯也不會開啟，並提示要到哪裡加入語言。
 - **Keyboard layouts**（鍵盤配置）：法文以它卡片上選擇的配置輸入（設定檔中的 `keyboardLayouts`）。其他語言在輸入法之下，macOS 會沿用你最後使用的拉丁字母配置（AZERTY、QWERTZ、西班牙文、美式國際…），所以你可以照常打字，`@` 也在你的配置原本的位置，靜音鍵在指令的文字中同樣能組字（⌥E 再按 E → é，^ 再按 e → ê）。沒有拉丁字母的配置（俄文、印地文 InScript）無法在輸入法之下使用：請用 ⌃Space 切換過去，或把文字貼上（⌃V）到指令中。
-- `@improve` 只潤飾和改寫，不翻譯；`@translate @improve` 一起使用時，一次請求就能翻譯並改寫。在設定中開啟「@improve also translates」，`@improve` 就會一律這樣做。
+- `@improve` 只潤飾和改寫，不翻譯；`@translate @improve` 一起使用時，一次請求就能翻譯並改寫。
 
 個人詞庫的格式像這樣（每個詞條的欄位用 **Tab** 分隔）：
 
@@ -566,7 +566,7 @@ Settings → AI Provider → Privacy →「Hide sensitive information before sen
 make test         # unit tests, plus tests that run the real Rime engine (and make strings-check)
 make strings      # adds new interface text to Resources/Localizable.xcstrings, marks what's unused stale
 make pack         # the Chinese language pack: build/packs/zh-pinyin-<version>.tar.xz, its sha256, its packs.json entry
-make packs        # all the language packs: Chinese, and Korean and Hindi from Core/LanguagePacks/ (ko-hangul, hi-phonetic)
+make packs        # all the language packs: Chinese, and Korean and Hindi from the core's LanguagePacks/ (ko-hangul, hi-phonetic)
 make selftest     # drives the input method through a simulated text field: real Bedrock calls
 make realtest     # types into a real app's text field (needs the screen unlocked; takes over the foreground for about 1 minute)
 make screenshots  # regenerates the screenshots in docs/
@@ -579,15 +579,15 @@ make update-test  # the in-app updater end to end: a temporary install, a test s
 
 `make selftest` 和 `make realtest` 不受你的設定影響。自我測試使用自己的設定（Amazon Bedrock，沿用你設定中的 AWS 設定檔和區域，其他一律使用預設值）；真實 App 測試在執行期間把供應商設為 Bedrock，結束後再改回你的設定。當下無法檢查的項目會略過，而不是算作失敗：沒有該設定檔憑證時的 Bedrock 即時檢查，以及安全輸入開啟時（螢幕鎖定、密碼欄位）要輸入的一切。最後一行會統計通過、失敗和略過的檢查；只有失敗會讓這次執行失敗，有略過項目的執行會以 INCOMPLETE 結束，若沒有任何會打字的檢查執行則以 SKIPPED 結束（BLOCKED：真實 App 測試在螢幕鎖定時開始），絕不會是 PASSED。
 
-介面文字寫成 `tr("中文", "English")`：簡體中文和英文來自程式碼，其他語言來自 String Catalog：核心的文字在 `Core/Resources/Localizable.xcstrings`，App 自己的文字在 `Resources/Localizable.xcstrings`（由 Makefile 用 Xcode 的 `xcstringstool` 合併並編譯進每個 App），以英文文字為鍵，每個內插值寫成 `%@`。新增或修改文字後，請執行 `make strings`（在那之前 `make test` 會失敗；自我測試的文字在 `*SelfTest.swift` 中，不交給譯者翻譯）。同一段英文有兩種意思時（`make strings` 會列出它們，`make strings-check` 會因此失敗），請給其中一個專屬的鍵，用簡短的點分名稱說明它用在哪裡或怎麼用：`tr("删除", "Remove", key: "remove.delete")`；它的英文就是 catalog 中該鍵的英文值。新增一種語言，就是在 catalog 中加入它的一欄：審閱過的翻譯，每種語言一個 JSON 檔案（`"core\t<key>"` 或 `"app\t<key>"` → 它的翻譯），用 `Scripts/import-translations.py <folder>` 匯入；這個腳本絕不更動英文，並會拒絕預留位置與鍵不符的翻譯。核心自己的文字取用介面語言的代碼，以同樣的方式查詢（`InterfaceText.lookup`，由各個 App 設定：在 macOS 上是它的 `.lproj` 套件；在其他平台上由 `StringCatalog` 讀取 catalog 的表格）。
+介面文字寫成 `tr("中文", "English")`：簡體中文和英文來自程式碼，其他語言來自 String Catalog：核心的文字在 [`AllInOneIME-Core/Resources/Localizable.xcstrings`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings)，App 自己的文字在 `Resources/Localizable.xcstrings`（由 Makefile 用 Xcode 的 `xcstringstool` 合併並編譯進每個 App），以英文文字為鍵，每個內插值寫成 `%@`。新增或修改文字後，請執行 `make strings`（在那之前 `make test` 會失敗；自我測試的文字在 `*SelfTest.swift` 中，不交給譯者翻譯）。同一段英文有兩種意思時（`make strings` 會列出它們，`make strings-check` 會因此失敗），請給其中一個專屬的鍵，用簡短的點分名稱說明它用在哪裡或怎麼用：`tr("删除", "Remove", key: "remove.delete")`；它的英文就是 catalog 中該鍵的英文值。新增一種語言，就是在 catalog 中加入它的一欄：審閱過的翻譯，每種語言一個 JSON 檔案（`"core\t<key>"` 或 `"app\t<key>"` → 它的翻譯），用 `Scripts/import-translations.py <folder>` 匯入；這個腳本絕不更動英文，並會拒絕預留位置與鍵不符的翻譯。核心自己的文字取用介面語言的代碼，以同樣的方式查詢（`InterfaceText.lookup`，由各個 App 設定：在 macOS 上是它的 `.lproj` 套件；在其他平台上由 `StringCatalog` 讀取 catalog 的表格）。
 
-程式碼結構：根目錄是 macOS App；`Core/` 是各平台共用的核心，自成一個 Swift package（可以單獨建置和測試，在 macOS、Linux 和 Windows 上皆可）；`Windows/` 是 Windows App 的起步。
+程式碼結構：這個儲存庫是 macOS App；各平台共用的核心自成一個 Swift package，在自己的儲存庫 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 裡（可以單獨建置和測試，在 macOS、Linux 和 Windows 上皆可），這裡的 `Package.swift` 把它固定在一個提交上。Windows App 目前暫停開發，在自己的儲存庫 MicroZ-LLC/AllInOneIME-Windows 裡。
 
-- `Core/Sources/AllInOneIMECore`：Bedrock 用戶端、SigV4、提示詞、兩層式輸入狀態機（包括 @ 指令）；不依賴 AppKit
-- `Core/Sources/AllInOneIMEText`：介面文字及其語言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在沒有 `.lproj` 套件的地方讀取 catalog 的 `StringCatalog`）；設定啟動器只連結這一個模組（`AllInOneIMECore` 會重新匯出它）
-- `Core/Sources/AllInOneIMEQuickJS`：QuickJS-ng（它的 C 原始碼在 `Core/Sources/CQuickJS` 中），在沒有 JavaScriptCore 的地方（Windows、Linux、Android）執行外掛程式和 `@js` 的 JavaScript
-- `Core/Sources/AllInOneIMERime`：librime 包裝層
-- `Core/Sources/AllInOneIMECLI`：命令列工具 `allinoneime-cli`（`make cli`），由各平台自己的 `main` 執行
+- [`AllInOneIME-Core/Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore)：Bedrock 用戶端、SigV4、提示詞、兩層式輸入狀態機（包括 @ 指令）；不依賴 AppKit
+- [`AllInOneIME-Core/Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText)：介面文字及其語言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在沒有 `.lproj` 套件的地方讀取 catalog 的 `StringCatalog`）；設定啟動器只連結這一個模組（`AllInOneIMECore` 會重新匯出它）
+- [`AllInOneIME-Core/Sources/AllInOneIMEQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEQuickJS)：QuickJS-ng（它的 C 原始碼在 [`AllInOneIME-Core/Sources/CQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/CQuickJS) 中），在沒有 JavaScriptCore 的地方（Windows、Linux、Android）執行外掛程式和 `@js` 的 JavaScript
+- [`AllInOneIME-Core/Sources/AllInOneIMERime`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMERime)：librime 包裝層
+- [`AllInOneIME-Core/Sources/AllInOneIMECLI`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECLI)：命令列工具 `allinoneime-cli`（`make cli`），由各平台自己的 `main` 執行
 - `Sources/AllInOneIMEMac`：只有 Mac 才有的部分（鍵盤配置、程式碼簽署、Spotlight、AppleScript、更新程式的安裝步驟），以及 `Platform.mac`
 - `Sources/AllInOneIME`：InputMethodKit 輸入法、候選視窗、設定視窗
 - `Sources/AllInOneIMESettings`：「AllInOneIME Settings」啟動器
@@ -600,8 +600,8 @@ make update-test  # the in-app updater end to end: a temporary install, a test s
 1. 提高版本號（`AppVersion.swift` 和三個 Info.plist；`AppVersionTests` 會檢查它們是否一致）並更新更新日誌。
 2. `make dmg NOTARY_PROFILE=<profile>`：產生 `build/AllInOneIME-<version>.dmg` 及其 `.sha256`，以及 `build/AllInOneIME-<version>-update.zip`（兩個 App，和磁碟映像檔中的安裝程式所帶的一樣）。App 和映像檔會以鑰匙圈中的 Developer ID Application 憑證簽署，映像檔再以該 `xcrun notarytool` 鑰匙圈設定檔進行公證並裝訂（staple）。輸入法帶有 Developer ID 佈建描述檔（`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`，`DIST_PROFILE`），由它授予輸入法的鑰匙圈權限（entitlements）；如果描述檔沒有列出簽署用的憑證、沒有佈建所有裝置或剩不到 30 天（`Scripts/profile-entitlements.sh`），或簽章缺少鑰匙圈權限，建置就會停止，它也會執行一次簽署好的輸入法（描述檔不相符的話，macOS 會終止它）。`DIST_PROFILE` 是空的也會讓建置停止：沒有這些權限的版本會看不到所有已移到 iCloud 鑰匙圈的金鑰。描述檔只列出兩張 Developer ID G1 憑證：改用另一張（G2）簽署之前，請在開發者網站上建立列出它的新描述檔（手動建立：這個 App ID 的簽署不交給 Xcode 管理），並提交它。
 3. 把兩者上傳到 GitHub 的 `v<version>` release 並發佈。
-4. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一兩句）：寫出 `site/public/update-v2.json`（從 App 讀取的版本、build 和最低 macOS 版本，檔案的位址、大小和 SHA-256，發佈說明的位址和摘要），並用登入鑰匙圈中的金鑰（`allinoneime-releases-signing`；macOS 可能會詢問是否允許存取）簽署成 `update-v2.json.sig`。兩個檔案都要提交。
-5. 等 release 的檔案可以下載後，再部署網站（`cd site && npx wrangler@4 deploy`）：App 每天檢查一次，`AllInOneIME --check-update` 會顯示它們看到的內容。
+4. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一兩句）：寫出 網站的儲存庫 `MicroZ-LLC/AllInOneIME-site`（與本儲存庫並排檢出的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）中的 `public/update-v2.json`（從 App 讀取的版本、build 和最低 macOS 版本，檔案的位址、大小和 SHA-256，發佈說明的位址和摘要），並用登入鑰匙圈中的金鑰（`allinoneime-releases-signing`；macOS 可能會詢問是否允許存取）簽署成 `update-v2.json.sig`。兩個檔案都要在那裡，也就是網站的儲存庫中提交，先不要推送。
+5. 等 release 的檔案可以下載後，再把那個提交推送到網站儲存庫的 `main`（其 `Deploy` 工作流程會部署網站）：App 每天檢查一次，`AllInOneIME --check-update` 會顯示它們看到的內容。
 
 App 在讀取 manifest 之前，會先用內建的公鑰核對它的簽章，絕不安裝不比現在新的版本，只透過 https 從 allinoneime.com 或本儲存庫的 GitHub release 檔案下載，而且只有在封存檔的大小和 SHA-256 與 manifest 相符、兩個 App 的 bundle ID、版本和程式碼簽章都通過檢查、新的輸入法能啟動時，才會安裝。之後輸入法會把工作交給自己的執行檔擔任輔助程式（`--apply-update`），它會等輸入法結束，像安裝程式一樣替換 App（舊的先移到一旁，出錯就放回去），再註冊新的。要用本機伺服器試試：`make update-test`，或使用 `Scripts/build-update-manifest.swift` 的 `--test-key`，再執行 `AllInOneIME --install-update --manifest-url http://127.0.0.1:<port>/update-v2.json --key <its public key> --target-dir <folder>`。
 

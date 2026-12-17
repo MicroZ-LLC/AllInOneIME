@@ -582,13 +582,14 @@ final class AllInOneIMEInputController: IMKInputController {
     /// How this controller reads the field (`FieldReading`): secure input as the session's services and this Mac tell it,
     /// a password field as Accessibility does, asked off the main thread before the read after a pause
     /// (`readFieldAfterPause`; unknown here), the selection Accessibility may tell after the key (`SelectedText`, not in
-    /// the self-test: `selectionByAccessibility`).
+    /// the self-test: `selectionByAccessibility`). For that selection a web view host (Microsoft Teams) is no Chromium
+    /// app: the caret its field tells is believed, as before 0.7.9, so that the key wakes no page tree there.
     @MainActor
     var fieldReading: FieldReading {
         FieldReading(isTerminal: Self.isTerminal(app:), secureInputActive: services.secureInputActive,
                      blocksComposing: SecureInput.blocksComposing, passwordField: { nil },
                      selectionMayBeUntold: selectionByAccessibility ? { SelectedText.mayBeUntold(in: $0, chromium: $1) } : nil,
-                     chromiumApp: chromiumApp)
+                     chromiumApp: { [chromiumApp] in chromiumApp($0) && !Self.chromiumApps.isWebViewHost($0) })
     }
 
     /// The field a key or a modifier change comes from (its app asked of the client once).

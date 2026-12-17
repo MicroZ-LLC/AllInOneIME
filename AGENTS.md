@@ -22,8 +22,9 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
    IDs stay `com.allinoneime.inputmethod.AllInOneIME` **(checked: InputSourceGroupTests)**.
    *Why: macOS ties the input source and the permissions users granted to them.*
 4. **Privacy.** Nothing leaves the Mac except what the user sent on purpose (the action key, a command), through the
-   path README's Privacy section describes; a new kind of data going out, or a new place it goes, updates that section
-   in both READMEs and needs the owner's OK. Nothing typed is logged.
+   path the privacy text describes (`docs/privacy.md`, and the items README's Privacy section holds itself); a new
+   kind of data going out, or a new place it goes, updates that text in English and Chinese and needs the owner's
+   OK. Nothing typed is logged.
    *Why: an input method sees everything a user types.*
 
 ## Code
@@ -72,8 +73,11 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     (`changes/README.md` shows one), written like the entries in `CHANGELOG.md`: what the user sees and does, keys,
     commands and config names in backticks. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` aren't edited by hand: the release
     writes the fragments into them (`Scripts/changelog.py release`) **(checked: `make lint`)**.
-    README.md and README.zh-CN.md change where they describe it; English docs are English only. Leave `docs/readme/`
-    (other languages) and the wiki: they're updated at release time. *Why: the changelog is the release notes, and one
+    The page that describes it changes too: the README stays short and links to one page per feature under `docs/`
+    (Chinese: `docs/zh-CN/`), and `docs/app-support.md` says in which apps each feature works (what was tested, or
+    what the code does, marked as such). README.md and README.zh-CN.md change where they themselves describe it;
+    English docs are English only. Leave `docs/readme/` (other languages) and the wiki: they're updated at release
+    time. *Why: the changelog is the release notes, and one
     file per change keeps parallel PRs from colliding in it.*
 
 ## Process
@@ -85,8 +89,9 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     `make test` runs in the Core repository's gate, on GitHub's machines (on Linux: its `Scripts/test.sh`). A PR runs
     the tests its paths can affect (`Scripts/test-scope.sh`), a push all of them. A change that needs both
     repositories is a Core PR first, then a PR here that pins its head (`coreRevision` in `Package.swift`, then `swift
-    package resolve`): `make lint`'s `core-pin` fails until the Core PR is merged (with a merge commit), so they merge
-    in that order. *Why: quality by machines, not memory.*
+    package resolve`): its mac-test runs the app on that core, and `make lint`'s `core-pin` fails until the Core PR is
+    merged (with a merge commit, once that mac-test passed), so they merge in that order; then the PR here pins the
+    merge commit. *Why: quality by machines, not memory.*
 17. **Baselines only go down.** Each repository's `.swiftlint.baseline.json` and `Scripts/oversized-files.txt` hold
     its debt today; after fixing some, `make lint-baseline` lowers them. A PR that raises them fails CI **(checked)**.
     *Why: a ratchet.*

@@ -7,13 +7,14 @@ $issue
 
 ## The change
 
-- The diff: `git diff $base_sha...HEAD`; the commits: `git log $base_sha..HEAD`.
+- The diff: `git diff $base_sha...HEAD`; the commits: `git log $base_sha..HEAD`. The core's, in its clone
+  (`$core_dir`, edited in): `git -C $core_dir diff $core_base_sha...HEAD`, `git -C $core_dir log $core_base_sha..HEAD`.
 - The implementer's summary: $implementation
 - Tests by a separate agent: $acceptance
 - Files the pipeline put back because the implementer may not change them: $put_back
 
-The pipeline has run `swift build`, `make lint` and `make test`: they pass, apart from tests that already failed on
-`$base`.
+The pipeline has run `swift build`, `make lint-local` and `make test` here, and `make lint` and `Scripts/test.sh` in
+the core's clone: they pass, apart from tests that already failed on `$base`.
 
 ## Check
 
@@ -22,7 +23,7 @@ The pipeline has run `swift build`, `make lint` and `make test`: they pass, apar
 - It is correct: read the code for edge cases, errors, concurrency, and what happens to existing users' settings and
   data.
 - The tests test the issue's behaviour and would catch it breaking; none were weakened or removed to pass.
-- Its changelog fragment, `changes/issue-$number.md` in English and Chinese (and the READMEs where they describe it),
+- Its changelog fragment, `changes/issue-$number.md` in English and Chinese (and the READMEs and the feature's page under `docs/` where they describe it),
   says what changed, and CHANGELOG.md and CHANGELOG.zh-CN.md weren't edited; English docs are English only.
 - It follows AGENTS.md (the repository's rules), reads like the code around it, and has no debugging leftovers,
   secrets, or files that don't belong.

@@ -21,7 +21,7 @@ extension Updater {
         return found.map { folder.appendingPathComponent($0.lastPathComponent, isDirectory: true) }
     }
 
-    /// The Mac apps' update manifest (site/public/update-v2.json, signed). update.json, which versions before 0.7.1 read,
+    /// The Mac apps' update manifest (public/update-v2.json in the website's repository, signed). update.json, which versions before 0.7.1 read,
     /// stays at 0.7.1: they don't install apps with this version's bundle IDs.
     public static let defaultManifestURL = URL(string: "https://allinoneime.com/update-v2.json")!
 

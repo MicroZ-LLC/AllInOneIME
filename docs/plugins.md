@@ -113,7 +113,7 @@ fetch([url, …], {headers}) → [{status, ok, text, json()} | {ok: false, error
 ## The library (milestone 2, done)
 
 A public repo [`MicroZ-LLC/AllInOneIME-plugins`](https://github.com/MicroZ-LLC/AllInOneIME-plugins), served from
-`https://plugins.allinoneime.com/` (`PluginLibrary.defaultBaseURL`; a Cloudflare Worker, `site/`, passing on its
+`https://plugins.allinoneime.com/` (`PluginLibrary.defaultBaseURL`; a Cloudflare Worker, in MicroZ-LLC/AllInOneIME-site, passing on its
 main branch's files; 0.5.0 reads `raw.githubusercontent.com/…/main/` directly):
 
 - `plugins/<name>/<version>/`: `plugin.json` and its files. A version folder never changes once published (CI
@@ -276,7 +276,7 @@ extension of that name stays left out.
   "insert": { "default": ["{arg} {title}", "{arg}"], "chat": ["{arg} {title} {url}", "{arg}"] } }
 ```
 
-A 10-line program, and the editor's presets: [README, Suggestions from a program of your own](../README.md#suggestions-from-a-program-of-your-own-new).
+A 10-line program, and the editor's presets: [Your own commands, Suggestions from a program of your own](own-commands.md#suggestions-from-a-program-of-your-own-new).
 
 ### From a script extension
 
