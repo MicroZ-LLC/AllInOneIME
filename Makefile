@@ -654,12 +654,12 @@ test-screen: deps
 # baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
-# against its table: Scripts/test-scope-test.sh); the agent pipeline's own test (.github/agent/test_pipeline.py: how it
-# routes a change, what --finish does next, what it puts back; offline); the core's pin (Scripts/check-core-pin.sh,
-# after its own test: the pinned commit is on the Core repository's release branch, and never moves back; needs the
-# network), after core-resolved (Scripts/core-resolved.sh: Package.swift and Package.resolved agree before SwiftPM reads
-# them, resolving changes neither, and the core's checkout is at the pin, unchanged), which runs first: every other rule
-# here runs the core's scripts from that checkout.
+# against its table: Scripts/test-scope-test.sh); the agent pipeline's own test (.github/agent/test_pipeline.py: who
+# gets a token, what --finish does next, the bundles it publishes, what it puts back, the pin it computes; offline);
+# the core's pin (Scripts/check-core-pin.sh, after its own test: the pinned commit is on the Core repository's release
+# branch, and never moves back; needs the network), after core-resolved (Scripts/core-resolved.sh: Package.swift and
+# Package.resolved agree before SwiftPM reads them, resolving changes neither, and the core's checkout is at the pin,
+# unchanged), which runs first: every other rule here runs the core's scripts from that checkout.
 # LINT_BASE=<a branch> (CI: the PR's base) also fails when a baseline went up or the pin moved back since it, or a
 # changelog's unreleased section was edited by hand. CORE_PIN_BASE=<a commit> (CI: a push's previous commit) is the
 # base of the pin's alone; with neither, core-pin compares with origin/<the branch it goes into>, as last fetched. `make lint-baseline` lowers the baselines after a fix. `make check`

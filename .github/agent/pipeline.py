@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# Works on one GitHub issue end to end, unattended, on the Mac mini's Actions runner (.github/workflows/agent.yml):
+# Works on one GitHub issue end to end, unattended, in three jobs of .github/workflows/agent.yml:
 #
-#   python3 .github/agent/pipeline.py ISSUE
-#   python3 .github/agent/pipeline.py --finish [ISSUE]    merge what passed its checks (every agent:merging issue)
+#   python3 .github/agent/pipeline.py build ISSUE OUT       the Mac mini: the agents; their work as git bundles in OUT
+#   python3 .github/agent/pipeline.py publish ISSUE OUT     GitHub's machine: checks the bundles, pushes, opens the PRs
+#   python3 .github/agent/pipeline.py --finish [ISSUE]      GitHub's machine, hourly (agent-queue.yml): merges
 #
 # An issue labelled agent:build (a feature) or agent:fix (a bug) by a maintainer is built on a branch X.Y.Z/issue-N
 # off the open release branch (the newest release-X.Y.Z with no vX.Y.Z tag), in two clones side by side: this repository
@@ -13,32 +14,37 @@
 #   fix:   reproducer (a failing test) → fixer → checks → verifier
 # The checks (`swift build`, `make lint-local` and `make test` here, the core's `make lint` and Scripts/test.sh in its
 # clone) run here, not on the agents' word: no test that passed on the release branch may fail, and lint may not fail
-# where it passed. The test author's files and the acceptance
-# tests are put back if anyone else touches them, and nothing under .github/ changes, in either clone.
-# A failed check or a "fail" from the verifier goes back to the implementer, twice at most. When the verifier passes,
-# the work goes into PRs to the release branches, routed by what changed (`route`): this repository alone, one PR here;
-# the core, a PR there and one here that pins its head (the "pin PR", a draft until the core's merges, AGENTS.md rule
-# 16). They merge like everyone's: only once the required checks pass (each repository's quality gate and the
-# independent review, its .github/workflows/quality.yml and review.yml, which a PR made with the GitHub App's token
-# starts by itself). The issue gets agent:merging, and this job ends (the gates need this runner). Then `pipeline.py
-# --finish`, run every hour by agent-queue.yml, takes one step at a time (`next_step`): merges the core's PR, moves the
-# pin here to its merge commit, merges the PR here, closes the issue; a required check that fails gets the
-# issue agent:stuck with a comment saying which, and once it is run again and passes, the PR still merges. Otherwise
-# the work is left in a draft PR and the issue gets agent:stuck with a comment saying why. Out of usage (the Max plan's
-# limit), or no open release branch: agent:queued, and agent-queue.yml starts it again later. AGENT_BASE names another
-# branch to build on, for trying the pipeline out: the same name in both repositories (a release-X.Y.Z older than the
-# last tag, such as release-0.0.1, runs the gates as a release branch does, and is never taken for the open one).
+# where it passed. The test author's files and the acceptance tests are put back if anyone else touches them, and
+# nothing under .github/ changes, in either clone, nor Package.resolved here (the pin is the pipeline's).
+# A failed check or a "fail" from the verifier goes back to the implementer, twice at most. Out of usage (the Max plan's
+# limit), or no open release branch: agent:queued, and agent-queue.yml starts it again later. Otherwise stuck:
+# agent:stuck with a comment saying why, and the work so far in draft PRs.
 #
-# The agents run on the Max plan through this Mac's Claude Code sign-in, never an API key, and without the GitHub
-# token. They don't commit or push: this script commits their work (author from AGENT_GIT_AUTHOR, dated when it
-# commits) and pushes it. The token is a GitHub App's installation token for both repositories (GH_TOKEN, from the
-# workflow); one lasts an hour, so with the App's key on stdin (AGENT_APP_KEY_STDIN=1: never in the environment, which
-# the agents' processes could read) this script makes a new one when it gets old (`github_token`).
+# What each job holds (SPEC 2d-bis). The agents run as the same user as the Mac mini's runners, so they can read
+# whatever that machine holds: process environments, the runner's files, git's configuration. So `build` holds only
+# its job's `github.token` (issues: write, contents: read: this repository's issue comments and labels), no secret,
+# no App credential; git there runs without any token (both repositories are public), and no command that runs
+# repository content (make, swift, the tests, the agents; git, whose configuration the agents can write) gets even
+# that token: only `gh` does. A prompt-injected agent can at most read that issues-only token and use it until the job
+# ends: comment on and label issues here. It can't push, open or merge a PR, or touch the Core repository. Its work
+# leaves the Mac mini as data: per repository it changed, a git bundle of the one branch on top of a base commit, and
+# result.json. `publish` runs this script from the workflow's own checkout, never anything from the bundles: it checks
+# each bundle (`verify_bundle`), then pushes and opens the PRs with the GitHub App's token (contents and pull
+# requests), routed by what changed (`route`): this repository alone, one PR here; the core, a Core PR (a draft) and a
+# PR here (a draft) that pins its head (a computed edit, `pinned`), then the Core PR is marked ready. The issue gets
+# agent:merging. Then `--finish` (`next_step`, one step at a time, each decided from what is there) merges the Core PR
+# once its gate is green and the PR here ran the app's tests on it (`mac-test`), moves the pin here to the Core PR's
+# merge commit, marks it ready, and merges it on green; the issue closes. AGENT_BASE names another branch to build
+# on (the same name in both repositories).
+#
+# The agents run on the Max plan through this Mac's Claude Code sign-in, never an API key. They don't commit or push:
+# this script commits their work (author from AGENT_GIT_AUTHOR, dated when it commits).
 
 from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -47,9 +53,7 @@ import signal
 import string
 import subprocess
 import sys
-import time
 import traceback
-import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -69,12 +73,15 @@ BUILD, FIX = "agent:build", "agent:fix"
 WORKING, QUEUED, STUCK, DONE = "agent:working", "agent:queued", "agent:stuck", "agent:done"
 MERGING = "agent:merging"
 # What a PR has to pass before it merges, whatever the branch protection says (it adds any other check it requires):
-# the quality gate's last job (a check run) and the independent review (a commit status), the workflows that run them.
+# the quality gate's last job (a check run) and the independent review (a commit status), and the jobs whose check runs
+# say how the workflows behind them went (the same names in both repositories).
 GATE, REVIEW = "Quality gate", "review"
-GATE_WORKFLOWS = ("quality.yml", "review.yml")
+WORKFLOW_OF = {GATE: "Quality gate", REVIEW: "Independent review"}
+MAC_TEST = "Quality gate: mac-test"
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
-# The pipeline's own earlier comments: the App's (its slug, from the workflow), or Actions' from before it had one.
-OWN = {"github-actions[bot]", f"{os.environ.get('AGENT_APP_SLUG') or 'github-actions'}[bot]"}
+# The App that publishes and merges (its slug, from the workflow); its comments and Actions' count as the pipeline's.
+APP = (os.environ.get("AGENT_APP_SLUG") or "").removesuffix("[bot]")
+OWN = {"github-actions[bot]"} | ({f"{APP}[bot]"} if APP else set())
 ROUNDS = 3  # the first try, then two more after a failed check or verdict
 MINUTES = {"implement": 120, "fix": 90, "acceptance": 60, "reproduce": 60, "verify": 60}
 # Where the test author and the reproducer write, in each clone: its tests.
@@ -82,10 +89,12 @@ TESTS = ("Tests/",)
 # The acceptance tests, the test authors' alone (AGENTS.md rule 11: Tests/*/Acceptance/, in each repository): whatever
 # an implementer or fixer changes there is put back.
 ACCEPTANCE = re.compile(r"Tests/[^/]+/Acceptance/")
+# Package.swift's lines that name the core's dependency: only the pipeline changes them (`pinned`).
+CORE_DEPENDENCY = re.compile(r'^\s*let coreRevision\b.*$|^.*\.package\(url: *"[^"]*AllInOneIME-Core[^"]*".*$', re.M)
 
 
 class Clone:
-    """One of the job's two checkouts: `key` names it in the dicts below ("mac" or "core")."""
+    """One of the two repositories and its checkout: `key` names it ("mac" or "core")."""
 
     def __init__(self, key: str, repo: str, path: Path):
         self.key, self.repo, self.path = key, repo, path
@@ -101,12 +110,18 @@ CLONES = (MAC, CORE)
 
 def owned_by_pipeline(clone: Clone, path: str) -> bool:
     """What no agent changes in that clone: .github/ (both), and here Package.resolved, which SwiftPM rewrites while
-    the core is edited (it drops the core's pin) and only the pipeline sets (`pin_core`)."""
+    the core is edited (it drops the core's pin) and only the pipeline sets (`pinned`)."""
     return path.startswith(".github/") or (clone is MAC and path == "Package.resolved")
 
 
 def is_acceptance(path: str) -> bool:
     return ACCEPTANCE.match(path) is not None
+
+
+def branch_for(base: str, number: int) -> str:
+    # 0.6.5/issue-N beside release-0.6.5; another base can't have branches under its own name.
+    version = base.removeprefix("release-")
+    return f"{version}/issue-{number}" if base.startswith("release-") else f"{base}-issue-{number}"
 
 
 class Queued(Exception):
@@ -125,9 +140,12 @@ def log(message: str) -> None:
     print(f"[{dt.datetime.now():%H:%M:%S}] {scrub(message)}", flush=True)
 
 
+TOKENS = ("GH_TOKEN", "GITHUB_TOKEN", "AGENT_APP_TOKEN")
+
+
 def scrub(text: str) -> str:
-    """Text that goes to GitHub or the log, without any of the job's tokens in any form."""
-    for token in {*TOKENS, os.environ.get("GH_TOKEN", "")} - {""}:
+    """Text that goes to GitHub or the log, without the job's tokens in any form."""
+    for token in {os.environ.get(name, "") for name in TOKENS} - {""}:
         text = text.replace(token, "***").replace(basic_auth(token), "***")
     return re.sub(r"(?i)(authorization:\s*\w+\s+)\S+", r"\1***", text)
 
@@ -136,11 +154,17 @@ def basic_auth(token: str) -> str:
     return base64.b64encode(f"x-access-token:{token}".encode()).decode()
 
 
+def tokenless_env() -> dict:
+    """The environment of every command but `gh`: no token of any kind."""
+    return {k: v for k, v in os.environ.items() if k not in TOKENS}
+
+
 def run(args: list[str], cwd: Path | None = None, env: dict | None = None, input: str | None = None,
         timeout: float | None = None, check: bool = False, stderr_apart: bool = False) -> subprocess.CompletedProcess:
-    """Runs a command in its own process group, so a timeout stops everything it started.
-    Its stderr goes into stdout unless `stderr_apart`."""
-    process = subprocess.Popen(args, cwd=cwd, env=env, text=True, start_new_session=True,
+    """Runs a command in its own process group, so a timeout stops everything it started; without a token unless `env`
+    gives one. Its stderr goes into stdout unless `stderr_apart`."""
+    process = subprocess.Popen(args, cwd=cwd, env=tokenless_env() if env is None else env, text=True,
+                               start_new_session=True,
                                stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
                                stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE if stderr_apart else subprocess.STDOUT)
@@ -157,7 +181,6 @@ def run(args: list[str], cwd: Path | None = None, env: dict | None = None, input
     return result
 
 
-# No hooks: the agents can write the clones' .git/hooks, and a hook would run with the token in its environment.
 GIT = ["git", "-c", "core.hooksPath=/dev/null"]
 
 
@@ -165,98 +188,26 @@ def git(*args: str, check: bool = True, env: dict | None = None, input: str | No
     return run([*GIT, *args], cwd=cwd, check=check, env=env, input=input).stdout.strip()
 
 
-def gh_run(*args: str, input: str | None = None) -> subprocess.CompletedProcess:
-    """`gh` with a token that has time left; its stderr apart."""
-    github_token()
-    return run(["gh", *args], input=input, stderr_apart=True)
+def gh_run(*args: str, input: str | None = None, app: bool = False) -> subprocess.CompletedProcess:
+    """`gh` with the job's `github.token` (the issue), or the App's token (`app`: the repositories); stderr apart."""
+    token = os.environ.get("AGENT_APP_TOKEN" if app else "GH_TOKEN", "")
+    return run(["gh", *args], input=input, stderr_apart=True, env=dict(tokenless_env(), GH_TOKEN=token))
 
 
-def gh(*args: str, input: str | None = None):
-    result = gh_run(*args, input=input)
+def gh(*args: str, input: str | None = None, app: bool = False):
+    result = gh_run(*args, input=input, app=app)
     if result.returncode:
         raise RuntimeError(f"gh {' '.join(args[:3])} failed ({result.returncode}):\n"
                            f"{(result.stdout + result.stderr)[-3000:]}")
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
-def tokenless_env() -> dict:
-    """The environment for what runs the agents' code or SwiftPM: no GitHub token, no App key's name."""
-    return {k: v for k, v in os.environ.items()
-            if k not in ("GH_TOKEN", "GITHUB_TOKEN") and not k.startswith("AGENT_APP")}
-
-
 def commit_env() -> dict:
     """The environment the pipeline commits and merges in: git dates them as it makes them (no date from outside)."""
-    env = dict(os.environ)
+    env = tokenless_env()
     env.pop("GIT_AUTHOR_DATE", None)
     env.pop("GIT_COMMITTER_DATE", None)
     return env
-
-
-# MARK: the token
-
-APP_KEY = ""  # the GitHub App's private key, read from stdin by __main__ (AGENT_APP_KEY_STDIN=1)
-TOKENS: list[str] = []  # every token this run has used, for `scrub`
-TOKEN_AGE = 45 * 60  # an installation token lasts an hour: a new one after this many seconds
-token_made = time.monotonic()  # the workflow made GH_TOKEN just before this started
-
-
-def github_token() -> str:
-    """The installation token gh and git use (GH_TOKEN): the workflow's, replaced by a new one once it is TOKEN_AGE old,
-    when this has the App's key (without it, the workflow's alone, as before)."""
-    global token_made
-    if APP_KEY and time.monotonic() - token_made > TOKEN_AGE:
-        os.environ["GH_TOKEN"] = installation_token()
-        token_made = time.monotonic()
-        log("a new installation token")
-    token = os.environ.get("GH_TOKEN", "")
-    if token and token not in TOKENS:
-        TOKENS.append(token)
-    return token
-
-
-def b64url(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
-
-
-def app_jwt(app_id: str, key: str, now: int | None = None) -> str:
-    """The App's JSON Web Token (RS256, ten minutes), signed by openssl with the key passed through a pipe (no file, no
-    command line)."""
-    now = int(time.time()) if now is None else now
-    signing = b64url(json.dumps({"alg": "RS256", "typ": "JWT"}).encode()) + "." + b64url(
-        json.dumps({"iat": now - 60, "exp": now + 540, "iss": app_id}).encode())
-    read, write = os.pipe()
-    try:
-        os.write(write, key.encode())  # a key is a few KB: the pipe holds it before openssl reads
-        os.close(write)
-        write = -1
-        signed = subprocess.run(["openssl", "dgst", "-sha256", "-sign", f"/dev/fd/{read}"], input=signing.encode(),
-                                capture_output=True, pass_fds=(read,), timeout=60)
-    finally:
-        os.close(read)
-        if write >= 0:
-            os.close(write)
-    if signed.returncode or not signed.stdout:
-        raise RuntimeError(f"openssl couldn't sign the App's token: {signed.stderr.decode(errors='replace')[-500:]}")
-    return signing + "." + b64url(signed.stdout)
-
-
-def api(method: str, path: str, bearer: str, body: dict | None = None) -> dict:
-    request = urllib.request.Request(f"https://api.github.com/{path}", method=method,
-                                     data=json.dumps(body).encode() if body is not None else None,
-                                     headers={"Authorization": f"Bearer {bearer}",
-                                              "Accept": "application/vnd.github+json",
-                                              "X-GitHub-Api-Version": "2022-11-28"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.loads(response.read() or b"{}")
-
-
-def installation_token() -> str:
-    """A new installation token of the App for both repositories (its installation from the workflow, or looked up)."""
-    jwt = app_jwt(os.environ["AGENT_APP_ID"], APP_KEY)
-    installation = os.environ.get("AGENT_APP_INSTALLATION_ID") or api("GET", f"repos/{REPO}/installation", jwt)["id"]
-    return api("POST", f"app/installations/{installation}/access_tokens", jwt,
-               {"repositories": [NAME, CORE_NAME]})["token"]
 
 
 # MARK: GitHub
@@ -315,40 +266,36 @@ def issue_text(issue: dict) -> str:
     return "\n\n".join(parts)
 
 
-def ensure_pr(repo: str, branch: str, base: str, title: str, body: str, draft: bool) -> dict | None:
-    """The branch's open PR in `repo`, made or updated. None where Actions may not create PRs (an organization setting,
-    which a GitHub App's token isn't held to)."""
+def ensure_pr(repo: str, branch: str, base: str, title: str, body: str, draft: bool) -> dict:
+    """The branch's open PR in `repo`, made or updated (with the App's token), a draft or not as asked."""
     body = scrub(body)
-    prs = gh("api", f"repos/{repo}/pulls?head={OWNER}:{branch}&state=open")
+    prs = gh("api", f"repos/{repo}/pulls?head={OWNER}:{branch}&state=open", app=True)
     if not prs:
-        result = gh_run("api", "-X", "POST", f"repos/{repo}/pulls", "--input", "-",
-                        input=json.dumps({"title": title, "head": branch, "base": base, "body": body, "draft": draft}))
-        if result.returncode and "not permitted to create" in result.stdout + result.stderr:
-            log("Actions may not create pull requests here: merging without one")
-            return None
-        if result.returncode:
-            raise RuntimeError(f"creating the PR failed: {(result.stdout + result.stderr)[-2000:]}")
-        return json.loads(result.stdout)
+        return gh("api", "-X", "POST", f"repos/{repo}/pulls", "--input", "-", app=True,
+                  input=json.dumps({"title": title, "head": branch, "base": base, "body": body, "draft": draft}))
     pr = prs[0]
-    gh("api", "-X", "PATCH", f"repos/{repo}/pulls/{pr['number']}", "--input", "-",
+    gh("api", "-X", "PATCH", f"repos/{repo}/pulls/{pr['number']}", "--input", "-", app=True,
        input=json.dumps({"title": title, "body": body}))
-    if pr["draft"] and not draft:
-        mark_ready(pr["node_id"])
+    if pr["draft"] != draft:
+        set_draft(pr["node_id"], draft)
     return pr
 
 
-def mark_ready(node_id: str) -> None:
+def set_draft(node_id: str, draft: bool) -> None:
+    mutation = "convertPullRequestToDraft" if draft else "markPullRequestReadyForReview"
     gh("api", "graphql", "-f", f"id={node_id}", "-f",
-       "query=mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { clientMutationId } }")
+       f"query=mutation($id: ID!) {{ {mutation}(input: {{pullRequestId: $id}}) {{ clientMutationId }} }}", app=True)
 
 
 # MARK: git
 
-def push(*refspecs: str, force: bool = False, cwd: Path = WORK) -> None:
-    """Pushes with the job's token, which is never stored in the clone nor on a command line."""
-    env = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
-               GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic_auth(github_token())}")
-    git("push", "-q", *(["--force"] if force else []), "origin", *refspecs, env=env, cwd=cwd)
+def push(*refspecs: str, cwd: Path) -> None:
+    """Pushes (forced) with the App's token, which is never stored in the clone nor on a command line. Only on GitHub's
+    machine, in a fresh clone (`scratch_clone`)."""
+    env = dict(tokenless_env(), GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
+               GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic_auth(os.environ['AGENT_APP_TOKEN'])}")
+    git("push", "-q", "--force", "origin", *refspecs, env=env, cwd=cwd)
+
 
 
 def commit(message: str, start: str, cwd: Path = WORK) -> str | None:
@@ -370,11 +317,11 @@ def changed_since(at: str, cwd: Path = WORK) -> list[str]:
 
 
 def put_back(paths: list[str], at: str, cwd: Path = WORK) -> list[str]:
-    """Restores these paths as they were at commit `at` (deleting ones that didn't exist). Returns those that differed."""
+    """Restores these paths as they were at commit `at` (deleting ones that didn't exist). Those that differed."""
     differed = []
     for path in paths:
-        if run(["git", "cat-file", "-e", f"{at}:{path}"], cwd=cwd).returncode == 0:
-            if run(["git", "diff", "--quiet", at, "--", path], cwd=cwd).returncode:
+        if run([*GIT, "cat-file", "-e", f"{at}:{path}"], cwd=cwd).returncode == 0:
+            if run([*GIT, "diff", "--quiet", at, "--", path], cwd=cwd).returncode:
                 git("checkout", at, "--", path, cwd=cwd)
                 differed.append(path)
         elif (cwd / path).exists():
@@ -413,7 +360,9 @@ def heads() -> dict[str, str]:
 
 
 def set_author(cwd: Path) -> None:
-    if m := re.fullmatch(r"\s*(.+?)\s*<(.+)>\s*", os.environ.get("AGENT_GIT_AUTHOR", "")):
+    """AGENT_GIT_AUTHOR ("Name <email>"), else the App's bot (GitHub's machine)."""
+    author = os.environ.get("AGENT_GIT_AUTHOR") or (f"{APP}[bot] <{APP}[bot]@users.noreply.github.com>" if APP else "")
+    if m := re.fullmatch(r"\s*(.+?)\s*<(.+)>\s*", author):
         git("config", "user.name", m.group(1), cwd=cwd)
         git("config", "user.email", m.group(2), cwd=cwd)
 
@@ -437,7 +386,7 @@ def prepare(base: str, branch: str) -> dict[str, str]:
     for clone in CLONES:
         if not (clone.path / ".git").exists():
             clone.path.parent.mkdir(parents=True, exist_ok=True)
-            run(["git", "clone", "-q", clone.url, str(clone.path)], check=True)
+            run([*GIT, "clone", "-q", clone.url, str(clone.path)], check=True)
         git("remote", "set-url", "origin", clone.url, cwd=clone.path)
         set_author(clone.path)
         git("merge", "--abort", check=False, cwd=clone.path)
@@ -461,8 +410,8 @@ def open_release() -> str | None:
                 found.append(tuple(int(n) for n in m.groups()))
         return found
     url = f"https://github.com/{REPO}.git"
-    branches = versions(run(["git", "ls-remote", "--heads", url], check=True).stdout, "refs/heads/release-")
-    released = versions(run(["git", "ls-remote", "--tags", url], check=True).stdout, "refs/tags/v")
+    branches = versions(run([*GIT, "ls-remote", "--heads", url], check=True).stdout, "refs/heads/release-")
+    released = versions(run([*GIT, "ls-remote", "--tags", url], check=True).stdout, "refs/tags/v")
     newer = [v for v in branches if not released or v > max(released)]
     return "release-" + ".".join(map(str, max(newer))) if newer else None
 
@@ -582,11 +531,15 @@ OUT_OF_USAGE = re.compile(r"usage limit|limit (?:reached|will reset)|hit your (?
 ENV = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "DEVELOPER_DIR")
 
 
+PROMPTS: dict[str, str] = {}  # .github/agent/*.md, read once before the first agent runs (`build`): agents can't
+# rewrite a later agent's prompt in the runner's checkout
+
+
 def agent(role: str, schema: str, read_only: bool = False, **values) -> dict:
-    prompt = string.Template((HERE / f"{role}.md").read_text()).safe_substitute(values, scratch=SCRATCH)
+    prompt = string.Template(PROMPTS[role]).safe_substitute(values, scratch=SCRATCH)
     denied = ["Bash(git push:*)", "Bash(gh:*)"] + (["Edit", "Write", "NotebookEdit"] if read_only else [])
     args = ["claude", "-p", "--permission-mode", "bypassPermissions",
-            "--append-system-prompt", (HERE / "rules.md").read_text(),
+            "--append-system-prompt", PROMPTS["rules"],
             "--output-format", "json", "--json-schema", json.dumps(SCHEMAS[schema]),
             "--disallowedTools", *denied]
     env = {k: os.environ[k] for k in ENV if k in os.environ}  # no GitHub or Actions tokens
@@ -607,7 +560,7 @@ def agent(role: str, schema: str, read_only: bool = False, **values) -> dict:
     raise Stuck(f"The {role} agent stopped without an answer (exit {result.returncode}).", f"```\n{text[-3000:]}\n```")
 
 
-# MARK: the run
+# MARK: build (the Mac mini)
 
 def keep_tests(message: str, start: dict[str, str]) -> tuple[dict[str, list[str]], dict[str, str | None]]:
     """The test author's or reproducer's work in each clone: only its tests kept, committed. Its files and commits."""
@@ -622,12 +575,18 @@ def listing(protected: dict[str, list[str]]) -> str:
     return "\n".join(f"- {where(clone, p)}" for clone in CLONES for p in protected.get(clone.key, [])) or "(none)"
 
 
-def main(number: int) -> int:
+def build(number: int, out: Path) -> int:
+    """The agents' phase. Its work goes to `out` (`write_out`) for `publish`; nothing here pushes."""
+    if [k for k in os.environ if k.startswith("AGENT_APP")]:
+        sys.exit("build: an App variable is set here: no App credential may reach the Mac mini (SPEC 2d-bis)")
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    PROMPTS.update({p.stem: p.read_text() for p in HERE.glob("*.md")})
     issue = gh("api", f"repos/{REPO}/issues/{number}")
     if issue["state"] != "open" or "pull_request" in issue:
         log("not an open issue")
         return 0
-    base = branch = None
+    base = branch = base_sha = None
     try:
         kind = approval(issue)
         base = os.environ.get("AGENT_BASE") or open_release()
@@ -636,11 +595,9 @@ def main(number: int) -> int:
         if not re.fullmatch(r"\w[\w.-]*(?:/[\w.-]+)*", base):
             raise Stuck(f"There's no branch `{base}` to build on.")
         for clone in CLONES:  # the same name in both: the core's branches and versions are this repository's
-            if run(["git", "ls-remote", "--exit-code", "--heads", clone.url, base]).returncode:
+            if run([*GIT, "ls-remote", "--exit-code", "--heads", clone.url, base]).returncode:
                 raise Stuck(f"There's no branch `{base}` to build on in {clone.repo}.")
-        version = base.removeprefix("release-")
-        # 0.6.5/issue-N beside release-0.6.5; another base can't have branches under its own name.
-        branch = f"{version}/issue-{number}" if base.startswith("release-") else f"{base}-issue-{number}"
+        version, branch = base.removeprefix("release-"), branch_for(base, number)
         labels(number, add=[WORKING], remove=[QUEUED, STUCK, DONE, MERGING])
         log(f"#{number} ({kind}) on {branch} off {base}")
         base_sha = prepare(base, branch)
@@ -699,7 +656,14 @@ def main(number: int) -> int:
                 raise Stuck(f"Still not right after {ROUNDS} rounds.", problem)
             feedback = problem
 
-        merge(number, issue["title"], base, branch, base_sha, baseline, work, test_notes, verdict)
+        catch_up(base, branch, base_sha, baseline)
+        end_edit()
+        report = (f"**Change** (implementer): {work['summary']}\n\n**Tests** (a separate agent): "
+                  f"{test_notes or '(none)'}\n\n**Verifier:** pass. {verdict['summary']}")
+        changelog = run(["python3", "Scripts/changelog.py", "check", "--base", f"origin/{base}"], cwd=WORK)
+        if not write_out(out, number, base, branch, base_sha, "ready", report,
+                         changelog=f"{changelog.returncode}: {changelog.stdout.strip()[-1000:]}"):
+            raise Stuck("The verifier passed it, but nothing changed in either repository.")
         return 0
     except Queued as reason:
         log(f"queued: {reason}")
@@ -708,42 +672,129 @@ def main(number: int) -> int:
             comment(number, f"Queued: {reason} It starts again on its own. ([run]({RUN_URL}))")
         return 0
     except Stuck as stuck:
-        log(f"stuck: {stuck.reason}\n{stuck.details}")
-        give_up(number, issue["title"], base, branch, stuck.reason, stuck.details)
+        give_up(number, out, base, branch, base_sha, stuck.reason, stuck.details)
         return 1
     except Exception:
-        details = f"```\n{traceback.format_exc()[-3000:]}\n```"
-        log(details)
-        give_up(number, issue["title"], base, branch, "The pipeline itself failed.", details)
+        give_up(number, out, base, branch, base_sha, "The pipeline itself failed.",
+                f"```\n{traceback.format_exc()[-3000:]}\n```")
         return 1
 
 
-def give_up(number: int, title: str, base: str | None, branch: str | None, reason: str, details: str) -> None:
-    """Leaves the work so far in a draft PR in each repository it changed, says why on the issue, labels it
-    agent:stuck."""
-    links = []
+def catch_up(base: str, branch: str, base_sha: dict[str, str], baseline: Checks) -> None:
+    """Merges each base that moved while this ran into its branch, checks again, and records it as the base."""
+    moved = False
+    for clone in CLONES:
+        git("fetch", "-q", "origin", base, cwd=clone.path)
+        now = git("rev-parse", f"origin/{base}", cwd=clone.path)
+        if now != base_sha[clone.key]:
+            log(f"{clone.repo}'s {base} moved: merging it in")
+            if run([*GIT, "merge", "--no-ff", "-q", "-m", f"Merge branch '{base}' into {branch}", f"origin/{base}"],
+                   cwd=clone.path, env=commit_env()).returncode:
+                git("merge", "--abort", check=False, cwd=clone.path)
+                raise Stuck(f"`{base}` of {clone.repo} changed while this ran, and merging it in conflicts.")
+            base_sha[clone.key], moved = now, True
+    if moved and (problem := regressions(baseline, checks(base), base)):
+        raise Stuck(f"After merging the newer `{base}` in, the checks fail.", problem)
+
+
+def write_out(out: Path, number: int, base: str, branch: str, base_sha: dict[str, str], status: str, report: str,
+              **extra) -> list[str]:
+    """For `publish`: per clone whose branch has commits on its base, `<key>.bundle` (that one branch, on top of the
+    base commit), and result.json. The clones that had any."""
+    bundles = []
+    for clone in CLONES:
+        if (clone.path / ".git").exists() and git("rev-parse", "--abbrev-ref", "HEAD", cwd=clone.path) == branch and \
+                git("rev-list", "--count", f"{base_sha[clone.key]}..HEAD", cwd=clone.path) != "0":
+            git("bundle", "create", "-q", str(out / f"{clone.key}.bundle"), f"refs/heads/{branch}",
+                f"^{base_sha[clone.key]}", cwd=clone.path)
+            bundles.append(clone.key)
+    if bundles:
+        (out / "result.json").write_text(json.dumps(dict(issue=number, status=status, base=base, branch=branch,
+                                                         base_sha=base_sha, report=report, **extra), indent=1))
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                output.write("publish=true\n")
+    return bundles
+
+
+def give_up(number: int, out: Path, base: str | None, branch: str | None, base_sha: dict | None, reason: str,
+            details: str) -> None:
+    """Says why on the issue, labels it agent:stuck, and leaves the work so far for `publish` (draft PRs)."""
+    log(f"stuck: {reason}\n{details}")
+    kept = []
     try:
-        for clone in CLONES:
-            if branch and git("rev-parse", "--abbrev-ref", "HEAD", check=False, cwd=clone.path) == branch and \
-                    git("rev-list", "--count", f"origin/{base}..HEAD", check=False, cwd=clone.path) not in ("", "0"):
-                push(f"HEAD:refs/heads/{branch}", force=True, cwd=clone.path)
-                pr = ensure_pr(clone.repo, branch, base, title, f"Work on {REPO}#{number} by the agent pipeline, "
-                               f"stopped: {reason}\n\n{details}\n\n[Run]({RUN_URL})", draft=True)
-                links.append(f"{clone.repo}#{pr['number']}" if pr else
-                             f"[`{branch}` in {clone.repo}](https://github.com/{clone.repo}/compare/{base}...{branch})")
+        if branch and base_sha:
+            kept = write_out(out, number, base, branch, base_sha, "stuck", f"Stopped: {reason}")
     except Exception as error:
-        log(f"couldn't push the work so far: {error}")
-    link = f" The work so far is in {' and '.join(links)}." if links else ""
-    comment(number, f"**Stopped:** {reason}{link}\n\n{details}\n\nAnswer here and add the label again to start over "
+        log(f"couldn't keep the work so far: {error}")
+    later = " The work so far goes into draft PRs next (the run's publish job)." if kept else ""
+    comment(number, f"**Stopped:** {reason}{later}\n\n{details}\n\nAnswer here and add the label again to start over "
                     f"(maintainers' comments are read). ([run]({RUN_URL}))")
     labels(number, add=[STUCK], remove=[WORKING])
 
 
-def route(core_changed: bool, mac_changed: bool) -> str:
-    """Which PRs the work goes into: "mac" (one here), "core" (one in the core's repository, and the pin PR here that
-    the gate needs to run the app's tests on it), "both" (the core's, then the one here that pins it: AGENTS.md rule
-    16), or "none" (nothing changed)."""
-    return {(True, True): "both", (True, False): "core", (False, True): "mac"}.get((core_changed, mac_changed), "none")
+# MARK: publish (GitHub's machine)
+
+class Refused(Stuck):
+    """A bundle that `publish` won't push."""
+
+
+def bundle_header(bundle: Path) -> tuple[list[str], list[tuple[str, str]]]:
+    """A bundle's prerequisites (commits) and refs (commit, name), from its header (git's bundle formats v2 and v3)."""
+    with open(bundle, "rb") as f:
+        head = f.read(1 << 16).split(b"\n\n", 1)[0].decode(errors="replace").splitlines()
+    if not head or head[0] not in ("# v2 git bundle", "# v3 git bundle"):
+        raise Refused("It isn't a git bundle.")
+    requires, refs = [], []
+    for line in head[1:]:
+        if line.startswith("-"):
+            requires.append(line[1:].split(" ", 1)[0])
+        elif not line.startswith("@"):
+            sha, _, name = line.partition(" ")
+            refs.append((sha, name))
+    return requires, refs
+
+
+def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str, base_sha: str, mac: bool) -> str:
+    """Checks a build's bundle in a fresh clone (`cwd`, origin/`base` fetched) and fetches it: it verifies; it holds
+    exactly the one ref refs/heads/`branch`, on top of `base_sha` (which is on `base`); its change from there
+    touches nothing under .github/, and here neither Package.resolved nor Package.swift's lines of the core's
+    dependency (the pin is the pipeline's). Returns its commit; raises Refused saying which check failed."""
+    what = f"The build's bundle for {branch} ({'this repository' if mac else CORE_REPO})"
+    if run([*GIT, "bundle", "verify", "-q", str(bundle)], cwd=cwd).returncode:
+        raise Refused(f"{what} doesn't verify (`git bundle verify`).")
+    requires, refs = bundle_header(bundle)
+    if [name for _, name in refs] != [f"refs/heads/{branch}"]:
+        raise Refused(f"{what} holds {', '.join(name for _, name in refs) or 'no ref'}, not refs/heads/{branch} alone.")
+    if run([*GIT, "merge-base", "--is-ancestor", base_sha, f"origin/{base}"], cwd=cwd).returncode:
+        raise Refused(f"{what}: its base commit {base_sha} isn't on `{base}`.")
+    # What it needs is the base commit, or older ones of it (the branch's start, when the base moved and was merged in).
+    if not requires or any(run([*GIT, "merge-base", "--is-ancestor", r, base_sha], cwd=cwd).returncode
+                           for r in requires):
+        raise Refused(f"{what} sits on {', '.join(requires) or 'nothing'}, not on the base commit {base_sha}.")
+    git("fetch", "-q", str(bundle), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=cwd)
+    head = git("rev-parse", f"refs/heads/{branch}", cwd=cwd)
+    if run([*GIT, "merge-base", "--is-ancestor", base_sha, head], cwd=cwd).returncode:
+        raise Refused(f"{what} doesn't contain the base commit {base_sha}.")
+    changed = git("diff", "--name-only", "--no-renames", base_sha, head, cwd=cwd).splitlines()
+    if off := [p for p in changed if p.startswith(".github/") or (mac and p == "Package.resolved")]:
+        raise Refused(f"{what} changes what the pipeline owns: {', '.join(off)}.")
+    def dependency(at: str) -> list[str]:
+        return CORE_DEPENDENCY.findall(git("show", f"{at}:Package.swift", cwd=cwd))
+    if mac and "Package.swift" in changed and dependency(base_sha) != dependency(head):
+        raise Refused(f"{what} changes Package.swift's dependency on the core (the pin is the pipeline's).")
+    return head
+
+
+def scratch_clone(clone: Clone, branch: str, checkout: bool = True) -> Path:
+    """A fresh clone of `branch` (trees and commits; files as read), anonymously: the repositories are public."""
+    folder = SCRATCH / f"{clone.key}-{branch.replace('/', '-')}"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    run([*GIT, "clone", "-q", "--filter=blob:none", *([] if checkout else ["--no-checkout"]), "--branch", branch,
+         clone.url, str(folder)], check=True)
+    set_author(folder)
+    return folder
 
 
 def set_core_revision(manifest: str, sha: str) -> str:
@@ -762,150 +813,195 @@ def resolved_pin(text: str) -> str | None:
     return next(((pin.get("state") or {}).get("revision") for pin in pins if pin.get("identity") == CORE_PACKAGE), None)
 
 
-def pin_core(cwd: Path, sha: str) -> None:
-    """Pins the core at commit `sha` in the checkout at `cwd` (not edited): Package.swift, then `swift package resolve`
-    for Package.resolved, then the pair checked (Scripts/check-core-pin.sh --offline). Left uncommitted."""
-    manifest = cwd / "Package.swift"
-    manifest.write_text(set_core_revision(manifest.read_text(), sha))
-    resolved = run(["swift", "package", "resolve"], cwd=cwd, env=tokenless_env(), timeout=1800)
-    if resolved.returncode:
-        raise RuntimeError(f"swift package resolve failed:\n{resolved.stdout[-3000:]}")
-    run(["Scripts/check-core-pin.sh", "--offline"], cwd=cwd, check=True)
+def pinned(manifest: str, resolved: str, sha: str) -> tuple[str, str]:
+    """Package.swift and Package.resolved pinning the core at `sha`, as `swift package resolve` would write them when
+    the core's own dependencies stay as they are: coreRevision, the core pin's revision, and originHash, which is the
+    SHA-256 of Package.swift's bytes (so it was at every commit that moved the pin; CI's core-resolved fails on a wrong
+    one). Text edits, so the rest stays byte for byte."""
+    manifest = set_core_revision(manifest, sha)
+    resolved, pins = re.subn(r'("identity" : "allinoneime-core",(?:(?!"identity")[^}])*?"revision" : ")[0-9a-f]{40}"',
+                             rf'\g<1>{sha}"', resolved)
+    resolved, hashes = re.subn(r'("originHash" : ")[0-9a-f]{64}"',
+                               rf'\g<1>{hashlib.sha256(manifest.encode()).hexdigest()}"', resolved)
+    if pins != 1 or hashes != 1 or resolved_pin(resolved) != sha:
+        raise RuntimeError("Package.resolved has no one revision pin of allinoneime-core, or no originHash")
+    return manifest, resolved
 
 
-def open_pr(clone: Clone, branch: str, base: str, title: str, body: str, draft: bool = False) -> dict:
-    pr = ensure_pr(clone.repo, branch, base, title, body, draft)
-    if pr is None:
-        raise Stuck(f"Actions may not create pull requests in {clone.repo}, and a change merges only through one, once "
-                    f"its required checks pass. Give the workflow the GitHub App's token (AGENT_APP_ID, "
-                    f"AGENT_APP_PRIVATE_KEY), then add the label again.")
-    return pr
+def pin_commit(mac_dir: Path, core_dir: Path, sha: str, message: str) -> None:
+    """Commits the pin at `sha` (`pinned`) in a clone of this repository. Stuck when the core's own Package.swift
+    differs between the pin there now and `sha` (in `core_dir`, a clone of the core that has both): its dependencies
+    may move, which only `swift package resolve` can say."""
+    manifest, resolved = (mac_dir / "Package.swift").read_text(), (mac_dir / "Package.resolved").read_text()
+    old = resolved_pin(resolved)
+    same = run([*GIT, "diff", "--quiet", old, sha, "--", "Package.swift"], cwd=core_dir).returncode
+    if same > 1:
+        raise RuntimeError(f"couldn't compare the core's Package.swift at {old} and {sha}")
+    if same:
+        raise Stuck(f"The core's own Package.swift differs between the pin now ({old[:7]}) and {sha[:7]}: its "
+                    f"dependencies may move, so the pin can't be moved by a computed edit. Move it by hand (`swift "
+                    f"package resolve`) on the PR's branch.")
+    manifest, resolved = pinned(manifest, resolved, sha)
+    (mac_dir / "Package.swift").write_text(manifest)
+    (mac_dir / "Package.resolved").write_text(resolved)
+    commit(message, git("rev-parse", "HEAD", cwd=mac_dir), mac_dir)
 
 
-def merge(number: int, title: str, base: str, branch: str, base_sha: dict[str, str], baseline: Checks, work: dict,
-          test_notes: str, verdict: dict) -> None:
-    """Puts the verified work in ready PRs, routed by what changed (`route`): the core's first, then the one here, which
-    pins the core's PR's head (a draft until that merges). It never merges here: the change goes in through the same
-    gates as everyone's, by `finish`, once they pass. A PR made with the App's token starts its checks by itself
-    (`finish` starts them if not)."""
-    moved = False
-    for clone in CLONES:
-        git("fetch", "-q", "origin", base, cwd=clone.path)
-        if git("rev-parse", f"origin/{base}", cwd=clone.path) != base_sha[clone.key]:
-            log(f"{clone.repo}'s {base} moved: merging it in")
-            if run([*GIT, "merge", "--no-ff", "-q", "-m", f"Merge branch '{base}' into {branch}", f"origin/{base}"],
-                   cwd=clone.path, env=commit_env()).returncode:
-                git("merge", "--abort", check=False, cwd=clone.path)
-                raise Stuck(f"`{base}` of {clone.repo} changed while this ran, and merging it in conflicts.")
-            moved = True
-    if moved:
-        problem = regressions(baseline, checks(base), base)
-        if problem:
-            raise Stuck(f"After merging the newer `{base}` in, the checks fail.", problem)
+def publish(number: int, out: Path) -> int:
+    """Checks the build's bundles and opens the PRs (see the top of this file); runs nothing from the bundles."""
+    issue = gh("api", f"repos/{REPO}/issues/{number}")
+    result = json.loads((out / "result.json").read_text())
+    try:
+        base = os.environ.get("AGENT_BASE") or open_release()
+        if result.get("issue") != number or result.get("base") != base or base is None:
+            raise Stuck(f"The build's result is for #{result.get('issue')} on `{result.get('base')}`, not this "
+                        f"issue on `{base}`.")
+        branch, dirs, heads = branch_for(base, number), {}, {}
+        for clone in CLONES:
+            if (out / f"{clone.key}.bundle").exists():
+                dirs[clone.key] = scratch_clone(clone, base, checkout=clone is MAC)
+                heads[clone.key] = verify_bundle(dirs[clone.key], out / f"{clone.key}.bundle", branch, base,
+                                                 result["base_sha"][clone.key], clone is MAC)
+        if result["status"] != "ready":
+            links = []
+            for clone in (c for c in CLONES if c.key in heads):
+                push(f"{heads[clone.key]}:refs/heads/{branch}", cwd=dirs[clone.key])
+                pr = ensure_pr(clone.repo, branch, base, issue["title"], f"Work on {REPO}#{number} by the agent "
+                               f"pipeline. {result['report']}\n\n[Run]({RUN_URL})", draft=True)
+                links.append(f"{clone.repo}#{pr['number']}")
+            comment(number, f"The work so far is in {' and '.join(links)} (drafts).")
+            return 0
+        open_prs(number, issue["title"], base, branch, result, dirs, heads)
+        return 0
+    except Stuck as stuck:
+        log(f"stuck: {stuck.reason}\n{stuck.details}")
+        comment(number, f"**Not published:** {stuck.reason}\n\n{stuck.details}\n\n([run]({RUN_URL}))")
+    except Exception:
+        log(traceback.format_exc())
+        comment(number, f"**Not published:** the pipeline itself failed.\n\n```\n{traceback.format_exc()[-3000:]}\n```"
+                        f"\n\n([run]({RUN_URL}))")
+    labels(number, add=[STUCK], remove=[WORKING])
+    return 1
 
-    end_edit()
-    changed = {c.key: bool(git("diff", "--name-only", f"origin/{base}", "HEAD", cwd=c.path)) for c in CLONES}
-    kind = route(changed["core"], changed["mac"])
-    log(f"routed: {kind}")
-    if kind == "none":
-        raise Stuck("The verifier passed it, but nothing changed in either repository.")
-    report = (f"**Change** (implementer): {work['summary']}\n\n"
-              f"**Tests** (a separate agent): {test_notes or '(none)'}\n\n**Verifier:** pass. {verdict['summary']}\n\n"
-              f"Checked on the Mac mini, with the core's clone edited in: `swift build`, `make lint-local` and "
-              f"`make test` in {REPO}, `make lint` and `Scripts/test.sh` in {CORE_REPO}. It merges once its required "
-              f"checks pass.")
+
+def open_prs(number: int, title: str, base: str, branch: str, result: dict, dirs: dict, heads: dict) -> None:
+    """Core PR (a draft), then the PR here (pinning its head; a draft while it is open), then the Core PR ready."""
     footer = "\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+    report = (f"{result['report']}\n\nChecked on the Mac mini, with the core's clone edited in: `swift build`, "
+              f"`make lint-local` and `make test` in {REPO}, `make lint` and `Scripts/test.sh` in {CORE_REPO}. It "
+              f"merges once its required checks pass.")
+
+    def core_body(sibling: str) -> str:
+        return f"For {REPO}#{number}, built by the agent pipeline ([run]({RUN_URL})).{sibling}\n\n{report}{footer}"
+
     core_pr = None
-    if kind != "mac":
-        push(f"HEAD:refs/heads/{branch}", force=True, cwd=CORE_WORK)
-        def core_body(sibling: str) -> str:
-            return f"For {REPO}#{number}, built by the agent pipeline ([run]({RUN_URL})).{sibling}\n\n{report}{footer}"
-        core_pr = open_pr(CORE, branch, base, title, core_body(""))
-        head = git("rev-parse", "HEAD", cwd=CORE_WORK)
-        pin_core(WORK, head)
-        commit(f"Core: the pin moves to {CORE_REPO}#{core_pr['number']}'s head ({head[:7]}), until it merges",
-               git("rev-parse", "HEAD"))
-    push(f"HEAD:refs/heads/{branch}", force=True)
-    pairing = "" if core_pr is None else (
-        f"\n\n**The core's change** is {CORE_REPO}#{core_pr['number']}. This PR pins its head, so its checks run the "
-        f"app on it; `make lint`'s core-pin fails here until it merges (AGENTS.md rule 16). The pipeline merges it "
-        f"first (with a merge commit), then moves the pin here to its merge commit and marks this PR ready.")
-    mac_pr = open_pr(MAC, branch, base, title, f"Closes #{number}. Built by the agent pipeline ([run]({RUN_URL}))."
-                     f"{pairing}\n\n{report}{footer}", draft=core_pr is not None)
+    if "core" in heads:
+        push(f"{heads['core']}:refs/heads/{branch}", cwd=dirs["core"])
+        core_pr = ensure_pr(CORE_REPO, branch, base, title, core_body(""), draft=True)
+    mac_dir = dirs.get("mac") or scratch_clone(MAC, base)
+    git("checkout", "-q", "-B", branch, heads.get("mac") or result["base_sha"]["mac"], cwd=mac_dir)
     if core_pr is not None:
-        open_pr(CORE, branch, base, title, core_body(
-            f" The PR that pins it in the app: {REPO}#{mac_pr['number']}, which merges after this one."))
-    # No GitHub auto-merge: it would merge on whatever the branch protection requires, which may not be both gates;
-    # `finish` merges only once both passed (gate_state).
+        if "mac" not in heads and run([*GIT, "merge-base", "--is-ancestor", result["base_sha"]["mac"],
+                                       f"origin/{base}"], cwd=mac_dir).returncode:
+            raise Refused(f"The build's base commit here, {result['base_sha']['mac']}, isn't on `{base}`.")
+        pin_commit(mac_dir, dirs["core"], heads["core"],
+                   f"Core: the pin moves to {CORE_REPO}#{core_pr['number']}'s head ({heads['core'][:7]}), until it "
+                   f"merges")
+    push(f"HEAD:refs/heads/{branch}", cwd=mac_dir)
+    pairing = "" if core_pr is None else (
+        f"\n\n**The core's change** is {CORE_REPO}#{core_pr['number']}. This PR pins its head, so its mac-test runs "
+        f"the app on it; its lint (core-pin) fails until that merges (AGENTS.md rule 16). The pipeline merges the "
+        f"core's PR once its gate is green and this PR's mac-test passed, then moves the pin here to its merge commit "
+        f"and marks this PR ready.")
+    mac_pr = ensure_pr(REPO, branch, base, title, f"Closes #{number}. Built by the agent pipeline ([run]({RUN_URL}))."
+                       f"{pairing}\n\n{report}{footer}", draft=core_pr is not None)
+    if core_pr is not None:
+        ensure_pr(CORE_REPO, branch, base, title, core_body(
+            f" The PR that pins it in the app: {REPO}#{mac_pr['number']}, which merges after this one."), draft=False)
     order = f"#{mac_pr['number']}" if core_pr is None else \
         f"{CORE_REPO}#{core_pr['number']} (the core's change), then #{mac_pr['number']} (its pin here)"
     comment(number, f"Ready in {order}. It merges into `{base}` after its required checks pass (the quality gate and "
                     f"the independent review; `--finish` looks every hour), and this issue closes then.\n\n"
-                    f"**Change:** {work['summary']}\n\n**Tests** (a separate agent): {test_notes or '(none)'}\n\n"
-                    f"**Verifier:** pass. {verdict['summary']}")
+                    f"{result['report']}")
     labels(number, add=[MERGING], remove=[WORKING])
     log(f"{order} waiting for the required checks")
 
 
-def start_checks(repo: str, pr: int, branch: str, base: str, sha: str) -> dict[str, str]:
-    """Starts each of the gate's workflows (both repositories have the same two, with the same inputs) that hasn't run
-    on the PR's head: a fallback, since a PR made or a branch pushed with the App's token starts them by itself (one
-    made with Actions' own token started none). Returns each workflow's latest run's status on it ("started" if just
-    now, "unsuccessful" if it ended without success)."""
-    status = {}
-    for workflow in GATE_WORKFLOWS:
-        runs = gh("api", f"repos/{repo}/actions/workflows/{workflow}/runs?head_sha={sha}&per_page=1") or {}
-        if runs.get("workflow_runs"):
-            run = runs["workflow_runs"][0]
-            # A run that ended without success (cancelled, or failed before it reported) is "unsuccessful": an older
-            # passing status from it on this head mustn't count.
-            done_ok = run["status"] != "completed" or run.get("conclusion") == "success"
-            status[workflow] = run["status"] if done_ok else "unsuccessful"
-            continue
-        inputs = {"base": base} if workflow == "quality.yml" else {"pr": str(pr)}
-        gh("api", "-X", "POST", f"repos/{repo}/actions/workflows/{workflow}/dispatches", "--input", "-",
-           input=json.dumps({"ref": branch, "inputs": inputs}))
-        status[workflow] = "started"
-        log(f"started {workflow} on {repo}'s {branch}")
-    return status
-
-
-# MARK: merging what passed
+# MARK: merging what passed (GitHub's machine)
 
 PULL = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     id number title body state merged isDraft mergeStateStatus headRefName headRefOid baseRefName mergeCommit { oid }
+    author { login } headRepository { nameWithOwner }
     commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
       __typename
       ... on CheckRun { name status conclusion startedAt isRequired(pullRequestNumber: $number) }
       ... on StatusContext { context state isRequired(pullRequestNumber: $number) } } } } } } } } } }"""
-WORKFLOW_OF = {GATE: "quality.yml", REVIEW: "review.yml"}
 
 
 def agent_pr(number: int) -> dict | None:
-    """The pipeline's PR here for the issue (from its branch X.Y.Z/issue-N, or BASE-issue-N), with its checks."""
-    # Every page: a PR waiting for its checks may have dropped out of the most recently updated hundred.
-    pages = gh("api", "--paginate", "--slurp", f"repos/{REPO}/pulls?state=all&sort=updated&direction=desc&per_page=100")
-    for pr in (pr for page in pages or [] for pr in page):
-        own = (pr["head"].get("repo") or {}).get("full_name") == REPO
-        if own and re.search(rf"(?:/|-)issue-{number}$", pr["head"]["ref"]):
-            return pull(REPO, pr["number"])
-    return None
+    """The pipeline's PR here for the issue, from its branch on the open release (or AGENT_BASE): one merged into an
+    earlier, released branch would ship with nothing."""
+    base = os.environ.get("AGENT_BASE") or open_release()
+    found = base and gh("api", f"repos/{REPO}/pulls?head={OWNER}:{branch_for(base, number)}&state=all", app=True)
+    return pull(REPO, found[0]["number"]) if found else None
 
 
 def pull(repo: str, number: int) -> dict:
     """A PR with its checks, and `repo` beside them."""
     owner, name = repo.split("/")
     found = gh("api", "graphql", "-f", f"query={PULL}", "-f", f"owner={owner}", "-f", f"name={name}",
-               "-F", f"number={number}")["data"]["repository"]["pullRequest"]
+               "-F", f"number={number}", app=True)["data"]["repository"]["pullRequest"]
     return dict(found, repo=repo)
 
 
 def paired_core(body: str) -> int | None:
-    """The core's PR that a PR here pins, as `merge` names it in its body ("**The core's change** is <repo>#N"); None
-    for a change of this repository alone."""
+    """The core's PR that a PR here pins, as `open_prs` names it in its body ("**The core's change** is <repo>#N");
+    None for a change of this repository alone."""
     m = re.search(rf"\*\*The core's change\*\* is {re.escape(CORE_REPO)}#(\d+)", body or "")
     return int(m.group(1)) if m else None
+
+
+def pair_refused(core: dict, mac: dict) -> str | None:
+    """Why the Core PR named in the PR here's body isn't its pair (anyone who can edit that body can name any PR): it
+    has to be the core's repository's own branch, of the same name, opened by the App. None when it is."""
+    if (core.get("headRepository") or {}).get("nameWithOwner") != CORE_REPO:
+        return f"{CORE_REPO}#{core['number']} comes from another repository (a fork)"
+    if core["headRefName"] != mac["headRefName"]:
+        return f"{CORE_REPO}#{core['number']}'s branch is {core['headRefName']}, not {mac['headRefName']}"
+    if not APP or (core.get("author") or {}).get("login", "").removesuffix("[bot]") != APP:
+        return f"{CORE_REPO}#{core['number']} wasn't opened by the pipeline's App"
+    return None
+
+
+def latest_runs(pr: dict) -> dict[str, tuple[str, str]]:
+    """Each check run's latest (by start) on the PR's head: name → (status, conclusion)."""
+    commit = (pr["commits"]["nodes"] or [{}])[0].get("commit") or {}
+    latest: dict[str, tuple[str, str, str]] = {}
+    for check in ((commit.get("statusCheckRollup") or {}).get("contexts") or {}).get("nodes") or []:
+        if check["__typename"] == "CheckRun":
+            when = check.get("startedAt") or "~"  # not started yet: the newest
+            if when >= latest.get(check["name"], ("",))[0]:
+                latest[check["name"]] = (when, check["status"], check.get("conclusion") or "")
+    return {name: (status, conclusion) for name, (_, status, conclusion) in latest.items()}
+
+
+def workflow_runs(pr: dict) -> dict[str, str]:
+    """How each gate's workflow went on the PR's head, from its job's check run (App-made PRs start their workflows
+    themselves; nothing is started here): "queued"/"in_progress", "completed" (with success), "unsuccessful"."""
+    latest, runs = latest_runs(pr), {}
+    for job in WORKFLOW_OF.values():
+        if job in latest:
+            status, conclusion = latest[job]
+            runs[job] = status.lower() if status != "COMPLETED" else \
+                "completed" if conclusion == "SUCCESS" else "unsuccessful"
+    return runs
+
+
+def mac_test(pr: dict) -> str:
+    """The PR here's mac-test on its head (the app's tests on the pinned core): "pass", "fail" or "wait"."""
+    status, conclusion = latest_runs(pr).get(MAC_TEST, ("", ""))
+    return "wait" if status != "COMPLETED" else "pass" if conclusion == "SUCCESS" else "fail"
 
 
 def gate_state(pr: dict, runs: dict[str, str]) -> tuple[list[str], list[str]]:
@@ -943,14 +1039,17 @@ def gate_state(pr: dict, runs: dict[str, str]) -> tuple[list[str], list[str]]:
     return failed, waiting
 
 
+
+
 def next_step(core: dict | None, mac: dict | None, pinned: str | None, gate) -> tuple:
-    """What `finish` does next for an issue, from its PRs as they are now (`agent_pr`'s; `core` None when the core
-    didn't change): the 2a order of SPEC/AGENTS.md rule 16, the core's PR merged first (with a merge commit), then the
-    pin here moved to its merge commit, then the PR here. Each step is decided from what is there, so running it again
-    after any step is safe. `pinned`: the core's commit the PR here pins (read only once the core's PR merged);
-    `gate(pr)` gives a PR's required checks (failed, waiting), and is asked only of the PR that can merge next.
+    """What `finish` does next for an issue, from its PRs as they are now (`core` None when the core didn't change;
+    a refused pair never gets here): the Core PR merges first (with a merge commit) once its gate is green and the PR
+    here ran the app's tests on its head (mac-test; its lint fails by design until then), then the pin here moves to
+    its merge commit (`pinned`: the core's commit the PR here pins now), then the PR here merges. Each step is decided
+    from what is there, so running it again after any step is safe. `gate(pr)` gives a PR's required checks (failed,
+    waiting), and is asked only of the PR that can merge next.
       ("done",) | ("gone", why) | ("failed", pr, names) | ("wait", pr, names) | ("update", pr) | ("merge", pr)
-      | ("repin", commit) | ("ready", pr)"""
+      | ("repin", commit, ready) | ("ready", pr)"""
     if mac is not None and mac["merged"]:
         return ("done",)
     if mac is None or mac["state"] != "OPEN":
@@ -959,12 +1058,19 @@ def next_step(core: dict | None, mac: dict | None, pinned: str | None, gate) -> 
         if not core["merged"]:
             if core["state"] != "OPEN":
                 return ("gone", f"{core['repo']}#{core['number']} (the core's change) was closed")
-            return checked(core, gate)
+            if pinned != core["headRefOid"]:  # the core's PR moved since the pin: the app's tests run on it again
+                return ("repin", core["headRefOid"], False)
+            step = checked(core, gate)
+            tested = mac_test(mac)
+            if step[0] != "merge" or tested == "pass":
+                return step
+            return ("failed", mac, [f"{MAC_TEST} (the app on the core's change)"]) if tested == "fail" else \
+                ("wait", mac, [MAC_TEST])
         merged_at = (core.get("mergeCommit") or {}).get("oid")
         if not merged_at:
             return ("wait", core, ["its merge commit"])
         if pinned != merged_at:
-            return ("repin", merged_at)
+            return ("repin", merged_at, True)
         if mac["isDraft"]:
             return ("ready", mac)
     return checked(mac, gate)
@@ -982,16 +1088,12 @@ def checked(pr: dict, gate) -> tuple:
 
 
 def pr_gate(pr: dict) -> tuple[list[str], list[str]]:
-    runs = start_checks(pr["repo"], pr["number"], pr["headRefName"], pr["baseRefName"], pr["headRefOid"])
-    failed, waiting = gate_state(pr, runs)
-    if not failed and not waiting and "started" in runs.values():
-        waiting = ["its checks, just started"]
-    return failed, waiting
+    return gate_state(pr, workflow_runs(pr))
 
 
 def mac_pin(pr: dict) -> str | None:
     """The core's commit that the head of the PR here pins (its Package.resolved)."""
-    content = gh("api", f"repos/{REPO}/contents/Package.resolved?ref={pr['headRefOid']}")
+    content = gh("api", f"repos/{REPO}/contents/Package.resolved?ref={pr['headRefOid']}", app=True)
     return resolved_pin(base64.b64decode(content["content"]).decode())
 
 
@@ -999,35 +1101,29 @@ def ref(pr: dict) -> str:
     return f"#{pr['number']}" if pr["repo"] == REPO else f"{pr['repo']}#{pr['number']}"
 
 
-def repin(pr: dict, sha: str, core: dict) -> None:
-    """Moves the pin of the PR here to the core's PR's merge commit (a commit pushed to its branch, which starts its
-    checks again), then marks it ready (the review runs on ready PRs). Not when its branch moved since it was read."""
-    folder = SCRATCH / f"repin-{pr['number']}"
-    shutil.rmtree(folder, ignore_errors=True)
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    try:
-        run(["git", "clone", "-q", "--depth", "1", "--branch", pr["headRefName"], MAC.url, str(folder)], check=True)
-        if git("rev-parse", "HEAD", cwd=folder) != pr["headRefOid"]:
-            log(f"{ref(pr)} moved since it was read: the pin moves next time")
-            return
-        set_author(folder)
-        pin_core(folder, sha)
-        commit(f"Core: the pin moves to {core['repo']}#{core['number']}'s merge commit ({sha[:7]})", pr["headRefOid"],
-               folder)
-        push(f"HEAD:refs/heads/{pr['headRefName']}", cwd=folder)
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
+def repin(pr: dict, sha: str, core: dict, ready: bool) -> None:
+    """Moves the pin of the PR here to `sha` (the Core PR's head, or its merge commit) by a computed edit in fresh
+    clones (`pin_commit`); when `ready`, marks the PR ready first, so that the push starts its checks, review included.
+    Not when its branch moved since it was read."""
+    mac_dir = scratch_clone(MAC, pr["headRefName"])
+    if git("rev-parse", "HEAD", cwd=mac_dir) != pr["headRefOid"]:
+        log(f"{ref(pr)} moved since it was read: the pin moves next time")
+        return
+    core_dir = scratch_clone(CORE, pr["baseRefName"], checkout=False)
+    git("fetch", "-q", "origin", core["headRefName"], cwd=core_dir, check=False)  # gone once merged: on the base then
+    if ready and pr["isDraft"]:
+        set_draft(pr["id"], False)
+    what = "merge commit" if ready else "head"
+    pin_commit(mac_dir, core_dir, sha, f"Core: the pin moves to {ref(core)}'s {what} ({sha[:7]})")
+    push(f"HEAD:refs/heads/{pr['headRefName']}", cwd=mac_dir)
     log(f"{ref(pr)} pins {sha[:7]} now")
-    if pr["isDraft"]:
-        mark_ready(pr["id"])
 
 
 def merge_pr(number: int, names: set[str], pr: dict) -> bool:
     """Merges a PR whose checks passed (a merge commit, in both repositories). False, said once on the issue, if GitHub
     refused."""
-    owner, _ = pr["repo"].split("/")
-    title = f"Merge pull request #{pr['number']} from {owner}/{pr['headRefName']}"
-    result = gh_run("api", "-X", "PUT", f"repos/{pr['repo']}/pulls/{pr['number']}/merge", "--input", "-",
+    title = f"Merge pull request #{pr['number']} from {pr['repo'].split('/')[0]}/{pr['headRefName']}"
+    result = gh_run("api", "-X", "PUT", f"repos/{pr['repo']}/pulls/{pr['number']}/merge", "--input", "-", app=True,
                     input=json.dumps({"merge_method": "merge", "sha": pr["headRefOid"], "commit_message": pr["title"],
                                       "commit_title": title}))
     if result.returncode:
@@ -1042,54 +1138,58 @@ def merge_pr(number: int, names: set[str], pr: dict) -> bool:
 
 def finish(number: int) -> None:
     """Takes an agent:merging issue's PRs as far as they can go now (`next_step`, one step after another while each
-    succeeds): merges the core's PR once its required checks pass, moves the pin here to it, merges the PR here once its
-    checks pass, then closes the issue; says so on the issue once when a check fails (the PR still merges if it's run
-    again and passes) or a PR was closed."""
+    merge succeeds); says so on the issue once when a check fails (the PR still merges if it's run again and passes), a
+    PR was closed, or the pair named in the PR here isn't the pipeline's."""
     issue = gh("api", f"repos/{REPO}/issues/{number}")
     names = {label["name"] for label in issue["labels"]}
     if issue["state"] != "open" or MERGING not in names:
         return
-    for _ in range(3):  # at most: the core's PR merged, the pin moved
+    for _ in range(3):  # at most: the Core PR merged, the pin moved
         mac = agent_pr(number)
-        paired = paired_core(mac["body"]) if mac else None
+        paired = paired_core(mac["body"]) if mac and mac["state"] == "OPEN" else None
         core = pull(CORE_REPO, paired) if paired else None
-        pinned = mac_pin(mac) if core and core["merged"] and mac and mac["state"] == "OPEN" else None
-        step = next_step(core, mac, pinned, pr_gate)
+        if core is not None and (why := pair_refused(core, mac)):
+            step = ("gone", f"the core's PR named in #{mac['number']} isn't the pipeline's: {why}")
+        else:
+            step = next_step(core, mac, mac_pin(mac) if core else None, pr_gate)
         what = step[0]
         if what == "merge":
             if merge_pr(number, names, step[1]):
                 continue
         elif what == "done":
-            done(number, mac, core)
+            done(number, mac)
         elif what == "gone":
             comment(number, f"**Not merged:** {step[1]}. Add the label again to start over. ([run]({RUN_URL}))")
             labels(number, add=[STUCK], remove=[MERGING])
-        elif what == "failed":
-            if STUCK not in names:
-                comment(number, f"**Not merged yet:** {ref(step[1])}'s required checks failed: {', '.join(step[2])}. "
-                                f"Fix it on the PR's branch, or run a check that failed for another reason again: the "
-                                f"PR merges once they pass. ([run]({RUN_URL}))")
-                labels(number, add=[STUCK])
+        elif what == "failed" and STUCK not in names:
+            moved_back = "" if core is None or step[1] is core else (
+                " If `make lint`'s core-pin says the pin moved back, another core change's pin landed here first: "
+                "move this PR's pin to the Core repository's release head by hand.")
+            comment(number, f"**Not merged yet:** {ref(step[1])}'s required checks failed: {', '.join(step[2])}. "
+                            f"Fix it on the PR's branch, or run a check that failed for another reason again: the PR "
+                            f"merges once they pass.{moved_back} ([run]({RUN_URL}))")
+            labels(number, add=[STUCK])
         elif what == "wait":
             log(f"#{number}: {ref(step[1])} is waiting for {', '.join(step[2])}")
         elif what == "update":
             gh("api", "-X", "PUT", f"repos/{step[1]['repo']}/pulls/{step[1]['number']}/update-branch", "-f",
-               f"expected_head_sha={step[1]['headRefOid']}")
+               f"expected_head_sha={step[1]['headRefOid']}", app=True)
             log(f"#{number}: brought {ref(step[1])} up to date with {step[1]['baseRefName']}")
         elif what == "repin":
-            repin(mac, step[1], core)
+            repin(mac, step[1], core, step[2])
         elif what == "ready":
-            mark_ready(step[1]["id"])
+            set_draft(step[1]["id"], False)
             log(f"#{number}: {ref(step[1])} is ready for review")
         return
 
 
-def done(number: int, mac: dict, core: dict | None) -> None:
-    for pr in (mac, core):
-        if pr is not None:
-            gh_run("api", "-X", "DELETE", f"repos/{pr['repo']}/git/refs/heads/{pr['headRefName']}")  # gone is fine
+def done(number: int, mac: dict) -> None:
+    core = paired_core(mac["body"])
+    gh_run("api", "-X", "DELETE", f"repos/{REPO}/git/refs/heads/{mac['headRefName']}", app=True)  # gone is fine
+    if core:
+        gh_run("api", "-X", "DELETE", f"repos/{CORE_REPO}/git/refs/heads/{mac['headRefName']}", app=True)
     base = mac["baseRefName"]
-    also = f" (the core's change: {ref(core)})" if core else ""
+    also = f" (the core's change: {CORE_REPO}#{core})" if core else ""
     comment(number, f"Merged into `{base}` in #{mac['number']}{also}; it ships with {base.removeprefix('release-')}.")
     labels(number, add=[DONE], remove=[MERGING, STUCK, WORKING, BUILD, FIX])
     gh("api", "-X", "PATCH", f"repos/{REPO}/issues/{number}", "-f", "state=closed", "-f", "state_reason=completed")
@@ -1112,8 +1212,8 @@ def finish_all(numbers: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    if os.environ.get("AGENT_APP_KEY_STDIN") == "1":  # the App's key, to renew the token (`github_token`)
-        APP_KEY = sys.stdin.read().strip()
     if sys.argv[1] == "--finish":
         sys.exit(finish_all(sys.argv[2:]))
-    sys.exit(main(int(sys.argv[1])))
+    if sys.argv[1] in ("build", "publish") and len(sys.argv) == 4:
+        sys.exit((build if sys.argv[1] == "build" else publish)(int(sys.argv[2]), Path(sys.argv[3])))
+    sys.exit(f"usage: {sys.argv[0]} build|publish ISSUE OUT | --finish [ISSUE ...]")
