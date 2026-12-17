@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # The agent pipeline's own logic, offline (no GitHub, no network, no agents): that no command but git and gh gets a
-# token, and the Mac mini's job no App variable; what `--finish` does next from its PRs' state (`next_step`), the pair
-# it accepts and the Core PR it won't merge before the app's tests ran on it; the bundles `publish` accepts and those it
-# refuses (`verify_bundle`) and what is put back in each clone (`guard`), in scratch git repositories; the computed pin
-# (`pinned`), checked by Scripts/check-core-pin.sh --offline. Run by `make lint` (`pipeline-check`).
+# token, and the Mac mini's job no App variable; whose label and later changes let an issue build (`approval`); what
+# `--finish` does next from its PRs' state (`next_step`), the pair it accepts, the checks it counts, the Core PR it
+# won't merge before the app's tests ran on it, and a Stuck kept to its issue; the bundles `publish` accepts and those
+# it refuses (`verify_bundle`) and what is put back in each clone (`guard`), in scratch git repositories; the computed
+# pin (`pinned`), checked by Scripts/check-core-pin.sh --offline, and its commit (`pin_commit`) and leased push. Run by
+# `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline.py
 
@@ -33,11 +35,23 @@ A, B, C = "a" * 40, "b" * 40, "c" * 40
 BRANCH = "0.7.9/issue-9"
 
 
-def rollup(**runs):
-    """A statusCheckRollup with these check runs: name → conclusion ("" while running)."""
-    nodes = [{"__typename": "CheckRun", "name": name, "status": "COMPLETED" if c else "IN_PROGRESS",
-              "conclusion": c or None, "startedAt": "2026-12-17T10:00:00Z", "isRequired": False}
-             for name, c in runs.items()]
+def run_of(name, conclusion, repo=MAC, app=15368, workflow=None):
+    """A check run of `repo`'s gate workflow (by default as GitHub Actions makes it): conclusion "" while running."""
+    workflow = workflow or ("review.yml" if name == "Independent review" else "quality.yml")
+    return {"__typename": "CheckRun", "name": name, "status": "COMPLETED" if conclusion else "IN_PROGRESS",
+            "conclusion": conclusion or None, "startedAt": "2026-12-17T10:00:00Z", "isRequired": False,
+            "checkSuite": {"app": {"databaseId": app},
+                           "workflowRun": {"workflow": {"resourcePath": f"/{repo}/actions/workflows/{workflow}"}}}}
+
+
+def status(context, state, creator="github-actions", required=True):
+    return {"__typename": "StatusContext", "context": context, "state": state, "isRequired": required,
+            "creator": {"login": creator}}
+
+
+def rollup(*nodes, _repo=MAC, **runs):
+    """A statusCheckRollup with these checks, and check runs of the gate's workflows: name → conclusion."""
+    nodes = [*nodes, *(run_of(name, c, _repo) for name, c in runs.items())]
     return {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": nodes}}}}]}
 
 
@@ -47,7 +61,7 @@ def pr(repo=MAC, number=1, state="OPEN", merged=False, draft=False, behind=False
             "mergeStateStatus": "BEHIND" if behind else "CLEAN", "headRefOid": head, "headRefName": BRANCH,
             "baseRefName": "release-0.7.9", "mergeCommit": {"oid": merge_commit} if merge_commit else None,
             "author": {"login": "allinoneime-agent"}, "headRepository": {"nameWithOwner": repo},
-            "commits": rollup(**({pipeline.MAC_TEST: mac_test} if mac_test is not None else {}))}
+            "commits": rollup(_repo=repo, **({pipeline.MAC_TEST: mac_test} if mac_test is not None else {}))}
 
 
 class Gate:
@@ -202,12 +216,47 @@ class NextStep(unittest.TestCase):
         self.assertEqual(pipeline.paired_core(f"Closes #9.\n\n**The core's change** is {CORE}#17. This"), 17)
         self.assertIsNone(pipeline.paired_core("Closes #9."))
 
-    def test_workflow_runs_from_the_rollup(self):
-        runs = pipeline.workflow_runs(pr(mac_test=None) | {"commits": rollup(**{"Quality gate": "SUCCESS",
-                                                                               "Independent review": ""})})
-        self.assertEqual(runs, {"Quality gate": "completed", "Independent review": "in_progress"})
-        runs = pipeline.workflow_runs(pr(mac_test=None) | {"commits": rollup(**{"Independent review": "CANCELLED"})})
-        self.assertEqual(runs, {"Independent review": "unsuccessful"})
+    def test_gate_state_from_the_rollup(self):
+        def state(*nodes, **runs):
+            return pipeline.gate_state(pr(mac_test=None) | {"commits": rollup(*nodes, **runs)})
+        self.assertEqual(state(status("review", "SUCCESS"), **{"Quality gate": "SUCCESS",
+                                                              "Independent review": "SUCCESS"}), ([], []))
+        # A review run again: it answers anew, whatever the old status says; one that ended without success failed.
+        self.assertEqual(state(status("review", "FAILURE"), **{"Quality gate": "SUCCESS", "Independent review": ""}),
+                         ([], ["review"]))
+        self.assertEqual(state(status("review", "SUCCESS"), **{"Quality gate": "SUCCESS",
+                                                              "Independent review": "CANCELLED"}), (["review"], []))
+        self.assertEqual(state(**{"Quality gate": "FAILURE"}), (["Quality gate"], ["review"]))
+        self.assertEqual(state(**{"Quality gate": "SUCCESS", "Independent review": "SUCCESS"}), (["review"], []))
+
+    # 1. Only the gate's own checks count: GitHub Actions' runs of this repository's quality.yml / review.yml, and
+    # statuses the GitHub Actions bot set.
+    def test_checks_of_the_same_name_from_elsewhere_dont_count(self):
+        good = {"Quality gate": "SUCCESS", "Independent review": "SUCCESS"}
+        foreign = [run_of("Quality gate", "SUCCESS", app=99), run_of("Independent review", "SUCCESS", app=99),
+                   status("review", "SUCCESS", creator="someone")]
+        mac = pr(mac_test=None) | {"commits": rollup(*foreign)}
+        self.assertEqual(pipeline.gate_state(mac), ([], ["Quality gate", "review"]))
+        other = [run_of(name, c, repo="someone/AllInOneIME") for name, c in good.items()]
+        self.assertEqual(pipeline.gate_state(pr(mac_test=None) | {"commits": rollup(*other)})[1],
+                         ["Quality gate", "review"])
+        agent = [run_of(name, c, workflow="agent.yml") for name, c in good.items()]
+        self.assertEqual(pipeline.gate_state(pr(mac_test=None) | {"commits": rollup(*agent)})[1],
+                         ["Quality gate", "review"])
+        self.assertEqual(pipeline.gate_state(pr(mac_test=None) | {"commits": rollup(
+            status("review", "SUCCESS", creator="github-actions[bot]"), **good)}), ([], []))
+
+    def test_a_foreign_mac_test_does_not_merge_the_core(self):
+        core = pr(CORE, 5, head=A)
+        for foreign in (run_of(pipeline.MAC_TEST, "SUCCESS", app=99),
+                        run_of(pipeline.MAC_TEST, "SUCCESS", workflow="agent.yml"),
+                        run_of(pipeline.MAC_TEST, "SUCCESS", repo=CORE)):
+            mac = pr(draft=True, mac_test=None) | {"commits": rollup(foreign)}
+            self.assertEqual(pipeline.next_step(core, mac, A, Gate()), ("wait", mac, [pipeline.MAC_TEST]))
+            self.assertEqual(pipeline.mac_test(mac), "wait")
+        mac = pr(draft=True, mac_test=None) | {"commits": rollup(run_of(pipeline.MAC_TEST, "FAILURE"),
+                                                                 run_of(pipeline.MAC_TEST, "SUCCESS", app=99))}
+        self.assertEqual(pipeline.next_step(core, mac, A, Gate())[0], "failed")
 
 
 class Finish(unittest.TestCase):
@@ -215,7 +264,7 @@ class Finish(unittest.TestCase):
 
     def setUp(self):
         self.saved = {name: getattr(pipeline, name) for name in (
-            "gh", "agent_pr", "pull", "mac_pin", "pr_gate", "merge_pr", "comment", "labels", "done", "repin",
+            "gh", "agent_pr", "pull", "mac_pin", "gate_state", "merge_pr", "comment", "labels", "done", "repin",
             "set_draft", "APP")}
         pipeline.APP = "allinoneime-agent"
         self.did, self.core, self.mac, self.pinned = [], pr(CORE, 5, head=A), pr(draft=True), A
@@ -224,7 +273,7 @@ class Finish(unittest.TestCase):
         pipeline.agent_pr = lambda number: self.mac
         pipeline.pull = lambda repo, number: self.core
         pipeline.mac_pin = lambda pull: self.pinned
-        pipeline.pr_gate = lambda pull: ([], [])
+        pipeline.gate_state = lambda pull: ([], [])
         pipeline.comment = lambda number, body: self.did.append("comment")
         pipeline.labels = lambda number, add=(), remove=(): self.did.append(f"labels +{','.join(add)}")
         pipeline.done = lambda number, mac: self.did.append("done")
@@ -264,9 +313,26 @@ class Finish(unittest.TestCase):
         self.assertEqual(self.did, ["comment", "labels +agent:stuck"])
 
     def test_a_failed_check_of_the_core_is_said_once(self):
-        pipeline.pr_gate = lambda pull: (["Quality gate"], [])
+        pipeline.gate_state = lambda pull: (["Quality gate"], [])
         pipeline.finish(9)
         self.assertEqual(self.did, ["comment", "labels +agent:stuck"])
+
+    # 6. A Stuck while finishing one issue (here: the pin can't be computed) is said once on it; the next goes on.
+    def test_stuck_is_said_on_its_issue_and_the_next_goes_on(self):
+        def repin(pull, sha, core, ready):
+            raise pipeline.Stuck("The core's own Package.swift differs")
+        pipeline.repin = repin
+        self.pinned = B  # the Core PR moved since the pin
+        asked = []
+        issue = {"state": "open", "labels": [{"name": pipeline.MERGING}]}
+        pipeline.gh = lambda *args, **kw: asked.append(args[1]) or issue
+        self.assertEqual(pipeline.finish_all(["9", "10"]), 0)
+        self.assertEqual(asked, [f"repos/{MAC}/issues/9", f"repos/{MAC}/issues/10"])
+        self.assertEqual(self.did, ["comment", "labels +agent:stuck"] * 2)
+        self.did.clear()
+        issue["labels"].append({"name": pipeline.STUCK})
+        self.assertEqual(pipeline.finish_all(["9"]), 0)
+        self.assertEqual(self.did, [])  # said once
 
     def test_change_of_this_repository_alone(self):
         self.mac = pr()
@@ -274,6 +340,74 @@ class Finish(unittest.TestCase):
         pipeline.pull = lambda repo, number: self.fail("no core PR to read")
         pipeline.finish(9)
         self.assertEqual(self.did, [f"merge {MAC}", "done"])
+
+
+class Approval(unittest.TestCase):
+    """2. `approval`: the latest agent label is a maintainer's, and the issue hasn't changed since but by a maintainer,
+    whoever wrote it; the GitHub Actions bot (the build job's own token) is never one."""
+
+    LABELLED = "2026-12-17T10:00:00Z"
+
+    def setUp(self):
+        self.saved = (pipeline.gh, pipeline.permission)
+        self.events, self.edits = [self.label("owner", pipeline.BUILD)], []
+        pipeline.gh = lambda *args, **kw: {"data": {"repository": {"issue": {
+            "timelineItems": {"nodes": self.events}, "userContentEdits": {"nodes": self.edits}}}}}
+        # Even if GitHub said the bot was an admin, it never counts as a maintainer.
+        roles = {"owner": "admin", "keeper": "maintain", "helper": "triage", "github-actions": "admin",
+                 "github-actions[bot]": "admin"}
+        pipeline.permission = lambda login: roles.get(login, "none")
+
+    def tearDown(self):
+        pipeline.gh, pipeline.permission = self.saved
+
+    def label(self, who, name, at=LABELLED):
+        return {"__typename": "LabeledEvent", "createdAt": at, "actor": {"login": who}, "label": {"name": name}}
+
+    def approval(self, name=pipeline.BUILD):
+        return pipeline.approval({"number": 9, "labels": [{"name": name}]})
+
+    def refused(self, words):
+        with self.assertRaises(pipeline.Stuck) as caught:
+            self.approval()
+        self.assertIn(words, caught.exception.reason)
+
+    def test_a_maintainers_label(self):
+        self.assertEqual(self.approval(), "build")
+        self.events.append(self.label("keeper", pipeline.FIX, "2026-12-17T10:01:00Z"))
+        self.assertEqual(self.approval(pipeline.FIX), "fix")
+
+    def test_a_label_that_isnt_a_maintainers(self):
+        for who in ("helper", "github-actions", "github-actions[bot]"):
+            self.events[:] = [self.label(who, pipeline.BUILD)]
+            self.refused("isn't a maintainer")
+
+    def test_the_owners_issue_edited_later_by_the_bot_is_refused(self):
+        self.edits.append({"editedAt": "2026-12-17T11:00:00Z", "editor": {"login": "github-actions"}})
+        self.refused("@github-actions edited it after it was labelled")
+
+    def test_the_owners_issue_edited_later_by_the_owner_is_accepted(self):
+        self.edits += [{"editedAt": "2026-12-17T09:00:00Z", "editor": {"login": "helper"}},  # before the label
+                       {"editedAt": "2026-12-17T11:00:00Z", "editor": {"login": "owner"}}]
+        self.assertEqual(self.approval(), "build")
+
+    def test_a_later_title_reopen_or_queue_by_someone_else(self):
+        later = "2026-12-17T11:00:00Z"
+        for event, words in (({"__typename": "RenamedTitleEvent", "createdAt": later, "actor": {"login": "helper"}},
+                               "@helper changed its title"),
+                              ({"__typename": "ReopenedEvent", "createdAt": later, "actor": {"login": "helper"}},
+                               "@helper reopened it"),
+                              ({"__typename": "ReopenedEvent", "createdAt": later, "actor": None}, "@someone"),
+                              (self.label("helper", pipeline.QUEUED, later), "@helper queued it")):
+            self.events[1:] = [event]
+            self.refused(words)
+        # The pipeline's own label moves (the gate's agent:queued, agent:working) and a maintainer's reopen are fine.
+        self.events[1:] = [self.label("github-actions", pipeline.QUEUED, later),
+                           self.label("github-actions", pipeline.WORKING, later),
+                           {"__typename": "ReopenedEvent", "createdAt": later, "actor": {"login": "owner"}}]
+        self.assertEqual(self.approval(), "build")
+        self.events.append({"__typename": "ReopenedEvent", "createdAt": later, "actor": {"login": "github-actions"}})
+        self.refused("@github-actions reopened it")
 
 
 class Paths(unittest.TestCase):
@@ -460,6 +594,65 @@ class Bundles(Scratch):
 
 class Pin(Scratch):
     """(c) The computed pin: what `swift package resolve` writes when the core's dependencies stay."""
+
+    def sh(self, *args, cwd, input=None):
+        return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True, input=input).stdout.strip()
+
+    def repo(self, name, files):
+        path = self.tmp / name
+        self.sh("git", "init", "-q", "-b", "release-0.7.9", str(path), cwd=self.tmp)
+        return self.save(path, files)
+
+    def save(self, path, files):
+        for name, text in files.items():
+            (path / name).parent.mkdir(parents=True, exist_ok=True)
+            (path / name).write_text(text)
+        self.sh("git", "add", "-A", cwd=path)
+        self.sh("git", "commit", "-q", "-m", "x", cwd=path)
+        return path, self.sh("git", "rev-parse", "HEAD", cwd=path)
+
+    # 3. The pin's commit is made without writing out the clone's files.
+    def test_pin_commit_by_plumbing(self):
+        core, c1 = self.repo("core", {"Package.swift": "// core\n"})
+        _, c2 = self.save(core, {"Sources/x.swift": "2"})
+        manifest, resolved = pipeline.pinned((ROOT / "Package.swift").read_text(),
+                                             (ROOT / "Package.resolved").read_text(), c1)
+        mac, at = self.repo("mac", {"Package.swift": manifest, "Package.resolved": resolved, "Sources/a.swift": "1"})
+        self.sh("git", "rm", "-q", "-r", "--cached", ".", cwd=mac)  # no index, no files: nothing is read from them
+        for name in ("Package.swift", "Package.resolved", "Sources/a.swift"):
+            (mac / name).unlink()
+        head = pipeline.pin_commit(mac, core, at, c2, "Core: the pin moves")
+        self.assertEqual(self.sh("git", "rev-parse", f"{head}^", cwd=mac), at)
+        self.assertEqual(self.sh("git", "diff", "--name-only", at, head, cwd=mac).split(),
+                         ["Package.resolved", "Package.swift"])
+        self.assertEqual(pipeline.resolved_pin(self.sh("git", "show", f"{head}:Package.resolved", cwd=mac)), c2)
+        self.assertEqual((self.sh("git", "show", f"{head}:Package.swift", cwd=mac) + "\n",
+                          self.sh("git", "show", f"{head}:Package.resolved", cwd=mac) + "\n"),
+                         pipeline.pinned(manifest, resolved, c2))
+        self.assertIn(pipeline.TRAILER, self.sh("git", "log", "-1", "--format=%B", head, cwd=mac))
+        self.assertFalse((mac / "Package.swift").exists())
+        _, c3 = self.save(core, {"Package.swift": "// core, a new dependency\n"})
+        with self.assertRaises(pipeline.Stuck):
+            pipeline.pin_commit(mac, core, at, c3, "Core: the pin moves")
+
+    # 5. The re-pin's push only replaces the head it read.
+    def test_the_push_lease(self):
+        _, first = self.repo("work", {"a": "1"})
+        origin = self.tmp / "origin.git"
+        self.sh("git", "clone", "-q", "--bare", str(self.tmp / "work"), str(origin), cwd=self.tmp)
+        clone = self.tmp / "clone"
+        self.sh("git", "clone", "-q", str(origin), str(clone), cwd=self.tmp)
+        _, second = self.save(clone, {"a": "2"})
+        os.environ["AGENT_APP_TOKEN"] = "ghs_app111"
+        try:
+            self.assertFalse(pipeline.push(f"{second}:refs/heads/release-0.7.9", cwd=clone,
+                                           lease=f"refs/heads/release-0.7.9:{second}"))  # not what it read
+            self.assertEqual(self.sh("git", "rev-parse", "release-0.7.9", cwd=origin), first)
+            self.assertTrue(pipeline.push(f"{second}:refs/heads/release-0.7.9", cwd=clone,
+                                          lease=f"refs/heads/release-0.7.9:{first}"))
+            self.assertEqual(self.sh("git", "rev-parse", "release-0.7.9", cwd=origin), second)
+        finally:
+            os.environ.pop("AGENT_APP_TOKEN")
 
     def test_origin_hash_is_the_manifests_sha256_at_every_pin_move(self):
         moves = subprocess.run(["git", "log", "--format=%H", "-3", "--", "Package.resolved"], cwd=ROOT,

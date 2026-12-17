@@ -29,12 +29,14 @@
 # ends: comment on and label issues here. It can't push, open or merge a PR, or touch the Core repository. Its work
 # leaves the Mac mini as data: per repository it changed, a git bundle of the one branch on top of a base commit, and
 # result.json. `publish` runs this script from the workflow's own checkout, never anything from the bundles: it checks
-# each bundle (`verify_bundle`), then pushes and opens the PRs with the GitHub App's token (contents and pull
+# each bundle (`verify_bundle`; git there reads no configuration but the clone's, fscks what it fetches, writes no
+# file out: UBUNTU_GIT, `pin_commit`), then pushes and opens the PRs with the GitHub App's token (contents and pull
 # requests), routed by what changed (`route`): this repository alone, one PR here; the core, a Core PR (a draft) and a
 # PR here (a draft) that pins its head (a computed edit, `pinned`), then the Core PR is marked ready. The issue gets
 # agent:merging. Then `--finish` (`next_step`, one step at a time, each decided from what is there) merges the Core PR
 # once its gate is green and the PR here ran the app's tests on it (`mac-test`), moves the pin here to the Core PR's
-# merge commit, marks it ready, and merges it on green; the issue closes. AGENT_BASE names another branch to build
+# merge commit, marks it ready, and merges it on green; the issue closes. Only the gate workflows' own checks count
+# (`gate_checks`). AGENT_BASE names another branch to build
 # on (the same name in both repositories).
 #
 # The agents run on the Max plan through this Mac's Claude Code sign-in, never an API key. They don't commit or push:
@@ -78,6 +80,13 @@ MERGING = "agent:merging"
 GATE, REVIEW = "Quality gate", "review"
 WORKFLOW_OF = {GATE: "Quality gate", REVIEW: "Independent review"}
 MAC_TEST = "Quality gate: mac-test"
+# Whose checks count (`gate_checks`): check runs of GitHub Actions (its App's id) from these workflows of the PR's own
+# repository, and commit statuses that the GitHub Actions bot set. Any App, or anyone who can push, can make a check of
+# any name; only these say what the gate said.
+ACTIONS_APP, ACTIONS_BOT = 15368, "github-actions"
+GATE_WORKFLOWS = ("quality.yml", "review.yml")
+# Git on GitHub's machine (publish, --finish): no configuration but the clone's own, no LFS filter (SPEC 2d-bis).
+UBUNTU_GIT = dict(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_LFS_SKIP_SMUDGE="1")
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
 # The App that publishes and merges (its slug, from the workflow); its comments and Actions' count as the pipeline's.
 APP = (os.environ.get("AGENT_APP_SLUG") or "").removesuffix("[bot]")
@@ -232,26 +241,54 @@ def permission(login: str) -> str:
 
 APPROVAL = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { issue(number: $number) {
-    lastEditedAt authorAssociation
-    timelineItems(itemTypes: [LABELED_EVENT], last: 50) {
-      nodes { ... on LabeledEvent { createdAt actor { login } label { name } } } } } } }"""
+    userContentEdits(last: 100) { nodes { editedAt editor { login } } }
+    timelineItems(itemTypes: [LABELED_EVENT, RENAMED_TITLE_EVENT, REOPENED_EVENT], last: 100) { nodes {
+      __typename
+      ... on LabeledEvent { createdAt actor { login } label { name } }
+      ... on RenamedTitleEvent { createdAt actor { login } }
+      ... on ReopenedEvent { createdAt actor { login } } } } } } }"""
 
 
 def approval(issue: dict) -> str:
-    """build or fix, from the latest agent label a maintainer put on the issue."""
+    """build or fix, from the latest agent:build or agent:fix label on the issue, which a maintainer (admin or maintain)
+    added. After that label, the issue still says what the maintainer approved:
+      - every edit of its body or title, and every reopen, after the label is a maintainer's, whoever wrote the issue;
+      - every agent:queued label added after it is a maintainer's or the GitHub Actions bot's.
+    The GitHub Actions bot is never a maintainer here: the build job's own token (issues only) acts as it, and that job
+    runs the agents. The pipeline's own label moves are that bot's too (the gate and a Queued build add agent:queued;
+    the build adds agent:working, agent:stuck, ...): agent:queued from it only starts again what a maintainer approved
+    and nobody changed since, so it grants nothing; and no other label counts."""
     data = gh("api", "graphql", "-f", f"query={APPROVAL}", "-f", f"owner={OWNER}", "-f", f"name={NAME}",
               "-F", f"number={issue['number']}")["data"]["repository"]["issue"]
+    known: dict[str, bool] = {}
+
+    def maintainer(who: dict | None) -> bool:
+        login = (who or {}).get("login") or ""
+        if login and login not in known:
+            known[login] = login.removesuffix("[bot]") != ACTIONS_BOT and permission(login) in ("admin", "maintain")
+        return known.get(login, False)
+
     current = {label["name"] for label in issue["labels"]} & {BUILD, FIX}
-    events = [e for e in data["timelineItems"]["nodes"] if e and e["label"]["name"] in current]
-    if not events:
+    events = [e for e in data["timelineItems"]["nodes"] if e]
+    labelled = [e for e in events if e["__typename"] == "LabeledEvent" and e["label"]["name"] in current]
+    if not labelled:
         raise Stuck("The issue has no agent:build or agent:fix label.")
-    last = events[-1]
-    actor = (last.get("actor") or {}).get("login", "")
-    if permission(actor) not in ("admin", "maintain"):
-        raise Stuck(f"The label was added by @{actor}, who isn't a maintainer of this repository.")
-    edited = data.get("lastEditedAt")
-    if data["authorAssociation"] not in TRUSTED and edited and edited > last["createdAt"]:
-        raise Stuck("The issue was edited after it was labelled. A maintainer has to read it and label it again.")
+    last = labelled[-1]
+    if not maintainer(last.get("actor")):
+        raise Stuck(f"The label was added by @{(last.get('actor') or {}).get('login', '')}, who isn't a maintainer "
+                    f"of this repository.")
+    since = last["createdAt"]
+    what = {"LabeledEvent": "queued it", "RenamedTitleEvent": "changed its title", "ReopenedEvent": "reopened it"}
+    later = [(e["createdAt"], e.get("actor"), what[e["__typename"]]) for e in events if e["createdAt"] > since and
+             (e["__typename"] != "LabeledEvent" or e["label"]["name"] == QUEUED)]
+    later += [(e["editedAt"], e.get("editor"), "edited it") for e in data["userContentEdits"]["nodes"] or []
+              if e and e["editedAt"] > since]
+    for _, who, did in sorted(later, key=lambda item: item[0]):
+        login = (who or {}).get("login") or "someone"
+        if did == "queued it" and login.removesuffix("[bot]") == ACTIONS_BOT or maintainer(who):
+            continue
+        raise Stuck(f"@{login} {did} after it was labelled, and isn't a maintainer. A maintainer has to read it and "
+                    f"label it again.")
     return "fix" if last["label"]["name"] == FIX else "build"
 
 
@@ -289,12 +326,20 @@ def set_draft(node_id: str, draft: bool) -> None:
 
 # MARK: git
 
-def push(*refspecs: str, cwd: Path) -> None:
-    """Pushes (forced) with the App's token, which is never stored in the clone nor on a command line. Only on GitHub's
-    machine, in a fresh clone (`scratch_clone`)."""
+def push(*refspecs: str, cwd: Path, lease: str | None = None) -> bool:
+    """Pushes with the App's token, which is never stored in the clone nor on a command line. Only on GitHub's machine,
+    in a fresh clone (`scratch_clone`). Forced; with `lease` ("<ref>:<commit>") only while the ref is still there, else
+    False (logged)."""
     env = dict(tokenless_env(), GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
                GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic_auth(os.environ['AGENT_APP_TOKEN'])}")
-    git("push", "-q", "--force", "origin", *refspecs, env=env, cwd=cwd)
+    force = f"--force-with-lease={lease}" if lease else "--force"
+    result = run([*GIT, "push", "-q", force, "origin", *refspecs], env=env, cwd=cwd)
+    if result.returncode and lease:
+        log(f"not pushed: {lease} moved\n{result.stdout[-1000:]}")
+        return False
+    if result.returncode:
+        raise RuntimeError(f"git push failed ({result.returncode}):\n{result.stdout[-3000:]}")
+    return True
 
 
 
@@ -660,9 +705,7 @@ def build(number: int, out: Path) -> int:
         end_edit()
         report = (f"**Change** (implementer): {work['summary']}\n\n**Tests** (a separate agent): "
                   f"{test_notes or '(none)'}\n\n**Verifier:** pass. {verdict['summary']}")
-        changelog = run(["python3", "Scripts/changelog.py", "check", "--base", f"origin/{base}"], cwd=WORK)
-        if not write_out(out, number, base, branch, base_sha, "ready", report,
-                         changelog=f"{changelog.returncode}: {changelog.stdout.strip()[-1000:]}"):
+        if not write_out(out, number, base, branch, base_sha, "ready", report):
             raise Stuck("The verifier passed it, but nothing changed in either repository.")
         return 0
     except Queued as reason:
@@ -697,8 +740,8 @@ def catch_up(base: str, branch: str, base_sha: dict[str, str], baseline: Checks)
         raise Stuck(f"After merging the newer `{base}` in, the checks fail.", problem)
 
 
-def write_out(out: Path, number: int, base: str, branch: str, base_sha: dict[str, str], status: str, report: str,
-              **extra) -> list[str]:
+def write_out(out: Path, number: int, base: str, branch: str, base_sha: dict[str, str], status: str,
+              report: str) -> list[str]:
     """For `publish`: per clone whose branch has commits on its base, `<key>.bundle` (that one branch, on top of the
     base commit), and result.json. The clones that had any."""
     bundles = []
@@ -710,7 +753,7 @@ def write_out(out: Path, number: int, base: str, branch: str, base_sha: dict[str
             bundles.append(clone.key)
     if bundles:
         (out / "result.json").write_text(json.dumps(dict(issue=number, status=status, base=base, branch=branch,
-                                                         base_sha=base_sha, report=report, **extra), indent=1))
+                                                         base_sha=base_sha, report=report), indent=1))
         if os.environ.get("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a") as output:
                 output.write("publish=true\n")
@@ -772,7 +815,8 @@ def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str, base_sha: str
     if not requires or any(run([*GIT, "merge-base", "--is-ancestor", r, base_sha], cwd=cwd).returncode
                            for r in requires):
         raise Refused(f"{what} sits on {', '.join(requires) or 'nothing'}, not on the base commit {base_sha}.")
-    git("fetch", "-q", str(bundle), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=cwd)
+    git("-c", "transfer.fsckObjects=true", "-c", "fetch.fsckObjects=true", "fetch", "-q", str(bundle),
+        f"+refs/heads/{branch}:refs/heads/{branch}", cwd=cwd)
     head = git("rev-parse", f"refs/heads/{branch}", cwd=cwd)
     if run([*GIT, "merge-base", "--is-ancestor", base_sha, head], cwd=cwd).returncode:
         raise Refused(f"{what} doesn't contain the base commit {base_sha}.")
@@ -786,13 +830,14 @@ def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str, base_sha: str
     return head
 
 
-def scratch_clone(clone: Clone, branch: str, checkout: bool = True) -> Path:
-    """A fresh clone of `branch` (trees and commits; files as read), anonymously: the repositories are public."""
+def scratch_clone(clone: Clone, branch: str) -> Path:
+    """A fresh clone of `branch` (trees and commits; files as read; no checkout: nothing of it is ever written out),
+    anonymously: the repositories are public."""
     folder = SCRATCH / f"{clone.key}-{branch.replace('/', '-')}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.parent.mkdir(parents=True, exist_ok=True)
-    run([*GIT, "clone", "-q", "--filter=blob:none", *([] if checkout else ["--no-checkout"]), "--branch", branch,
-         clone.url, str(folder)], check=True)
+    run([*GIT, "clone", "-q", "--filter=blob:none", "--no-checkout", "--branch", branch, clone.url, str(folder)],
+        check=True)
     set_author(folder)
     return folder
 
@@ -828,11 +873,14 @@ def pinned(manifest: str, resolved: str, sha: str) -> tuple[str, str]:
     return manifest, resolved
 
 
-def pin_commit(mac_dir: Path, core_dir: Path, sha: str, message: str) -> None:
-    """Commits the pin at `sha` (`pinned`) in a clone of this repository. Stuck when the core's own Package.swift
-    differs between the pin there now and `sha` (in `core_dir`, a clone of the core that has both): its dependencies
-    may move, which only `swift package resolve` can say."""
-    manifest, resolved = (mac_dir / "Package.swift").read_text(), (mac_dir / "Package.resolved").read_text()
+def pin_commit(mac_dir: Path, core_dir: Path, at: str, sha: str, message: str) -> str:
+    """The commit on `at` (in `mac_dir`, a clone of this repository) that pins the core at `sha` (`pinned`), made with
+    git's plumbing: no file of the clone is written out. Stuck when the core's own Package.swift differs between the
+    pin at `at` and `sha` (in `core_dir`, a clone of the core that has both): its dependencies may move, which only
+    `swift package resolve` can say."""
+    def show(path: str) -> str:
+        return run([*GIT, "show", f"{at}:{path}"], cwd=mac_dir, check=True, stderr_apart=True).stdout
+    manifest, resolved = show("Package.swift"), show("Package.resolved")
     old = resolved_pin(resolved)
     same = run([*GIT, "diff", "--quiet", old, sha, "--", "Package.swift"], cwd=core_dir).returncode
     if same > 1:
@@ -841,10 +889,19 @@ def pin_commit(mac_dir: Path, core_dir: Path, sha: str, message: str) -> None:
         raise Stuck(f"The core's own Package.swift differs between the pin now ({old[:7]}) and {sha[:7]}: its "
                     f"dependencies may move, so the pin can't be moved by a computed edit. Move it by hand (`swift "
                     f"package resolve`) on the PR's branch.")
-    manifest, resolved = pinned(manifest, resolved, sha)
-    (mac_dir / "Package.swift").write_text(manifest)
-    (mac_dir / "Package.resolved").write_text(resolved)
-    commit(message, git("rev-parse", "HEAD", cwd=mac_dir), mac_dir)
+    blobs = {path: git("hash-object", "-w", "--stdin", input=text, cwd=mac_dir)
+             for path, text in zip(("Package.swift", "Package.resolved"), pinned(manifest, resolved, sha))}
+    entries = []
+    for entry in run([*GIT, "ls-tree", "-z", at], cwd=mac_dir, check=True).stdout.split("\0"):
+        mode_type_id, _, path = entry.partition("\t")
+        if path in blobs:
+            mode_type_id = f"{mode_type_id.split()[0]} blob {blobs.pop(path)}"
+        if entry:
+            entries.append(f"{mode_type_id}\t{path}")
+    if blobs:
+        raise RuntimeError(f"{at} has no {', '.join(blobs)} at its top")
+    tree = git("mktree", "-z", "--missing", input="\0".join(entries) + "\0", cwd=mac_dir)
+    return git("commit-tree", tree, "-p", at, "-m", f"{message}\n\n{TRAILER}", env=commit_env(), cwd=mac_dir)
 
 
 def publish(number: int, out: Path) -> int:
@@ -859,7 +916,7 @@ def publish(number: int, out: Path) -> int:
         branch, dirs, heads = branch_for(base, number), {}, {}
         for clone in CLONES:
             if (out / f"{clone.key}.bundle").exists():
-                dirs[clone.key] = scratch_clone(clone, base, checkout=clone is MAC)
+                dirs[clone.key] = scratch_clone(clone, base)
                 heads[clone.key] = verify_bundle(dirs[clone.key], out / f"{clone.key}.bundle", branch, base,
                                                  result["base_sha"][clone.key], clone is MAC)
         if result["status"] != "ready":
@@ -899,15 +956,15 @@ def open_prs(number: int, title: str, base: str, branch: str, result: dict, dirs
         push(f"{heads['core']}:refs/heads/{branch}", cwd=dirs["core"])
         core_pr = ensure_pr(CORE_REPO, branch, base, title, core_body(""), draft=True)
     mac_dir = dirs.get("mac") or scratch_clone(MAC, base)
-    git("checkout", "-q", "-B", branch, heads.get("mac") or result["base_sha"]["mac"], cwd=mac_dir)
+    head = heads.get("mac") or result["base_sha"]["mac"]
     if core_pr is not None:
         if "mac" not in heads and run([*GIT, "merge-base", "--is-ancestor", result["base_sha"]["mac"],
                                        f"origin/{base}"], cwd=mac_dir).returncode:
             raise Refused(f"The build's base commit here, {result['base_sha']['mac']}, isn't on `{base}`.")
-        pin_commit(mac_dir, dirs["core"], heads["core"],
-                   f"Core: the pin moves to {CORE_REPO}#{core_pr['number']}'s head ({heads['core'][:7]}), until it "
-                   f"merges")
-    push(f"HEAD:refs/heads/{branch}", cwd=mac_dir)
+        head = pin_commit(mac_dir, dirs["core"], head, heads["core"],
+                          f"Core: the pin moves to {CORE_REPO}#{core_pr['number']}'s head ({heads['core'][:7]}), "
+                          f"until it merges")
+    push(f"{head}:refs/heads/{branch}", cwd=mac_dir)
     pairing = "" if core_pr is None else (
         f"\n\n**The core's change** is {CORE_REPO}#{core_pr['number']}. This PR pins its head, so its mac-test runs "
         f"the app on it; its lint (core-pin) fails until that merges (AGENTS.md rule 16). The pipeline merges the "
@@ -935,8 +992,10 @@ PULL = """query($owner: String!, $name: String!, $number: Int!) {
     author { login } headRepository { nameWithOwner }
     commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
       __typename
-      ... on CheckRun { name status conclusion startedAt isRequired(pullRequestNumber: $number) }
-      ... on StatusContext { context state isRequired(pullRequestNumber: $number) } } } } } } } } } }"""
+      ... on CheckRun { name status conclusion startedAt isRequired(pullRequestNumber: $number)
+                        checkSuite { app { databaseId } workflowRun { workflow { resourcePath } } } }
+      ... on StatusContext { context state isRequired(pullRequestNumber: $number) creator { login } }
+    } } } } } } } } }"""
 
 
 def agent_pr(number: int) -> dict | None:
@@ -974,28 +1033,33 @@ def pair_refused(core: dict, mac: dict) -> str | None:
     return None
 
 
-def latest_runs(pr: dict) -> dict[str, tuple[str, str]]:
-    """Each check run's latest (by start) on the PR's head: name → (status, conclusion)."""
+def gate_checks(pr: dict) -> list[dict]:
+    """The checks on the PR's head that count (ACTIONS_APP, GATE_WORKFLOWS): the gate's workflows' check runs, and the
+    statuses the GitHub Actions bot set. Any other is left out, whatever its name."""
     commit = (pr["commits"]["nodes"] or [{}])[0].get("commit") or {}
-    latest: dict[str, tuple[str, str, str]] = {}
+    workflows = {f"/{pr['repo']}/actions/workflows/{name}" for name in GATE_WORKFLOWS}
+    found = []
     for check in ((commit.get("statusCheckRollup") or {}).get("contexts") or {}).get("nodes") or []:
+        if check["__typename"] == "CheckRun":
+            suite = check.get("checkSuite") or {}
+            ours = (suite.get("app") or {}).get("databaseId") == ACTIONS_APP and \
+                (((suite.get("workflowRun") or {}).get("workflow") or {}).get("resourcePath") in workflows)
+        else:
+            ours = ((check.get("creator") or {}).get("login") or "").removesuffix("[bot]") == ACTIONS_BOT
+        if ours:
+            found.append(check)
+    return found
+
+
+def latest_runs(pr: dict) -> dict[str, tuple[str, str]]:
+    """Each check run's latest (by start) on the PR's head, of those that count: name → (status, conclusion)."""
+    latest: dict[str, tuple[str, str, str]] = {}
+    for check in gate_checks(pr):
         if check["__typename"] == "CheckRun":
             when = check.get("startedAt") or "~"  # not started yet: the newest
             if when >= latest.get(check["name"], ("",))[0]:
                 latest[check["name"]] = (when, check["status"], check.get("conclusion") or "")
     return {name: (status, conclusion) for name, (_, status, conclusion) in latest.items()}
-
-
-def workflow_runs(pr: dict) -> dict[str, str]:
-    """How each gate's workflow went on the PR's head, from its job's check run (App-made PRs start their workflows
-    themselves; nothing is started here): "queued"/"in_progress", "completed" (with success), "unsuccessful"."""
-    latest, runs = latest_runs(pr), {}
-    for job in WORKFLOW_OF.values():
-        if job in latest:
-            status, conclusion = latest[job]
-            runs[job] = status.lower() if status != "COMPLETED" else \
-                "completed" if conclusion == "SUCCESS" else "unsuccessful"
-    return runs
 
 
 def mac_test(pr: dict) -> str:
@@ -1004,12 +1068,13 @@ def mac_test(pr: dict) -> str:
     return "wait" if status != "COMPLETED" else "pass" if conclusion == "SUCCESS" else "fail"
 
 
-def gate_state(pr: dict, runs: dict[str, str]) -> tuple[list[str], list[str]]:
-    """The required checks on the PR's head that failed, and those still to pass: the gate's two, and every other the
-    branch protection requires. A check run again counts as its latest run."""
-    commit = (pr["commits"]["nodes"] or [{}])[0].get("commit") or {}
+def gate_state(pr: dict) -> tuple[list[str], list[str]]:
+    """The required checks on the PR's head that failed, and those still to pass (of those that count): the gate's two,
+    and every other the branch protection requires. A check run again counts as its latest run; the gate's two as their
+    workflow's job (WORKFLOW_OF) went last: running (again), it answers anew; ended without success, it failed, whatever
+    an older status says; ended with success, its status (none: failed)."""
     latest: dict[str, tuple[str, str]] = {}
-    for check in ((commit.get("statusCheckRollup") or {}).get("contexts") or {}).get("nodes") or []:
+    for check in gate_checks(pr):
         if check["__typename"] == "CheckRun":
             name, when = check["name"], check.get("startedAt") or "~"  # not started yet: the newest
             state = "pending" if check["status"] != "COMPLETED" else \
@@ -1019,26 +1084,16 @@ def gate_state(pr: dict, runs: dict[str, str]) -> tuple[list[str], list[str]]:
             state = {"SUCCESS": "pass", "PENDING": "pending", "EXPECTED": "pending"}.get(check["state"], "fail")
         if (check["isRequired"] or name in WORKFLOW_OF) and when >= latest.get(name, ("", ""))[0]:
             latest[name] = (when, state)
-    failed = [name for name, (_, state) in latest.items() if state == "fail"]
-    waiting = [name for name, (_, state) in latest.items() if state == "pending"]
-    for name, workflow in WORKFLOW_OF.items():
-        # Its workflow's latest run ended without success: failed, whatever an older status says.
-        if runs.get(workflow) == "unsuccessful":
-            waiting = [n for n in waiting if n != name]
-            if name not in failed:
-                failed.append(name)
-            continue
-        # A run of its workflow still queued or running (a rerun) answers anew: wait for it, whatever the old status says.
-        if runs.get(workflow) not in (None, "completed"):
-            failed = [n for n in failed if n != name]
-            if name not in waiting:
-                waiting.append(name)
-            continue
-        if name not in latest:  # not reported: fine while its workflow runs, a failure once it ended without it
-            (failed if runs.get(workflow) == "completed" else waiting).append(name)
-    return failed, waiting
-
-
+    states, runs = {name: state for name, (_, state) in latest.items()}, latest_runs(pr)
+    for name, job in WORKFLOW_OF.items():
+        status, conclusion = runs.get(job, ("", ""))
+        if status == "COMPLETED":
+            states[name] = states.get(name, "fail") if conclusion == "SUCCESS" else "fail"
+        elif status:
+            states[name] = "pending"
+        else:
+            states.setdefault(name, "pending")
+    return [n for n, s in states.items() if s == "fail"], [n for n, s in states.items() if s == "pending"]
 
 
 def next_step(core: dict | None, mac: dict | None, pinned: str | None, gate) -> tuple:
@@ -1087,10 +1142,6 @@ def checked(pr: dict, gate) -> tuple:
     return ("merge", pr)
 
 
-def pr_gate(pr: dict) -> tuple[list[str], list[str]]:
-    return gate_state(pr, workflow_runs(pr))
-
-
 def mac_pin(pr: dict) -> str | None:
     """The core's commit that the head of the PR here pins (its Package.resolved)."""
     content = gh("api", f"repos/{REPO}/contents/Package.resolved?ref={pr['headRefOid']}", app=True)
@@ -1104,19 +1155,21 @@ def ref(pr: dict) -> str:
 def repin(pr: dict, sha: str, core: dict, ready: bool) -> None:
     """Moves the pin of the PR here to `sha` (the Core PR's head, or its merge commit) by a computed edit in fresh
     clones (`pin_commit`); when `ready`, marks the PR ready first, so that the push starts its checks, review included.
-    Not when its branch moved since it was read."""
+    Not when its branch moved since it was read (the push's lease is the head read): the next run looks again."""
     mac_dir = scratch_clone(MAC, pr["headRefName"])
     if git("rev-parse", "HEAD", cwd=mac_dir) != pr["headRefOid"]:
         log(f"{ref(pr)} moved since it was read: the pin moves next time")
         return
-    core_dir = scratch_clone(CORE, pr["baseRefName"], checkout=False)
+    core_dir = scratch_clone(CORE, pr["baseRefName"])
     git("fetch", "-q", "origin", core["headRefName"], cwd=core_dir, check=False)  # gone once merged: on the base then
     if ready and pr["isDraft"]:
         set_draft(pr["id"], False)
     what = "merge commit" if ready else "head"
-    pin_commit(mac_dir, core_dir, sha, f"Core: the pin moves to {ref(core)}'s {what} ({sha[:7]})")
-    push(f"HEAD:refs/heads/{pr['headRefName']}", cwd=mac_dir)
-    log(f"{ref(pr)} pins {sha[:7]} now")
+    head = pin_commit(mac_dir, core_dir, pr["headRefOid"], sha, f"Core: the pin moves to {ref(core)}'s {what} "
+                      f"({sha[:7]})")
+    if push(f"{head}:refs/heads/{pr['headRefName']}", cwd=mac_dir,
+            lease=f"refs/heads/{pr['headRefName']}:{pr['headRefOid']}"):
+        log(f"{ref(pr)} pins {sha[:7]} now")
 
 
 def merge_pr(number: int, names: set[str], pr: dict) -> bool:
@@ -1144,6 +1197,16 @@ def finish(number: int) -> None:
     names = {label["name"] for label in issue["labels"]}
     if issue["state"] != "open" or MERGING not in names:
         return
+    try:
+        finish_steps(number, names)
+    except Stuck as stuck:  # this issue's PRs need a person (e.g. `pin_commit`); the next issue goes on
+        log(f"#{number}: stuck: {stuck.reason}\n{stuck.details}")
+        if STUCK not in names:
+            comment(number, f"**Not merged yet:** {stuck.reason}\n\n{stuck.details}\n\n([run]({RUN_URL}))")
+            labels(number, add=[STUCK])
+
+
+def finish_steps(number: int, names: set[str]) -> None:
     for _ in range(3):  # at most: the Core PR merged, the pin moved
         mac = agent_pr(number)
         paired = paired_core(mac["body"]) if mac and mac["state"] == "OPEN" else None
@@ -1151,7 +1214,7 @@ def finish(number: int) -> None:
         if core is not None and (why := pair_refused(core, mac)):
             step = ("gone", f"the core's PR named in #{mac['number']} isn't the pipeline's: {why}")
         else:
-            step = next_step(core, mac, mac_pin(mac) if core else None, pr_gate)
+            step = next_step(core, mac, mac_pin(mac) if core else None, gate_state)
         what = step[0]
         if what == "merge":
             if merge_pr(number, names, step[1]):
@@ -1212,6 +1275,8 @@ def finish_all(numbers: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1] in ("publish", "--finish"):  # GitHub's machine
+        os.environ.update(UBUNTU_GIT)
     if sys.argv[1] == "--finish":
         sys.exit(finish_all(sys.argv[2:]))
     if sys.argv[1] in ("build", "publish") and len(sys.argv) == 4:
