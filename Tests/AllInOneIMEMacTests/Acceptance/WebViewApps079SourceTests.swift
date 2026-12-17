@@ -9,22 +9,32 @@ import Testing
 //
 // R2. Where the shell wakes a Chromium browser's tree with AXEnhancedUserInterface for a read the user asked for, a web
 //     view host is woken the same way, by one rule written once, `ChromiumApps.Known.wakesWithEnhancedUserInterface(_:)`
-//     (declared once, in the Mac library), not a copy per call site. Each of the three places asks it itself, and none
-//     asks `ChromiumApps.isBrowser` (or `isWebViewHost`, which would be the rule copied) any more:
+//     (declared once, in the Mac library), not a copy per call site. Each of the places asks it itself, and none asks
+//     `ChromiumApps.isBrowser` (or `isWebViewHost`, which would be the rule copied) any more:
 //       FrontContextReader.swift: the read that wakes the page (`read(app:pid:pointer:)`): the wake, its release, the
 //         longer budget (`wokenBudget`) and the wait for the focused element (`builtFocus`), each by the rule;
-//       SelectedText.swift: `readSelectionAfterKey`'s choice of the read that wakes the page;
 //       PageContextReader.swift: the left-over release at launch (`releaseLeftOver`).
-// R4. No switch outside such a read: the rule is asked in those three files only, the page tree is woken
+//     The spec's first list had a third place, the selection read after a key (SelectedText.swift,
+//     `readSelectionAfterKey`); Addendum 2's R9 takes it out: that read treats a web view host as before 0.7.9, as an
+//     app that is not Chromium, and only a Chromium browser's wakes the page there. Tested by behaviour, in
+//     WebViewApps079SelectionTests.swift, not here.
+// R4 (reworded in Addendum 2). AXEnhancedUserInterface is set in a web view host only by a read of the front window:
+//     the rule is asked in those two files only (and, until R9 is in, SelectedText.swift), the page tree is woken
 //     (`PageContextReader.wake(`) in the files that wake it today only, and every read there that wakes it lets it go
-//     (a `defer` with `PageContextReader.release(`).
+//     (a `defer` with `PageContextReader.release(`). WebViewApps079SelectionTests.swift shows by behaviour that a web
+//     view host's window read sets the switch and lets it go.
 
 struct WebViewApps079SourceTests {
     typealias Source = FollowUpFront078Source
 
     static let rule = "wakesWithEnhancedUserInterface"
-    /// The three places that wake a page's tree for a read (from the repository's root).
-    static let readers = ["FrontContextReader.swift", "SelectedText.swift", "PageContextReader.swift"].map { "\(Source.executable)/\($0)" }
+    /// The places that wake a page's tree by the rule (from the repository's root): the window's read and the left-over
+    /// release (R2, with Addendum 2's R9).
+    static let readers = ["FrontContextReader.swift", "PageContextReader.swift"].map { "\(Source.executable)/\($0)" }
+    /// The selection read after a key: a browser's wakes the page; whether it asks the rule is R9's (see the header).
+    static let selectionRead = "\(Source.executable)/SelectedText.swift"
+    /// The files whose reads wake the page and must let it go: the window's read, and a browser's selection read.
+    static let wakingReads = ["FrontContextReader.swift", "SelectedText.swift"].map { "\(Source.executable)/\($0)" }
 
     /// Whether `code` calls the rule, its declaration left out.
     static func asksRule(_ code: some StringProtocol) -> Bool {
@@ -49,9 +59,9 @@ struct WebViewApps079SourceTests {
         try Source.functions(in: file).filter { $0.body.contains(needle) }
     }
 
-    // MARK: - R2. One rule, asked by the three reads
+    // MARK: - R2. One rule, asked by the window's read and the left-over release
 
-    @Test func r2_theThreeReadsAskTheOneRuleAndNotIsBrowser() throws {
+    @Test func r2_theWindowsReadAndTheLeftOverReleaseAskTheOneRuleAndNotIsBrowser() throws {
         for file in Self.readers {
             let code = try AuditCSource.code(file)
             #expect(Self.asksRule(code), "\(file) doesn't ask ChromiumApps.Known.\(Self.rule)(_:)")
@@ -100,18 +110,6 @@ struct WebViewApps079SourceTests {
         #expect(releases.contains { byRule($0) }, "\(read.name): the page isn't let go by the rule: \(releases)")
     }
 
-    /// The selection read after the "@" key chooses the read that wakes the page by the rule.
-    @Test func r2_theSelectionReadAfterTheKeyChoosesTheWokenReadByTheRule() throws {
-        let file = "\(Source.executable)/SelectedText.swift"
-        let functions = try Source.functions(in: file)
-        let entry = try #require(functions.first { $0.name == "readSelectionAfterKey" }, "no readSelectionAfterKey")
-        #expect(Self.asksRule(entry.body), "readSelectionAfterKey doesn't ask \(Self.rule)")
-        #expect(!Self.names("isBrowser", in: entry.body), "readSelectionAfterKey still asks isBrowser")
-        let waking = functions.filter { $0.body.contains("PageContextReader.wake(") }.map(\.name)
-        #expect(waking.contains { Source.calls($0, in: entry.body) },
-                "readSelectionAfterKey calls none of the reads that wake the page (\(waking))")
-    }
-
     /// The left-over release at launch turns the switch off for a process the rule says yes for.
     @Test func r2_theLeftOverReleaseAsksTheRule() throws {
         let file = "\(Source.executable)/PageContextReader.swift"
@@ -123,9 +121,13 @@ struct WebViewApps079SourceTests {
 
     // MARK: - R4. No switch outside a read the user asked for
 
-    @Test func r4_theRuleIsAskedByTheThreeReadsOnly() throws {
-        let askers = try Self.swiftFiles(under: Source.executable).filter { Self.asksRule(try AuditCSource.code($0)) }
-        #expect(Set(askers) == Set(Self.readers), "the rule asked by \(askers.sorted()), not by \(Self.readers) alone")
+    /// The rule is asked by the window's read and the left-over release, and nowhere else but the selection read after a
+    /// key (whose answer for a web view host is R9's: WebViewApps079SelectionTests.swift).
+    @Test func r4_theRuleIsAskedByTheWindowsReadAndTheLeftOverReleaseOnly() throws {
+        let askers = Set(try Self.swiftFiles(under: Source.executable).filter { Self.asksRule(try AuditCSource.code($0)) })
+        #expect(askers.isSuperset(of: Self.readers), "the rule asked by \(askers.sorted()), not by each of \(Self.readers)")
+        #expect(askers.isSubset(of: Self.readers + [Self.selectionRead]),
+                "the rule asked by \(askers.sorted()), beyond \(Self.readers) (and \(Self.selectionRead))")
     }
 
     @Test func r4_thePageTreeIsWokenWhereItIsTodayOnly() throws {
@@ -137,7 +139,7 @@ struct WebViewApps079SourceTests {
     }
 
     @Test func r4_eachReadThatWakesThePageLetsItGo() throws {
-        for file in Self.readers.prefix(2) {
+        for file in Self.wakingReads {
             let wakers = try Self.functions(in: file, containing: "PageContextReader.wake(")
             #expect(!wakers.isEmpty, "\(file) no longer wakes the page")
             for function in wakers {
