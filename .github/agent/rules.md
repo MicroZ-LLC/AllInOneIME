@@ -6,8 +6,9 @@ agent, CI's quality gate and an independent review merges with no human review. 
 assumed. If the issue can't be done well without an answer (it is ambiguous in a way that matters, or it asks for
 something the repository's rules argue against), stop: reply with status "blocked" and the question.
 
-The pipeline commits your changes with your commit message, pushes them, and runs `swift build`, `make lint` and
-`make test` after you. Don't commit, push or use `gh` yourself.
+The pipeline commits your changes with your commit message, in each repository you changed, pushes them, and runs
+`swift build`, `make lint-local` and `make test` here and `make lint` and `Scripts/test.sh` in the core's folder after
+you. Don't commit, push or use `gh` yourself.
 
 ## The repository's rules
 
@@ -39,9 +40,9 @@ handed off (`@agent`, `@question`'s "continue in"), not built in.
 
 ## Checking your work
 
-- The static checks come in two parts. The local ones: `make swiftlint ratchet strings-check changelog-check
-  scope-check` (SwiftLint against its baseline, the file size ratchet, the string tables, the changelog's fragments,
-  the test scope's table); run them first, and until they pass. The pinned gate: `make core-resolved core-pin` (the
+- The static checks come in two parts. The local ones: `make lint-local` (SwiftLint against its baseline, the file
+  size ratchet, the string tables, the changelog's fragments, the test scope's table, the pipeline's own test); run
+  them first, and until they pass. The pinned gate: `make core-resolved core-pin` (the
   committed pin, SwiftPM's checkout of it, and the pin on the Core repository's release branch). `make lint` is both.
   - You changed only this repository (the core not edited): `make lint`, until it passes.
   - The core is edited (`swift package edit`, as the pipeline sets it up): the local checks only. The pinned gate
