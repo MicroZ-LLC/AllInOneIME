@@ -246,9 +246,7 @@ public final class SettingsService: @unchecked Sendable {
             let built = build()
             guard let field = built.document.field(id) else { return .failure(Self.unknown(id)) }
             if let problem = built.document.loadError.map({ Self.broken($0, id) }) { return .failure(problem) }
-            guard field.readOnly != true, let setter = built.setters[id] else {
-                return .failure(SettingsProblem(.notChangeable, field: id, message: Self.notChangeable))
-            }
+            guard field.readOnly != true, let setter = built.setters[id] else { return .failure(Self.problem(.notChangeable, id)) }
             var value = value
             if let shown {
                 switch Self.edited(value, shown: shown, of: field, rules: .init(platform)) {
@@ -361,11 +359,15 @@ public final class SettingsService: @unchecked Sendable {
     /// `cancel`: what runs for the field (and the item, if one is named) stopped. Nothing running (done already):
     /// nothing to do.
     private func cancel(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
-        let stopped = runs.keys.filter { $0.field == action.field && (action.item == nil || $0.item == action.item) }
-        guard !stopped.isEmpty else { return .success(SettingsActionOutcome()) }
-        for run in stopped { runs.removeValue(forKey: run)?.stop(Self.cancelled(run.field)) }
-        revisionValue += 1
+        if stop(field: action.field, where: { action.item == nil || $0 == action.item }) { revisionValue += 1 }
         return .success(SettingsActionOutcome())
+    }
+
+    /// The runs of `field` whose item `item` picks stopped, each answered `cancelled`; whether there were any.
+    private func stop(field: String, where item: (String?) -> Bool) -> Bool {
+        let stopped = runs.keys.filter { $0.field == field && item($0.item) }
+        for run in stopped { runs.removeValue(forKey: run)?.stop(Self.cancelled(field)) }
+        return !stopped.isEmpty
     }
 
     /// The actions done at once.
@@ -395,7 +397,7 @@ public final class SettingsService: @unchecked Sendable {
         case SettingsAction.remove: return changing { remove(action) }
         case SettingsAction.save, SettingsAction.delete: return changing { command(action) }
         case SettingsAction.cancel: return changing { cancel(action) }
-        default: return .failure(SettingsProblem(.notChangeable, field: action.field, message: Self.notChangeable))
+        default: return .failure(Self.problem(.notChangeable, action.field))
         }
     }
 
@@ -410,7 +412,7 @@ public final class SettingsService: @unchecked Sendable {
             if action.name == SettingsAction.cancel, actions.contains(where: Self.longActions.contains) { return .success(field) }
             guard field.actions?.contains(action.name) == true
                     || (action.item != nil && field.items?.contains { $0.actions?.contains(action.name) == true } == true) else {
-                return .failure(SettingsProblem(.notChangeable, field: action.field, message: Self.notChangeable))
+                return .failure(Self.problem(.notChangeable, action.field))
             }
             return .success(field)
         }
@@ -499,9 +501,7 @@ public final class SettingsService: @unchecked Sendable {
         case "provider.test":
             status = await SettingsStore.testConnection(config, loadCredentials: loadCredentials)
         case "notes.notion":
-            guard action.value == nil || action.value?.string != nil else {
-                return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
-            }
+            guard action.value == nil || action.value?.string != nil else { return .failure(Self.problem(.badValue, action.field)) }
             let kept = locked { store.config.notes.notion }
             do {
                 let target = try await SettingsStore.resolveNotion(link: action.value?.string ?? "", kept: kept, session: notionSession)
@@ -517,9 +517,14 @@ public final class SettingsService: @unchecked Sendable {
         // Stopped (`cancel`, or another run of it): what it found isn't shown.
         guard !Task.isCancelled else { return .failure(Self.cancelled(action.field)) }
         locked { tests[action.field] = status }  // shown with the revision `running` moves when it is done
+        return Self.answer(status, action.field)
+    }
+
+    /// A test's answer: passed, its text after a ✓; failed, a `failed` problem, its text after a ✗.
+    private static func answer(_ status: SettingsStore.TestStatus, _ field: String) -> Result<SettingsActionOutcome, SettingsProblem> {
         switch status {
         case let .passed(text): return .success(SettingsActionOutcome(message: "✓ " + text))
-        case let .failed(text): return .failure(SettingsProblem(.failed, field: action.field, message: "✗ " + text))
+        case let .failed(text): return .failure(SettingsProblem(.failed, field: field, message: "✗ " + text))
         case .idle, .running: return .success(SettingsActionOutcome())
         }
     }
@@ -539,23 +544,21 @@ public final class SettingsService: @unchecked Sendable {
         case let .string(text)?: (sample, confirmed) = (text, false)
         case let .object(keys)? where keys["sample"].map { $0.string != nil } ?? true:
             (sample, confirmed) = (keys["sample"]?.string ?? "", keys["confirmed"]?.bool == true)
-        default: return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
+        default: return .failure(Self.problem(.badValue, action.field))
         }
         guard let command = config.customCommands.first(where: { $0.name.lowercased() == action.item?.lowercased() }),
               CommandTrial.offered(command.type) else {
-            return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
+            return .failure(Self.problem(.badValue, action.field))
         }
         if CommandTrial.asks(command.type), !confirmed {
             return .failure(SettingsProblem(.confirm, field: action.field, message: CommandTrial.confirmation(config)))
         }
         let ask = commandTestAI ?? { command, sample in try await CommandTrial.ask(command, sample: sample, config: config) }
-        let status: SettingsStore.TestStatus, answer: Result<SettingsActionOutcome, SettingsProblem>
+        let status: SettingsStore.TestStatus
         do {
-            let output = try await CommandTrial.run(command, sample: sample, ask: ask)
-            (status, answer) = (.passed(output), .success(SettingsActionOutcome(message: "✓ " + output)))
+            status = .passed(try await CommandTrial.run(command, sample: sample, ask: ask))
         } catch {
-            let reason = UIText.describe(error)
-            (status, answer) = (.failed(reason), .failure(SettingsProblem(.failed, field: action.field, message: "✗ " + reason)))
+            status = .failed(UIText.describe(error))
         }
         // Stopped (`cancel`, another run of it, the command saved or deleted: `forgetTest`), or the command isn't the one
         // it ran any more (config.json changed by something else meanwhile): what it found isn't shown. Asked under the
@@ -567,7 +570,7 @@ public final class SettingsService: @unchecked Sendable {
             tests[SettingsSchema.testKey(action.field, item: command.name)] = status
             return true
         }
-        return shown ? answer : .failure(Self.cancelled(action.field))
+        return shown ? Self.answer(status, action.field) : .failure(Self.cancelled(action.field))
     }
 
     /// The plugin library opened: what it offers this version.
@@ -593,7 +596,7 @@ public final class SettingsService: @unchecked Sendable {
                 return .success(SettingsActionOutcome())
             }
             guard let entry = locked({ codingEntries?.first { $0.language == action.item } }) else {
-                return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
+                return .failure(Self.problem(.badValue, action.field))
             }
             try await codingLibrary.install(entry)
             if Task.isCancelled { changing { revisionValue += 1 } }
@@ -610,7 +613,7 @@ public final class SettingsService: @unchecked Sendable {
     private func install(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
         guard store.persists else { return .success(SettingsActionOutcome()) }
         guard let entry = locked({ libraryEntries?.first { $0.name == action.item } }) else {
-            return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
+            return .failure(Self.problem(.badValue, action.field))
         }
         let fresh = library.status(of: entry) == .notInstalled
         // Installed, though cancelled meanwhile: done, and shown. Not installed: cancelled, or why.
@@ -633,7 +636,7 @@ public final class SettingsService: @unchecked Sendable {
     /// An installed plugin removed.
     private func remove(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
         guard let plugin = PluginStore.load(from: library.directory).plugins.first(where: { $0.name == action.item }) else {
-            return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
+            return .failure(Self.problem(.badValue, action.field))
         }
         if let error = store.uninstall(plugin) { return .failure(SettingsProblem(.failed, field: action.field, message: error)) }
         revisionValue += 1
@@ -648,7 +651,7 @@ public final class SettingsService: @unchecked Sendable {
         if action.name == SettingsAction.delete, let item = action.item, item.hasPrefix(CustomCommand.Refused.itemPrefix) {
             let refused = store.config.refusedCustomCommands
             guard let index = Int(item.dropFirst(CustomCommand.Refused.itemPrefix.count)), refused.indices.contains(index) else {
-                return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
+                return .failure(Self.problem(.badValue, action.field))
             }
             return saving(action.field) {
                 store.deleteRefusedCommand(refused[index])
@@ -657,7 +660,7 @@ public final class SettingsService: @unchecked Sendable {
         }
         if action.name == SettingsAction.delete {
             guard let name = action.item, store.config.customCommands.contains(where: { $0.name.lowercased() == name.lowercased() }) else {
-                return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
+                return .failure(Self.problem(.badValue, action.field))
             }
             forgetTest(action.field, name)  // its last Test run's, of a command now gone
             return saving(action.field) {
@@ -676,7 +679,7 @@ public final class SettingsService: @unchecked Sendable {
         }
         guard let value = definition, let data = try? JSONEncoder().encode(value),
               let command = try? JSONDecoder().decode(CustomCommand.self, from: data) else {
-            return .failure(SettingsProblem(.badValue, field: action.field, message: Self.badValue))
+            return .failure(Self.problem(.badValue, action.field))
         }
         let plugins = PluginStore.load(from: library.directory).plugins.map(\.name)
         if let problem = command.problem(among: store.otherCommands(than: action.item), plugins: plugins,
@@ -695,9 +698,7 @@ public final class SettingsService: @unchecked Sendable {
     /// (answered `cancelled`): what either found was the command's as it was, never the one's of that name after.
     private func forgetTest(_ field: String, _ name: String) {
         tests[SettingsSchema.testKey(field, item: name)] = nil
-        let stopped = runs.keys.filter { $0.field == field && $0.item?.lowercased() == name.lowercased() }
-        for run in stopped { runs.removeValue(forKey: run)?.stop(Self.cancelled(field)) }
-        if !stopped.isEmpty { revisionValue += 1 }
+        if stop(field: field, where: { $0?.lowercased() == name.lowercased() }) { revisionValue += 1 }
     }
 
     // MARK: Checks
@@ -705,6 +706,11 @@ public final class SettingsService: @unchecked Sendable {
     static var notChangeable: String { tr("这个设置不能这样改", "This setting isn't changed this way") }
     static var noKey: String { tr("没有 key，什么都没保存", "No key: nothing was saved") }
     static var badValue: String { tr("这个设置不接受这个值", "This setting doesn't take that value") }
+
+    /// A `notChangeable` problem with its message, or a `badValue` one with its message.
+    static func problem(_ code: SettingsProblem.Code, _ field: String?) -> SettingsProblem {
+        SettingsProblem(code, field: field, message: code == .notChangeable ? notChangeable : badValue)
+    }
 
     static func cancelled(_ id: String?) -> SettingsProblem {
         SettingsProblem(.cancelled, field: id, message: tr("已取消", "Cancelled"))
@@ -770,7 +776,7 @@ public final class SettingsService: @unchecked Sendable {
             guard case let .array(values) = value, values.allSatisfy({ $0.string != nil }) else { return bad() }
             return nil
         case .secret, .items, .info, .button:
-            return SettingsProblem(.notChangeable, field: field.id, message: notChangeable)
+            return problem(.notChangeable, field.id)
         }
     }
 
@@ -791,14 +797,12 @@ public final class SettingsService: @unchecked Sendable {
             guard field.kind == .words, field.text != nil, let line = value.string else { return value.strings }
             return field.ordered == true ? CustomCommand.arguments(fromCommandLine: line, rules: rules) : RedactionSettings.words(from: line)
         }
-        guard [.words, .choices].contains(field.kind), let shown = list(shown) else {
-            return .failure(SettingsProblem(.badValue, field: field.id, message: badValue))
-        }
+        guard [.words, .choices].contains(field.kind), let shown = list(shown) else { return .failure(problem(.badValue, field.id)) }
         // Not merged: the value as it came (a line too, which the setter splits), if nothing changed since.
         if field.kind == .words, field.ordered == true {
             return now == shown ? .success(value) : .failure(stale(field.id))
         }
-        guard let list = list(value) else { return .failure(SettingsProblem(.badValue, field: field.id, message: badValue)) }
+        guard let list = list(value) else { return .failure(problem(.badValue, field.id)) }
         switch field.kind {
         case .words:
             return .success(.array(RedactionSettings.edited(now, to: list, shown: shown).map(AIConfig.JSONValue.string)))
