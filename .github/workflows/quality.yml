@@ -219,6 +219,8 @@ jobs:
         run: |
           pins=$(grep -E '^[A-Z_]+_(VERSION|TAG|TARBALL|ZIP|SHA256|COMMIT) +:=' Makefile | shasum | cut -c1-12)
           echo "ALLINONEIME_THIRDPARTY=$RUNNER_TOOL_CACHE/allinoneime/thirdparty-$pins" >> "$GITHUB_ENV"
+      - name: This Mac can be typed on (its screen is not locked)
+        run: Scripts/check-runner-screen.sh
       - name: make test-mac, offline
         run: |
           # No key or account reaches the tests: every provider's key, AWS's (make test-mac also points its files at
