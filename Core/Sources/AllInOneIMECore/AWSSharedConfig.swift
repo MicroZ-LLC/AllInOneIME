@@ -135,25 +135,37 @@ public enum AWSSharedConfig {
     static func parseINI(_ text: String, isConfigFile: Bool) -> [String: [String: String]] {
         var sections: [String: [String: String]] = [:]
         var current: String?
+        scanINI(text) { header in
+            var name = header
+            if isConfigFile, name.hasPrefix("profile ") {
+                name = String(name.dropFirst("profile ".count)).trimmingCharacters(in: .whitespaces)
+            }
+            current = name
+            if sections[name] == nil { sections[name] = [:] }
+        } setting: { key, value in
+            guard let section = current else { return }
+            sections[section]?[key] = value
+        }
+        return sections
+    }
+
+    /// The lines of an AWS CLI file as the CLI reads them: `section` told each `[header]` (what is inside the brackets,
+    /// trimmed), `setting` each `key = value` line after it (the key trimmed and lowercased, the value trimmed). Indented
+    /// lines (nested settings such as `s3 =` blocks), comments (`#`, `;`), empty lines and lines without `=` are skipped.
+    static func scanINI(_ text: String, section: (String) -> Void, setting: (_ key: String, _ value: String) -> Void) {
         for rawLine in text.components(separatedBy: .newlines) {
             if let first = rawLine.first, first == " " || first == "\t" { continue }
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") || line.hasPrefix(";") { continue }
             if line.hasPrefix("[") && line.hasSuffix("]") {
-                var name = String(line.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
-                if isConfigFile, name.hasPrefix("profile ") {
-                    name = String(name.dropFirst("profile ".count)).trimmingCharacters(in: .whitespaces)
-                }
-                current = name
-                if sections[name] == nil { sections[name] = [:] }
+                section(String(line.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces))
                 continue
             }
-            guard let section = current, let eq = line.firstIndex(of: "=") else { continue }
+            guard let eq = line.firstIndex(of: "=") else { continue }
             let key = line[..<eq].trimmingCharacters(in: .whitespaces).lowercased()
             let value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-            sections[section]?[key] = value
+            setting(key, value)
         }
-        return sections
     }
 
     private static func nonEmpty(_ s: String?) -> String? {

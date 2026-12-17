@@ -177,11 +177,7 @@ public struct BedrockClient: Sendable {
 
     /// bedrock-runtime's address in `region`, without a path: what the requests there go to.
     public static func origin(region: String) throws -> URL {
-        guard !region.isEmpty,
-              region.unicodeScalars.allSatisfy({ CharacterSet.lowercaseLetters.contains($0) && $0.isASCII
-                  || CharacterSet.decimalDigits.contains($0) && $0.isASCII || $0 == "-" }),
-              let url = URL(string: "https://bedrock-runtime.\(region).amazonaws.com")
-        else {
+        guard AWSRegion.isValid(region), let url = URL(string: "https://bedrock-runtime.\(region).amazonaws.com") else {
             throw BedrockError.invalidRegion(region)
         }
         return url

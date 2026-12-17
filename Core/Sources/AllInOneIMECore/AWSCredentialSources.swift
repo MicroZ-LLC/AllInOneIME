@@ -152,8 +152,7 @@ public enum AWSSTS {
     /// `https://sts.<region>.amazonaws.com/` (`.amazonaws.com.cn` in China); a region with anything but lowercase letters,
     /// digits and dashes is refused.
     public static func endpoint(region: String) throws -> URL {
-        guard AWSRegion.isValid(region) else { throw BedrockError.invalidRegion(region) }
-        let suffix = region.hasPrefix("cn-") ? "amazonaws.com.cn" : "amazonaws.com"
+        let suffix = try AWSRegion.domain(region)
         return URL(string: "https://sts.\(region).\(suffix)/")!
     }
 
@@ -269,8 +268,7 @@ public enum AWSSSO {
     /// `x-amz-sso_bearer_token`.
     public static func roleCredentialsRequest(region: String, accountId: String, roleName: String, token: String,
                                               timeout: TimeInterval = 20) throws -> URLRequest {
-        guard AWSRegion.isValid(region) else { throw BedrockError.invalidRegion(region) }
-        let suffix = region.hasPrefix("cn-") ? "amazonaws.com.cn" : "amazonaws.com"
+        let suffix = try AWSRegion.domain(region)
         let query = "role_name=\(SigV4Signer.uriEncode(roleName))&account_id=\(SigV4Signer.uriEncode(accountId))"
         var request = URLRequest(url: URL(string: "https://portal.sso.\(region).\(suffix)/federation/credentials?\(query)")!,
                                  timeoutInterval: timeout)
@@ -304,6 +302,13 @@ enum AWSRegion {
         !region.isEmpty && region.unicodeScalars.allSatisfy {
             $0.isASCII && (CharacterSet.lowercaseLetters.contains($0) || CharacterSet.decimalDigits.contains($0) || $0 == "-")
         }
+    }
+
+    /// The domain AWS's endpoints in `region` are under: amazonaws.com, amazonaws.com.cn in China. A region that can't go
+    /// into a host name (`isValid`) is refused (`BedrockError.invalidRegion`).
+    static func domain(_ region: String) throws -> String {
+        guard isValid(region) else { throw BedrockError.invalidRegion(region) }
+        return region.hasPrefix("cn-") ? "amazonaws.com.cn" : "amazonaws.com"
     }
 }
 

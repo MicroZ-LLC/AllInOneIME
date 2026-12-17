@@ -179,46 +179,37 @@ public struct AWSProfileFiles: Equatable, Sendable {
         var current: Target?
         // `[profile default]` wins over `[default]` in the config file, as in the AWS CLI.
         var explicitDefault = false
-        for rawLine in text.components(separatedBy: .newlines) {
-            if let first = rawLine.first, first == " " || first == "\t" { continue }
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix(";") { continue }
-            if line.hasPrefix("[") && line.hasSuffix("]") {
-                let name = String(line.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
-                func after(_ prefix: String) -> String? {
-                    guard name.hasPrefix(prefix) else { return nil }
-                    let rest = name.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
-                    return rest.isEmpty ? nil : rest
-                }
-                if isConfig, let profile = after("profile ") {
-                    if profile == "default" {
-                        if !explicitDefault { profiles["default"] = [:] }
-                        explicitDefault = true
-                    }
-                    current = .profile(profile)
-                } else if isConfig, let session = after("sso-session ") {
-                    current = .session(session)
-                } else if isConfig, name.hasPrefix("services ") || name == "plugins" {
-                    current = .ignored
-                } else if isConfig, name == "default", explicitDefault {
-                    current = .ignored
-                } else {
-                    current = name.isEmpty ? .ignored : .profile(name)
-                }
-                switch current {
-                case let .profile(p)? where profiles[p] == nil: profiles[p] = [:]
-                case let .session(s)? where sessions[s] == nil: sessions[s] = [:]
-                default: break
-                }
-                continue
+        AWSSharedConfig.scanINI(text) { name in
+            func after(_ prefix: String) -> String? {
+                guard name.hasPrefix(prefix) else { return nil }
+                let rest = name.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+                return rest.isEmpty ? nil : rest
             }
-            guard let target = current, let eq = line.firstIndex(of: "=") else { continue }
-            let key = line[..<eq].trimmingCharacters(in: .whitespaces).lowercased()
-            let value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-            switch target {
-            case let .profile(p): profiles[p]?[key] = value
-            case let .session(s): sessions[s]?[key] = value
-            case .ignored: break
+            if isConfig, let profile = after("profile ") {
+                if profile == "default" {
+                    if !explicitDefault { profiles["default"] = [:] }
+                    explicitDefault = true
+                }
+                current = .profile(profile)
+            } else if isConfig, let session = after("sso-session ") {
+                current = .session(session)
+            } else if isConfig, name.hasPrefix("services ") || name == "plugins" {
+                current = .ignored
+            } else if isConfig, name == "default", explicitDefault {
+                current = .ignored
+            } else {
+                current = name.isEmpty ? .ignored : .profile(name)
+            }
+            switch current {
+            case let .profile(p)? where profiles[p] == nil: profiles[p] = [:]
+            case let .session(s)? where sessions[s] == nil: sessions[s] = [:]
+            default: break
+            }
+        } setting: { key, value in
+            switch current {
+            case let .profile(p)?: profiles[p]?[key] = value
+            case let .session(s)?: sessions[s]?[key] = value
+            case .ignored?, nil: break
             }
         }
         return (profiles, sessions)
