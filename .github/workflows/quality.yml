@@ -38,6 +38,8 @@ env:
   # The base whose baselines a change may only lower, and that the tests a change needs are worked out against: the
   # PR's, or the pipeline's (none for a push).
   BASE: ${{ github.base_ref || inputs.base }}
+  # A push's previous commit: the core's pin may not move back from it (make lint's core-pin; empty for a new branch).
+  BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
 
 jobs:
   lint:
@@ -67,7 +69,11 @@ jobs:
           key: lint-build-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: lint-build-${{ runner.os }}-
       - name: make lint
-        run: make -k lint ${BASE:+LINT_BASE=origin/$BASE}
+        # core-resolved first: the committed pin before SwiftPM reads it, then the cached .build's checkout of the core
+        # (restored from another pin, maybe) at the pin, unchanged, before any of its scripts runs.
+        run: |
+          case $BEFORE in *[!0]*) ;; *) BEFORE= ;; esac
+          make -k lint ${BASE:+LINT_BASE=origin/$BASE} ${BEFORE:+CORE_PIN_BASE=$BEFORE}
 
   changes:
     # Which test jobs the change needs. On GitHub's machine: it only reads the paths the change touched.
@@ -125,6 +131,10 @@ jobs:
         run: |
           pins=$(grep -E '^[A-Z_]+_(VERSION|TAG|TARBALL|ZIP|SHA256|COMMIT) +:=' Makefile | shasum | cut -c1-12)
           echo "ALLINONEIME_THIRDPARTY=$RUNNER_TOOL_CACHE/allinoneime/thirdparty-$pins" >> "$GITHUB_ENV"
+      - name: The core's pin and checkout, before any of its scripts runs
+        # Package.swift and Package.resolved agree, resolving changes neither, and .build's checkout of the core (kept
+        # between runs, from other pins too) is at the pin with nothing changed (Scripts/core-resolved.sh).
+        run: make core-resolved
       - name: make test-mac, offline
         run: |
           # No key or account reaches the tests: every provider's key, AWS's (make test-mac also points its files at
