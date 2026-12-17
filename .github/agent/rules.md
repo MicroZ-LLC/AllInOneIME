@@ -18,11 +18,15 @@ was approved by the maintainer who labelled it.
 
 ## The product
 
-AllInOneIME is a macOS input method (InputMethodKit) with Rime pinyin and AI `@` commands. `Core/` is the core every
-platform shares, a Swift package of its own (`Sources/` and `Tests/` inside it; on a branch from before 0.6.5 they are
-in the root): `Core/Sources/AllInOneIMECore` is the logic, with no AppKit (Composer is the input state machine, Command
-the `@` commands, Config `config.json`); `Sources/AllInOneIME` is the input method process and its settings window;
-README.md describes every feature. Features finish in seconds, in place, in one step, with no setup; bigger jobs are
+AllInOneIME is a macOS input method (InputMethodKit) with Rime pinyin and AI `@` commands, in two repositories. This
+one is the macOS app: `Sources/AllInOneIME` is the input method process and its settings window, `Sources/AllInOneIMEMac`
+what only the Mac has; README.md describes every feature. The core every platform shares is MicroZ-LLC/AllInOneIME-Core,
+a Swift package of its own that this one pins (`coreRevision` in `Package.swift`, and `Package.resolved`): its
+`Sources/AllInOneIMECore` is the logic, with no AppKit (Composer is the input state machine, Command the `@` commands,
+Config `config.json`), with its tests in its `Tests/`. The pipeline checks the core's repository out beside this one
+and puts it in place of the pinned one (`swift package edit allinoneime-core --path <that clone>`), so you see one
+tree: the core's folder is the one `Scripts/core-dir.sh` prints, and a change to the core is made there. After you,
+the pipeline opens a pull request in each repository you changed. Features finish in seconds, in place, in one step, with no setup; bigger jobs are
 handed off (`@agent`, `@question`'s "continue in"), not built in.
 
 ## In the pipeline
@@ -35,16 +39,19 @@ handed off (`@agent`, `@question`'s "continue in"), not built in.
 
 ## Checking your work
 
-- `make lint` runs the static checks (SwiftLint against its baseline, the file size ratchet, the core's portability
-  guards, the string tables) in under a minute: run it first. `make test` runs every unit and Rime test, the core's and
-  the app's (a few minutes); while you iterate, `swift test --package-path Core --filter Name` for the core's tests,
-  `swift test --filter Name` for the app's. `swift build` builds every target of the app, the core's they use included.
+- `make lint` runs the static checks (SwiftLint against its baseline, the file size ratchet, the string tables, the
+  core's pin) in under a minute: run it first. Its `core-pin` fails while the core has changes not merged in its
+  repository yet, which is expected: the pipeline merges the core's pull request first. The core's own checks are
+  `make lint` and `make test` in the core's folder. `make test` here runs every unit and Rime test of the app, and the
+  core's tests that run the input method (a few minutes); while you iterate, `swift test --package-path
+  "$(Scripts/core-dir.sh)" --filter Name` for the core's tests, `swift test --filter Name` for the app's. `swift build`
+  builds every target of the app, the core's they use included.
 - The settings window: `make app`, then `build/AllInOneIME.app/Contents/MacOS/AllInOneIME --settings-image DIR` (add
   `zh` for Chinese) renders its pages to PNG files you can look at. Delete `build/AllInOneIME.app` afterwards.
 - Not possible on this Mac: `make selftest` (needs a Bedrock key), `make realtest` and `make install` (need an
   installed input method and Accessibility). Don't run them.
-- Tests under `Core/Tests/*/Acceptance/` and `Tests/*/Acceptance/` are written by a separate agent from the issue. The
-  pipeline puts them back if anyone else changes them: make the code pass them, and if you think one is wrong, say so
+- Tests under `Tests/*/Acceptance/`, here and in the core's folder, are written by a separate agent from the issue.
+  The pipeline puts them back if anyone else changes them: make the code pass them, and if you think one is wrong, say so
   in your summary.
 
 ## Docs, for changes a user would notice

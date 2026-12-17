@@ -28,15 +28,16 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
 
 ## Code
 
-5. **The core stays portable.** `Core/` builds on its own (no path above it), and `Core/Sources` imports no AppKit,
-   UIKit or other Apple-only framework outside `Platform/Apple/` (wholly under `#if canImport`), starts processes only
-   through the ProcessLauncher, and guards FoundationNetworking **(checked: `make lint`, `make test`'s iOS build)**.
-   Logic goes in the core, with unit tests (Swift Testing). *Why: every platform shares the core.*
+5. **The core stays portable.** The core (MicroZ-LLC/AllInOneIME-Core, rule 19) builds on its own (no path above
+   it), and its `Sources/` imports no AppKit, UIKit or other Apple-only framework outside `Platform/Apple/` (wholly
+   under `#if canImport`), starts processes only through the ProcessLauncher, and guards FoundationNetworking
+   **(checked: the Core repository's `make lint` and its `make test`'s iOS build)**. Logic goes in the core, with unit
+   tests (Swift Testing). *Why: every platform shares the core.*
 6. **Never block the main thread** on file or network I/O, a process (`waitUntilExit`), a semaphore, a sleep or
    `DispatchQueue.main.sync` **(checked for new calls: SwiftLint `blocking_call`)**. Where one runs on another thread,
    disable the rule on that line and say which thread. *Why: InputMethodKit calls in on the main thread; a wait there
    freezes typing in every app.*
-7. **No crash shortcuts in shipped code** (`Sources/`, `Core/Sources/`): no `try!`, `as!`, force unwrap, `[unowned
+7. **No crash shortcuts in shipped code** (`Sources/`, in both repositories): no `try!`, `as!`, force unwrap, `[unowned
    self]`, or empty `catch`/`if`/`else` (a comment inside saying why it's empty is fine) **(checked: SwiftLint)**. In
    tests use `throws` and `#require`. *Why: a crash in an input method takes the user's typing with it.*
 8. **Small units.** New functions at most 60 lines of code, complexity 15, types 400 lines, files 400 lines of code
@@ -51,9 +52,10 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
 
 ## Tests
 
-11. **Acceptance tests are the spec's.** Files under `Core/Tests/*/Acceptance/` and `Tests/*/Acceptance/` are written
-    only by a separate agent (or person) from the issue's text; whoever implements the change never edits them (the
-    pipeline puts them back). If one looks wrong, say so in the PR. *Why: the implementer can't grade their own work.*
+11. **Acceptance tests are the spec's.** Files under `Tests/*/Acceptance/`, in this repository and in the Core
+    repository, are written only by a separate agent (or person) from the issue's text; whoever implements the change
+    never edits them (the pipeline puts them back). If one looks wrong, say so in the PR. *Why: the implementer can't
+    grade their own work.*
 12. **Tests are offline and free**: no network, no paid AI call, no real credentials. Stub the provider; `make test`
     points the AWS files at nothing **(checked: CI runs the tests with no keys)**. Live tests run only behind their
     `ALLINONEIME_*_LIVE=1` switch. *Why: CI runs on every PR; a real request costs money and flakes.*
@@ -76,18 +78,27 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
 ## Process
 
 16. **Every change passes the same gate**: `make lint` (static checks) and `make test`, together `make check`, run by
-    CI (`.github/workflows/quality.yml`) on every PR into `mainline` or `release-*`, plus the independent review.
-    Nothing merges around them, the pipeline included. `make test` is `make test-core` (the core's tests, which CI
-    runs on GitHub's Linux and macOS machines) and `make test-mac` (the Mac's, on the Mac mini); a PR runs those its
-    paths can affect (`Scripts/test-scope.sh`), a push both. Core work can be tested on Linux too:
-    `Core/Scripts/test.sh`. *Why: quality by machines, not memory.*
-17. **Baselines only go down.** `.swiftlint.baseline.json` and `Scripts/oversized-files.txt` hold today's debt; after
-    fixing some, `make lint-baseline` lowers them. A PR that raises them fails CI **(checked)**. *Why: a ratchet.*
+    CI (`.github/workflows/quality.yml`, each repository's own) on every PR into `mainline` or `release-*`, plus the
+    independent review. Nothing merges around them, the pipeline included. Here `make test` is `make test-mac` (on the
+    Mac mini), which also runs the pinned core's tests that need the input method or the Mac mini; the core's own
+    `make test` runs in the Core repository's gate, on GitHub's machines (on Linux: its `Scripts/test.sh`). A PR runs
+    the tests its paths can affect (`Scripts/test-scope.sh`), a push all of them. A change that needs both
+    repositories is a Core PR first, then a PR here that pins its head (`coreRevision` in `Package.swift`, then `swift
+    package resolve`): `make lint`'s `core-pin` fails until the Core PR is merged (with a merge commit), so they merge
+    in that order. *Why: quality by machines, not memory.*
+17. **Baselines only go down.** Each repository's `.swiftlint.baseline.json` and `Scripts/oversized-files.txt` hold
+    its debt today; after fixing some, `make lint-baseline` lowers them. A PR that raises them fails CI **(checked)**.
+    *Why: a ratchet.*
 18. **Commit messages** read like the repository's: `Area: what changed, as the user sees it`, plain English, no
     `feat:` prefix. Code, comments and commits are in English.
-19. **Windows lives elsewhere**: the Windows shell moved, with its history, to MicroZ-LLC/AllInOneIME-Windows in
-    0.7.5 (on hold); it builds on the core mirrored to MicroZ-LLC/AllInOneIME-Core at each release
-    (`Scripts/mirror-core.sh`). Keep `Core/` standalone for it (rule 5).
+19. **Core lives in AllInOneIME-Core**: the core's only source is MicroZ-LLC/AllInOneIME-Core (since 0.7.9; its
+    branches and versions are this repository's: `mainline`, `release-X.Y.Z`, tags `vX.Y.Z`). This repository
+    depends on it by URL, pinned to a commit on the Core repository's `release-X.Y.Z` during a cycle and to its version
+    (`exact:`, the tag on that commit) at release **(checked: `make lint`'s `core-pin`)**. Its issues are filed here
+    (one tracker), and a change of it reaches users through a pin here, whose PR writes the changelog fragment (rule
+    15). The Windows shell moved, with its history, to MicroZ-LLC/AllInOneIME-Windows in 0.7.5 (on hold); it builds on
+    the core's tags. Keep the core standalone for it (rule 5). *Why: one source of the core, and each app release names
+    the core it shipped.*
 
 ## Bugs
 
