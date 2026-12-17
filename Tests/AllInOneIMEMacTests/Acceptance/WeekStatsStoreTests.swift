@@ -118,7 +118,7 @@ struct WeekStatsStoreTests {
 
     @Test func statsSourcesHaveNoNetworkOrCloudSyncCallSite() throws {
         let files = [
-            Self.repository.appendingPathComponent("Core/Sources/AllInOneIMECore/WeekStats.swift"),
+            try CoreCheckout.file("Sources/AllInOneIMECore/WeekStats.swift"),
             Self.repository.appendingPathComponent("Sources/AllInOneIMEMac/WeekStatsStore.swift"),
             Self.repository.appendingPathComponent("Sources/AllInOneIMEMac/WeekStatsShareImage.swift"),
         ]

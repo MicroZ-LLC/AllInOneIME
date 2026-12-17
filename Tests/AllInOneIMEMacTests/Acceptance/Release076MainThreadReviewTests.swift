@@ -592,7 +592,7 @@ struct Release076MainThreadReviewTests {
         }
 
         // Generic source check on `RimeService.englishDictionary` and `EnglishLoad` (catches any `.wait()`, not just `group.wait()`).
-        let rime = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Core/Sources/AllInOneIMERime/Rime.swift"))
+        let rime = SwiftSourceAudit.stripCommentsAndStrings(try CoreCheckout.text("Sources/AllInOneIMERime/Rime.swift"))
         let serviceGetter = try SwiftSourceAudit.body(of: "public var englishDictionary: EnglishDictionary?", in: rime)
         let loadClass = try SwiftSourceAudit.body(of: "final class EnglishLoad:", in: rime)
         let loadGetter = try SwiftSourceAudit.body(of: "var dictionary: EnglishDictionary?", in: loadClass)

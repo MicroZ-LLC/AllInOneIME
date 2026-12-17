@@ -735,8 +735,8 @@ commands: they share code and preferences, which Settings shows (passwords go to
 command with a switch, and the scripts left out with why.
 
 Raycast's modes map as `fullOutput` → `show`, `compact` and `silent` → `silent`, `inline` with `refreshTime` → a
-status. The whole protocol is in [docs/extensions.md](docs/extensions.md); [Core/Examples/extensions](Core/Examples/extensions)
-has one of each kind. Extensions run code on your Mac: use ones you trust. They run only when you run them (a status
+status. The whole protocol is in [docs/extensions.md](docs/extensions.md); the core's
+[Examples/extensions](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Examples/extensions) has one of each kind. Extensions run code on your Mac: use ones you trust. They run only when you run them (a status
 or a list as you type it), never during secure input, and stop when the input method quits.
 
 #### Extension sources (new)
@@ -1890,14 +1890,13 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 ## Development
 
 ```sh
-make test         # unit tests, plus tests that run the real Rime engine (and make strings-check): make test-core, then make test-mac
-make test-core    # the core's tests and checks alone (Core/); on Linux: Core/Scripts/test.sh
-make test-mac     # the Mac app's tests, the Rime ones among them
-make lint         # the static checks every change passes: SwiftLint and the file size ratchet (new problems only), the core's portability guards, make strings-check
+make test         # unit tests, plus tests that run the real Rime engine (and make strings-check): make test-mac
+make test-mac     # the Mac app's tests, the Rime ones among them, and the pinned core's tests that run the input method
+make lint         # the static checks every change passes: SwiftLint and the file size ratchet (new problems only), make strings-check, the core's pin
 make check        # make lint, then make test: what CI requires of a pull request
 make strings      # adds new interface text to Resources/Localizable.xcstrings, marks what's unused stale
 make pack         # the Chinese language pack: build/packs/zh-pinyin-<version>.tar.xz, its sha256, its packs.json entry
-make packs        # all the language packs: Chinese, and Korean and Hindi from Core/LanguagePacks/ (ko-hangul, hi-phonetic)
+make packs        # all the language packs: Chinese, and Korean and Hindi from the core's LanguagePacks/ (ko-hangul, hi-phonetic)
 make selftest     # drives the input method through a simulated text field: real Bedrock calls
 make realtest     # types into a real app's text field (needs the screen unlocked; takes over the foreground for about 1 minute)
 make screenshots  # regenerates the screenshots in docs/
@@ -1911,36 +1910,42 @@ make update-test  # the in-app updater end to end: a temporary install, a test s
 `make selftest` and `make realtest` don't depend on your settings. The self-test uses a config of its own (Amazon Bedrock with the AWS profile and region from yours, everything else the defaults); the real-app test sets the provider to Bedrock while it runs and puts yours back. What they can't check at the moment is skipped, not failed: live Bedrock checks without credentials for that profile, anything typed while secure input is on (a password field), Apple Intelligence's checks where the on-device model isn't available, and the Electron harness's without `ELECTRON_HARNESS`; a locked screen ends the self-test at once. The summary counts passed, failed and skipped checks, with why each was skipped, and the exit status says how the run went: 0 (PASSED) when every check ran and passed, 1 (FAILED) when one failed, 2 when none failed but some were skipped or couldn't run (INCOMPLETE, or SKIPPED when nothing that types ran; BLOCKED: the real-app test started on a locked screen). 2 isn't a pass: `make selftest` and `make realtest` fail on it too. The self-test's `--…-only` subsets exit the same way, and its last line says the same for scripts: `SELFTEST-RESULT {"passed":N,"failed":N,"skipped":N,"status":"pass|fail|incomplete"}`.
 
 How a real app's field answers the input method can be recorded, to turn into a host profile or a scenario for the
-host tests (`Core/Tests/HostScenarios`): start the input method with `ALLINONEIME_IMK_RECORD` set (`launchctl setenv
+host tests (the core's [Tests/HostScenarios](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Tests/HostScenarios)): start the input method with `ALLINONEIME_IMK_RECORD` set (`launchctl setenv
 ALLINONEIME_IMK_RECORD 1`, then `killall AllInOneIME`; `launchctl unsetenv` and the same to stop), and every call it makes
 of the field (IMK's), with the field's answer and the key it came in, goes to
 `~/Library/Logs/AllInOneIME/imk-recording.jsonl` (or the absolute path given instead of `1`), one JSON object a line,
 until the file is 50 MB. What you type is never in it, only its length. It stays on this Mac, and no setting turns it on.
 
 Interface text is written as `tr("中文", "English")`: Simplified Chinese and English come from the code, other languages
-from the String Catalogs, `Core/Resources/Localizable.xcstrings` for the core's text and `Resources/Localizable.xcstrings`
-for the app's own (merged and compiled into each app by the Makefile with Xcode's `xcstringstool`), keyed by the
+from the String Catalogs, the core's [Resources/Localizable.xcstrings](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings) for the core's
+text (its own `make strings` keeps it, in its repository) and `Resources/Localizable.xcstrings` for the app's own (merged and compiled into each app by the Makefile with Xcode's `xcstringstool`), keyed by the
 English text with `%@` for each interpolation. After adding or changing text, run
 `make strings` (`make test` fails until then; the self-tests' text, in `*SelfTest.swift`, isn't for translators). Where
 one English text means two things (`make strings` reports them, and `make strings-check` fails on them), give one a key
 of its own, a short dotted name for where or how it is used: `tr("删除", "Remove", key: "remove.delete")`; its English is
 the key's English value in the catalog. Adding a language is adding its column to the catalog: reviewed translations,
 one JSON file per language (`"core\t<key>"` or `"app\t<key>"` → its translation), go in with
-`Scripts/import-translations.py <folder>`, which never touches English and refuses a translation whose placeholders aren't
-its key's. The core's own texts take the
+`Scripts/import-translations.py <folder> --core <a clone of the core's repository>`, which never touches English and
+refuses a translation whose placeholders aren't its key's. The core's own texts take the
 interface language's code and look it up the same way (`InterfaceText.lookup`, which each app sets: its `.lproj` bundles
 on macOS; elsewhere `StringCatalog` reads the catalog's tables).
 
-Code layout: the root is the macOS app; `Core/` is the core every platform shares, a Swift package of its own (it
-builds and tests on its own, on macOS, Linux and Windows), mirrored with its history to
-[AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) at each release. The Windows app, on hold, is in
-its own repository, MicroZ-LLC/AllInOneIME-Windows, on that mirror.
+Code layout: this repository is the macOS app; the core every platform shares is a Swift package of its own in its own
+repository, [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) (it builds and tests on its own, on macOS, Linux and Windows: its
+`make check`), with its own pull requests and Quality gate. `Package.swift` here pins it to a commit (`coreRevision`, a
+commit on the core's `release-<version>`; at a release its version, `exact:`, tagged `v<version>` there), and SwiftPM
+checks it out in `.build/checkouts/AllInOneIME-Core` (`Scripts/core-dir.sh` prints where). To build on a change to the
+core, `swift package edit allinoneime-core --path <your clone of it>` (`swift package unedit allinoneime-core` ends it);
+a change that needs both repositories is a core pull request first, then one here that pins its head (`make lint`'s
+`core-pin` fails until the core's is merged; on a branch not named `<version>/<name>` or `release-<version>` it can't tell
+the release, so say it: `make lint LINT_BASE=origin/release-<version>`). The Windows app, on hold, is in its own repository,
+MicroZ-LLC/AllInOneIME-Windows, on the core's tags.
 
-- `Core/Sources/AllInOneIMECore`: Bedrock client, SigV4, prompts, the two-level input state machine (including commands); no AppKit dependency
-- `Core/Sources/AllInOneIMEText`: the interface text and its language (`UIString`, `InterfaceText`, `InterfaceLanguage`, and `StringCatalog`, which reads the catalog where there are no `.lproj` bundles); all the settings launcher links (`AllInOneIMECore` re-exports it)
-- `Core/Sources/AllInOneIMEQuickJS`: QuickJS-ng (its C sources in `Core/Sources/CQuickJS`), the JavaScript of plugins and `@js` where there is no JavaScriptCore (Windows, Linux, Android)
-- `Core/Sources/AllInOneIMERime`: librime wrapper
-- `Core/Sources/AllInOneIMECLI`: the command line, `allinoneime-cli` (`make cli`), run by each platform's own `main`
+- [`Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore) (the core's): Bedrock client, SigV4, prompts, the two-level input state machine (including commands); no AppKit dependency
+- [`Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText) (the core's): the interface text and its language (`UIString`, `InterfaceText`, `InterfaceLanguage`, and `StringCatalog`, which reads the catalog where there are no `.lproj` bundles); all the settings launcher links (`AllInOneIMECore` re-exports it)
+- [`Sources/AllInOneIMEQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEQuickJS) (the core's): QuickJS-ng (its C sources in its `Sources/CQuickJS`), the JavaScript of plugins and `@js` where there is no JavaScriptCore (Windows, Linux, Android)
+- [`Sources/AllInOneIMERime`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMERime) (the core's): librime wrapper
+- [`Sources/AllInOneIMECLI`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECLI) (the core's): the command line, `allinoneime-cli` (`make cli`), run by each platform's own `main`
 - `Sources/AllInOneIMEMac`: what only the Mac has (key layouts, code signing, Spotlight, AppleScript, the updater's install), and `Platform.mac`
 - `Sources/AllInOneIME`: the InputMethodKit input method, candidate panel, settings window
 - `Sources/AllInOneIMESettings`: the "AllInOneIME Settings" launcher
@@ -1957,15 +1962,38 @@ the signature, then the archive's size and SHA-256. To try a pack from a local s
 
 Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.json, signed with the releases' own key):
 
-1. Bump the version (`AppVersion.swift` and the three Info.plists; `AppVersionTests` checks they agree), and write the
-   changelogs: `mkdir -p build && python3 Scripts/changelog.py release <version> <YYYY-MM-DD> > build/release-notes.md`
-   dates the unreleased section of both, with the fragments in `changes/` added to it (each change writes one, AGENTS.md
-   rule 15), removes the fragments with `git rm`, and saves the release notes for step 4 (`python3 Scripts/changelog.py
-   preview` prints them beforehand, changing nothing).
-   On an unlocked Mac, `make test-screen`: the tests that need windows drawn on screen, which CI skips while the Mac
-   mini's screen is locked (its Quality run says so in a warning and in its summary, and the weekly health report
-   counts the runs that skipped them). Not optional unless the release commit's own Quality run didn't skip them.
-2. `make dmg NOTARY_PROFILE=<profile>`: `build/AllInOneIME-<version>.dmg` with its `.sha256`, and
+1. The core's version, in [the core's repository](https://github.com/MicroZ-LLC/AllInOneIME-Core): a pull request on
+   its `release-<version>` bumps `Sources/AllInOneIMECore/AppVersion.swift`; merge it once its Quality gate passes
+   (with a merge commit). Don't tag it yet: a tag is never moved, so it waits until this Mac has passed its checks
+   with that commit (the end of step 2).
+2. The release commit, here, on a branch `<version>/release` off `release-<version>`:
+   - Pin the core's merged version commit, by revision as during the cycle: `coreRevision` in `Package.swift` takes
+     it, then `swift package resolve`.
+   - Bump the three Info.plists (`AppVersionTests` checks they agree with the core's `AppVersion.swift`).
+   - Write the changelogs: `mkdir -p build && python3 Scripts/changelog.py release <version> <YYYY-MM-DD> >
+     build/release-notes.md` dates the unreleased section of both, with the fragments in `changes/` added to it (each
+     change writes one, AGENTS.md rule 15), removes the fragments with `git rm`, and saves the release notes for step 6
+     (`python3 Scripts/changelog.py preview` prints them beforehand, changing nothing).
+   - `make lint`, then commit all of it (`Package.swift`, `Package.resolved`, the Info.plists, the changelogs, the
+     removed fragments) and open a pull request into `release-<version>`. Merge it once its "Quality gate" and
+     "review" pass.
+   - On an unlocked Mac, `make test-screen`: the tests that need windows drawn on screen, which CI skips while the Mac
+     mini's screen is locked (its Quality run says so in a warning and in its summary, and the weekly health report
+     counts the runs that skipped them). Not optional unless the release commit's own Quality run didn't skip them.
+   - Only now, with the gate, `make test-screen` and the on-screen checks passed on that commit, tag the core:
+     `git push <the core's remote> <the pinned commit>:refs/tags/v<version>`. That is the commit the release pins, and
+     the tag the Windows shell (MicroZ-LLC/AllInOneIME-Windows) builds on. The core's "Release tags" rule refuses to
+     move or delete it: a core bug found after this needs a new version.
+   - Pin the tag, in a second small pull request into `release-<version>`: in `Package.swift`, the core's dependency
+     takes `exact: "<version>"` in place of `revision: coreRevision` (and the `coreRevision` constant goes); then
+     `swift package resolve`, which writes the version and the same commit into `Package.resolved`. `make core-pin`
+     checks the pair, that the tag is the pinned commit and that the core's `AppVersion.string` is `<version>`. The
+     core's code is the same commit's as before, so nothing but the pin's form changes.
+3. The release pull request, from `release-<version>` into `mainline` (its gate checks the pin as a release's again:
+   `exact:`, tagged). Merge it once its "Quality gate" and "review" pass, then tag its merge commit:
+   `git fetch origin && git tag v<version> <its merge commit> && git push origin v<version>`. Steps 4 to 8 work
+   from that tag (`git checkout v<version>`).
+4. `make dmg NOTARY_PROFILE=<profile>`: `build/AllInOneIME-<version>.dmg` with its `.sha256`, and
    `build/AllInOneIME-<version>-update.zip` (both apps, as the disk image's installer carries them). The apps and the
    image are signed with the Developer ID Application certificate in the keychain, and the image is notarized with
    that `xcrun notarytool` keychain profile and stapled. The input method carries the Developer ID provisioning profile
@@ -1977,7 +2005,7 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
    The profile lists the team's three Developer ID Application certificates (all G1) only: before signing with another
    (a G2 one), make a new profile in the developer portal (by hand: the App ID's signing isn't left to Xcode) that lists
    it, and commit it.
-3. When the Chinese pack's data changed (`PACK_VERSION` raised in the Makefile: 1.1.0, with 0.7.7, has rime-ice's Lua
+5. When the Chinese pack's data changed (`PACK_VERSION` raised in the Makefile: 1.1.0, with 0.7.7, has rime-ice's Lua
    scripts and lunar database in its `lua/`, Quick's data and the Cangjie shape codes' table, none of which the app
    carries any more), publish the pack **before** the app: `make deps && make pack` builds
    `build/packs/zh-pinyin-<version>.tar.xz`, its `.sha256` and its `packs.json` entry (`.json`, whose minimum app version
@@ -1989,13 +2017,13 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
    version hides it from them, and they would refuse its `lua/` and lose the Moqi, Xiaohe and Wubi tables) writes
    `packs.json` and signs it into `packs.json.sig`; commit and push both there. Check that
    `AllInOneIME --install-pack zh-pinyin --packs-dir <an empty folder>` installs the new version. Only then the app (step
-   4): once it is out, it updates a 1.0.0 it finds to the new pack by itself (`LanguagePackAutoUpdate`), and Settings →
+   6): once it is out, it updates a 1.0.0 it finds to the new pack by itself (`LanguagePackAutoUpdate`), and Settings →
    Common's Download gets it at once; an app published first would type pinyin without rime-ice's Lua features until the
    pack is. `make app` (so `make dmg` too) stops if anything GPL is in the bundle (`Scripts/check-bundle-licenses.sh`).
-4. Upload both to the GitHub release `v<version>` and publish it, with `build/release-notes.md` as its notes, a summary
+6. Upload both to the GitHub release `v<version>` (on the tag of step 3) and publish it, with `build/release-notes.md` as its notes, a summary
    added atop each language (`**New:** …`, `**新功能：** …`) and the disk image's SHA-256 line at the end, as earlier
    releases have them.
-5. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"` (a sentence or two each): writes
+7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"` (a sentence or two each): writes
    `site/public/update-v2.json` (version, build and minimum macOS read from the apps, the asset's address, size and SHA-256,
    the release notes' address and the summary) and signs it into `update-v2.json.sig` with the key from the login keychain
    (`allinoneime-releases-signing`; macOS may ask to allow access). Commit both on a branch and merge it into `mainline`
@@ -2009,11 +2037,13 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
    along, and macOS asks once more for the permissions you gave it (Accessibility, Paste from Other Apps, Automation,
    Contacts, Reminders, Notifications); About says which."` and `UPDATE_SUMMARY_ZH="AllInOneIME 换成自己的系统身份：设置和密钥都会
    带过来，macOS 会再问一次你给过它的权限（辅助功能、从其他 App 粘贴、自动化、通讯录、提醒事项、通知），「关于」页会说是哪些。"`.
-6. Deploy the site (`cd site && npx wrangler@4 deploy`), only once the release's assets download: the apps check once a day,
+8. Deploy the site (`cd site && npx wrangler@4 deploy`), only once the release's assets download: the apps check once a day,
    and `AllInOneIME --check-update` shows what they see.
-7. `Scripts/mirror-core.sh <version>`: mirrors `Core/`, with its history, to
-   [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) and tags it `v<version>` there, the tag the
-   Windows shell (MicroZ-LLC/AllInOneIME-Windows) depends on. Run again, it does nothing.
+9. In [the core's repository](https://github.com/MicroZ-LLC/AllInOneIME-Core), a pull request from `release-<version>`
+   into its `mainline`; merge it (a merge commit). Then cut the next `release-<next>` from `mainline` in both
+   repositories together, and here open the next cycle with a pull request into the new `release-<next>` that pins
+   the core by revision again: `revision: coreRevision` with `coreRevision` the head of the core's `release-<next>`,
+   then `swift package resolve` (`make core-pin` fails on a cycle pinned to another release's `exact:`).
 
 The app checks the manifest's signature with the public key built into it before reading it, never installs a version that
 isn't newer, downloads only over https from allinoneime.com or the repository's GitHub release assets, and installs the
@@ -2054,13 +2084,14 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
 [AGENTS.md](AGENTS.md), the repository's rules (Claude Code reads it through `CLAUDE.md`), and goes into `mainline` or a
 `release-*` branch only through a pull request that passed the same two checks:
 
-- **Quality gate** (`.github/workflows/quality.yml`): `make lint`, and `make test` in two halves side by side: the
-  core's tests (`make test-core`) on GitHub's Linux and macOS machines, the Mac app's (`make test-mac`) on the
-  maintainer's Mac. A pull request runs only the halves its files can affect (`Scripts/test-scope.sh`: `docs/` or
-  `site/` alone need neither); a push to `mainline` or `release-*` runs both. The updater's end-to-end test
-  (`make update-test`, offline) runs on the maintainer's Mac too when a change touches the updater, the installer or
-  how the apps are built, and on every push to `release-*`. Run `make check` before you push; for work on the core
-  alone, `make test-core` (or `Core/Scripts/test.sh`, which runs the core's tests on Linux too).
+- **Quality gate** (`.github/workflows/quality.yml`): `make lint`, and `make test` (`make test-mac`) on the
+  maintainer's Mac, with the pinned core's tests that need the input method or that Mac. A pull request runs the tests
+  only when its files can affect them (`Scripts/test-scope.sh`: `docs/` or `site/` alone don't); a push to `mainline`
+  or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline) runs on the
+  maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
+  on every push to `release-*`. Run `make check` before you push. The core's own tests run in
+  [its repository](https://github.com/MicroZ-LLC/AllInOneIME-Core)'s Quality gate: macOS decides it, Linux and Windows run too and don't yet (`make check` there,
+  or `Scripts/test.sh`, which runs them on Linux too).
 - **review** (`.github/workflows/review.yml`): an independent review of the diff against AGENTS.md by another model
   (Codex CLI, else Claude Code), as one comment on the pull request. It fails only for a high-confidence correctness
   or privacy problem.

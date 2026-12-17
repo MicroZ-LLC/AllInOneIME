@@ -29,7 +29,8 @@ public enum SourceCompiler {
         } else {
             arguments += ["-j", "\(max(2, ProcessInfo.processInfo.activeProcessorCount))"]
         }
-        arguments += ["-I", modules.path, "-I", repository.appendingPathComponent("Core/Sources/CRime").path,
+        // librime's C module map, from the core's checkout.
+        arguments += ["-I", modules.path, "-I", try CoreCheckout.file("Sources/CRime").path,
                       "-L", rimeLib.path, "-lrime", "-Xlinker", "-rpath", "-Xlinker", rimeLib.path,
                       "-F", testingFrameworks.path, "-Xlinker", "-rpath", "-Xlinker", testingFrameworks.path]
         let frameworks = ["AppKit", "InputMethodKit", "Carbon", "AVFoundation", "Speech", "EventKit", "SwiftUI", "Testing"]

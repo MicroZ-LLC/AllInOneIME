@@ -5,8 +5,8 @@ import Testing
 
 // Reproductions for the 0.7.6 review's `@open` items that are the Mac's (AGENTS.md rule 20), written from the review's
 // text by the independent test author; the core's (the folder Tab completed, LOCALHOST) are in
-// Core/Tests/AllInOneIMECoreTests/Acceptance/Review076OpenTests.swift. All of it on temporary files: nothing is opened,
-// no Finder, no Spotlight.
+// Tests/AllInOneIMECoreTests/Acceptance/Review076OpenTests.swift in the core's checkout. All of it on temporary files:
+// nothing is opened, no Finder, no Spotlight.
 //  7. A Finder alias to a script or a program gets round "what opening would run is shown in Finder instead":
 //     `FileOpenPolicy.action` follows symbolic links only, and an alias is a plain file with no execute bit, which
 //     `NSWorkspace.open` then resolves and runs.

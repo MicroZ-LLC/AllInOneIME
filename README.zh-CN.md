@@ -522,7 +522,7 @@ echo "Flights from $1 to $2"
 列出它的命令：它们共用代码和偏好设置，设置里能填（密码存在钥匙串里）。设置里每个命令都有开关，没加载的脚本会写明原因。
 
 Raycast 的 mode 对应关系：`fullOutput` → `show`，`compact` 和 `silent` → `silent`，带 `refreshTime` 的 `inline` → 状态。
-完整的协议见 [docs/extensions.md](docs/extensions.md)（英文），[Core/Examples/extensions](Core/Examples/extensions) 里每种都有例子。
+完整的协议见 [docs/extensions.md](docs/extensions.md)（英文），核心的 [Examples/extensions](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Examples/extensions) 里每种都有例子。
 扩展会在你的 Mac 上执行代码，只用信得过的；只在你运行时运行（状态和边打字边出的列表也算），安全输入时不运行，输入法退出时会停止。
 
 #### 扩展来源（新）
@@ -1385,14 +1385,13 @@ Mac 支持 Apple Intelligence（Apple 芯片、macOS 26 或更新，并在 系�
 ## 开发
 
 ```sh
-make test         # 单元测试，加上用真实 Rime 引擎跑的测试（和 make strings-check）：先 make test-core，再 make test-mac
-make test-core    # 只跑核心（Core/）的测试和检查；在 Linux 上用 Core/Scripts/test.sh
-make test-mac     # Mac App 的测试，包括 Rime 的
-make lint         # 每个改动都要过的静态检查：SwiftLint 和文件大小棘轮（只拦新问题）、核心的可移植性检查、make strings-check
+make test         # 单元测试，加上用真实 Rime 引擎跑的测试（和 make strings-check）：就是 make test-mac
+make test-mac     # Mac App 的测试，包括 Rime 的，以及固定版本的核心里要运行输入法的那些测试
+make lint         # 每个改动都要过的静态检查：SwiftLint 和文件大小棘轮（只拦新问题）、make strings-check、核心的固定版本
 make check        # 先 make lint 再 make test：CI 对每个 pull request 的要求
 make strings      # 把新的界面文字加进 Resources/Localizable.xcstrings，不再用的标成 stale
 make pack         # 中文语言包：build/packs/zh-pinyin-<版本>.tar.xz、它的 sha256 和 packs.json 里的条目
-make packs        # 所有语言包：中文，以及 Core/LanguagePacks/ 里的韩语和印地语（ko-hangul、hi-phonetic）
+make packs        # 所有语言包：中文，以及核心的 LanguagePacks/ 里的韩语和印地语（ko-hangul、hi-phonetic）
 make selftest     # 用模拟文本框驱动输入法：真实 Bedrock 调用
 make realtest     # 在真实 App 的文本框里打字测试（需要屏幕已解锁，会占用前台约 1 分钟）
 make screenshots  # 重新生成 docs/ 里的截图
@@ -1405,27 +1404,27 @@ make update-test  # 应用内更新的端到端测试：临时的安装目录、
 
 `make selftest` 和 `make realtest` 不受你的设置影响。自测用它自己的配置（Amazon Bedrock，AWS profile 和区域取自你的配置，其余都是默认值）；真实 App 测试运行时把服务商设成 Bedrock，结束后换回你的。当时测不了的会跳过，不算失败：没有这个 profile 的 Bedrock 密钥时的在线检查，安全输入开着时（正在输密码）要打字的检查，本机端侧模型用不了时 Apple Intelligence 的检查，以及没给 `ELECTRON_HARNESS` 时 Electron 测试窗口的检查；屏幕锁着时自测立刻结束。结尾列出通过、失败和跳过的数目和每类跳过的原因，退出码说明结果：0（PASSED）所有检查都跑了而且都通过；1（FAILED）有检查失败；2 没有失败，但有检查跳过了或没法跑（INCOMPLETE；什么打字的都没跑时是 SKIPPED；屏幕锁着时开始的真实 App 测试是 BLOCKED）。2 不算通过：`make selftest` 和 `make realtest` 遇到它也会失败。自测的 `--…-only` 子集退出码一样；最后一行是给脚本读的同样结果：`SELFTEST-RESULT {"passed":N,"failed":N,"skipped":N,"status":"pass|fail|incomplete"}`。
 
-真实 App 的文本框怎么回答输入法可以录下来，再做成宿主测试（`Core/Tests/HostScenarios`）的宿主配置或场景：启动输入法时设好
+真实 App 的文本框怎么回答输入法可以录下来，再做成宿主测试（核心的 [Tests/HostScenarios](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Tests/HostScenarios)）的宿主配置或场景：启动输入法时设好
 `ALLINONEIME_IMK_RECORD`（`launchctl setenv ALLINONEIME_IMK_RECORD 1`，然后 `killall AllInOneIME`；停止就 `launchctl
 unsetenv` 再同样重启），它对文本框的每次调用（IMK 的）、文本框的回答和当时的按键都写进
 `~/Library/Logs/AllInOneIME/imk-recording.jsonl`（或用绝对路径代替 `1`），每行一个 JSON 对象，到 50 MB 为止。你打的字不会在里面，
 只有长度。录下的只留在这台 Mac 上，也没有设置能打开它。
 
-界面文字写成 `tr("中文", "English")`：简体中文和英文来自代码，别的语言来自 String Catalog：核心的文字在
-`Core/Resources/Localizable.xcstrings`，App 自己的在 `Resources/Localizable.xcstrings`（Makefile 把两个合在一起，用 Xcode 的
+界面文字写成 `tr("中文", "English")`：简体中文和英文来自代码，别的语言来自 String Catalog：核心的文字在核心仓库的
+[Resources/Localizable.xcstrings](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings)（由那边自己的 `make strings` 维护），App 自己的在 `Resources/Localizable.xcstrings`（Makefile 把两个合在一起，用 Xcode 的
 `xcstringstool` 编译进每个 App），以英文（插值写成 `%@`）为 key。加了或改了文字后运行 `make strings`（否则 `make test` 不通过；自测 `*SelfTest.swift` 里的文字不拿去翻译）。同一句英文有两种意思时（`make strings` 会列出来，`make strings-check` 会不通过），给其中一个单独的
 key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", key: "remove.delete")`；catalog 里这个 key 的英文就是这句英文。加一种
 语言，就是在 catalog 里加它的一列：审过的译文每种语言一个 JSON 文件（`"core\t<key>"` 或 `"app\t<key>"` → 译文），用
-`Scripts/import-translations.py <文件夹>` 合进去；它从不改英文，占位符和 key 对不上的译文不收。核心里的文字也用界面语言的代码，用同一个查找表（`InterfaceText.lookup`，由各个 App 设置：macOS 上是它的
+`Scripts/import-translations.py <文件夹> --core <核心仓库的一份 clone>` 合进去；它从不改英文，占位符和 key 对不上的译文不收。核心里的文字也用界面语言的代码，用同一个查找表（`InterfaceText.lookup`，由各个 App 设置：macOS 上是它的
 `.lproj`；别的平台用 `StringCatalog` 读 catalog 里的表）。
 
-代码结构：根目录是 macOS App；`Core/` 是各平台共用的核心，是一个独立的 Swift 包（能单独在 macOS、Linux 和 Windows 上编译和测试），每次发布时连同历史同步到 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core)。Windows App 目前暂停开发，在单独的仓库 MicroZ-LLC/AllInOneIME-Windows 里，基于这个镜像。
+代码结构：这个仓库是 macOS App；各平台共用的核心是一个独立的 Swift 包，在自己的仓库 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 里（能单独在 macOS、Linux 和 Windows 上编译和测试：那边的 `make check`），有自己的 pull request 和 Quality gate。这里的 `Package.swift` 把它固定在一个提交上（`coreRevision`，核心 `release-<版本>` 上的提交；发布时改成版本号 `exact:`，那边打上 `v<版本>` 标签），SwiftPM 把它 checkout 到 `.build/checkouts/AllInOneIME-Core`（`Scripts/core-dir.sh` 会打印位置）。要在核心的改动上构建：`swift package edit allinoneime-core --path <你的核心 clone>`（`swift package unedit allinoneime-core` 结束）；两个仓库都要改时，先开核心的 pull request，再在这里开一个固定到它的 head 的（核心那个合并之前，`make lint` 的 `core-pin` 不通过；分支名不是 `<版本>/<名字>` 或 `release-<版本>` 时它认不出是哪个版本，要自己说：`make lint LINT_BASE=origin/release-<版本>`）。Windows App 目前暂停开发，在单独的仓库 MicroZ-LLC/AllInOneIME-Windows 里，基于核心的标签。
 
-- `Core/Sources/AllInOneIMECore`：Bedrock 客户端、SigV4、提示词、两级输入状态机（含命令），不依赖 AppKit
-- `Core/Sources/AllInOneIMEText`：界面文字及其语言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在没有 `.lproj` 的平台上直接读 catalog 的 `StringCatalog`）；设置启动器只链接它（`AllInOneIMECore` 重新导出它）
-- `Core/Sources/AllInOneIMEQuickJS`：QuickJS-ng（C 源码在 `Core/Sources/CQuickJS`），没有 JavaScriptCore 的平台（Windows、Linux、Android）上插件和 `@js` 用的 JavaScript
-- `Core/Sources/AllInOneIMERime`：librime 封装
-- `Core/Sources/AllInOneIMECLI`：命令行 `allinoneime-cli`（`make cli`），由各平台自己的 `main` 运行
+- 核心的 [`Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore)：Bedrock 客户端、SigV4、提示词、两级输入状态机（含命令），不依赖 AppKit
+- 核心的 [`Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText)：界面文字及其语言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在没有 `.lproj` 的平台上直接读 catalog 的 `StringCatalog`）；设置启动器只链接它（`AllInOneIMECore` 重新导出它）
+- 核心的 [`Sources/AllInOneIMEQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEQuickJS)：QuickJS-ng（C 源码在它的 `Sources/CQuickJS`），没有 JavaScriptCore 的平台（Windows、Linux、Android）上插件和 `@js` 用的 JavaScript
+- 核心的 [`Sources/AllInOneIMERime`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMERime)：librime 封装
+- 核心的 [`Sources/AllInOneIMECLI`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECLI)：命令行 `allinoneime-cli`（`make cli`），由各平台自己的 `main` 运行
 - `Sources/AllInOneIMEMac`：只有 Mac 才有的部分（键盘布局、代码签名、Spotlight、AppleScript、更新的安装）和 `Platform.mac`
 - `Sources/AllInOneIME`：InputMethodKit 输入法、候选框、设置窗口
 - `Sources/AllInOneIMESettings`：「AllInOneIME 设置」启动器
@@ -1433,17 +1432,38 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
 
 发布新版本（应用内更新读 https://allinoneime.com/update-v2.json，用发布专用的密钥签名）：
 
-1. 改版本号（`AppVersion.swift` 和三个 Info.plist，`AppVersionTests` 会检查它们一致），再写更新日志：
-   `mkdir -p build && python3 Scripts/changelog.py release <版本> <YYYY-MM-DD> > build/release-notes.md`
-   把两份更新日志里未发布的那一节标上日期，并把 `changes/` 里的片段加进去（每个改动写一个，见 AGENTS.md 第 15 条），
-   用 `git rm` 删掉这些片段，再把第 4 步要用的发布说明存下来（`python3 Scripts/changelog.py preview` 可以事先看，什么都不改）。
-2. `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样）。
+1. 核心的版本号，在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里：开一个 pull request，在它的 `release-<版本>`
+   上改 `Sources/AllInOneIMECore/AppVersion.swift`，Quality gate 通过后合并（用 merge commit）。先不要打标签：标签打了就不再移动，
+   所以要等这个仓库用这个提交通过检查之后再打（第 2 步的最后）。
+2. 发布提交，在这个仓库里，从 `release-<版本>` 开一个分支 `<版本>/release`：
+   - 把核心固定到它改完版本号、合并后的那个提交，和平时一样按 revision 固定：`Package.swift` 里的 `coreRevision`
+     改成它，再 `swift package resolve`。
+   - 改三个 Info.plist（`AppVersionTests` 会检查它们和核心的 `AppVersion.swift` 一致）。
+   - 写更新日志：`mkdir -p build && python3 Scripts/changelog.py release <版本> <YYYY-MM-DD> > build/release-notes.md`
+     把两份更新日志里未发布的那一节标上日期，并把 `changes/` 里的片段加进去（每个改动写一个，见 AGENTS.md 第 15 条），
+     用 `git rm` 删掉这些片段，再把第 6 步要用的发布说明存下来（`python3 Scripts/changelog.py preview` 可以事先看，什么都不改）。
+   - `make lint`，然后全部提交（`Package.swift`、`Package.resolved`、Info.plist、更新日志、删掉的片段），开一个合并到
+     `release-<版本>` 的 pull request，等它的「Quality gate」和「review」都通过后合并。
+   - 在没锁屏的 Mac 上跑 `make test-screen`：需要真的在屏幕上画窗口的测试，Mac mini 锁屏时 CI 会跳过它们（Quality 的运行会
+     给出警告并写进摘要，每周的健康报告也会统计）。除非发布提交自己的 Quality 运行没有跳过它们，这一步不能省。
+   - 到这里，gate、`make test-screen` 和真机检查都在这个提交上通过了，才给核心打标签：
+     `git push <核心的 remote> <固定的那个提交>:refs/tags/v<版本>`。发布固定的就是这个提交，Windows 版
+     （MicroZ-LLC/AllInOneIME-Windows）也基于这个标签。核心仓库的「Release tags」规则不允许移动或删除它：
+     打完标签之后才发现的核心问题，只能发新版本。
+   - 再开一个小的 pull request 合并到 `release-<版本>`，固定到标签：`Package.swift` 里核心的依赖把
+     `revision: coreRevision` 换成 `exact: "<版本>"`（删掉 `coreRevision` 这个常量），再 `swift package resolve`，
+     它把版本和同一个提交写进 `Package.resolved`。`make core-pin` 检查这两个文件一致、标签就是固定的提交、核心的
+     `AppVersion.string` 就是 `<版本>`。核心的代码还是同一个提交，变的只有固定的写法。
+3. 发布的 pull request：从 `release-<版本>` 合并到 `mainline`（它的 gate 会按发布再检查一次固定：`exact:`，有标签）。
+   「Quality gate」和「review」都通过后合并，再给合并提交打标签：
+   `git fetch origin && git tag v<版本> <合并提交> && git push origin v<版本>`。第 4 到 8 步都在这个标签上做（`git checkout v<版本>`）。
+4. `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样）。
    App 和磁盘映像用钥匙串里的 Developer ID Application 证书签名，磁盘映像再用这个 `xcrun notarytool` 钥匙串配置公证并装订（staple）。
    输入法带着 Developer ID 描述文件（`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`，`DIST_PROFILE`），钥匙串权限来自它；
    描述文件没列出签名用的证书、不是所有设备都能用、或剩下不到 30 天时，构建会停下（`Scripts/profile-entitlements.sh`），签名里没有钥匙串权限也会停下，
    签好后还会运行一次输入法（描述文件不对的话 macOS 会直接杀掉它）。`DIST_PROFILE` 为空也会停下：没有这些权限的版本，会看不到所有已经移进 iCloud 钥匙串的密钥。描述文件只列了团队的三张 Developer ID Application 证书（都是 G1）：换用别的证书（G2 的）签名前，先在开发者网站上手动做一个列出它的
    新描述文件（这个 App ID 的签名不要再交给 Xcode 自动管理），提交进来。
-3. 中文语言包的数据变了时（Makefile 里的 `PACK_VERSION` 改大了：和 0.7.7 一起的 1.1.0 在 `lua/` 里带上了雾凇拼音的 Lua
+5. 中文语言包的数据变了时（Makefile 里的 `PACK_VERSION` 改大了：和 0.7.7 一起的 1.1.0 在 `lua/` 里带上了雾凇拼音的 Lua
    脚本和农历数据库，还有速成的数据和仓颉辅助码的码表，App 都不再带），**先**发布语言包，再发布 App：`make deps && make pack`
    生成 `build/packs/zh-pinyin-<版本>.tar.xz`、它的 `.sha256` 和 `packs.json` 条目（`.json`，最低 App 版本是 `PACK_MIN_APP`）；
    检查一下（`tar -tJf` 列出 `lua/date_translator.lua`、`lua/lunar.db`、`lua/LICENSE`、`quick5.schema.yaml` 和
@@ -1452,12 +1472,12 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
    带上新条目和 `packs.json` 现在列着的每一个（各存成一个文件；包括 zh-pinyin 1.0.0：0.7.6 及更早的版本还要用它，1.1.0 的
    最低 App 版本让它们看不到 1.1.0，它们也会拒收带 `lua/` 的语言包、丢掉墨奇、鹤形和五笔的码表），写出 `packs.json` 并签名成
    `packs.json.sig`，在那个仓库提交并推送。用 `AllInOneIME --install-pack zh-pinyin --packs-dir <空目录>` 确认能装上新版本。
-   然后才发布 App（第 4 步）：它发布以后，遇到 1.0.0 会自己更新到新的语言包（`LanguagePackAutoUpdate`），设置 →「常用」的
+   然后才发布 App（第 6 步）：它发布以后，遇到 1.0.0 会自己更新到新的语言包（`LanguagePackAutoUpdate`），设置 →「常用」的
    「下载」也马上能拿到；要是先发布 App，在语言包发布以前，拼音照常打，但没有雾凇拼音 Lua 脚本的功能。`make app`（所以
    `make dmg` 也一样）发现 App 里有任何 GPL 的文件就停下（`Scripts/check-bundle-licenses.sh`）。
-4. 把两个文件传到 GitHub 的 `v<版本>` release 并发布，发布说明用 `build/release-notes.md`，在每种语言前面加一段摘要
+6. 把两个文件传到 GitHub 的 `v<版本>` release（第 3 步的标签上）并发布，发布说明用 `build/release-notes.md`，在每种语言前面加一段摘要
    （`**New:** …`、`**新功能：** …`），最后加上磁盘映像的 SHA-256 那一行，和以前的版本一样。
-5. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出 `site/public/update-v2.json`
+7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出 `site/public/update-v2.json`
    （版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、更新说明的地址和摘要），再用登录钥匙串里的密钥
    （`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。两个文件都提交。0.7.1 及以后读
    update-v2.json；0.7.0 及以前读的 `update.json`（和它的 `.sig`）只在 App 还是旧系统身份的版本（0.7.1，它们能装的最后一个版本）
@@ -1465,7 +1485,11 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
    0.7.2 的摘要（0.7.1 安装它之前会显示）要说 macOS 会重新询问给过 AllInOneIME 的权限，比如
    `UPDATE_SUMMARY_EN="AllInOneIME gets its own system identity: your settings and keys come along, and macOS asks once more for the permissions you gave it (Accessibility, Paste from Other Apps, Automation, Contacts, Reminders, Notifications); About says which."`
    和 `UPDATE_SUMMARY_ZH="AllInOneIME 换成自己的系统身份：设置和密钥都会带过来，macOS 会再问一次你给过它的权限（辅助功能、从其他 App 粘贴、自动化、通讯录、提醒事项、通知），「关于」页会说是哪些。"`。
-6. 等 release 的文件能下载了，再部署网站（`cd site && npx wrangler@4 deploy`）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
+8. 等 release 的文件能下载了，再部署网站（`cd site && npx wrangler@4 deploy`）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
+9. 在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里，开一个从 `release-<版本>` 合并到它的 `mainline` 的
+   pull request，合并（用 merge commit）。然后两个仓库一起从 `mainline` 开下一个 `release-<下一版>`；在这个仓库里，下一个周期的
+   第一个 pull request（合并到新的 `release-<下一版>`）把核心重新按提交固定：`revision: coreRevision`，`coreRevision` 是核心
+   `release-<下一版>` 的 head，再 `swift package resolve`（周期里固定在别的版本的 `exact:` 上，`make core-pin` 会不通过）。
 
 App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载；
 压缩包的大小和 SHA-256 都对上、两个 App 的 bundle ID、版本和代码签名都没问题、新输入法能启动，才会安装。之后输入法把活交给
@@ -1495,12 +1519,12 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
 每个改动，不管是谁写的（人、Claude Code、Codex、Kiro 或 agent 流水线），都遵守 [AGENTS.md](AGENTS.md) 里的仓库规则
 （Claude Code 通过 `CLAUDE.md` 读它），而且只能通过 pull request 进入 `mainline` 或 `release-*` 分支，并且通过同样的两项检查：
 
-- **Quality gate**（`.github/workflows/quality.yml`）：`make lint`，以及分成两半同时跑的 `make test`：核心的测试
-  （`make test-core`）在 GitHub 的 Linux 和 macOS 机器上跑，Mac App 的（`make test-mac`）在维护者的 Mac 上跑。
-  pull request 只跑它改的文件可能影响到的那一半（`Scripts/test-scope.sh`：只改 docs/ 或 site/ 的两半都不用跑）；推到 `mainline`
-  或 `release-*` 时两半都跑。改动涉及更新器、安装器或 App 的构建方式时，以及每次推到 `release-*` 时，维护者的 Mac
-  上还会跑更新器的端到端测试（`make update-test`，不联网）。推送之前先跑 `make check`；只改核心时跑
-  `make test-core`（或 `Core/Scripts/test.sh`，它在 Linux 上也能跑核心的测试）。
+- **Quality gate**（`.github/workflows/quality.yml`）：`make lint`，以及在维护者的 Mac 上跑的 `make test`（`make test-mac`），
+  包括固定版本的核心里要用到输入法或这台 Mac 的那些测试。pull request 只在它改的文件可能影响到测试时才跑
+  （`Scripts/test-scope.sh`：只改 docs/ 或 site/ 的不用跑）；推到 `mainline` 或 `release-*` 时总是跑。改动涉及更新器、
+  安装器、核心的固定版本或 App 的构建方式时，以及每次推到 `release-*` 时，维护者的 Mac 上还会跑更新器的端到端测试
+  （`make update-test`，不联网）。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
+  里跑，以 macOS 的结果为准，Linux 和 Windows 也跑、暂时不作数（那边的 `make check`，或者 `Scripts/test.sh`，它在 Linux 上也能跑）。
 - **review**（`.github/workflows/review.yml`）：另一个模型（Codex CLI，没有时用 Claude Code）按 AGENTS.md 独立审查改动，
   在 pull request 上留一条评论。只有高把握的正确性或隐私问题才会让它失败。
 

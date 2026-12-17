@@ -1,10 +1,10 @@
 import AllInOneIMECore
 import Foundation
 
-/// A host scenario (`Core/Tests/HostScenarios/*.hostcase`, the host scenario contract v1): a field, the steps a user and
-/// the host take in it, and what is expected after them, the same on every profile. One step per line; `#` outside
-/// quotes starts a comment; a line ending in `@profile <names>` holds only on those profiles (with the owner's OK, said
-/// in a comment).
+/// A host scenario (`Tests/HostScenarios/*.hostcase` in the core's checkout, the host scenario contract v1): a field,
+/// the steps a user and the host take in it, and what is expected after them, the same on every profile. One step per
+/// line; `#` outside quotes starts a comment; a line ending in `@profile <names>` holds only on those profiles (with
+/// the owner's OK, said in a comment).
 struct HostCase: Sendable, CustomStringConvertible {
     var name = ""
     /// Where it was read from (a file, or a test's own text), for the failures' messages.
