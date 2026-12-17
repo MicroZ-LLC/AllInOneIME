@@ -23,11 +23,13 @@ extension PanelPresenter {
             model.highlighted = composer.questionHighlight.map { asks.count + $0 } ?? composer.questionAskHighlighted
             model.hints = [PanelModel.Hint(pickByNumber, t.tr("选", "pick", key: "oneAt.pickByPlace"))]
         }
-        // A question typed: Ask AI's rows say what ⏎ does ("do it"), so the line under them doesn't say it again.
+        // A question typed: Ask AI's rows say what the action key does ("do it ⏎"), so the line under them doesn't say it
+        // again; with Space typing a space it says what the rows' keycap doesn't ("Space twice → …"), and stays.
+        let repeatsRows = !asks.isEmpty && (composer.actionKey != .space || composer.spaceActs)
         model.status = composer.aheadSaysUnreadable ? .hint(FrontContext.cantRead(t, terms: terms))
             : composer.sentText.isEmpty
             ? .hint(t.tr("最近问过的：选一个看当时的答案，或者写新问题", "Recently asked: pick one to see its answer again, or write a new question"))
-            : asks.isEmpty ? .hint(SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms)) : .none
+            : repeatsRows ? .none : .hint(SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms))
         // With Ask AI's rows (their ⌥+number keys): Esc said too, as the footer's text says it ("Esc 清除").
         defer { model.hints = model.withEscape(model.hints) }
         if found.isEmpty {

@@ -96,8 +96,9 @@ extension PanelPresenter {
     func chatTitle(_ composer: Composer) -> String {
         if composer.isAIChat { return aiChatTitle(composer) }
         if composer.showsSavedAnswer { return withRound(t.tr("保存的回答", "Saved answer"), composer.chatRound) }
-        let session = composer.questionSession && (answer.map { $0.by != .provider } ?? true)
-        return withRound(session ? composer.questionSessionAgent.shortName : modelName, composer.chatRound)
+        // The CLI that answered, not the one set now: the settings may have changed while the conversation is open.
+        let session = answer.map { $0.by.agent } ?? (composer.questionSession ? composer.questionSessionAgent : nil)
+        return withRound(session?.shortName ?? modelName, composer.chatRound)
     }
 
     /// A header with its round after it, from round 2 ("Claude Haiku 4.5 · Round 2"); round 1 is the header alone.

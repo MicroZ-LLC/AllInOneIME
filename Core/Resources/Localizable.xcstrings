@@ -3437,7 +3437,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ / Tab 選收件人 · ↑↓ 選擇 · Esc 取消"
+            "value" : "%@ / Tab 選取收件人 · ↑↓ 選擇 · Esc 取消"
           }
         }
       }
@@ -4449,7 +4449,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ effacer · Échap fermer"
+            "value" : "%@ supprimer · Esc fermer"
           }
         },
         "ja" : {
@@ -4473,7 +4473,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 刪字 · Esc 關閉"
+            "value" : "%@ 刪除 · Esc 關閉"
           }
         }
       }
@@ -4586,13 +4586,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ejecutar · ↑↓ elegir · Esc tal como está"
+            "value" : "%@ ejecutar · ↑↓ seleccionar · Esc tal como está"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ exécuter · ↑↓ choisir · Esc tel quel"
+            "value" : "%@ exécuter · ↑↓ sélectionner · Esc tel quel"
           }
         },
         "ja" : {
@@ -4633,13 +4633,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ejecutar · ↑↓ elegir · Esc cancelar, la selección se mantiene"
+            "value" : "%@ ejecutar · ↑↓ seleccionar · Esc cancelar, la selección se mantiene"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ exécuter · ↑↓ choisir · Esc annuler, la sélection reste"
+            "value" : "%@ exécuter · ↑↓ sélectionner · Esc annuler, la sélection reste"
           }
         },
         "ja" : {
@@ -4874,7 +4874,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insérer · ↑↓ sélectionner · ← → changer de page · ⇧↓ en choisir plus · Échap fermer"
+            "value" : "%@ insérer · ↑↓ sélectionner · ← → changer de page · ⇧↓ en choisir plus · Esc fermer"
           }
         },
         "ja" : {
@@ -4921,7 +4921,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insérer · ↑↓ sélectionner · ← → changer de page · tapez pour filtrer · ⇧↓ en choisir plus · Échap fermer"
+            "value" : "%@ insérer · ↑↓ sélectionner · ← → changer de page · tapez pour filtrer · ⇧↓ en choisir plus · Esc fermer"
           }
         },
         "ja" : {
@@ -4968,7 +4968,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insérer · ↑↓ sélectionner · ⇧↓ en choisir plus · → ou Échap fermer"
+            "value" : "%@ insérer · ↑↓ sélectionner · ⇧↓ en choisir plus · → ou Esc fermer"
           }
         },
         "ja" : {
@@ -5015,7 +5015,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insérer · ↑↓ sélectionner · ⇧↓ en choisir plus · → saisir le filtre · Échap fermer"
+            "value" : "%@ insérer · ↑↓ sélectionner · ⇧↓ en choisir plus · → saisir le filtre · Esc fermer"
           }
         },
         "ja" : {
@@ -5062,7 +5062,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insérer · ↑↓ sélectionner · tapez pour filtrer · ⇧↓ en choisir plus · → ou Échap fermer"
+            "value" : "%@ insérer · ↑↓ sélectionner · tapez pour filtrer · ⇧↓ en choisir plus · → ou Esc fermer"
           }
         },
         "ja" : {
@@ -5109,7 +5109,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · ← → changer de page · Échap fermer"
+            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · ← → changer de page · Esc fermer"
           }
         },
         "ja" : {
@@ -5156,7 +5156,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · → ou Échap fermer"
+            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · → ou Esc fermer"
           }
         },
         "ja" : {
@@ -5203,7 +5203,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · → saisir le filtre · Échap fermer"
+            "value" : "%@ insérer, un par ligne · ⇧↑⇧↓ choisir · → saisir le filtre · Esc fermer"
           }
         },
         "ja" : {
@@ -6612,13 +6612,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ abrir · Tab completar ruta · ↑↓ elegir · %2$@ copiar ruta · Esc cancelar"
+            "value" : "%1$@ abrir · Tab completar ruta · ↑↓ seleccionar · %2$@ copiar ruta · Esc cancelar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ouvrir · Tab compléter le chemin · ↑↓ choisir · %2$@ copier le chemin · Esc annuler"
+            "value" : "%1$@ ouvrir · Tab compléter le chemin · ↑↓ sélectionner · %2$@ copier le chemin · Esc annuler"
           }
         },
         "ja" : {
@@ -6982,7 +6982,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ übernehmen · ↑↓ auswählen · Tab vervollständigen · %2$@ kopieren · Esc abbrechen"
+            "value" : "%1$@ wählen · ↑↓ auswählen · Tab vervollständigen · %2$@ kopieren · Esc abbrechen"
           }
         },
         "es" : {
@@ -7029,7 +7029,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ übernehmen · Ziffern wählen · %2$@ kopieren · Esc zurück"
+            "value" : "%1$@ wählen · Ziffern wählen · %2$@ kopieren · Esc zurück"
           }
         },
         "es" : {
@@ -7082,13 +7082,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ elegir de una lista · Tab completar ruta · ↑↓ elegir · %2$@ copiar ruta · Esc cancelar"
+            "value" : "%1$@ elegir de una lista · Tab completar ruta · ↑↓ seleccionar · %2$@ copiar ruta · Esc cancelar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ choisir dans une liste · Tab compléter le chemin · ↑↓ choisir · %2$@ copier le chemin · Esc annuler"
+            "value" : "%1$@ choisir dans une liste · Tab compléter le chemin · ↑↓ sélectionner · %2$@ copier le chemin · Esc annuler"
           }
         },
         "ja" : {
@@ -7223,13 +7223,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ refinar · %2$@ insertar · %3$@ borrar · Esc limpiar · ↑↓ elegir"
+            "value" : "%1$@ refinar · %2$@ insertar · %3$@ borrar · Esc limpiar · ↑↓ seleccionar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ affiner · %2$@ insérer · %3$@ supprimer · Esc effacer · ↑↓ choisir"
+            "value" : "%1$@ affiner · %2$@ insérer · %3$@ supprimer · Esc effacer · ↑↓ sélectionner"
           }
         },
         "ja" : {
@@ -7789,13 +7789,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ver la respuesta guardada · ↑↓ elegir · Esc limpiar"
+            "value" : "%@ ver la respuesta guardada · ↑↓ seleccionar · Esc limpiar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ afficher la réponse enregistrée · ↑↓ choisir · Esc effacer"
+            "value" : "%@ afficher la réponse enregistrée · ↑↓ sélectionner · Esc effacer"
           }
         },
         "ja" : {
@@ -24204,7 +24204,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Números escolhem · ↑↓ selecionar · %@ colar · Esc limpar"
+            "value" : "Números escolher · ↑↓ selecionar · %@ colar · Esc limpar"
           }
         },
         "zh-Hant" : {
@@ -42720,7 +42720,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "übernehmen"
+            "value" : "wählen"
           }
         },
         "es" : {
@@ -55230,13 +55230,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Espacio elige una palabra · %@ ejecuta la fila resaltada · ↑↓ elegir"
+            "value" : "Espacio elige una palabra · %@ ejecuta la fila resaltada · ↑↓ seleccionar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Espace choisit un mot · %@ exécute la ligne en surbrillance · ↑↓ choisir"
+            "value" : "Espace choisit un mot · %@ exécute la ligne en surbrillance · ↑↓ sélectionner"
           }
         },
         "ja" : {
@@ -57337,102 +57337,6 @@
         }
       }
     },
-    "Tab inserts · ↑↓ %@ to pick · Esc hides" : {
-      "comment" : "Tab 插入 · ↑↓ %@ 选择 · Esc 隐藏",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab fügt ein · ↑↓ %@ zum Wählen · Esc blendet aus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab inserta · ↑↓ %@ para elegir · Esc oculta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab insère · ↑↓ %@ pour choisir · Échap masque"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab で挿入 · ↑↓ %@ で選択 · Esc で隠す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab 삽입 · ↑↓ %@ 선택 · Esc 숨기기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab insere · ↑↓ %@ para escolher · Esc oculta"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab 插入 · ↑↓ %@ 選擇 · Esc 隱藏"
-          }
-        }
-      }
-    },
-    "Tab inserts · ↑↓ then %@ to pick · Esc hides" : {
-      "comment" : "Tab 插入 · ↑↓ 再 %@ 选择 · Esc 隐藏",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab fügt ein · ↑↓, dann %@ zum Wählen · Esc blendet aus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab inserta · ↑↓ y luego %@ para elegir · Esc oculta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab insère · ↑↓ puis %@ pour choisir · Échap masque"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab で挿入 · ↑↓ のあと %@ で選択 · Esc で隠す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab 삽입 · ↑↓ 후 %@ 선택 · Esc 숨기기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab insere · ↑↓ e depois %@ para escolher · Esc oculta"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab 插入 · ↑↓ 再 %@ 選擇 · Esc 隱藏"
-          }
-        }
-      }
-    },
     "Tab inserts the first row" : {
       "comment" : "Tab 插入第一行",
       "extractionState" : "stale",
@@ -57547,7 +57451,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tab ou %@ insérer · ↑↓ sélectionner · → ou Échap fermer"
+            "value" : "Tab ou %@ insérer · ↑↓ sélectionner · → ou Esc fermer"
           }
         },
         "ja" : {
@@ -57572,54 +57476,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tab 或 %@ 插入 · ↑↓ 選擇 · → 或 Esc 關閉"
-          }
-        }
-      }
-    },
-    "Tab or %@ inserts · ↑↓ to pick · Esc hides" : {
-      "comment" : "Tab 或 %@ 插入 · ↑↓ 选择 · Esc 隐藏",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab oder %@ fügt ein · ↑↓ zum Wählen · Esc blendet aus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab o %@ inserta · ↑↓ para elegir · Esc oculta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab ou %@ insère · ↑↓ pour choisir · Échap masque"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab か %@ で挿入 · ↑↓ で選択 · Esc で隠す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab 또는 %@ 삽입 · ↑↓ 선택 · Esc 숨기기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab ou %@ insere · ↑↓ para escolher · Esc oculta"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tab 或 %@ 插入 · ↑↓ 選擇 · Esc 隱藏"
           }
         }
       }
