@@ -53,6 +53,9 @@ class FinishWorld(unittest.TestCase):
         self.branches = {(MAC, tp.BRANCH): [{"number": 1}]}
         self.events = [label("owner", pipeline.BUILD), label("github-actions", pipeline.MERGING, "2026-12-17T12:00:00Z")]
         self.edits = []
+        # The refs GitHub holds: `git/matching-refs` lists them by name, 30 to a page unless asked for all of them.
+        self.heads = ["release-0.7.9"]
+        self.tags = [f"v0.7.{n}" for n in range(9)]
         pipeline.gh, pipeline.gh_run = self.gh, lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
         pipeline.pull = lambda repo, number: self.prs[(repo, number)]
         pipeline.mac_pin = lambda pull: self.pinned
@@ -84,6 +87,11 @@ class FinishWorld(unittest.TestCase):
         if "timelineItems" in query:
             return {"data": {"repository": {"issue": {"userContentEdits": {"nodes": self.edits}, "timelineItems": {
                 "nodes": self.events, "pageInfo": {"hasPreviousPage": False, "startCursor": None}}}}}}
+        if len(args) > 1 and "/git/matching-refs/" in args[1]:
+            kind = args[1].split("/git/matching-refs/")[1].split("/")[0]
+            names = sorted(self.heads if kind == "heads" else self.tags)
+            refs = [{"ref": f"refs/{kind}/{n}"} for n in names]
+            return refs if "--paginate" in args else refs[:30]
         if len(args) > 1 and "/pulls?head=" in args[1]:
             repo = args[1].split("/pulls")[0].removeprefix("repos/")
             return self.branches.get((repo, args[1].split(":", 1)[1].split("&")[0]), [])
@@ -175,8 +183,26 @@ class CoreFirst(FinishWorld):
     # The next release branch opened between the two merges: the pair is still found where it was published.
     def test_it_resumes_after_a_new_release_branch_opened(self):
         pipeline.open_release = lambda: "release-0.8.0"
+        self.heads.append("release-0.8.0")
         pipeline.finish(9)
         self.assertEqual(self.did, ["repin b"])
+        self.assertEqual(self.pinned, B)  # the core's merge commit
+
+    # The opposite: 0.7.9 is released (tagged), only 0.8.0 is open; a stale pair on 0.7.9/issue-9 isn't adopted.
+    def test_a_pair_on_a_released_release_is_not_adopted(self):
+        pipeline.open_release = lambda: "release-0.8.0"
+        self.heads.append("release-0.8.0")
+        self.tags.append("v0.7.9")
+        pipeline.finish(9)
+        self.assertEqual(self.merged(), [])
+        self.assertNotIn("ready", self.did)
+
+    # Many tags (this repository has more than 30): the lookup must still see the newest, or a released release looks open.
+    def test_a_released_release_stays_closed_with_many_tags(self):
+        pipeline.open_release = lambda: "release-0.8.0"
+        self.heads.append("release-0.8.0")
+        self.tags += [f"v0.0.{n}" for n in range(40)] + ["v0.7.9"]
+        self.assertEqual(pipeline.open_bases(), ["release-0.8.0"])
 
     # The pin's commit fails (the core's own Package.swift moved): the PR stays a draft, its checks don't start
     # on a pin that isn't there.
