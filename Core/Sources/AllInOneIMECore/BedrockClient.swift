@@ -232,46 +232,38 @@ public struct BedrockClient: Sendable {
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    let request = try Self.makeRequest(
-                        body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
-                    let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,
-                                                           redirect: { _ in nil }, refusesAuthentication: true)
-                    guard let http = response as? HTTPURLResponse else {
-                        throw BedrockError.invalidResponse("not an HTTP response")
+        taskStream { continuation in
+            let request = try Self.makeRequest(
+                body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
+            let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,
+                                                   redirect: { _ in nil }, refusesAuthentication: true)
+            guard let http = response as? HTTPURLResponse else {
+                throw BedrockError.invalidResponse("not an HTTP response")
+            }
+            guard http.statusCode == 200 else {
+                var errorBody = [UInt8]()
+                for try await byte in bytes {
+                    errorBody.append(byte)
+                    if errorBody.count >= 64 * 1024 { break }
+                }
+                throw Self.httpError(
+                    status: http.statusCode,
+                    typeHeader: http.value(forHTTPHeaderField: "x-amzn-ErrorType"),
+                    body: errorBody)
+            }
+            warmth?.answered(request.url)
+            var decoder = EventStreamDecoder()
+            for try await byte in bytes {
+                decoder.append(byte)
+                while let message = try decoder.next() {
+                    if let event = try Self.event(from: message) {
+                        continuation.yield(event)
                     }
-                    guard http.statusCode == 200 else {
-                        var errorBody = [UInt8]()
-                        for try await byte in bytes {
-                            errorBody.append(byte)
-                            if errorBody.count >= 64 * 1024 { break }
-                        }
-                        throw Self.httpError(
-                            status: http.statusCode,
-                            typeHeader: http.value(forHTTPHeaderField: "x-amzn-ErrorType"),
-                            body: errorBody)
-                    }
-                    warmth?.answered(request.url)
-                    var decoder = EventStreamDecoder()
-                    for try await byte in bytes {
-                        decoder.append(byte)
-                        while let message = try decoder.next() {
-                            if let event = try Self.event(from: message) {
-                                continuation.yield(event)
-                            }
-                        }
-                    }
-                    if decoder.pendingByteCount > 0 {
-                        throw BedrockError.invalidResponse("stream ended mid-message")
-                    }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
                 }
             }
-            continuation.onTermination = { _ in task.cancel() }
+            if decoder.pendingByteCount > 0 {
+                throw BedrockError.invalidResponse("stream ended mid-message")
+            }
         }
     }
 

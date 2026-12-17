@@ -390,16 +390,8 @@ extension Converter {
     /// arrives as the result's one translation line (or, if the model ignored the format, its first version).
     public func translateMode(_ input: String, target: OutputLanguage,
                               app: String? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    try await self.runTranslateMode(input, target: target, app: app, continuation: continuation)
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        taskStream { continuation in
+            try await self.runTranslateMode(input, target: target, app: app, continuation: continuation)
         }
     }
 

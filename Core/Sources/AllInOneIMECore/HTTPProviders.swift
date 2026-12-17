@@ -240,37 +240,29 @@ enum SSEStream {
                        throwingUnanswered: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         // Never in an error, even where a service echoes it.
         let secret = HTTPProviders.secret(of: request)
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    // Every redirect is refused: the key (in a header) and the text reach the base URL's host and no
-                    // other. The redirect comes back as the answer, an HTTP error.
-                    let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
-                    guard let http = response as? HTTPURLResponse else {
-                        throw ProviderError.invalidResponse(provider, "not an HTTP response")
-                    }
-                    guard http.statusCode == 200 else {
-                        var body = [UInt8]()
-                        for try await byte in bytes {
-                            body.append(byte)
-                            if body.count >= 64 * 1024 { break }
-                        }
-                        throw HTTPProviders.httpError(provider: provider, status: http.statusCode,
-                                                      body: HTTPProviders.hiding(secret, in: body))
-                    }
-                    warmth?.answered(request.url)
-                    // An OpenAI-compatible service's object outside the `data:` lines, after them or in their place: a
-                    // problem object, or (sent as `application/json`) the whole answer, not streamed.
-                    var check = StreamCheck(provider: provider, secret: secret, json: http.mimeType == "application/json")
-                    try await read(bytes, provider: provider, secret: secret, check: &check,
-                                   throwingUnanswered: throwingUnanswered, into: continuation)
-                    if throwingUnanswered, check.unanswered { throw UnansweredStream() }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
+        return taskStream { continuation in
+            // Every redirect is refused: the key (in a header) and the text reach the base URL's host and no
+            // other. The redirect comes back as the answer, an HTTP error.
+            let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
+            guard let http = response as? HTTPURLResponse else {
+                throw ProviderError.invalidResponse(provider, "not an HTTP response")
             }
-            continuation.onTermination = { _ in task.cancel() }
+            guard http.statusCode == 200 else {
+                var body = [UInt8]()
+                for try await byte in bytes {
+                    body.append(byte)
+                    if body.count >= 64 * 1024 { break }
+                }
+                throw HTTPProviders.httpError(provider: provider, status: http.statusCode,
+                                              body: HTTPProviders.hiding(secret, in: body))
+            }
+            warmth?.answered(request.url)
+            // An OpenAI-compatible service's object outside the `data:` lines, after them or in their place: a
+            // problem object, or (sent as `application/json`) the whole answer, not streamed.
+            var check = StreamCheck(provider: provider, secret: secret, json: http.mimeType == "application/json")
+            try await read(bytes, provider: provider, secret: secret, check: &check,
+                           throwingUnanswered: throwingUnanswered, into: continuation)
+            if throwingUnanswered, check.unanswered { throw UnansweredStream() }
         }
     }
 

@@ -106,27 +106,21 @@ extension Converter {
     /// for an AI command's request (`drafts`), which asks for one.
     static func sessionStream(_ request: ConverseRequest, session: ClaudeSessionManager,
                               drafts: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    var text = "", sent = ""
-                    for try await more in session.ask(sessionMessage(request), in: .oneOff) {
-                        text = more
-                        guard let shown = drafts ? more : QuestionChat.Drafts.writing(cleanedText(more), complete: false) else { continue }
-                        sent = shown
-                        continuation.yield(.textReplaced(sent))
-                    }
-                    let all = drafts ? text : QuestionChat.Drafts.writing(cleanedText(text), complete: true) ?? ""
-                    if all != sent { continuation.yield(.textReplaced(all)) }
-                    continuation.yield(.messageStop(reason: "end_turn"))
-                    continuation.finish()
-                } catch let error as ClaudeSessionError {
-                    continuation.finish(throwing: ClaudeSessionError.failed(error.description(for: session.backend.agent)))
-                } catch {
-                    continuation.finish(throwing: error)
+        taskStream { continuation in
+            do {
+                var text = "", sent = ""
+                for try await more in session.ask(sessionMessage(request), in: .oneOff) {
+                    text = more
+                    guard let shown = drafts ? more : QuestionChat.Drafts.writing(cleanedText(more), complete: false) else { continue }
+                    sent = shown
+                    continuation.yield(.textReplaced(sent))
                 }
+                let all = drafts ? text : QuestionChat.Drafts.writing(cleanedText(text), complete: true) ?? ""
+                if all != sent { continuation.yield(.textReplaced(all)) }
+                continuation.yield(.messageStop(reason: "end_turn"))
+            } catch let error as ClaudeSessionError {
+                throw ClaudeSessionError.failed(error.description(for: session.backend.agent))
             }
-            continuation.onTermination = { _ in task.cancel() }
         }
     }
 

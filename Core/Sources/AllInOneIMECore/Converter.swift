@@ -150,26 +150,18 @@ public final class Converter: Sendable {
     private func attempt(_ command: Command, input: String, app: String?, fresh: Bool, again: Bool, turns: [Refinement.Turn],
                          conversation: QuestionConversation?, mode: WritingMode?, escapedLayers: [NSRange],
                          plugins: [String], yourName: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    if command == .reply {
-                        try await self.runReply(input: input, escapedLayers: escapedLayers, app: app, fresh: fresh || again,
-                                                turns: turns, continuation: continuation)
-                    } else {
-                        let prepared = Self.withScreenshotsAndLayers(turns, conversation)
-                        try await self.runCommand(command, input: input, app: app, fresh: fresh || again, turns: prepared.turns,
-                                                  again: again,
-                                                  conversation: conversation, mode: mode, escapedLayers: escapedLayers,
-                                                  turnEscapedLayers: prepared.escapedLayers, plugins: plugins, yourName: yourName,
-                                                  continuation: continuation)
-                    }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
+        taskStream { continuation in
+            if command == .reply {
+                try await self.runReply(input: input, escapedLayers: escapedLayers, app: app, fresh: fresh || again,
+                                        turns: turns, continuation: continuation)
+            } else {
+                let prepared = Self.withScreenshotsAndLayers(turns, conversation)
+                try await self.runCommand(command, input: input, app: app, fresh: fresh || again, turns: prepared.turns,
+                                          again: again,
+                                          conversation: conversation, mode: mode, escapedLayers: escapedLayers,
+                                          turnEscapedLayers: prepared.escapedLayers, plugins: plugins, yourName: yourName,
+                                          continuation: continuation)
             }
-            continuation.onTermination = { _ in task.cancel() }
         }
     }
 
@@ -395,5 +387,23 @@ public final class Converter: Sendable {
     /// line breaks become spaces (see `CandidateParser.stripControls`), runs of spaces collapse.
     static func oneLine(_ text: String) -> String {
         CandidateParser.stripControls(text).split(whereSeparator: { $0 == " " }).joined(separator: " ")
+    }
+}
+
+/// A stream of what `produce` yields, run in a task of its own: it finishes when `produce` returns, with the error
+/// `produce` throws, and stopping the stream (its consumer cancelled, or done with it) cancels the task.
+func taskStream<Element: Sendable>(
+    _ produce: @escaping @Sendable (AsyncThrowingStream<Element, Error>.Continuation) async throws -> Void
+) -> AsyncThrowingStream<Element, Error> {
+    AsyncThrowingStream { continuation in
+        let task = Task {
+            do {
+                try await produce(continuation)
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: error)
+            }
+        }
+        continuation.onTermination = { _ in task.cancel() }
     }
 }
