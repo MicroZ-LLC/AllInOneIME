@@ -32,6 +32,18 @@ struct Cleanup079KeyNamesAcceptanceTests {
     static let model = "Sources/AllInOneIMECore/Session/PanelModel.swift"
     static let generated = "Sources/AllInOneIMECore/Session/PanelModel+KeyNames.swift"
 
+    /// Whether python3 is on the PATH, as `Available` tells what a platform has: the tests that run key-names.py need it.
+    /// The script is a developer and lint tool (`make strings` writes with it, `make strings-check` runs its check in
+    /// the lint job), and the Linux image the core's tests run in has no Python; there those tests don't run, and the
+    /// check of the repository's own catalog (`noGeneratedKeyNameIsAWordAfterAKeyInAFooter`, Swift alone) still does.
+    static let python3: Bool = {
+        let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
+        return path.split(separator: ":").contains {
+            FileManager.default.isExecutableFile(atPath: URL(fileURLWithPath: String($0)).appendingPathComponent("python3").path)
+        }
+    }()
+    static let noPython = "python3 isn't on the PATH (the Linux test image has none): key-names.py is checked by the lint job's make strings-check"
+
     struct Run {
         var status: Int32
         var output: String
@@ -87,7 +99,8 @@ struct Cleanup079KeyNamesAcceptanceTests {
     // MARK: - 1. The script
 
     /// Must not change: today's catalog gives the file the repository has, and the check passes.
-    @Test func withTodaysCatalogTheScriptWritesTheSameFileAndItsCheckPasses() throws {
+    @Test(.enabled(if: Self.python3, Comment(rawValue: Self.noPython)))
+    func withTodaysCatalogTheScriptWritesTheSameFileAndItsCheckPasses() throws {
         let root = try Self.layout(catalog: Self.realCatalog())
         defer { try? FileManager.default.removeItem(at: root) }
         let check = try Self.run(root, ["--check"])
@@ -99,7 +112,8 @@ struct Cleanup079KeyNamesAcceptanceTests {
         #expect(written == repository, "written:\n\(written)")
     }
 
-    @Test func aKeyNameThatIsAFootersWordFailsTheCheckAndIsNotGenerated() throws {
+    @Test(.enabled(if: Self.python3, Comment(rawValue: Self.noPython)))
+    func aKeyNameThatIsAFootersWordFailsTheCheckAndIsNotGenerated() throws {
         let words = try Self.wordsAfterBackspace()
         try #require(words.count >= 5, "the premise: the languages' words after ⌫: \(words)")
         // The catalog with an entry "Delete" (a name of `keyNames`), each language's translation that word.
@@ -133,7 +147,8 @@ struct Cleanup079KeyNamesAcceptanceTests {
     /// part that starts with a key), not only those with Esc". The catalog plus a footer with no Esc ("Space pick · ⌫
     /// erase") whose translations say, after ⌫, a word of their own that no other footer has, and an entry "Delete"
     /// translated as that word: the check fails naming it, and it isn't generated.
-    @Test func aClashInAFooterWithoutEscIsCaughtToo() throws {
+    @Test(.enabled(if: Self.python3, Comment(rawValue: Self.noPython)))
+    func aClashInAFooterWithoutEscIsCaughtToo() throws {
         let languages = ["de", "es", "fr", "ja", "ko", "pt-BR", "zh-Hant"]
         let words = Dictionary(uniqueKeysWithValues: languages.map { ($0, "qqerase" + $0.replacingOccurrences(of: "-", with: "").lowercased()) })
         var root = try #require(try JSONSerialization.jsonObject(with: Self.realCatalog()) as? [String: Any])
