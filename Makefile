@@ -182,7 +182,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-baseline swiftlint ratchet core-pin changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -315,7 +315,10 @@ CORE_RESOURCES := AllInOneIME-Core_AllInOneIMECore.bundle
 # from its checkout); `make strings-check`, part of `make lint` and `make test-mac`, fails when one is missing, a
 # language lacks a translation, or a key is in both catalogs (text whose code moved to the core: the core's PR adds it
 # to the core's catalog with its translations, and this one drops it). The core's own catalog and the keys' names are
-# the Core repository's `make strings`. The built tables are made again when the pin moves (Package.resolved).
+# the Core repository's `make strings`. The built tables are made again when what they come from changed (this
+# catalog, the core's in the folder the build uses, which may be an edited clone, and the pin): a hash of those is
+# written beside them ($(STRINGS_BUILD).inputs) only once they are built, so a run that failed midway leaves nothing
+# that looks current.
 STRINGS        := Resources/Localizable.xcstrings
 STRINGS_MERGED := $(BUILD_DIR)/Localizable.xcstrings
 STRINGS_BUILD  := $(BUILD_DIR)/strings
@@ -324,11 +327,15 @@ STRINGS_BUILD  := $(BUILD_DIR)/strings
 SWIFT_PLUGIN   := --disable-sandbox --allow-writing-to-package-directory
 STRINGS_TOOL   := swift package $(SWIFT_PLUGIN) strings
 
-$(STRINGS_BUILD): $(STRINGS) Package.resolved
-	rm -rf $@ && mkdir -p $@
-	$(STRINGS_TOOL) --merge $(STRINGS_MERGED)
-	xcrun xcstringstool compile $(STRINGS_MERGED) --output-directory $@
-	touch $@
+$(STRINGS_BUILD): FORCE
+	@catalog="$(CORE)/Resources/Localizable.xcstrings"; \
+	test -s "$$catalog" || { echo "error: no $$catalog (the core's catalog)" >&2; exit 1; }; \
+	inputs=$$(cat "$(STRINGS)" Package.resolved "$$catalog" | shasum -a 256 | cut -d' ' -f1) || exit; \
+	if [ -d "$@" ] && [ "$$(cat "$@.inputs" 2>/dev/null)" = "$$inputs" ]; then echo "$@: up to date"; exit 0; fi; \
+	set -x; rm -rf "$@" "$@.inputs" && mkdir -p "$@" \
+	&& $(STRINGS_TOOL) --merge "$(STRINGS_MERGED)" \
+	&& xcrun xcstringstool compile "$(STRINGS_MERGED)" --output-directory "$@" \
+	&& echo "$$inputs" > "$@.inputs"
 
 strings:
 	$(STRINGS_TOOL)
@@ -612,7 +619,7 @@ TEST_TMP := Scripts/test-tmpdir.sh
 # A test that failed is run again once, alone and one at a time (the core's Scripts/retry-failed-tests.sh): one that
 # passes then failed under the machine's load (CI's timeouts), and is named as flaky (a GitHub warning) instead of
 # failing.
-TEST_RETRY = $(CORE)/Scripts/retry-failed-tests.sh
+TEST_RETRY = "$(CORE)/Scripts/retry-failed-tests.sh"
 # Where the core's tests are built: a folder of this checkout's, never the core's checkout (SwiftPM's, which stays as
 # it was resolved; CI keeps .build between runs).
 CORE_TESTS_BUILD := $(CURDIR)/.build/core-tests
@@ -628,9 +635,12 @@ test: test-mac
 test-mac: deps strings-check
 	python3 -B -m unittest Scripts/test_changelog.py
 	swift build --product $(APP_NAME)
-	@with_app=$$(Scripts/core-tests-with-app.sh $(CORE)) || exit; \
-	hosted=$$($(TEST_TMP) $(CORE)/Scripts/hosted-runner-skips.sh --check --package-path $(CORE) --scratch-path $(CORE_TESTS_BUILD)) || exit; status=0; \
-	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_TEST_BINARY="$$(swift build --show-bin-path)/$(APP_NAME)" $(TEST_TMP) $(TEST_RETRY) swift test --package-path $(CORE) --scratch-path $(CORE_TESTS_BUILD) --filter "$$with_app|$$hosted" || status=$$?; \
+	@bin=$$(swift build --show-bin-path) || { echo "test-mac: swift build --show-bin-path failed" >&2; exit 1; }; \
+	binary="$$bin/$(APP_NAME)"; \
+	[ -f "$$binary" ] && [ -x "$$binary" ] || { echo "test-mac: no input method at $$binary to run the core's tests with" >&2; exit 1; }; \
+	with_app=$$(Scripts/core-tests-with-app.sh "$(CORE)") || exit; \
+	hosted=$$($(TEST_TMP) "$(CORE)/Scripts/hosted-runner-skips.sh" --check --package-path "$(CORE)" --scratch-path "$(CORE_TESTS_BUILD)") || exit; status=0; \
+	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_TEST_BINARY="$$binary" $(TEST_TMP) $(TEST_RETRY) swift test --package-path "$(CORE)" --scratch-path "$(CORE_TESTS_BUILD)" --filter "$$with_app|$$hosted" || status=$$?; \
 	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_CORE_DIR="$(CORE)" ALLINONEIME_REQUIRE_RIME_DATA=1 $(TEST_TMP) $(TEST_RETRY) swift test $(if $(TEST_SKIP),--skip "$(TEST_SKIP)") || exit; \
 	exit $$status
 
@@ -645,21 +655,28 @@ test-screen: deps
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
 # against its table: Scripts/test-scope-test.sh); the core's pin (Scripts/check-core-pin.sh, after its own test: the
-# pinned commit is on the Core repository's release branch, and never moves back; needs the network).
-# LINT_BASE=<a commit> (CI: the PR's base) also fails when a baseline went up or the pin moved back since it, or a
-# changelog's unreleased section was edited by hand. `make lint-baseline` lowers the baselines after a fix. `make check`
+# pinned commit is on the Core repository's release branch, and never moves back; needs the network), after
+# core-resolved (Scripts/core-resolved.sh: Package.swift and Package.resolved agree before SwiftPM reads them, resolving
+# changes neither, and the core's checkout is at the pin, unchanged), which runs first: every other rule here runs the
+# core's scripts from that checkout.
+# LINT_BASE=<a branch> (CI: the PR's base) also fails when a baseline went up or the pin moved back since it, or a
+# changelog's unreleased section was edited by hand. CORE_PIN_BASE=<a commit> (CI: a push's previous commit) is the
+# base of the pin's alone; with neither, core-pin compares with origin/<the branch it goes into>, as last fetched. `make lint-baseline` lowers the baselines after a fix. `make check`
 # is everything a PR has to pass: lint, then test. The core's own lint is the Core repository's.
-lint: swiftlint ratchet strings-check changelog-check scope-check core-pin
+lint: core-resolved core-pin swiftlint ratchet strings-check changelog-check scope-check
 
 swiftlint:
-	$(CORE)/Scripts/swiftlint.sh
+	"$(CORE)/Scripts/swiftlint.sh"
 
 ratchet:
-	$(CORE)/Scripts/check-ratchet.sh $(if $(LINT_BASE),--base $(LINT_BASE)) Sources
+	"$(CORE)/Scripts/check-ratchet.sh" $(if $(LINT_BASE),--base $(LINT_BASE)) Sources
 
 core-pin:
 	Scripts/check-core-pin-test.sh
-	Scripts/check-core-pin.sh $(if $(LINT_BASE),--base $(LINT_BASE))
+	Scripts/check-core-pin.sh $(if $(CORE_PIN_BASE),--base $(CORE_PIN_BASE),$(if $(LINT_BASE),--base $(LINT_BASE)))
+
+core-resolved:
+	Scripts/core-resolved.sh
 
 changelog-check:
 	python3 Scripts/changelog.py check $(if $(LINT_BASE),--base $(LINT_BASE))
@@ -668,8 +685,8 @@ scope-check:
 	Scripts/test-scope-test.sh
 
 lint-baseline:
-	$(CORE)/Scripts/swiftlint.sh --write-baseline
-	$(CORE)/Scripts/check-ratchet.sh --update Sources
+	"$(CORE)/Scripts/swiftlint.sh" --write-baseline
+	"$(CORE)/Scripts/check-ratchet.sh" --update Sources
 
 check: lint test
 
@@ -703,7 +720,7 @@ packs: pack $(KO_PACK) $(HI_PACK)
 CODING_PACKS_DIR := $(BUILD_DIR)/coding-packs
 coding-packs:
 	rm -rf $(CODING_PACKS_DIR) && mkdir -p $(CODING_PACKS_DIR)
-	for pack in $(CORE)/CodingPacks/*.json; do \
+	for pack in "$(CORE)"/CodingPacks/*.json; do \
 		language=$$(/usr/bin/plutil -extract language raw "$$pack") && version=$$(/usr/bin/plutil -extract version raw "$$pack") \
 		&& title=$$(/usr/bin/plutil -extract title raw "$$pack") && name="$$language-$$version" \
 		&& cp "$$pack" "$(CODING_PACKS_DIR)/$$name.json" \
@@ -714,12 +731,26 @@ coding-packs:
 		&& echo "Built $(CODING_PACKS_DIR)/$$name.json ($$size bytes), sha256 $$sha" || exit 1; \
 	done
 
-# Made again when the pin moves (the tables are the core's, in its checkout).
-$(KO_PACK): Package.resolved
-	Scripts/make-language-pack.sh $(CORE)/LanguagePacks/ko-hangul ko-hangul 1.0.0 $(VERSION) "AllInOneIME" "$(PACK_RELEASES)/ko-hangul-1.0.0/ko-hangul-1.0.0.tar.xz" $@
+# The Korean and Hindi packs, from the core's LanguagePacks/<id>/ (in the folder the build uses): its table has to be
+# there and not empty, or the rule fails. Made again when the folder's content changed or the archive is gone (a hash
+# of the folder is written beside the archive, OUT.source, only once it is built): not each time, since an archive
+# made again has another SHA-256 than the one published for its version.
+# $(call language-pack,ID,TABLE)
+define language-pack
+	@data="$(CORE)/LanguagePacks/$(1)"; \
+	test -s "$$data/$(2)" || { echo "error: no $$data/$(2), or it is empty (the core's $(1) table)" >&2; exit 1; }; \
+	source=$$(cd "$$data" && find . -type f -print | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -d' ' -f1) || exit; \
+	if [ -f "$@" ] && [ "$$(cat "$@.source" 2>/dev/null)" = "$$source" ]; then echo "$@: up to date"; exit 0; fi; \
+	rm -f "$@.source" \
+	&& Scripts/make-language-pack.sh "$$data" $(1) 1.0.0 $(VERSION) "AllInOneIME" "$(PACK_RELEASES)/$(1)-1.0.0/$(1)-1.0.0.tar.xz" "$@" \
+	&& echo "$$source" > "$@.source"
+endef
 
-$(HI_PACK): Package.resolved
-	Scripts/make-language-pack.sh $(CORE)/LanguagePacks/hi-phonetic hi-phonetic 1.0.0 $(VERSION) "AllInOneIME" "$(PACK_RELEASES)/hi-phonetic-1.0.0/hi-phonetic-1.0.0.tar.xz" $@
+$(KO_PACK): FORCE
+	$(call language-pack,ko-hangul,hangul.json)
+
+$(HI_PACK): FORCE
+	$(call language-pack,hi-phonetic,hindi.json)
 
 # The Chinese pack from this checkout's data, into the installed input method's packs folder, without a
 # download (a developer's Mac before the pack is published).
@@ -901,3 +932,6 @@ distclean: clean
 	elif [ -e ThirdParty ] || [ -n "$(ALLINONEIME_THIRDPARTY)" ]; then \
 		echo "distclean: the shared ThirdParty is kept ($(or $(ALLINONEIME_THIRDPARTY),ThirdParty is a link))"; \
 	fi
+
+# A rule with FORCE as a prerequisite always runs its recipe, which decides itself whether its output is current.
+FORCE:

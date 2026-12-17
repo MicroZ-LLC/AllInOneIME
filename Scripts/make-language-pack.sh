@@ -20,6 +20,8 @@ excluded=""
 for name in ${EXCLUDE:-}; do excluded="$excluded --exclude $name"; done
 # shellcheck disable=SC2086 # one word each
 rsync -a --exclude '*.userdb' --exclude user.yaml --exclude installation.yaml $excluded "$data/" "$stage/"
+# An empty or missing data folder would make a pack of pack.json alone.
+if [ -z "$(find "$stage" -type f -size +0)" ]; then echo "error: no data in $data" >&2; exit 1; fi
 printf '{"id":"%s","upstream":"%s","version":"%s"}\n' "$id" "$upstream" "$version" > "$stage/pack.json"
 
 # The app refuses a pack with links or code (LanguagePackStore.validate): fail here first. Only the Chinese pack may
