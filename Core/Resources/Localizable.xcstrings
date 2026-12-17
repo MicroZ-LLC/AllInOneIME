@@ -39074,49 +39074,49 @@
         }
       }
     },
-    "Notion isn't set up: Settings → Plugins → Notes" : {
-      "comment" : "Notion 还没设置好：设置 → 插件 → 笔记",
+    "Notion isn't set up: Settings → Commands → Notes" : {
+      "comment" : "Notion 还没设置好：设置 → 命令库 → 笔记",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion ist nicht eingerichtet: Einstellungen → Plug-ins → Notizen"
+            "value" : "Notion ist nicht eingerichtet: Einstellungen → Befehle → Notizen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion no está configurado: Ajustes → Plugins → Notas"
+            "value" : "Notion no está configurado: Ajustes → Comandos → Notas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion n’est pas configuré : Réglages → Plug-ins → Notes"
+            "value" : "Notion n’est pas configuré : Réglages → Commandes → Notes"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notionが設定されていません：設定 → プラグイン → メモ"
+            "value" : "Notionが設定されていません：設定 → コマンド → メモ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion이 설정되지 않음: 설정 → 플러그인 → 메모"
+            "value" : "Notion이 설정되지 않음: 설정 → 명령 → 메모"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Notion não está configurado: Ajustes → Plug-ins → Notas"
+            "value" : "O Notion não está configurado: Ajustes → Comandos → Notas"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未設定 Notion：設定 → 外掛 → 筆記"
+            "value" : "尚未設定 Notion：設定 → 指令 → 筆記"
           }
         }
       }
@@ -39169,7 +39169,7 @@
       }
     },
     "Notion refused the note: open Settings → Commands → Notes and press Test" : {
-      "comment" : "Notion 没有接受这条笔记：打开设置 → 命令 → 笔记，按「测试」",
+      "comment" : "Notion 没有接受这条笔记：打开设置 → 命令库 → 笔记，按「测试」",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61634,49 +61634,49 @@
         }
       }
     },
-    "The Notion token isn't valid: paste a new one in Settings → Plugins" : {
-      "comment" : "Notion 令牌无效：在设置 → 插件里粘贴新的",
+    "The Notion token isn't valid: paste a new one in Settings → Commands → Notes" : {
+      "comment" : "Notion 令牌无效：在设置 → 命令库 → 笔记里粘贴新的",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Notion-Token ist ungültig: in Einstellungen → Plug-ins ein neues einsetzen"
+            "value" : "Das Notion-Token ist ungültig: in Einstellungen → Befehle → Notizen ein neues einsetzen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El token de Notion no es válido: pega uno nuevo en Ajustes → Plugins"
+            "value" : "El token de Notion no es válido: pega uno nuevo en Ajustes → Comandos → Notas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le jeton Notion n’est pas valide : collez-en un nouveau dans Réglages → Plug-ins"
+            "value" : "Le jeton Notion n’est pas valide : collez-en un nouveau dans Réglages → Commandes → Notes"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notionのトークンが無効です：設定 → プラグインで新しいトークンをペーストしてください"
+            "value" : "Notionのトークンが無効です：設定 → コマンド → メモで新しいトークンをペーストしてください"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion 토큰이 유효하지 않음: 설정 → 플러그인에서 새 토큰을 붙여넣으세요"
+            "value" : "Notion 토큰이 유효하지 않음: 설정 → 명령 → 메모에서 새 토큰을 붙여넣으세요"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O token do Notion não é válido: cole um novo em Ajustes → Plug-ins"
+            "value" : "O token do Notion não é válido: cole um novo em Ajustes → Comandos → Notas"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion 權杖無效：請在設定 → 外掛中貼上新的權杖"
+            "value" : "Notion 權杖無效：請在設定 → 指令 → 筆記中貼上新的權杖"
           }
         }
       }
@@ -68059,6 +68059,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改寫、翻譯、續寫這些要快的，自動用「%@」。"
+          }
+        }
+      }
+    },
+    "What has to be fast (rewriting, translating) uses %@." : {
+      "comment" : "改写、翻译这些要快的，自动用「%@」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was schnell sein muss (Umschreiben, Übersetzen), nutzt %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que tiene que ser rápido (reescribir, traducir) usa %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui doit être rapide (réécriture, traduction) utilise %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速さが必要なもの（書き換え、翻訳）は %@ を使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "빨라야 하는 작업(다시 쓰기, 번역)은 %@을(를) 씁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que precisa ser rápido (reescrever, traduzir) usa %@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改寫、翻譯這些要快的，自動用「%@」。"
           }
         }
       }

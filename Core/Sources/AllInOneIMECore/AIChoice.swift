@@ -293,7 +293,12 @@ extension AIChoice {
     /// (that the questions go to it the page's header says: `SettingsSpot.providerNote`; owner, 0.7.8: said twice).
     public static func fallbackNote(_ fast: Provider?) -> String {
         let note: String
-        if let fast {
+        if fast == .hosted {
+            // Autocomplete never asks AllInOneIME Cloud (`Autocomplete.offersCloud`: it uses Apple Intelligence on this
+            // Mac), so the sentence doesn't name it.
+            let name = AIChoice.provider(.hosted).name
+            note = tr("改写、翻译这些要快的，自动用「\(name)」。", "What has to be fast (rewriting, translating) uses \(name).")
+        } else if let fast {
             let name = AIChoice.provider(fast).name
             note = tr("改写、翻译、续写这些要快的，自动用「\(name)」。",
                       "What has to be fast (rewriting, translating, autocomplete) uses \(name).")

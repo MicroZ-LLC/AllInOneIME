@@ -3340,7 +3340,7 @@ enum SelfTest {
         // No rewrite styles any more (0.7.8): they are in @improve's prompt (Settings → AI → AI commands).
         check(!menuTitles.contains { $0.hasPrefix("改写风格") }, "the menu has no rewrite styles (\(menuTitles))")
         // IMK's info-dictionary form of the sender (no config is written here).
-        if let item = menu?.items.first(where: { $0.action == #selector(AllInOneIMEInputController.toggleImproveTranslates(_:)) }) {
+        if let item = menu?.items.first(where: { $0.action == #selector(AllInOneIMEInputController.toggleAutocomplete(_:)) }) {
             let info: NSDictionary = [kIMKCommandMenuItemName as Any: item]
             check(AllInOneIMEInputController.menuItem(from: info) === item, "menu action finds its item in IMK's info dictionary")
         }

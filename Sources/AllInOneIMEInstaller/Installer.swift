@@ -15,8 +15,8 @@ enum Installer {
     /// The last dialog's text once it's installed: after the magic key (`trigger`) you type anything and pick what to do
     /// (one @), never a command name to learn.
     static func installedDetails(trigger: String) -> String {
-        UIText.triggered(tr("按 Ctrl+空格 切换到它。在任意输入框里先打 @，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
-                            "Press Ctrl+Space to switch to it. In any text field, type @, then whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account."),
+        UIText.triggered(tr("按 Ctrl+空格 切换到它。在任意输入框的行首打 @，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
+                            "Press Ctrl+Space to switch to it. At the start of a line in any text field, type @, then whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account."),
                          trigger: trigger)
     }
 

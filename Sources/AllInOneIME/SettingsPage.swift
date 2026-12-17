@@ -98,7 +98,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 }
 
 /// A section of the Common page (`SettingsPage.commonSections` orders them): the field to say what to change, the magic
-/// key's card (`MagicKeyCard`), Typing, Commands and features (Translate to), Clipboard history and Autocomplete.
+/// key's card (`MagicKeyCard`), Typing, Translate to (a card with no header), Clipboard history and Autocomplete.
 enum CommonSection: CaseIterable {
     case request, magicKey, input, commands, clipboard, autocomplete
 }

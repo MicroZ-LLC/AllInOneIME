@@ -97,7 +97,7 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
         case .folderMissing:
             return t.tr("笔记文件夹不在了：在设置里重新选择", "The notes folder is gone: choose it again in Settings")
         case .notionUnauthorized:
-            return t.tr("Notion 令牌无效：在设置 → 插件里粘贴新的", "The Notion token isn't valid: paste a new one in Settings → Plugins")
+            return t.tr("Notion 令牌无效：在设置 → 命令库 → 笔记里粘贴新的", "The Notion token isn't valid: paste a new one in Settings → Commands → Notes")
         case .notionNotShared:
             return t.tr("这个 Notion 页面没有分享给你的集成：··· → 连接",
                         "The Notion page isn't shared with your integration: ··· → Connections")
@@ -106,7 +106,7 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
         case let .notionRefused(code):
             return t.tr("Notion 没有接受这条笔记（\(code)）", "Notion refused the note (\(code))")
         case .notionDatabaseRefused:
-            return t.tr("Notion 没有接受这条笔记：打开设置 → 命令 → 笔记，按「测试」",
+            return t.tr("Notion 没有接受这条笔记：打开设置 → 命令库 → 笔记，按「测试」",
                         "Notion refused the note: open Settings → Commands → Notes and press Test")
         case let .notionTrouble(status):
             return t.tr("Notion 出了问题（HTTP \(status)）", "Notion is having trouble (HTTP \(status))")
@@ -115,7 +115,7 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
         case let .notionTimedOut(seconds):
             return t.tr("Notion \(seconds) 秒内没有回应", "Notion didn't answer within \(seconds) s")
         case .notionNotSetUp:
-            return t.tr("Notion 还没设置好：设置 → 插件 → 笔记", "Notion isn't set up: Settings → Plugins → Notes")
+            return t.tr("Notion 还没设置好：设置 → 命令库 → 笔记", "Notion isn't set up: Settings → Commands → Notes")
         case .notNotionLink:
             return t.tr("不是 Notion 链接", "Not a Notion link")
         }

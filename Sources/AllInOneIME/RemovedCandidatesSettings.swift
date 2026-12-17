@@ -11,13 +11,9 @@ struct RemovedCandidatesSection: View {
     var body: some View {
         Section {
             let removed = Array(model.config.removedCandidates.reversed())
-            LabeledContent {
-                if removed.isEmpty {
-                    Text(tr("还没有", "None yet")).foregroundStyle(.secondary)
-                }
-            } label: {
-                titled(tr("删掉的候选词", "Removed candidates"), tr("\(removed.count) 个，新的在前", "\(removed.count), the newest first"))
-            }
+            // The header names the card; the row only counts (cleanup 0.7.9, R6.3).
+            Text(removed.isEmpty ? tr("还没有", "None yet") : tr("\(removed.count) 个，新的在前", "\(removed.count), the newest first"))
+                .foregroundStyle(.secondary)
             if !removed.isEmpty {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 6) {

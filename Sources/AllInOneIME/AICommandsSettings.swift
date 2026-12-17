@@ -85,7 +85,7 @@ struct AICommandsList: View {
                 }
                 Spacer()
                 if !row.id.isEmpty {
-                    Button(tr("删除", "Delete"), role: .destructive) {
+                    Button(tr("移除", "Remove"), role: .destructive) {
                         guard !row.deleteAsksFirst else { return toDelete = row.command }
                         if let preset = row.preset { model.store.setPresetDeleted(preset.preset, true) }
                         open = nil

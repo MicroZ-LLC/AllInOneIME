@@ -86,7 +86,7 @@ struct PrivacySection: View {
                       prompt: Text(tr("例如：张伟, zhangwei", "e.g. Alex Chen, alexc"))) {
                 titled(tr("你的名字", "Your name"),
                        tr("读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。",
-                          "Used to tell which messages in the window in front are yours, so replies and summaries don't mix you up with others. Sent only with requests that take the window in front; leave it empty to send nothing."))
+                          "Tells the AI which messages in the window are yours. Sent only with a request that takes the window; empty sends nothing."))
             }
             .focused($nameFocused)
             .onSubmit(commitName)

@@ -35,7 +35,7 @@ public enum JargonLibrary {
     /// Written when the user creates a list from the settings window: comments only, no entries.
     public static let template = """
         # AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。
-        # 打开「黑话」改写风格后，模型会优先用这里的词；候选里会注明用到的词是什么意思。
+        # @improve 的提示词里提到「黑话」时，模型会优先用这里的词；候选里会注明用到的词是什么意思。
         # 例：
         # bandwidth：精力、时间
         # 抓手：着力点

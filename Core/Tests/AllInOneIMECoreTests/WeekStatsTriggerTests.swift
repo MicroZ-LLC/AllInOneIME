@@ -81,7 +81,7 @@ struct WeekStatsTriggerTests {
             #expect(names.contains("@question") && names.contains("@sig"), "\(names)")
             #expect(WeekStatsText(snapshot, language: "en").hideNamesNote.contains("@sig"))
             let hint = WeekStatsText(Self.snapshot(own: false), language: "en").commandHint
-            #expect(hint == "Type @ at the start of a text field to see every command", "\(String(describing: hint))")
+            #expect(hint == "Type @ at the start of a line to see every command", "\(String(describing: hint))")
         }
     }
 }

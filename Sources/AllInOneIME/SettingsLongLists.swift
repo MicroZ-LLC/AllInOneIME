@@ -66,7 +66,7 @@ struct CustomCommandRow: View {
                 }
                 Spacer()
                 Button(tr("编辑", "Edit"), action: edit)
-                Button(tr("移除", "Remove"), action: remove)
+                Button(tr("移除…", "Remove…"), action: remove)
             }
             if SettingsView.hiddenByBuiltIn(command) {
                 Label(tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it"),
@@ -81,7 +81,7 @@ struct CustomCommandRow: View {
                     }
                     Spacer()
                     Button(tr("允许", "Allow")) { model.allowCommand(command) }
-                    Button(tr("移除", "Remove"), action: remove)
+                    Button(tr("移除…", "Remove…"), action: remove)
                 }
                 .font(.caption).fixedSize(horizontal: false, vertical: true).padding(.leading, 36)
             } else if command.type == .suggestions {
