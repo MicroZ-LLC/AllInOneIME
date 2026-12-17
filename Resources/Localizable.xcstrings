@@ -2332,7 +2332,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ también se elimina de tus idiomas de entrada. Ocupa %@; si lo vuelves a añadir con +, se descargará de nuevo."
+            "value" : "%@ también se quita de tus idiomas de entrada. Ocupa %@; si lo vuelves a añadir con +, se descargará de nuevo."
           }
         },
         "fr" : {
@@ -16782,13 +16782,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo tiene cifrado de extremo a extremo con la Protección de datos avanzada; si lo desactivas, lo ya sincronizado permanece en iCloud hasta que lo elimines."
+            "value" : "Solo tiene cifrado de extremo a extremo con la Protección de datos avanzada; si lo desactivas, lo ya sincronizado permanece en iCloud hasta que lo quites."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chiffré de bout en bout uniquement avec la Protection avancée des données ; si l’option est désactivée, ce qui a été synchronisé reste dans iCloud jusqu’à ce que vous le supprimiez."
+            "value" : "Chiffré de bout en bout uniquement avec la Protection avancée des données ; si l’option est désactivée, ce qui a été synchronisé reste dans iCloud jusqu’à ce que vous le retiriez."
           }
         },
         "ja" : {
@@ -20380,7 +20380,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son dossier, %@, est déjà celui d’une autre source (%@) : supprimez d’abord cette source."
+            "value" : "Son dossier, %@, est déjà celui d’une autre source (%@) : retirez d’abord cette source."
           }
         },
         "ja" : {
@@ -32540,53 +32540,6 @@
         }
       }
     },
-    "Remove…" : {
-      "comment" : "移除…",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entfernen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retirer…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "제거…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remover…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除⋯"
-          }
-        }
-      }
-    },
     "remove.delete" : {
       "comment" : "移除",
       "localizations" : {
@@ -32652,13 +32605,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Candidatos eliminados"
+            "value" : "Candidatos quitados"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Candidats supprimés"
+            "value" : "Candidats retirés"
           }
         },
         "ja" : {
@@ -32699,13 +32652,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se eliminan de iCloud Drive: tus ajustes, comandos personalizados y jerga, palabras aprendidas, palabras ocultas y preguntas recientes (la carpeta AllInOneIME va a la Papelera), y este Mac deja de sincronizar; todo lo de este Mac se queda. Los Mac que aún sincronizan vuelven a subir lo suyo: desactívalo antes en ellos."
+            "value" : "Se quitan de iCloud Drive: tus ajustes, comandos personalizados y jerga, palabras aprendidas, palabras ocultas y preguntas recientes (la carpeta AllInOneIME va a la Papelera), y este Mac deja de sincronizar; todo lo de este Mac se queda. Los Mac que aún sincronizan vuelven a subir lo suyo: desactívalo antes en ellos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimés d’iCloud Drive : vos réglages, commandes personnalisées et jargon, mots appris, mots masqués et questions récentes (le dossier AllInOneIME va à la Corbeille), et ce Mac arrête de synchroniser ; tout ce qui est sur ce Mac reste. Les Mac qui synchronisent encore remettent les leurs : désactivez-la d’abord sur ces Mac."
+            "value" : "Retirés d’iCloud Drive : vos réglages, commandes personnalisées et jargon, mots appris, mots masqués et questions récentes (le dossier AllInOneIME va à la Corbeille), et ce Mac arrête de synchroniser ; tout ce qui est sur ce Mac reste. Les Mac qui synchronisent encore remettent les leurs : désactivez-la d’abord sur ces Mac."
           }
         },
         "ja" : {
@@ -37997,7 +37950,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die KI entwirft ein Issue aus den Versionen und den Arten von Tasten, Ereignissen und Einstellungen, nie aus deinem Text. Einreichen tust du es."
+            "value" : "Die KI entwirft ein Issue aus den Versionen und den Arten von Tasten, Ereignissen und Einstellungen, nie aus deinem Text. Du reichst es selbst ein."
           }
         },
         "es" : {
