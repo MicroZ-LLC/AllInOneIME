@@ -33,8 +33,9 @@ The general exceptions, the same for every feature:
   that turned secure input on, in a terminal, or when macOS does not tell which app turned it on. A password field that
   Accessibility tells is treated the same. A field that the Mac cannot tell is no password field is not read.
 - **Terminals** (Terminal, iTerm2, Ghostty, Warp, kitty, Alacritty, WezTerm, Hyper, Tabby, Rio, Wave). Typing and
-  commands work. Output with several lines goes in as one line, because a terminal runs every line. The selection, the
-  text around the caret and the window are never read. Autocomplete is off. Paste is ⌃V there, not ⌘V.
+  commands work. Output with several lines is pasted, so the shell takes its line breaks as text (without Accessibility
+  it goes in as one line, because a terminal runs every line). The selection, the text around the caret and the window
+  are never read. Autocomplete is off. Clipboard history pastes an image with ⌃V there.
   A terminal inside an editor (VS Code, Cursor, JetBrains) has the editor's bundle ID, so it counts as the editor.
 - **Password managers** (1Password, Bitwarden, Apple's Passwords, Keychain Access, KeePassXC and others): treated as a
   terminal for reads. No autocomplete, no suggestion rows, and nothing copied there goes into clipboard history.
@@ -60,8 +61,8 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Discord 0.0.428 (Electron) | Tested | Conversation read. The first read after Discord starts can take 4 to 6 s and can miss; try again. |
 | WhatsApp 26.49 | Tested | Conversation read. Your messages and theirs are told apart by side. |
 | Notes | Tested | Window text read. |
-| Gmail in Chrome | Tested | Page read; with the caret in a reply box, that box's thread. Checked on screen in 0.7.7 and 0.7.8. |
-| Microsoft Teams 26304 | Tested | Conversation read, from 0.7.9. Teams shows its content only after a system accessibility switch is on; the input method turns it on for the read and off again after. In earlier versions nothing was read. |
+| Gmail in Chrome | Tested | Page read; with the caret in a reply box, that box's thread. Run on screen with the real feature in 0.7.7 and 0.7.8; not run again on 2026-12-17. |
+| Microsoft Teams 26304 | Tested | Conversation read, from 0.7.9. Teams shows its content only after a system accessibility switch is on; the input method turns it on for the read, if it was off, and back off after. In earlier versions nothing was read. |
 | Zoom 7.2.5 | No | Its chat view gives Accessibility no text (buttons only). Cannot be fixed on our side. |
 | WeChat 4.2 | No | It gives Accessibility no text. Cannot be fixed on our side. Use a screenshot (⌃⇧⌘4 or WeChat's own) or copied text, then ⌃V in `@reply`. |
 | Other Chromium browsers (Edge, Brave, Arc, Vivaldi, Opera, Chromium, Yandex, Whale) | By design | Read as Chrome is. |
@@ -70,12 +71,12 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Native AppKit apps (Mail, TextEdit …) | By design | Window title and visible text. |
 | Finder | By design | The selected files' names and paths, and a plain-text file's start (not on a network volume). |
 
-Seen only at the sign-in window, so not tested for chat content: Lark / Feishu 8.11 (its web content appears only after
-a system accessibility switch is on, as in Teams, but the input method does not recognise Lark yet), WeCom 5.0, DingTalk 9.0. Not tested at all: QQ,
-Telegram, Messages, Signal, LINE.
+Seen only at the sign-in window, so not tested for chat content: Lark / Feishu 8.11 (at the sign-in window its web
+content appeared only after the same system accessibility switch as in Teams; the input method does not turn it on for
+Lark), WeCom 5.0, DingTalk 9.0. Not tested at all: QQ, Telegram, Messages, Signal, LINE.
 
 The chat apps the code knows (for the tone and for reading only the pane you type in): WeChat, Slack, Messages,
-Telegram, Discord, Teams, WhatsApp, Signal, LINE, Lark / Feishu. In WeChat, Messages, WhatsApp and Telegram, `@reply`
+Telegram, Discord, Teams, WhatsApp, Signal, LINE, Lark / Feishu. In Messages, WhatsApp and Telegram, `@reply`
 also tells your messages from theirs by side. The mail apps: Mail, Outlook, Spark (formal tone; a reply is an email
 body).
 
@@ -95,7 +96,7 @@ Select text, type `@improve`, `@translate`, `@question` or `@reply`, and the res
 
 | App | State | Notes |
 |---|---|---|
-| Native AppKit and WebKit apps | By design | The field tells the selection directly. |
+| Native AppKit and WebKit apps | By design | The field tells the selection; it is read once Accessibility tells that the field is no password field (needs Accessibility permission). |
 | Chromium browsers, Electron apps | By design | Read with Accessibility just after `@` (needs Accessibility permission). |
 | WeChat | By design | WeChat tells no field to Accessibility; the selection is read through the field itself. |
 | Terminals, password managers | No | Never read there (by code). |
@@ -109,7 +110,7 @@ not used again. Settings → More Settings → Privacy → Learned… lists it; 
 |---|---|---|
 | Native AppKit apps, browsers, Electron apps | By design | Gray text after the caret. Where the field does not tell where its caret is, it shows as a line in the candidate panel. |
 | WeChat | By design | Its text cannot be read; what you typed since the field took the focus stands in. |
-| Code editors (Xcode, VS Code, Cursor, Windsurf, Zed, JetBrains, Sublime Text …) | No | Off by default: Tab indents and takes the editor's own completion there. |
+| Code editors (Xcode, VS Code, Cursor, Windsurf, Zed, JetBrains, Sublime Text …) | No | Off: Tab indents and takes the editor's own completion there. An app set to Always in an earlier version keeps it. |
 | Terminals, password managers | No | Never (by code). |
 | Remote desktops, virtual machines, SSH clients | No | Never: their password fields cannot be told. |
 | Apps with No AI | No | Never. |
@@ -118,12 +119,12 @@ In an app where none of the last 30 suggestions was taken, it stops by itself an
 
 ## Suggestions and Code
 
-Suggestion rows come from plugins, your Suggestions commands and Code. The keys are the same in every app. What a row
+Suggestion rows come from plugins, script extensions, your Suggestions commands and Code. The keys are the same in every app. What a row
 puts in depends on the kind of app:
 
 | Kind of app | What a row inserts |
 |---|---|
-| Chat apps and Chromium browsers | The source's `chat` form (for example the title and the link). |
+| Chat apps and the browsers the code lists (Chrome, Edge, Brave, Arc, Vivaldi, Opera) | The source's `chat` form (for example the title and the link). |
 | Code editors and terminals | The source's `terminal` form, else the match itself. A snippet puts in its name only. |
 | Launchers (Raycast, Alfred, Spotlight, LaunchBar), remote desktops, virtual machines, SSH clients, password managers | No rows (by code). |
 | Every other app | The `default` form. |
@@ -150,6 +151,10 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 
+- **A draft kept for its field.** When a field loses the focus without a click, what you were typing is kept and comes
+  back in that field only. The input method tells the field through Accessibility: where it cannot (Accessibility not
+  allowed, or a page that does not tell its fields apart), the draft is dropped. WeChat is the exception: its draft comes
+  back to its chat box.
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open

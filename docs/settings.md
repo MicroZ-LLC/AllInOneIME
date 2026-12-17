@@ -118,6 +118,8 @@ touches a key.
 
 All settings are stored in `~/.config/allinoneime/config.json`; after a change, the next translation uses the new settings, with no restart. 0.6.7 renamed and removed none of them. Settings no longer shows some unless they're set to something other than their default: `maxTokens`, `temperature`, `timeoutSeconds` and a provider's `effort` (Thinking), the `redaction` kinds, `iCloudSync`'s `settings`, `jargon` and `learnedWords`, `suggestionsInsert` `"id"`, `clipboardHistoryLimit` and `notifiesUpdates`; then their row shows, with Restore Default. An app's settings other than `noAI`, `suggestionsInsert` and `suggestions` (Off in "In these apps") show under Previous per-app settings, with Remove. They work either way. The newer keys:
 
+`pinyinScheme` (how pinyin is typed) is in the README: [Typing Chinese](../README.md#typing-chinese-zhuyin-wubi-86-and-quick).
+
 | Key | What it does | Default |
 |---|---|---|
 | `inputLanguages` | Input languages, one to five, the first is the default: `"en"` English, `"zh"` Chinese, `"fr"` French, `"ko"` Korean, `"hi"` Hindi, e.g. `["en", "zh"]`, `["fr", "en", "ko"]`. Chinese, Korean and Hindi work once their pack is installed | `["en"]` (a new install) |

@@ -7,10 +7,12 @@ $issue
 
 ## What to do
 
-1. Read the code the change touches, and the page under `docs/` (or the README section) for the feature it's near, before changing anything.
+1. Read the code the change touches, and the page under `docs/` (or the README section) for the feature it's near,
+   before changing anything.
 2. Implement it, with unit tests for its logic.
 3. Write the changelog entry, in English and Chinese, as the fragment `changes/issue-$number.md` (not in the
-   changelogs themselves), and update the feature's page under `docs/` and `docs/zh-CN/` (and the READMEs) where they describe it.
+   changelogs themselves), and update the feature's page under `docs/` and `docs/zh-CN/`, `docs/app-support.md` and
+   the READMEs where they describe it.
 4. Run `swift build`, `make lint` and `make test` until they pass.
 
 After you, a separate agent writes acceptance tests from the issue text, the pipeline runs the checks, and a verifier

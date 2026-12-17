@@ -76,6 +76,8 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 
 所有设置都存在 `~/.config/allinoneime/config.json`，改完后，下一次翻译就会用上新设置，不用重启。0.6.7 没有改名或删除其中任何一项。有些项设置里不再显示，除非设成了非默认值：`maxTokens`、`temperature`、`timeoutSeconds` 和各服务的 `effort`（思考），`redaction` 的各类，`iCloudSync` 的 `settings`、`jargon` 和 `learnedWords`，`suggestionsInsert` 的 `"id"`，`clipboardHistoryLimit` 和 `notifiesUpdates`；这时那一行会显示出来，带「恢复默认」。App 设置里 `noAI`、`suggestionsInsert` 和 `suggestions`（「在这些 App 里」的「关闭」）以外的项显示在「以前的按 App 设置」里，带「移除」。显不显示都照样生效。新加的几项：
 
+`pinyinScheme`（拼音怎么打）写在 README 里：[打中文](../../README.zh-CN.md#打中文注音五笔-86-和速成)。
+
 | 键 | 作用 | 默认 |
 |---|---|---|
 | `inputLanguages` | 输入语言，一到五种，第一个是默认：`"en"` 英文、`"zh"` 中文、`"fr"` 法语、`"ko"` 韩语、`"hi"` 印地语，比如 `["zh", "en"]`、`["fr", "en", "ko"]`。中文、韩语、印地语要装好语言包才能用 | `["en"]`（新装） |

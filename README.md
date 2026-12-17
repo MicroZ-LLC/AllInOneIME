@@ -55,7 +55,8 @@ your own scripts as commands.
 
 ![@improve and a rough sentence, then ⏎: polished versions, plus rewrites](docs/en/improve.png)
 
-For more detail (every command and setting, installation troubleshooting, privacy), see the
+For more detail, each feature has a page under [docs/](docs/) (the table under [Features](#features) links to them), and
+[Which apps it works in](docs/app-support.md) says where each one works. See also the
 [Wiki](https://github.com/MicroZ-LLC/AllInOneIME/wiki). Made by [Weijian Zhang](https://weijianz.com) at MicroZ LLC.
 
 ## Installation
@@ -70,7 +71,7 @@ Apple silicon and Intel. So far it has only been tested on macOS 27 on Apple sil
    an app downloaded from the internet: click Open. (Versions before 0.6.3 weren't notarized: each had to be allowed
    once in System Settings → Privacy & Security → Open Anyway.)
 
-Then add AllInOneIME to your input sources once, and switch to it with Ctrl+Space. Adding it, the first start, updating, uninstalling and building from source: [Installation details](docs/install.md).
+Then add AllInOneIME to your input sources once (System Settings → Keyboard → Text Input → Input Sources → Edit… → + → **English** → AllInOneIME), and switch to it with Ctrl+Space. The first start asks for Accessibility, which it needs. Adding it, the first start, updating, uninstalling and building from source: [Installation details](docs/install.md).
 
 ## How to use
 
@@ -95,7 +96,7 @@ Every key, in a table: [Keys](docs/commands.md#keys).
 | [@reply](docs/reply.md) | Three replies you could send to the message you're answering. |
 | [@question](docs/question.md) | Ask a question and get the answer in the panel; go on with it as a conversation. |
 | [Recent questions](docs/question.md#recent-questions-new) | Your last 5 questions and their answers, shown again without going online. |
-| [Your own commands](docs/own-commands.md) | Add commands in Settings: an AI instruction, a program, a web page, a text, or suggestions from a program. |
+| <a id="suggestions-from-a-program-of-your-own-new"></a>[Your own commands](docs/own-commands.md) | Add commands in Settings: an AI instruction, a program, a web page, a text, or suggestions from a program. |
 | [Snippets](docs/own-commands.md#snippets-text-you-insert-often-new) | Text you insert often, such as a signature or a meeting link, by its name. |
 | [Script extensions and plugins](docs/own-commands.md#script-extensions) | Scripts in any language (Raycast Script Commands too) and ready-made plugins work as commands. |
 | [Input and translation](docs/input.md) | Type English, Chinese, French, Korean and Hindi, and choose what `@translate` translates into. |
@@ -222,7 +223,7 @@ To open the session yourself and read its history, in Terminal (one line per age
 
 ## Privacy
 
-Typing is local. Text goes out when you send it on purpose (the action key on a command), or with a feature you turned on that says it sends text, such as Autocomplete, and only to the AI provider or service named for it. Logs don't record what you type. Every item, with where it goes and the switch that turns it off: [Privacy in detail](docs/privacy.md).
+Typing is local. Text goes out when you send it on purpose (the action key on a command), or with a feature you turned on that says it sends text, such as Autocomplete, and only to the AI provider or service named for it. Logs don't record what you type. Three items are below; every other item, with where it goes and the switch that turns it off: [Privacy in detail](docs/privacy.md).
 
 - With Claude Code, Codex, Antigravity or Kiro CLI chosen in Settings → AI, `@question` and the later rounds of an AI command's conversation (with the command's prompt) go to that CLI on this Mac, under its own account and service, instead of the provider: the question asked now, its values hidden as for the provider, and for a question about AllInOneIME a few excerpts of the user guide. Each conversation is a new one in the session, its history kept with that CLI (its own session history, named AllInOneIME where the CLI names sessions); nothing is carried from one conversation to the next. Whichever CLI it is, the session may only read the web (search it, open pages): it can't read, list or change files on this Mac, run commands, or use the CLI's extensions, plugins or other agents, and of its MCP servers only the ones you checked in Settings → AI, and only their read-only tools (search, read): what such a tool sends to its server (a search, a page to read) goes where that server goes, as it would from the CLI itself; a question with text you didn't type gets none. The session can still open web pages then: a page or a tool's result with instructions in it could have it put what a tool read into an address it opens, as with any agent given both. To show how many read-only tools a checked server has, Settings → AI itself asks it for its tool list (`initialize`, `tools/list`, nothing else) as you check it and each time the page shows: a program server is started on this Mac for that and stopped, a remote one is sent those requests with the headers the CLI's config gives it (a sign-in token, say), refusing redirects to another scheme, host or port; nothing you typed goes with them. With text you didn't type in the question (selected text, a screenshot's text, a page or another command's output inside it), which could tell the agent to send the conversation to an address of its own, the session may fetch only the addresses you typed yourself, and with none its web tools are off (so too in an AI command's conversation on text you pasted or dictated, where no address in that text counts as typed; nor does one in a question you pasted or dictated into, or in a follow-up you pasted into): Claude Code is kept to those addresses' sites; Codex, Antigravity and Kiro CLI have no web tools then, since they can't be kept to addresses (Antigravity's hook also denies every tool, including web search, in that mode). Continued in Terminal (⌘⏎), it is the CLI as you set it up, a normal interactive session with your own rules, settings, permission prompts, tools and MCP servers, not the web-only session. Whether each CLI is signed in is looked at only by Settings → AI, with a CLI chosen or its choices open. With no faster AI set up (see above), rewriting and translating go to it too, each with its own isolated redaction table so nothing hidden in an `@question` session can be restored into another app.
 - Chinese language pack updates (0.7.7): with the Chinese pack installed, about 30 seconds after the input method starts

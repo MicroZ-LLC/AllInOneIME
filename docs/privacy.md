@@ -2,6 +2,9 @@
 
 # Privacy in detail
 
+Three more items are in the [README's Privacy section](../README.md#privacy): `@question` sessions on a CLI, Chinese
+language pack updates (a download that can bring code that runs on this Mac), and what This week's stats keeps.
+
 - Keys (0.6.8.1, with Accessibility allowed): while AllInOneIME is the input method you type with, it looks at each key
   press before the app does. If a key times out after half a second, the app won't receive it. Until the input method
   responds, it intercepts ⌃V. If a panel, suggestion or command draft is active, it also intercepts ⌘V and the panel
