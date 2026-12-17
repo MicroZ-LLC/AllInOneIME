@@ -95,7 +95,7 @@ commands below start with it (`~improve`), and so does the app's own text that n
 
 | Command | What it does |
 |---|---|
-| `@improve` | Polish, a preset AI command: three versions in the sentence's own language (natural, more formal, shorter), 0 is the original; type what to change and ⏎ for another round, ⇧⏎ inserts. Its prompt is yours to edit, rename or delete in Settings → AI → AI commands. No translation; with "@improve also translates" on, it works like `@translate @improve`. See [AI commands](#ai-commands-new) |
+| `@improve` | Polish, a preset AI command: three versions in the sentence's own language (natural, more formal, shorter), 0 is the original; type what to change and ⏎ for another round, ⇧⏎ inserts. Its prompt is yours to edit, rename or delete in Settings → AI → AI commands. No translation: `@translate @improve` together does both. See [AI commands](#ai-commands-new) |
 | `@translate` | Translate, a preset AI command, into the languages you added (Settings → Common → Translate to, drag to reorder): a row each, three versions with only one; the sentence's own language is skipped. `@translate @improve` together translates and polishes in one request |
 | `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Writing an email, a reply or a post, it offers 2–3 finished versions to pick. Type on and ⏎ asks a follow-up: the panel becomes a conversation, for as many rounds as you like, and ⌘⏎ continues it in Claude or another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
 | `@reply` | Writes three replies to the message you're answering, in the other party's language and the tone of the app (casual in chat apps, formal in mail, where each reply is a whole email body). It answers the window you're typing in (a chat app's conversation, the page, the window's text); to answer something else, select it, or copy it and press ⌃V ⏎ in the draft, or take a screenshot (⌃⇧⌘4, or WeChat's own) and press ⌃V ⏎; what you type after it says how to reply: `@reply politely decline`. ⌘R writes three more; see [Replying](#replying-with-reply-new) |
@@ -892,8 +892,8 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   key opens a row of keys to pick from; Esc closes it). **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
-  an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. **Commands and
-  features**: Translate to (`@translate`'s languages), Clipboard history (with Clear History) and Autocomplete (Beta). The last line says how many settings More Settings has. A language pack's problem shows its
+  an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. Then
+  Translate to (`@translate`'s languages), Clipboard history (with Clear History) and Autocomplete (Beta), in cards of their own. The last line says how many more settings More Settings has. A language pack's problem shows its
   banner on this page.
 - **AI**: the AI that answers (the provider, its model, its key or AWS profile, and Test Connection; the base URL is
   under More…, which opens by itself once one is set) on a row with its logo, name and status and **Change ▾** at the
@@ -903,8 +903,9 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   name (`kiro`) opens the cards at its card, as the start's Use My Own AI… and a banner's for an AI not in use do; then
   **AI Commands**: the list of [AI commands](#ai-commands-new), the presets `@improve` and `@translate` first, marked
   Preset, then your prompt commands (each edited, renamed or deleted there, a preset restored to its default or added back
-  once deleted, "＋ New AI Command"), "@improve also translates" and the jargon list (shown when `@improve`'s prompt asks
-  for jargon, or once a list is set), and `@question`'s: where a conversation continues and
+  once deleted, "＋ New AI Command"), the jargon list (shown when `@improve`'s prompt asks
+  for jargon, or once a list is set), "@improve also translates: On" with Restore Default only while `improveTranslates`
+  is on in the config, and `@question`'s: where a conversation continues and
   remembering recent questions (with Forget), their only place in Settings.
 - **This Week**: [this week's stats](#this-weeks-stats-new), with This Week / Last Week, the picture to copy or save, and
   "Hide my command names in the image".
@@ -1104,7 +1105,7 @@ Language & Region), in your time zone:
   through (without a language pack).
 - A bar for each day, today named; days still to come and days without a command as a short gray bar.
 - The 5 commands run most, each with its own icon and color as the command list shows it, then "4 more commands, 32
-  runs in all" (or, with few, where to find every command: type @ at the start of a text field).
+  runs in all" (or, with few, where to find every command: type @ at the start of a line).
 - Where they came from: your own commands, built-in ones and plugins (script extensions count as plugins), as a split
   bar, and how many of them sent a request to an AI provider.
 - How many times you pasted from clipboard history: counts only, never what was pasted.
@@ -1174,7 +1175,7 @@ On Settings → Common and in More Settings → Input and keys:
 - **Personal dictionaries** (Chinese input): Settings → More Settings → Input and keys → Chinese → Personal Dictionaries → **Import or Update…** adds a UTF-8 Rime `.dict.yaml` vocabulary file alongside rime-ice. The list shows its Rime `name`, source filename and entry count; importing the same `name` again replaces its saved copy. Editing the source alone doesn't update it. Import, update and removal redeploy automatically, and Settings reports deployment progress or errors. Each one compiles pinyin's dictionary again (all of rime-ice's words with yours), which can take a minute or so; Chinese input pauses until it's done. What Rime built of them goes when the last one is removed. The Chinese language pack must be installed first. The dictionaries' copies stay on this Mac, outside iCloud sync and AI context; your source, custom Rime files and learned words are kept. But a word you pick from one is learned like any other: into Rime's user dictionary, which syncs to your other Macs with the learned words when that's on (Settings → General → Sync through iCloud), and stays after its dictionary is removed. If you have your own `rime_ice.custom.yaml`, the import is refused before any files change: back up and move that customization aside, or attach the dictionary manually in Rime to keep it.
 - **Translate to** (`@translate`, in Settings → Common): add the languages to translate into (Spanish, French, German, Japanese, Korean, Chinese, Hindi, Bengali, Tamil and the other main Indian languages…) and drag them into order. Hindi typed in Latin letters ("aap kaise ho") comes back in Devanagari. `@translate` writes a line in each, in this order (three versions with only one); the sentence's own language is skipped. A new install translates into the first language in your Mac's preferred languages that isn't English; with English alone, `@translate` says there's nothing to translate into yet, and ⏎ on that notice opens Settings at Translate to, outlined (the sentence goes in as typed). Translate as You Type doesn't turn on then, and says where to add one.
 - **Keyboard layouts**: French types with the layout picked in its section (`keyboardLayouts` in the config). For the other languages, under the input method macOS keeps your last Latin layout (AZERTY, QWERTZ, Spanish, US International…), so you type as usual, `@` included wherever your layout has it, and dead keys compose in a command's text too (⌥E then E → é, ^ then e → ê). Layouts without Latin letters (Russian, Hindi InScript) can't be used under an input method: switch to them with ⌃Space, or paste (⌃V) text into a command.
-- `@improve` polishes without translating; `@translate @improve` together translates and polishes in one request. Turn on "@improve also translates" in Settings → AI → AI Commands to make `@improve` always do that.
+- `@improve` polishes without translating; `@translate @improve` together translates and polishes in one request. `improveTranslates` in the config makes `@improve` always do that (Settings shows it only while it is on, with Restore Default).
 
 A personal dictionary can look like this (the entry fields are separated by **tabs**):
 

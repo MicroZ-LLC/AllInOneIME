@@ -95,7 +95,7 @@ struct ICloudSyncSection: View {
     static func removeMessage(keysStay: Bool) -> String {
         tr("这些会从 iCloud 云盘移除：设置、自定义命令和黑话库、学到的词、隐藏的词和最近的问题（AllInOneIME 文件夹移到废纸篓），这台 Mac 也不再同步；这台 Mac 上的都保留。还在同步的 Mac 会把它们的再放回去：先在那些 Mac 上关掉。",
            "Removed from iCloud Drive: your settings, custom commands and jargon, learned words, hidden words and recent questions (the AllInOneIME folder goes to the Trash), and this Mac stops syncing; everything on this Mac stays. Macs that still sync put theirs back: turn it off there first.")
-            + (keysStay ? " " + tr("API 密钥和密码留在 iCloud 钥匙串里，给你别的 Mac 用（也复制到这台 Mac 上）；要从所有 Mac 上删除一个 key，在同步开着时点它的「删除…」。",
+            + (keysStay ? " " + tr("API 密钥和密码留在 iCloud 钥匙串里，给你别的 Mac 用（也复制到这台 Mac 上）；要从所有 Mac 上移除某个密钥，在同步开着时点它的「移除…」。",
                                    "API keys and passwords stay in iCloud Keychain for your other Macs (and are copied to this Mac); to remove a key from all your Macs, use its Remove… while sync is on.") : "")
     }
 
