@@ -350,12 +350,17 @@ extension PanelModel {
         return parts.dropFirst().joined(separator: " · ")
     }
 
-    /// Whether a word of the footer names a key: a key's symbol (⏎, ⌘C, ⇧⏎, →, ↑↓ …), its name (Esc, Tab, 空格 …), a
-    /// shortcut written out (Ctrl+C), or a digit or range of them (0, 1–9).
+    /// The keys' names in English and Simplified Chinese, as the code writes them; their names in the other interface
+    /// languages are the catalog's translations of these (`translatedKeyNames`, generated from it by `make strings`).
+    static let keyNames: Set<Substring> = ["Esc", "Tab", "Enter", "Return", "Space", "空格", "Backspace", "Delete", "Del"]
+
+    /// Whether a word of the footer names a key: a key's symbol (⏎, ⌘C, ⇧⏎, →, ↑↓ …), its name (Esc, Tab, 空格, and the
+    /// interface languages' names for them: Espace, スペース …), a shortcut written out (Ctrl+C), or a digit or range of
+    /// them (0, 1–9).
     static func isKey(_ word: Substring) -> Bool {
         guard let first = word.unicodeScalars.first else { return false }
         if "⌘⌥⇧⌃⏎↩⌫⌦⇥⎋→←↑↓".unicodeScalars.contains(first) { return true }
-        if ["Esc", "Tab", "Enter", "Return", "Space", "空格", "Backspace", "Delete", "Del"].contains(word) { return true }
+        if keyNames.contains(word) || translatedKeyNames.contains(word) { return true }
         if let plus = word.firstIndex(of: "+"), ["Ctrl", "Shift", "Alt", "Win"].contains(word[..<plus]) { return true }
         return word.first?.isNumber == true && word.allSatisfy { $0.isNumber || $0 == "–" || $0 == "-" }
     }

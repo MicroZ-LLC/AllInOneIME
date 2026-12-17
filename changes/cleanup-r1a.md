@@ -20,8 +20,10 @@ section: Changed
 - In the candidate row, a candidate's grey reading that doesn't fit beside it is left out instead of being cut
   ("[wo shi yi ge zhong guo r…"); the candidate shows in full.
 - The other interface languages follow the same rule: one word for each action (French and Spanish said ↑↓'s word with
-  their word for "pick" in some footers, German had two words for "pick"), and in French clipboard history and
-  suggestions show `Esc` as a key, as the other panels do.
+  their word for "pick" in some footers, German had two words for "pick"). In every interface language the keys at the
+  bottom show as keys, as in English: the space bar by its name in that language ("Espace", "スペース", "空白鍵"), two keys
+  for one action joined by "/" ("→ / Esc fermer", where it said "→ ou Esc"), and `@reportissue`'s "⏎ opens it in the
+  browser once written" with ⏎ first.
 
 ## zh-CN
 
@@ -36,5 +38,6 @@ section: Changed
 - 去掉和旁边重复的话：`@reply` 三条回复每条后面灰色的「回复」，@ 列表里算式结果旁边灰色的「上屏」（`@6*7`），`@question`
   里「问 AI」几行下面的「⏎ → 提问」。
 - 候选横排时，候选后面灰色的读音放不下就不显示，不再截成「[wo shi yi ge zhong guo r…」；候选本身完整显示。
-- 其他界面语言也是一个动作一个词（法语、西班牙语有的提示里「↑↓ 选择」用了「选」的词，德语的「选」有两种说法）；法语界面里
-  剪贴板历史和补全的提示也把 `Esc` 显示成按键，和别的面板一样。
+- 其他界面语言也是一个动作一个词（法语、西班牙语有的提示里「↑↓ 选择」用了「选」的词，德语的「选」有两种说法）。每种界面语言里
+  底部的按键都和英文一样显示成按键：空格键用那种语言的名字（「Espace」「スペース」「空白鍵」），一个动作的两个键用「/」连起来
+  （「→ / Esc fermer」，以前写「→ ou Esc」），`@reportissue` 的「⏎ 写好后在浏览器打开」也是 ⏎ 在前。

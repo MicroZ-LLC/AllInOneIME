@@ -309,7 +309,8 @@ CORE_RESOURCES := AllInOneIME-Core_AllInOneIMECore.bundle
 # AllInOneIMEText). `make strings` adds the code's new texts to the catalogs, the core's first (the core's Strings
 # plugin, Core/Scripts/strings/main.swift), and moves a text whose code moved from the app to the core to the core's
 # catalog, with its translations (Core/Scripts/strings-test.sh, part of `make test`, checks that); `make strings-check`,
-# part of `make test`, fails when one is missing or a language in them lacks a translation.
+# part of `make test`, fails when one is missing or a language in them lacks a translation. Both also run
+# Core/Scripts/key-names.py: the catalog's names for the keys ("Espace") written for the footer's keycaps.
 STRINGS        := Resources/Localizable.xcstrings
 CORE_STRINGS   := $(CORE)/Resources/Localizable.xcstrings
 STRINGS_MERGED := $(BUILD_DIR)/Localizable.xcstrings
@@ -328,10 +329,12 @@ $(STRINGS_BUILD): $(STRINGS) $(CORE_STRINGS)
 strings:
 	swift package --package-path $(CORE) $(SWIFT_PLUGIN) strings
 	$(STRINGS_TOOL)
+	python3 $(CORE)/Scripts/key-names.py
 
 strings-check:
 	swift package --package-path $(CORE) $(SWIFT_PLUGIN) strings --check
 	$(STRINGS_TOOL) --check
+	python3 $(CORE)/Scripts/key-names.py --check
 
 # Core/Sources/AllInOneIMECore/Resources/RedactionWords.txt, the English words the key detector knows, from the pinned
 # copy of /usr/share/dict/web2 (Webster's Second International, public domain): a resource of the core, which the app
