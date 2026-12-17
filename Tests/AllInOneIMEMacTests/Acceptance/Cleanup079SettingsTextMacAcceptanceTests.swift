@@ -356,10 +356,10 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         try T.expectNoLiveKey("@improve also translates: On")  // the restore row's title is built from parts, no key of its own
     }
 
-    /// Must not change: the README's line for the key; the search's words for the row.
+    /// Must not change: the settings page's line for the key (English and Simplified Chinese); the search's words for the row.
     @Test func r9_theKeysDocumentationAndWordsStay() throws {
-        let readme = try T.source("README.md")
-        T.expectHas(readme, "| `improveTranslates` |", "README.md")
+        T.expectHas(try T.source("docs/settings.md"), "| `improveTranslates` |", "docs/settings.md")
+        T.expectHas(try T.source("docs/zh-CN/settings.md"), "| `improveTranslates` |", "docs/zh-CN/settings.md")
         T.expectHas(try T.source("Sources/AllInOneIME/SettingsSearch.swift"), "case .improveTranslates", "SettingsSearch.swift")
     }
 }
