@@ -1,9 +1,15 @@
 # Builds or fixes an issue with Claude Code agents on the Mac mini (.github/agent/pipeline.py), when a maintainer
-# labels it agent:build (a feature) or agent:fix (a bug); what the verifier passes goes into a PR to the open release
-# branch, whose required checks (quality.yml, review.yml) this starts; the PR merges once they pass (agent-queue.yml's
-# hourly `pipeline.py --finish`, or GitHub's auto-merge). agent-queue.yml starts queued issues again, and it can be
-# started by hand for one issue.
-# The agents run on the Max plan through the Mac mini's Claude Code sign-in: no API key.
+# labels it agent:build (a feature) or agent:fix (a bug), in a clone of this repository and one of the core's
+# (MicroZ-LLC/AllInOneIME-Core) beside it; what the verifier passes goes into PRs to the open release branches (the
+# core's first, when it changed, then one here that pins it), whose required checks (each repository's quality.yml and
+# review.yml) start by themselves; the PRs merge once they pass (agent-queue.yml's hourly `pipeline.py --finish`).
+# agent-queue.yml starts queued issues again, and it can be started by hand for one issue.
+# The agents run on the Max plan through the Mac mini's Claude Code sign-in: no API key. The pipeline acts on GitHub
+# with a GitHub App's installation token for both repositories (vars.AGENT_APP_ID, secrets.AGENT_APP_PRIVATE_KEY): a PR
+# it opens starts workflows, which one opened with Actions' own token didn't, and the organization's "Actions may not
+# create pull requests" doesn't hold it. A token lasts an hour and a job up to ten: the pipeline gets the App's key on
+# its stdin (never in its environment, which other processes of the runner's user can read) and makes a new one when
+# the first gets old. Neither reaches the agents.
 name: Agent
 
 on:
@@ -18,11 +24,9 @@ on:
         description: A branch to build on instead of the open release branch (for testing the pipeline)
         required: false
 
+# Actions' own token only reads who labelled the issue (the gate job); everything else uses the App's token.
 permissions:
-  actions: write          # starts the PR's required checks (a PR made with this token starts none by itself)
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 jobs:
   # On GitHub's machine, so nothing reaches the Mac mini before the label is known to be a maintainer's.
@@ -61,9 +65,23 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github
           path: agent-src          # its own folder: this clean checkout touches nothing mac-test keeps (.build)
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: AllInOneIME,AllInOneIME-Core
       - name: Build or fix the issue
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          AGENT_APP_ID: ${{ vars.AGENT_APP_ID }}
+          AGENT_APP_SLUG: ${{ steps.token.outputs.app-slug }}
+          AGENT_APP_INSTALLATION_ID: ${{ steps.token.outputs.installation-id }}
+          APP_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
           ISSUE: ${{ needs.gate.outputs.issue }}
           AGENT_BASE: ${{ inputs.base }}
-        run: python3 agent-src/.github/agent/pipeline.py "$ISSUE"
+        # The key on stdin, and out of the environment before python starts (exec: no shell is left holding it).
+        run: |
+          exec env -u APP_KEY AGENT_APP_KEY_STDIN=1 \
+            python3 agent-src/.github/agent/pipeline.py "$ISSUE" <<<"$APP_KEY"
