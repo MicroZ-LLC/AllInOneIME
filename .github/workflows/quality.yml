@@ -3,7 +3,7 @@
 # live tests), in two halves side by side: `make test-core`, the core's, on GitHub's machines (core-test: Linux, on an
 # export of Core/ alone with Core/Scripts/test.sh, and macOS, where the core uses Apple's frameworks, `make test-core`
 # on the export), and `make test-mac`, the macOS shell's, on the Mac mini (mac-test). A pull request runs only the
-# halves its change can affect (the `changes` job, Scripts/test-scope.sh: docs/ or site/ alone need neither, the
+# halves its change can affect (the `changes` job, Scripts/test-scope.sh: docs/ alone needs neither, the
 # core's tests alone only the core's); a push to mainline or a release branch runs both. mac-test also runs the
 # updater end to end (`make update-test`, offline) when the change touches the updater, the installer or how the apps
 # are built (test-scope.sh's `update`), and on every push to a release branch. Each test job keeps the names of the

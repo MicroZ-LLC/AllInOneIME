@@ -56,7 +56,7 @@ each() {
 }
 
 expect "nothing changed" "- - -" ""
-each "docs nobody's tests read" "- - -" docs/user-guide.md site/public/index.html AGENTS.md CLAUDE.md
+each "docs nobody's tests read" "- - -" docs/user-guide.md AGENTS.md CLAUDE.md
 each "the core's docs" "- - -" Core/docs/wire-protocol-v1.md Core/README.md Core/LICENSE
 each "the core's code" "core mac -" Core/Sources/AllInOneIMECore/Composer.swift Core/Sources/AllInOneIMEWire/WireServer.swift
 each "the core's scripts" "core mac -" Core/Scripts/test.sh
@@ -99,7 +99,7 @@ each "the core's updater and how the apps are built" "core mac update" Core/Sour
 together "docs, a test of the core's and the shell's code" "core mac -" docs/a.md \
     Core/Tests/AllInOneIMECoreTests/PlainTests.swift Sources/AllInOneIME/CandidatePanel.swift
 together "docs and a test of the core's" "core - -" docs/a.md Core/Tests/AllInOneIMECoreTests/PlainTests.swift
-together "docs and the installer" "- mac update" site/index.html Sources/AllInOneIMEInstaller/main.swift
+together "docs and the installer" "- mac update" docs/a.md Sources/AllInOneIMEInstaller/main.swift
 expect "the last path without its line break" "- mac -" "docs/a.md
 Sources/AllInOneIME/CandidatePanel.swift"
 

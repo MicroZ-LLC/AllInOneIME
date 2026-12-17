@@ -4,7 +4,7 @@
 # $GITHUB_OUTPUT. core: the core's tests (`make test-core`, core-test on GitHub's machines); mac: the macOS shell's
 # (`make test-mac`, mac-test on the Mac mini), which builds on the core; update: the updater's end-to-end test too
 # (`make update-test`, Scripts/test-update.sh, in mac-test). A path counts for
-#   - neither: the docs nobody's tests read (docs/, site/, AGENTS.md, CLAUDE.md) and the core's (Core/docs/, Core/'s
+#   - neither: the docs nobody's tests read (docs/, AGENTS.md, CLAUDE.md) and the core's (Core/docs/, Core/'s
 #     own Markdown files and LICENSE);
 #   - core: the core's tests (Core/Tests/), but for what the shell's tests use too (AllInOneIMETestSupport, the host
 #     scenarios its replayer plays: HostScenarios) and a file of tests that runs the input method (it names
@@ -35,7 +35,7 @@ core=false mac=false update=false
 hosted="func ($("$(dirname "$0")/../Core/Scripts/hosted-runner-skips.sh" --functions | paste -sd'|' -))\\("
 while IFS= read -r path || [ -n "$path" ]; do
     case $path in
-    '' | docs/* | site/* | AGENTS.md | CLAUDE.md | Core/docs/*) ;;
+    '' | docs/* | AGENTS.md | CLAUDE.md | Core/docs/*) ;;
     Core/Tests/AllInOneIMETestSupport/* | Core/Tests/HostScenarios/*) core=true mac=true ;;
     Core/Tests/*)
         core=true

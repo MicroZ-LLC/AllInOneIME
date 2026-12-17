@@ -1457,15 +1457,16 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
    `make dmg` 也一样）发现 App 里有任何 GPL 的文件就停下（`Scripts/check-bundle-licenses.sh`）。
 4. 把两个文件传到 GitHub 的 `v<版本>` release 并发布，发布说明用 `build/release-notes.md`，在每种语言前面加一段摘要
    （`**New:** …`、`**新功能：** …`），最后加上磁盘映像的 SHA-256 那一行，和以前的版本一样。
-5. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出 `site/public/update-v2.json`
+5. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出官网仓库 MicroZ-LLC/AllInOneIME-site 里的 `public/update-v2.json`
+   （那个仓库检出在本仓库旁边的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）
    （版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、更新说明的地址和摘要），再用登录钥匙串里的密钥
-   （`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。两个文件都提交。0.7.1 及以后读
+   （`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。两个文件都提交到官网仓库。0.7.1 及以后读
    update-v2.json；0.7.0 及以前读的 `update.json`（和它的 `.sig`）只在 App 还是旧系统身份的版本（0.7.1，它们能装的最后一个版本）
    时一起写出，从 0.7.2 起不再动：它一直指向 0.7.1，由 0.7.1 把 AllInOneIME 换到新身份。
    0.7.2 的摘要（0.7.1 安装它之前会显示）要说 macOS 会重新询问给过 AllInOneIME 的权限，比如
    `UPDATE_SUMMARY_EN="AllInOneIME gets its own system identity: your settings and keys come along, and macOS asks once more for the permissions you gave it (Accessibility, Paste from Other Apps, Automation, Contacts, Reminders, Notifications); About says which."`
    和 `UPDATE_SUMMARY_ZH="AllInOneIME 换成自己的系统身份：设置和密钥都会带过来，macOS 会再问一次你给过它的权限（辅助功能、从其他 App 粘贴、自动化、通讯录、提醒事项、通知），「关于」页会说是哪些。"`。
-6. 等 release 的文件能下载了，再部署网站（`cd site && npx wrangler@4 deploy`）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
+6. 等 release 的文件能下载了，再部署网站（在官网仓库里 `npx wrangler@4 deploy`）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
 
 App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载；
 压缩包的大小和 SHA-256 都对上、两个 App 的 bundle ID、版本和代码签名都没问题、新输入法能启动，才会安装。之后输入法把活交给
@@ -1497,7 +1498,7 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
 
 - **Quality gate**（`.github/workflows/quality.yml`）：`make lint`，以及分成两半同时跑的 `make test`：核心的测试
   （`make test-core`）在 GitHub 的 Linux 和 macOS 机器上跑，Mac App 的（`make test-mac`）在维护者的 Mac 上跑。
-  pull request 只跑它改的文件可能影响到的那一半（`Scripts/test-scope.sh`：只改 docs/ 或 site/ 的两半都不用跑）；推到 `mainline`
+  pull request 只跑它改的文件可能影响到的那一半（`Scripts/test-scope.sh`：只改 docs/ 的两半都不用跑）；推到 `mainline`
   或 `release-*` 时两半都跑。改动涉及更新器、安装器或 App 的构建方式时，以及每次推到 `release-*` 时，维护者的 Mac
   上还会跑更新器的端到端测试（`make update-test`，不联网）。推送之前先跑 `make check`；只改核心时跑
   `make test-core`（或 `Core/Scripts/test.sh`，它在 Linux 上也能跑核心的测试）。
