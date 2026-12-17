@@ -505,6 +505,26 @@ public enum ICloudSync {
             let record = known[key]
             let theirs = remote?[key]
             let absent = value == nil && ignoringLocalAbsence.contains(key)
+            // iCloud's `theirs` recorded, and taken here (`incoming`, with what this Mac had: `keeping`) unless this Mac has
+            // the same value, or iCloud's is a deletion of one this Mac lacks (`absent`).
+            func take(_ theirs: Entry, keeping: Entry?) {
+                plan.entries[key] = theirs
+                if theirs.value != value, !(theirs.value == nil && absent) {
+                    plan.incoming[key] = theirs
+                    plan.kept[key] = keeping
+                }
+            }
+            // This Mac's `entry` put up, and recorded.
+            func put(_ entry: Entry) {
+                plan.outgoing[key] = entry
+                plan.entries[key] = entry
+            }
+            // iCloud's collection `theirs` merged into this Mac's (`keeping`), `provisional` as a join's merge is.
+            func merge(_ theirs: Entry, keeping: Entry?, provisional: Bool) {
+                plan.merges[key] = theirs
+                if provisional { plan.provisional.insert(key) }
+                plan.kept[key] = keeping
+            }
             // A key every Mac of this version has (`defaults`) that this Mac has no record of, in a category it synced:
             // the record was made by an older version, which didn't sync it (0.6.5: the English words, the switch that
             // learns them). Its value here at the default (never set here), or a collection iCloud has, joins as a
@@ -522,17 +542,11 @@ public enum ICloudSync {
                 guard remote != nil else { continue }
                 if let theirs {
                     if let value, theirs.value != nil, value != theirs.value, mergedOnJoin.contains(key) {
-                        plan.merges[key] = theirs
-                        plan.provisional.insert(key)
-                        plan.kept[key] = Entry(value: value, stamp: .joining(mac))
+                        merge(theirs, keeping: Entry(value: value, stamp: .joining(mac)), provisional: true)
                         continue
                     }
-                    plan.entries[key] = theirs
-                    if theirs.value != value, !(theirs.value == nil && absent) {
-                        plan.incoming[key] = theirs
-                        // Refused, this Mac's stays, as joining: it never goes over iCloud's (`refused`).
-                        if let value { plan.kept[key] = Entry(value: value, stamp: .joining(mac)) }
-                    }
+                    // Refused, this Mac's stays, as joining: it never goes over iCloud's (`refused`).
+                    take(theirs, keeping: value.map { Entry(value: $0, stamp: .joining(mac)) })
                 } else if let value {
                     let entry = Entry(value: value, stamp: .joining(mac))
                     plan.outgoing[key] = entry
@@ -553,27 +567,16 @@ public enum ICloudSync {
                 // Refused, this Mac's value stays, under the record's stamp: never put over iCloud's.
                 let held = value.map { Entry(value: $0, stamp: record?.stamp ?? .joining(mac)) }
                 if changedHere, let value, let theirs, theirs.value != nil, value != theirs.value, mergedOnJoin.contains(key) {
-                    plan.merges[key] = theirs
-                    plan.kept[key] = held
+                    merge(theirs, keeping: held, provisional: false)
                 } else if let theirs, changedThere {
-                    plan.entries[key] = theirs
-                    if theirs.value != value, !(theirs.value == nil && absent) {
-                        plan.incoming[key] = theirs
-                        plan.kept[key] = held ?? record
-                    }
+                    take(theirs, keeping: held ?? record)
                 } else if changedHere {
-                    let entry = Entry(value: value, stamp: Stamp(modified: now, by: mac), base: changeBase(key, record))
-                    plan.outgoing[key] = entry
-                    plan.entries[key] = entry
+                    put(Entry(value: value, stamp: Stamp(modified: now, by: mac), base: changeBase(key, record)))
                 } else if let record {
                     let entry = theirs == nil || filler ? real(record, key) : record
                     if let theirs, filler, entry.stamp.isJoining {
                         // Two joining values, neither a change: iCloud's, as in a normal run.
-                        plan.entries[key] = theirs
-                        if theirs.value != value, !(theirs.value == nil && absent) {
-                            plan.incoming[key] = theirs
-                            plan.kept[key] = held ?? record
-                        }
+                        take(theirs, keeping: held ?? record)
                         continue
                     }
                     if entry != theirs, theirs == nil || filler { plan.outgoing[key] = entry }
@@ -597,10 +600,7 @@ public enum ICloudSync {
                 guard let theirs else {
                     // iCloud doesn't have it (lost, or never sent): this Mac's goes up, with a real stamp (a default as
                     // it joined, as it is).
-                    if let mine {
-                        plan.outgoing[key] = real(mine, key)
-                        plan.entries[key] = real(mine, key)
-                    }
+                    if let mine { put(real(mine, key)) }
                     continue
                 }
                 if let mine, mine == record, refused[key] == theirs.stamp {
@@ -624,9 +624,7 @@ public enum ICloudSync {
                     // own, which this Mac's join record doesn't know), and deleted again it stays deleted; and a join
                     // made offline settles on that Mac's own copy of settings.json, so when the two files meet, iCloud
                     // keeps one and the other Mac's command added meanwhile can be lost.
-                    plan.merges[key] = theirs
-                    plan.provisional.insert(key)
-                    plan.kept[key] = mine
+                    merge(theirs, keeping: mine, provisional: true)
                     continue
                 }
                 if let mine, let record, theirs.stamp.isJoining, theirs.stamp != record.stamp {
@@ -635,11 +633,7 @@ public enum ICloudSync {
                     if entry.stamp.isJoining {
                         // Unless it is a default as this Mac joined with it, unchanged since (`real`): two joining
                         // values, neither a change (Macs that joined at once). iCloud's is taken, as by a joining Mac.
-                        plan.entries[key] = theirs
-                        if theirs.value != value, !(theirs.value == nil && absent) {
-                            plan.incoming[key] = theirs
-                            plan.kept[key] = mine
-                        }
+                        take(theirs, keeping: mine)
                         continue
                     }
                     if entry != theirs { plan.outgoing[key] = entry }
@@ -652,11 +646,7 @@ public enum ICloudSync {
                     plan.entries[key] = mine
                     continue
                 }
-                plan.entries[key] = theirs
-                if theirs.value != value, !(theirs.value == nil && absent) {
-                    plan.incoming[key] = theirs
-                    if let mine { plan.kept[key] = mine }
-                }
+                take(theirs, keeping: mine)
             }
         }
         // Fields of an object a newer version added (in iCloud's entry, unknown here) go back up with this Mac's edit.
