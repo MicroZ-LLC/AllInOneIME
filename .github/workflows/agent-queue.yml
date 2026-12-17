@@ -1,10 +1,11 @@
 # Every hour: merges the agent pipeline's PRs whose required checks passed and closes their issues
 # (`pipeline.py --finish`: every agent:merging issue; a failed check is said once on the issue), then starts the oldest
-# agent:queued issue again (it ran out of the Max plan's usage, or had no open release branch to build on) when the
-# Agent workflow isn't already running or waiting. Both jobs act with the GitHub App's installation token (agent.yml
-# says why): the merging's for this repository and the core's, the other's for this one alone. The merging runs on
-# the Mac mini, where SwiftPM moves a pin PR's core to its core PR's merge commit (`swift package resolve` writes
-# Package.resolved).
+# agent:queued issue again (it ran out of the Max plan's usage, had no open release branch to build on, or its build
+# was dropped while it waited) when the Agent workflow isn't already running or waiting. The merging runs on GitHub's
+# machine, one at a time, with the GitHub App's token (contents and pull requests to push a pin and merge, checks and
+# commit statuses to read the gates) and its job's token for the issue; it runs nothing from a PR (a pin is moved by
+# a computed edit). Starting the Agent workflow takes only this workflow's own token (workflow_dispatch may start
+# workflows).
 name: Agent queue
 
 on:
@@ -12,50 +13,50 @@ on:
     - cron: "17 * * * *"
   workflow_dispatch:
 
-# Actions' own token isn't used: the App's is.
-permissions:
-  contents: read
+permissions: {}           # each job says what its github.token may do
 
 jobs:
   finish:
-    runs-on: [self-hosted, macmini-agent]
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: agent-finish
+    permissions:
+      contents: read
+      issues: write         # comments, labels, closing the issue
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
           sparse-checkout: .github
-          path: agent-src          # its own folder: this clean checkout touches nothing mac-test keeps (.build)
       - id: token
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.AGENT_APP_ID }}
+          client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: AllInOneIME,AllInOneIME-Core
+          permission-contents: write
+          permission-pull-requests: write
+          permission-checks: read
+          permission-statuses: read
       - name: Merge what passed its checks
         env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
-          AGENT_APP_ID: ${{ vars.AGENT_APP_ID }}
+          GH_TOKEN: ${{ github.token }}
+          AGENT_APP_TOKEN: ${{ steps.token.outputs.token }}
           AGENT_APP_SLUG: ${{ steps.token.outputs.app-slug }}
-          AGENT_APP_INSTALLATION_ID: ${{ steps.token.outputs.installation-id }}
-          APP_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
-        run: |
-          exec env -u APP_KEY AGENT_APP_KEY_STDIN=1 \
-            python3 agent-src/.github/agent/pipeline.py --finish <<<"$APP_KEY"
+        run: python3 .github/agent/pipeline.py --finish
 
   dispatch:
     needs: finish
     if: always()
     runs-on: ubuntu-latest
+    permissions:
+      actions: write        # gh workflow run agent.yml (and reads its runs)
+      issues: read
     steps:
-      - id: token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ vars.AGENT_APP_ID }}
-          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
       - env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow agent.yml --limit 20 --json status \
             --jq '[.[] | select(.status != "completed")] | length')
