@@ -25,6 +25,8 @@ the core's clone: they pass, apart from tests that already failed on `$base`.
 - The tests test the issue's behaviour and would catch it breaking; none were weakened or removed to pass.
 - Its changelog fragment, `changes/issue-$number.md` in English and Chinese (and the READMEs and the feature's page under `docs/` where they describe it),
   says what changed, and CHANGELOG.md and CHANGELOG.zh-CN.md weren't edited; English docs are English only.
+- It changes nothing under `.github/` or `Scripts/`, nor the `Makefile` or `Package.swift`, and deletes or
+  renames no acceptance test (`Tests/*/Acceptance/`): the pipeline refuses to publish such a change.
 - It follows AGENTS.md (the repository's rules), reads like the code around it, and has no debugging leftovers,
   secrets, or files that don't belong.
 

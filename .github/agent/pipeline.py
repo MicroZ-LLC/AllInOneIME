@@ -61,6 +61,7 @@ import string
 import subprocess
 import sys
 import traceback
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -111,10 +112,11 @@ MINUTES = {"implement": 120, "fix": 90, "acceptance": 60, "reproduce": 60, "veri
 # Where the test author and the reproducer write, in each clone: its tests.
 TESTS = ("Tests/",)
 # The acceptance tests, the test authors' alone (AGENTS.md rule 11: Tests/*/Acceptance/, in each repository): whatever
-# an implementer or fixer changes there is put back.
-ACCEPTANCE = re.compile(r"Tests/[^/]+/Acceptance/")
-# Package.swift's lines that name the core's dependency: only the pipeline changes them (`pinned`).
-CORE_DEPENDENCY = re.compile(r'^\s*let coreRevision\b.*$|^.*\.package\(url: *"[^"]*AllInOneIME-Core[^"]*".*$', re.M)
+# an implementer or fixer changes there is put back. Matched as `folded` paths.
+ACCEPTANCE = re.compile(r"tests/[^/]+/acceptance/")
+# What only a person (or, for the pin, the pipeline) changes, in either clone (`folded` paths): what runs the gate and
+# the pipeline, and the package's manifest with its dependency on the core.
+OWNED_DIRS, OWNED_FILES = (".github/", "scripts/"), ("makefile", "package.swift")
 
 
 class Clone:
@@ -132,20 +134,36 @@ MAC, CORE = Clone("mac", REPO, WORK), Clone("core", CORE_REPO, CORE_WORK)
 CLONES = (MAC, CORE)
 
 
+def folded(path: str) -> str:
+    """A path as a case-insensitive file system (the Mac's) and Unicode normalisation see it: two spellings of one
+    folder compare equal."""
+    return unicodedata.normalize("NFKC", path).casefold()
+
+
 def owned_by_pipeline(clone: Clone, path: str) -> bool:
-    """What no agent changes in that clone: .github/ (both), and here Package.resolved, which SwiftPM rewrites while
-    the core is edited (it drops the core's pin) and only the pipeline sets (`pinned`)."""
-    return path.startswith(".github/") or (clone is MAC and path == "Package.resolved")
+    """What no agent changes in that clone: .github/, Scripts/, the Makefile and Package.swift (both), and here
+    Package.resolved, which SwiftPM rewrites while the core is edited (it drops the core's pin) and only the pipeline
+    sets (`pinned`)."""
+    path = folded(path)
+    return path.startswith(OWNED_DIRS) or path in OWNED_FILES or (clone is MAC and path == "package.resolved")
 
 
 def is_acceptance(path: str) -> bool:
-    return ACCEPTANCE.match(path) is not None
+    return ACCEPTANCE.match(folded(path)) is not None
 
 
 def branch_for(base: str, number: int) -> str:
-    # 0.6.5/issue-N beside release-0.6.5; another base can't have branches under its own name.
-    version = base.removeprefix("release-")
-    return f"{version}/issue-{number}" if base.startswith("release-") else f"{base}-issue-{number}"
+    """0.6.5/issue-N beside release-0.6.5: the only branch the pipeline pushes for an issue."""
+    m = RELEASE.fullmatch(base or "")
+    if not m:
+        raise ValueError(f"not a release branch: {base!r}")
+    return f"{m.group(1)}/issue-{int(number)}"
+
+
+def base_of(branch: str, number: int) -> str | None:
+    """The release branch that an issue's branch (`branch_for`) was made for; None for any other name."""
+    m = re.fullmatch(rf"(\d+\.\d+\.\d+)/issue-{int(number)}", branch or "")
+    return f"release-{m.group(1)}" if m else None
 
 
 class Queued(Exception):
@@ -433,10 +451,16 @@ def commit(message: str, start: str, cwd: Path = WORK) -> str | None:
     return git("rev-parse", "HEAD", cwd=cwd)
 
 
+def paths(*args: str, cwd: Path) -> list[str]:
+    """The paths a git command lists with `-z`, as they are (no quoting, whatever bytes they hold)."""
+    return [p for p in run([*GIT, *args], cwd=cwd, check=True, stderr_apart=True).stdout.split("\0") if p]
+
+
 def changed_since(at: str, cwd: Path = WORK) -> list[str]:
-    """Paths that differ from commit `at`: committed since, staged, unstaged or untracked (not ignored)."""
-    tracked = git("diff", "--name-only", at, cwd=cwd).splitlines()
-    untracked = git("ls-files", "--others", "--exclude-standard", cwd=cwd).splitlines()
+    """Paths that differ from commit `at`: committed since, staged, unstaged or untracked (not ignored). A rename is
+    its old path and its new one."""
+    tracked = paths("diff", "-z", "--name-only", "--no-renames", at, cwd=cwd)
+    untracked = paths("ls-files", "-z", "--others", "--exclude-standard", cwd=cwd)
     return sorted(set(tracked) | set(untracked))
 
 
@@ -469,7 +493,8 @@ def guard(clone: Clone, protected: list[str], protected_at: str | None, base_sha
     accepted = [p for p in changed_since(start, cwd) if is_acceptance(p) and p not in protected]
     notes += [f"{where(clone, p)} (an acceptance test)" for p in put_back(accepted, start, cwd)]
     owned = [p for p in changed_since(base_sha, cwd) if owned_by_pipeline(clone, p)]
-    return notes + [f"{where(clone, p)} (the pipeline's: .github/ and the pin are off limits)"
+    return notes + [f"{where(clone, p)} (the pipeline's: .github/, Scripts/, the Makefile, Package.swift and the pin "
+                    f"are off limits)"
                     for p in put_back(owned, base_sha, cwd)]
 
 
@@ -908,10 +933,12 @@ def bundle_header(bundle: Path) -> tuple[list[str], list[tuple[str, str]]]:
 
 def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str, base_sha: str, mac: bool) -> str:
     """Checks a build's bundle in a fresh clone (`cwd`, origin/`base` fetched) and fetches it: it verifies; it holds
-    exactly the one ref refs/heads/`branch`, on top of `base_sha` (which is on `base`); its change from there
-    touches nothing under .github/, and here neither Package.resolved nor Package.swift's lines of the core's
-    dependency (the pin is the pipeline's). Returns its commit; raises Refused saying which check failed."""
+    exactly the one ref refs/heads/`branch`, on top of `base_sha` (a full commit id, on `base`); its change from there
+    touches nothing the pipeline owns (`owned_by_pipeline`, paths read whole, renames as deletion and addition) and
+    deletes no acceptance test. Returns its commit; raises Refused saying which check failed."""
     what = f"The build's bundle for {branch} ({'this repository' if mac else CORE_REPO})"
+    if not SHA.fullmatch(str(base_sha)):
+        raise Refused(f"{what}: its base commit {base_sha!r} isn't a full commit id.")
     if run([*GIT, "bundle", "verify", "-q", str(bundle)], cwd=cwd).returncode:
         raise Refused(f"{what} doesn't verify (`git bundle verify`).")
     requires, refs = bundle_header(bundle)
@@ -920,21 +947,22 @@ def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str, base_sha: str
     if run([*GIT, "merge-base", "--is-ancestor", base_sha, f"origin/{base}"], cwd=cwd).returncode:
         raise Refused(f"{what}: its base commit {base_sha} isn't on `{base}`.")
     # What it needs is the base commit, or older ones of it (the branch's start, when the base moved and was merged in).
-    if not requires or any(run([*GIT, "merge-base", "--is-ancestor", r, base_sha], cwd=cwd).returncode
-                           for r in requires):
+    if not requires or not all(SHA.fullmatch(r) for r in requires) or \
+            any(run([*GIT, "merge-base", "--is-ancestor", r, base_sha], cwd=cwd).returncode for r in requires):
         raise Refused(f"{what} sits on {', '.join(requires) or 'nothing'}, not on the base commit {base_sha}.")
     git("-c", "transfer.fsckObjects=true", "-c", "fetch.fsckObjects=true", "fetch", "-q", str(bundle),
         f"+refs/heads/{branch}:refs/heads/{branch}", cwd=cwd)
     head = git("rev-parse", f"refs/heads/{branch}", cwd=cwd)
     if run([*GIT, "merge-base", "--is-ancestor", base_sha, head], cwd=cwd).returncode:
         raise Refused(f"{what} doesn't contain the base commit {base_sha}.")
-    changed = git("diff", "--name-only", "--no-renames", base_sha, head, cwd=cwd).splitlines()
-    if off := [p for p in changed if p.startswith(".github/") or (mac and p == "Package.resolved")]:
-        raise Refused(f"{what} changes what the pipeline owns: {', '.join(off)}.")
-    def dependency(at: str) -> list[str]:
-        return CORE_DEPENDENCY.findall(git("show", f"{at}:Package.swift", cwd=cwd))
-    if mac and "Package.swift" in changed and dependency(base_sha) != dependency(head):
-        raise Refused(f"{what} changes Package.swift's dependency on the core (the pin is the pipeline's).")
+    listed = paths("diff", "-z", "--name-status", "--no-renames", base_sha, head, cwd=cwd)
+    changes = list(zip(listed[0::2], listed[1::2]))  # (status, path)
+    if off := [path for _, path in changes if owned_by_pipeline(MAC if mac else CORE, path)]:
+        raise Refused(f"{what} changes what the pipeline owns: {', '.join(off)}. A person changes .github/, Scripts/, "
+                      f"the Makefile and Package.swift (and with it the dependency on the core); the pin "
+                      f"(Package.resolved here) is the pipeline's.")
+    if gone := [path for status, path in changes if status == "D" and is_acceptance(path)]:
+        raise Refused(f"{what} deletes acceptance tests: {', '.join(gone)}.")
     return head
 
 

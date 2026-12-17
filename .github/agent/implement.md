@@ -16,6 +16,9 @@ $issue
 4. Run `swift build`, the static checks (`make lint`; with the core edited, only its local part, as the rules say) and
    `make test` until they pass.
 
+Leave `.github/`, `Scripts/`, the `Makefile` and `Package.swift` as they are (the rules say why); if the change
+can't be made without them, answer "blocked".
+
 After you, a separate agent writes acceptance tests from the issue text, the pipeline runs the checks, and a verifier
 reviews the whole change. Acceptance tests written so far, which you may not change:
 
