@@ -1,14 +1,15 @@
 # The gate every change passes before it merges into mainline or a release branch (AGENTS.md): `make lint` (the static
-# checks, against their baselines) on GitHub's xcode-27 macOS runner, and the tests, offline (no keys, no AWS files, no
-# live tests), in two halves side by side: `make test-core`, the core's, on GitHub's machines (core-test: Linux, on an
-# export of Core/ alone with Core/Scripts/test.sh, and macOS, where the core uses Apple's frameworks, `make test-core`
-# on the export), and `make test-mac`, the macOS shell's, on the Mac mini (mac-test). A pull request runs only the
-# halves its change can affect (the `changes` job, Scripts/test-scope.sh: docs/ or site/ alone need neither, the
-# core's tests alone only the core's); a push to mainline or a release branch runs both. mac-test also runs the
-# updater end to end (`make update-test`, offline) when the change touches the updater, the installer or how the apps
-# are built (test-scope.sh's `update`), and on every push to a release branch. Each test job keeps the names of the
-# tests that failed under load and passed alone (Core/Scripts/retry-failed-tests.sh) as an artifact, flaky-tests-*,
-# which the weekly health report (health.yml) counts. Require the check
+# checks, against their baselines, and the core's pin) on GitHub's xcode-27 macOS runner, and the tests, offline (no
+# keys, no AWS files, no live tests): `make test-mac`, the macOS shell's, on the Mac mini (mac-test), with the pinned
+# core's tests that need the input method or the Mac mini. The core's own tests, its iOS build and its portability
+# guards run in the Core repository's own Quality gate (MicroZ-LLC/AllInOneIME-Core), on its pull requests: a change
+# here reaches the core only through its pin (Package.swift, Package.resolved). A pull request runs mac-test only when
+# its change can affect it (the `changes` job, Scripts/test-scope.sh: docs/ or site/ alone don't); a push to mainline
+# or a release branch runs it always. mac-test also runs the updater end to end (`make update-test`, offline) when the
+# change touches the updater, the installer, the core's pin or how the apps are built (test-scope.sh's `update`), and
+# on every push to a release branch. mac-test keeps the names of the tests that failed under load and passed alone (the
+# core's Scripts/retry-failed-tests.sh) as an artifact, flaky-tests-*, which the weekly health report (health.yml)
+# counts. Require the check
 # "Quality gate" (Scripts/protect-branches.sh): it passes only when lint passed and each test job passed or wasn't
 # needed, so a PR from a fork, which never runs here (its code isn't trusted there), fails it instead of skipping it; a
 # maintainer who has read such a change pushes it to a branch here to have it checked. The agent pipeline starts this
@@ -49,23 +50,21 @@ jobs:
         with:
           fetch-depth: 0          # every branch, the base's baselines among them
           persist-credentials: false
-      # GitHub's machine starts empty each time: SwiftLint (downloaded and checked by Scripts/swiftlint.sh into
-      # ~/.cache/allinoneime, per its pinned version) and the String Catalog tool's builds (the packages' .build, for
-      # `make strings-check`) come from the cache instead. The builds' key is what they are built from (the packages,
-      # their pins, the tool and its plugin), not the commit: a change that leaves those alone finds its key as it is
-      # and uploads nothing; one that changes them starts from the last builds and keeps its own.
+      # GitHub's machine starts empty each time: SwiftLint (downloaded and checked by the core's Scripts/swiftlint.sh
+      # into ~/.cache/allinoneime, per the version it pins) and the package's .build (the core's checkout, and the
+      # String Catalog tool and its plugin built from it, for `make strings-check`) come from the cache instead. Their
+      # key is what they come from (the package and its pins: the core's pin decides its scripts and tool), not the
+      # commit: a change that leaves those alone finds its key as it is and uploads nothing; one that changes them starts
+      # from the last ones and keeps its own.
       - uses: actions/cache@v4
         with:
           path: ~/.cache/allinoneime
-          key: lint-tools-${{ runner.os }}-${{ hashFiles('Scripts/swiftlint.sh') }}
+          key: lint-tools-${{ runner.os }}-${{ hashFiles('Package.resolved') }}
+          restore-keys: lint-tools-${{ runner.os }}-
       - uses: actions/cache@v4
         with:
-          path: |
-            .build
-            Core/.build
-          key: >-
-            lint-build-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Core/Package.swift',
-            'Core/Package.resolved', 'Core/Scripts/strings/**', 'Core/Scripts/StringsPlugin/**') }}
+          path: .build
+          key: lint-build-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: lint-build-${{ runner.os }}-
       - name: make lint
         run: make -k lint ${BASE:+LINT_BASE=origin/$BASE}
@@ -77,7 +76,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      core: ${{ steps.scope.outputs.core }}
       mac: ${{ steps.scope.outputs.mac }}
       update: ${{ steps.scope.outputs.update }}
     steps:
@@ -92,7 +90,7 @@ jobs:
             # The updater's end-to-end test too on a release branch: what is released is updated with it.
             case $GITHUB_REF_NAME in release-*) update=true ;; *) update=false ;; esac
             echo "A push to $GITHUB_REF_NAME, or no base to compare with: every test runs (the updater's: $update)."
-            printf 'core=true\nmac=true\nupdate=%s\n' "$update" >> "$GITHUB_OUTPUT"
+            printf 'mac=true\nupdate=%s\n' "$update" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git diff --name-only --no-renames "origin/$BASE...HEAD" > "$RUNNER_TEMP/changed"
@@ -100,107 +98,13 @@ jobs:
           sed 's/^/  /' "$RUNNER_TEMP/changed"
           Scripts/test-scope.sh < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
 
-  core-test-linux:
-    # The core's tests on Linux, where it uses no Apple framework (QuickJS for JavaScript, Tests/LinuxShims for what the
-    # tests import of Apple's), on an export of Core/ alone, as the core's own repository will run them. As a user of
-    # their own, not root (Core/Scripts/test.sh says why): the export is that user's, and so are SwiftPM's locks of the
-    # build folder, in /tmp (root's from the build, which that user can't open, are removed first).
-    name: "Quality gate: core-test (Linux)"
-    needs: changes
-    if: needs.changes.outputs.core == 'true'
-    runs-on: ubuntu-latest
-    container: swift:6.4
-    timeout-minutes: 60
-    env:
-      # At most 16 tests at once: all at once on the runner's 4 cores, the first minute of a run held a test up past
-      # what acceptance tests wait for (3 to 10 s).
-      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - name: Export the core alone
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          mkdir ../core && git archive HEAD:Core | tar -x -C ../core
-      - uses: actions/cache@v4
-        with:
-          path: ../core/.build
-          key: core-test-linux-swift-6.4-${{ hashFiles('Core/Package.resolved') }}-${{ github.sha }}
-          restore-keys: core-test-linux-swift-6.4-${{ hashFiles('Core/Package.resolved') }}-
-      - name: Build the core's tests
-        run: swift build --build-tests
-        working-directory: ../core
-      - name: The core's tests, offline
-        run: |
-          useradd --create-home tests
-          chown -R tests:tests .
-          rm -f /tmp/*_core_.build*.lock
-          # The tests that failed under load and passed alone (Core/Scripts/retry-failed-tests.sh), a name a line, in
-          # a folder that user can write to; kept below.
-          flaky=$RUNNER_TEMP/flaky-tests/flaky-tests.txt
-          mkdir -p "${flaky%/*}" && chown tests:tests "${flaky%/*}"
-          echo "FLAKY_TESTS_FILE=$flaky" >> "$GITHUB_ENV"
-          su tests -c "FLAKY_TESTS_FILE='$flaky' Scripts/test.sh --skip-build"
-        working-directory: ../core
-      - name: Keep the flaky tests' names (the weekly health report counts them)
-        if: ${{ !cancelled() && env.FLAKY_TESTS_FILE != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: flaky-tests-core-linux-${{ github.run_attempt }}
-          path: ${{ env.FLAKY_TESTS_FILE }}
-          if-no-files-found: ignore
-          retention-days: 35
-
-  core-test-macos:
-    # The core's tests on macOS, where it uses Apple's frameworks (JavaScriptCore, FoundationModels, the keychain), with
-    # the rest of `make test-core` (its build for iOS and in release, its guards), on an export of Core/ alone: the core
-    # and its tests use nothing above it. The macOS 27 SDK (Xcode 27): macos-26 ships Xcode 26.x.
-    name: "Quality gate: core-test (macOS)"
-    needs: changes
-    if: needs.changes.outputs.core == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 60
-    env:
-      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"   # as on Linux: GitHub's machines have few cores
-      # This machine misses the bounds of the tests that time what they do to a fraction of a second, even with one run
-      # alone (spotlightIsAskedSoonAfterTheLastKey: under 100 ms, 120 to 200 ms here): Core/Scripts/test.sh skips those
-      # (Core/Scripts/hosted-runner-skips.txt) and mac-test runs them on the Mac mini, their bounds as written.
-      ALLINONEIME_CI_HOSTED: "1"
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - name: Export the core alone
-        run: mkdir ../core && git archive HEAD:Core | tar -x -C ../core
-      - uses: actions/cache@v4
-        with:
-          path: ../core/.build
-          key: core-test-macos-${{ hashFiles('Core/Package.resolved') }}-${{ github.sha }}
-          restore-keys: core-test-macos-${{ hashFiles('Core/Package.resolved') }}-
-      # Offline: GitHub's machine has no key or account of ours (no secret is given to this job), and
-      # Core/Scripts/test.sh points AWS's files at nothing.
-      - name: make test-core, offline
-        run: |
-          # The tests that failed under load and passed alone (Core/Scripts/retry-failed-tests.sh); kept below.
-          export FLAKY_TESTS_FILE="$RUNNER_TEMP/flaky-tests/flaky-tests.txt"
-          mkdir -p "${FLAKY_TESTS_FILE%/*}" && echo "FLAKY_TESTS_FILE=$FLAKY_TESTS_FILE" >> "$GITHUB_ENV"
-          make test-core CORE=../core
-      - name: Keep the flaky tests' names (the weekly health report counts them)
-        if: ${{ !cancelled() && env.FLAKY_TESTS_FILE != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: flaky-tests-core-macos-${{ github.run_attempt }}
-          path: ${{ env.FLAKY_TESTS_FILE }}
-          if-no-files-found: ignore
-          retention-days: 35
-
   mac-test:
     name: "Quality gate: mac-test"
     needs: changes
     if: needs.changes.outputs.mac == 'true'
     # On the Mac mini: GitHub's macOS machines are too slow for the Mac tests' timings (78 failures there on 2026-11-14),
-    # and for the core's in Core/Scripts/hosted-runner-skips.txt, which core-test skips and `make test-mac` runs here.
+    # and for the core's in its Scripts/hosted-runner-skips.txt, which the Core repository's CI skips and `make test-mac`
+    # runs here, from the pinned core.
     runs-on: [self-hosted, macmini-agent]
     timeout-minutes: 120
     steps:
@@ -210,6 +114,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Only this change's files
+        # .build stays: the packages' checkouts (the core's among them, at the pin) and builds, the core's tests' too
+        # (.build/core-tests).
         run: git clean -ffdx -e .build/
       - name: What earlier test runs left in TMPDIR, over 6 hours old
         # A run killed midway leaves its TMPDIR folder (Scripts/test-tmpdir.sh); older runs left one per test, and
@@ -230,7 +136,7 @@ jobs:
             unset "$name"
           done
           export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
-          # The tests that failed under load and passed alone (Core/Scripts/retry-failed-tests.sh); kept below.
+          # The tests that failed under load and passed alone (the core's Scripts/retry-failed-tests.sh); kept below.
           export FLAKY_TESTS_FILE="$RUNNER_TEMP/flaky-tests/flaky-tests.txt"
           mkdir -p "${FLAKY_TESTS_FILE%/*}" && rm -f "$FLAKY_TESTS_FILE"
           echo "FLAKY_TESTS_FILE=$FLAKY_TESTS_FILE" >> "$GITHUB_ENV"
@@ -290,7 +196,7 @@ jobs:
     # passed, or was skipped because the change doesn't need it (and only then); anything else, a failure or a
     # cancellation among them, fails the gate.
     name: Quality gate
-    needs: [changes, lint, core-test-linux, core-test-macos, mac-test]
+    needs: [changes, lint, mac-test]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -298,10 +204,7 @@ jobs:
           FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           CHANGES: ${{ needs.changes.result }}
           LINT: ${{ needs.lint.result }}
-          CORE_LINUX: ${{ needs.core-test-linux.result }}
-          CORE_MACOS: ${{ needs.core-test-macos.result }}
           MAC: ${{ needs.mac-test.result }}
-          NEEDS_CORE: ${{ needs.changes.outputs.core }}
           NEEDS_MAC: ${{ needs.changes.outputs.mac }}
           NEEDS_UPDATE: ${{ needs.changes.outputs.update }}
         run: |
@@ -309,13 +212,9 @@ jobs:
             echo "::error::A PR from a fork doesn't run on the Mac mini. A maintainer who has read it pushes it to a branch here."
             exit 1
           fi
-          echo "changes: $CHANGES (core tests needed: ${NEEDS_CORE:-?}, Mac tests needed: ${NEEDS_MAC:-?}, the updater's: ${NEEDS_UPDATE:-?})"
-          echo "make lint: $LINT; core-test: Linux $CORE_LINUX, macOS $CORE_MACOS; mac-test (with the updater's test when needed): $MAC"
+          echo "changes: $CHANGES (Mac tests needed: ${NEEDS_MAC:-?}, the updater's: ${NEEDS_UPDATE:-?})"
+          echo "make lint: $LINT; mac-test (with the updater's test when needed): $MAC"
           passed() {  # RESULT NEEDED
             [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = false ]; }
           }
-          # Linux is advisory for now: the core is kept portable, but the IME ships on macOS only (owner, 2026-11-14), and
-          # its Linux job was dropped once for flakiness. A Linux failure warns; it doesn't block the merge.
-          passed "$CORE_LINUX" "$NEEDS_CORE" || echo "::warning::core-test (Linux): $CORE_LINUX. It doesn't block; look at it."
-          [ "$CHANGES" = success ] && [ "$LINT" = success ] &&
-            passed "$CORE_MACOS" "$NEEDS_CORE" && passed "$MAC" "$NEEDS_MAC"
+          [ "$CHANGES" = success ] && [ "$LINT" = success ] && passed "$MAC" "$NEEDS_MAC"
