@@ -1354,7 +1354,7 @@ struct SettingsView: View {
                 .settingsRow(.aiCommands, shown: model.spot)
             AICommandsList(model: model)
             // No switch (owner, cleanup 0.7.9: option A): the key stays and does what it did; turned on in the config
-            // (by hand, by an earlier version, or by a request in Common's field), it shows with Restore Default.
+            // (by hand in config.json, or by an earlier version), it shows with Restore Default.
             if model.config.improveTranslates {
                 RestoreDefaultRow(title: SettingsSpot.improveTranslates.title + tr("：", ": ") + tr("开", "On"),
                                   note: RestoreDefaultRow.defaultIs(tr("关", "Off"))) {

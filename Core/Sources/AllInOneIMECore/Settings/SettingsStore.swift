@@ -477,7 +477,7 @@ public final class SettingsStore {
     }
     static var couldntRemoveKey: String {
         Platform.current.terms.device == .mac ? tr("无法从钥匙串里移除：", "Couldn't remove it from the keychain: ")
-            : tr("无法从凭据管理器里删除：", "Couldn't remove it from the Credential Manager: ")
+            : tr("无法从凭据管理器里移除：", "Couldn't remove it from the Credential Manager: ")
     }
 
     /// Removes the provider's API key: Remove Key…, confirmed.

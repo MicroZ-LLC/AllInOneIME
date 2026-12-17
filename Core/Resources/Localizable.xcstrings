@@ -21499,7 +21499,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retirer « {name} » ?"
+            "value" : "Retirer « {name} » ?"
           }
         },
         "ja" : {
@@ -22710,7 +22710,7 @@
       }
     },
     "Couldn't remove it from the Credential Manager: " : {
-      "comment" : "无法从凭据管理器里删除：",
+      "comment" : "无法从凭据管理器里移除：",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23834,100 +23834,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預設：最快、最便宜"
-          }
-        }
-      }
-    },
-    "Delete “{name}”?" : {
-      "comment" : "删除「{name}」？",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„{name}“ löschen?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Eliminar «{name}»?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer « {name} » ?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「{name}」を削除しますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "‘{name}’을(를) 삭제할까요?"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Excluir “{name}”?"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除「{name}」？"
-          }
-        }
-      }
-    },
-    "Delete…" : {
-      "comment" : "删除…",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löschen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "삭제…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apagar…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除⋯"
           }
         }
       }
@@ -47248,6 +47154,53 @@
         }
       }
     },
+    "Remove…" : {
+      "comment" : "移除…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除⋯"
+          }
+        }
+      }
+    },
     "Removed" : {
       "comment" : "已移除",
       "localizations" : {
@@ -62732,13 +62685,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "se pueden eliminar los repetidos sin cambiar nada más"
+            "value" : "se pueden quitar los repetidos sin cambiar nada más"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "les doublons peuvent être supprimés, rien d’autre ne change"
+            "value" : "les doublons peuvent être retirés, rien d’autre ne change"
           }
         },
         "ja" : {
@@ -63912,13 +63865,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "este ajuste no se puede eliminar"
+            "value" : "este ajuste no se puede quitar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ce réglage ne peut pas être supprimé"
+            "value" : "ce réglage ne peut pas être retiré"
           }
         },
         "ja" : {
