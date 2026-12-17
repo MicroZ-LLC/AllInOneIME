@@ -141,11 +141,11 @@ struct ClipboardHistoryFilterTests {
     @Test func aPageOfRowsFiltersAsMoreAndACommandKeepsTypingAsBefore() async throws {
         try await withInterfaceLanguage("en") {
             let few = host(["one", "two", "three", "four", "five"])
-            #expect(few.panel?.footer == "⏎ inserts · ↑↓ to pick · type to filter · ⇧↓ selects more · → or Esc hides")
+            #expect(few.panel?.footer == "⏎ insert · ↑↓ choose · type to filter · ⇧↓ select more · → or Esc close")
             few.appTypesKeys = true
             #expect(few.press(KeyEvent(keyCode: 0, characters: "t")))
             #expect(few.panel?.input?.text == "t" && few.panel?.rows.map(\.text) == ["two", "three"] && few.document.isEmpty)
-            #expect(few.panel?.footer == "⏎ inserts · ↑↓ to pick · ⇧↓ selects more · → types the filter · Esc hides")
+            #expect(few.panel?.footer == "⏎ insert · ↑↓ choose · ⇧↓ select more · → type the filter · Esc close")
             #expect(few.press(backspace) && few.panel?.rows.count == 5)
             few.press(backspace)
             #expect(few.panel == nil)  // nothing typed: ⌫ hides it and goes on, as on more rows
@@ -344,17 +344,17 @@ struct ClipboardHistoryFilterTests {
     @Test func theFooterSaysTypingFiltersAndWhatIsLeft() async throws {
         try await withInterfaceLanguage("en") {
             let h = host((1...8).map { "memo \($0)" })
-            #expect(h.panel?.footer == "⏎ inserts · ↑↓ to pick · ← → page · type to filter · ⇧↓ selects more · Esc hides")
+            #expect(h.panel?.footer == "⏎ insert · ↑↓ choose · ← → page · type to filter · ⇧↓ select more · Esc close")
             // Three keys drawn at most: Esc takes the place of "type to filter" (fixafter078 F4), which the footer's text says.
-            #expect(h.panel?.footerHints.hints == [PanelModel.Hint("⏎", "inserts"), PanelModel.Hint("← →", "page"), PanelModel.Hint("Esc", "hides")])
+            #expect(h.panel?.footerHints.hints == [PanelModel.Hint("⏎", "insert"), PanelModel.Hint("← →", "page"), PanelModel.Hint("Esc", "close")])
             h.type("memo")
             // More than a page with a filter typed: no page key is promised, → puts the filter in (#178).
-            #expect(h.panel?.footer == "⏎ inserts · ↑↓ to pick · ⇧↓ selects more · → types the filter · Esc hides")
+            #expect(h.panel?.footer == "⏎ insert · ↑↓ choose · ⇧↓ select more · → type the filter · Esc close")
             h.type(" 1")
-            #expect(h.panel?.footer == "⏎ inserts · ↑↓ to pick · ⇧↓ selects more · → types the filter · Esc hides")
+            #expect(h.panel?.footer == "⏎ insert · ↑↓ choose · ⇧↓ select more · → type the filter · Esc close")
             #expect(h.panel?.input == PanelModel.Input(prompt: "filter › ", text: "memo 1", caret: 6))
             h.type("x")
-            #expect(h.panel?.footer == "⌫ deletes · Esc hides" && h.panel?.detail == "Clipboard · no match")
+            #expect(h.panel?.footer == "⌫ delete · Esc close" && h.panel?.detail == "Clipboard · no match")
             #expect(h.press(FakeHost.down) && h.press(FakeHost.tab) && h.document.isEmpty && h.panel?.rows.isEmpty == true)
         }
         try await withInterfaceLanguage("zh") {

@@ -922,7 +922,8 @@ struct QuestionDraftsAcceptanceTests {
 
     @Test func theTitleReadsTheAIsNameAndTheRoundWithNoMaximum() {
         let c = asked()
-        #expect(titled(panel(c, "zh-Hans"), names: "Claude", round: 1, chinese: true), "\(title(panel(c, "zh-Hans")))")
+        // Round 1: the name alone, no round (cleanup 0.7.9 R3.1, replacing point 10 for round 1).
+        #expect(title(panel(c, "zh-Hans")).contains("Claude") && !title(panel(c, "zh-Hans")).contains("轮"), "\(title(panel(c, "zh-Hans")))")
         converse(c, to: 12)
         let zh = panel(c, "zh-Hans"), en = panel(c, "en")
         #expect(titled(zh, names: "Claude", round: 12, chinese: true) && noMaximum(zh), "\(title(zh)) \(String(describing: zh.input))")

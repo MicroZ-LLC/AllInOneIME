@@ -696,6 +696,8 @@ final class CandidateView: NSView {
         var lineMidY: CGFloat
         /// The sentence as typed, drawn as a quiet line above the results (`isHeader`).
         var header = false
+        /// A candidate in a row drawn otherwise than its row says: without its reading, which doesn't fit (`cell`).
+        var drawn: PanelModel.Row?
     }
 
     /// VoiceOver's view of it (`PanelAccessibility`), and how what changes is said (a test's records it).
@@ -1066,17 +1068,16 @@ final class CandidateView: NSView {
         let font = Fonts.candidate
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
         let height = max(lineHeight, Metrics.keycapSize)
-        var labelWidths: [CGFloat] = [], textWidths: [CGFloat] = [], cuts: [CGFloat?] = []
+        var labelWidths: [CGFloat] = [], cells: [(width: CGFloat, cut: CGFloat?, drawn: PanelModel.Row?)] = []
         for (index, row) in model.rows.enumerated() {
-            let text = rowText(row, header: false, selected: true)
             labelWidths.append(row.label.isEmpty ? 0 : Self.keycapWidth(row.label) + Metrics.cellLabelGap)
-            // A long one cut to fit (`cellTextLimit`), its cell as wide as what's left of it (no gap after the "…"); one
-            // that fits measured once, as the highlighted one is drawn (a little heavier: the others are as wide).
-            let width = ceil(text.size().width), limit = Self.cellTextLimit(index: index, label: labelWidths[index])
-            let cut = width > limit ? limit : nil
-            textWidths.append((cut.map { ceil(Self.fitted(text, width: $0).size().width) } ?? width) + 1)
-            cuts.append(cut)
+            // Measured as the highlighted one is drawn (a little heavier: the others are as wide); a reading that doesn't
+            // fit left out, a long candidate cut to fit (`cell`).
+            cells.append(Self.cell(row, limit: Self.cellTextLimit(index: index, label: labelWidths[index])) {
+                rowText($0, header: false, selected: true)
+            })
         }
+        let textWidths = cells.map(\.width)
         let sizes = zip(labelWidths, textWidths).map {
             CGSize(width: Metrics.rowInsetX * 2 + $0 + $1, height: height + 2 * Metrics.rowInsetY)
         }
@@ -1090,8 +1091,8 @@ final class CandidateView: NSView {
             let labelFrame = labelWidths[index] == 0 ? NSRect.zero
                 : NSRect(x: frame.minX + Metrics.rowInsetX, y: (midY - Metrics.keycapSize / 2).rounded(),
                          width: labelWidths[index] - Metrics.cellLabelGap, height: Metrics.keycapSize)
-            rowLayouts.append(RowLayout(frame: frame, textFrame: textFrame, labelFrame: labelFrame, iconFrame: nil, cut: cuts[index],
-                                        lineMidY: midY))
+            rowLayouts.append(RowLayout(frame: frame, textFrame: textFrame, labelFrame: labelFrame, iconFrame: nil, cut: cells[index].cut,
+                                        lineMidY: midY, drawn: cells[index].drawn))
         }
         return (top + (frames.map(\.maxY).max() ?? 0), (frames.map(\.maxX).max() ?? 0) + 2 * p)
     }
@@ -1366,7 +1367,7 @@ final class CandidateView: NSView {
             }
         }
         if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: dark) }
-        let text = rowText(row, header: layout.header, selected: highlighted)
+        let text = rowText(layout.drawn ?? row, header: layout.header, selected: highlighted)
         // A candidate in a row keeps to its one line, cut short with "…" where it was measured too long (`layoutCells`).
         if let cut = layout.cut {
             Self.fitted(text, width: cut).draw(with: layout.textFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])

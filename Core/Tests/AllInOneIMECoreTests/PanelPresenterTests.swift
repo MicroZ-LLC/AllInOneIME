@@ -65,7 +65,7 @@ struct PanelPresenterTests {
         #expect(improve.icon == IconToken(.improve, color: .purple))
         #expect(improve.comment == "Polish: a few ways to say it in the same language")
         #expect(zh.model(for: c).rows.first { $0.text == "improve" }?.comment == "润色：同一种语言的几种说法")
-        #expect(model.footer == "Type a command's name, or what you want · ⏎ / Tab picks · ↑↓ · Esc cancel")
+        #expect(model.footer == "Type a command's name, or what you want · ⏎ / Tab pick · ↑↓ choose · Esc cancel")
         // More commands than rows: where the list is.
         try #require(c.oneAtRows.count > Composer.oneAtRowsShown)
         #expect(model.detail == "1–\(model.rows.count) / \(c.oneAtRows.count)")
@@ -441,23 +441,23 @@ struct PanelPresenterTests {
         #expect(PanelPresenter(config: .default, language: "en", elapsed: 1).model(for: c).rows.allSatisfy { $0.comment.isEmpty })
     }
 
-    /// Who answered an `@question`, in its footer: the session's CLI, a new conversation, the tokens it used; the AI
-    /// provider (said by its note already when it answered for a session that couldn't); nothing on a saved answer.
-    @Test func theFooterSaysWhoAnswered() throws {
+    /// What an `@question`'s footer says of its answer: a new conversation, the tokens it used; not who answered (the
+    /// title says it); nothing on a saved answer.
+    @Test func theFooterSaysWhatTheAnswerWas() throws {
         let c = conversation()
         try #require(c.isQuestionChat && c.phase == .choosing)
         let session = PanelPresenter.Answer(by: .claudeSession, newConversation: true, tokens: 12_345)
         #expect(PanelPresenter(config: .default, language: "en", elapsed: 2, answer: session).model(for: c).detail
-                == "Claude Code · new conversation · 12k tokens · 2.0s")
+                == "new conversation · 12k tokens · 2.0s")
         #expect(PanelPresenter(config: .default, language: "zh-Hans", elapsed: 2, answer: session).model(for: c).detail
-                == "Claude Code · 新对话 · 12k tokens · 2.0s")
+                == "新对话 · 12k tokens · 2.0s")
         // A follow-up in the same conversation, from a CLI that says no tokens.
         #expect(PanelPresenter(config: .default, language: "en", elapsed: 1, answer: .init(by: .kiroSession)).model(for: c).detail
-                == "Kiro CLI · 1.0s")
+                == "1.0s")
         #expect(PanelPresenter(config: .default, language: "en", elapsed: 1, answer: .init(by: .provider)).model(for: c).detail
-                == "AI provider · 1.0s")
+                == "1.0s")
         #expect(PanelPresenter(config: .default, language: "zh-Hans", elapsed: 1, answer: .init(by: .provider)).model(for: c).detail
-                == "AI 服务 · 1.0s")
+                == "1.0s")
         let note = "The Codex session didn't respond; the AI provider answered this time"
         #expect(PanelPresenter(config: .default, language: "en", elapsed: 1, note: note, answer: .init(by: .provider))
                 .model(for: c).detail == note + " · 1.0s")

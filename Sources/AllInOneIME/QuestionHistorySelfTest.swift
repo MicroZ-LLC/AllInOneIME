@@ -46,7 +46,7 @@ extension SelfTest {
         type("1", controller, client)
         let saved = controller.panelModel()
         check(controller.composer.showsSavedAnswer && controller.composer.phase == .choosing
-              && controller.composer.choices.last?.text == answer && saved.footer.contains("⌘R 重新问") && saved.detail?.hasPrefix("保存于") == true,
+              && controller.composer.choices.last?.text == answer && saved.footer.contains("⌘R 重新问") && saved.detail?.hasSuffix("保存") == true,
               "1 shows the saved answer at once, no request (\(saved.footer) | \(saved.detail ?? "-"))")
         snapshot("question-saved", in: snapshotDirectory)
         _ = escape(controller, client)

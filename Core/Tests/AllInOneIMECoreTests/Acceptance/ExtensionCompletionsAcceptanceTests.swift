@@ -476,7 +476,7 @@ struct ExtensionCompletionsAcceptanceTests {
             field.type("TKT-1")
             #expect(field.settle(timeout: Self.wait) { field.shown(Self.ticketMatches) == ["TKT-101", "TKT-102"] },
                     "\(field.rows.map { $0.text + " · " + $0.comment })")
-            #expect(field.footer.contains("Tickets") && field.footer.contains("3 h ago"), "\(field.footer)")
+            #expect(field.footer.contains("Tickets") && field.footer.contains("3 hr ago"), "\(field.footer)")
             #expect(world.calls("tickets") == [["load"]], "once, with no arguments: \(world.calls("tickets"))")
             #expect(world.directories("tickets") == [command.directory.path], "\(world.directories("tickets"))")
             #expect(field.settle { world.status(command)?.items == 3 }, "the good items: \(String(describing: world.status(command)))")

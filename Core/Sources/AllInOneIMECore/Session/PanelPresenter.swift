@@ -37,12 +37,12 @@ public struct PanelPresenter {
     public var shortened: Bool
     /// Why the Claude session didn't answer and the provider did (`ConversionUpdate.note`).
     public var note: String?
-    /// Who answered the last `@question` (`ConversionUpdate.answeredBy`): its footer says so.
+    /// Who answered the last `@question` (`ConversionUpdate.answeredBy`): the title says who, the footer what the answer was.
     public var answer: Answer?
 
-    /// What an `@question`'s footer tells of who answered it: a question session's CLI, whether the session's
-    /// conversation is new with it (`SessionReply.newConversation`: the CLI doesn't have the rounds before), the tokens
-    /// it used as the CLI reports them; or the AI provider.
+    /// Who answered an `@question` (a question session's CLI, or the AI provider: the title's name), whether the session's
+    /// conversation is new with it (`SessionReply.newConversation`: the CLI doesn't have the rounds before), and the
+    /// tokens it used as the CLI reports them (these two the footer's).
     public struct Answer: Equatable, Sendable {
         public var by: QuestionBackend
         public var newConversation: Bool
@@ -113,10 +113,12 @@ public struct PanelPresenter {
     /// The time the last result took ("1.2s"), or that it was cached.
     var time: String? { fromCache ? t.tr("缓存", "cached") : elapsed.map { String(format: "%.1fs", $0) } }
 
-    /// Who answered an `@question` (`answer`), short: "Claude Code · new conversation · 12k tokens", "AI provider".
-    func answeredBy(_ answer: Answer) -> String {
-        guard let agent = answer.by.agent else { return t.tr("AI 服务", "AI provider") }
-        var parts = [agent.displayName]
+    /// What the footer's right says of an `@question`'s answer (`answer`), short: "new conversation · 12k tokens" from a
+    /// session's CLI, nothing from the provider. Who answered is said once, in the title (`chatTitle`) and the button
+    /// "Continue in …", not here.
+    func answerDetail(_ answer: Answer) -> String {
+        guard answer.by.agent != nil else { return "" }
+        var parts: [String] = []
         if answer.newConversation { parts.append(t.tr("新对话", "new conversation")) }
         if let tokens = answer.tokens, tokens > 0 {
             let count = Self.count(tokens)
@@ -263,11 +265,11 @@ public struct PanelPresenter {
                     ? t.tr("运行中… · \(copy) 复制 · Esc 停止 · 离开输入框后在后台继续",
                            "Running… · \(copy) copy · Esc stop · goes on in the background if you leave")
                     : command?.script != nil ? t.tr("运行中… · Esc 停止", "Running… · Esc stop")
-                    : composer.isRefining ? t.tr("修改中… · 可以接着打下一步要求 · Esc 回到上一版",
-                                               "Refining… · type the next step meanwhile · Esc previous results")
+                    : composer.isRefining ? t.tr("修改中… · 可以接着打下一步要求 · Esc 上一版",
+                                               "Refining… · type the next step meanwhile · Esc previous")
                     : loading + t.tr(" · 0 原文 · Esc 返回", " · 0 original · Esc back")  // the status's word (owner, 0.7.8)
             case .choosing where command?.kind == .message:
-                model.footer = t.tr("\(enter) 发送 · Esc 返回修改", "\(enter) send · Esc back to editing")
+                model.footer = t.tr("\(enter) 发送 · Esc 返回修改", "\(enter) send · Esc back to edit")
             case .choosing where composer.offersMoreReplies && composer.refineLine == nil && composer.refineError == nil:
                 // @reply's three: ⌘R three more; a letter starts an instruction for them, as for any AI's results.
                 model.footer = t.tr("\(terms.again) 再写三条 · 打字后 \(shiftEnter) 修改 · 空格 / \(enter) 上屏 · 数字选择 · Esc 返回",
@@ -401,8 +403,8 @@ public struct PanelPresenter {
             let matches = composer.paletteMatches, key = name(composer.actionKey)
             model.footer = matches.indices.contains(composer.paletteHighlighted)
                 && matches[composer.paletteHighlighted].script?.input == ScriptCommand.Input.none
-                ? t.tr("\(key) 运行 · Tab / 空格 选择 · Esc 取消", "\(key) run · Tab / Space choose · Esc cancel")
-                : t.tr("\(enter) / Tab / 空格 选择 · Esc 取消", "\(enter) / Tab / Space choose · Esc cancel")
+                ? t.tr("\(key) 运行 · Tab / 空格 选 · Esc 取消", "\(key) run · Tab / Space pick · Esc cancel")
+                : t.tr("\(enter) / Tab / 空格 选 · Esc 取消", "\(enter) / Tab / Space pick · Esc cancel")
         } else if let list = composer.currentList {
             // A script's list as you type: its rows (those of information unnumbered and dimmed).
             let choices = Composer.itemChoicesForPanel(list.items)
@@ -442,7 +444,7 @@ public struct PanelPresenter {
             model.highlighted = found.isEmpty ? nil : composer.recipientHighlight
             pagedFrom = composer.recipientFirstShown
             if let note = composer.recipientNote { model.status = .hint(note) }
-            model.footer = t.tr("\(enter) / Tab 选择收件人 · ↑↓ · Esc 取消", "\(enter) / Tab pick the recipient · ↑↓ · Esc cancel")
+            model.footer = t.tr("\(enter) / Tab 选收件人 · ↑↓ 选择 · Esc 取消", "\(enter) / Tab pick the recipient · ↑↓ choose · Esc cancel")
         } else if !composer.questionMatches.isEmpty || !composer.questionAskRows.isEmpty {
             questionPanel(composer, into: &model)  // PanelPresenter+Question.swift
         } else if !composer.draft.isEmpty {

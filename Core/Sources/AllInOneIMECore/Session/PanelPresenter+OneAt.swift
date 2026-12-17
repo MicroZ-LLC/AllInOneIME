@@ -13,8 +13,8 @@ extension PanelPresenter {
         if all.isEmpty, composer.selection == nil, lone || composer.draft != composer.commandTrigger {
             // Nothing to do with the text here (no AI in this app), or nothing offered for the magic key alone: ⏎ types it as
             // it is (Esc gives the key alone up).
-            model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) types it as typed · Esc cancel")
-                : t.tr("\(enter) 原样输入 · Esc 原样输入", "\(enter) types it as typed · Esc as typed")
+            model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) as typed · Esc cancel")
+                : t.tr("\(enter) / Esc 原样输入", "\(enter) / Esc as typed")
         } else if composer.engineState.isComposing {
             // Space picks a word while there are words to pick (all of Zhuyin's picked, still composed: it takes one back).
             model.footer = composer.engineState.candidates.isEmpty ? t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
@@ -25,8 +25,8 @@ extension PanelPresenter {
             model.footer = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 取消，选中的文字不变", "\(enter) do it · ↑↓ choose · Esc cancel, the selection stays")
         } else if lone {
             // ⏎ does the highlighted row as after a name; Esc gives the magic key up (nothing goes in), as before.
-            model.footer = t.tr("打命令名，或者想做的事 · \(enter) / Tab 选择 · ↑↓ · Esc 取消",
-                                "Type a command's name, or what you want · \(enter) / Tab picks · ↑↓ · Esc cancel")
+            model.footer = t.tr("打命令名，或者想做的事 · \(enter) / Tab 选 · ↑↓ 选择 · Esc 取消",
+                                "Type a command's name, or what you want · \(enter) / Tab pick · ↑↓ choose · Esc cancel")
         } else {
             model.footer = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
         }
@@ -42,7 +42,7 @@ extension PanelPresenter {
                            PanelModel.Hint("Esc", words.cancel)]
         }
         // ⌥ and a row's number picks it: said once in the keys at the bottom (owner, 0.7.5).
-        if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("直接选", "pick", key: "oneAt.pickByPlace"))) }
+        if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("选", "pick", key: "oneAt.pickByPlace"))) }
         // Esc said too, as the footer's text says it ("Esc 原样输入", "Esc 取消"), where there is room.
         model.hints = model.withEscape(model.hints)
         // Nothing readable in front, where the text points at it or a key was used on its dimmed row: how to give it.
@@ -80,7 +80,7 @@ extension PanelPresenter {
         case let .value(value):
             // The sum it answers, before it.
             let sum = (composer.oneAt?.text ?? "").trimmingCharacters(in: .whitespaces)
-            return Row(label: "", text: "= " + value, comment: t.tr("上屏", "insert"), kind: .candidate, action: t.tr("上屏", "insert"),
+            return Row(label: "", text: "= " + value, comment: "", kind: .candidate, action: t.tr("上屏", "insert"),
                        lead: sum.isEmpty ? nil : sum)
         case let .open(result):
             let row = SessionText.openRow(result, language: language, terms: terms)

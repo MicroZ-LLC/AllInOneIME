@@ -30,7 +30,7 @@ extension PanelPresenter {
             model.status = .loading(t.tr("\(modelName) 在写问题报告…", "\(modelName) is writing the report…"))
             model.note = nothingSent
             model.hints = [back]
-            model.footer = t.tr("写好后 \(enter) 在浏览器打开 · Esc 返回", "\(enter) opens it in the browser once written · Esc back")
+            model.footer = t.tr("\(enter) 写好后在浏览器打开 · Esc 返回", "\(enter) opens it in the browser once written · Esc back")
             return
         }
         if let issue = composer.pendingIssue {

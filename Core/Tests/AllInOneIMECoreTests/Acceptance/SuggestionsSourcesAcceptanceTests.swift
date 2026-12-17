@@ -224,7 +224,7 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// The footer says the list's age once it is older than 10 minutes ("2 h ago"), counted from its `fetchedAt`.
+    /// The footer says the list's age once it is older than 10 minutes ("2 hr ago"), counted from its `fetchedAt`.
     @Test func theFooterSaysTheListsAgeOnceOlderThanTenMinutes() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -233,7 +233,7 @@ struct SuggestionsSourcesAcceptanceTests {
             let field = world.field()
             field.type("#7")
             #expect(field.waitForIssues(["#7001", "#7002", "#7090", "#7100", "#789"]))
-            #expect(field.footer.contains("GitHub issues") && field.footer.contains("2 h ago"), "\(field.footer)")
+            #expect(field.footer.contains("GitHub issues") && field.footer.contains("2 hr ago"), "\(field.footer)")
 
             let fresh = SuggestionsWorld()
             try fresh.github(fetchedAt: fresh.clock.now.addingTimeInterval(-5 * 60))
@@ -256,7 +256,7 @@ struct SuggestionsSourcesAcceptanceTests {
             world.clock.advance(3 * 3600)
             field.type(" #7")
             #expect(field.waitForIssues(["#7001", "#7002", "#7090", "#7100", "#789"]))
-            #expect(field.footer.contains("3 h ago"), "\(field.footer)")
+            #expect(field.footer.contains("3 hr ago"), "\(field.footer)")
             world.runtime.releaseAll()
         }
     }
@@ -575,7 +575,7 @@ struct SuggestionsSourcesAcceptanceTests {
             field.type("#6")
             #expect(field.settle { field.shown(Self.fixtureMatches) == ["#6001", "#6007", "#6090", "#6800"] },
                     "\(field.rows.map(\.text))")
-            #expect(field.footer.contains("2 h ago"), "fetchedAt was 2 hours ago: \(field.footer)")
+            #expect(field.footer.contains("2 hr ago"), "fetchedAt was 2 hours ago: \(field.footer)")
             #expect(field.rows.contains { ($0.text + $0.comment).contains("Settings: a switch per app") }, "titles are shown")
             field.type("0")
             #expect(field.settle { field.shown(Self.fixtureMatches) == ["#6001", "#6007", "#6090", "#6066"] },

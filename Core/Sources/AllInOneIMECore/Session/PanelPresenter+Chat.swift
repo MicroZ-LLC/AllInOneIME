@@ -90,14 +90,19 @@ extension PanelPresenter {
     func roundName(_ number: Int) -> String { t.tr("第 \(number) 轮", "Round \(number)") }
 
     /// The header of a conversation: who answers it, the input method's session's CLI ("Claude", "Codex") or the model
-    /// ("Claude Haiku 4.5", "AI"), and the round of the latest answer. A saved answer reopened says so: who gave it isn't
-    /// kept, and the session may not be where its button goes on (owner, 0.7.8: "Kiro" beside "Continue in Claude Code").
+    /// ("Claude Haiku 4.5", "AI"), and from round 2 the round of the latest answer. A saved answer reopened says so: who
+    /// gave it isn't kept, and the session may not be where its button goes on (owner, 0.7.8: "Kiro" beside "Continue in
+    /// Claude Code").
     func chatTitle(_ composer: Composer) -> String {
         if composer.isAIChat { return aiChatTitle(composer) }
-        if composer.showsSavedAnswer { return t.tr("保存的回答", "Saved answer") + " · " + roundName(composer.chatRound) }
-        let session = composer.questionSession && (answer.map { $0.by != .provider } ?? true)
-        return (session ? composer.questionSessionAgent.shortName : modelName) + " · " + roundName(composer.chatRound)
+        if composer.showsSavedAnswer { return withRound(t.tr("保存的回答", "Saved answer"), composer.chatRound) }
+        // The CLI that answered, not the one set now: the settings may have changed while the conversation is open.
+        let session = answer.map { $0.by.agent } ?? (composer.questionSession ? composer.questionSessionAgent : nil)
+        return withRound(session?.shortName ?? modelName, composer.chatRound)
     }
+
+    /// A header with its round after it, from round 2 ("Claude Haiku 4.5 · Round 2"); round 1 is the header alone.
+    func withRound(_ header: String, _ round: Int) -> String { round > 1 ? header + " · " + roundName(round) : header }
 
     /// An @question conversation's rounds as the panel's rows (`chatModel`), oldest first, none of them folded: what the
     /// user asked ("你", "You"; under the round's name when there is more than one), the AI's answer ("AI"), and the
@@ -199,17 +204,20 @@ extension PanelPresenter {
     }
 
     /// On the footer's right: when it was saved, or how long the answer took; that earlier rounds were left out or
-    /// shortened to fit the model; who answered; the notice over them.
+    /// shortened to fit the model; a new conversation and its tokens; the notice over them.
     private func chatDetail(_ composer: Composer, answering: Bool, into model: inout PanelModel) {
         var details: [String] = []
         if hidden > 0, !composer.showsSavedAnswer { details.append(PanelRedaction.hiddenLine(hidden, language: language)) }
         if shortened, !composer.showsSavedAnswer { details.append(t.tr("前面几轮已缩短", "earlier rounds shortened")) }
         if let note, !composer.showsSavedAnswer { details.append(note) }
-        // Who answered: the session's CLI (the provider's answer after it couldn't has its note).
-        if let answer, !composer.showsSavedAnswer, note == nil || answer.by != .provider { details.append(answeredBy(answer)) }
+        // What the answer was (a new conversation, its tokens); who gave it is the title's.
+        if let answer, !composer.showsSavedAnswer {
+            let said = answerDetail(answer)
+            if !said.isEmpty { details.append(said) }
+        }
         if !answering {
             if let date = composer.savedAnswerDate {
-                details.append(t.tr("保存于\(t.ago(date))", "saved \(t.ago(date))"))
+                details.append(t.tr("\(t.ago(date))保存", "saved \(t.ago(date))"))
             } else if let time {
                 details.append(time)
             }

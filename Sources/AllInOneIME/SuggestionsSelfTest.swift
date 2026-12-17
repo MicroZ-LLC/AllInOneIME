@@ -178,7 +178,7 @@ extension SelfTest {
         check(CandidatePanel.shared.isShowing && CandidatePanel.shared.view.model.rows.count == model.rows.count,
               "…drawn in the candidate panel")
         let enter = Platform.current.terms.enter
-        let footer = tr("Tab 或 \(enter) 插入 · ↑↓ 选择 · → 或 Esc 隐藏", "Tab or \(enter) inserts · ↑↓ to pick · → or Esc hides")
+        let footer = tr("Tab 或 \(enter) 上屏 · ↑↓ 选择 · → 或 Esc 关闭", "Tab or \(enter) insert · ↑↓ choose · → or Esc close")
         check(model.highlighted == 0 && model.footer == footer,
               "…the first row chosen, drawn selected from the start (decision 31: \(String(describing: model.highlighted))), the footer \"\(model.footer)\"")
         // Tab: what wasn't typed of the first row, as the plugin's default template has it here ("{arg} {title}").

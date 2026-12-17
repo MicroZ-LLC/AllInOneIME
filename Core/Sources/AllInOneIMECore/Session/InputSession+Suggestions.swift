@@ -903,7 +903,7 @@ extension InputSession {
             return PanelModel.Row(label: "", text: row.text, comment: row.comment, kind: .candidate, choice: index)
         }
         let enter = Platform.current.terms.enter
-        let footer = t.tr("Tab 或 \(enter) 插入 · ↑↓ 选择 · → 或 Esc 隐藏", "Tab or \(enter) inserts · ↑↓ to pick · → or Esc hides")
+        let footer = t.tr("Tab 或 \(enter) 上屏 · ↑↓ 选择 · → 或 Esc 关闭", "Tab or \(enter) insert · ↑↓ choose · → or Esc close")
         let shown = suggestionsChosenRow() ?? suggesting.rows[window.lowerBound]
         var detail = shown.source
         if let madeAt = shown.madeAt ?? first.madeAt, let age = Self.listAge(madeAt, now: services.suggestions.now(), in: t) {
@@ -914,15 +914,13 @@ extension InputSession {
         return keyHinted(PanelModel(rows: rows, highlighted: highlighted, footer: footer, detail: notice ?? detail))
     }
 
-    /// A list's age as the footer says it, once older than 10 minutes: "12 min ago", "2 h ago", "3 d ago". None for an
-    /// age no Int holds: a source's `fetchedAt` is whatever its load says (-1e30), and making an Int of it would trap.
+    /// A list's age as the footer says it, once older than 10 minutes, in the one format (`RelativeTime.Style.short`):
+    /// "12 min ago", "2 hr ago", "3 days ago". None for an age no Int holds: a source's `fetchedAt` is whatever its load
+    /// says (-1e30), and making an Int of it would trap.
     static func listAge(_ madeAt: Date, now: Date, in t: InterfaceWords) -> String? {
         let seconds = now.timeIntervalSince(madeAt)
         guard seconds >= 600, seconds < Double(Int.max) else { return nil }
-        let (minutes, hours, days) = (Int(seconds / 60), Int(seconds / 3600), Int(seconds / 86400))
-        if hours < 1 { return t.tr("\(minutes) 分钟前", "\(minutes) min ago") }
-        if days < 1 { return t.tr("\(hours) 小时前", "\(hours) h ago") }
-        return t.tr("\(days) 天前", "\(days) d ago")
+        return RelativeTime.ago(madeAt, now: now, language: t.language, style: .short)
     }
 
     // MARK: - Lists and queries

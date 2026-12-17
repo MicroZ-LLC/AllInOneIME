@@ -240,7 +240,7 @@ struct OneAtKeyAloneTests {
                     _ = c.handleKeyDown(Self.key(trigger))
                     #expect(c.oneAt != nil && c.oneAtRows.isEmpty, "\(trigger)")
                     let footer = PanelPresenter(config: .default, language: "en").model(for: c).footer
-                    #expect(footer.contains("types it as typed") && footer.hasSuffix("Esc cancel"), "\(footer)")
+                    #expect(footer.contains("as typed") && footer.hasSuffix("Esc cancel"), "\(footer)")
                     let response = c.handleKeyDown(actionKey == .enter ? enterKey : optionSpace)
                     #expect(commits(response) == [trigger] && response.handled && c.draft.isEmpty, "\(trigger) \(actionKey): \(commits(response))")
                 }
