@@ -222,7 +222,7 @@ echo "Flights from $1 to $2"
 
 コマンドは、入力を取らない（`input none`：名前の上で ⏎ を押すと実行）、バックグラウンド（`background`）で実行して終わったら通知する（その間はメニューバーパネルに表示）、コマンドリストで名前の横にステータス（`status`）を表示する、先に確認する（`confirm`）こともできます。コマンドは自分のフォルダで、ログインシェルの PATH と `ALLINONEIME_*` 変数（インターフェイスと入力の言語、入力中のアプリ、テキスト）を使って実行されます。**バンドル**は、コマンドを列挙した `extension.json` を含むフォルダです。コマンドはコードと環境設定を共有し、環境設定は設定画面に表示されます（パスワードはキーチェーンに保存）。設定画面にはすべてのコマンドがスイッチ付きで表示され、除外されたスクリプトもその理由とともに表示されます。
 
-Raycast のモードは次のように対応します：`fullOutput` → `show`、`compact` と `silent` → `silent`、`refreshTime` 付きの `inline` → ステータス。プロトコルの全体は [docs/extensions.md](../extensions.md) にあり、[Core/Examples/extensions](../../Core/Examples/extensions) には各種類の例が 1 つずつあります。拡張機能は Mac 上でコードを実行します。信頼できるものを使ってください。拡張機能は実行したときにだけ動き（ステータスやリストは入力中に動きます）、セキュア入力中には決して動かず、入力メソッドの終了とともに停止します。
+Raycast のモードは次のように対応します：`fullOutput` → `show`、`compact` と `silent` → `silent`、`refreshTime` 付きの `inline` → ステータス。プロトコルの全体は [docs/extensions.md](../extensions.md) にあり、[AllInOneIME-Core/Examples/extensions](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Examples/extensions) には各種類の例が 1 つずつあります。拡張機能は Mac 上でコードを実行します。信頼できるものを使ってください。拡張機能は実行したときにだけ動き（ステータスやリストは入力中に動きます）、セキュア入力中には決して動かず、入力メソッドの終了とともに停止します。
 
 #### 拡張機能のソース（新機能）
 
@@ -565,7 +565,7 @@ Settings → AI Provider → Privacy → 「Hide sensitive information before se
 make test         # unit tests, plus tests that run the real Rime engine (and make strings-check)
 make strings      # adds new interface text to Resources/Localizable.xcstrings, marks what's unused stale
 make pack         # the Chinese language pack: build/packs/zh-pinyin-<version>.tar.xz, its sha256, its packs.json entry
-make packs        # all the language packs: Chinese, and Korean and Hindi from Core/LanguagePacks/ (ko-hangul, hi-phonetic)
+make packs        # all the language packs: Chinese, and Korean and Hindi from the core's LanguagePacks/ (ko-hangul, hi-phonetic)
 make selftest     # drives the input method through a simulated text field: real Bedrock calls
 make realtest     # types into a real app's text field (needs the screen unlocked; takes over the foreground for about 1 minute)
 make screenshots  # regenerates the screenshots in docs/
@@ -578,15 +578,15 @@ make update-test  # the in-app updater end to end: a temporary install, a test s
 
 `make selftest` と `make realtest` は、あなたの設定に左右されません。セルフテストは独自の設定ファイルを使い（Amazon Bedrock で、AWS プロファイルとリージョンはあなたの設定から取り、それ以外はすべてデフォルト）、実アプリテストは実行中だけプロバイダを Bedrock にして、終わったらあなたの設定に戻します。その時点で確認できないものは失敗ではなくスキップになります。そのプロファイルの認証情報がない場合の Bedrock のライブ確認と、セキュア入力がオンの間（画面ロック中、パスワード欄）に入力するものすべてです。最後の行は成功、失敗、スキップした確認の数を示します。実行が失敗になるのは失敗があるときだけで、スキップがある実行は INCOMPLETE で終わり、入力を伴うものが何も実行されなかったときは SKIPPED（BLOCKED：実アプリテストが画面ロック中に始まった）で終わります。PASSED になることはありません。
 
-インターフェイスのテキストは `tr("中文", "English")` の形で書きます。簡体字中国語と英語はコードから、そのほかの言語は String Catalog から取ります。コアのテキストは `Core/Resources/Localizable.xcstrings`、アプリ自身のテキストは `Resources/Localizable.xcstrings` にあり（Makefile が Xcode の `xcstringstool` で各アプリにマージしてコンパイルします）、キーは英語のテキストで、補間ごとに `%@` を使います。テキストを追加または変更したら、`make strings` を実行してください（それまで `make test` は失敗します。セルフテストのテキスト（`*SelfTest.swift`）は翻訳の対象ではありません）。1 つの英語テキストが 2 つの意味を持つ場合（`make strings` が報告し、`make strings-check` はそれで失敗します）は、一方に独自のキーを付けます。使われる場所や使い方を表す、ドット区切りの短い名前です：`tr("删除", "Remove", key: "remove.delete")`。その英語は、カタログでのそのキーの英語の値になります。言語の追加は、カタログにその言語の列を加えることです。レビュー済みの翻訳（言語ごとに 1 つの JSON ファイルで、`"core\t<key>"` または `"app\t<key>"` → その翻訳）を `Scripts/import-translations.py <folder>` で取り込みます。このスクリプトは英語には決して手を付けず、プレースホルダがキーのものと一致しない翻訳は受け付けません。コア自身のテキストは、インターフェイスの言語のコードを受け取って同じ方法で検索します（`InterfaceText.lookup`。各アプリが設定し、macOS では `.lproj` バンドル、それ以外では `StringCatalog` がカタログのテーブルを読み取ります）。
+インターフェイスのテキストは `tr("中文", "English")` の形で書きます。簡体字中国語と英語はコードから、そのほかの言語は String Catalog から取ります。コアのテキストは [`AllInOneIME-Core/Resources/Localizable.xcstrings`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings)、アプリ自身のテキストは `Resources/Localizable.xcstrings` にあり（Makefile が Xcode の `xcstringstool` で各アプリにマージしてコンパイルします）、キーは英語のテキストで、補間ごとに `%@` を使います。テキストを追加または変更したら、`make strings` を実行してください（それまで `make test` は失敗します。セルフテストのテキスト（`*SelfTest.swift`）は翻訳の対象ではありません）。1 つの英語テキストが 2 つの意味を持つ場合（`make strings` が報告し、`make strings-check` はそれで失敗します）は、一方に独自のキーを付けます。使われる場所や使い方を表す、ドット区切りの短い名前です：`tr("删除", "Remove", key: "remove.delete")`。その英語は、カタログでのそのキーの英語の値になります。言語の追加は、カタログにその言語の列を加えることです。レビュー済みの翻訳（言語ごとに 1 つの JSON ファイルで、`"core\t<key>"` または `"app\t<key>"` → その翻訳）を `Scripts/import-translations.py <folder>` で取り込みます。このスクリプトは英語には決して手を付けず、プレースホルダがキーのものと一致しない翻訳は受け付けません。コア自身のテキストは、インターフェイスの言語のコードを受け取って同じ方法で検索します（`InterfaceText.lookup`。各アプリが設定し、macOS では `.lproj` バンドル、それ以外では `StringCatalog` がカタログのテーブルを読み取ります）。
 
-コードの構成：ルートは macOS アプリです。`Core/` はすべてのプラットフォームが共有するコアで、独立した Swift パッケージです（macOS、Linux、Windows で単独でビルドとテストができます）。`Windows/` は Windows アプリの始まりです。
+コードの構成：このリポジトリは macOS アプリです。すべてのプラットフォームが共有するコアは独立した Swift パッケージで、専用のリポジトリ [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) にあります（macOS、Linux、Windows で単独でビルドとテストができます）。ここの `Package.swift` がそれを特定のコミットに固定します。Windows アプリ（開発は一時停止中）は専用のリポジトリ MicroZ-LLC/AllInOneIME-Windows にあります。
 
-- `Core/Sources/AllInOneIMECore`：Bedrock クライアント、SigV4、プロンプト、2 階層の入力ステートマシン（@ コマンドを含む）。AppKit には依存しません
-- `Core/Sources/AllInOneIMEText`：インターフェイスのテキストとその言語（`UIString`、`InterfaceText`、`InterfaceLanguage`、そして `.lproj` バンドルがない環境でカタログを読み取る `StringCatalog`）。設定を開くリンクもすべてここにあります（`AllInOneIMECore` がこれを再エクスポートします）
-- `Core/Sources/AllInOneIMEQuickJS`：QuickJS-ng（その C のソースは `Core/Sources/CQuickJS`）。JavaScriptCore のない環境（Windows、Linux、Android）で、プラグインと `@js` の JavaScript を実行します
-- `Core/Sources/AllInOneIMERime`：librime のラッパー
-- `Core/Sources/AllInOneIMECLI`：コマンドライン `allinoneime-cli`（`make cli`）。各プラットフォーム自身の `main` から実行されます
+- [`AllInOneIME-Core/Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore)：Bedrock クライアント、SigV4、プロンプト、2 階層の入力ステートマシン（@ コマンドを含む）。AppKit には依存しません
+- [`AllInOneIME-Core/Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText)：インターフェイスのテキストとその言語（`UIString`、`InterfaceText`、`InterfaceLanguage`、そして `.lproj` バンドルがない環境でカタログを読み取る `StringCatalog`）。設定を開くリンクもすべてここにあります（`AllInOneIMECore` がこれを再エクスポートします）
+- [`AllInOneIME-Core/Sources/AllInOneIMEQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEQuickJS)：QuickJS-ng（その C のソースは [`AllInOneIME-Core/Sources/CQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/CQuickJS)）。JavaScriptCore のない環境（Windows、Linux、Android）で、プラグインと `@js` の JavaScript を実行します
+- [`AllInOneIME-Core/Sources/AllInOneIMERime`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMERime)：librime のラッパー
+- [`AllInOneIME-Core/Sources/AllInOneIMECLI`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECLI)：コマンドライン `allinoneime-cli`（`make cli`）。各プラットフォーム自身の `main` から実行されます
 - `Sources/AllInOneIMEMac`：Mac にしかないもの（キーレイアウト、コード署名、Spotlight、AppleScript、アップデータのインストール処理）と `Platform.mac`
 - `Sources/AllInOneIME`：InputMethodKit の入力メソッド、候補パネル、設定ウインドウ
 - `Sources/AllInOneIMESettings`：「AllInOneIME Settings」ランチャー
@@ -599,8 +599,8 @@ make update-test  # the in-app updater end to end: a temporary install, a test s
 1. バージョンを上げ（`AppVersion.swift` と 3 つの Info.plist。`AppVersionTests` が一致を確認します）、変更履歴を更新します。
 2. `make dmg NOTARY_PROFILE=<profile>`：`build/AllInOneIME-<version>.dmg` とその `.sha256`、および `build/AllInOneIME-<version>-update.zip`（ディスクイメージのインストーラが含むのと同じ 2 つのアプリ）を作ります。アプリとイメージはキーチェーンにある Developer ID Application 証明書で署名され、イメージはその `xcrun notarytool` のキーチェーンプロファイルで公証され、ステープル（staple）されます。入力メソッドには Developer ID のプロビジョニングプロファイル（`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`、`DIST_PROFILE`）が含まれ、これがキーチェーンのエンタイトルメントを与えます。プロファイルに署名用の証明書が含まれていない、すべてのデバイスを対象にしていない、有効期限まで 30 日を切っている（`Scripts/profile-entitlements.sh`）、または署名にキーチェーンのエンタイトルメントがない場合、ビルドは止まります。また、署名した入力メソッドを一度実行してみます（プロファイルが合わないものは macOS が強制終了します）。`DIST_PROFILE` が空の場合も止まります。エンタイトルメントのないリリースでは、iCloud キーチェーンに移ったすべてのキーが見えなくなるからです。プロファイルに含まれるのは 2 つの Developer ID G1 証明書だけです。別の証明書（G2）で署名する前に、それを含む新しいプロファイルを Apple Developer のポータルで作り（手作業で。この App ID の署名は Xcode に任せていません）、コミットしてください。
 3. 両方を GitHub のリリース `v<version>` にアップロードし、公開します。
-4. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（それぞれ 1〜2 文）：`site/public/update-v2.json`（アプリから読み取ったバージョン、ビルド、最小 macOS、ファイルのアドレス、サイズ、SHA-256、リリースノートのアドレス、概要）を書き出し、ログインキーチェーンの鍵（`allinoneime-releases-signing`。macOS がアクセスの許可を求めることがあります）で署名して `update-v2.json.sig` にします。両方をコミットします。
-5. リリースのファイルがダウンロードできるようになってから、サイトをデプロイします（`cd site && npx wrangler@4 deploy`）。アプリは 1 日 1 回確認し、`AllInOneIME --check-update` でアプリから見える内容を確認できます。
+4. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（それぞれ 1〜2 文）：サイトのリポジトリ `MicroZ-LLC/AllInOneIME-site`（このリポジトリの隣にチェックアウトした `../AllInOneIME-site`、または `SITE_DIR` が指す場所）の `public/update-v2.json`（アプリから読み取ったバージョン、ビルド、最小 macOS、ファイルのアドレス、サイズ、SHA-256、リリースノートのアドレス、概要）を書き出し、ログインキーチェーンの鍵（`allinoneime-releases-signing`。macOS がアクセスの許可を求めることがあります）で署名して `update-v2.json.sig` にします。両方をそこ、つまりサイトのリポジトリでコミットし、まだプッシュしません。
+5. リリースのファイルがダウンロードできるようになってから、そのコミットをサイトのリポジトリの `main` にプッシュします（その `Deploy` ワークフローがサイトをデプロイします）。アプリは 1 日 1 回確認し、`AllInOneIME --check-update` でアプリから見える内容を確認できます。
 
 アプリはマニフェストを読む前に、内蔵の公開鍵でその署名を確認し、新しくないバージョンは決してインストールせず、https で allinoneime.com またはこのリポジトリの GitHub リリースのファイルからのみダウンロードし、アーカイブのサイズと SHA-256 がマニフェストと一致し、両方のアプリのバンドル ID、バージョン、コード署名が確認でき、新しい入力メソッドが起動したときにだけインストールします。その後、入力メソッドは自身の実行ファイルをヘルパーとして処理を引き継ぎ（`--apply-update`）、ヘルパーは入力メソッドの終了を待って、インストーラと同じようにアプリを入れ替え（古いものは脇に移し、失敗したら元に戻します）、新しいものを登録します。ローカルサーバで試すには：`make update-test`、または `Scripts/build-update-manifest.swift` の `--test-key` と `AllInOneIME --install-update --manifest-url http://127.0.0.1:<port>/update-v2.json --key <its public key> --target-dir <folder>` を使います。
 

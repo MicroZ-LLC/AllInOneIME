@@ -1,0 +1,64 @@
+[← Back to the README](../README.md)
+
+# Installation details
+
+Then add it to your input sources once yourself (macOS lets only you add an input method; on a fresh install the
+installer's last dialog says where, and the start's first step shows this step, with a button that opens Keyboard
+settings): System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME (it
+types pinyin too once you add Chinese on Settings → Common).
+After that, switch to it with Ctrl+Space (the 🌐 key switches only if "Press 🌐 key to" is set to "Change Input Source" in
+System Settings → Keyboard). An update, or installing again, keeps it in your input sources.
+
+On a fresh install, the installer's last button, Get Started, opens a short start, once: add AllInOneIME to your input
+sources if macOS left that to you, and switch to it (each goes on by itself when you have), allow what it needs
+(Permissions: Accessibility, required, and Notifications, optional, each with a green checkmark once allowed or a
+button that asks macOS or opens its pane in System Settings; Continue goes on), connect an AI (sign in to
+AllInOneIME Cloud with your email, or Later; Use My Own AI… opens Settings → AI, and once the AI chosen there can answer
+it goes on by itself), then try one @ in a field there: after the magic key you type anything and pick what to do (a
+sum, a time, an app as examples; without Accessibility, which typing them for you needs, an example is only put in the
+field, and you type the magic key yourself). Done, Skip or closing it ends it for good. An update opens Settings.
+
+If Ctrl+Space doesn't get you to AllInOneIME, or it switches back to U.S. after a while, run the installer again: it adds AllInOneIME back to your input sources.
+
+Updating: Settings → About → Check for Updates. When there's a new version, About says so (and a line in the menu bar panel),
+with what's new; "Update to <version>" downloads it, checks it against the update information signed with AllInOneIME's
+release key, installs it and restarts the input method. Your settings, language packs, learned words and extensions stay, and
+if anything goes wrong the version you had is put back. AllInOneIME looks once a day by itself, in the background (turn it off
+with "Check for updates automatically" under About); nothing is installed until you click. When it finds a new version, a macOS
+notification says so, once a version: **Update** installs it as About does, **Don't Show Again** turns these notifications off
+(back on with Restore Default on its row under About), and clicking it opens About. It's never a window, so a key you
+are typing never lands on it; macOS asks whether AllInOneIME may notify you only before the first one, and if you say no, the
+line in About and the menu bar panel is all. This works from 0.6.3 on; to update an older version, or if you prefer, install the
+new version's disk image over it, without uninstalling first.
+Before upgrading, read the [changelog](../CHANGELOG.md): it has each version's changes and upgrade notes.
+
+Updating to 0.6.3 from an earlier version: 0.6.3 is the first version signed with a Developer ID, so the keychain
+doesn't yet know it as the app that saved your keys. The first time it needs each key it saved (an API key, the
+AllInOneIME Cloud sign-in, an extension's password), macOS asks for your login password: enter it and click "Always
+Allow". It doesn't ask again, also after later updates. Amazon Bedrock's keys are in `~/.aws/credentials`, which
+isn't affected. Accessibility (System Settings → Privacy & Security → Accessibility), which pasting into terminals,
+reading the selection and keeping a panel's keys from apps use, needs one step too: if AllInOneIME is listed, remove it and turn it on again when asked.
+
+Updating from 0.7.1 or earlier: since 0.7.2, AllInOneIME has its own system identity (the bundle IDs macOS knows it by).
+0.7.1 moves to it and carries your settings and saved API keys over, whether it updates itself (Settings → About → Update)
+or the installer asks it to. An earlier version can't: update it to 0.7.1 first, or install anyway and enter your API keys
+again. Either way, macOS lets only you add the new input method, and AllInOneIME can't type until you have: it opens
+Settings → About with that step first (System Settings → Keyboard → Input Sources → + → English → AllInOneIME). The
+earlier input source no longer works; its entry is taken out once you have. macOS also asks again for the permissions
+you gave AllInOneIME, and AllInOneIME tells you which once.
+
+To uninstall, open "Install AllInOneIME" and click Uninstall…. Settings and learned words are kept.
+
+## Building from source
+
+Building needs Xcode 26 or later (the macOS 26 SDK).
+
+```sh
+git clone https://github.com/MicroZ-LLC/AllInOneIME.git
+cd AllInOneIME
+make install
+```
+
+`make install` downloads librime and the rime-ice dictionaries and verifies them, builds, and installs into the same places; you add it to your input sources the same way.
+The app it installs has no Chinese dictionaries (they're the Chinese language pack): an install that had them keeps them as the pack; otherwise `make install-pack` installs the pack from the checkout's dictionaries, without a download.
+`make status` shows the installed version (`version:`) and whether it's in your input sources (`listed:`). To uninstall: `make uninstall`.

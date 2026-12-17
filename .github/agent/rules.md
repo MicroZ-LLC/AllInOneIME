@@ -21,15 +21,15 @@ was approved by the maintainer who labelled it.
 
 AllInOneIME is a macOS input method (InputMethodKit) with Rime pinyin and AI `@` commands, in two repositories. This
 one is the macOS app: `Sources/AllInOneIME` is the input method process and its settings window, `Sources/AllInOneIMEMac`
-what only the Mac has; README.md describes every feature. The core every platform shares is MicroZ-LLC/AllInOneIME-Core,
-a Swift package of its own that this one pins (`coreRevision` in `Package.swift`, and `Package.resolved`): its
-`Sources/AllInOneIMECore` is the logic, with no AppKit (Composer is the input state machine, Command the `@` commands,
-Config `config.json`), with its tests in its `Tests/`. The pipeline checks the core's repository out beside this one
-and puts it in place of the pinned one (`swift package edit allinoneime-core --path <that clone>`), so you see one
-tree: the core's folder is the one `Scripts/core-dir.sh` prints, and a change to the core is made there. After you,
-the pipeline opens a pull request in each repository you changed (for the core, also one here that pins it).
-Features finish in seconds, in place, in one step, with no setup; bigger jobs are handed off (`@agent`,
-`@question`'s "continue in"), not built in.
+what only the Mac has; README.md lists every feature and links to its page under `docs/` (a few it describes itself).
+The core every platform shares is MicroZ-LLC/AllInOneIME-Core, a Swift package of its own that this one pins
+(`coreRevision` in `Package.swift`, and `Package.resolved`): its `Sources/AllInOneIMECore` is the logic, with no AppKit
+(Composer is the input state machine, Command the `@` commands, Config `config.json`), with its tests in its `Tests/`.
+The pipeline checks the core's repository out beside this one and puts it in place of the pinned one
+(`swift package edit allinoneime-core --path <that clone>`), so you see one tree: the core's folder is the one
+`Scripts/core-dir.sh` prints, and a change to the core is made there. After you, the pipeline opens a pull request in
+each repository you changed (for the core, also one here that pins it). Features finish in seconds, in place, in one
+step, with no setup; bigger jobs are handed off (`@agent`, `@question`'s "continue in"), not built in.
 
 ## In the pipeline
 
@@ -71,7 +71,8 @@ Features finish in seconds, in place, in one step, with no setup; bigger jobs ar
 ## Docs, for changes a user would notice
 
 As AGENTS.md says: a changelog fragment, `changes/issue-N.md` (N is the issue's number), with the entry in English and
-Chinese (`changes/README.md` shows the format; `python3 Scripts/changelog.py check` checks it), and the READMEs where
+Chinese (`changes/README.md` shows the format; `python3 Scripts/changelog.py check` checks it), and the READMEs, the feature's
+page under `docs/` (Chinese: `docs/zh-CN/`) and `docs/app-support.md` where
 they describe what changed. Don't edit CHANGELOG.md or CHANGELOG.zh-CN.md: the release writes the fragments into them,
 and `make lint` fails a change that edits them.
 

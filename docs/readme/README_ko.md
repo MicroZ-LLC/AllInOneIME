@@ -222,7 +222,7 @@ echo "Flights from $1 to $2"
 
 명령어는 입력을 받지 않을 수도 있고(`input none`: 이름에서 ⏎를 누르면 실행), 백그라운드(`background`)에서 실행되다가 끝나면 알려 줄 수도 있으며(그동안 메뉴 막대 패널에 표시됨), 명령어 목록에서 이름 옆에 상태(`status`)를 표시하거나, 먼저 확인(`confirm`)을 받을 수도 있습니다. 명령어는 자기 폴더에서 로그인 셸의 PATH와 `ALLINONEIME_*` 변수(인터페이스 언어와 입력 언어, 입력 중인 앱, 텍스트)로 실행됩니다. **번들**은 명령어를 나열한 `extension.json`이 있는 폴더입니다. 번들의 명령어들은 코드와 환경설정을 공유하며, 환경설정은 설정에 표시됩니다(비밀번호는 키체인에 저장). 설정에는 모든 명령어가 스위치와 함께 나열되고, 제외된 스크립트도 그 이유와 함께 나열됩니다.
 
-Raycast의 모드는 다음과 같이 대응됩니다: `fullOutput` → `show`, `compact`와 `silent` → `silent`, `refreshTime`이 있는 `inline` → 상태. 전체 프로토콜은 [docs/extensions.md](../extensions.md)에 있으며, [Core/Examples/extensions](../../Core/Examples/extensions)에는 종류별 예제가 하나씩 있습니다. 확장 기능은 Mac에서 코드를 실행합니다. 신뢰하는 것만 쓰세요. 확장 기능은 실행할 때만 동작하고(상태나 목록은 입력하는 동안), 보안 입력 중에는 절대 동작하지 않으며, 입력기가 종료되면 멈춥니다.
+Raycast의 모드는 다음과 같이 대응됩니다: `fullOutput` → `show`, `compact`와 `silent` → `silent`, `refreshTime`이 있는 `inline` → 상태. 전체 프로토콜은 [docs/extensions.md](../extensions.md)에 있으며, [AllInOneIME-Core/Examples/extensions](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Examples/extensions)에는 종류별 예제가 하나씩 있습니다. 확장 기능은 Mac에서 코드를 실행합니다. 신뢰하는 것만 쓰세요. 확장 기능은 실행할 때만 동작하고(상태나 목록은 입력하는 동안), 보안 입력 중에는 절대 동작하지 않으며, 입력기가 종료되면 멈춥니다.
 
 #### 확장 소스 (신규)
 
@@ -565,7 +565,7 @@ Settings → AI Provider → Privacy → "Hide sensitive information before send
 make test         # unit tests, plus tests that run the real Rime engine (and make strings-check)
 make strings      # adds new interface text to Resources/Localizable.xcstrings, marks what's unused stale
 make pack         # the Chinese language pack: build/packs/zh-pinyin-<version>.tar.xz, its sha256, its packs.json entry
-make packs        # all the language packs: Chinese, and Korean and Hindi from Core/LanguagePacks/ (ko-hangul, hi-phonetic)
+make packs        # all the language packs: Chinese, and Korean and Hindi from the core's LanguagePacks/ (ko-hangul, hi-phonetic)
 make selftest     # drives the input method through a simulated text field: real Bedrock calls
 make realtest     # types into a real app's text field (needs the screen unlocked; takes over the foreground for about 1 minute)
 make screenshots  # regenerates the screenshots in docs/
@@ -578,15 +578,15 @@ make update-test  # the in-app updater end to end: a temporary install, a test s
 
 `make selftest`와 `make realtest`는 사용자의 설정에 영향을 받지 않습니다. 자체 테스트는 자체 설정 파일을 씁니다(Amazon Bedrock에 AWS 프로필과 리전은 사용자의 설정에서 가져오고, 나머지는 모두 기본값). 실제 앱 테스트는 실행하는 동안 제공업체를 Bedrock으로 바꾸고 끝나면 사용자의 것으로 되돌립니다. 그 순간 확인할 수 없는 것은 실패가 아니라 건너뜀으로 처리됩니다. 그 프로필의 자격 증명이 없을 때의 Bedrock 실시간 확인, 그리고 보안 입력이 켜져 있을 때(화면 잠금, 암호 입력란) 입력하는 모든 것입니다. 마지막 줄은 통과, 실패, 건너뛴 확인 수를 셉니다. 실패만 실행을 실패로 만들며, 건너뛴 것이 있는 실행은 INCOMPLETE로 끝나고, 타이핑하는 것이 하나도 실행되지 않았으면 SKIPPED로 끝납니다(BLOCKED: 실제 앱 테스트가 잠긴 화면에서 시작됨). PASSED로 끝나는 일은 없습니다.
 
-인터페이스 텍스트는 `tr("中文", "English")`로 씁니다. 중국어 간체와 영어는 코드에서, 다른 언어는 String Catalog에서 가져옵니다. 코어의 텍스트는 `Core/Resources/Localizable.xcstrings`, 앱 자체의 텍스트는 `Resources/Localizable.xcstrings`에 있으며(Makefile이 Xcode의 `xcstringstool`로 병합해 각 앱에 컴파일), 키는 영어 텍스트이고 보간마다 `%@`를 씁니다. 텍스트를 추가하거나 바꾼 뒤에는 `make strings`를 실행하세요(그때까지 `make test`가 실패합니다. `*SelfTest.swift`에 있는 자체 테스트의 텍스트는 번역 대상이 아닙니다). 하나의 영어 텍스트가 두 가지 뜻으로 쓰이면(`make strings`가 알려 주고, `make strings-check`는 실패합니다) 그중 하나에, 어디서 어떻게 쓰이는지를 나타내는 짧은 점 구분 이름으로 별도의 키를 주세요: `tr("删除", "Remove", key: "remove.delete")`. 그 영어는 카탈로그에 있는 그 키의 영어 값입니다. 언어를 추가하는 것은 카탈로그에 그 언어의 열을 추가하는 것입니다. 검토된 번역은 언어마다 JSON 파일 하나(`"core\t<key>"` 또는 `"app\t<key>"` → 번역)로, `Scripts/import-translations.py <folder>`로 넣습니다. 이 스크립트는 영어를 절대 건드리지 않으며, 자리 표시자가 키의 것과 다른 번역은 거부합니다. 코어 자체의 텍스트도 인터페이스 언어의 코드로 같은 방식으로 찾습니다(`InterfaceText.lookup`. 각 앱이 설정하며, macOS에서는 `.lproj` 번들, 그 밖에서는 `StringCatalog`가 카탈로그의 표를 읽습니다).
+인터페이스 텍스트는 `tr("中文", "English")`로 씁니다. 중국어 간체와 영어는 코드에서, 다른 언어는 String Catalog에서 가져옵니다. 코어의 텍스트는 [`AllInOneIME-Core/Resources/Localizable.xcstrings`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings), 앱 자체의 텍스트는 `Resources/Localizable.xcstrings`에 있으며(Makefile이 Xcode의 `xcstringstool`로 병합해 각 앱에 컴파일), 키는 영어 텍스트이고 보간마다 `%@`를 씁니다. 텍스트를 추가하거나 바꾼 뒤에는 `make strings`를 실행하세요(그때까지 `make test`가 실패합니다. `*SelfTest.swift`에 있는 자체 테스트의 텍스트는 번역 대상이 아닙니다). 하나의 영어 텍스트가 두 가지 뜻으로 쓰이면(`make strings`가 알려 주고, `make strings-check`는 실패합니다) 그중 하나에, 어디서 어떻게 쓰이는지를 나타내는 짧은 점 구분 이름으로 별도의 키를 주세요: `tr("删除", "Remove", key: "remove.delete")`. 그 영어는 카탈로그에 있는 그 키의 영어 값입니다. 언어를 추가하는 것은 카탈로그에 그 언어의 열을 추가하는 것입니다. 검토된 번역은 언어마다 JSON 파일 하나(`"core\t<key>"` 또는 `"app\t<key>"` → 번역)로, `Scripts/import-translations.py <folder>`로 넣습니다. 이 스크립트는 영어를 절대 건드리지 않으며, 자리 표시자가 키의 것과 다른 번역은 거부합니다. 코어 자체의 텍스트도 인터페이스 언어의 코드로 같은 방식으로 찾습니다(`InterfaceText.lookup`. 각 앱이 설정하며, macOS에서는 `.lproj` 번들, 그 밖에서는 `StringCatalog`가 카탈로그의 표를 읽습니다).
 
-코드 구성: 루트는 macOS 앱이고, `Core/`는 모든 플랫폼이 공유하는 코어로 그 자체가 하나의 Swift 패키지입니다(macOS, Linux, Windows에서 따로 빌드하고 테스트합니다). `Windows/`는 Windows 앱의 시작입니다.
+코드 구성: 이 저장소는 macOS 앱이고, 모든 플랫폼이 공유하는 코어는 그 자체가 하나의 Swift 패키지로, 별도 저장소 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core)에 있습니다(macOS, Linux, Windows에서 따로 빌드하고 테스트합니다). 여기의 `Package.swift`가 그것을 한 커밋에 고정합니다. Windows 앱(개발 보류 중)은 별도 저장소 MicroZ-LLC/AllInOneIME-Windows에 있습니다.
 
-- `Core/Sources/AllInOneIMECore`: Bedrock 클라이언트, SigV4, 프롬프트, 2단계 입력 상태 머신(@ 명령어 포함). AppKit 의존성 없음
-- `Core/Sources/AllInOneIMEText`: 인터페이스 텍스트와 그 언어(`UIString`, `InterfaceText`, `InterfaceLanguage`, 그리고 `.lproj` 번들이 없는 곳에서 카탈로그를 읽는 `StringCatalog`). 설정 실행기는 이 모듈만 링크합니다(`AllInOneIMECore`가 이것을 다시 내보냄)
-- `Core/Sources/AllInOneIMEQuickJS`: QuickJS-ng(C 소스는 `Core/Sources/CQuickJS`에 있음). JavaScriptCore가 없는 곳(Windows, Linux, Android)에서 플러그인과 `@js`의 JavaScript를 실행
-- `Core/Sources/AllInOneIMERime`: librime 래퍼
-- `Core/Sources/AllInOneIMECLI`: 명령줄 도구 `allinoneime-cli`(`make cli`). 각 플랫폼 자체의 `main`이 실행
+- [`AllInOneIME-Core/Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore): Bedrock 클라이언트, SigV4, 프롬프트, 2단계 입력 상태 머신(@ 명령어 포함). AppKit 의존성 없음
+- [`AllInOneIME-Core/Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText): 인터페이스 텍스트와 그 언어(`UIString`, `InterfaceText`, `InterfaceLanguage`, 그리고 `.lproj` 번들이 없는 곳에서 카탈로그를 읽는 `StringCatalog`). 설정 실행기는 이 모듈만 링크합니다(`AllInOneIMECore`가 이것을 다시 내보냄)
+- [`AllInOneIME-Core/Sources/AllInOneIMEQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEQuickJS): QuickJS-ng(C 소스는 [`AllInOneIME-Core/Sources/CQuickJS`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/CQuickJS)에 있음). JavaScriptCore가 없는 곳(Windows, Linux, Android)에서 플러그인과 `@js`의 JavaScript를 실행
+- [`AllInOneIME-Core/Sources/AllInOneIMERime`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMERime): librime 래퍼
+- [`AllInOneIME-Core/Sources/AllInOneIMECLI`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECLI): 명령줄 도구 `allinoneime-cli`(`make cli`). 각 플랫폼 자체의 `main`이 실행
 - `Sources/AllInOneIMEMac`: Mac에만 있는 것(키 배열, 코드 서명, Spotlight, AppleScript, 업데이트 설치)과 `Platform.mac`
 - `Sources/AllInOneIME`: InputMethodKit 입력기, 후보 패널, 설정 창
 - `Sources/AllInOneIMESettings`: "AllInOneIME Settings" 실행기
@@ -599,8 +599,8 @@ make update-test  # the in-app updater end to end: a temporary install, a test s
 1. 버전을 올리고(`AppVersion.swift`와 Info.plist 세 개. `AppVersionTests`가 서로 일치하는지 확인합니다) 변경 기록을 갱신합니다.
 2. `make dmg NOTARY_PROFILE=<profile>`: `build/AllInOneIME-<version>.dmg`와 그 `.sha256`, 그리고 `build/AllInOneIME-<version>-update.zip`(디스크 이미지의 설치 프로그램에 든 것과 같은 두 앱)을 만듭니다. 앱과 이미지는 키체인에 있는 Developer ID Application 인증서로 서명되고, 이미지는 그 `xcrun notarytool` 키체인 프로필로 공증된 뒤 스테이플(staple)됩니다. 입력기에는 키체인 인타이틀먼트(entitlement)를 부여하는 Developer ID 프로비저닝 프로파일(`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`, `DIST_PROFILE`)이 들어갑니다. 프로파일에 서명 인증서가 없거나, 모든 기기를 프로비저닝하지 않거나, 남은 기간이 30일 미만이면(`Scripts/profile-entitlements.sh`), 또는 서명에 키체인 인타이틀먼트가 빠져 있으면 빌드가 멈춥니다. 빌드는 서명된 입력기를 한 번 실행해 봅니다(프로파일이 맞지 않으면 macOS가 입력기를 종료시킵니다). `DIST_PROFILE`이 비어 있어도 멈춥니다. 인타이틀먼트가 없는 릴리스는 iCloud 키체인으로 옮겨진 키를 모두 보지 못하게 되기 때문입니다. 이 프로파일에는 Developer ID G1 인증서 두 개만 들어 있으므로, 다른 인증서(G2)로 서명하기 전에 개발자 포털에서 그 인증서가 들어간 새 프로파일을 만들어(직접 만들어야 합니다. 이 App ID의 서명은 Xcode에 맡기지 않습니다) 커밋하세요.
 3. 두 파일을 GitHub 릴리스 `v<version>`에 올리고 게시합니다.
-4. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`(각각 한두 문장): `site/public/update-v2.json`(앱에서 읽은 버전, 빌드, 최소 macOS, 파일의 주소, 크기, SHA-256, 릴리스 노트 주소와 요약)을 쓰고, 로그인 키체인의 키(`allinoneime-releases-signing`. macOS가 접근 허용을 물을 수 있습니다)로 서명해 `update-v2.json.sig`를 만듭니다. 둘 다 커밋합니다.
-5. 릴리스 파일을 내려받을 수 있게 된 뒤에만 사이트를 배포합니다(`cd site && npx wrangler@4 deploy`). 앱은 하루에 한 번 확인하며, `AllInOneIME --check-update`로 앱이 보는 내용을 확인할 수 있습니다.
+4. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`(각각 한두 문장): 사이트 저장소 `MicroZ-LLC/AllInOneIME-site`(이 저장소 옆에 체크아웃한 `../AllInOneIME-site`, 또는 `SITE_DIR`이 가리키는 곳)의 `public/update-v2.json`(앱에서 읽은 버전, 빌드, 최소 macOS, 파일의 주소, 크기, SHA-256, 릴리스 노트 주소와 요약)을 쓰고, 로그인 키체인의 키(`allinoneime-releases-signing`. macOS가 접근 허용을 물을 수 있습니다)로 서명해 `update-v2.json.sig`를 만듭니다. 둘 다 그곳, 곧 사이트 저장소에서 커밋하고 아직 푸시하지 않습니다.
+5. 릴리스 파일을 내려받을 수 있게 된 뒤에만 그 커밋을 사이트 저장소의 `main`에 푸시합니다(`Deploy` 워크플로가 사이트를 배포합니다). 앱은 하루에 한 번 확인하며, `AllInOneIME --check-update`로 앱이 보는 내용을 확인할 수 있습니다.
 
 앱은 매니페스트를 읽기 전에 내장된 공개 키로 서명을 확인하고, 더 새롭지 않은 버전은 절대 설치하지 않으며, https로 allinoneime.com 또는 이 저장소의 GitHub 릴리스 파일에서만 내려받고, 아카이브의 크기와 SHA-256이 매니페스트와 일치하고 두 앱의 번들 ID, 버전, 코드 서명이 확인되며 새 입력기가 시작될 때에만 설치합니다. 그런 다음 입력기는 자신의 실행 파일을 도우미로 넘겨(`--apply-update`) 작업을 맡깁니다. 도우미는 입력기가 종료되기를 기다렸다가 설치 프로그램과 같은 방식으로 앱을 바꾸고(이전 앱은 옆으로 옮겨 두고, 실패하면 되돌림) 새 앱을 등록합니다. 로컬 서버로 시험하려면: `make update-test`, 또는 `Scripts/build-update-manifest.swift`의 `--test-key`와 `AllInOneIME --install-update --manifest-url http://127.0.0.1:<port>/update-v2.json --key <its public key> --target-dir <folder>`를 사용합니다.
 
