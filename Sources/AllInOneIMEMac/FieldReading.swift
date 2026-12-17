@@ -26,7 +26,8 @@ public struct FieldReading {
     /// (`FieldContext.selectionFollows`), given whether the field's app is built on Chromium or Electron; nil: the
     /// selection is never read with Accessibility (the self-test: it would read the user's own frontmost app).
     public var selectionMayBeUntold: ((IMKTextInput?, _ chromium: Bool) -> Bool)?
-    /// Whether an app (a bundle id) is built on Chromium or Electron (`ChromiumApps`).
+    /// Whether an app (a bundle id) is built on Chromium or Electron (`ChromiumApps`), for `selectionMayBeUntold`; the
+    /// input method's own says no for a web view host (Microsoft Teams), whose field's caret is believed.
     public var chromiumApp: (String?) -> Bool
 
     public init(isTerminal: @escaping (String?) -> Bool, secureInputActive: @escaping () -> Bool,

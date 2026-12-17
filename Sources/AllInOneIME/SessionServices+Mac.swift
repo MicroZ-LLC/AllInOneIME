@@ -126,8 +126,8 @@ extension SessionServices {
         services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
         // An Electron app's read wakes its tree and checks the focused field itself: a field its password check couldn't
         // tell (asleep at the focus, as Slack's often is) doesn't keep the window from being asked for.
-        // A web view host too (Microsoft Teams): the window's read wakes its tree as a browser's and tells the focused
-        // element itself before anything is read (`ChromiumApps.Known.wakesWithEnhancedUserInterface`).
+        // A web view host too (Microsoft Teams): the window's read wakes its page tree and tells the focused element itself
+        // before anything is read (`ChromiumApps.Known.wakesWithEnhancedUserInterface`).
         services.wakesTree = { app in
             app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false
         }

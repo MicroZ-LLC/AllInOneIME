@@ -17,8 +17,8 @@ enum SelectedText {
 
     /// Whether a selection the text input protocol didn't tell may be there all the same, for Accessibility to read
     /// (`readWithAccessibility`, after the key: `FieldContext.selectionFollows`): this app may use Accessibility, and the
-    /// field told no range, or is a Chromium or Electron app's (`chromium`), which often reports none with one. A field
-    /// that told its caret is believed: nothing is selected there.
+    /// field told no range, or is a Chromium or Electron app's (`chromium`; not a web view host's: `fieldReading`), which
+    /// often reports none with one. A field that told its caret is believed: nothing is selected there.
     @MainActor
     static func mayBeUntold(in client: IMKTextInput?, chromium: Bool) -> Bool {
         guard AXIsProcessTrusted() else { return false }
@@ -100,14 +100,16 @@ extension AllInOneIMEInputController {
     /// Electron app with a tree to wake, `wakesTree`, woken: `SelectedText.readWithAccessibility`; a Chromium browser's
     /// page woken and its field told no password field first: `SelectedText.readInBrowser`), and
     /// handed back to the session as read `id` (`SessionEvent.selection`): a key parked for it is done then, and one that
-    /// settled it as none dropped it. Only how long it is is logged.
+    /// settled it as none dropped it. Only how long it is is logged. A web view host (Microsoft Teams) is read as any
+    /// other app, as before 0.7.9: its page tree is woken only by a read of the window in front (`FrontContextReader`),
+    /// never by a key.
     @MainActor
     func readSelectionAfterKey(id: Int, in target: IMKTextInput?) {
         let (box, app) = (WeakBox(self), target?.bundleIdentifier())
         let chromium = wakesTree(app)
         DispatchQueue.global(qos: .userInitiated).async {
             // A Chromium browser's field: told no password field only once its page is woken (`readInBrowser`).
-            let text = if let app, AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface(app) {
+            let text = if let app, ChromiumApps.isBrowser(app) {
                 SelectedText.readInBrowser(app)
             } else {
                 SelectedText.readWithAccessibility(in: app, chromium: chromium)

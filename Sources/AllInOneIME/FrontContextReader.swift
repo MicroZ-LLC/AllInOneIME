@@ -5,10 +5,10 @@ import ApplicationServices
 
 /// The window the field is in, read for a request that points at it (`FrontContext`, `SessionServices.frontContext`;
 /// the core decides when, and what of it goes): through Accessibility only, never the screen, and never asked for here
-/// (`AXIsProcessTrusted`). By the app: a chat app's conversation above the field (`ConversationWalk`), a browser's page
-/// (`PageContextReader`: every Chromium browser the input method knows and a web view host,
-/// `ChromiumApps.Known.wakesWithEnhancedUserInterface`, its tree woken for the
-/// read and let go after, as `@agent`'s; Safari's, always built), an Electron app's page (its tree woken once, as its
+/// (`AXIsProcessTrusted`). By the app: a chat app's conversation above the field (`ConversationWalk`), a page
+/// (`PageContextReader`: in an app whose page tree is woken with `AXEnhancedUserInterface`, every Chromium browser the
+/// input method knows and a web view host, `ChromiumApps.Known.wakesWithEnhancedUserInterface`, its page tree woken for
+/// the read and let go after, as `@agent`'s; Safari's, always built), an Electron app's page (its tree woken once, as its
 /// fields' reads wake it: `FocusedField`), Finder's selected files, and any other app's focused window, its visible text
 /// (`FrontWindowReader`); a way that reads nothing falls back to the window's text, but a chat app's, whose window holds
 /// other conversations: nothing readable then (`FrontContextWays`). Nothing during secure input (asked
@@ -19,7 +19,8 @@ import ApplicationServices
 enum FrontContextReader {
     /// How long the focused element, a conversation and Finder's selection are read for.
     static let budget = PageContextReader.budget
-    /// How long a Chromium browser's page is waited for and read: its tree, woken just now, takes 1 to 4 s to be built.
+    /// How long a page whose page tree was woken just now (a Chromium browser's, a web view host's) is waited for and
+    /// read: the tree takes 1 to 4 s to be built.
     static let wokenBudget: TimeInterval = 6
     /// How long the window's own text is read for once a way read nothing: its own time, not what that way left.
     static let fallbackBudget: TimeInterval = 1.5
@@ -49,20 +50,20 @@ enum FrontContextReader {
     static func read(app: String, pid: pid_t, pointer: CGPoint) throws -> FrontContext? {
         guard !SecureInput.isOn else { throw FrontContextRefusal.privateField }
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? app
-        // A Chromium browser tells no field of its page until its tree is woken (its password check answers unknown
-        // then: `FieldInfo.chromiumBrowser`): woken first, as for `@agent` (only where it was off, counted with
-        // `@agent`'s wake), its focused element waited for as the tree is built, and let go after the read.
-        // A web view host (Microsoft Teams) is woken the same way and by the same rules: one rule tells both.
-        let browser = AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface(app)
-        if browser { PageContextReader.wake(pid: pid) }
-        defer { if browser { PageContextReader.release(pid: pid) } }
-        let deadline = ProcessInfo.processInfo.systemUptime + (browser ? wokenBudget : budget)
+        // A Chromium browser or a web view host (Microsoft Teams) tells no field of its page until its page tree is woken
+        // (a browser's password check answers unknown then: `FieldInfo.chromiumBrowser`): woken first, as for `@agent`
+        // (only where it was off, counted with `@agent`'s wake), its focused element waited for as the tree is built, and
+        // let go after the read. One rule tells both.
+        let pageTree = AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface(app)
+        if pageTree { PageContextReader.wake(pid: pid) }
+        defer { if pageTree { PageContextReader.release(pid: pid) } }
+        let deadline = ProcessInfo.processInfo.systemUptime + (pageTree ? wokenBudget : budget)
         PageContextReader.boundCalls()
         let application = AXUIElementCreateApplication(pid)
         // An Electron app tells nothing until its tree is woken: woken (once per process) and its focused element asked.
         let electron = wakesTree(app)
         let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
-        let focused = browser ? builtFocus(application, by: deadline)
+        let focused = pageTree ? builtFocus(application, by: deadline)
             : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
         // The wake takes time, and the focus may move between the key and the read: secure input is asked again.
         guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
@@ -74,8 +75,8 @@ enum FrontContextReader {
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
             source = conversation(above: focused, app: app, deadline: deadline)
-        } else if browser || app == safari || electron {
-            source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: browser ? wokenBudget : budget,
+        } else if pageTree || app == safari || electron {
+            source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: pageTree ? wokenBudget : budget,
                                                     windowFocus: focused).map(FrontContext.Source.page)
         } else if app == finder {
             source = files(in: application, deadline: deadline)
@@ -137,12 +138,12 @@ enum FrontContextReader {
         return source
     }
 
-    // MARK: A browser's page
+    // MARK: A woken page tree's page
 
-    /// The focused element of a Chromium browser (`application`) whose tree is being woken (`PageContextReader.wake`):
-    /// a window, group or web area may have focus until the browser reports the field. Wait for the field itself
-    /// so a container's role can never stand in for its password check; a content-editable editor is one too, of any
-    /// role, where it tells it is edited (`FrontWindowNodes.isFocusedField`, `isEdited`).
+    /// The focused element of an app (`application`) whose page tree is being woken (`PageContextReader.wake`: a Chromium
+    /// browser, a web view host): a window, group or web area may have focus until the app reports the field. Wait for
+    /// the field itself so a container's role can never stand in for its password check; a content-editable editor is one
+    /// too, of any role, where it tells it is edited (`FrontWindowNodes.isFocusedField`, `isEdited`).
     static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {
         while true {
             guard !SecureInput.isOn else { return nil }

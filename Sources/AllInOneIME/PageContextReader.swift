@@ -20,13 +20,15 @@ enum PageContextReader {
         enabled && app.map(browsers.contains) == true && AXIsProcessTrusted()
     }
 
-    // MARK: Chrome's page tree on and off
+    // MARK: The page tree on and off
 
     /// Chrome builds its pages' accessibility trees only for an assistive app: with `AXEnhancedUserInterface` on (as
-    /// VoiceOver sets it), within a few seconds. Turned on when `@agent` starts being written there, so the tree is ready
-    /// by ⏎, and back off once nobody wants it (`release`: the page read, the draft given up, the field left). Taken
-    /// over only when it was surely off: on already, or not readable, it's left alone. All on one serial queue, in the
-    /// order asked; who wants it is counted at once, under `lock`.
+    /// VoiceOver sets it), within a few seconds; so does every Chromium browser and a web view host (Microsoft Teams).
+    /// Turned on when `@agent` starts being written in Chrome, so the page tree is ready by ⏎, for the read of the window
+    /// in front (`FrontContextReader`) and for a browser's selection after the key (`SelectedText.readInBrowser`), and
+    /// back off once nobody wants it (`release`: the page read, the draft given up, the field left). Taken over only when
+    /// it was surely off: on already, or not readable, it's left alone. All on one serial queue, in the order asked; who
+    /// wants it is counted at once, under `lock`.
     static func wake(pid: pid_t) {
         guard !FocusedField.isOwn(pid) else { return }
         lock.lock()
@@ -74,8 +76,9 @@ enum PageContextReader {
     }
 
     /// Turned on by an earlier run that ended before turning it off (a crash, a reinstall): off again, for the
-    /// processes that are still a Chromium browser (Chrome for `@agent`, any of them for the window in front:
-    /// `FrontContextReader`). At launch.
+    /// processes that are still of an app whose page tree is woken so (`ChromiumApps.Known.wakesWithEnhancedUserInterface`:
+    /// Chrome for `@agent`, any Chromium browser or web view host for the window in front: `FrontContextReader`). At
+    /// launch.
     static func releaseLeftOver() {
         let pids = (UserDefaults.standard.array(forKey: ownedKey) as? [Int]) ?? []
         guard !pids.isEmpty else { return }
@@ -95,7 +98,7 @@ enum PageContextReader {
     private static let ownedKey = "pageContextChromeTreeOn"
     private static let queue = DispatchQueue(label: "AllInOneIME.pageTree")
     private static let lock = NSLock()
-    /// How many want each browser's tree (under `lock`); which ones `wake` turned it on for, and which it leaves alone
+    /// How many want each process's page tree (under `lock`); which ones `wake` turned it on for, and which it leaves alone
     /// (on `queue` only).
     nonisolated(unsafe) private static var wanted: [pid_t: Int] = [:]
     nonisolated(unsafe) private static var owned: Set<pid_t> = []
