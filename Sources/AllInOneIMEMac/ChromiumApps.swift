@@ -43,12 +43,18 @@ public enum ChromiumApps {
     /// isn't found. WeChat's (#193).
     static let otherApps: Set<String> = ["com.tencent.xinWeChat"]
 
+    /// The names in the app at `bundle`'s (its .app) Contents/Frameworks; nil where it can't be listed.
+    public static func frameworkNames(in bundle: URL) -> [String]? {
+        try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path)
+    }
+
     /// Whether the app at `bundle` (its .app) has Electron's or a Chromium framework in Contents/Frameworks: one of
     /// `frameworks`, a Chromium browser's, or one with Chromium, CEF or Chromium's Mojo in its name (`frameworkNameParts`).
-    public static func hasChromium(bundle: URL) -> Bool {
-        let folder = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
-        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return false }
-        return names.contains { name in
+    public static func hasChromium(bundle: URL) -> Bool { frameworkNames(in: bundle).map(hasChromium(frameworks:)) ?? false }
+
+    /// Whether `names` (an app's Contents/Frameworks) make it Chromium's (`hasChromium(bundle:)`'s rule).
+    static func hasChromium(frameworks names: [String]) -> Bool {
+        names.contains { name in
             guard !frameworks.contains(name), !webViewFrameworks.contains(name),
                   !frameworkNameParts.contains(where: { name.contains($0) }) else { return true }
             guard name.hasSuffix(" Framework.framework") else { return false }
@@ -66,19 +72,20 @@ public enum ChromiumApps {
 
     /// Whether the app at `bundle` (its .app) is a web view host: one of `webViewFrameworks` in its Contents/Frameworks
     /// and not Electron's (an Electron app stays one, whatever else it carries).
-    public static func hasWebView(bundle: URL) -> Bool {
-        let folder = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
-        guard !hasElectron(bundle: bundle), let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return false }
-        return names.contains(where: webViewFrameworks.contains)
+    public static func hasWebView(bundle: URL) -> Bool { frameworkNames(in: bundle).map(hasWebView(frameworks:)) ?? false }
+
+    /// Whether `names` (an app's Contents/Frameworks) make it a web view host (`hasWebView(bundle:)`'s rule).
+    static func hasWebView(frameworks names: [String]) -> Bool {
+        !names.contains(electronFramework) && names.contains(where: webViewFrameworks.contains)
     }
 
     /// Whether apps are Chromium's or Electron's (`isChromium`), and whether they are Electron's (`isElectron`), by
     /// bundle id: a known browser (`isBrowser`) or other app (`otherApps`) is Chromium's and no Electron app, its bundle
-    /// never looked for; any other app by its bundle (`hasChromium`, `hasElectron`), found by `locate` (the app running
-    /// with that id, else where Launch Services has it) once for both; each answer kept for good. An app not found is no
-    /// for now, and nothing kept: it is looked for again once `retry` seconds have gone (`now`, the system's uptime), so
-    /// an app installed or moved since is told, a key costing no look-up meanwhile. A field that tells none: no. Any
-    /// thread.
+    /// never looked for; any other app by its bundle (`hasChromium`, `hasElectron`, `hasWebView`), found by `locate` (the
+    /// app running with that id, else where Launch Services has it) once, its Contents/Frameworks listed once for every
+    /// kind (`listFrameworks`); each answer kept for good. An app not found is no for now, and nothing kept: it is looked
+    /// for again once `retry` seconds have gone (`now`, the system's uptime), so an app installed or moved since is told,
+    /// a key costing no look-up meanwhile. A field that tells none: no. Any thread.
     public final class Known: @unchecked Sendable {
         /// How long an app not found stays no before it is looked for again.
         public static let retry: TimeInterval = 30
@@ -96,12 +103,15 @@ public enum ChromiumApps {
         /// The apps not found, and when each was looked for.
         private var missing: [String: TimeInterval] = [:]
         private let locate: (String) -> URL?
+        /// The names in a bundle's Contents/Frameworks (`ChromiumApps.frameworkNames(in:)`; nil: it can't be listed).
+        private let listFrameworks: (URL) -> [String]?
         private let retry: TimeInterval
         private let now: () -> TimeInterval
 
         public init(retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+                    listFrameworks: @escaping (_ bundle: URL) -> [String]? = ChromiumApps.frameworkNames(in:),
                     locate: @escaping (String) -> URL?) {
-            (self.retry, self.now, self.locate) = (retry, now, locate)
+            (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
         }
 
         public func isChromium(_ bundleID: String?) -> Bool { kind(of: bundleID).chromium }
@@ -137,8 +147,10 @@ public enum ChromiumApps {
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
-                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle), electron: ChromiumApps.hasElectron(bundle: bundle),
-                             webView: ChromiumApps.hasWebView(bundle: bundle))
+                // Listed once, every kind told from it (none where it can't be listed).
+                let names = listFrameworks(bundle) ?? []
+                found = Kind(chromium: ChromiumApps.hasChromium(frameworks: names), electron: names.contains(ChromiumApps.electronFramework),
+                             webView: ChromiumApps.hasWebView(frameworks: names))
             } else {
                 lock.withLock { missing[bundleID] = time }
                 return .neither
