@@ -7,9 +7,6 @@ xcuserdata/
 # librime release + rime-ice data, downloaded and checksummed by `make deps`
 ThirdParty
 
-
-# wrangler (site/): its local cache
-.wrangler/
 __pycache__/
 # swift package edit: the edited packages (Scripts/core-dir.sh)
 /Packages/
