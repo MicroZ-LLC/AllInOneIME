@@ -83,6 +83,10 @@ final class SettingsModel: ObservableObject {
 
     /// How many recent `@question`s are kept (`QuestionHistoryStore`), as when the window opened or they were cleared.
     @Published private(set) var recentQuestions = QuestionHistoryStore.history.entries.count
+    /// The questions' forget (the switch turned off) isn't confirmed yet: from the switch-off until the file's delete is
+    /// done, and still after it failed (until a later try is done). The row under the switch says so in place of the
+    /// count (`RecentQuestionsRow`).
+    @Published private(set) var forgettingQuestions = QuestionHistoryStore.deleting
 
     /// "Clear": a Clear for every Mac syncing the recent questions through iCloud too (`ICloudSyncController`).
     func clearRecentQuestions() {
@@ -91,24 +95,21 @@ final class SettingsModel: ObservableObject {
         if persists { ICloudSyncController.shared.questionsCleared() }
     }
 
-    /// "Remember recent questions" switched in the window: off deletes the ones kept (on this Mac only: no Clear for the
-    /// other Macs). Only from the switch: a config read again with it off (the Assistant turned it off, and may still
-    /// undo that) keeps them.
-    func setRememberQuestions(_ on: Bool) {
-        store.setRememberQuestions(on)
-    }
+    // "Remember recent questions" switched in the window (`setRememberQuestions`): SettingsModel+Questions.swift.
 
-    /// The questions kept, deleted (the store's `questionsForgotten`, when the switch goes off).
+    /// The questions kept, deleted (the store's `questionsForgotten`, when the switch goes off): forgotten for good, the
+    /// sync told first, where these are the input method's own settings (`QuestionHistoryStore.forget`); a preview's
+    /// switch only clears them.
     private func forgetQuestions() {
-        // Marked first, so that a sync running meanwhile never takes the deletion for a Clear.
-        if persists { ICloudSyncController.shared.questionsForgotten() }
-        QuestionHistoryStore.clear()
-        recentQuestions = 0
+        if ownsQuestions { QuestionHistoryStore.forget() } else { QuestionHistoryStore.clear() }
+        refreshRecentQuestions()
     }
 
-    /// Questions asked since the window opened.
+    /// Questions asked since the window opened, and whether their forget is confirmed (`forgettingQuestions`). The count
+    /// is set each time, so the row is drawn again (a forget whose delete failed, too).
     func refreshRecentQuestions() {
         recentQuestions = QuestionHistoryStore.history.entries.count
+        if forgettingQuestions != QuestionHistoryStore.deleting { forgettingQuestions = QuestionHistoryStore.deleting }
     }
 
     typealias TestStatus = SettingsStore.TestStatus
@@ -136,6 +137,7 @@ final class SettingsModel: ObservableObject {
         if !profiles.contains(config.awsProfile) { profiles.insert(config.awsProfile, at: 0) }
         observation = store.observe { [weak self] _ in self?.storeChanged() }
         store.questionsForgotten = { [weak self] in self?.forgetQuestions() }
+        if ownsQuestions { QuestionHistoryStore.forgetChanged = { [weak self] in self?.refreshRecentQuestions() } }
         // Another CLI chosen as the AI in the settings document: the sessions' processes end, the next question starts
         // the one chosen (as Settings → AI's choice does, `SettingsModel.cli`).
         store.questionBackendChanged = { [weak self] in if self?.persists == true { ClaudeSessionMac.backendChanged() } }
@@ -1410,15 +1412,7 @@ struct SettingsView: View {
                                           "@question with nothing after it lists your last \(QuestionHistory.limit) questions and their answers; turning it off forgets them.")))
             }
             .settingsRow(.rememberQuestions, shown: model.spot)
-            HStack {
-                Text(model.recentQuestions == 0 ? tr("没有保存的问题。", "No questions saved.")
-                     : model.recentQuestions == 1 ? tr("保存了 1 个问题。", "1 saved question.")
-                     : tr("保存了 \(model.recentQuestions) 个问题。", "\(model.recentQuestions) saved questions."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button(tr("忘掉（\(model.recentQuestions)）", "Forget (\(model.recentQuestions))")) { model.clearRecentQuestions() }
-                    .disabled(model.recentQuestions == 0)
-            }
+            RecentQuestionsRow(model: model)
         } header: {
             SectionTitle(tr("AI 命令", "AI Commands"), icon: CommandIcons.icon(for: .improve))
         }

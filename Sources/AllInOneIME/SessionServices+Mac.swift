@@ -91,7 +91,16 @@ extension SessionServices {
         services.loadCommandUsage = { CommandUsageStore.usage }
         services.saveCommandUsage = { CommandUsageStore.save($0) }
         services.loadQuestionHistory = { QuestionHistoryStore.history }
-        services.recordQuestion = { QuestionHistoryStore.record($0) }
+        // A question is kept only with "Remember recent questions" on in the config file as it parses now: never by the
+        // defaults while it doesn't (on by default), nor by the settings as they were while a change is still being read
+        // (`LiveConfig.whenRead`); and never while they're being forgotten (`QuestionHistoryStore.record`).
+        services.recordQuestion = { entry in
+            LiveConfig.whenRead {
+                let latest = LiveConfig.latest
+                guard latest.settled, latest.config?.rememberQuestions == true else { return }
+                QuestionHistoryStore.record(entry)
+            }
+        }
         services.loadOpenHistory = { OpenHistoryStore.history }
         services.recordOpen = { OpenHistoryStore.record($0) }
         // This week's stats: counted in memory, written a moment later off the key's thread (`WeekStatsStore`).
