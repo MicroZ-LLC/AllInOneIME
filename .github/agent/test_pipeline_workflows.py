@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# The agent pipeline's workflows (agent.yml, agent-queue.yml), read as data: where the GitHub App's key can be read,
-# what each job's token may do, what starts them, and the actions they run (aio-notes/gpt-079/pipeline-hardening-plan.md:
-# B3, B4, H3, H4, M1, M2, M3, M5). Reproductions: these fail until the workflows change. Offline; no PyYAML (it isn't
-# on every machine that runs `make lint`): `read_yaml` reads the subset these files use.
+# The agent pipeline's workflow (agent.yml; in v1 the only agent*.yml), read as data: where the GitHub App's key can be
+# read, what each job's token may do, what starts it, and the actions it runs
+# (aio-notes/gpt-079/pipeline-hardening-plan.md: B3, B4, H4, M1, M3, M5). The v1 rules are exact in
+# test_pipeline_v1_workflows.py. Offline; no PyYAML (it isn't on every machine that runs `make lint`): `read_yaml` reads
+# the subset these files use.
 #
 #   python3 -B .github/agent/test_pipeline_workflows.py
 
@@ -12,6 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 WORKFLOWS = ROOT / ".github/workflows"
+# Every workflow of the agent pipeline: agent.yml alone in v1 (agent-queue.yml went with the queue), and any that comes
+# back.
+AGENT_FILES = sorted(path.name for path in WORKFLOWS.glob("agent*.yml"))
 
 
 def _strip_comment(text: str) -> str:
@@ -116,17 +120,19 @@ class Reader(unittest.TestCase):
         self.assertEqual(set(agent["jobs"]), {"gate", "build", "publish"})
         self.assertEqual(agent["jobs"]["build"]["runs-on"], ["self-hosted", "macmini-agent"])
         self.assertEqual(agent["permissions"], {})
-        self.assertIn("gh issue edit", agent["jobs"]["gate"]["steps"][0]["run"])
+        role = agent["jobs"]["gate"]["steps"][0]["run"]  # a `|` block: its first line and a later one
+        self.assertIn("--jq .role_name", role.splitlines()[0])
+        self.assertIn("admin|maintain)", role)
         self.assertEqual(agent["jobs"]["publish"]["steps"][0]["with"]["persist-credentials"], "false")
-        queue = read_yaml(WORKFLOWS / "agent-queue.yml")
-        self.assertEqual(queue["on"]["schedule"], [{"cron": "17 * * * *"}])
+        health = read_yaml(WORKFLOWS / "health.yml")  # a list of maps under `on`, a quoted scalar
+        self.assertEqual(health["on"]["schedule"], [{"cron": "0 2 * * 1"}])
+        self.assertIn("agent.yml", AGENT_FILES)
 
 
 class Workflows(unittest.TestCase):
     def setUp(self):
         self.agent = read_yaml(WORKFLOWS / "agent.yml")
-        self.queue = read_yaml(WORKFLOWS / "agent-queue.yml")
-        self.files = {"agent.yml": self.agent, "agent-queue.yml": self.queue}
+        self.files = {file: read_yaml(WORKFLOWS / file) for file in AGENT_FILES}
 
     def jobs(self):
         for file, flow in self.files.items():
@@ -146,14 +152,14 @@ class Workflows(unittest.TestCase):
                 self.assertTrue(job.get("environment"), f"{name} reads a secret outside an environment")
 
     # B3. No run picks its own base or its own workflow branch: no workflow_dispatch input `base`, and agent.yml
-    # starts only from a label (and the schedule, which runs the default branch's workflow).
+    # starts only from a label (which runs the default branch's workflow).
     def test_no_dispatch_and_no_chosen_base(self):
         on = self.agent["on"]
         self.assertNotIn("workflow_dispatch", on, "agent.yml can be dispatched on any branch by a writer")
         self.assertNotIn("inputs.base", repr(self.agent), "a run may choose the branch it builds on")
 
-    # B4. The job that runs agent-written code holds no token that writes anything: issue comments and labels
-    # (agent:merging, agent:queued) are set by jobs on GitHub's machines.
+    # B4. The job that runs agent-written code holds no token that writes anything: the issue's comment and
+    # agent:stuck are set by jobs on GitHub's machines.
     def test_the_build_job_writes_nothing(self):
         perms = self.agent["jobs"]["build"]["permissions"]
         self.assertFalse([k for k, v in perms.items() if v == "write"], perms)
@@ -166,24 +172,11 @@ class Workflows(unittest.TestCase):
             for name, job in read_yaml(WORKFLOWS / file)["jobs"].items():
                 self.assertFalse(build & labels_of(job), f"{file}:{name} runs on the agents' runner {build}")
 
-    # H3. Ready (not a draft) only when the build job itself succeeded, as GitHub says; not on result.json's word.
-    def test_publish_takes_ready_from_the_build_jobs_result(self):
-        self.assertIn("needs.build.result", repr(self.agent["jobs"]["publish"]["steps"]))
-
     # M1. GitHub's `.permission` says "write" for maintain: the gate reads `.role_name`.
     def test_the_gate_reads_the_role_name(self):
         script = self.agent["jobs"]["gate"]["steps"][0]["run"]
         self.assertIn(".role_name", script)
         self.assertNotIn("--jq .permission", script)
-
-    # M2. The queue's pick is serialized, and sees every queued issue (gh issue list returns 30 by default).
-    def test_the_queue_pick_is_serialized_and_complete(self):
-        dispatch = self.queue["jobs"].get("dispatch") or {}
-        if dispatch:
-            self.assertTrue(dispatch.get("concurrency"), "two queue runs can start the same issue")
-            script = dispatch["steps"][0]["run"].replace("\\\n", " ")
-            listing = next(line for line in script.splitlines() if "gh issue list" in line)
-            self.assertIn("--limit", listing)
 
     # M3. Every action runs at a reviewed commit, not a tag that can move (the token action gets the raw key).
     def test_actions_pinned_by_commit(self):
@@ -192,7 +185,7 @@ class Workflows(unittest.TestCase):
                 if "uses" in step:
                     self.assertRegex(step["uses"], r"@[0-9a-f]{40}$", f"{name}: {step['uses']}")
 
-    # M5. The artifact holds the bundles and result.json, named, not whatever the agents left in the folder.
+    # M5. The artifact holds the bundle and result.json, named, not whatever the agents left in the folder.
     def test_the_artifact_names_its_files(self):
         upload = [s for s in self.agent["jobs"]["build"]["steps"] if "upload-artifact" in s.get("uses", "")][0]
         paths = upload["with"]["path"].split()
@@ -203,27 +196,27 @@ class Guards(unittest.TestCase):
     """What already holds (passes today): kept so a fix can't lose it."""
 
     def test_checkouts_keep_no_credentials(self):
-        for file in ("agent.yml", "agent-queue.yml"):
+        for file in AGENT_FILES:
             for name, job in read_yaml(WORKFLOWS / file)["jobs"].items():
                 for step in job.get("steps") or []:
                     if "actions/checkout" in step.get("uses", ""):
                         self.assertEqual(step["with"]["persist-credentials"], "false", f"{file}:{name}")
 
     def test_no_expression_inside_a_script(self):
-        for file in ("agent.yml", "agent-queue.yml"):
+        for file in AGENT_FILES:
             for name, job in read_yaml(WORKFLOWS / file)["jobs"].items():
                 for step in job.get("steps") or []:
                     self.assertNotIn("${{", step.get("run") or "", f"{file}:{name}: values go through env")
 
     def test_every_job_says_its_permissions(self):
-        for file in ("agent.yml", "agent-queue.yml"):
+        for file in AGENT_FILES:
             flow = read_yaml(WORKFLOWS / file)
             self.assertEqual(flow["permissions"], {})
             for name, job in flow["jobs"].items():
                 self.assertIsInstance(job.get("permissions"), dict, f"{file}:{name}")
 
     def test_no_privileged_trigger(self):
-        for file in ("agent.yml", "agent-queue.yml"):
+        for file in AGENT_FILES:
             on = read_yaml(WORKFLOWS / file)["on"]
             self.assertFalse({"pull_request_target", "workflow_run", "pull_request", "push"} & set(on), file)
 

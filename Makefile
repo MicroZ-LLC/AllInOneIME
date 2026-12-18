@@ -697,7 +697,6 @@ scope-check:
 pipeline-check:
 	python3 -B .github/agent/test_pipeline.py
 	python3 -B .github/agent/test_pipeline_security.py
-	python3 -B .github/agent/test_pipeline_merge_security.py
 	python3 -B .github/agent/test_pipeline_workflows.py
 	python3 -B .github/agent/test_pipeline_v1.py
 	python3 -B .github/agent/test_pipeline_v1_publish.py

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # The agent pipeline v1's workflows read as data (aio-notes/gpt-079/pipeline-v1-delta.md W1–W7, T13–T17): one workflow
 # of three jobs (gate, build, publish), where each secret, token and runner is, and the draft rule of quality.yml and
-# the checkout of wiki-zh.yml. Written before the change (AGENTS.md rule 11): each test names its rule and fails until
-# v1 is in, but those in the class Guards, which pass today and must keep passing. Reads YAML with
-# test_pipeline_workflows.py's reader. Not in `make pipeline-check` until the implementer wires it with the fix.
+# the checkout of wiki-zh.yml. Written before the change (AGENTS.md rule 11): each test names its rule and failed until
+# v1 was in, but those in the class Guards, which passed before and must keep passing. Reads YAML with
+# test_pipeline_workflows.py's reader. Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1_workflows.py
 
