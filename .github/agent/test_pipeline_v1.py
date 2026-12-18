@@ -498,6 +498,42 @@ class CaseFold(Repo):
                 self.assertTrue(added in reason or other in reason, reason)
 
 
+class PathBytes(Repo):
+    """Loop 3 (7): paths as git has them. A new folder spelt as another but in case (`sources/` beside `Sources/`) is
+    one folder on the Mac's disk: refused, as a file so spelt is. A path's bytes are read as they are: a carriage
+    return isn't turned into a line feed (the build's `guard` then puts back a path that isn't there, and leaves the
+    real one), and a path that isn't UTF-8 is refused by name, not a crash."""
+
+    def test_a_folder_spelt_as_another(self):
+        self.assertEqual(pipeline.clashes(["sources/b.swift"], ["Sources/a.swift", "sources/b.swift"]),
+                         ["sources/b.swift"])
+        self.assertEqual(pipeline.clashes(["Sources/b.swift"], ["Sources/a.swift", "Sources/b.swift"]), [])
+        for added in ("sources/b.swift", "Tests/allinoneimetests/Acceptance/NewTests.swift"):
+            with self.subTest(added=added):
+                self.sh("git", "reset", "-q", "--hard", self.tip)
+                self.refused({added: "x\n"}, names=added)
+
+    def test_a_carriage_return_in_a_path_the_build_puts_back(self):
+        for path in (".github/evil\rname.yml", "Sources/.claude/settings\r.json", "Scripts/x\r\n.sh"):
+            with self.subTest(path=repr(path)):
+                self.sh("git", "reset", "-q", "--hard", self.tip)
+                self.sh("git", "clean", "-q", "-ffdx")
+                (self.work / path).parent.mkdir(parents=True, exist_ok=True)
+                (self.work / path).write_text("the agent's\n")
+                self.assertTrue(pipeline.owned_by_pipeline(path), "the case")
+                pipeline.guard([], None, self.tip, self.tip, cwd=self.work)
+                self.assertFalse((self.work / path).exists(), f"{path!r} is still there")
+
+    def test_a_path_that_isnt_utf8(self):
+        blob = self.sh("git", "hash-object", "-w", "--stdin", input="x\n")
+        subprocess.run([b"git", b"update-index", b"--add", b"--cacheinfo", f"100644,{blob},".encode() +
+                        b"Sources/\xff.swift"], cwd=self.work, check=True)
+        self.sh("git", "commit", "-q", "-m", "a name in another encoding")
+        with self.assertRaises(pipeline.Stuck) as refused:
+            self.verify()
+        self.assertIn("UTF-8", refused.exception.reason)
+
+
 class Attributes(Repo):
     """Loop 1 (F5): a .gitattributes file, at any depth, decides how git and GitHub show a change (`-diff`,
     `linguist-generated` fold it away in the PR's diff) and what filters a checkout runs: the pipeline's, as .github/

@@ -247,9 +247,11 @@ ACTIVE: set[int] = set()
 
 
 def run(args: list[str], cwd: Path | None = None, env: dict | None = None, input: str | None = None,
-        timeout: float | None = None, check: bool = False, stderr_apart: bool = False) -> subprocess.CompletedProcess:
+        timeout: float | None = None, check: bool = False, stderr_apart: bool = False,
+        raw: bool = False) -> subprocess.CompletedProcess:
     """Runs a command in its own process group, so a timeout stops everything it started (`kill_tree`); without a token
-    unless `env` gives one. Its stderr goes into stdout unless `stderr_apart`. Its output goes to files, not pipes: a
+    unless `env` gives one. Its stderr goes into stdout unless `stderr_apart`; its stdout is bytes as they are when
+    `raw` (`paths`), else text (`text_of`). Its output goes to files, not pipes: a
     helper it left running (in a session of its own, out of reach) that holds them open doesn't keep `run` waiting
     once the command itself ended. Whatever ends `run` (a timeout, a signal's exception), the command's group is
     killed first."""
@@ -272,13 +274,16 @@ def run(args: list[str], cwd: Path | None = None, env: dict | None = None, input
             if process.returncode is None:
                 process.wait()
             ACTIVE.discard(process.pid)
-        out, err = (text_of(f) for f in (out_file, err_file))
+        out_file.seek(0)
+        out = out_file.read() if raw else text_of(out_file)
+        err = text_of(err_file)
     if timed_out:
         err += f"\n[timed out after {timeout / 60:.0f} min]"
         process.returncode = 124
     result = subprocess.CompletedProcess(args, process.returncode, out, err)
     if check and result.returncode:
-        raise RuntimeError(f"{' '.join(args[:3])} failed ({result.returncode}):\n{(out + result.stderr)[-3000:]}")
+        said = out.decode(errors="replace") if raw else out
+        raise RuntimeError(f"{' '.join(args[:3])} failed ({result.returncode}):\n{(said + result.stderr)[-3000:]}")
     return result
 
 
@@ -484,8 +489,22 @@ def commit(message: str, start: str, cwd: Path = WORK) -> str | None:
 
 
 def paths(*args: str, cwd: Path) -> list[str]:
-    """The paths a git command lists with `-z`, as they are (no quoting, whatever bytes they hold)."""
-    return [p for p in run([*GIT, *args], cwd=cwd, check=True, stderr_apart=True).stdout.split("\0") if p]
+    """The paths a git command lists with `-z`, as they are: its bytes split at NUL (no quoting, no line end turned
+    into another), each read as UTF-8. Refused for one that isn't (a name the pipeline can't check or put back)."""
+    listed = run([*GIT, *args], cwd=cwd, check=True, stderr_apart=True, raw=True).stdout.split(b"\0")
+    try:
+        return [path.decode() for path in listed if path]
+    except UnicodeDecodeError:
+        odd = [path.decode(errors="backslashreplace") for path in listed if not is_utf8(path)]
+        raise Refused(f"The change has paths that aren't UTF-8: {shown(odd)}.") from None
+
+
+def is_utf8(data: bytes) -> bool:
+    try:
+        data.decode()
+    except UnicodeDecodeError:
+        return False
+    return True
 
 
 def changed_since(at: str, cwd: Path = WORK) -> list[str]:
@@ -951,28 +970,33 @@ def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str) -> str:
     if clashing := clashes([path for _, status, path in changes if status == "A"],
                            paths("ls-tree", "-r", "-z", "--name-only", head, cwd=cwd)):
         raise Refused(f"{what} adds {shown(clashing)}, which the Mac's case-insensitive disk takes for another file or "
-                      f"folder of the branch (the same name in another case): checked out there, one replaces the "
-                      f"other.")
+                      f"folder of the branch, or puts in one (the same name in another case): checked out there, one "
+                      f"replaces or joins the other.")
     return head
 
 
 def clashes(added: list[str], tree: list[str]) -> list[str]:
     """The paths of `added` that are another path of `tree` (all of the branch's files) on the Mac's disk (`folded`
-    alike, spelt otherwise), or a file where it has a folder, or a folder where it has a file."""
+    alike, spelt otherwise), or are in a folder that is another's so (`sources/` beside `Sources/`), or a file where it
+    has a folder, or a folder where it has a file."""
     files: dict[str, set[str]] = {}
-    folders = set()
+    folders: dict[str, set[str]] = {}  # each folder, folded, and how the tree spells it
     for path in tree:
-        key = folded(path)
-        files.setdefault(key, set()).add(path)
-        parts = key.split("/")
-        folders.update("/".join(parts[:i]) for i in range(1, len(parts)))
+        files.setdefault(folded(path), set()).add(path)
+        for folder in parents(path):
+            folders.setdefault(folded(folder), set()).add(folder)
 
     def clash(path: str) -> bool:
         key = folded(path)
-        parts = key.split("/")
         return bool(files.get(key, set()) - {path}) or key in folders or \
-            any("/".join(parts[:i]) in files for i in range(1, len(parts)))
+            any(folded(folder) in files or folders.get(folded(folder), set()) - {folder} for folder in parents(path))
     return [path for path in added if clash(path)]
+
+
+def parents(path: str) -> list[str]:
+    """The folders `path` is in, outermost first: a/b/c → a, a/b."""
+    parts = path.split("/")
+    return ["/".join(parts[:i]) for i in range(1, len(parts))]
 
 
 def unmoved(folder: Path, base: str) -> None:
