@@ -85,7 +85,9 @@ enum SelectedText {
         return text
     }
 
-    private static func selectedRange(of element: AXUIElement) -> CFRange? {
+    /// The selected range `element` tells (`kAXSelectedTextRangeAttribute`; an empty one: the caret), nil where it tells
+    /// none. Also where the characters before the caret are read (`TextBeforeCaret`).
+    static func selectedRange(of element: AXUIElement) -> CFRange? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
