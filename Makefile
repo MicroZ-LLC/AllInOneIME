@@ -658,8 +658,9 @@ test-screen: deps
 # baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
-# against its table: Scripts/test-scope-test.sh); the agent pipeline's own test (.github/agent/test_pipeline.py: who
-# gets a token, what --finish does next, the bundles it publishes, what it puts back, the pin it computes; offline);
+# against its table: Scripts/test-scope-test.sh); the agent pipeline's own tests (.github/agent/test_pipeline*.py: who
+# gets a token, the issue's digest, the artifact and bundles it publishes and those it refuses, the branches and PRs it
+# never replaces, what it puts back, and its workflows' permissions; offline);
 # the core's pin (Scripts/check-core-pin.sh, after its own test: the pinned commit is on the Core repository's release
 # branch, and never moves back; needs the network), after core-resolved (Scripts/core-resolved.sh: Package.swift and
 # Package.resolved agree before SwiftPM reads them, resolving changes neither, and the core's checkout is at the pin,
@@ -669,7 +670,7 @@ test-screen: deps
 # base of the pin's alone; with neither, core-pin compares with origin/<the branch it goes into>, as last fetched. `make lint-baseline` lowers the baselines after a fix. `make check`
 # is everything a PR has to pass: lint, then test. The core's own lint is the Core repository's.
 # `make lint-local` is lint without the pinned part (core-resolved, core-pin), which refuses an edited core: what the
-# agent pipeline and its agents run with the core's clone edited in (.github/agent/rules.md).
+# agent pipeline runs after its agents (the pin is the pipeline's: no agent changes it).
 lint: core-resolved core-pin lint-local
 
 lint-local: swiftlint ratchet strings-check changelog-check scope-check pipeline-check
@@ -695,6 +696,11 @@ scope-check:
 
 pipeline-check:
 	python3 -B .github/agent/test_pipeline.py
+	python3 -B .github/agent/test_pipeline_security.py
+	python3 -B .github/agent/test_pipeline_workflows.py
+	python3 -B .github/agent/test_pipeline_v1.py
+	python3 -B .github/agent/test_pipeline_v1_publish.py
+	python3 -B .github/agent/test_pipeline_v1_workflows.py
 
 lint-baseline:
 	"$(CORE)/Scripts/swiftlint.sh" --write-baseline
