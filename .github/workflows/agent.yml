@@ -1,126 +1,162 @@
-# Builds or fixes an issue with Claude Code agents (.github/agent/pipeline.py), when a maintainer labels it agent:build
-# (a feature) or agent:fix (a bug), in three jobs (SPEC 2d-bis):
-#   gate     GitHub's machine: the label is a maintainer's; the issue is marked agent:queued until build starts (a
-#            build waiting for another can be dropped by GitHub, and agent-queue.yml starts it again).
-#   build    the Mac mini: the agents, in a clone of this repository and one of the core's (MicroZ-LLC/AllInOneIME-Core)
-#            beside it. It holds only its job's token (issue comments and labels), never a secret: the agents run as
-#            the runner's user and could read anything it holds. Its work leaves as data: git bundles and result.json,
-#            one artifact. One build at a time (they share ~/.agent-pipeline).
-#   publish  GitHub's machine: checks the bundles, then pushes the branches and opens the PRs (the core's first, when
-#            it changed, then one here that pins it) with the GitHub App's token (vars.AGENT_APP_CLIENT_ID,
-#            secrets.AGENT_APP_PRIVATE_KEY; contents and pull requests only). It runs pipeline.py from this workflow's
-#            own checkout, nothing from the bundles. The PRs start their own checks; agent-queue.yml merges them.
-# The agents run on the Max plan through the Mac mini's Claude Code sign-in: no API key.
+# Builds or fixes an issue with Claude Code agents (.github/agent/pipeline.py) when the owner (or a maintainer) labels it
+# agent:build (a feature) or agent:fix (a bug), in three jobs:
+#   gate     GitHub's machine: the label's sender is a maintainer (its role: admin or maintain); the release branch to
+#            build on is vars.AGENT_BASE (release-X.Y.Z, and there); the issue's digest is that of its title and body as
+#            the label event carried them (`pipeline.py gate`), and still the issue's. Its outputs are all the later jobs
+#            take. A refusal is said on the issue (agent:stuck).
+#   build    the Mac mini, on the agents' runner (a macOS user of its own, and a label no other job uses), with no token
+#            at all: the repository is public. It reads the issue anonymously and stops unless it is still open,
+#            labelled and of the gate's digest, runs the agents in a fresh clone of this repository (nothing of the last
+#            build's kept), and leaves its work as data: result.json and mac.bundle (a git bundle of the one branch),
+#            one artifact of those two files. One build at a time (they share ~/.agent-pipeline); a build dropped while
+#            it waited is said by publish ("relabel"). Nothing of it stays in the job's folders; a cancelled build
+#            kills its agents and keeps no artifact (one per attempt).
+#   publish  GitHub's machine, after every build: publishes nothing unless the build succeeded (ready) or failed (stuck)
+#            and its artifact was downloaded; checks the issue (open, labelled, the gate's digest) before reading the
+#            artifact and again before each write, the artifact and the bundle (on the base's tip, which hasn't moved
+#            since), and that neither the branch X.Y.Z/issue-N nor any PR from it exists, then pushes the branch (one
+#            commit of its own, with the bundle's tree: none of the build's messages or authors) and opens a draft PR
+#            with the GitHub App's token (vars.AGENT_APP_CLIENT_ID and the key, a secret of the environment agent-app,
+#            which only the default branch can use; this repository only, contents and pull requests). It runs
+#            pipeline.py from this workflow's own checkout, nothing from the artifact. Anything refused: one comment on
+#            the issue and agent:stuck, nothing pushed.
+# The owner reads the draft, marks it ready for review (the quality gate's Mac tests and the review run then) and merges
+# it: nothing here merges. The agents run on the Max plan through the Mac mini's Claude Code sign-in: no API key.
 name: Agent
 
 on:
   issues:
     types: [labeled]
-  workflow_dispatch:
-    inputs:
-      issue:
-        description: Issue number
-        required: true
-      base:
-        description: A branch to build on instead of the open release branch (for testing the pipeline)
-        required: false
 
 permissions: {}           # each job says what its github.token may do
 
 jobs:
   # On GitHub's machine, so nothing reaches the Mac mini before the label is known to be a maintainer's.
   gate:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'agent:build' || github.event.label.name == 'agent:fix'
+    if: github.event.label.name == 'agent:build' || github.event.label.name == 'agent:fix'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read        # who labelled it (collaborators/<login>/permission)
-      issues: write         # agent:queued
+      issues: write         # the issue as it is now; a refusal's comment and agent:stuck
     outputs:
-      issue: ${{ steps.check.outputs.issue }}
+      issue: ${{ steps.gate.outputs.issue }}
+      kind: ${{ steps.gate.outputs.kind }}
+      base: ${{ steps.gate.outputs.base }}
+      digest: ${{ steps.gate.outputs.digest }}
     steps:
-      - id: check
+      - id: role
         env:
           GH_TOKEN: ${{ github.token }}
           SENDER: ${{ github.event.sender.login }}
-          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+          TRIGGER: ${{ github.triggering_actor }}   # differs from SENDER on "Re-run": a re-run is a new build
         run: |
-          if [ "$GITHUB_EVENT_NAME" = issues ]; then
-            permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .permission || echo none)
-            case $permission in
-              admin|maintain) ;;
-              *) echo "::notice::labelled by $SENDER ($permission), not a maintainer: ignored"; exit 0 ;;
-            esac
-          fi
-          case $ISSUE in ''|*[!0-9]*) echo "::error::not an issue number: $ISSUE"; exit 1 ;; esac
-          gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --add-label agent:queued
-          echo "issue=$ISSUE" >> "$GITHUB_OUTPUT"
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .role_name) || role=none
+          { [ -n "$TRIGGER" ] && again=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$TRIGGER/permission" --jq .role_name); } || again=none
+          case $role in
+            admin|maintain) case $again in
+                admin|maintain) echo "maintainer=true" >> "$GITHUB_OUTPUT" ;;
+                *) echo "::notice::run by $TRIGGER ($again), not a maintainer: ignored" ;;
+              esac ;;
+            *) echo "::notice::labelled by $SENDER ($role), not a maintainer: ignored" ;;
+          esac
+      - if: steps.role.outputs.maintainer == 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - id: gate
+        if: steps.role.outputs.maintainer == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          LABEL: ${{ github.event.label.name }}
+          AGENT_BASE: ${{ vars.AGENT_BASE }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: python3 .github/agent/pipeline.py gate "$ISSUE"
 
   build:
     needs: gate
     if: needs.gate.outputs.issue != ''
     runs-on: [self-hosted, macmini-agent]
-    timeout-minutes: 600
+    timeout-minutes: 600    # pipeline.py's own deadline (BUDGET, 570) ends the build first, as stuck with its work
     concurrency:
       group: agent-build
-    permissions:
-      contents: read
-      issues: write         # comments and labels on the issue: the only thing this job's token can do
-    outputs:
-      publish: ${{ steps.build.outputs.publish }}
+      cancel-in-progress: false
+    permissions: {}
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-          sparse-checkout: .github
-          path: agent-src          # its own folder: this clean checkout touches nothing mac-test keeps (.build)
+      - name: The pipeline's own files, at this run's commit, fetched anonymously
+        run: |
+          rm -rf agent-src
+          git init -q agent-src
+          git -C agent-src fetch -q --depth 1 --no-tags "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git -C agent-src checkout -q FETCH_HEAD -- .github
       - name: Build or fix the issue
-        id: build
         env:
-          GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ needs.gate.outputs.issue }}
-          AGENT_BASE: ${{ inputs.base }}
-        run: python3 agent-src/.github/agent/pipeline.py build "$ISSUE" "$GITHUB_WORKSPACE/agent-out"
+          AGENT_BASE: ${{ needs.gate.outputs.base }}
+          AGENT_KIND: ${{ needs.gate.outputs.kind }}
+          AGENT_DIGEST: ${{ needs.gate.outputs.digest }}
+        # exec: the runner's SIGINT and SIGTERM for a cancelled job reach pipeline.py, which kills the agents with it
+        run: exec python3 agent-src/.github/agent/pipeline.py build "$ISSUE" "$RUNNER_TEMP/agent-out"
       - name: Keep the work for publish
-        if: ${{ !cancelled() && steps.build.outputs.publish == 'true' }}
-        uses: actions/upload-artifact@v4
+        # Not a cancelled job's, whatever it wrote; an artifact per attempt, so a rerun's publish can't take an
+        # earlier attempt's.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: agent-work
-          path: agent-out/
-          if-no-files-found: error
+          name: agent-work-${{ github.run_attempt }}
+          path: |
+            ${{runner.temp}}/agent-out/result.json
+            ${{runner.temp}}/agent-out/mac.bundle
+          if-no-files-found: ignore
           retention-days: 2
+      - name: Leave nothing behind for a later job
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/agent-out" agent-src
 
   publish:
     needs: [gate, build]
-    if: ${{ !cancelled() && needs.build.outputs.publish == 'true' }}
+    if: always() && needs.gate.outputs.issue != ''
     runs-on: ubuntu-latest
+    environment: agent-app  # the App's key: only for the default branch
     timeout-minutes: 30
     permissions:
       contents: read
-      issues: write         # comments and labels on the issue
+      issues: write         # one comment and agent:stuck on the issue
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
           sparse-checkout: .github
           path: agent-src
-      - uses: actions/download-artifact@v4
+      - id: download
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true   # none when the build ended before it wrote anything: publish says so
         with:
-          name: agent-work
+          name: agent-work-${{ github.run_attempt }}
           path: agent-out
+      # The App's token only for a build that ended as one that wrote its result does (success: ready; failure: stuck)
+      # and whose artifact came whole; publish refuses anything else before it reads the artifact.
       - id: token
-        uses: actions/create-github-app-token@v3
+        if: (needs.build.result == 'success' || needs.build.result == 'failure') && steps.download.outcome == 'success'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: AllInOneIME,AllInOneIME-Core
+          repositories: AllInOneIME
           permission-contents: write
           permission-pull-requests: write
-      - name: Check the bundles, push, open the PRs
+      - name: Check the work, push its branch, open a draft PR
         env:
           GH_TOKEN: ${{ github.token }}
           AGENT_APP_TOKEN: ${{ steps.token.outputs.token }}
-          AGENT_APP_SLUG: ${{ steps.token.outputs.app-slug }}
           ISSUE: ${{ needs.gate.outputs.issue }}
-          AGENT_BASE: ${{ inputs.base }}
-        run: python3 agent-src/.github/agent/pipeline.py publish "$ISSUE" agent-out
+          AGENT_BASE: ${{ needs.gate.outputs.base }}
+          AGENT_KIND: ${{ needs.gate.outputs.kind }}
+          AGENT_DIGEST: ${{ needs.gate.outputs.digest }}
+          AGENT_BUILD_RESULT: ${{ needs.build.result }}   # success or failure, else nothing is published
+          AGENT_DOWNLOAD: ${{ steps.download.outcome }}   # success, else there's no result to read
+        run: python3 agent-src/.github/agent/pipeline.py publish "$ISSUE" "$GITHUB_WORKSPACE/agent-out"
