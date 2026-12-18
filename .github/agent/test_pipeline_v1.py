@@ -2,8 +2,9 @@
 # The agent pipeline v1 (aio-notes/gpt-079/pipeline-v1-delta.md), its logic: the issue digest, the base's name, the
 # bundle check against the real release branch, result.json, and `publish` end to end against scratch git repositories
 # standing for GitHub (a bare origin; `gh` faked; nothing leaves this machine). Written before the change (AGENTS.md
-# rule 11): each test names its rule of the delta and fails until v1 is in, but those in classes named Guard*, which
-# pass today and must keep passing. Not in `make pipeline-check` until the implementer wires it with the fix.
+# rule 11): each test names its rule of the delta and failed until v1 was in, but those in classes named Guard*, which
+# passed before and must keep passing. The classes whose docstring starts "After v1" were added after it, for rules the
+# first pass left untested. Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1.py
 
@@ -284,6 +285,137 @@ class Source(unittest.TestCase):
         """P13: `gate ISSUE`, `build ISSUE OUT`, `publish ISSUE OUT`; nothing else."""
         self.assertEqual(re.findall(r"\b(gate|build|publish|read|report|--finish)\b", pipeline.USAGE),
                          ["gate", "build", "publish"])
+
+
+class BaseRef(Repo):
+    """After v1 (P6, 7b): the base is fetched alone, forced, pruned and without --tags into refs/remotes/origin/<base>,
+    and every revision argument that names it is that full name: no tag or branch called <base> or origin/<base> can
+    stand for it. `pipeline.git` and `pipeline.run` default to the Mac mini's real clone (WORK): here every call they
+    make runs in a scratch folder."""
+
+    def in_folder(self, folder: Path):
+        """`pipeline.git` with every call in `folder` (recorded in self.gits), and WORK, URL, SCRATCH scratch ones."""
+        real, self.gits = pipeline.git, []
+
+        def git(*args, cwd=None, **kw):
+            self.gits.append(args)
+            return real(*args, cwd=folder, **kw)
+        saved = {name: getattr(pipeline, name) for name in ("git", "WORK", "URL", "SCRATCH")}
+        self.addCleanup(lambda: [setattr(pipeline, name, value) for name, value in saved.items()])
+        pipeline.git, pipeline.WORK, pipeline.URL = git, folder, str(self.origin)
+        pipeline.SCRATCH = self.tmp / "scratch-root"
+
+    def test_the_fetch_refspec(self):
+        clone = self.tmp / "clone"
+        self.sh("git", "init", "-q", str(clone), cwd=self.tmp)
+        self.sh("git", "remote", "add", "origin", str(self.origin), cwd=clone)
+        self.sh("git", "push", "-q", str(self.origin), f"{self.old}:refs/heads/side")
+        self.in_folder(clone)
+        self.assertEqual(pipeline.fetch_base(BASE), self.tip)
+        fetch, = [args for args in self.gits if args[0] == "fetch"]
+        self.assertEqual(fetch[-2:], ("origin", f"+refs/heads/{BASE}:refs/remotes/origin/{BASE}"))
+        self.assertLessEqual({"--prune", "--force"}, set(fetch))
+        self.assertNotIn("--tags", fetch)
+        self.assertEqual(self.sh("git", "for-each-ref", "--format=%(refname)", "refs/remotes", cwd=clone).split(),
+                         [f"refs/remotes/origin/{BASE}"])  # the base alone, not every branch
+        # Names git would take for `origin/<base>` or `<base>` before the remote's branch, all at the old commit.
+        for name in (f"refs/tags/{BASE}", f"refs/tags/origin/{BASE}", f"refs/heads/origin/{BASE}",
+                     f"refs/heads/{BASE}"):
+            self.sh("git", "update-ref", name, self.old, cwd=clone)
+        self.assertEqual(pipeline.fetch_base(BASE), self.tip)
+        # The base moved back on origin (forced there): followed (+, --force).
+        self.sh("git", "update-ref", f"refs/heads/{BASE}", self.old, cwd=self.origin)
+        self.assertEqual(pipeline.fetch_base(BASE), self.old)
+
+    def test_prepare_starts_the_branch_on_the_remote_tip(self):
+        """P6: `prepare` (the Mac mini's clone, here a scratch one) checks the branch out at refs/remotes/origin/<base>,
+        whatever else is called origin/<base> in the clone, and leaves it clean."""
+        clone = self.tmp / "agent-clone"
+        self.in_folder(clone)
+        self.assertEqual(pipeline.prepare(BASE, BRANCH), self.tip)
+        for name in (f"refs/tags/origin/{BASE}", f"refs/heads/origin/{BASE}", f"refs/tags/{BASE}"):
+            self.sh("git", "update-ref", name, self.old, cwd=clone)
+        (clone / "Sources/left-behind.swift").write_text("x\n")
+        self.assertEqual(pipeline.prepare(BASE, BRANCH), self.tip)
+        self.assertEqual(self.sh("git", "rev-parse", "HEAD", cwd=clone), self.tip)
+        self.assertEqual(self.sh("git", "symbolic-ref", "HEAD", cwd=clone), f"refs/heads/{BRANCH}")
+        self.assertEqual(self.sh("git", "status", "--porcelain", "--ignored", cwd=clone), "")
+
+    def test_the_scratch_clone_holds_the_base_alone(self):
+        """P6: publish's scratch clone has the base's branch and nothing else of the repository: no other branch, no
+        tag, no files written out."""
+        self.sh("git", "push", "-q", str(self.origin), f"{self.old}:refs/heads/side", f"{self.old}:refs/tags/v0.7.8",
+                f"{self.old}:refs/tags/origin/{BASE}")
+        self.in_folder(self.tmp / "unused")
+        folder = pipeline.scratch_clone(BASE)
+        refs = self.sh("git", "for-each-ref", "--format=%(refname)", cwd=folder).split()
+        self.assertIn(f"refs/remotes/origin/{BASE}", refs)
+        self.assertFalse([ref for ref in refs if ref.startswith("refs/tags/") or "side" in ref], refs)
+        self.assertEqual(self.sh("git", "rev-parse", f"refs/remotes/origin/{BASE}", cwd=folder), self.tip)
+        self.assertEqual(os.listdir(folder), [".git"])
+
+    def test_every_name_for_the_base_is_its_full_name(self):
+        """P6: in pipeline.py's code, `origin/{base}` appears only as `refs/remotes/origin/{base}` (fetch_base, prepare,
+        the lint's base in `checks`, catch_up, verify_bundle)."""
+        text = code_of(HERE / "pipeline.py")
+        self.assertEqual(re.findall(r"(?<!refs/remotes/)origin/\{", text), [])
+        for name in ("fetch_base", "prepare", "checks", "catch_up", "verify_bundle"):
+            with self.subTest(name=name):
+                self.assertIn("refs/remotes/origin/{base}", inspect.getsource(getattr(pipeline, name)))
+
+
+class ArtifactLimits(Repo):
+    def test_each_file_at_its_cap(self):
+        """After v1 (P10): result.json at most 64 KiB and mac.bundle at most 200 MiB (sparse here), each a regular
+        file: at the cap passes; a byte more, or a directory named mac.bundle, is refused."""
+        out = self.tmp / "out"
+        out.mkdir()
+        text = json.dumps(Result.GOOD)
+        (out / "result.json").write_text(text + " " * ((64 << 10) - len(text)))
+        with open(out / "mac.bundle", "wb") as bundle:
+            bundle.truncate(200 << 20)
+        self.assertEqual(pipeline.read_result(out, N, BASE), Result.GOOD)
+        os.truncate(out / "mac.bundle", (200 << 20) + 1)
+        with self.assertRaises(pipeline.Stuck):
+            pipeline.read_result(out, N, BASE)
+        (out / "mac.bundle").unlink()
+        (out / "mac.bundle").mkdir()
+        with self.assertRaises(pipeline.Stuck):
+            pipeline.read_result(out, N, BASE)
+
+
+class Usage(unittest.TestCase):
+    def test_main_takes_the_three_commands_alone(self):
+        """After v1 (P13): `gate ISSUE`, `build ISSUE OUT`, `publish ISSUE OUT`, the issue's number in plain digits;
+        anything else (`--finish`, `read`, `report`, another count of arguments) stops with the usage before anything
+        runs."""
+        for args in ([], ["--finish"], ["--finish", "9"], ["read", "9"], ["report", "9", "out"], ["gate"],
+                     ["gate", "9", "out"], ["build", "9"], ["publish", "9"], ["publish", "9", "out", "x"],
+                     ["gate", "09"], ["gate", "-9"], ["gate", "9 "], ["gate", "\u0669"], ["gate", "1234567890"]):
+            with self.subTest(args=args):
+                with self.assertRaises(SystemExit) as stopped:
+                    pipeline.main(args)
+                self.assertIn("usage:", str(stopped.exception.code))
+
+
+class Words(unittest.TestCase):
+    def test_a_core_change_is_answered_blocked(self):
+        """After v1 (P1): the rules every agent gets (rules.md, its system prompt) say that a change that needs
+        AllInOneIME-Core is answered "blocked", with that reason."""
+        paragraphs = (HERE / "rules.md").read_text().split("\n\n")
+        self.assertTrue([p for p in paragraphs if '"blocked"' in p and "AllInOneIME-Core" in p])
+
+    def test_only_the_three_labels_are_left(self):
+        """After v1 (P14): pipeline.py uses agent:build, agent:fix and agent:stuck alone; agent:queued, agent:working,
+        agent:merging and agent:done are in no workflow, prompt or script under .github/, nor in AGENTS.md."""
+        self.assertEqual(set(re.findall(r"agent:\w+", code_of(HERE / "pipeline.py"))),
+                         {"agent:build", "agent:fix", "agent:stuck"})
+        files = [p for p in HERE.parent.rglob("*") if p.is_file() and not p.name.startswith("test_pipeline")]
+        for path in [*files, HERE.parent.parent / "AGENTS.md"]:
+            text = path.read_text(errors="replace")
+            for label in ("agent:queued", "agent:working", "agent:merging", "agent:done"):
+                with self.subTest(path=str(path), label=label):
+                    self.assertNotIn(label, text)
 
 
 if __name__ == "__main__":

@@ -100,6 +100,28 @@ class Tokens(unittest.TestCase):
             if args[1:4] != ["-c", "core.hooksPath=/dev/null", "push"]:
                 self.assertNotIn(pipeline.basic_auth("ghs_app111"), values, args)
 
+    # T12 (after v1): an agent's environment is the allowlist (ENV) alone: no token, no App or Actions variable, none of
+    # the job's step files; and no command at all gets an ACTIONS_ variable or a step file.
+    def test_the_agents_get_none_of_the_runners_variables(self):
+        extra = dict(AGENT_APP_CLIENT_ID="Iv1.EXAMPLE", ACTIONS_RUNTIME_TOKEN="actionsEXAMPLE",
+                     ACTIONS_ID_TOKEN_REQUEST_TOKEN="actionsEXAMPLE", GITHUB_OUTPUT="/nonexistent/output",
+                     GITHUB_ENV="/nonexistent/env", GITHUB_PATH="/nonexistent/path")
+        os.environ.update(extra)
+        self.addCleanup(lambda: [os.environ.pop(name, None) for name in extra])
+        pipeline.PROMPTS.update(implement="x", rules="y")
+        with self.assertRaises(pipeline.Stuck):
+            pipeline.agent("implement", "work")
+        pipeline.checks("release-0.7.9")
+        pipeline.gh_run("api", "user")
+        (_, env), = [(args, env) for args, env in self.calls if args[0] == "claude"]
+        self.assertLessEqual(set(env), set(pipeline.ENV) | {"AGENT_SCRATCH"})
+        for name in env:
+            self.assertFalse(name in ("GH_TOKEN", "GITHUB_TOKEN") or
+                             name.startswith(("AGENT_APP", "ACTIONS_", "GITHUB_")), name)
+        for args, env in self.calls:
+            self.assertFalse([name for name in env if name.startswith("ACTIONS_") or
+                              name in ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH")], args)
+
     def test_build_refuses_an_app_variable(self):
         with self.assertRaises(SystemExit):
             pipeline.build(9, Path(tempfile.gettempdir()) / "pipeline-test-out")

@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # The agent pipeline v1 (aio-notes/gpt-079/pipeline-v1-delta.md): `publish` and `build` end to end, against the scratch
 # repositories of test_pipeline_v1.py (`Repo`) and a fake GitHub that records every call. Written before the change
-# (AGENTS.md rule 11); each test names its rule and fails until v1 is in. Not in `make pipeline-check` until the
-# implementer wires it with the fix.
+# (AGENTS.md rule 11); each test names its rule and failed until v1 was in. The classes whose docstring starts "After
+# v1" were added after it, for rules the first pass left untested (`gate`, the push race, a stuck build without work,
+# the build's inputs). Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1_publish.py
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -253,6 +256,209 @@ class Build(World):
                 self.assertEqual((result["issue"], result["base"], result["status"]), (N, BASE, "stuck"))
                 if "state" not in change and "pull_request" not in change:
                     self.assertIn("changed after the label", result["report"])
+
+
+class Gate(World):
+    """After v1 (W3, P13): `pipeline.py gate` on GitHub's machine, against the scratch origin (as URL): the base
+    (AGENT_BASE: canonical, and a branch), the kind (LABEL), the digest of the title and body the label event carried
+    (ISSUE_TITLE, ISSUE_BODY), refused when the issue now says otherwise; its outputs in GITHUB_OUTPUT, agent:stuck
+    taken off. A refusal: one comment, agent:stuck, no output."""
+
+    def setUp(self):
+        super().setUp()
+        self.saved["URL"] = pipeline.URL
+        pipeline.URL = str(self.origin)
+        self.output = self.tmp / "github-output"
+        self.output.write_text("")
+        for name in ("AGENT_KIND", "AGENT_DIGEST", "AGENT_BUILD_RESULT", "AGENT_APP_TOKEN"):
+            os.environ.pop(name)
+        os.environ.update(GITHUB_OUTPUT=str(self.output), LABEL="agent:build", ISSUE_TITLE=v1.TITLE,
+                          ISSUE_BODY=v1.BODY)
+
+    def gate(self) -> int:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return pipeline.gate(N)
+
+    def outputs(self) -> dict:
+        return dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+
+    def assertNotBuilt(self, *words):
+        self.assertEqual(self.gate(), 1)
+        self.assertEqual(self.output.read_text(), "", "outputs for the build")
+        comments = self.comments()
+        self.assertEqual(len(comments), 1, comments)
+        first = comments[0].split("\n\n")[0]
+        self.assertNotIn("itself failed", first)
+        for word in words:
+            self.assertIn(word.lower(), first.lower(), first)
+        self.assertEqual([body for _, _, body in self.writes("/labels") if body], [{"labels": ["agent:stuck"]}])
+        self.assertFalse([app for _, app, _ in self.calls if app], "the App's token in the gate")
+
+    def test_a_label_gives_the_later_jobs_their_inputs(self):
+        # A null body reaches the step's environment as "" and hashes as empty.
+        for label, kind, body in (("agent:build", "build", v1.BODY), ("agent:fix", "fix", None)):
+            with self.subTest(label=label):
+                self.reset()
+                self.issue.update(body=body, labels=[{"name": label}, {"name": "agent:stuck"}])
+                os.environ.update(LABEL=label, ISSUE_BODY=body or "")
+                self.assertEqual(self.gate(), 0)
+                self.assertEqual(self.outputs(), dict(issue=str(N), kind=kind, base=BASE,
+                                                      digest=digest(v1.TITLE, body)))
+                self.assertEqual(self.comments(), [])
+                self.assertEqual([args for args, _, _ in self.calls if "-X" in args],
+                                 [("api", "-X", "DELETE", f"repos/{MAC}/issues/{N}/labels/agent:stuck")])
+                self.assertFalse([app for _, app, _ in self.calls if app], "the App's token in the gate")
+
+    def test_the_issue_now_differs_from_the_label_event(self):
+        for change, word in ((dict(body="Edited after the label"), "changed"), (dict(title="Edited"), "changed"),
+                             (dict(state="closed"), "closed"), (dict(pull_request={}), "isn't an issue"),
+                             (dict(labels=[]), "label")):
+            with self.subTest(change=change):
+                self.reset()
+                self.issue.update(change)
+                self.assertNotBuilt(word)
+
+    def test_the_base_and_the_label(self):
+        """The base: canonical, and a branch here (a tag of that name is not); the label: agent:build or agent:fix."""
+        self.sh("git", "push", "-q", str(self.origin), f"{self.tip}:refs/tags/release-0.7.8")
+        for env, word in ((dict(AGENT_BASE="release-0.7.09"), "AGENT_BASE"), (dict(AGENT_BASE=""), "AGENT_BASE"),
+                          (dict(AGENT_BASE="refs/heads/release-0.7.9"), "AGENT_BASE"),
+                          (dict(AGENT_BASE="release-0.7.8"), "no branch"),
+                          (dict(AGENT_BASE="release-0.7.10"), "no branch"),
+                          (dict(LABEL="agent:stuck"), "label"), (dict(LABEL=""), "label")):
+            with self.subTest(env=env):
+                self.calls.clear()
+                os.environ.update(env)
+                self.assertNotBuilt(word)
+                os.environ.update(AGENT_BASE=BASE, LABEL="agent:build")
+
+
+class CreateOnly(World):
+    def test_a_push_race_lost(self):
+        """After v1 (P11): the branch appears after publish found none (`unused`) and before its push (another run got
+        there first): the lease (create-only) refuses; the other's branch stays as it is; no PR; one comment that says
+        nothing was pushed; agent:stuck."""
+        out = self.out()
+        check = pipeline.unused
+
+        def racing(folder, branch):
+            check(folder, branch)
+            self.sh("git", "push", "-q", str(self.origin), f"{self.tip}:refs/heads/{branch}")
+        self.saved["unused"] = check
+        pipeline.unused = racing
+        self.assertEqual(self.publish(out), 1)
+        self.assertEqual(self.pushed(), self.tip, "the other run's branch was replaced")
+        self.assertFalse(self.writes("/pulls"), "a PR was written")
+        comments = self.comments()
+        self.assertEqual(len(comments), 1, comments)
+        self.assertIn("nothing was pushed", comments[0].split("\n\n")[0])
+        self.assertEqual([body for _, _, body in self.writes("/labels") if body], [{"labels": ["agent:stuck"]}])
+
+    def test_it_asks_for_any_pr_from_the_branch(self):
+        """After v1 (P11): one search of PRs, by `<owner>:<branch>`, in every state; then the PR it opens."""
+        self.assertEqual(self.publish(self.out()), 0)
+        searches = [args[1] for args, _, _ in self.calls if "-X" not in args and "/pulls" in " ".join(args)]
+        self.assertEqual(searches, [f"repos/{MAC}/pulls?head=MicroZ-LLC:{BRANCH}&state=all"])
+
+    def test_a_pull_request_is_not_an_issue(self):
+        """After v1 (P11): the number is a PR's now: refused, nothing pushed."""
+        self.issue["pull_request"] = {"url": f"https://api.github.com/repos/{MAC}/pulls/{N}"}
+        self.assertRefused(self.out(), "isn't an issue")
+
+    def test_the_pr_body_quotes_the_report_and_links_the_run(self):
+        """After v1 (P11): the body is fixed text, `Closes #9`, the build's report as a block quote (each line), and
+        the run's link."""
+        self.assertEqual(self.publish(self.out(report="First line.\nSecond line.")), 0)
+        (_, _, sent), = self.writes("/pulls")
+        self.assertIn("> First line.\n> Second line.", sent["body"])
+        self.assertIn(pipeline.RUN_URL, sent["body"])
+
+
+class NoWork(World):
+    def test_a_stuck_build_without_work(self):
+        """After v1 (P4, P11): "stuck" and no mac.bundle (out of usage: no work kept): no branch, no PR; one comment
+        that quotes the build's report ("relabel later"); agent:stuck and no other label: nothing retries it."""
+        report = "Out of usage: The Max plan's usage is used up for now. Relabel later to start again."
+        self.assertEqual(self.publish(self.out(status="stuck", files={}, report=report)), 1)
+        self.assertEqual(self.pushed(), "")
+        self.assertFalse(self.writes("/pulls"))
+        comments = self.comments()
+        self.assertEqual(len(comments), 1, comments)
+        self.assertIn("> Out of usage", comments[0])
+        self.assertIn("Relabel later to start again.", comments[0])
+        self.assertEqual([body for _, _, body in self.writes("/labels") if body], [{"labels": ["agent:stuck"]}])
+
+    def test_ready_without_a_bundle(self):
+        """After v1 (P10, P11): "ready" with no mac.bundle is refused."""
+        self.assertRefused(self.out(files={}), "ready", "mac.bundle")
+
+
+class BuildInputs(World):
+    """After v1 (P7, P4, P3): the build's inputs are the gate's outputs and the issue as anyone reads it. Set up as
+    `Build` is (no token; `agent` and `prepare` faked, recording a start)."""
+
+    def setUp(self):
+        super().setUp()
+        for name in ("GH_TOKEN", "AGENT_APP_TOKEN"):
+            os.environ.pop(name)
+        self.started = []
+        self.saved.update({n: getattr(pipeline, n) for n in ("agent", "prepare")})
+        pipeline.agent = lambda *a, **k: self.started.append(a) or {}
+        pipeline.prepare = lambda *a, **k: self.started.append(("prepare", a)) or {}
+
+    def run_build(self):
+        read = []
+        self.saved.setdefault("fetch_issue", pipeline.fetch_issue)
+        pipeline.fetch_issue = lambda number: read.append(number) or self.issue
+        out = self.tmp / "build-out"
+        with contextlib.redirect_stdout(io.StringIO()):
+            pipeline.build(N, out)
+        return json.loads((out / "result.json").read_text()), read, sorted(p.name for p in out.iterdir())
+
+    def test_the_gates_outputs_malformed(self):
+        """P7: AGENT_BASE, AGENT_KIND, AGENT_DIGEST missing or malformed → stuck before the issue is read, a clone or
+        an agent; nothing written to GitHub."""
+        good = dict(os.environ)
+        labelled = good["AGENT_DIGEST"]
+        for change in (dict(AGENT_DIGEST=None), dict(AGENT_DIGEST="0" * 63), dict(AGENT_DIGEST=labelled.upper()),
+                       dict(AGENT_DIGEST=labelled + "\n"), dict(AGENT_KIND=None), dict(AGENT_KIND="merge"),
+                       dict(AGENT_BASE=None), dict(AGENT_BASE="release-0.7.09")):
+            with self.subTest(change=change):
+                self.started.clear()
+                self.calls.clear()
+                for name, value in change.items():
+                    if value is None:
+                        os.environ.pop(name)
+                    else:
+                        os.environ[name] = value
+                result, read, files = self.run_build()
+                os.environ.clear()
+                os.environ.update(good)
+                self.assertEqual((result["issue"], result["status"], files), (N, "stuck", ["result.json"]))
+                self.assertEqual((read, self.started, self.calls), ([], [], []))
+
+    def test_out_of_usage(self):
+        """P4: the plan's usage used up → "stuck", "relabel later", no work kept (no mac.bundle), nothing written to
+        GitHub (publish says it); P3: the first agent got the issue's title and body alone."""
+        self.saved.update({name: getattr(pipeline, name) for name in ("checks", "git")})
+        pipeline.checks = lambda base: pipeline.Checks(True, True, set(), "")
+        pipeline.prepare = lambda base, branch: "f" * 40
+        for kind, role in (("build", "implement"), ("fix", "reproduce")):
+            with self.subTest(kind=kind):
+                os.environ["AGENT_KIND"] = kind
+                self.calls.clear()
+                seen, gits = [], []
+
+                def agent(role, schema, **values):
+                    seen.append((role, values.get("issue")))
+                    raise pipeline.Queued("The Max plan's usage is used up for now.")
+                pipeline.agent = agent
+                pipeline.git = lambda *args, **kw: gits.append(args) or "f" * 40  # never the real clone
+                result, read, files = self.run_build()
+                self.assertEqual((result["status"], files), ("stuck", ["result.json"]))
+                self.assertIn("Relabel later", result["report"])
+                self.assertEqual(seen, [(role, f"# #{N} {v1.TITLE}\n\n{v1.BODY}")])
+                self.assertEqual((read, self.calls, gits), ([N], [], [("rev-parse", "HEAD")]))
 
 
 if __name__ == "__main__":
