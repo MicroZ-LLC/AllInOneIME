@@ -2605,7 +2605,6 @@ enum SelfTest {
         KeyGuard.shared.disabled = true  // the user's real keys meanwhile are never the fake fields'
         // The recent @questions in a file of the self-test's own: the user's are neither listed nor changed.
         QuestionHistoryStore.url = snapshotDirectory.appendingPathComponent("recent-questions.json")
-        QuestionHistoryStore.clear()  // none left from a run before
         // Voice tests play audio files; the microphone and its permission prompt are never used.
         AllInOneIMEInputController.microphoneAllowed = false
         try? FileManager.default.createDirectory(at: snapshotDirectory, withIntermediateDirectories: true)
@@ -2620,6 +2619,10 @@ enum SelfTest {
             folder: ICloudSyncFolder(url: snapshotDirectory.appendingPathComponent("icloud-unused/CloudDocs/AllInOneIME")),
             configURL: Config.defaultURL, stateURL: snapshotDirectory.appendingPathComponent("icloud-unused/state.json"),
             questionsURL: QuestionHistoryStore.url, machineID: MachineIdentity.syncID)
+        // None of its questions left from a run before. Only now, with its own config and sync: the first read of the
+        // questions finishes a forget left under way beside the config (`QuestionHistoryStore.finishForgetAtLaunch`), so
+        // before, it would finish the user's, saving their config and their sync's mark.
+        QuestionHistoryStore.clear()
         // Keys saved, read or removed by anything it runs go to a keychain in memory: the user's is never touched (nor
         // moved between the login keychain and iCloud Keychain when a section turns sync on).
         APIKeys.keychain = .inMemory()

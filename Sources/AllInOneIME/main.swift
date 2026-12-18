@@ -88,6 +88,8 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Quitting: what runs is stopped and what is being written finished, within the watchdog's 2 seconds (`QuitCleanup`);
+/// the recent questions' writes too, which their store registers (`QuestionHistoryStore.drain`, `QuitCleanup.waitFor`).
 private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
     guard QuitCleanup.begin() else { return }
     QuitCleanup.run([
@@ -192,8 +194,10 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     WeekStatsShared.keepOwnCommands()
     // Translate as You Type goes off when another app becomes active, a text field in it or not.
     MainActor.assumeIsolated { TranslateModeShared.watchApps() }
-    // Sync through iCloud, if it is on: a first run in a moment, then as files change.
-    MainActor.assumeIsolated { ICloudSyncController.shared.start() }
+    // A forget of the recent questions an earlier launch left under way (a quit, a crash, a failed delete) finished first,
+    // before the sync or a text field reads them (`QuestionHistoryStore.finishForgetAtLaunch`). Then sync through iCloud,
+    // if it is on: a first run in a moment, then as files change.
+    MainActor.assumeIsolated { QuestionHistoryStore.finishForgetAtLaunch(); ICloudSyncController.shared.start() }
     // Clipboard history: a look at the clipboard's change count each second (⌃V lists what was copied).
     MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }) }
     // Without librime (no Chinese pack), what the first key and panel would wait for is made ready a moment after launch;

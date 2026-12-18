@@ -176,6 +176,8 @@ final class ICloudSyncController: ObservableObject {
         pending?.cancel()
         pending = nil
         guard !sample else { return }
+        // A forget of the recent questions an earlier launch left under way: begun before any run reads them.
+        QuestionHistoryStore.finishForgetAtLaunch()
         // Key sync turned off takes effect now, also while a run goes on (this one then waits for it to end).
         keySyncAtOnce()
         guard !running else {
@@ -388,10 +390,34 @@ final class ICloudSyncController: ObservableObject {
         changed()
     }
 
-    /// The recent questions about to be deleted because "Remember recent questions" was turned off: no Clear for the other
-    /// Macs. Marked at once (before the deletion), not on the queue: a run going on reads the mark after the file.
+    /// The recent questions about to be deleted because "Remember recent questions" was turned off
+    /// (`QuestionHistoryStore.forget`, before it queues their delete): no Clear for the other Macs. From now on no run of
+    /// this process commits them until the switch-off is complete (`forgetQuestionsSeen(marked:)` begins it before it
+    /// returns), and its mark is written on the questions' file queue, ahead of the delete; nothing waits for it here. A
+    /// mark that couldn't be written is logged and a run asked for: while the switch-off holds, a run records nothing
+    /// seen, so no run after a relaunch takes the deletion for a Clear either (calling this again would begin another).
     func questionsForgotten() {
-        engine.forgetQuestionsSeen()
+        markForgottenNow()
+        engine.forgetQuestionsSeen { error in
+            guard let error = error.map({ $0 as NSError }) else { return }
+            log.error("iCloud sync: the mark of the recent questions' deletion wasn't written (\(error.domain, privacy: .public) \(error.code))")
+            DispatchQueue.main.async { MainActor.assumeIsolated { ICloudSyncController.shared.changed() } }
+        }
+    }
+
+    /// The engine's mark (its `forgottenURL`, "questions-forgotten" beside the record: the core's name) written here
+    /// too, before the switch's call returns, where the engine writes one (a record already, or sync on): the engine's own
+    /// write waits on the questions' file queue, which a write under way may hold until a quit or a crash. A few bytes, a
+    /// date, as the forget's own record (`QuestionHistoryStore.writeRecord`); one that can't be written is the engine's.
+    private func markForgottenNow() {
+        let mark = engine.stateURL.deletingLastPathComponent().appendingPathComponent("questions-forgotten")
+        guard FileManager.default.fileExists(atPath: engine.stateURL.path) || settings.enabled else { return }
+        do {
+            try SystemFileOps.createPrivateFolder(at: mark.deletingLastPathComponent())
+            try Data(ICloudSync.dateText(Date()).utf8).write(to: mark, options: .atomic)
+        } catch {
+            log.notice("iCloud sync: the mark of the recent questions' deletion is left to the file queue (\((error as NSError).code))")
+        }
     }
 
     /// Turning it on in Settings: only with iCloud Drive there.
