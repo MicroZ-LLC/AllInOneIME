@@ -58,9 +58,11 @@ enum QuestionHistoryStore {
         save { $0.record(entry) }
     }
 
-    /// Forgets them all: the file goes.
+    /// Forgets them all: the file goes, on the file's queue behind the writes handed to it before
+    /// (`QuestionHistory.clearLater`, which doesn't read it: one that can't be read goes too).
     static func clear() {
-        save { $0 = QuestionHistory() }
+        let url = url
+        queue(QuestionHistory()) { done in QuestionHistory.clearLater(at: url) { done($0.map { nil }) } }
     }
 
     /// Everything handed to the file's queue by now (a question recorded, a clear, a forget's delete) done, `seconds` at
@@ -77,16 +79,24 @@ enum QuestionHistoryStore {
     private static func save(_ change: @escaping @Sendable (inout QuestionHistory) -> Void) {
         var shown = history
         change(&shown)
+        let url = url
+        queue(shown) { done in QuestionHistory.updateLater(at: url, change) { done($0.map(\.setAside)) } }
+    }
+
+    /// `shown` listed at once while `write` (handed to the file's queue) isn't done; `write` calls its argument with its
+    /// outcome (the name a file that couldn't be read was set aside as), on that queue.
+    private static func queue(_ shown: QuestionHistory,
+                              _ write: (@escaping @Sendable (Result<String?, Error>) -> Void) -> Void) {
         loaded = (modificationDate(), shown)
         pending += 1
         writes.enter()
-        QuestionHistory.updateLater(at: url, change) { outcome in
+        write { outcome in
             DispatchQueue.main.async {
                 pending -= 1
                 if pending == 0 { loaded = nil }
             }
             switch outcome {
-            case let .success((_, aside?)):
+            case let .success(aside?):
                 log.error("recent questions: the file couldn't be read; set aside as \(aside, privacy: .public)")
             case .success:
                 break  // written
@@ -255,20 +265,17 @@ enum QuestionHistoryStore {
         }
     }
 
-    /// The questions in the file at `url` deleted on its queue (`QuestionHistory.updateLater`, under the lock a sync's
-    /// merge takes): all of them, then, with `since`, those dated from then on (asked with Remember on again) written
-    /// back at once, on that queue. Two writes, as the sync's switch-off ends with Remember on again: the file without a
-    /// question, then with one (the core's `QuestionsSwitchOff`), so it syncs them again. `told` gets the delete's
-    /// failure, on that queue; `writes` was entered by the caller. Any thread.
+    /// The questions in the file at `url` deleted on its queue, under the lock a sync's merge takes: all of them, by the
+    /// core's `QuestionHistory.clearLater`, which doesn't read the file (one that can't be read goes too). With `since`
+    /// (Remember on again), the file is read first (`QuestionHistory.updateLater`) for those dated from then on, written
+    /// back at once after the delete, on that queue: two writes, as the sync's switch-off ends with Remember on again: the
+    /// file without a question, then with one (the core's `QuestionsSwitchOff`), so it syncs them again. A file that
+    /// can't be read has none to keep: it is deleted there and then, as `clearLater` does, before anything queued after
+    /// it. `told` gets the delete's failure, on that queue; `writes` was entered by the caller. Any thread.
     private static func clear(at url: URL, keepingFrom since: Date?, told: @escaping @Sendable (String?) -> Void) {
-        let asked = Locked<[QuestionHistory.Entry]>(initialState: [])
-        QuestionHistory.updateLater(at: url, { history in
-            if let since { asked.withLock { $0 = history.entries.filter { $0.date >= since } } }
-            history = QuestionHistory()
-        }) { outcome in
+        let finish: @Sendable (Result<Void, Error>, [QuestionHistory.Entry]) -> Void = { outcome, kept in
             var failure: String?
             if case let .failure(error) = outcome { failure = kind(of: error) }
-            let kept = asked.withLock { $0 }
             if failure == nil, !kept.isEmpty {
                 do { try QuestionHistory(entries: kept).write(to: url) } catch {
                     log.error("recent questions: those asked with Remember on again couldn't be written back (\(kind(of: error), privacy: .public))")
@@ -276,6 +283,17 @@ enum QuestionHistoryStore {
             }
             told(failure)
             writes.leave()
+        }
+        guard let since else { return QuestionHistory.clearLater(at: url) { finish($0, []) } }
+        let asked = Locked<[QuestionHistory.Entry]>(initialState: [])
+        QuestionHistory.updateLater(at: url, { history in
+            asked.withLock { $0 = history.entries.filter { $0.date >= since } }
+            history = QuestionHistory()
+        }) { outcome in
+            switch outcome {
+            case .success: finish(.success(()), asked.withLock { $0 })
+            case .failure: finish(Result { _ = try QuestionHistory().write(to: url) }, [])
+            }
         }
     }
 
