@@ -14,9 +14,11 @@ import io
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -735,9 +737,16 @@ class Cancel(v1.Repo):
                 os.killpg(self.process.pid, signal.SIGKILL)
             self.process.wait()
 
-    def start(self) -> subprocess.Popen:
+    def start(self, ps_fails: bool = False) -> subprocess.Popen:
+        path = f"{self.fakes}{os.pathsep}{os.environ['PATH']}"
+        if ps_fails:  # `ps` on the build's PATH fails (as when the process table can't be read)
+            broken = self.tmp / "broken"
+            broken.mkdir(exist_ok=True)
+            (broken / "ps").write_text("#!/bin/sh\nexit 1\n")
+            (broken / "ps").chmod(0o755)
+            path = f"{broken}{os.pathsep}{path}"
         env = dict(v1.GIT_ENV, GIT_CONFIG_GLOBAL=str(self.tmp / "gitconfig"), GIT_ALLOW_PROTOCOL="file",
-                   HOME=str(self.tmp / "home"), PATH=f"{self.fakes}{os.pathsep}{os.environ['PATH']}",
+                   HOME=str(self.tmp / "home"), PATH=path,
                    GITHUB_REPOSITORY=MAC, RUNNER_TEMP=str(self.tmp / "runner"), AGENT_BASE=BASE, AGENT_KIND="build",
                    AGENT_DIGEST=digest(v1.TITLE, v1.BODY), RUNNER_TRACKING_ID="github_EXAMPLE")
         log = open(self.tmp / "build.log", "w")
@@ -747,8 +756,8 @@ class Cancel(v1.Repo):
                                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         return self.process
 
-    def cancelled(self, signum: signal.Signals) -> None:
-        process = self.start()
+    def cancelled(self, signum: signal.Signals, ps_fails: bool = False) -> None:
+        process = self.start(ps_fails)
         deadline = time.monotonic() + 60
         while not (self.pids / "agent").exists():
             if process.poll() is not None or time.monotonic() > deadline:
@@ -773,6 +782,11 @@ class Cancel(v1.Repo):
 
     def test_sigint_stops_the_agent(self):
         self.cancelled(signal.SIGINT)
+
+    def test_without_ps(self):
+        """Loop 3 (3): `ps` fails when the build is cancelled: the agent's process group (the agent and its tool) is
+        killed all the same, from the groups the build started (not from `ps`)."""
+        self.cancelled(signal.SIGTERM, ps_fails=True)
 
     def test_the_runners_tracking_id_reaches_the_agents(self):
         """RUNNER_TRACKING_ID, when the runner sets it, is in each agent's environment (and so its tools'): the runner
@@ -800,6 +814,63 @@ class Cancel(v1.Repo):
         (args, env), = calls
         self.assertEqual(args[0], "claude")
         self.assertEqual(env.get("RUNNER_TRACKING_ID"), os.environ["RUNNER_TRACKING_ID"])
+
+
+class Processes(unittest.TestCase):
+    """Loop 3 (3): what `run` leaves. A command's helper in a session of its own (an agent's server, a build daemon)
+    that outlives the command and holds its output open: `run` returns when the command ends (or its timeout), not when
+    the helper does. A `run` interrupted by a signal (the build's deadline, a cancelled job) kills its command's group
+    before the exception goes on."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="pipeline-run."))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(self.leave_nothing)
+
+    def leave_nothing(self):
+        for file in self.tmp.glob("*.pid"):
+            with contextlib.suppress(OSError, ValueError):
+                os.kill(int(file.read_text()), signal.SIGKILL)
+
+    def gone(self, name: str, within: float = 5) -> bool:
+        pid, deadline = int((self.tmp / f"{name}.pid").read_text()), time.monotonic() + within
+        while time.monotonic() < deadline:
+            state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout
+            if not state.strip() or state.strip().startswith("Z"):
+                return True
+            time.sleep(0.1)
+        return False
+
+    def helper(self) -> str:
+        """A shell line that starts a helper in a session of its own, holding the command's output, for 20 s; its
+        parent (a subshell) ends at once, so it is no longer under the command when `run` looks."""
+        code = (f"import os, time; os.setsid(); open('{self.tmp}/helper.pid', 'w').write(str(os.getpid())); "
+                f"time.sleep(20)")
+        return f"({sys.executable} -c \"{code}\" &);"
+
+    def test_a_helper_that_holds_the_output(self):
+        for timeout, line, code in ((None, "echo done", 0), (2, "echo done; exec sleep 30", 124)):
+            with self.subTest(timeout=timeout):
+                started = time.monotonic()
+                result = pipeline.run(["sh", "-c", f"{self.helper()} {line}"], timeout=timeout)
+                took = time.monotonic() - started
+                self.assertLess(took, 10, f"run waited {took:.0f} s for the helper, not for its command")
+                self.assertEqual((result.returncode, result.stdout.splitlines()[:1]), (code, ["done"]))
+                self.leave_nothing()
+
+    def test_a_run_interrupted_by_a_signal(self):
+        class Interrupted(Exception):
+            pass
+
+        def interrupt(signum, frame):
+            raise Interrupted()
+        before = signal.signal(signal.SIGALRM, interrupt)
+        self.addCleanup(signal.signal, signal.SIGALRM, before)
+        signal.alarm(1)
+        with self.assertRaises(Interrupted):
+            pipeline.run(["sh", "-c", f"echo $$ > '{self.tmp}/command.pid'; exec sleep 30"], timeout=60)
+        signal.alarm(0)
+        self.assertTrue(self.gone("command"), "the command outlived its interrupted run")
 
 
 # A commit message's reference that closes an issue when the commit reaches the default branch: a closing keyword, then

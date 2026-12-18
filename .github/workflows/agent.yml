@@ -5,19 +5,21 @@
 #            the label event carried them (`pipeline.py gate`), and still the issue's. Its outputs are all the later jobs
 #            take. A refusal is said on the issue (agent:stuck).
 #   build    the Mac mini, on the agents' runner (a macOS user of its own, and a label no other job uses), with no token
-#            at all: the repository is public. It reads the issue anonymously and stops unless its digest is the gate's,
-#            runs the agents in a clone of this repository, and leaves its work as data: result.json and mac.bundle (a
-#            git bundle of the one branch), one artifact of those two files. One build at a time (they share
-#            ~/.agent-pipeline); a build dropped while it waited is said by publish ("relabel"). Nothing of it stays in
-#            the job's folders; a cancelled build kills its agents and keeps no artifact (one per attempt).
+#            at all: the repository is public. It reads the issue anonymously and stops unless it is still open,
+#            labelled and of the gate's digest, runs the agents in a fresh clone of this repository (nothing of the last
+#            build's kept), and leaves its work as data: result.json and mac.bundle (a git bundle of the one branch),
+#            one artifact of those two files. One build at a time (they share ~/.agent-pipeline); a build dropped while
+#            it waited is said by publish ("relabel"). Nothing of it stays in the job's folders; a cancelled build
+#            kills its agents and keeps no artifact (one per attempt).
 #   publish  GitHub's machine, after every build: publishes nothing unless the build succeeded (ready) or failed (stuck)
-#            and its artifact was downloaded; checks the issue again (open, labelled, the gate's digest), the
-#            artifact and the bundle (on the base's tip, which hasn't moved since), and that neither the branch X.Y.Z/issue-N nor any PR from it exists, then pushes
-#            the branch (one commit of its own, with the bundle's tree: none of the build's messages or authors) and
-#            opens a draft PR with the GitHub App's token (vars.AGENT_APP_CLIENT_ID and the key, a secret
-#            of the environment agent-app, which only the default branch can use; this repository only, contents and
-#            pull requests). It runs pipeline.py from this workflow's own checkout, nothing from the artifact. Anything
-#            refused: one comment on the issue and agent:stuck, nothing pushed.
+#            and its artifact was downloaded; checks the issue (open, labelled, the gate's digest) before reading the
+#            artifact and again before each write, the artifact and the bundle (on the base's tip, which hasn't moved
+#            since), and that neither the branch X.Y.Z/issue-N nor any PR from it exists, then pushes the branch (one
+#            commit of its own, with the bundle's tree: none of the build's messages or authors) and opens a draft PR
+#            with the GitHub App's token (vars.AGENT_APP_CLIENT_ID and the key, a secret of the environment agent-app,
+#            which only the default branch can use; this repository only, contents and pull requests). It runs
+#            pipeline.py from this workflow's own checkout, nothing from the artifact. Anything refused: one comment on
+#            the issue and agent:stuck, nothing pushed.
 # The owner reads the draft, marks it ready for review (the quality gate's Mac tests and the review run then) and merges
 # it: nothing here merges. The agents run on the Max plan through the Mac mini's Claude Code sign-in: no API key.
 name: Agent

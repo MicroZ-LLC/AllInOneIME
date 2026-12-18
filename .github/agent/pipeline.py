@@ -31,12 +31,12 @@
 # PR; the key is a secret of the environment agent-app, which only the default branch can use). It checks the issue
 # again (`current_issue`), the result, then the bundle (`verify_bundle`: on the base's tip; git there reads no
 # configuration but the clone's and fscks what it fetches: UBUNTU_GIT), refuses when the branch or any PR from it exists
-# (`unused`: it only creates) or the base moved since (`unmoved`), pushes the new branch as one commit of its own with the bundle's tree (`own_commit`: none of the build's
-# messages or names) and opens a draft PR that closes the issue (`open_pr`). The owner reads it, marks it
-# ready (the quality gate's Mac tests and the review run then) and merges it: nothing here merges, marks a PR ready,
-# or changes a branch or PR it didn't just create (nor deletes one: when GitHub doesn't open the PR after the push, the
-# comment names the branch for a person to delete). What it says on GitHub is display text (`inert`) within GitHub's
-# limits (`cut`), and what it logs holds no workflow command (`log`).
+# (`unused`: it only creates) or the base moved since (`unmoved`), pushes the new branch as one commit of its own with
+# the bundle's tree (`own_commit`: none of the build's messages or names) and opens a draft PR that closes the issue
+# (`open_pr`). The owner reads it, marks it ready (the quality gate's Mac tests and the review run then) and merges it:
+# nothing here merges, marks a PR ready, or changes a branch or PR it didn't just create (nor deletes one: when GitHub
+# doesn't open the PR after the push, the comment names the branch for a person to delete). What it says on GitHub is
+# display text (`inert`) within GitHub's limits (`cut`), and what it logs holds no workflow command (`log`).
 #
 # The agents run on the Max plan through this Mac's Claude Code sign-in, never an API key. They don't commit or push:
 # this script commits their work (author from AGENT_GIT_AUTHOR, dated when it commits), and publish pushes none of
@@ -57,6 +57,7 @@ import stat
 import string
 import subprocess
 import sys
+import tempfile
 import traceback
 import unicodedata
 from pathlib import Path
@@ -240,29 +241,51 @@ def tokenless_env() -> dict:
             if k not in TOKENS and k not in STEP_FILES and not k.startswith("ACTIONS_")}
 
 
+# The process groups `run` started that may still be running (each command leads one): a cancelled build kills them
+# (`stopped`) even when `ps` can't list what is under it.
+ACTIVE: set[int] = set()
+
+
 def run(args: list[str], cwd: Path | None = None, env: dict | None = None, input: str | None = None,
         timeout: float | None = None, check: bool = False, stderr_apart: bool = False) -> subprocess.CompletedProcess:
     """Runs a command in its own process group, so a timeout stops everything it started (`kill_tree`); without a token
-    unless `env` gives one. Its stderr goes into stdout unless `stderr_apart`."""
-    process = subprocess.Popen(args, cwd=cwd, env=tokenless_env() if env is None else env, text=True,
-                               start_new_session=True,
-                               stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
-                               stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE if stderr_apart else subprocess.STDOUT)
-    try:
-        out, err = process.communicate(input, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        kill_tree(process.pid)
-        out, err = process.communicate()
-        err = (err or "") + f"\n[timed out after {timeout / 60:.0f} min]"
+    unless `env` gives one. Its stderr goes into stdout unless `stderr_apart`. Its output goes to files, not pipes: a
+    helper it left running (in a session of its own, out of reach) that holds them open doesn't keep `run` waiting
+    once the command itself ended. Whatever ends `run` (a timeout, a signal's exception), the command's group is
+    killed first."""
+    with tempfile.TemporaryFile() as out_file, tempfile.TemporaryFile() as err_file:
+        process = subprocess.Popen(args, cwd=cwd, env=tokenless_env() if env is None else env,
+                                   start_new_session=True,
+                                   stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
+                                   stdout=out_file, stderr=err_file if stderr_apart else subprocess.STDOUT)
+        ACTIVE.add(process.pid)
+        timed_out = False
+        try:
+            process.communicate(None if input is None else input.encode(), timeout=timeout)
+        except subprocess.TimeoutExpired:
+            kill_tree(process.pid)
+            timed_out = True
+        finally:  # what it left running in its group (an agent's background job) ends with it
+            if process.pid > 1:
+                with contextlib.suppress(OSError):
+                    os.killpg(process.pid, signal.SIGKILL)
+            if process.returncode is None:
+                process.wait()
+            ACTIVE.discard(process.pid)
+        out, err = (text_of(f) for f in (out_file, err_file))
+    if timed_out:
+        err += f"\n[timed out after {timeout / 60:.0f} min]"
         process.returncode = 124
-    if process.pid > 1:  # what it left running in its group (an agent's background job) ends with it
-        with contextlib.suppress(OSError):
-            os.killpg(process.pid, signal.SIGKILL)
-    result = subprocess.CompletedProcess(args, process.returncode, out, err or "")
+    result = subprocess.CompletedProcess(args, process.returncode, out, err)
     if check and result.returncode:
         raise RuntimeError(f"{' '.join(args[:3])} failed ({result.returncode}):\n{(out + result.stderr)[-3000:]}")
     return result
+
+
+def text_of(file) -> str:
+    """A command's output file as text: UTF-8 (a byte that isn't, replaced), its line ends as `\\n`."""
+    file.seek(0)
+    return file.read().decode(errors="replace").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def kill_tree(root: int) -> None:
@@ -430,9 +453,10 @@ def push(refspec: str, cwd: Path) -> bool:
 
 def own_commit(cwd: Path, head: str, base: str, number: int) -> str:
     """The one commit publish pushes for the build's verified `head` (`verify_bundle`): `head`'s tree, on the commit of
-    `base` where the branch leaves it (their one merge-base: the base's tip, `verify_bundle`), its message and author the pipeline's (PUBLISHER), dated
-    now. The build's commits are its word, as its report is: pushed as they are, a "Fixes #N" in a message closes issue
-    N when the branch merges, a "[skip ci]" skips the quality gate's runs, and an author or a trailer names anyone."""
+    `base` where the branch leaves it (their one merge-base: the base's tip, `verify_bundle`), its message and author
+    the pipeline's (PUBLISHER), dated now. The build's commits are its word, as its report is: pushed as they are, a
+    "Fixes #N" in a message closes issue N when the branch merges, a "[skip ci]" skips the quality gate's runs, and an
+    author or a trailer names anyone."""
     start = git("merge-base", f"refs/remotes/origin/{base}", head, cwd=cwd)
     message = (f"Agent pipeline: the work for issue #{number}\n\nBuilt on {base} by the agent pipeline, as one commit: "
                f"its draft PR quotes the build's report.\n\n{TRAILER}\n")
@@ -513,16 +537,19 @@ def fetch_base(base: str) -> str:
 
 
 def prepare(base: str, branch: str) -> str:
-    """The clone on `branch` at `base`'s tip, clean. That commit."""
-    if not (WORK / ".git").exists():
-        WORK.parent.mkdir(parents=True, exist_ok=True)
-        run([*GIT, "clone", "-q", URL, str(WORK)], check=True)
-    git("remote", "set-url", "origin", URL)
+    """A fresh clone on `branch` at `base`'s tip: nothing of the last build's is kept (the agents could change all of
+    it: its git configuration, what is ignored, .build and ThirdParty, which the next build compiles and links). That
+    commit."""
+    if WORK.exists():
+        run(["chmod", "-R", "u+w", str(WORK)])  # a folder an agent made read-only
+        shutil.rmtree(WORK, ignore_errors=True)
+        if WORK.exists():
+            raise Stuck(f"The last build's clone ({WORK.name}) can't be removed.")
+    WORK.parent.mkdir(parents=True, exist_ok=True)
+    run([*GIT, "clone", "-q", URL, str(WORK)], check=True)
     set_author(WORK)
-    git("merge", "--abort", check=False)
     at = fetch_base(base)
     git("checkout", "-q", "-f", "-B", branch, f"refs/remotes/origin/{base}")
-    git("clean", "-q", "-ffdx", "-e", "ThirdParty/", "-e", ".build/")
     SCRATCH.mkdir(parents=True, exist_ok=True)
     return at
 
@@ -700,6 +727,9 @@ def stopped(signum: int, frame) -> None:
     is its own deadline (BUDGET): it stops as stuck, with its work so far (`give_up`). SIGINT and SIGTERM are the
     runner's, for a cancelled job: it ends, leaving no result (publish says it ended without one)."""
     kill_tree(os.getpid())
+    for group in ACTIVE - {0, 1}:  # the commands' groups, even when `ps` listed nothing
+        with contextlib.suppress(OSError):
+            os.killpg(group, signal.SIGKILL)
     if signum == signal.SIGALRM:
         raise Stuck(f"Out of time: the build stops after {BUDGET} minutes, before its job's limit.")
     log(f"stopped ({signal.Signals(signum).name}): everything the build started is killed")

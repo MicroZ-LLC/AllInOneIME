@@ -354,6 +354,24 @@ class BaseRef(Repo):
         self.assertEqual(self.sh("git", "symbolic-ref", "HEAD", cwd=clone), f"refs/heads/{BRANCH}")
         self.assertEqual(self.sh("git", "status", "--porcelain", "--ignored", cwd=clone), "")
 
+    def test_prepare_keeps_nothing_of_the_last_build(self):
+        """Loop 3 (3): the clone is the agents' between builds: its git configuration (an `insteadOf`, a filter, an
+        fsmonitor command), .build and ThirdParty (what the next build compiles and links) and what is ignored there.
+        `prepare` starts each build from a fresh clone: none of it is there after."""
+        clone = self.tmp / "agent-clone"
+        self.in_folder(clone)
+        pipeline.prepare(BASE, BRANCH)
+        self.sh("git", "config", "pipeline.planted", "yes", cwd=clone)
+        for path in (".build/debug/planted", "ThirdParty/librime/planted", "Sources/planted.o"):
+            (clone / path).parent.mkdir(parents=True, exist_ok=True)
+            (clone / path).write_text("x\n")
+        (clone / ".build/debug").chmod(0o500)  # a folder it can't write to
+        self.addCleanup(lambda: (clone / ".build/debug").exists() and (clone / ".build/debug").chmod(0o700))
+        self.assertEqual(pipeline.prepare(BASE, BRANCH), self.tip)
+        self.assertEqual(subprocess.run(["git", "config", "pipeline.planted"], cwd=clone, capture_output=True,
+                                        text=True).stdout, "")
+        self.assertEqual([p for p in (".build", "ThirdParty", "Sources/planted.o") if (clone / p).exists()], [])
+
     def test_the_scratch_clone_holds_the_base_alone(self):
         """P6: publish's scratch clone has the base's branch and nothing else of the repository: no other branch, no
         tag, no files written out."""
