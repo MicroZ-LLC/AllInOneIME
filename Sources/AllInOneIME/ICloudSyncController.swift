@@ -38,6 +38,9 @@ final class ICloudSyncController: ObservableObject {
     @Published private(set) var folderExists = false
     /// Values from iCloud not applied here, by key.
     @Published private(set) var refused: [String: ICloudSync.Problem] = [:]
+    /// Why the last run couldn't sync the recent questions (their file here isn't a questions file and couldn't be set
+    /// aside: the core's `Report.questionsError`), the rest synced; nil when they synced or wait for nothing of theirs.
+    @Published private(set) var questionsError: String?
     /// A run is going on (on the sync queue).
     @Published private(set) var running = false
 
@@ -217,6 +220,7 @@ final class ICloudSyncController: ObservableObject {
         folderExists = exists
         lastSync = state.lastSync
         refused = report.refused
+        questionsError = report.questionsError
         switch report.outcome {
         case .off: status = .off
         case .unavailable: status = .unavailable
@@ -261,6 +265,7 @@ final class ICloudSyncController: ObservableObject {
         if let aside = report.questionsSetAside {
             log.error("iCloud sync: the recent questions on this Mac couldn't be read; set aside as \(aside, privacy: .public)")
         }
+        if let error = report.questionsError { log.error("iCloud sync: recent questions not set aside, tried again next time: \(error, privacy: .private)") }
         if !report.applied.isEmpty || !report.uploaded.isEmpty {
             log.notice("iCloud sync: \(report.applied.count) in, \(report.uploaded.count) out")
         }
@@ -435,7 +440,10 @@ final class ICloudSyncController: ObservableObject {
         facts.available = engine.folder.isAvailable
         let state = ICloudSync.State.load(from: engine.stateURL)
         facts.lastSync = state.lastSync
-        if case let .failed(message) = status { facts.lastError = message }
+        // A run that synced the rest while the recent questions wait for their file to be set aside: that error.
+        if case let .failed(message) = status { facts.lastError = message } else if let questionsError {
+            facts.lastError = tr("最近的问题没能同步：\(questionsError)", "Recent questions didn't sync: \(questionsError)")
+        }
         facts.waiting = status == .waiting
         facts.refused = state.rejected.mapValues(\.problem)
         facts.checked = Date()
