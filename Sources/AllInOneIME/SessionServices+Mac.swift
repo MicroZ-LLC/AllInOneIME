@@ -93,7 +93,8 @@ extension SessionServices {
         services.loadQuestionHistory = { QuestionHistoryStore.history }
         // A question is kept only with "Remember recent questions" on in the config file as it parses now: never by the
         // defaults while it doesn't (on by default), nor by the settings as they were while a change is still being read
-        // (`LiveConfig.whenRead`); and never while they're being forgotten (`QuestionHistoryStore.record`).
+        // (`LiveConfig.whenRead`); and never while they're being forgotten, until Remember is turned on again
+        // (`QuestionHistoryStore.record`).
         services.recordQuestion = { entry in
             LiveConfig.whenRead {
                 let latest = LiveConfig.latest

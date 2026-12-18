@@ -96,9 +96,10 @@ that goes on, replaces the saved one.
 
 - They're kept only on this Mac (see Privacy): not while secure input is on, and never for questions on selected text.
 - Settings → AI → AI Commands → "Remember recent questions" turns it off (`rememberQuestions` in the config); turned off there,
-  it deletes them too, for good: from that moment none of them is listed (also in a field where `@question` is open, or a
-  draft kept for its field), and an answer still on its way isn't kept. Until the file is deleted, the row under the switch
-  says so rather than "No questions saved."; quitting waits for it, and a delete cut short (a crash) or one that failed is
-  finished the next time AllInOneIME starts, before anything lists or syncs them. Turned off through the settings search's
+  it deletes them on this Mac too, for good: from that moment none of them is listed (also in a field where `@question` is
+  open, or a draft kept for its field), and an answer still on its way isn't kept. Until the file is deleted, the row under
+  the switch says so rather than "No questions saved."; quitting waits for it, and a delete cut short (a crash) or one that
+  failed is finished the next time AllInOneIME starts, before anything lists or syncs them. Turned on again before then, it
+  stays on, also when AllInOneIME starts again, and the questions you ask from then on are kept. Turned off through the settings search's
   Change: … (see [Settings](settings.md#settings-new)), they're kept, so
   that undoing it puts back exactly what was (its preview says so); "Forget (N)" deletes them.

@@ -5,7 +5,8 @@ extension SettingsModel {
     /// "Remember recent questions" switched in the window: off deletes the ones kept (on this Mac only: no Clear for the
     /// other Macs), for good (`QuestionHistoryStore.forget`). Only from the switch: a config read again with it off (the
     /// Assistant turned it off, and may still undo that; another Mac's, through iCloud) keeps them. On again while that
-    /// forget isn't done: what it forgets stays forgotten (`QuestionHistoryStore.rememberTurnedOn`).
+    /// forget isn't done: what it forgets stays forgotten, and Remember stays on, also at the next launch, with the
+    /// questions asked from then on (`QuestionHistoryStore.rememberTurnedOn`, before the window's save).
     func setRememberQuestions(_ on: Bool) {
         store.setRememberQuestions(on)
         if on, ownsQuestions { QuestionHistoryStore.rememberTurnedOn() }
