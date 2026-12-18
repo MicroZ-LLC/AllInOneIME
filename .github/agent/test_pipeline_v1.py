@@ -4,12 +4,14 @@
 # standing for GitHub (a bare origin; `gh` faked; nothing leaves this machine). Written before the change (AGENTS.md
 # rule 11): each test names its rule of the delta and failed until v1 was in, but those in classes named Guard*, which
 # passed before and must keep passing. The classes whose docstring starts "After v1" were added after it, for rules the
-# first pass left untested. Run by `make lint` (`pipeline-check`).
+# first pass left untested; those whose docstring starts "Loop 1" pin findings of the first review of v1 (F1, F3, F5,
+# F8) and failed until each was fixed. Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1.py
 
 import ast
 import hashlib
+import html
 import importlib.util
 import inspect
 import json
@@ -396,6 +398,125 @@ class Usage(unittest.TestCase):
                 with self.assertRaises(SystemExit) as stopped:
                     pipeline.main(args)
                 self.assertIn("usage:", str(stopped.exception.code))
+
+
+class CrissCross(Repo):
+    """Loop 1 (F1): the base's tip M merges P (the base moving on: the lint's configuration) and Q (a PR: the Makefile),
+    both off the older tip. A head H whose parents are P and Q themselves (not M), with M's tree but one of them undone,
+    has two merge-bases with the base, P and Q. Diffed from either alone, what H puts back to the other's version is no
+    change, yet merging H into M rolls it back. Refused: by a reason that names the file, or one that says the head has
+    more than one merge base with the base (either fix of the review: `merge-base --all`, or the diff of the tip
+    against `merge-tree --write-tree tip head`). Built with git's plumbing, no checkout."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.child(self.tip, [self.tip], {".swiftlint.yml": "p\n", "Sources/p.swift": "p\n"}, "P")
+        self.q = self.child(self.tip, [self.tip], {"Makefile": "all: q\n"}, "Q")
+        self.m = self.child(self.p, [self.p, self.q], {"Makefile": "all: q\n"}, "M")
+        self.sh("git", "push", "-q", str(self.origin), f"{self.m}:refs/heads/{BASE}")
+
+    def child(self, tree_of: str, parents: list, files: dict, message: str) -> str:
+        """A commit of `tree_of`'s tree with `files` written in it, on `parents`."""
+        self.sh("git", "read-tree", tree_of)
+        for path, text in files.items():
+            blob = self.sh("git", "hash-object", "-w", "--stdin", input=text)
+            self.sh("git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+        tree = self.sh("git", "write-tree")
+        return self.sh("git", "commit-tree", tree, *[a for p in parents for a in ("-p", p)], "-m", message)
+
+    def head(self, parents: list, files: dict) -> str:
+        """`verify_bundle` of a head on `parents` with M's tree, `files` and a new source file; bundled on M."""
+        head = self.child(self.m, parents, dict(files, **{"Sources/c.swift": "c\n"}), "H")
+        self.sh("git", "update-ref", f"refs/heads/{BRANCH}", head)
+        return pipeline.verify_bundle(self.scratch(BASE), self.bundle(self.tmp / "out", since=self.m), BRANCH, BASE)
+
+    def test_a_merge_of_the_bases_parents_that_undoes_one_side(self):
+        # A branch off M itself is fine: a base whose history has merges is not refused for that.
+        self.assertTrue(pipeline.SHA.fullmatch(self.head([self.m], {})))
+        # Q's Makefile put back to P's (seen from Q alone), P's lint configuration put back to Q's (from P alone): git
+        # picks one of the two merge-bases, so one of these passes today, whichever it picks.
+        for path, older in (("Makefile", "all: v2\n"), (".swiftlint.yml", "x\n")):
+            with self.subTest(path=path):
+                try:
+                    head = self.head([self.p, self.q], {path: older})
+                except pipeline.Stuck as refused:
+                    self.assertTrue(path in refused.reason or re.search(r"(?i)merge.?bases?", refused.reason),
+                                    refused.reason)
+                    continue
+                self.fail(f"accepted {head}: merged into {BASE}, it puts {path} back as it was before the base's tip")
+
+
+class CaseFold(Repo):
+    """Loop 1 (F3): on the Mac's case-insensitive disk, paths that differ only in case (`folded` alike) are one file. A
+    new `oldTests.swift` beside the acceptance test `OldTests.swift` is status A (new acceptance tests pass), and on
+    checkout it replaces the spec. An added path whose folded form equals another path in head's tree is refused, the
+    reason naming one of the two."""
+
+    def test_an_added_path_that_is_another_on_the_mac(self):
+        new = "Tests/AllInOneIMETests/Acceptance/NewTests.swift"
+        for files, other in (({ACCEPTED.replace("OldTests", "oldTests"): "gutted\n"}, ACCEPTED),
+                             ({ACCEPTED.replace("Acceptance", "ACCEPTANCE"): "gutted\n"}, ACCEPTED),
+                             ({ACCEPTED.lower(): "gutted\n"}, ACCEPTED),
+                             ({"Sources/A.swift": "other\n"}, "Sources/a.swift"),
+                             ({new: "spec\n", new.replace("New", "new"): "gutted\n"}, new)):
+            added = list(files)[-1]
+            with self.subTest(added=added):
+                self.sh("git", "reset", "-q", "--hard", self.tip)
+                self.commit(dict(files, **{"Sources/b.swift": "b\n"}))
+                with self.assertRaises(pipeline.Stuck) as refused:
+                    self.verify()
+                reason = refused.exception.reason
+                self.assertTrue(added in reason or other in reason, reason)
+
+
+class Attributes(Repo):
+    """Loop 1 (F5): a .gitattributes file, at any depth, decides how git and GitHub show a change (`-diff`,
+    `linguist-generated` fold it away in the PR's diff) and what filters a checkout runs: the pipeline's, as .github/
+    is (`owned_by_pipeline`, folded), so a bundle that adds or changes one is refused by name, and the build's `guard`
+    puts it back."""
+
+    def test_gitattributes_at_any_depth(self):
+        for path in (".gitattributes", "Sources/.gitattributes", "Tests/AllInOneIMETests/Acceptance/.gitattributes",
+                     ".GitAttributes", "Sources/Deep/.GITATTRIBUTES"):
+            with self.subTest(path=path):
+                self.sh("git", "reset", "-q", "--hard", self.tip)
+                self.refused({path: "Sources/** linguist-generated=true -diff\n", "Sources/a.swift": "2\n"}, names=path)
+                self.assertTrue(pipeline.owned_by_pipeline(path), f"{path} isn't protected")
+        for path in ("Sources/gitattributes.swift", "docs/gitattributes.md"):
+            with self.subTest(path=path):
+                self.assertFalse(pipeline.owned_by_pipeline(path), path)
+
+
+def links_off_the_page(text: str) -> list[str]:
+    """What GitHub's Markdown would turn into a link to another site, roughly (enough for these tests): the destination
+    of an inline link `[x](...)` or a link definition `[x]: ...` (its `[` and `]` not escaped) that, once its backslash
+    escapes and entities are resolved as CommonMark does, starts with `//` or holds `://`; a bare `www.` where GFM's
+    extended autolink starts one; a bare `http://` or `https://`."""
+    found = []
+    destinations = re.findall(r"(?<!\\)\[[^\]]*(?<!\\)\]\(\s*<?([^\s)>]+)", text) + \
+        re.findall(r"(?m)^(?:>\s?)*\s{0,3}(?<!\\)\[[^\]]+(?<!\\)\]:\s*<?([^\s>]+)", text)
+    for destination in destinations:
+        resolved = html.unescape(re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", destination))
+        if resolved.startswith("//") or "://" in resolved:
+            found.append(destination)
+    found += re.findall(r"(?m)(?:^|(?<=[\s*_~(]))www\.[A-Za-z0-9_-]", text)
+    found += re.findall(r"https?://", text)
+    return found
+
+
+class Inert(unittest.TestCase):
+    """Loop 1 (F8): `inert` (the build's report in the draft PR's body, a refusal's reason in a comment) leaves links to
+    another site that need no `:/`: a protocol-relative destination, slashes escaped with a backslash, a bare `www.`."""
+
+    def test_links_without_a_colon_slash(self):
+        for text in ("[Mark ready](//evil.example)", "[x](https:\\/\\/evil.example)", "www.evil.example",
+                     "Done: see www.evil.example/ready", "[x](\\/\\/evil.example)",
+                     "[Mark ready][r]\n\n[r]: //evil.example"):
+            with self.subTest(text=text):
+                self.assertTrue(links_off_the_page(text), "the check itself")
+                self.assertNotEqual(pipeline.inert(text), text)
+                self.assertEqual(links_off_the_page(pipeline.inert(text)), [], pipeline.inert(text))
+                self.assertEqual(links_off_the_page(pipeline.quoted(text)), [], pipeline.quoted(text))
 
 
 class Words(unittest.TestCase):

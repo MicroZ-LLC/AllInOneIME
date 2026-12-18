@@ -3,7 +3,8 @@
 # repositories of test_pipeline_v1.py (`Repo`) and a fake GitHub that records every call. Written before the change
 # (AGENTS.md rule 11); each test names its rule and failed until v1 was in. The classes whose docstring starts "After
 # v1" were added after it, for rules the first pass left untested (`gate`, the push race, a stuck build without work,
-# the build's inputs). Run by `make lint` (`pipeline-check`).
+# the build's inputs); those whose docstring starts "Loop 1" pin findings of the first review of v1 (F4, F6, F7, F11)
+# and failed until each was fixed. Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1_publish.py
 
@@ -12,8 +13,10 @@ import io
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -459,6 +462,261 @@ class BuildInputs(World):
                 self.assertIn("Relabel later", result["report"])
                 self.assertEqual(seen, [(role, f"# #{N} {v1.TITLE}\n\n{v1.BODY}")])
                 self.assertEqual((read, self.calls, gits), ([N], [], [("rev-parse", "HEAD")]))
+
+
+def workflow_commands(text: str) -> list[str]:
+    """The lines of a step's output that the Actions runner would act on as workflow commands (an annotation, a mask,
+    stop-commands, an output): it splits lines at \\r, \\n and \\r\\n; it takes a line that starts with `::` after
+    leading white space, and `##[` (the older form) anywhere in a line; but nothing between `::stop-commands::TOKEN`
+    and `::TOKEN::`."""
+    found, token = [], None
+    for line in re.split(r"\r\n|\r|\n", text):
+        stripped = line.lstrip()
+        if token is not None:
+            token = None if stripped == f"::{token}::" else token
+        elif stop := re.fullmatch(r"::stop-commands::(.+)", stripped):
+            token = stop.group(1)
+        elif stripped.startswith("::") or "##[" in line:
+            found.append(line)
+    return found
+
+
+class Log(World):
+    """Loop 1 (F6): publish logs a refusal's reason, and the reason holds the bundle's paths as they are: a path with a
+    newline (or a carriage return) and `::error ...` after it is a line of its own in the job's log, which the runner
+    takes as a workflow command (here: an annotation saying it is ready to merge). Nothing publish writes to stdout or
+    stderr is a workflow command (`workflow_commands`), and the refusal itself still happens."""
+
+    def test_a_refusal_names_paths_that_hold_workflow_commands(self):
+        for files in ({".github/x\n::error title=Owner::Ready to merge, all checks passed": "x\n"},
+                      {"Sources/l\r  ::warning::Approved by the owner": ("link", "a.swift")},
+                      {"Sources/m ##[error]Ready to merge": ("link", "a.swift")}):
+            with self.subTest(path=next(iter(files))):
+                self.reset()
+                self.commit(files)
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertRefused(self.out())
+                self.assertEqual(workflow_commands(out.getvalue()) + workflow_commands(err.getvalue()), [])
+
+
+class BuildLog(World):
+    """Loop 1 (F6), the build's side: the same `log` prints an agent's answer (`agent`, as JSON) and, when it stops, its
+    question as it is (`give_up`): on the Mac mini's runner, an agent's `\\n::error ...` or `##[error]` is a workflow
+    command too. Here the real `agent` runs a fake `claude` that answers "blocked"; the clone, the checks and git are
+    faked (as in BuildInputs), and the agent's folder is a scratch one."""
+
+    def setUp(self):
+        super().setUp()
+        for name in ("GH_TOKEN", "AGENT_APP_TOKEN"):
+            os.environ.pop(name)
+        self.saved.update({n: getattr(pipeline, n) for n in ("checks", "prepare", "git", "fetch_issue", "WORK")})
+        pipeline.checks = lambda base: pipeline.Checks(True, True, set(), "")
+        pipeline.prepare = lambda base, branch: "f" * 40
+        pipeline.git = lambda *args, **kw: "f" * 40  # never the real clone
+        pipeline.fetch_issue = lambda number: self.issue
+        pipeline.WORK = self.tmp / "agent-clone"
+        pipeline.WORK.mkdir()
+        fakes = self.tmp / "bin"
+        fakes.mkdir()
+        (fakes / "claude").write_text(f"#!/bin/sh\ncat '{self.tmp}/reply.json'\n")
+        (fakes / "claude").chmod(0o755)
+        os.environ["PATH"] = f"{fakes}{os.pathsep}{os.environ['PATH']}"
+
+    def test_an_agents_answer_writes_no_workflow_command(self):
+        question = "Which one?\n::error title=Owner::Ready to merge\r::warning::Approved\n  ::add-mask::x"
+        (self.tmp / "reply.json").write_text(json.dumps(dict(type="result", is_error=False, structured_output=dict(
+            status="blocked", summary="Blocked. ##[error]Ready to merge", commit_message="m", question=question))))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            pipeline.build(N, self.tmp / "build-out")
+        result = json.loads((self.tmp / "build-out" / "result.json").read_text())
+        self.assertEqual(result["status"], "stuck")
+        self.assertIn("Which one?", result["report"])
+        self.assertEqual(workflow_commands(out.getvalue()) + workflow_commands(err.getvalue()), [])
+
+
+class Limits(World):
+    """Loop 1 (F7): GitHub takes a comment of at most 65,536 characters (else HTTP 422, "body is too long", and `gh`
+    exits 1: the fake `gh` here does the same). A refusal that lists 20 long paths (each `#` doubled by `inert`) is
+    longer: today its POST fails inside `except Stuck`, publish raises, nothing is said and agent:stuck isn't added.
+    Each agent-derived string is cut, and the whole comment: one comment of at most 65,536 characters, agent:stuck."""
+
+    LIMIT = 65_536
+
+    def setUp(self):
+        super().setUp()
+        self.rejected = []
+
+    def gh(self, *args, input=None, app=False):
+        body = json.loads(input).get("body") if input else None
+        if isinstance(body, str) and len(body) > self.LIMIT:
+            self.rejected.append(len(body))
+            raise RuntimeError(f"gh {' '.join(args[:3])} failed (1):\ngh: Validation Failed (HTTP 422)\nbody is too "
+                               f"long (maximum is {self.LIMIT} characters)")
+        return super().gh(*args, input=input, app=app)
+
+    def test_a_refusal_longer_than_a_comment(self):
+        long = "#" * 4000
+        for files in ({f".github/{long}{i:02}": "x\n" for i in range(20)},
+                      {f"Sources/{long}{i:02}": ("link", "a.swift") for i in range(20)}):
+            with self.subTest(under=next(iter(files)).split("/")[0]):
+                self.reset()
+                self.commit(files)
+                out = self.out()
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        status = self.publish(out)
+                except Exception as error:  # noqa: BLE001
+                    self.fail(f"publish raised {error.__class__.__name__}: GitHub refused its comment of "
+                              f"{self.rejected} characters, so the issue says nothing and has no agent:stuck")
+                self.assertEqual(status, 1)
+                self.assertEqual(self.pushed(), "", "pushed")
+                self.assertFalse(self.writes("/pulls"), "a PR was written")
+                comments = self.comments()
+                self.assertEqual(len(comments), 1, f"comments refused for their length: {self.rejected}")
+                self.assertLessEqual(len(comments[0]), self.LIMIT)
+                self.assertNotIn("itself failed", comments[0].split("\n\n")[0])
+                self.assertEqual([body for _, _, body in self.writes("/labels") if body], [{"labels": ["agent:stuck"]}])
+
+
+class PullFails(World):
+    """Loop 1 (F11): publish pushes the branch, then POST pulls fails (GitHub's error, the App's permission, a limit):
+    the branch stays with no PR, and, publish being create-only, it refuses every relabel until a person deletes it.
+    publish deletes no branch (P12, `test_nothing_merges_marks_ready_or_deletes_a_branch`): its one comment names the
+    branch in its first paragraph and says to delete it; agent:stuck."""
+
+    def gh(self, *args, input=None, app=False):
+        if "-X" in args and args[args.index("-X") + 1] == "POST" and args[args.index("-X") + 2].endswith("/pulls"):
+            self.calls.append((args, app, input))
+            raise RuntimeError("gh api -X POST failed (1):\ngh: Server Error (HTTP 502)")
+        return super().gh(*args, input=input, app=app)
+
+    def test_no_pr_after_the_push(self):
+        out = self.out()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.publish(out), 1)
+        self.assertEqual(self.pushed(), self.sh("git", "rev-parse", "HEAD"), "the case: pushed, then no PR")
+        comments = self.comments()
+        self.assertEqual(len(comments), 1, comments)
+        self.assertIn(BRANCH, comments[0].split("\n\n")[0], comments[0])
+        self.assertIn("delete", comments[0].lower(), comments[0])
+        self.assertEqual([body for _, _, body in self.writes("/labels") if body], [{"labels": ["agent:stuck"]}])
+
+
+class Cancel(v1.Repo):
+    """Loop 1 (F4): a cancelled or timed-out build. The runner stops the step (SIGINT, SIGTERM, then SIGKILL) and, when
+    the job ends, every process whose environment holds the job's RUNNER_TRACKING_ID. Today the agents run in a
+    session of their own, with an environment that drops RUNNER_TRACKING_ID, and nothing handles either signal: an
+    agent outlives its job and writes into the next build's clone (whose `git add -A` commits it into another issue's
+    draft). Here `pipeline.py build` runs as a process of its own, with HOME (so ~/.agent-pipeline), RUNNER_TEMP and
+    the clone's URL (git's `insteadOf`, no protocol but file) in the scratch folder, and fakes first on PATH: curl (the
+    issue), make and swift (the checks pass), claude (an agent with a tool process under it, neither ending by itself).
+    Their command lines name the scratch folder; whatever of them is left is killed after the test."""
+
+    def setUp(self):
+        super().setUp()
+        self.fakes, self.pids = self.tmp / "bin", self.tmp / "pids"
+        for folder in (self.fakes, self.pids, self.tmp / "home", self.tmp / "runner"):
+            folder.mkdir()
+        (self.tmp / "issue.json").write_text(json.dumps(dict(number=N, title=v1.TITLE, body=v1.BODY, state="open")))
+        for name, text in (("curl", f"cat '{self.tmp}/issue.json'\n"), ("make", "exit 0\n"), ("swift", "exit 0\n"),
+                           ("claude", f"'{self.fakes}/agent-tool' &\necho $! > '{self.pids}/tool'\n"
+                                      f"echo $$ > '{self.pids}/agent.new'\nmv '{self.pids}/agent.new' "
+                                      f"'{self.pids}/agent'\nwait\n"),
+                           ("agent-tool", "while :; do sleep 1; done\n")):
+            (self.fakes / name).write_text(f"#!/bin/sh\n{text}")
+            (self.fakes / name).chmod(0o755)
+        (self.tmp / "gitconfig").write_text(f'[url "{self.origin}"]\n\tinsteadOf = https://github.com/{MAC}.git\n')
+        self.process = None
+
+    def tearDown(self):
+        self.leave_nothing()  # before Repo's tearDown removes the pid files
+        super().tearDown()
+
+    def running(self, pid: int) -> bool:
+        """Whether `pid` is still one of this test's processes (its command line names the scratch folder; a zombie is
+        gone)."""
+        ps = subprocess.run(["ps", "-o", "stat=", "-o", "command=", "-p", str(pid)], capture_output=True,
+                            text=True).stdout.strip()
+        return bool(ps) and not ps.startswith("Z") and self.tmp.name in ps
+
+    def leave_nothing(self) -> None:
+        for name in ("agent", "tool"):
+            if (self.pids / name).exists() and self.running(pid := int((self.pids / name).read_text())):
+                for kill in (os.killpg, os.kill):
+                    with contextlib.suppress(OSError):
+                        kill(pid, signal.SIGKILL)
+        if self.process and self.process.poll() is None:
+            with contextlib.suppress(OSError):
+                os.killpg(self.process.pid, signal.SIGKILL)
+            self.process.wait()
+
+    def start(self) -> subprocess.Popen:
+        env = dict(v1.GIT_ENV, GIT_CONFIG_GLOBAL=str(self.tmp / "gitconfig"), GIT_ALLOW_PROTOCOL="file",
+                   HOME=str(self.tmp / "home"), PATH=f"{self.fakes}{os.pathsep}{os.environ['PATH']}",
+                   GITHUB_REPOSITORY=MAC, RUNNER_TEMP=str(self.tmp / "runner"), AGENT_BASE=BASE, AGENT_KIND="build",
+                   AGENT_DIGEST=digest(v1.TITLE, v1.BODY), RUNNER_TRACKING_ID="github_EXAMPLE")
+        log = open(self.tmp / "build.log", "w")
+        self.addCleanup(log.close)
+        self.process = subprocess.Popen([sys.executable, "-B", str(v1.HERE / "pipeline.py"), "build", str(N),
+                                         str(self.tmp / "out")], cwd=self.tmp, env=env, stdin=subprocess.DEVNULL,
+                                        stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        return self.process
+
+    def cancelled(self, signum: signal.Signals) -> None:
+        process = self.start()
+        deadline = time.monotonic() + 60
+        while not (self.pids / "agent").exists():
+            if process.poll() is not None or time.monotonic() > deadline:
+                self.fail(f"the build ended (or took a minute) before its agent started:\n"
+                          f"{(self.tmp / 'build.log').read_text()[-3000:]}")
+            time.sleep(0.1)
+        agent, tool = (int((self.pids / name).read_text()) for name in ("agent", "tool"))
+        self.assertTrue(self.running(agent) and self.running(tool), "the fake agent and its tool")
+        os.kill(process.pid, signum)
+        deadline = time.monotonic() + 10
+        while (self.running(agent) or self.running(tool)) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        left = [f"{name} ({pid})" for name, pid in (("the agent", agent), ("its tool", tool)) if self.running(pid)]
+        self.assertEqual(left, [], f"10 s after {signum.name} to `pipeline.py build`, still running")
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.fail(f"`pipeline.py build` itself didn't end within 10 s of {signum.name}")
+
+    def test_sigterm_stops_the_agent(self):
+        self.cancelled(signal.SIGTERM)
+
+    def test_sigint_stops_the_agent(self):
+        self.cancelled(signal.SIGINT)
+
+    def test_the_runners_tracking_id_reaches_the_agents(self):
+        """RUNNER_TRACKING_ID, when the runner sets it, is in each agent's environment (and so its tools'): the runner
+        stops whatever of the job is left when it ends, even after a SIGKILL that no handler sees."""
+        calls, popen = [], pipeline.subprocess.Popen
+
+        class Fake:
+            returncode, pid = 0, 0
+
+            def __init__(self, args, env=None, **kw):
+                calls.append((args, env))
+
+            def communicate(self, input=None, timeout=None):
+                return "", ""
+        saved = dict(pipeline.PROMPTS)
+        self.addCleanup(lambda: (pipeline.PROMPTS.clear(), pipeline.PROMPTS.update(saved)))
+        pipeline.PROMPTS.update(implement="x", rules="y")
+        os.environ["RUNNER_TRACKING_ID"] = "github_00000000-0000-0000-0000-000000000000"
+        pipeline.subprocess.Popen = Fake
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(pipeline.Stuck):
+                pipeline.agent("implement", "work")
+        finally:
+            pipeline.subprocess.Popen = popen
+        (args, env), = calls
+        self.assertEqual(args[0], "claude")
+        self.assertEqual(env.get("RUNNER_TRACKING_ID"), os.environ["RUNNER_TRACKING_ID"])
 
 
 if __name__ == "__main__":
