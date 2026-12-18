@@ -2,7 +2,8 @@
 # The agent pipeline v1's workflows read as data (aio-notes/gpt-079/pipeline-v1-delta.md W1–W7, T13–T17): one workflow
 # of three jobs (gate, build, publish), where each secret, token and runner is, and the draft rule of quality.yml and
 # the checkout of wiki-zh.yml. Written before the change (AGENTS.md rule 11): each test names its rule and failed until
-# v1 was in, but those in the class Guards, which passed before and must keep passing. Reads YAML with
+# v1 was in, but those in the class Guards, which passed before and must keep passing; the classes whose docstring
+# starts "Loop 3 (n)" pin the third review's finding n (Policy: the rules whole, run against tables). Reads YAML with
 # test_pipeline_workflows.py's reader. Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1_workflows.py
@@ -42,9 +43,18 @@ def steps(job: dict) -> list:
     return job.get("steps") or []
 
 
-def all_workflows():
-    for path in sorted(WORKFLOWS.glob("*.yml")):
+def all_workflows(folder: Path = WORKFLOWS):
+    """Every workflow GitHub runs: both of its extensions."""
+    for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]):
         yield path.name, path.read_text(), read_yaml(path)
+
+
+def shell(script: str, env: dict, path: str | None = None) -> subprocess.CompletedProcess:
+    """A step's `run` script as the runner runs it (bash -e), with `env` and, first on PATH, `path`."""
+    env = dict(os.environ, **env)
+    if path:
+        env["PATH"] = f"{path}{os.pathsep}{env['PATH']}"
+    return subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
 
 
 class Agent(unittest.TestCase):
@@ -223,6 +233,104 @@ class ChangedPaths(unittest.TestCase):
         self.assertEqual(ran.returncode, 0, ran.stderr)
         self.assertEqual(workflow_commands(ran.stdout) + workflow_commands(ran.stderr), [], ran.stdout)
         self.assertEqual(output.read_text().split(), ["mac=true", "update=false"])
+
+
+class Policy(unittest.TestCase):
+    """Loop 3 (11): the rules whole, not fragments of their text. The jobs' dependencies, conditions, outputs and the
+    environment each script gets, exactly; the gate's role step and the quality gate's decision run (bash) against a
+    table: roles (with `gh` faked), draft states, the scope's outputs and the jobs' results; and every workflow file,
+    `.yml` or `.yaml`, is read."""
+
+    def setUp(self):
+        self.agent = read_yaml(AGENT)["jobs"]
+        self.quality = read_yaml(WORKFLOWS / "quality.yml")["jobs"]
+        self.tmp = Path(tempfile.mkdtemp(prefix="pipeline-policy."))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def envs(self, job: dict, name: str = None) -> dict:
+        found = [s for s in steps(job) if s.get("id") == name] if name else \
+            [s for s in steps(job) if "pipeline.py" in (s.get("run") or "")]
+        self.assertEqual(len(found), 1)
+        return {k: expression(v) for k, v in (found[0].get("env") or {}).items()}
+
+    def test_a_yaml_workflow_is_read_too(self):
+        for name in ("a.yml", "b.yaml", "c.txt"):
+            (self.tmp / name).write_text("on: push\njobs:\n  x:\n    runs-on: [self-hosted, macmini-agent]\n")
+        self.assertEqual([name for name, _, _ in all_workflows(self.tmp)], ["a.yml", "b.yaml"])
+
+    def test_the_agent_jobs_depend_and_pass_on_exactly(self):
+        gate, build, publish = (self.agent[name] for name in ("gate", "build", "publish"))
+        self.assertEqual({k: expression(v) for k, v in gate["outputs"].items()},
+                         {name: f"steps.gate.outputs.{name}" for name in ("issue", "kind", "base", "digest")})
+        self.assertEqual((build.get("needs"), expression(build.get("if"))), ("gate", "needs.gate.outputs.issue != ''"))
+        self.assertEqual((publish.get("needs"), expression(publish.get("if"))),
+                         (["gate", "build"], "always() && needs.gate.outputs.issue != ''"))
+        given = {name: f"needs.gate.outputs.{source}" for name, source in
+                 (("ISSUE", "issue"), ("AGENT_BASE", "base"), ("AGENT_KIND", "kind"), ("AGENT_DIGEST", "digest"))}
+        self.assertEqual(self.envs(build), given)
+        self.assertEqual(self.envs(publish), dict(given, GH_TOKEN="github.token", AGENT_APP_TOKEN="steps.token.outputs"
+                                                  ".token", AGENT_BUILD_RESULT="needs.build.result",
+                                                  AGENT_DOWNLOAD="steps.download.outcome"))
+        self.assertEqual(self.envs(gate, "gate"), dict(
+            GH_TOKEN="github.token", ISSUE="github.event.issue.number", LABEL="github.event.label.name",
+            AGENT_BASE="vars.AGENT_BASE", ISSUE_TITLE="github.event.issue.title", ISSUE_BODY="github.event.issue.body"))
+
+    def test_the_gate_admits_admin_and_maintain_alone(self):
+        """Every step after the role's runs only for a maintainer; the role step itself, run with `gh` answering each
+        role (or failing), says maintainer=true for admin and maintain alone."""
+        role, *rest = steps(self.agent["gate"])
+        self.assertEqual(role.get("id"), "role")
+        self.assertTrue(rest)
+        for step in rest:
+            self.assertEqual(expression(step.get("if")), "steps.role.outputs.maintainer == 'true'", step)
+        fakes = self.tmp / "bin"
+        fakes.mkdir()
+        (fakes / "gh").write_text('#!/bin/sh\nprintf "%s\\n" "$FAKE_ROLE"\nexit "$FAKE_EXIT"\n')
+        (fakes / "gh").chmod(0o755)
+        for answer, code, admitted in (("admin", 0, True), ("maintain", 0, True), ("write", 0, False),
+                                       ("triage", 0, False), ("read", 0, False), ("Admin", 0, False),
+                                       ("admin maintain", 0, False), ("", 0, False), ("admin", 1, False)):
+            with self.subTest(role=answer, exit=code):
+                output = self.tmp / "output"
+                output.write_text("")
+                ran = shell(role["run"], dict(FAKE_ROLE=answer, FAKE_EXIT=str(code), GITHUB_OUTPUT=str(output),
+                                              GITHUB_REPOSITORY="o/r", SENDER="someone", GH_TOKEN=""), str(fakes))
+                self.assertEqual(ran.returncode, 0, ran.stderr)
+                self.assertEqual(output.read_text(), "maintainer=true\n" if admitted else "")
+
+    def test_the_quality_jobs_depend_and_pass_on_exactly(self):
+        changes, mac, gate = (self.quality[name] for name in ("changes", "mac-test", "gate"))
+        self.assertEqual({k: expression(v) for k, v in changes["outputs"].items()},
+                         {"mac": "steps.scope.outputs.mac", "update": "steps.scope.outputs.update"})
+        self.assertEqual((mac.get("needs"), expression(mac.get("if"))),
+                         ("changes", "needs.changes.outputs.mac == 'true' && !github.event.pull_request.draft"))
+        self.assertEqual((gate.get("needs"), expression(gate.get("if"))), (["changes", "lint", "mac-test"], "always()"))
+        decision, = steps(gate)
+        self.assertEqual({k: expression(v) for k, v in decision["env"].items()}, dict(
+            FORK="github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != "
+                 "github.repository",
+            CHANGES="needs.changes.result", LINT="needs.lint.result", MAC="needs.mac-test.result",
+            NEEDS_MAC="needs.changes.outputs.mac", NEEDS_UPDATE="needs.changes.outputs.update",
+            DRAFT="github.event.pull_request.draft"))
+
+    def test_the_quality_gates_decision(self):
+        """It passes when, and only when, the PR isn't a fork's, changes and lint passed, and mac-test passed or was
+        skipped because the change doesn't need it: a draft that needs it (mac-test skipped) fails, whatever else."""
+        script = steps(self.quality["gate"])[0]["run"]
+        results = ("success", "failure", "skipped", "cancelled")
+        for fork in ("true", "false"):
+            for changes in results[:3]:
+                for lint in results:
+                    for mac in results:
+                        for needs in ("true", "false", ""):
+                            for draft in ("true", "false", ""):
+                                expected = fork == "false" and changes == lint == "success" and \
+                                    (mac == "success" or (mac == "skipped" and needs == "false"))
+                                case = dict(FORK=fork, CHANGES=changes, LINT=lint, MAC=mac, NEEDS_MAC=needs,
+                                            NEEDS_UPDATE="false", DRAFT=draft)
+                                with self.subTest(**case):
+                                    ran = shell(script, case)
+                                    self.assertEqual(ran.returncode == 0, expected, ran.stdout + ran.stderr)
 
 
 class Others(unittest.TestCase):

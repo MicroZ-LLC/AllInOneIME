@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 WORKFLOWS = ROOT / ".github/workflows"
 # Every workflow of the agent pipeline: agent.yml alone in v1 (agent-queue.yml went with the queue), and any that comes
 # back.
-AGENT_FILES = sorted(path.name for path in WORKFLOWS.glob("agent*.yml"))
+AGENT_FILES = sorted(path.name for pattern in ("agent*.yml", "agent*.yaml") for path in WORKFLOWS.glob(pattern))
 
 
 def _strip_comment(text: str) -> str:
