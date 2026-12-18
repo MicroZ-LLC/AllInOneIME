@@ -415,6 +415,26 @@ class ArtifactLimits(Repo):
             pipeline.read_result(out, N, BASE)
 
 
+class ReportSize(unittest.TestCase):
+    """Loop 3 (10): the build's `write_out` and publish's `read_result` agree at the limit: a report of up to
+    REPORT_LIMIT characters, whatever they are (emoji: 12 bytes each as JSON's ASCII escapes; control characters;
+    a lone surrogate, which UTF-8 can't hold), makes a result.json publish reads back (at most 64 KiB); a longer one is
+    cut, and still reads back."""
+
+    def test_written_then_read_at_the_limit(self):
+        for name, report in (("emoji", "😀" * 10_000), ("controls", "\x01" * 10_000), ("quotes", '"\\' * 5_000),
+                             ("surrogates", "\ud800" * 10_000), ("longer", "😀" * 30_000)):
+            with self.subTest(report=name):
+                out = Path(tempfile.mkdtemp(prefix="pipeline-report."))
+                self.addCleanup(shutil.rmtree, out, True)
+                pipeline.write_out(out, N, BASE, "stuck", report)
+                self.assertLessEqual((out / "result.json").stat().st_size, 64 << 10)
+                result = pipeline.read_result(out, N, BASE)
+                self.assertEqual((result["issue"], result["base"], result["status"]), (N, BASE, "stuck"))
+                self.assertLessEqual(len(result["report"]), pipeline.REPORT_LIMIT)
+                self.assertGreater(len(result["report"]), 1000, "cut far more than it had to be")
+
+
 class Usage(unittest.TestCase):
     def test_main_takes_the_three_commands_alone(self):
         """After v1 (P13): `gate ISSUE`, `build ISSUE OUT`, `publish ISSUE OUT`, the issue's number in plain digits;

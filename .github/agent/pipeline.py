@@ -880,7 +880,8 @@ def catch_up(base: str, branch: str, base_sha: str, baseline: Checks) -> str:
 
 def write_out(out: Path, number: int, base: str, status: str, report: str, branch: str | None = None,
               start: str | None = None) -> bool:
-    """For `publish`: result.json (exactly RESULT's keys, the report cut to REPORT_LIMIT), and mac.bundle when `branch`
+    """For `publish`: result.json (exactly RESULT's keys, the report cut to REPORT_LIMIT, the file to its size in
+    ARTIFACT: `read_result` reads it back), and mac.bundle when `branch`
     has commits on `start` (that one branch, on top of it), past the deadline (BUDGET) if need be. Whether it made the
     bundle."""
     signal.alarm(0)
@@ -889,7 +890,12 @@ def write_out(out: Path, number: int, base: str, status: str, report: str, branc
         git("bundle", "create", "-q", str(out / "mac.bundle"), f"refs/heads/{branch}", f"^{start}")
     if len(report) > REPORT_LIMIT:
         report = report[:REPORT_LIMIT - 20] + "\n\n[cut here]"
-    (out / "result.json").write_text(json.dumps(dict(issue=number, base=base, status=status, report=report), indent=1))
+    # UTF-8 as it is (an emoji is 4 bytes, not 12 of ASCII escapes; what UTF-8 can't hold, a lone surrogate, is "?"),
+    # and cut again while the file is over the size publish reads (ARTIFACT).
+    while len(data := json.dumps(dict(issue=number, base=base, status=status, report=report), indent=1,
+                                 ensure_ascii=False).encode(errors="replace")) > ARTIFACT["result.json"]:
+        report = report[:len(report) * 3 // 4] + "\n\n[cut here]"
+    (out / "result.json").write_bytes(data)
     return bundled
 
 
