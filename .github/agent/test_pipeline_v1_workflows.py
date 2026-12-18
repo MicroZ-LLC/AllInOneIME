@@ -90,7 +90,8 @@ class Agent(unittest.TestCase):
                 self.assertNotIn(word, text)
         for expression in EXPRESSION.findall(text):
             with self.subTest(expression=expression):
-                self.assertRegex(expression.strip(), r"^(needs\.gate\.outputs\.\w+|runner\.temp)$")
+                self.assertRegex(expression.strip(), r"^(needs\.gate\.outputs\.\w+|runner\.temp|github\.run_attempt"
+                                                     r"|!cancelled\(\))$")
         envs = {k: v for s in steps(build) for k, v in (s.get("env") or {}).items()}
         for name in ("AGENT_BASE", "AGENT_KIND", "AGENT_DIGEST"):
             self.assertIn(f"needs.gate.outputs.", envs.get(name, ""), name)
@@ -100,7 +101,7 @@ class Agent(unittest.TestCase):
 
     def test_publish_holds_the_app_key_alone(self):
         """W5/T15: ubuntu-latest, environment agent-app, permissions contents read + issues write; runs when the gate
-        gave an issue, always; the token step always (no condition on the build's outputs), for AllInOneIME only, with
+        gave an issue, always; the token step (its condition: Cancel) for AllInOneIME only, with
         contents and pull-requests write and nothing else; no `report` step; one `pipeline.py publish` step whose env
         has AGENT_BASE and AGENT_DIGEST from the gate."""
         publish = self.jobs["publish"]
@@ -133,6 +134,47 @@ class Agent(unittest.TestCase):
                     keyed.append(f"{file}:{name}")
         self.assertEqual(holders, ["agent.yml:publish"])
         self.assertEqual(keyed, ["agent.yml:publish"])
+
+
+def expression(value) -> str:
+    """An `if:` or a value as an expression: without `${{ }}` and its spaces."""
+    text = str(value or "").strip()
+    text = text[3:-2] if text.startswith("${{") and text.endswith("}}") else text
+    return " ".join(text.split())
+
+
+class Cancel(unittest.TestCase):
+    """Loop 3 (2): a run cancelled after the build wrote its files still runs publish (`always()`). The build keeps no
+    work of a cancelled job (its upload runs unless cancelled), each attempt's artifact has a name of its own (a rerun
+    can't take an earlier attempt's), and the App's token is made only for a build that succeeded or failed (on purpose,
+    as stuck) whose artifact was downloaded; publish gets both results and refuses anything else (pipeline.py)."""
+
+    def setUp(self):
+        self.jobs = read_yaml(AGENT)["jobs"]
+
+    def one(self, job: str, action: str) -> dict:
+        found = [s for s in steps(self.jobs[job]) if action in s.get("uses", "")]
+        self.assertEqual(len(found), 1, f"{job}: {action}")
+        return found[0]
+
+    def test_no_upload_when_cancelled(self):
+        self.assertEqual(expression(self.one("build", "upload-artifact").get("if")), "!cancelled()")
+
+    def test_an_artifact_per_attempt(self):
+        upload, download = self.one("build", "upload-artifact"), self.one("publish", "download-artifact")
+        self.assertEqual(upload["with"]["name"], "agent-work-${{ github.run_attempt }}")
+        self.assertEqual(download["with"]["name"], upload["with"]["name"])
+
+    def test_the_token_only_for_a_whole_result(self):
+        download = self.one("publish", "download-artifact")
+        self.assertEqual(download.get("id"), "download")
+        token = self.one("publish", "create-github-app-token")
+        self.assertEqual(expression(token.get("if")), "(needs.build.result == 'success' || needs.build.result == "
+                                                      "'failure') && steps.download.outcome == 'success'")
+        run, = [s for s in steps(self.jobs["publish"]) if "pipeline.py publish" in (s.get("run") or "")]
+        self.assertEqual({k: expression(v) for k, v in run["env"].items() if k in ("AGENT_BUILD_RESULT",
+                                                                                   "AGENT_DOWNLOAD")},
+                         {"AGENT_BUILD_RESULT": "needs.build.result", "AGENT_DOWNLOAD": "steps.download.outcome"})
 
 
 class Others(unittest.TestCase):

@@ -981,9 +981,15 @@ def read_result(out: Path, number: int, base: str) -> dict:
     return result
 
 
+# How the build job ended (AGENT_BUILD_RESULT, its `needs.build.result`) and the one status a result it wrote then
+# has: `build` exits 0 after "ready" alone. Any other end (cancelled: the run's publish still runs) publishes nothing.
+ENDED = {"success": "ready", "failure": "stuck"}
+
+
 def publish(number: int, out: Path) -> int:
-    """Checks the build's artifact and opens its draft PR (see the top of this file); runs nothing from the artifact.
-    0 when it opened one; else 1, said on the issue with agent:stuck."""
+    """Checks the build's artifact and opens its draft PR (see the top of this file); runs nothing from the artifact,
+    and reads it only when the build succeeded or failed (ENDED) and its download did (AGENT_DOWNLOAD, the step's
+    outcome). 0 when it opened one; else 1, said on the issue with agent:stuck."""
     out = out.resolve()  # git reads the bundle from the scratch clone's folder
     try:
         base = os.environ.get("AGENT_BASE", "")
@@ -993,10 +999,17 @@ def publish(number: int, out: Path) -> int:
             raise Refused(f"The base {base[:100]!r} (vars.AGENT_BASE, from the gate) isn't a release branch's name, "
                           f"release-X.Y.Z.") from None
         issue = current_issue(number, os.environ.get("AGENT_KIND", ""), os.environ.get("AGENT_DIGEST", ""))
-        if not out.is_dir() or not any(out.iterdir()):
-            raise Refused(f"The build ended ({os.environ.get('AGENT_BUILD_RESULT') or 'unknown'}) without a result: "
-                          f"relabel to start again.")
+        ended = os.environ.get("AGENT_BUILD_RESULT", "")
+        if ended not in ENDED:
+            raise Refused(f"The build was {ended[:20] or 'not run'}: nothing of it is published, whatever it left. "
+                          f"Relabel to start again.")
+        if os.environ.get("AGENT_DOWNLOAD") != "success" or not out.is_dir() or not any(out.iterdir()):
+            raise Refused(f"The build ended ({ended}) without a result: relabel to start again.")
         result = read_result(out, number, base)
+        if ENDED[ended] != result["status"]:
+            raise Refused(f"The build's result.json says {result['status']}, but its job ended in {ended} (a build "
+                          f"that wrote it ends in {'success' if result['status'] == 'ready' else 'failure'}): "
+                          f"relabel to start again.")
         if not (out / "mac.bundle").exists():
             if result["status"] == "ready":
                 raise Refused("The build's result.json says ready, but the artifact has no mac.bundle.")

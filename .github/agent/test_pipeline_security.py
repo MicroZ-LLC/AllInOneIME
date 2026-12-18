@@ -40,7 +40,7 @@ class World(unittest.TestCase):
         os.environ.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="test",
                           GIT_AUTHOR_EMAIL="test@example.invalid", GIT_COMMITTER_NAME="test",
                           GIT_COMMITTER_EMAIL="test@example.invalid", AGENT_APP_TOKEN="ghs_fakeEXAMPLE",
-                          AGENT_BASE=BASE, AGENT_KIND="build",
+                          AGENT_BASE=BASE, AGENT_KIND="build", AGENT_DOWNLOAD="success",
                           AGENT_DIGEST=hashlib.sha256(f"{TITLE}\n{BODY}".encode()).hexdigest())
         self.saved = {n: getattr(pipeline, n) for n in ("gh", "gh_run", "comment", "labels", "scratch_clone",
                                                         "SCRATCH")}
@@ -108,6 +108,8 @@ class World(unittest.TestCase):
 
     # The build's output.
     def out(self, status="ready", folder=None):
+        """The build's artifact, downloaded; its job's result as a build that wrote it ends (ready: success)."""
+        os.environ["AGENT_BUILD_RESULT"] = "success" if status == "ready" else "failure"
         out = folder or self.tmp / "agent-out"
         out.mkdir(exist_ok=True)
         self.sh("git", "bundle", "create", "-q", str(out / "mac.bundle"), f"refs/heads/{BRANCH}", f"^{self.base}")

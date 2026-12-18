@@ -45,7 +45,8 @@ class World(v1.Repo):
                       "labels": [{"name": "agent:build"}]}
         self.prs, self.calls = [], []
         os.environ.update(AGENT_BASE=BASE, AGENT_KIND="build", AGENT_DIGEST=digest(v1.TITLE, v1.BODY),
-                          AGENT_BUILD_RESULT="success", GH_TOKEN="ghs_issueEXAMPLE", AGENT_APP_TOKEN="ghs_appEXAMPLE")
+                          AGENT_BUILD_RESULT="success", AGENT_DOWNLOAD="success", GH_TOKEN="ghs_issueEXAMPLE",
+                          AGENT_APP_TOKEN="ghs_appEXAMPLE")
         self.saved = {n: getattr(pipeline, n) for n in ("gh", "gh_run", "scratch_clone", "SCRATCH")}
         pipeline.gh, pipeline.gh_run, pipeline.scratch_clone = self.gh, self.gh_run, self.scratch
         pipeline.SCRATCH = self.tmp / "scratch"
@@ -71,6 +72,9 @@ class World(v1.Repo):
         return subprocess.CompletedProcess(args, 0, "", "")
 
     def out(self, status="ready", files=None, **result):
+        """The build's artifact, downloaded; its job's result as a build that wrote it ends: success when ready, failure
+        when stuck (`pipeline.py build` exits 1)."""
+        os.environ["AGENT_BUILD_RESULT"] = "success" if status == "ready" else "failure"
         out = self.tmp / "agent-out"
         if files is None:
             self.commit({"Sources/a.swift": "2\n"})
@@ -235,6 +239,39 @@ class Publish(World):
         """P11: the build job failed and left no artifact → "build ended (failure) without a result: relabel"."""
         os.environ["AGENT_BUILD_RESULT"] = "failure"
         self.assertRefused(self.tmp / "no-artifact", "failure", "relabel")
+
+
+class Cancelled(World):
+    """Loop 3 (2): a run cancelled after the build wrote its files still runs publish (its `if` is `always()`), and its
+    artifact can be whole: publish refuses it, as it refuses a download that failed (whatever it left in the folder),
+    and a result that doesn't go with how its job ended (only a build that wrote "ready" succeeds; one that wrote
+    "stuck" fails on purpose); nothing pushed, the App's token never used, one comment, agent:stuck."""
+
+    def assertNotUsed(self, out, *words):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertRefused(out, *words)
+        self.assertFalse([args for args, app, _ in self.calls if app], "the App's token was used")
+
+    def test_a_cancelled_or_skipped_build(self):
+        for result in ("cancelled", "skipped", ""):
+            with self.subTest(result=result):
+                self.reset()
+                out = self.out()
+                os.environ["AGENT_BUILD_RESULT"] = result
+                self.assertNotUsed(out, "relabel")
+
+    def test_a_download_that_failed(self):
+        out = self.out()
+        os.environ["AGENT_DOWNLOAD"] = "failure"
+        self.assertNotUsed(out, "without a result", "relabel")
+
+    def test_a_result_that_isnt_how_its_job_ended(self):
+        for status, result in (("ready", "failure"), ("stuck", "success")):
+            with self.subTest(status=status, result=result):
+                self.reset()
+                out = self.out(status=status)
+                os.environ["AGENT_BUILD_RESULT"] = result
+                self.assertNotUsed(out, status, result)
 
 
 class Build(World):

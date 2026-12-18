@@ -9,8 +9,9 @@
 #            runs the agents in a clone of this repository, and leaves its work as data: result.json and mac.bundle (a
 #            git bundle of the one branch), one artifact of those two files. One build at a time (they share
 #            ~/.agent-pipeline); a build dropped while it waited is said by publish ("relabel"). Nothing of it stays in
-#            the job's folders; a cancelled build kills its agents and leaves no result.
-#   publish  GitHub's machine, after every build: checks the issue again (open, labelled, the gate's digest), the
+#            the job's folders; a cancelled build kills its agents and keeps no artifact (one per attempt).
+#   publish  GitHub's machine, after every build: publishes nothing unless the build succeeded (ready) or failed (stuck)
+#            and its artifact was downloaded; checks the issue again (open, labelled, the gate's digest), the
 #            artifact and the bundle (on the base's tip, which hasn't moved since), and that neither the branch X.Y.Z/issue-N nor any PR from it exists, then pushes
 #            the branch (one commit of its own, with the bundle's tree: none of the build's messages or authors) and
 #            opens a draft PR with the GitHub App's token (vars.AGENT_APP_CLIENT_ID and the key, a secret
@@ -93,10 +94,12 @@ jobs:
         # exec: the runner's SIGINT and SIGTERM for a cancelled job reach pipeline.py, which kills the agents with it
         run: exec python3 agent-src/.github/agent/pipeline.py build "$ISSUE" "$RUNNER_TEMP/agent-out"
       - name: Keep the work for publish
-        if: always()
+        # Not a cancelled job's, whatever it wrote; an artifact per attempt, so a rerun's publish can't take an
+        # earlier attempt's.
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: agent-work
+          name: agent-work-${{ github.run_attempt }}
           path: |
             ${{runner.temp}}/agent-out/result.json
             ${{runner.temp}}/agent-out/mac.bundle
@@ -121,12 +124,16 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github
           path: agent-src
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - id: download
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true   # none when the build ended before it wrote anything: publish says so
         with:
-          name: agent-work
+          name: agent-work-${{ github.run_attempt }}
           path: agent-out
+      # The App's token only for a build that ended as one that wrote its result does (success: ready; failure: stuck)
+      # and whose artifact came whole; publish refuses anything else before it reads the artifact.
       - id: token
+        if: (needs.build.result == 'success' || needs.build.result == 'failure') && steps.download.outcome == 'success'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
@@ -143,5 +150,6 @@ jobs:
           AGENT_BASE: ${{ needs.gate.outputs.base }}
           AGENT_KIND: ${{ needs.gate.outputs.kind }}
           AGENT_DIGEST: ${{ needs.gate.outputs.digest }}
-          AGENT_BUILD_RESULT: ${{ needs.build.result }}   # said when there's no artifact
+          AGENT_BUILD_RESULT: ${{ needs.build.result }}   # success or failure, else nothing is published
+          AGENT_DOWNLOAD: ${{ steps.download.outcome }}   # success, else there's no result to read
         run: python3 agent-src/.github/agent/pipeline.py publish "$ISSUE" "$GITHUB_WORKSPACE/agent-out"
