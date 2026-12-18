@@ -525,11 +525,11 @@ struct InstantFilesTests {
         #expect(notAsked.withLock { $0 }.isEmpty && notAskedLate.withLock { $0 }.isEmpty, "asked once cancelled or out of time")
     }
 
-    /// `@open`'s steps over a scripted Spotlight, asked as `FileSearch.search` asks them (`FileSearch.scopes`,
-    /// `recentDays`, and `fillsRows` for its 8 rows): in the folders `@open` lists from, what was used or changed since
-    /// yesterday first, then in the last 30 days, and all the matches only when those don't fill the rows.
-    /// (`FileSearch.search` itself reads this Mac's app index, `AppIndex.shared`, which a test can't replace: its places'
-    /// names took 53 s on the Mac mini.)
+    /// `@open`'s steps over a scripted Spotlight, asked as `FileSearch.search` asks them: by the search by name it hands
+    /// `FileSearchRanking.search` (`FileSearch.byName`, with `FileSearch.scopes`, `recentDays`, and `fillsRows` for its
+    /// 8 rows): in the folders `@open` lists from, what was used or changed since yesterday first, then in the last 30
+    /// days, and all the matches only when those don't fill the rows. (`FileSearch.search` itself reads this Mac's app
+    /// index, `AppIndex.shared`, which a test can't replace: its places' names took 53 s on the Mac mini.)
     @Test func openAsksForAllTheNamesOnlyWhenTheRecentOnesDontFillTheRows() async {
         let home = FileManager.default.homeDirectoryForCurrentUser.path, scopes = FileSearch.scopes()
         // Each window finds the latest notes: what was used since yesterday is among the month's, and those among all.
@@ -539,21 +539,19 @@ struct InstantFilesTests {
         func paths(_ counts: Int...) -> [String] { counts.flatMap { notes($0).map(\.path) } }
         /// What "notes" found when yesterday's query finds `yesterday` and the month's `month` (all of them: 20), and the
         /// days asked.
-        func search(yesterday: Int, month: Int) async -> (found: [[String]]?, days: [Int?]) {
+        func search(yesterday: Int, month: Int) async -> (found: [String], days: [Int?]) {
             let (spotlight, asked) = Self.scripted { notes($0.days == 1 ? yesterday : $0.days == 30 ? month : 20) }
             let found = await inBackground {
-                spotlight.names(each: ["notes"], in: scopes, recentFirst: FileSearch.recentDays, enough: { found in
-                    FileSearch.fillsRows(found, limit: 8, keywords: ["notes"], places: [])
-                })?.map { $0.map(\.path) }
+                FileSearch.byName(limit: 8, keywords: ["notes"], places: [], opened: [], with: spotlight)(["notes"]).map(\.path)
             }
             let queries = asked.withLock { $0 }
             #expect(queries.allSatisfy { $0.keyword == "notes" && $0.scopes == scopes }, "\(queries)")
             return (found, queries.map(\.days))
         }
-        #expect(await search(yesterday: 8, month: 12) == ([paths(8)], [1]), "yesterday's 8 fill the rows")
-        #expect(await search(yesterday: 2, month: 9) == ([paths(2, 9)], [1, 30]), "the month's 9 fill them: all aren't asked")
-        #expect(await search(yesterday: 2, month: 5) == ([paths(2, 5, 20)], [1, 30, nil]), "the month's 5 don't")
-        #expect(await search(yesterday: 0, month: 0) == ([paths(20)], [1, 30, nil]), "nothing lately")
+        #expect(await search(yesterday: 8, month: 12) == (paths(8), [1]), "yesterday's 8 fill the rows")
+        #expect(await search(yesterday: 2, month: 9) == (paths(2, 9), [1, 30]), "the month's 9 fill them: all aren't asked")
+        #expect(await search(yesterday: 2, month: 5) == (paths(2, 5, 20), [1, 30, nil]), "the month's 5 don't")
+        #expect(await search(yesterday: 0, month: 0) == (paths(20), [1, 30, nil]), "nothing lately")
     }
 
     @Test func theRowsAreFilledWhenSoManyFilesAreListed() {
