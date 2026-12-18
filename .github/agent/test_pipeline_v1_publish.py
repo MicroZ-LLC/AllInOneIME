@@ -311,6 +311,17 @@ class Build(World):
                 if "state" not in change and "pull_request" not in change:
                     self.assertIn("changed after the label", result["report"])
 
+    def test_the_label_taken_off_while_the_build_waited(self):
+        """Loop 3 (4): the label taken off while the build queued (or another kind's left): stuck, before any clone or
+        agent, as gate and publish refuse it (one check for all three)."""
+        for labels in ([], [{"name": "agent:fix"}], [{"name": "agent:stuck"}]):
+            with self.subTest(labels=labels):
+                self.calls.clear()
+                self.started.clear()
+                result = self.build(dict(self.issue, labels=labels))
+                self.assertEqual(result["status"], "stuck")
+                self.assertIn("agent:build label", result["report"])
+
 
 class Gate(World):
     """After v1 (W3, P13): `pipeline.py gate` on GitHub's machine, against the scratch origin (as URL): the base
@@ -419,6 +430,50 @@ class Stale(World):
         pipeline.unused = moving
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertRefused(out, "moved", "relabel")
+
+
+class Withdrawn(World):
+    """Loop 3 (4): the approval withdrawn while publish works (the label taken off, the issue closed or edited): it
+    checks the issue again just before the push and just before the PR. Before the push: refused, nothing pushed.
+    After it: no PR, the comment naming the branch to delete (publish deletes none), agent:stuck."""
+
+    CHANGES = (dict(labels=[]), dict(state="closed"), dict(body="Edited while publish ran"))
+
+    def test_withdrawn_before_the_push(self):
+        for change in self.CHANGES:
+            with self.subTest(change=change):
+                self.reset()
+                check = pipeline.unused
+
+                def withdrawing(folder, branch):
+                    check(folder, branch)
+                    self.issue.update(change)
+                self.saved["unused"] = check
+                pipeline.unused = withdrawing
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertRefused(self.out())
+
+    def test_withdrawn_after_the_push(self):
+        for change in self.CHANGES:
+            with self.subTest(change=change):
+                self.reset()
+                push = pipeline.push
+
+                def withdrawing(refspec, cwd):
+                    pushed = push(refspec, cwd)
+                    self.issue.update(change)
+                    return pushed
+                self.saved["push"] = push
+                pipeline.push = withdrawing
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(self.publish(self.out()), 1)
+                self.assertTrue(self.pushed(), "the case: pushed")
+                self.assertFalse(self.writes("/pulls"), "a PR was opened")
+                comments = self.comments()
+                self.assertEqual(len(comments), 1, comments)
+                self.assertIn(BRANCH, comments[0].split("\n\n")[0])
+                self.assertIn("delete", comments[0].lower())
+                self.assertEqual([body for _, _, body in self.writes("/labels") if body], [{"labels": ["agent:stuck"]}])
 
 
 class CreateOnly(World):
@@ -534,6 +589,7 @@ class BuildInputs(World):
         for kind, role in (("build", "implement"), ("fix", "reproduce")):
             with self.subTest(kind=kind):
                 os.environ["AGENT_KIND"] = kind
+                self.issue["labels"] = [{"name": f"agent:{kind}"}]  # labelled for it
                 self.calls.clear()
                 seen, gits = [], []
 
@@ -704,7 +760,8 @@ class Cancel(v1.Repo):
         self.fakes, self.pids = self.tmp / "bin", self.tmp / "pids"
         for folder in (self.fakes, self.pids, self.tmp / "home", self.tmp / "runner"):
             folder.mkdir()
-        (self.tmp / "issue.json").write_text(json.dumps(dict(number=N, title=v1.TITLE, body=v1.BODY, state="open")))
+        (self.tmp / "issue.json").write_text(json.dumps(dict(number=N, title=v1.TITLE, body=v1.BODY, state="open",
+                                                             labels=[{"name": "agent:build"}])))
         for name, text in (("curl", f"cat '{self.tmp}/issue.json'\n"), ("make", "exit 0\n"), ("swift", "exit 0\n"),
                            ("claude", f"'{self.fakes}/agent-tool' &\necho $! > '{self.pids}/tool'\n"
                                       f"echo $$ > '{self.pids}/agent.new'\nmv '{self.pids}/agent.new' "

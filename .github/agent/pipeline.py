@@ -381,18 +381,26 @@ def fetch_issue(number: int) -> dict:
     return json.loads(result.stdout)
 
 
-def current_issue(number: int, kind: str, expected: str) -> dict:
-    """The issue now (the job's token): open, an issue (not a PR), still labelled for `kind` (KINDS), and still what the
-    gate hashed at the label (`expected`: its `digest`). Raises Refused."""
-    issue = gh("api", f"repos/{REPO}/issues/{number}")
+def withdrawn(issue, kind: str, expected: str) -> str | None:
+    """Why `issue` (as GitHub's API gives it) no longer has the label's approval, the one check of gate, build and
+    publish: closed or not an issue (a PR), no longer labelled for `kind` (KINDS), or no longer what the gate hashed at
+    the label (`expected`: its `digest`). None while it has it."""
     if not isinstance(issue, dict) or issue.get("state") != "open" or "pull_request" in issue:
-        raise Refused("The issue is closed (or isn't an issue).")
+        return "The issue is closed (or isn't an issue)."
     names = {label.get("name") for label in issue.get("labels") or [] if isinstance(label, dict)}
     if kind not in KINDS or KINDS[kind] not in names:
-        raise Refused(f"The issue has no {KINDS.get(kind, 'agent:build or agent:fix')} label any more.")
+        return f"The issue has no {KINDS.get(kind, 'agent:build or agent:fix')} label any more."
     if digest(issue.get("title"), issue.get("body")) != expected:
-        raise Refused("The issue changed after the label (its title or body isn't what the gate read): relabel to "
-                      "build it as it is now.")
+        return ("The issue changed after the label (its title or body isn't what the gate read): relabel to build it "
+                "as it is now.")
+    return None
+
+
+def current_issue(number: int, kind: str, expected: str) -> dict:
+    """The issue now (the job's token), while it has the label's approval (`withdrawn`). Raises Refused."""
+    issue = gh("api", f"repos/{REPO}/issues/{number}")
+    if reason := withdrawn(issue, kind, expected):
+        raise Refused(reason)
     return issue
 
 
@@ -748,13 +756,10 @@ def build_issue(number: int, out: Path, base: str) -> int:
         kind, labelled = os.environ.get("AGENT_KIND", ""), os.environ.get("AGENT_DIGEST", "")
         if kind not in KINDS or not DIGEST.fullmatch(labelled):
             raise Stuck("The gate's kind or digest (AGENT_KIND, AGENT_DIGEST) is missing or malformed.")
-        # Before any clone or agent: the issue still says what the owner labelled.
+        # Before any clone or agent: the issue still has the owner's label and says what they labelled.
         issue = fetch_issue(number)
-        if not isinstance(issue, dict) or issue.get("state") != "open" or "pull_request" in issue:
-            raise Stuck("The issue is closed (or isn't an issue).")
-        if digest(issue.get("title"), issue.get("body")) != labelled:
-            raise Stuck("The issue changed after the label (its title or body isn't what the gate read): relabel to "
-                        "build it as it is now.")
+        if reason := withdrawn(issue, kind, labelled):
+            raise Stuck(reason)
         log(f"#{number} ({kind}) on {branch} off {base}")
         base_sha = prepare(base, branch)
         text = f"# #{number} {issue['title']}\n\n{(issue.get('body') or '').strip() or '(no description)'}"
@@ -1051,8 +1056,15 @@ def publish(number: int, out: Path) -> int:
         head = verify_bundle(folder, out / "mac.bundle", branch, base)
         unused(folder, branch)
         unmoved(folder, base)
+        kind, labelled = os.environ.get("AGENT_KIND", ""), os.environ.get("AGENT_DIGEST", "")
+        current_issue(number, kind, labelled)  # again, just before each write: the approval may be gone by now
         if not push(f"{own_commit(folder, head, base, number)}:refs/heads/{branch}", folder):
             raise Refused(f"`{branch}` appeared in {REPO} while this ran: nothing was pushed.")
+        try:
+            current_issue(number, kind, labelled)
+        except Refused as refused:
+            raise Stuck(f"`{branch}` is pushed to {REPO}, but no draft PR was opened: {refused.reason} Delete the "
+                        f"branch `{branch}` (and relabel to start again).") from None
         try:
             pr = open_pr(number, issue["title"], base, branch, result)
         except Exception as error:
