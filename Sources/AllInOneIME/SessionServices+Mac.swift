@@ -28,6 +28,10 @@ extension SessionServices {
     @MainActor
     static var mac: SessionServices {
         var services = SessionServices(converter: sharedConverter, loadSettings: { LiveConfig.current })
+        // What hiding sensitive information hides, for what leaves for an agent, a CLI or a web chat (`Egress`): the file
+        // as last read, nil while it doesn't parse. Without it a conversation handed on would read the file on the key's
+        // thread (the converter's loader).
+        services.redactionSettings = { LiveConfig.currentIfValid?.redaction }
         // The connection to the user's cloud provider opened as an AI command is written, after a pause.
         services.warmsConnections = true
         // librime's session once it has deployed; without the Chinese pack it never starts (Latin letters).
