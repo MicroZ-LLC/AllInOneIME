@@ -30,6 +30,7 @@ spec = importlib.util.spec_from_file_location("pipeline_v1", HERE / "pipeline.py
 pipeline = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pipeline)
 
+SCRATCH_CLONE = pipeline.scratch_clone  # the real one: publish's tests put `Repo.scratch` in its place
 MAC = "MicroZ-LLC/AllInOneIME"
 BASE, BRANCH, N = "release-0.7.9", "0.7.9/issue-9", 9
 TITLE, BODY = "Approved title", "Approved body"
@@ -74,6 +75,9 @@ class Repo(unittest.TestCase):
                                 "Scripts/check.sh": "exit 0\n", ".github/x.yml": "1\n", ACCEPTED: "old\n"}, "old")
         self.tip = self.commit({"Makefile": "all: v2\n"}, "tip")
         self.sh("git", "clone", "-q", "--bare", str(self.work), str(self.origin), cwd=self.tmp)
+        # As GitHub does: a partial clone of it (`scratch_clone`'s blob:none) is served as asked.
+        self.sh("git", "config", "uploadpack.allowFilter", "true", cwd=self.origin)
+        self.sh("git", "config", "uploadpack.allowAnySHA1InWant", "true", cwd=self.origin)
         self.sh("git", "checkout", "-q", "-b", BRANCH)
 
     def tearDown(self):
@@ -105,12 +109,16 @@ class Repo(unittest.TestCase):
         return folder / "mac.bundle"
 
     def scratch(self, *args) -> Path:
-        """`scratch_clone`, from the local origin: whatever its v1 arguments, the last is the branch."""
-        folder = self.tmp / "scratch" / str(args[-1]).replace("/", "-")
-        shutil.rmtree(folder, ignore_errors=True)
-        folder.parent.mkdir(parents=True, exist_ok=True)
-        self.sh("git", "clone", "-q", "--no-checkout", "--branch", args[-1], str(self.origin), str(folder),
-                cwd=self.tmp)
+        """`scratch_clone` itself (Loop 3 (12): the clone publish works in, as it makes it: partial, blob:none, the base
+        alone, no checkout), from the local origin over git's file transport, which serves the filter as GitHub does:
+        whatever its v1 arguments, the last is the branch."""
+        saved = pipeline.URL, pipeline.SCRATCH
+        pipeline.URL, pipeline.SCRATCH = f"file://{self.origin}", self.tmp / "scratch"
+        try:
+            folder = SCRATCH_CLONE(args[-1])
+        finally:
+            pipeline.URL, pipeline.SCRATCH = saved
+        self.assertEqual(self.sh("git", "config", "remote.origin.promisor", cwd=folder), "true", "not a partial clone")
         return folder
 
     def verify(self, since=None) -> str:

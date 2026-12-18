@@ -764,6 +764,7 @@ class Cancel(v1.Repo):
                                                              labels=[{"name": "agent:build"}])))
         for name, text in (("curl", f"cat '{self.tmp}/issue.json'\n"), ("make", "exit 0\n"), ("swift", "exit 0\n"),
                            ("claude", f"'{self.fakes}/agent-tool' &\necho $! > '{self.pids}/tool'\n"
+                                      f"'{sys.executable}' -c \"{self.session_helper()}\" &\n"
                                       f"echo $$ > '{self.pids}/agent.new'\nmv '{self.pids}/agent.new' "
                                       f"'{self.pids}/agent'\nwait\n"),
                            ("agent-tool", "while :; do sleep 1; done\n")):
@@ -771,6 +772,12 @@ class Cancel(v1.Repo):
             (self.fakes / name).chmod(0o755)
         (self.tmp / "gitconfig").write_text(f'[url "{self.origin}"]\n\tinsteadOf = https://github.com/{MAC}.git\n')
         self.process = None
+
+    def session_helper(self) -> str:
+        """Loop 3 (12): a helper the agent starts in a session (and process group) of its own, as a server or a build
+        daemon does: killing the agent's group doesn't reach it."""
+        return (f"import os, time; os.setsid(); open('{self.pids}/session.new', 'w').write(str(os.getpid())); "
+                f"os.rename('{self.pids}/session.new', '{self.pids}/session'); time.sleep(600)")
 
     def tearDown(self):
         self.leave_nothing()  # before Repo's tearDown removes the pid files
@@ -784,7 +791,7 @@ class Cancel(v1.Repo):
         return bool(ps) and not ps.startswith("Z") and self.tmp.name in ps
 
     def leave_nothing(self) -> None:
-        for name in ("agent", "tool"):
+        for name in ("agent", "tool", "session"):
             if (self.pids / name).exists() and self.running(pid := int((self.pids / name).read_text())):
                 for kill in (os.killpg, os.kill):
                     with contextlib.suppress(OSError):
@@ -816,23 +823,30 @@ class Cancel(v1.Repo):
     def cancelled(self, signum: signal.Signals, ps_fails: bool = False) -> None:
         process = self.start(ps_fails)
         deadline = time.monotonic() + 60
-        while not (self.pids / "agent").exists():
+        while not ((self.pids / "agent").exists() and (self.pids / "session").exists()):
             if process.poll() is not None or time.monotonic() > deadline:
                 self.fail(f"the build ended (or took a minute) before its agent started:\n"
                           f"{(self.tmp / 'build.log').read_text()[-3000:]}")
             time.sleep(0.1)
-        agent, tool = (int((self.pids / name).read_text()) for name in ("agent", "tool"))
-        self.assertTrue(self.running(agent) and self.running(tool), "the fake agent and its tool")
+        found = {name: int((self.pids / name).read_text()) for name in ("agent", "tool", "session")}
+        # With `ps` failing, only what the build started itself (the agent's group) can be found; the runner kills the
+        # rest of the job when it ends (RUNNER_TRACKING_ID).
+        watched = {name: pid for name, pid in found.items() if not (ps_fails and name == "session")}
+        self.assertEqual([name for name, pid in found.items() if not self.running(pid)], [], "the fakes")
         os.kill(process.pid, signum)
         deadline = time.monotonic() + 10
-        while (self.running(agent) or self.running(tool)) and time.monotonic() < deadline:
+        while any(map(self.running, watched.values())) and time.monotonic() < deadline:
             time.sleep(0.1)
-        left = [f"{name} ({pid})" for name, pid in (("the agent", agent), ("its tool", tool)) if self.running(pid)]
+        left = [f"{name} ({pid})" for name, pid in watched.items() if self.running(pid)]
         self.assertEqual(left, [], f"10 s after {signum.name} to `pipeline.py build`, still running")
         try:
             process.wait(timeout=10)
         except subprocess.TimeoutExpired:
             self.fail(f"`pipeline.py build` itself didn't end within 10 s of {signum.name}")
+        self.assertEqual(process.returncode, 128 + signum)
+        out = self.tmp / "out"
+        self.assertEqual(sorted(p.name for p in out.iterdir()) if out.exists() else [], [],
+                         "a cancelled build left a result")
 
     def test_sigterm_stops_the_agent(self):
         self.cancelled(signal.SIGTERM)
@@ -1047,9 +1061,13 @@ class PushRefused(World):
         hook.chmod(0o755)
 
     def test_a_push_the_remote_refuses(self):
-        rule = (f"GH013: Repository rule violations found for refs/heads/{BRANCH}. EXAMPLE-RULE: changes must be made "
-                f"through another route.")
-        for reason, shows in ((rule, "EXAMPLE-RULE"), ("Rule text of the remote, at length. " * 3000, None)):
+        # Loop 3 (12): what the remote says holds the job's tokens (synthetic ones), as they are and as the push's
+        # basic-auth header carries the App's: the comment shows none of them.
+        app, issue = os.environ["AGENT_APP_TOKEN"], os.environ["GH_TOKEN"]
+        leaked = f"remote: echo {app} {issue} AUTHORIZATION: basic {pipeline.basic_auth(app)}\n"
+        rule = (f"{leaked}GH013: Repository rule violations found for refs/heads/{BRANCH}. EXAMPLE-RULE: changes must "
+                f"be made through another route.")
+        for reason, shows in ((rule, "EXAMPLE-RULE"), (leaked + "Rule text of the remote, at length. " * 3000, None)):
             with self.subTest(length=len(reason)):
                 self.reset()
                 self.refuse(reason)
@@ -1067,8 +1085,8 @@ class PushRefused(World):
                 if shows:
                     self.assertIn(shows, comments[0], "the remote's reason isn't shown")
                 self.assertLessEqual(len(comments[0]), self.LIMIT)
-                token = os.environ["AGENT_APP_TOKEN"]
-                for secret in (token, pipeline.basic_auth(token)):
+                self.assertIn("remote: echo", comments[0], "the case: the remote's words are shown")
+                for secret in (app, issue, pipeline.basic_auth(app)):
                     self.assertNotIn(secret, comments[0])
                 self.assertEqual([body for _, _, body in self.writes("/labels") if body], [{"labels": ["agent:stuck"]}])
 
