@@ -37,8 +37,10 @@ off (`@agent`, `@question`'s "continue in"), not built in.
   what the package depends on and what lint allows: nothing under `.github/`, `Scripts/` or `.swiftpm/`, not the
   `Makefile` (or a `GNUmakefile`), `Package.swift` (or a `Package@swift-*.swift`), `Package.resolved`,
   `.swiftlint.yml` or `.swiftlint.baseline.json`, no `.gitattributes` in any folder, no signing, notarization or
-  release scripts. The pipeline puts back any change there and refuses to publish one; if the issue can't be done
-  without one, answer "blocked" and say what has to change. No symbolic links or submodules either, nor a new file
+  release scripts. Nor, in any folder, what coding agents and editors read and act on: `AGENTS.md` and `CLAUDE.md`
+  (read them; don't change them), `AGENTS.override.md`, `CLAUDE.local.md`, `.claude/`, `.mcp.json`, `.codex/`,
+  `.kiro/`, `.vscode/`, `.devcontainer/`. The pipeline puts back any change there and refuses to publish one; if the
+  issue can't be done without one, answer "blocked" and say what has to change. No symbolic links or submodules either, nor a new file
   whose path differs from another's only in case (this Mac's disk takes them for one file): the pipeline refuses to
   publish them.
 - Scratch files go in the directory `$AGENT_SCRATCH` (an environment variable), never in the repository.

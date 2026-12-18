@@ -12,7 +12,8 @@
 #            the job's folders; a cancelled build kills its agents and leaves no result.
 #   publish  GitHub's machine, after every build: checks the issue again (open, labelled, the gate's digest), the
 #            artifact and the bundle, and that neither the branch X.Y.Z/issue-N nor any PR from it exists, then pushes
-#            the branch and opens a draft PR with the GitHub App's token (vars.AGENT_APP_CLIENT_ID and the key, a secret
+#            the branch (one commit of its own, with the bundle's tree: none of the build's messages or authors) and
+#            opens a draft PR with the GitHub App's token (vars.AGENT_APP_CLIENT_ID and the key, a secret
 #            of the environment agent-app, which only the default branch can use; this repository only, contents and
 #            pull requests). It runs pipeline.py from this workflow's own checkout, nothing from the artifact. Anything
 #            refused: one comment on the issue and agent:stuck, nothing pushed.

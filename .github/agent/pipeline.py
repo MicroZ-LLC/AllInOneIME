@@ -31,14 +31,16 @@
 # PR; the key is a secret of the environment agent-app, which only the default branch can use). It checks the issue
 # again (`current_issue`), the result, then the bundle (`verify_bundle`; git there reads no configuration but the
 # clone's and fscks what it fetches: UBUNTU_GIT), refuses when the branch or any PR from it exists (`unused`: it only
-# creates), pushes the new branch and opens a draft PR that closes the issue (`open_pr`). The owner reads it, marks it
+# creates), pushes the new branch as one commit of its own with the bundle's tree (`own_commit`: none of the build's
+# messages or names) and opens a draft PR that closes the issue (`open_pr`). The owner reads it, marks it
 # ready (the quality gate's Mac tests and the review run then) and merges it: nothing here merges, marks a PR ready,
 # or changes a branch or PR it didn't just create (nor deletes one: when GitHub doesn't open the PR after the push, the
 # comment names the branch for a person to delete). What it says on GitHub is display text (`inert`) within GitHub's
 # limits (`cut`), and what it logs holds no workflow command (`log`).
 #
 # The agents run on the Max plan through this Mac's Claude Code sign-in, never an API key. They don't commit or push:
-# this script commits their work (author from AGENT_GIT_AUTHOR, dated when it commits).
+# this script commits their work (author from AGENT_GIT_AUTHOR, dated when it commits), and publish pushes none of
+# those commits, only its own.
 
 from __future__ import annotations
 
@@ -67,6 +69,12 @@ WORK = Path.home() / ".agent-pipeline" / NAME
 SCRATCH = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "agent-scratch"
 RUN_URL = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{REPO}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
 TRAILER = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+# The author and committer of the one commit publish pushes (`own_commit`): the Actions bot, as GitHub's machine makes
+# it (wiki-zh.yml commits as it too).
+PUBLISHER = dict(GIT_AUTHOR_NAME="github-actions[bot]",
+                 GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com",
+                 GIT_COMMITTER_NAME="github-actions[bot]",
+                 GIT_COMMITTER_EMAIL="41898282+github-actions[bot]@users.noreply.github.com")
 
 # The labels: the owner's two (the kinds of work), and the one the pipeline adds when a person has to look.
 BUILD, FIX, STUCK = "agent:build", "agent:fix", "agent:stuck"
@@ -91,15 +99,23 @@ TESTS = ("Tests/",)
 ACCEPTANCE = re.compile(r"tests/[^/]+/acceptance/")
 # What only a person changes (`folded` paths): what runs the gate and the pipeline (.github/, Scripts/, the Makefile by
 # each name make reads), the package's manifests, pin and SwiftPM configuration (its dependency on the core, where it is
-# fetched from), the lint's configuration and baseline, and .gitattributes in any folder (how git and GitHub show a
-# change, `-diff` or `linguist-generated` folding it away in the PR, and what a checkout runs).
+# fetched from), the lint's configuration and baseline; and in any folder .gitattributes (how git and GitHub show a
+# change, `-diff` or `linguist-generated` folding it away in the PR, and what a checkout runs) and what a coding agent
+# or an editor reads and acts on when it opens the folder: Claude Code's .claude/ (its settings' hooks run commands),
+# CLAUDE.md, CLAUDE.local.md and .mcp.json (the servers it starts), Codex's .codex/, AGENTS.md and AGENTS.override.md
+# (read in its place), Kiro's .kiro/, VS Code's .vscode/ (a task that runs when the folder opens) and .devcontainer/. A
+# draft branch that changed one would run it on the machine of whoever opens the branch with that tool, and the
+# instruction files steer every later agent and review.
 OWNED_DIRS = (".github/", "scripts/", ".swiftpm/")
 OWNED_FILES = ("makefile", "gnumakefile", "package.swift", "package.resolved", ".swiftlint.yml",
                ".swiftlint.baseline.json")
 OWNED_MANIFEST = re.compile(r"package@swift-[^/]*\.swift")
-OWNED_NAMES = (".gitattributes",)  # in any folder
+OWNED_NAMES = {".gitattributes", ".claude", "claude.md", "claude.local.md", ".mcp.json", ".codex", "agents.md",
+               "agents.override.md", ".kiro", ".vscode", ".devcontainer"}  # a file or folder so named, in any folder
 OFF_LIMITS = (".github/, Scripts/, the Makefile, the package's manifests, pin and SwiftPM configuration (and with them "
-              "the dependency on the core), the lint's configuration and baseline, and .gitattributes")
+              "the dependency on the core), the lint's configuration and baseline, and in any folder .gitattributes "
+              "and the agents' and editors' configuration and instructions (.claude/, CLAUDE.md, CLAUDE.local.md, "
+              ".mcp.json, .codex/, AGENTS.md, AGENTS.override.md, .kiro/, .vscode/, .devcontainer/)")
 # The artifact `build` leaves for `publish`: its two files, each with its largest size; result.json's keys and the
 # longest report.
 ARTIFACT = {"result.json": 64 << 10, "mac.bundle": 200 << 20}
@@ -123,11 +139,11 @@ def folded(path: str) -> str:
 
 
 def owned_by_pipeline(path: str) -> bool:
-    """What no agent changes: OWNED_DIRS, OWNED_FILES, Package@swift-<version>.swift at the root, and OWNED_NAMES in
-    any folder."""
+    """What no agent changes: OWNED_DIRS, OWNED_FILES, Package@swift-<version>.swift at the root, and whatever is or is
+    in a file or folder of OWNED_NAMES, in any folder."""
     path = folded(path)
     return path.startswith(OWNED_DIRS) or path in OWNED_FILES or OWNED_MANIFEST.fullmatch(path) is not None or \
-        path.rsplit("/", 1)[-1] in OWNED_NAMES
+        not OWNED_NAMES.isdisjoint(path.split("/"))
 
 
 def is_acceptance(path: str) -> bool:
@@ -357,11 +373,15 @@ def current_issue(number: int, kind: str, expected: str) -> dict:
     return issue
 
 
+def listed(folder: Path, ref: str, check: bool = True) -> bool:
+    """Whether `ref` is in the repository now (`folder`: a clone of it), as anyone reads it."""
+    return bool(run([*GIT, "ls-remote", "origin", ref], cwd=folder, check=check, stderr_apart=True).stdout.strip())
+
+
 def unused(folder: Path, branch: str) -> None:
     """Create-only: refused when `branch` is in the repository (`folder`: a clone of it) already, or any PR, open or
     not, came from it."""
-    listed = run([*GIT, "ls-remote", "origin", f"refs/heads/{branch}"], cwd=folder, check=True, stderr_apart=True)
-    if listed.stdout.strip():
+    if listed(folder, f"refs/heads/{branch}"):
         raise Refused(f"`{branch}` is in {REPO} already: publish only creates a branch, never replaces one. Keep what "
                       f"it holds, delete it, and relabel to start again.")
     if prs := gh("api", f"repos/{REPO}/pulls?head={OWNER}:{branch}&state=all", app=True):
@@ -391,15 +411,33 @@ def open_pr(number: int, title: str, base: str, branch: str, result: dict) -> di
 def push(refspec: str, cwd: Path) -> bool:
     """Creates the ref of one `<commit>:<ref>` with the App's token, which is never stored in the clone nor on a command
     line. Only on GitHub's machine, in a fresh clone (`scratch_clone`). Never a plain force: the lease names the ref with
-    no value, so git sends it only while the ref isn't there (create-only). False (logged) when refused."""
+    no value, so git sends it only while the ref isn't there (create-only). False (logged) when the ref is there now;
+    when the push failed otherwise (a rule of the repository, the App's permission, the network), raises Refused with
+    what git said."""
+    ref = refspec.split(":", 1)[1]
     env = dict(tokenless_env(), GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
                GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic_auth(os.environ['AGENT_APP_TOKEN'])}")
-    lease = f"--force-with-lease={refspec.split(':', 1)[1]}:"
+    lease = f"--force-with-lease={ref}:"
     result = run([*GIT, "push", "-q", lease, "origin", refspec], env=env, cwd=cwd)
-    if result.returncode:
-        log(f"not pushed: {refspec}\n{result.stdout[-1000:]}")
+    if not result.returncode:
+        return True
+    log(f"not pushed: {refspec}\n{result.stdout[-1000:]}")
+    if listed(cwd, ref, check=False):
         return False
-    return True
+    raise Refused(f"{REPO} refused the push of `{ref.removeprefix('refs/heads/')}`, or it didn't get there: nothing "
+                  f"was pushed. What git said is below.", f"```\n{cut(result.stdout.strip(), 20_000)}\n```")
+
+
+def own_commit(cwd: Path, head: str, base: str, number: int) -> str:
+    """The one commit publish pushes for the build's verified `head` (`verify_bundle`): `head`'s tree, on the commit of
+    `base` where the branch leaves it (their one merge-base), its message and author the pipeline's (PUBLISHER), dated
+    now. The build's commits are its word, as its report is: pushed as they are, a "Fixes #N" in a message closes issue
+    N when the branch merges, a "[skip ci]" skips the quality gate's runs, and an author or a trailer names anyone."""
+    start = git("merge-base", f"refs/remotes/origin/{base}", head, cwd=cwd)
+    message = (f"Agent pipeline: the work for issue #{number}\n\nBuilt on {base} by the agent pipeline, as one commit: "
+               f"its draft PR quotes the build's report.\n\n{TRAILER}\n")
+    return git("commit-tree", f"{head}^{{tree}}", "-p", start, "-F", "-", input=message, cwd=cwd,
+               env=dict(commit_env(), **PUBLISHER))
 
 
 def commit(message: str, start: str, cwd: Path = WORK) -> str | None:
@@ -454,8 +492,9 @@ def guard(protected: list[str], protected_at: str | None, base_sha: str, start: 
 
 
 def tests_only(start: str, cwd: Path = WORK) -> list[str]:
-    """For the test author and the reproducer: drops their changes outside the tests (TESTS), returns the test files."""
-    put_back([p for p in changed_since(start, cwd) if not p.startswith(TESTS)], start, cwd)
+    """For the test author and the reproducer: drops their changes outside the tests (TESTS), and what the pipeline owns
+    in them (`owned_by_pipeline`); returns the test files."""
+    put_back([p for p in changed_since(start, cwd) if not p.startswith(TESTS) or owned_by_pipeline(p)], start, cwd)
     return changed_since(start, cwd)
 
 
@@ -954,7 +993,7 @@ def publish(number: int, out: Path) -> int:
         folder = scratch_clone(base)
         head = verify_bundle(folder, out / "mac.bundle", branch, base)
         unused(folder, branch)
-        if not push(f"{head}:refs/heads/{branch}", folder):
+        if not push(f"{own_commit(folder, head, base, number)}:refs/heads/{branch}", folder):
             raise Refused(f"`{branch}` appeared in {REPO} while this ran: nothing was pushed.")
         try:
             pr = open_pr(number, issue["title"], base, branch, result)
