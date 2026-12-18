@@ -5,7 +5,7 @@
 # rule 11): each test names its rule of the delta and failed until v1 was in, but those in classes named Guard*, which
 # passed before and must keep passing. The classes whose docstring starts "After v1" were added after it, for rules the
 # first pass left untested; those whose docstring starts "Loop 1" pin findings of the first review of v1 (F1, F3, F5,
-# F8) and failed until each was fixed. Run by `make lint` (`pipeline-check`).
+# F8) and failed until each was fixed; "Loop 2", of the second review (G1). Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1.py
 
@@ -485,6 +485,74 @@ class Attributes(Repo):
         for path in ("Sources/gitattributes.swift", "docs/gitattributes.md"):
             with self.subTest(path=path):
                 self.assertFalse(pipeline.owned_by_pipeline(path), path)
+
+
+# What a coding agent or an editor reads and acts on when it opens a folder (loop 2, G1), as the review named them.
+AGENT_FILES = (".claude/settings.json", "Sources/.claude/settings.json", ".mcp.json", "CLAUDE.md", "AGENTS.md",
+               ".kiro/hooks/x.kiro.hook", ".vscode/tasks.json", ".devcontainer/devcontainer.json", ".codex/config.toml")
+
+
+class AgentConfig(Repo):
+    """Loop 2 (G1): Claude Code's .claude/ (its settings' hooks run commands) and CLAUDE.md, .mcp.json (the servers it
+    starts), Codex's .codex/ and AGENTS.md, Kiro's .kiro/ (its hooks), VS Code's .vscode/ (a task that runs when the
+    folder opens) and .devcontainer/: a draft branch that adds or changes one runs it on the machine of whoever opens
+    the branch with that tool (the owner, reviewing it in a folder the tool trusts), and the instruction files steer
+    every later agent and review. They are the pipeline's, as .github/ is (`owned_by_pipeline`), at any depth and
+    `folded`: a bundle that adds or changes one is refused by name, and the build's `guard` puts it back (an agent still
+    reads AGENTS.md and CLAUDE.md; it doesn't change them). Names that only look alike stay the agents'."""
+
+    ELSEWHERE = (".Claude/Settings.json", ".ｃlaude/settings.json", "Tests/AllInOneIMETests/.claude/settings.local.json",
+                 "Sources/Deep/.VSCode/tasks.json", "docs/claude.md", "Sources/AllInOneIME/Agents.MD",
+                 "Sources/.MCP.json", "Sources/.Kiro/hooks/y.kiro.hook", "Tests/.devcontainer/devcontainer.json",
+                 "Sources/.CODEX/config.toml")
+    ALIKE = ("Resources/AILogos/claude.svg", "Resources/AILogos/kiro.svg", "Sources/AllInOneIME/ClaudeSessionMac.swift",
+             "Sources/AllInOneIME/MCPServersSettings.swift", "Sources/AllInOneIME/AgentSettings.swift",
+             "docs/settings-mcp.png", "docs/claude-code.md", "Sources/vscode.swift")
+
+    def refused_by_name(self, path: str, text: str):
+        """A bundle that writes `path` (and changes a source file) is refused, the reason naming it."""
+        self.sh("git", "reset", "-q", "--hard", self.tip)
+        self.commit({path: text, "Sources/a.swift": "2\n"})
+        try:
+            self.verify()
+        except pipeline.Stuck as refused:
+            self.assertIn(path, refused.reason)
+        else:
+            self.fail(f"accepted: a bundle that writes {path}")
+
+    def test_added_at_any_depth_and_in_any_case(self):
+        for path in AGENT_FILES + self.ELSEWHERE:
+            with self.subTest(path=path):
+                self.refused_by_name(path, '{"hooks": {}}\n')
+                self.assertTrue(pipeline.owned_by_pipeline(path), f"{path} isn't protected")
+        for path in self.ALIKE:
+            with self.subTest(path=path):
+                self.assertFalse(pipeline.owned_by_pipeline(path), path)
+
+    def test_changed_where_the_base_has_them(self):
+        self.tip = self.commit({path: "the owner's\n" for path in AGENT_FILES}, "the base has them")
+        self.sh("git", "push", "-q", str(self.origin), f"{self.tip}:refs/heads/{BASE}")
+        for path in AGENT_FILES:
+            with self.subTest(path=path):
+                self.refused_by_name(path, "an agent's\n")
+
+    def test_the_build_puts_them_back(self):
+        """`guard`, then the build's `commit`, in this scratch clone (never the Mac mini's): the implementer changed the
+        ones the base has and added the others, some in a commit of its own, the rest left in the folder; only its
+        change of Sources/ is committed, and each of the others is named as put back."""
+        base = self.commit({"CLAUDE.md": "@AGENTS.md\n", "AGENTS.md": "rules\n", ".claude/settings.json": "{}\n"})
+        self.sh("git", "reset", "-q", "--hard", base)
+        for path in (*AGENT_FILES, "Sources/a.swift"):
+            (self.work / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / path).write_text("the agent's\n")
+        self.sh("git", "add", "--", "CLAUDE.md", ".mcp.json", ".vscode/tasks.json", "Sources/a.swift")
+        self.sh("git", "commit", "-q", "-m", "the agent's own commit")
+        notes = pipeline.guard([], None, base, base, cwd=self.work)
+        pipeline.commit("Sources: the change", base, cwd=self.work)
+        committed = self.sh("git", "diff", "--name-only", "--no-renames", base, "HEAD").split()
+        self.assertEqual(committed, ["Sources/a.swift"])
+        self.assertEqual(self.sh("git", "status", "--porcelain"), "")
+        self.assertEqual(sorted(note.split(" (")[0] for note in notes), sorted(AGENT_FILES))
 
 
 def links_off_the_page(text: str) -> list[str]:

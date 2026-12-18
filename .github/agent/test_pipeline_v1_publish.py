@@ -4,7 +4,7 @@
 # (AGENTS.md rule 11); each test names its rule and failed until v1 was in. The classes whose docstring starts "After
 # v1" were added after it, for rules the first pass left untested (`gate`, the push race, a stuck build without work,
 # the build's inputs); those whose docstring starts "Loop 1" pin findings of the first review of v1 (F4, F6, F7, F11)
-# and failed until each was fixed. Run by `make lint` (`pipeline-check`).
+# and failed until each was fixed; "Loop 2", of the second review (G3, G4). Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1_publish.py
 
@@ -717,6 +717,149 @@ class Cancel(v1.Repo):
         (args, env), = calls
         self.assertEqual(args[0], "claude")
         self.assertEqual(env.get("RUNNER_TRACKING_ID"), os.environ["RUNNER_TRACKING_ID"])
+
+
+# A commit message's reference that closes an issue when the commit reaches the default branch: a closing keyword, then
+# `#N`, `owner/repo#N` or the issue's URL. GitHub's markers that skip a push's or a PR's workflow runs when they are in
+# its head commit's message, and the trailer that skips its checks.
+CLOSES = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+"
+                    r"(?P<target>[\w.-]+/[\w.-]+#\d+|#\d+|https?://\S+?/(?:issues|pull)/\d+)")
+SKIPS = re.compile(r"(?im)\[(?:skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks:\s?true")
+FORGED = dict(GIT_AUTHOR_NAME="Owner Forged", GIT_AUTHOR_EMAIL="owner-forged@example.invalid",
+              GIT_COMMITTER_NAME="Owner Forged", GIT_COMMITTER_EMAIL="owner-forged@example.invalid")
+
+
+class Messages(World):
+    """Loop 2 (G3): the bundle's commits are the build's word, as its report is: their messages, authors and committers
+    are whatever the Mac mini's clone holds. Pushed as they are, "Fixes #1" in a message closes issue 1 once the branch
+    reaches the default branch, "[skip ci]" (or another of GitHub's spellings, or a `skip-checks: true` trailer) in the
+    head's message skips the quality gate's runs on the draft, and an author, a committer or a Co-authored-by trailer
+    shows the owner (or anyone) as having written it. After publish, no commit it pushed (on the branch, not on the
+    base) closes any issue but this one, skips anything, or names the bundle's identity; whatever publish pushes, its
+    head's tree is the verified bundle head's, on the same merge-base with the base, it creates the branch and nothing
+    else, and a second publish still replaces nothing (create-only)."""
+
+    maxDiff = None
+
+    def forged(self, files: dict, message: str) -> str:
+        """A commit of the agents' (`Repo.commit`), its author and committer the owner's name on another address."""
+        saved = {name: os.environ[name] for name in FORGED}
+        os.environ.update(FORGED)
+        try:
+            return self.commit(files, message)
+        finally:
+            os.environ.update(saved)
+
+    def wrong(self, head: str) -> list[str]:
+        """What each commit pushed for the branch (not on the base) says that it shouldn't."""
+        found = []
+        for sha in self.sh("git", "rev-list", f"refs/heads/{BASE}..{head}", cwd=self.origin).split():
+            names = self.sh("git", "show", "-s", "--format=%an <%ae> / %cn <%ce>", sha, cwd=self.origin)
+            message = self.sh("git", "show", "-s", "--format=%B", sha, cwd=self.origin)
+            found += [f"{sha[:8]} closes {m.group(0)!r}" for m in CLOSES.finditer(message)
+                      if not re.fullmatch(rf"(?:{MAC})?#{N}", m.group("target"))]
+            found += [f"{sha[:8]} skips: {m.group(0)!r}" for m in SKIPS.finditer(message)]
+            found += [f"{sha[:8]} names {value!r} ({names})" for value in sorted(set(FORGED.values()))
+                      if value in names + message]
+        return found
+
+    def published(self, status: str = "ready") -> str:
+        """publish of the branch as it is, bundled on the base's tip in origin; the pushed head, checked."""
+        tip = self.sh("git", "rev-parse", f"refs/heads/{BASE}", cwd=self.origin)
+        head, out = self.sh("git", "rev-parse", "HEAD"), self.tmp / "agent-out"
+        self.bundle(out, since=tip)
+        self.out(status=status, files={})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.publish(out), 0, self.comments())
+        pushed = self.pushed()
+        self.assertTrue(pushed, "nothing pushed")
+        self.assertEqual(self.wrong(pushed), [], "the bundle's messages or names, pushed as they were")
+        self.assertEqual(self.sh("git", "rev-parse", f"{pushed}^{{tree}}", cwd=self.origin),
+                         self.sh("git", "rev-parse", f"{head}^{{tree}}"), "not the verified bundle's tree")
+        self.assertEqual(self.sh("git", "merge-base", "--all", f"refs/heads/{BASE}", pushed, cwd=self.origin), tip)
+        self.assertEqual(self.sh("git", "for-each-ref", "--format=%(refname)", cwd=self.origin).split(),
+                         [f"refs/heads/{BRANCH}", f"refs/heads/{BASE}"])
+        (_, _, sent), = self.writes("/pulls")
+        self.assertEqual((sent["head"], sent["base"]), (BRANCH, BASE))
+        # Create-only, whatever it pushes: a second publish (a relabel) is refused and the branch stays as it is.
+        self.calls.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.publish(out), 1)
+        self.assertEqual(self.pushed(), pushed, "the branch was replaced")
+        self.assertFalse(self.writes("/pulls"))
+        return pushed
+
+    def test_the_agents_messages_and_names_are_not_pushed(self):
+        for status in ("ready", "stuck"):
+            with self.subTest(status=status):
+                self.reset()
+                self.forged({"Sources/a.swift": "2\n"},
+                            "Fixes #1 [skip ci]\n\nCo-authored-by: Owner Forged <owner-forged@example.invalid>")
+                self.forged({"Sources/b.swift": "b\n"},
+                            f"Sources: more\n\nresolves {MAC}#2, closes https://github.com/{MAC}/issues/3 [CI SKIP] "
+                            f"[no ci] [skip actions] [actions skip]\n\nskip-checks: true")
+                self.published(status)
+
+    def test_a_branch_that_merged_the_base_after_it_moved(self):
+        """The build's `catch_up`: the base moved while it ran, and the branch merged it in (the merge's message the
+        agents' too); bundled on the new tip, as `write_out` does."""
+        self.forged({"Sources/a.swift": "2\n"}, "Sources: the change")
+        self.sh("git", "checkout", "-q", "-f", BASE)
+        moved = self.commit({"Sources/c.swift": "the base moved on\n"}, "base: moves on")
+        self.sh("git", "push", "-q", str(self.origin), f"{moved}:refs/heads/{BASE}")
+        self.sh("git", "checkout", "-q", "-f", BRANCH)
+        saved = {name: os.environ[name] for name in FORGED}
+        os.environ.update(FORGED)
+        try:
+            self.sh("git", "merge", "-q", "--no-ff", "-m", f"Merge {BASE}: fixes #4 [skip ci]", BASE)
+        finally:
+            os.environ.update(saved)
+        self.assertEqual(self.sh("git", "show", "-s", "--format=%P", "HEAD").split()[1], moved, "the case")
+        self.published()
+
+
+class PushRefused(World):
+    """Loop 2 (G4): the push fails for another reason than a branch that appeared (`unused` found none, and none came
+    since): a rule of the repository (GitHub's rulesets refuse it in their pre-receive hook), the App's permission, the
+    network. Every failed push is said as "`<branch>` appeared in ... while this ran", which sends whoever reads it
+    looking for a branch that isn't there. Here the scratch origin's pre-receive hook refuses every push with a reason
+    of its own: one comment whose first paragraph says the push was refused (not that the branch appeared) and that
+    shows the remote's reason (cut to a comment's limit when long; without the App's token); nothing pushed, no PR,
+    agent:stuck."""
+
+    LIMIT = 65_536
+
+    def refuse(self, reason: str) -> None:
+        (self.tmp / "reason.txt").write_text(reason + "\n")
+        hook = self.origin / "hooks" / "pre-receive"
+        hook.write_text(f"#!/bin/sh\ncat >/dev/null\ncat '{self.tmp}/reason.txt' >&2\nexit 1\n")
+        hook.chmod(0o755)
+
+    def test_a_push_the_remote_refuses(self):
+        rule = (f"GH013: Repository rule violations found for refs/heads/{BRANCH}. EXAMPLE-RULE: changes must be made "
+                f"through another route.")
+        for reason, shows in ((rule, "EXAMPLE-RULE"), ("Rule text of the remote, at length. " * 3000, None)):
+            with self.subTest(length=len(reason)):
+                self.reset()
+                self.refuse(reason)
+                out = self.out()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(self.publish(out), 1)
+                self.assertEqual(self.pushed(), "", "pushed")
+                self.assertFalse(self.writes("/pulls"), "a PR was written")
+                comments = self.comments()
+                self.assertEqual(len(comments), 1, comments)
+                first = comments[0].split("\n\n")[0]
+                self.assertNotIn("appeared", first, "no branch appeared: the remote refused the push")
+                self.assertRegex(first, r"(?i)\b(?:refused|rejected|declined|denied)\b")
+                self.assertNotIn("itself failed", first)
+                if shows:
+                    self.assertIn(shows, comments[0], "the remote's reason isn't shown")
+                self.assertLessEqual(len(comments[0]), self.LIMIT)
+                token = os.environ["AGENT_APP_TOKEN"]
+                for secret in (token, pipeline.basic_auth(token)):
+                    self.assertNotIn(secret, comments[0])
+                self.assertEqual([body for _, _, body in self.writes("/labels") if body], [{"labels": ["agent:stuck"]}])
 
 
 if __name__ == "__main__":
