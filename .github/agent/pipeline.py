@@ -101,22 +101,25 @@ ACCEPTANCE = re.compile(r"tests/[^/]+/acceptance/")
 # What only a person changes (`folded` paths): what runs the gate and the pipeline (.github/, Scripts/, the Makefile by
 # each name make reads), the package's manifests, pin and SwiftPM configuration (its dependency on the core, where it is
 # fetched from), the lint's configuration and baseline; and in any folder .gitattributes (how git and GitHub show a
-# change, `-diff` or `linguist-generated` folding it away in the PR, and what a checkout runs) and what a coding agent
-# or an editor reads and acts on when it opens the folder: Claude Code's .claude/ (its settings' hooks run commands),
-# CLAUDE.md, CLAUDE.local.md and .mcp.json (the servers it starts), Codex's .codex/, AGENTS.md and AGENTS.override.md
-# (read in its place), Kiro's .kiro/, VS Code's .vscode/ (a task that runs when the folder opens) and .devcontainer/. A
-# draft branch that changed one would run it on the machine of whoever opens the branch with that tool, and the
-# instruction files steer every later agent and review.
+# change, `-diff` or `linguist-generated` folding it away in the PR, and what a checkout runs), git's other
+# configuration a checkout carries (.gitmodules: where a later `git submodule` fetches from and what it runs;
+# .lfsconfig: where git-lfs sends and fetches) and what a coding agent or an editor reads and acts on when it opens the folder:
+# Claude Code's .claude/ (its settings' hooks run commands), CLAUDE.md, CLAUDE.local.md and .mcp.json (the servers it
+# starts), Codex's .codex/, AGENTS.md and AGENTS.override.md (read in its place), Kiro's .kiro/, VS Code's .vscode/ (a
+# task that runs when the folder opens) and .devcontainer/. A draft branch that changed one would run it on the machine
+# of whoever opens the branch with that tool, and the instruction files steer every later agent and review.
 OWNED_DIRS = (".github/", "scripts/", ".swiftpm/")
 OWNED_FILES = ("makefile", "gnumakefile", "package.swift", "package.resolved", ".swiftlint.yml",
                ".swiftlint.baseline.json")
 OWNED_MANIFEST = re.compile(r"package@swift-[^/]*\.swift")
-OWNED_NAMES = {".gitattributes", ".claude", "claude.md", "claude.local.md", ".mcp.json", ".codex", "agents.md",
-               "agents.override.md", ".kiro", ".vscode", ".devcontainer"}  # a file or folder so named, in any folder
+OWNED_NAMES = {".gitattributes", ".gitmodules", ".lfsconfig", ".claude", "claude.md", "claude.local.md", ".mcp.json",
+               ".codex", "agents.md", "agents.override.md", ".kiro", ".vscode",
+               ".devcontainer"}  # a file or folder so named, in any folder
 OFF_LIMITS = (".github/, Scripts/, the Makefile, the package's manifests, pin and SwiftPM configuration (and with them "
-              "the dependency on the core), the lint's configuration and baseline, and in any folder .gitattributes "
-              "and the agents' and editors' configuration and instructions (.claude/, CLAUDE.md, CLAUDE.local.md, "
-              ".mcp.json, .codex/, AGENTS.md, AGENTS.override.md, .kiro/, .vscode/, .devcontainer/)")
+              "the dependency on the core), the lint's configuration and baseline, and in any folder .gitattributes, "
+              ".gitmodules, .lfsconfig and the agents' and editors' configuration and instructions (.claude/, "
+              "CLAUDE.md, CLAUDE.local.md, .mcp.json, .codex/, AGENTS.md, AGENTS.override.md, .kiro/, .vscode/, "
+              ".devcontainer/)")
 # The artifact `build` leaves for `publish`: its two files, each with its largest size; result.json's keys and the
 # longest report.
 ARTIFACT = {"result.json": 64 << 10, "mac.bundle": 200 << 20}

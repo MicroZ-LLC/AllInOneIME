@@ -552,6 +552,35 @@ class Attributes(Repo):
                 self.assertFalse(pipeline.owned_by_pipeline(path), path)
 
 
+class GitConfigFiles(Repo):
+    """Loop 3 (8): `.gitmodules` (where a later `git submodule` fetches from, and what it runs: `update = !command`) and
+    `.lfsconfig` (where git-lfs sends and fetches) are git's configuration a checkout carries, without any new gitlink:
+    the pipeline's, as .gitattributes is (`owned_by_pipeline`, folded, in any folder), so a bundle that adds or changes
+    one is refused by name."""
+
+    NAMES = (".gitmodules", ".lfsconfig", ".GitModules", "Sources/.LFSCONFIG")
+
+    def test_added(self):
+        for path in self.NAMES:
+            with self.subTest(path=path):
+                self.assertTrue(pipeline.owned_by_pipeline(path), f"{path} isn't protected")
+                self.sh("git", "reset", "-q", "--hard", self.tip)
+                self.refused({path: '[submodule "x"]\n\tpath = x\n\turl = https://example.invalid/x\n',
+                              "Sources/a.swift": "2\n"}, names=path)
+        for path in ("Sources/gitmodules.swift", "docs/lfsconfig.md"):
+            with self.subTest(path=path):
+                self.assertFalse(pipeline.owned_by_pipeline(path), path)
+
+    def test_changed_where_the_base_has_them(self):
+        self.tip = self.commit({".gitmodules": "", ".lfsconfig": ""}, "the base has them")
+        self.sh("git", "push", "-q", str(self.origin), f"{self.tip}:refs/heads/{BASE}")
+        for path in (".gitmodules", ".lfsconfig"):
+            with self.subTest(path=path):
+                self.sh("git", "reset", "-q", "--hard", self.tip)
+                self.refused({path: "[lfs]\n\turl = https://example.invalid/\n", "Sources/a.swift": "2\n"},
+                             names=path)
+
+
 # What a coding agent or an editor reads and acts on when it opens a folder (loop 2, G1), as the review named them.
 AGENT_FILES = (".claude/settings.json", "Sources/.claude/settings.json", ".mcp.json", "CLAUDE.md", "AGENTS.md",
                ".kiro/hooks/x.kiro.hook", ".vscode/tasks.json", ".devcontainer/devcontainer.json", ".codex/config.toml")
