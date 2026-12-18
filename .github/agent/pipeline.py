@@ -103,11 +103,11 @@ ACCEPTANCE = re.compile(r"tests/[^/]+/acceptance/")
 # fetched from), the lint's configuration and baseline; and in any folder .gitattributes (how git and GitHub show a
 # change, `-diff` or `linguist-generated` folding it away in the PR, and what a checkout runs), git's other
 # configuration a checkout carries (.gitmodules: where a later `git submodule` fetches from and what it runs;
-# .lfsconfig: where git-lfs sends and fetches) and what a coding agent or an editor reads and acts on when it opens the folder:
-# Claude Code's .claude/ (its settings' hooks run commands), CLAUDE.md, CLAUDE.local.md and .mcp.json (the servers it
-# starts), Codex's .codex/, AGENTS.md and AGENTS.override.md (read in its place), Kiro's .kiro/, VS Code's .vscode/ (a
-# task that runs when the folder opens) and .devcontainer/. A draft branch that changed one would run it on the machine
-# of whoever opens the branch with that tool, and the instruction files steer every later agent and review.
+# .lfsconfig: where git-lfs sends and fetches) and what a coding agent or an editor reads and acts on when it opens the
+# folder: Claude Code's .claude/ (its settings' hooks run commands), CLAUDE.md, CLAUDE.local.md and .mcp.json (the
+# servers it starts), Codex's .codex/, AGENTS.md and AGENTS.override.md (read in its place), Kiro's .kiro/, VS Code's
+# .vscode/ (a task that runs when the folder opens) and .devcontainer/. A draft branch that changed one would run it on
+# the machine of whoever opens the branch with that tool, and the instruction files steer every later agent and review.
 OWNED_DIRS = (".github/", "scripts/", ".swiftpm/")
 OWNED_FILES = ("makefile", "gnumakefile", "package.swift", "package.resolved", ".swiftlint.yml",
                ".swiftlint.baseline.json")
@@ -910,9 +910,13 @@ def give_up(out: Path, number: int, base: str, branch: str | None, base_sha: str
 # MARK: publish (GitHub's machine)
 
 def bundle_header(bundle: Path) -> tuple[list[str], list[tuple[str, str]]]:
-    """A bundle's prerequisites (commits) and refs (commit, name), from its header (git's bundle formats v2 and v3)."""
+    """A bundle's prerequisites (commits) and refs (commit, name), from its header (git's bundle formats v2 and v3), all
+    of them: refused unless the blank line that ends it comes within 64 KiB."""
     with open(bundle, "rb") as f:
-        head = f.read(1 << 16).split(b"\n\n", 1)[0].decode(errors="replace").splitlines()
+        data = f.read(1 << 16)
+    if b"\n\n" not in data:
+        raise Refused("The build's mac.bundle has no header that ends within 64 KiB (the blank line after its refs).")
+    head = data.split(b"\n\n", 1)[0].decode(errors="replace").splitlines()
     if not head or head[0] not in ("# v2 git bundle", "# v3 git bundle"):
         raise Refused("It isn't a git bundle.")
     requires, refs = [], []

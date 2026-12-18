@@ -534,6 +534,33 @@ class PathBytes(Repo):
         self.assertIn("UTF-8", refused.exception.reason)
 
 
+class LongHeader(Repo):
+    """Loop 3 (9): `bundle_header` read the first 64 KiB of the bundle as its header, whether or not the blank line that
+    ends it was there. A prerequisite's line holds its commit's subject: on a base whose tip has a long one, the 64 KiB
+    can end right after the line of refs/heads/<branch>, and a second ref after it went unseen ("exactly the one ref"
+    passed). A header that doesn't end within the limit is refused; so is one with any other ref."""
+
+    def test_a_second_ref_past_64_kib(self):
+        ref_line = 40 + 1 + len(f"refs/heads/{BRANCH}") + 1
+        subject = "s" * ((64 << 10) - len("# v2 git bundle\n") - (1 + 40 + 1 + 1) - ref_line)
+        self.sh("git", "checkout", "-q", BASE)
+        self.tip = self.commit({"Sources/base.swift": "b\n"}, subject)
+        self.sh("git", "push", "-q", str(self.origin), f"{self.tip}:refs/heads/{BASE}")
+        self.sh("git", "checkout", "-q", "-B", BRANCH)
+        self.commit({"Sources/a.swift": "2\n"})
+        self.sh("git", "branch", "-f", "other", "HEAD")
+        out = self.tmp / "out"
+        out.mkdir()
+        self.sh("git", "bundle", "create", "-q", str(out / "mac.bundle"), f"refs/heads/{BRANCH}", "refs/heads/other",
+                f"^{self.tip}")
+        with open(out / "mac.bundle", "rb") as bundle:
+            head = bundle.read((64 << 10) + 200)
+        self.assertTrue(head[:64 << 10].endswith(f" refs/heads/{BRANCH}\n".encode()), "the case: cut after the ref")
+        self.assertIn(b" refs/heads/other\n", head[64 << 10:], "the case: a second ref after the cut")
+        with self.assertRaises(pipeline.Stuck):
+            pipeline.verify_bundle(self.scratch(BASE), out / "mac.bundle", BRANCH, BASE)
+
+
 class Attributes(Repo):
     """Loop 1 (F5): a .gitattributes file, at any depth, decides how git and GitHub show a change (`-diff`,
     `linguist-generated` fold it away in the PR's diff) and what filters a checkout runs: the pipeline's, as .github/
