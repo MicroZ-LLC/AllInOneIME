@@ -10,7 +10,8 @@ import InputMethodKit
 /// text in it (`attributedSubstring`), which Cocoa (NSTextView), WebKit and most fields answer. Chromium and Electron apps
 /// often report no selection there: then the Accessibility API's selected text of the focused element of the app typed
 /// in, after the key, only if this app may use it already (`AXIsProcessTrusted`; never asked from here). Never during
-/// secure input, never a secure text field. Only how it was read and how long it is go to the log, never the text.
+/// secure input, never a field not surely told to be no password field. Only how it was read and how long it is go to the
+/// log, never the text.
 enum SelectedText {
     /// The longest selection read, in UTF-16 units (`FieldReading.maxSelection`): a longer one isn't read.
     static let maxRead = FieldReading.maxSelection
@@ -31,19 +32,20 @@ enum SelectedText {
     /// app with a tree to wake, `chromium`, its tree woken and, just woken, waited for: Obsidian tells
     /// none until then), else the system-wide one where it is that app's (`FocusedField.systemWideElement(of:)`: as the
     /// focus goes from one app to another it may be the app's before), if Accessibility may be used (a quarter of a
-    /// second at most per call), unless it is a password field.
-    private static func focusedElement(in app: String?, chromium: Bool) -> AXUIElement? {
-        guard let element = FocusedField.element(in: app, chromium: chromium) ?? FocusedField.systemWideElement(of: app)
-        else { return nil }
-        var subrole: CFTypeRef?
-        if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
-           subrole as? String == kAXSecureTextFieldSubrole as String { return nil }
+    /// second at most per call), only where it is surely no password field (`FrontContextReader.isNoPassword`, asked
+    /// after the wake, as `readInBrowser` asks it): one whose role or subrole gets no answer is refused, in every app
+    /// alike. The session may ask for the selection where the field's password state is still unknown (an app whose
+    /// tree the shell wakes: an Electron app, a web view host), or the focus may have moved since it was told. The
+    /// characters before the caret are read of it too (`TextBeforeCaret`).
+    static func focusedElement(in app: String?, chromium: Bool) -> AXUIElement? {
+        guard let element = FocusedField.element(in: app, chromium: chromium) ?? FocusedField.systemWideElement(of: app),
+              FrontContextReader.isNoPassword(element) else { return nil }
         return element
     }
 
     /// The selected text (`kAXSelectedTextAttribute`) of the focused element of `app` (`focusedElement(in:chromium:)`),
     /// no longer than `maxRead`; nil for nothing but blanks (`Composer.Selection.isNone`). Off the main thread: after
-    /// the "@" key (up to four calls of a quarter of a second each, and `FocusedField.wakeTime` at most for the tree of
+    /// the "@" key (up to five calls of a quarter of a second each, and `FocusedField.wakeTime` at most for the tree of
     /// an Electron app just woken).
     static func readWithAccessibility(in app: String?, chromium: Bool) -> String? {
         focusedElement(in: app, chromium: chromium).flatMap(selectedText(of:))

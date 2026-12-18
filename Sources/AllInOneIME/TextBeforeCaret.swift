@@ -7,12 +7,11 @@ import InputMethodKit
 /// What is right before the caret of the field being typed in, read with Accessibility for the session's late read of
 /// what is before a run (`SessionOutput.readBeforeRun`): should ⌫ take the run out again, the magic key and digit
 /// punctuation go by it (the core's `LastTyped.beforeRun`). The focused element of the app typed in, as the password
-/// check finds it (`FocusedField.element(in:chromium:)`; else the system-wide one where it is that app's), only where it
-/// is surely no password field (`FrontContextReader.isNoPassword`: one that can't be told is refused) with secure input
-/// off; its caret (`kAXSelectedTextRangeAttribute`, nothing selected) and the string of the two characters before it
-/// (`kAXStringForRangeParameterizedAttribute`), never more of its text. Nil where it can't be read: Accessibility not
-/// allowed, no element, a password field or one whose kind can't be told, something selected, no answer (a quarter of a
-/// second at most per call). Nothing of it is logged.
+/// check finds it, only where it is surely no password field (`SelectedText.focusedElement(in:chromium:)`, the selection
+/// read's own rule: one that can't be told is refused) with secure input off; its caret (`kAXSelectedTextRangeAttribute`,
+/// nothing selected) and the string of the two characters before it (`kAXStringForRangeParameterizedAttribute`), never
+/// more of its text. Nil where it can't be read: Accessibility not allowed, no element, a password field or one whose
+/// kind can't be told, something selected, no answer (a quarter of a second at most per call). Nothing of it is logged.
 enum TextBeforeCaret {
     /// How many characters (UTF-16 units, as Accessibility counts) before the caret are read: the run's first one, in the
     /// field by then, and the one before it. Fewer only where the caret is that near the field's start.
@@ -21,8 +20,7 @@ enum TextBeforeCaret {
     /// The characters before the caret of the focused field of `app` (a bundle id: the app being typed in; `chromium`: an
     /// Electron app with a tree to wake, `wakesTree`). Any thread but the main one: it waits on the app.
     static func read(in app: String?, chromium: Bool) -> String? {
-        guard let element = FocusedField.element(in: app, chromium: chromium) ?? FocusedField.systemWideElement(of: app),
-              FrontContextReader.isNoPassword(element),
+        guard let element = SelectedText.focusedElement(in: app, chromium: chromium),
               // The focus may have gone to a password prompt since the key: secure input is asked again.
               !SecureInput.isOn,
               let caret = SelectedText.selectedRange(of: element), caret.length == 0, caret.location >= 0 else { return nil }
