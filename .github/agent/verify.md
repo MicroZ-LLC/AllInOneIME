@@ -26,8 +26,9 @@ on `$base`.
 - Its changelog fragment, `changes/issue-$number.md` in English and Chinese (and the READMEs and the feature's page under `docs/` where they describe it),
   says what changed, and CHANGELOG.md and CHANGELOG.zh-CN.md weren't edited; English docs are English only.
 - It changes nothing the rules keep for a person (`.github/`, `Scripts/`, the `Makefile`, the package's manifests and
-  pin, the lint's configuration), adds no symbolic link or submodule, and changes, deletes or renames no acceptance
-  test (`Tests/*/Acceptance/`): the pipeline refuses to publish such a change.
+  pin, the lint's configuration, `.gitattributes`), adds no symbolic link or submodule, no file whose path differs from
+  another's only in case, and changes, deletes or renames no acceptance test (`Tests/*/Acceptance/`): the pipeline
+  refuses to publish such a change.
 - It follows AGENTS.md (the repository's rules), reads like the code around it, and has no debugging leftovers,
   secrets, or files that don't belong.
 

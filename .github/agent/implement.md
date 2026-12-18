@@ -15,9 +15,9 @@ $issue
    the READMEs where they describe it.
 4. Run `swift build`, the static checks (`make lint`) and `make test` until they pass.
 
-Leave `.github/`, `Scripts/`, the `Makefile`, the package's manifests and pin and the lint's configuration as they are
-(the rules list them and say why); if the change can't be made without them, or needs a change of the core
-(MicroZ-LLC/AllInOneIME-Core), answer "blocked".
+Leave `.github/`, `Scripts/`, the `Makefile`, the package's manifests and pin, the lint's configuration and any
+`.gitattributes` as they are (the rules list them and say why); if the change can't be made without them, or needs a
+change of the core (MicroZ-LLC/AllInOneIME-Core), answer "blocked".
 
 After you, a separate agent writes acceptance tests from the issue text, the pipeline runs the checks, and a verifier
 reviews the whole change. Acceptance tests written so far, which you may not change:

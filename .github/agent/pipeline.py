@@ -18,7 +18,10 @@
 # on the release branch may fail, and lint may not fail where it passed. The test author's files and the acceptance
 # tests are put back if anyone else touches them, and nothing the pipeline owns changes (`owned_by_pipeline`). A failed
 # check or a "fail" from the verifier goes back to the implementer, twice at most. Any stop (out of the Max plan's usage
-# included) is said in the build's result as "stuck", with the work so far, if any, for a draft too.
+# included) is said in the build's result as "stuck", with the work so far, if any, for a draft too; so is the build's
+# own deadline (BUDGET, under the job's timeout-minutes). A cancelled job (the runner's SIGINT or SIGTERM) kills
+# everything the build started and ends it without a result (`stopped`); the agents also get the job's
+# RUNNER_TRACKING_ID, by which the runner kills what is left of a job when it ends.
 #
 # What each job holds. `build` holds no token at all (the repository is public): the agents run as the Mac mini's
 # agents' user and can read whatever that user holds, so the job gives it nothing. Its work leaves as data, one artifact
@@ -30,7 +33,9 @@
 # clone's and fscks what it fetches: UBUNTU_GIT), refuses when the branch or any PR from it exists (`unused`: it only
 # creates), pushes the new branch and opens a draft PR that closes the issue (`open_pr`). The owner reads it, marks it
 # ready (the quality gate's Mac tests and the review run then) and merges it: nothing here merges, marks a PR ready,
-# or changes a branch or PR it didn't just create.
+# or changes a branch or PR it didn't just create (nor deletes one: when GitHub doesn't open the PR after the push, the
+# comment names the branch for a person to delete). What it says on GitHub is display text (`inert`) within GitHub's
+# limits (`cut`), and what it logs holds no workflow command (`log`).
 #
 # The agents run on the Max plan through this Mac's Claude Code sign-in, never an API key. They don't commit or push:
 # this script commits their work (author from AGENT_GIT_AUTHOR, dated when it commits).
@@ -38,6 +43,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -74,6 +80,10 @@ DIGEST = re.compile(r"[0-9a-f]{64}")
 UBUNTU_GIT = dict(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_LFS_SKIP_SMUDGE="1")
 ROUNDS = 3  # the first try, then two more after a failed check or verdict
 MINUTES = {"implement": 120, "fix": 90, "acceptance": 60, "reproduce": 60, "verify": 60}
+# The build's own deadline, in minutes: the steps' limits (MINUTES, `checks`) add up to more than the build job's
+# timeout-minutes (600, agent.yml), so the build stops here first, as stuck with its work so far, leaving time to upload
+# it.
+BUDGET = 570
 # Where the test author and the reproducer write: the tests.
 TESTS = ("Tests/",)
 # The acceptance tests, the test authors' alone (AGENTS.md rule 11: Tests/*/Acceptance/): whatever an implementer or
@@ -81,19 +91,29 @@ TESTS = ("Tests/",)
 ACCEPTANCE = re.compile(r"tests/[^/]+/acceptance/")
 # What only a person changes (`folded` paths): what runs the gate and the pipeline (.github/, Scripts/, the Makefile by
 # each name make reads), the package's manifests, pin and SwiftPM configuration (its dependency on the core, where it is
-# fetched from), and the lint's configuration and baseline.
+# fetched from), the lint's configuration and baseline, and .gitattributes in any folder (how git and GitHub show a
+# change, `-diff` or `linguist-generated` folding it away in the PR, and what a checkout runs).
 OWNED_DIRS = (".github/", "scripts/", ".swiftpm/")
 OWNED_FILES = ("makefile", "gnumakefile", "package.swift", "package.resolved", ".swiftlint.yml",
                ".swiftlint.baseline.json")
 OWNED_MANIFEST = re.compile(r"package@swift-[^/]*\.swift")
+OWNED_NAMES = (".gitattributes",)  # in any folder
+OFF_LIMITS = (".github/, Scripts/, the Makefile, the package's manifests, pin and SwiftPM configuration (and with them "
+              "the dependency on the core), the lint's configuration and baseline, and .gitattributes")
 # The artifact `build` leaves for `publish`: its two files, each with its largest size; result.json's keys and the
 # longest report.
 ARTIFACT = {"result.json": 64 << 10, "mac.bundle": 200 << 20}
 RESULT = {"issue", "base", "status", "report"}
 REPORT_LIMIT = 10_000
 # What would act on GitHub in text the build wrote: HTML and its entities, mentions, issue references (and the closing
-# keywords with them), links (an issue's URL closes it too). `inert` puts a zero-width space after each.
-INERT = re.compile(r"[<&@#]|:/")
+# keywords with them), links (an issue's URL closes it too): a URL's `:/`, a `]` (which ends the text of every Markdown
+# link and link definition: none follows, whatever its destination, `//host` or escaped slashes too) and the `www` of a
+# bare `www.` (GitHub's autolink). `inert` puts a zero-width space (ZWSP) after each.
+INERT = re.compile(r"[<&@#\]]|:/|(?i:www)(?=\.)")
+ZWSP = "\u200b"
+# GitHub takes a comment or a PR's body of at most 65,536 characters: what publish sends is cut to this many bytes of
+# UTF-8 (`cut`), under that limit however it counts.
+GITHUB_LIMIT = 60_000
 
 
 def folded(path: str) -> str:
@@ -103,9 +123,11 @@ def folded(path: str) -> str:
 
 
 def owned_by_pipeline(path: str) -> bool:
-    """What no agent changes: OWNED_DIRS, OWNED_FILES, and Package@swift-<version>.swift at the root."""
+    """What no agent changes: OWNED_DIRS, OWNED_FILES, Package@swift-<version>.swift at the root, and OWNED_NAMES in
+    any folder."""
     path = folded(path)
-    return path.startswith(OWNED_DIRS) or path in OWNED_FILES or OWNED_MANIFEST.fullmatch(path) is not None
+    return path.startswith(OWNED_DIRS) or path in OWNED_FILES or OWNED_MANIFEST.fullmatch(path) is not None or \
+        path.rsplit("/", 1)[-1] in OWNED_NAMES
 
 
 def is_acceptance(path: str) -> bool:
@@ -143,7 +165,11 @@ class Refused(Stuck):
 
 
 def log(message: str) -> None:
-    print(f"[{dt.datetime.now():%H:%M:%S}] {scrub(message)}", flush=True)
+    """A line of the job's log (`scrub`bed). The runner acts on workflow commands in it (a line that starts with `::`,
+    one that holds `##[`: an annotation, a mask, an output), and a message may hold an agent's words or a bundle's
+    paths: a zero-width space goes between each `::` and in each `##[`."""
+    text = re.sub(r":(?=:)|#(?=#\[)", lambda m: m.group() + ZWSP, scrub(message))
+    print(f"[{dt.datetime.now():%H:%M:%S}] {text}", flush=True)
 
 
 TOKENS = ("GH_TOKEN", "GITHUB_TOKEN", "AGENT_APP_TOKEN")
@@ -163,12 +189,28 @@ def basic_auth(token: str) -> str:
 def inert(text: str) -> str:
     """Text the build wrote, as display text on GitHub: a zero-width space after each start of HTML, an entity, a
     mention, an issue reference or a link (INERT), so it opens, mentions, references and closes nothing."""
-    return INERT.sub(lambda m: m.group() + "​", text)
+    return INERT.sub(lambda m: m.group() + ZWSP, text)
 
 
 def quoted(text: str) -> str:
     """The build's report as a block quote of display text (`inert`)."""
     return "\n".join(f"> {line}" for line in (inert(text.strip()) or "(empty)").splitlines())
+
+
+def cut(text: str, limit: int = GITHUB_LIMIT) -> str:
+    """`text` in at most `limit` bytes of UTF-8 (whole characters), saying where it was cut."""
+    data = text.encode()
+    return text if len(data) <= limit else data[:limit - 40].decode(errors="ignore") + "\n\n[cut: too long for GitHub]"
+
+
+def shown(paths: list[str]) -> str:
+    """The first 20 of the bundle's paths (or refs), for a refusal: each cut to 200 characters, its control and format
+    characters (a line break, a bidirectional override) written as escapes, so a comment or the log shows it as it
+    is."""
+    def one(path: str) -> str:
+        path = "".join(f"\\u{ord(c):04x}" if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") else c for c in path)
+        return path if len(path) <= 200 else path[:200] + "…"
+    return ", ".join(map(one, paths[:20])) + (f" and {len(paths) - 20} more" if len(paths) > 20 else "")
 
 
 # The runner's files that change later steps of the job (their outputs, environment, PATH): no command but this script
@@ -184,8 +226,8 @@ def tokenless_env() -> dict:
 
 def run(args: list[str], cwd: Path | None = None, env: dict | None = None, input: str | None = None,
         timeout: float | None = None, check: bool = False, stderr_apart: bool = False) -> subprocess.CompletedProcess:
-    """Runs a command in its own process group, so a timeout stops everything it started; without a token unless `env`
-    gives one. Its stderr goes into stdout unless `stderr_apart`."""
+    """Runs a command in its own process group, so a timeout stops everything it started (`kill_tree`); without a token
+    unless `env` gives one. Its stderr goes into stdout unless `stderr_apart`."""
     process = subprocess.Popen(args, cwd=cwd, env=tokenless_env() if env is None else env, text=True,
                                start_new_session=True,
                                stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
@@ -194,14 +236,43 @@ def run(args: list[str], cwd: Path | None = None, env: dict | None = None, input
     try:
         out, err = process.communicate(input, timeout=timeout)
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
+        kill_tree(process.pid)
         out, err = process.communicate()
         err = (err or "") + f"\n[timed out after {timeout / 60:.0f} min]"
         process.returncode = 124
+    if process.pid > 1:  # what it left running in its group (an agent's background job) ends with it
+        with contextlib.suppress(OSError):
+            os.killpg(process.pid, signal.SIGKILL)
     result = subprocess.CompletedProcess(args, process.returncode, out, err or "")
     if check and result.returncode:
         raise RuntimeError(f"{' '.join(args[:3])} failed ({result.returncode}):\n{(out + result.stderr)[-3000:]}")
     return result
+
+
+def kill_tree(root: int) -> None:
+    """SIGKILL for every process under `root` and its process group (an agent's command may start a session of its
+    own), and for `root`'s group unless `root` is this script (what `run` starts leads a group); never this script's
+    group. Read from `ps` before any is killed: a process whose parent dies moves under launchd."""
+    if root <= 1:
+        return
+    listed, mine = "", os.getpgrp()
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        listed = subprocess.run(["ps", "-A", "-o", "pid=", "-o", "ppid=", "-o", "pgid="], capture_output=True,
+                                text=True, timeout=10, env=tokenless_env()).stdout
+    under: dict[int, list[tuple[int, int]]] = {}
+    for row in (line.split() for line in listed.splitlines()):
+        if len(row) == 3 and all(n.isdigit() for n in row) and int(row[2]) != mine:  # not `ps` itself
+            under.setdefault(int(row[1]), []).append((int(row[0]), int(row[2])))
+    doomed, groups, todo = set(), {root} - {os.getpid()}, [root]
+    while todo:
+        for pid, group in under.get(todo.pop(), []):
+            if pid not in doomed:
+                doomed.add(pid)
+                groups.add(group)
+                todo.append(pid)
+    for kill, target in [*((os.killpg, g) for g in groups - {mine}), *((os.kill, p) for p in doomed)]:
+        with contextlib.suppress(OSError):
+            kill(target, signal.SIGKILL)
 
 
 GIT = ["git", "-c", "core.hooksPath=/dev/null"]
@@ -246,17 +317,19 @@ def labels(number: int, add: list[str] = (), remove: list[str] = ()) -> None:
 
 
 def comment(number: int, body: str) -> None:
-    """With the job's token (the issue's), never the App's."""
+    """With the job's token (the issue's), never the App's; `cut` to GitHub's limit."""
     gh("api", "-X", "POST", f"repos/{REPO}/issues/{number}/comments", "--input", "-",
-       input=json.dumps({"body": scrub(body)}))
+       input=json.dumps({"body": cut(scrub(body))}))
 
 
 def stop(number: int, heading: str, reason: str, details: str = "") -> None:
-    """Says on the issue, in one comment of display text (`inert`), why nothing (more) happens; labels it
-    agent:stuck."""
-    comment(number, "\n\n".join(part for part in (f"**{heading}:** {inert(reason)}", inert(details),
-                                                   f"([run]({RUN_URL}))") if part))
-    labels(number, add=[STUCK])
+    """Says on the issue, in one comment of display text (`inert`, each part `cut` so the run's link stays), why nothing
+    (more) happens; labels it agent:stuck, even when the comment fails."""
+    try:
+        comment(number, "\n\n".join(part for part in (f"**{heading}:** {cut(inert(reason), 20_000)}",
+                                                       cut(inert(details), 30_000), f"([run]({RUN_URL}))") if part))
+    finally:
+        labels(number, add=[STUCK])
 
 
 def fetch_issue(number: int) -> dict:
@@ -310,7 +383,7 @@ def open_pr(number: int, title: str, base: str, branch: str, result: dict) -> di
             f"[Run]({RUN_URL})\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
     return gh("api", "-X", "POST", f"repos/{REPO}/pulls", "--input", "-", app=True,
               input=json.dumps({"title": ("[stuck] " if stuck else "") + title[:200], "head": branch, "base": base,
-                                "body": scrub(body), "draft": True}))
+                                "body": cut(scrub(body)), "draft": True}))
 
 
 # MARK: git
@@ -377,9 +450,7 @@ def guard(protected: list[str], protected_at: str | None, base_sha: str, start: 
     accepted = [p for p in changed_since(start, cwd) if is_acceptance(p) and p not in protected]
     notes += [f"{p} (an acceptance test)" for p in put_back(accepted, start, cwd)]
     owned = [p for p in changed_since(base_sha, cwd) if owned_by_pipeline(p)]
-    return notes + [f"{p} (the pipeline's: .github/, Scripts/, the Makefile, the package's manifests, pin and SwiftPM "
-                    f"configuration, and the lint's configuration and baseline are off limits)"
-                    for p in put_back(owned, base_sha, cwd)]
+    return notes + [f"{p} (the pipeline's: {OFF_LIMITS} are off limits)" for p in put_back(owned, base_sha, cwd)]
 
 
 def tests_only(start: str, cwd: Path = WORK) -> list[str]:
@@ -518,7 +589,10 @@ SCHEMAS = {
 }
 OUT_OF_USAGE = re.compile(r"usage limit|limit (?:reached|will reset)|hit your (?:usage )?limit|out of (?:extra )?usage"
                           r"|rate.?limit|\b429\b", re.I)
-ENV = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "DEVELOPER_DIR")
+# An agent's environment: these alone. RUNNER_TRACKING_ID (no secret) is how the runner finds and kills what is left of
+# a job when it ends, even after a SIGKILL no handler sees.
+ENV = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "DEVELOPER_DIR",
+       "RUNNER_TRACKING_ID")
 
 
 PROMPTS: dict[str, str] = {}  # .github/agent/*.md, read once before the first agent runs (`build`): agents can't
@@ -565,13 +639,32 @@ def listing(files: list[str]) -> str:
 def build(number: int, out: Path) -> int:
     """The agents' phase, from the gate's outputs alone (AGENT_BASE, AGENT_KIND, AGENT_DIGEST, in the environment) and
     the issue as anyone reads it (`fetch_issue`). Its work goes to `out` for `publish` (`write_out`: result.json always,
-    whatever stops it); nothing here writes to GitHub."""
+    whatever stops it but a cancelled job: `stopped`); nothing here writes to GitHub."""
     if [k for k in os.environ if k.startswith("AGENT_APP")]:
         sys.exit("build: an App variable is set here: no App credential may reach the Mac mini")
     out = out.resolve()  # git writes the bundle from the clone's folder
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    return build_issue(number, out, os.environ.get("AGENT_BASE", ""))
+    signals = (signal.SIGINT, signal.SIGTERM, signal.SIGALRM)
+    before = {signum: signal.signal(signum, stopped) for signum in signals}
+    signal.alarm(BUDGET * 60)
+    try:
+        return build_issue(number, out, os.environ.get("AGENT_BASE", ""))
+    finally:
+        signal.alarm(0)
+        for signum, handler in before.items():
+            signal.signal(signum, handler)
+
+
+def stopped(signum: int, frame) -> None:
+    """The build's signals. Whatever it started is killed at once (`kill_tree`), the agents and their commands. SIGALRM
+    is its own deadline (BUDGET): it stops as stuck, with its work so far (`give_up`). SIGINT and SIGTERM are the
+    runner's, for a cancelled job: it ends, leaving no result (publish says it ended without one)."""
+    kill_tree(os.getpid())
+    if signum == signal.SIGALRM:
+        raise Stuck(f"Out of time: the build stops after {BUDGET} minutes, before its job's limit.")
+    log(f"stopped ({signal.Signals(signum).name}): everything the build started is killed")
+    sys.exit(128 + signum)
 
 
 def build_issue(number: int, out: Path, base: str) -> int:
@@ -684,7 +777,9 @@ def catch_up(base: str, branch: str, base_sha: str, baseline: Checks) -> str:
 def write_out(out: Path, number: int, base: str, status: str, report: str, branch: str | None = None,
               start: str | None = None) -> bool:
     """For `publish`: result.json (exactly RESULT's keys, the report cut to REPORT_LIMIT), and mac.bundle when `branch`
-    has commits on `start` (that one branch, on top of it). Whether it made the bundle."""
+    has commits on `start` (that one branch, on top of it), past the deadline (BUDGET) if need be. Whether it made the
+    bundle."""
+    signal.alarm(0)
     bundled = bool(branch and start) and git("rev-list", "--count", f"{start}..refs/heads/{branch}") != "0"
     if bundled:
         git("bundle", "create", "-q", str(out / "mac.bundle"), f"refs/heads/{branch}", f"^{start}")
@@ -697,6 +792,7 @@ def write_out(out: Path, number: int, base: str, status: str, report: str, branc
 def give_up(out: Path, number: int, base: str, branch: str | None, base_sha: str | None, reason: str,
             details: str) -> None:
     """The build's stop, as its result ("stuck": why), with the work so far, if any, for a draft (`publish`)."""
+    signal.alarm(0)  # the deadline doesn't cut this short
     log(f"stuck: {reason}\n{details}")
     report = f"Stopped: {reason}\n\n{details}".strip()
     try:
@@ -728,10 +824,12 @@ def bundle_header(bundle: Path) -> tuple[list[str], list[tuple[str, str]]]:
 def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str) -> str:
     """Checks the build's bundle in a fresh clone of `base` (`cwd`) and fetches it: it verifies; it holds exactly the
     one ref refs/heads/`branch`, on commits of the base (its prerequisites are ancestors of refs/remotes/origin/`base`);
-    and its change, from where it leaves the base (their merge-base, worked out here: no commit the build names counts)
-    to its head, read with renames as a deletion and an addition, changes something, touches nothing the pipeline owns
-    (`owned_by_pipeline`), adds or changes no symbolic link or gitlink (a submodule), and only adds acceptance tests
-    (`is_acceptance`). Returns its commit; raises Refused saying which check failed."""
+    and its change, from where it leaves the base (their one merge-base, worked out here: no commit the build names
+    counts; with more than one, as after a criss-cross merge, no one diff shows what merging it would undo) to its head,
+    read with renames as a deletion and an addition, changes something, touches nothing the pipeline owns
+    (`owned_by_pipeline`), adds or changes no symbolic link or gitlink (a submodule), only adds acceptance tests
+    (`is_acceptance`), and adds no path the Mac's disk takes for another (`clashes`). Returns its commit; raises Refused
+    saying which check failed (its paths `shown`)."""
     what, tip = f"The build's mac.bundle for `{branch}`", f"refs/remotes/origin/{base}"
 
     def on_base(commit: str) -> bool:
@@ -741,29 +839,53 @@ def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str) -> str:
         raise Refused(f"{what} doesn't verify (`git bundle verify`).")
     requires, refs = bundle_header(bundle)
     if [name for _, name in refs] != [f"refs/heads/{branch}"]:
-        raise Refused(f"{what} holds {', '.join(name for _, name in refs) or 'no ref'}, not refs/heads/{branch} alone.")
+        raise Refused(f"{what} holds {shown([name for _, name in refs]) or 'no ref'}, not refs/heads/{branch} alone.")
     if not requires or not all(SHA.fullmatch(r) and on_base(r) for r in requires):
-        raise Refused(f"{what} sits on {', '.join(requires) or 'nothing'}, not on commits of `{base}`.")
+        raise Refused(f"{what} sits on {shown(requires) or 'nothing'}, not on commits of `{base}`.")
     git("-c", "transfer.fsckObjects=true", "-c", "fetch.fsckObjects=true", "fetch", "-q", str(bundle),
         f"+refs/heads/{branch}:refs/heads/{branch}", cwd=cwd)
     head = git("rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}", cwd=cwd)
-    start = run([*GIT, "merge-base", tip, head], cwd=cwd, stderr_apart=True).stdout.strip()
-    if not SHA.fullmatch(start) or not on_base(start):
+    starts = run([*GIT, "merge-base", "--all", tip, head], cwd=cwd, stderr_apart=True).stdout.split()
+    if len(starts) > 1:
+        raise Refused(f"{what} has {len(starts)} merge bases with `{base}` (it merges commits of the base that the "
+                      f"base's tip merged too): no one diff shows what merging it would put back.")
+    if not starts or not SHA.fullmatch(starts[0]) or not on_base(starts[0]):
         raise Refused(f"{what} shares no history with `{base}`.")
-    listed = paths("diff", "--raw", "-z", "--no-renames", start, head, cwd=cwd)
+    listed = paths("diff", "--raw", "-z", "--no-renames", starts[0], head, cwd=cwd)
     changes = [(meta.split()[1], meta.split()[-1][:1], path) for meta, path in zip(listed[0::2], listed[1::2])]
     if not changes:
         raise Refused(f"{what} changes nothing on `{base}`.")
     if off := [path for _, _, path in changes if owned_by_pipeline(path)]:
-        raise Refused(f"{what} changes what only a person changes: {', '.join(off[:20])}. That is .github/, Scripts/, "
-                      f"the Makefile, the package's manifests, pin and SwiftPM configuration (and with them the "
-                      f"dependency on the core), and the lint's configuration and baseline.")
+        raise Refused(f"{what} changes what only a person changes: {shown(off)}. That is {OFF_LIMITS}.")
     if linked := [path for mode, _, path in changes if mode in ("120000", "160000")]:
-        raise Refused(f"{what} adds or changes a symbolic link or a submodule: {', '.join(linked[:20])}.")
+        raise Refused(f"{what} adds or changes a symbolic link or a submodule: {shown(linked)}.")
     if tests := [path for _, status, path in changes if status != "A" and is_acceptance(path)]:
-        raise Refused(f"{what} changes, deletes or renames acceptance tests: {', '.join(tests[:20])}. It may only add "
-                      f"new ones.")
+        raise Refused(f"{what} changes, deletes or renames acceptance tests: {shown(tests)}. It may only add new ones.")
+    if clashing := clashes([path for _, status, path in changes if status == "A"],
+                           paths("ls-tree", "-r", "-z", "--name-only", head, cwd=cwd)):
+        raise Refused(f"{what} adds {shown(clashing)}, which the Mac's case-insensitive disk takes for another file or "
+                      f"folder of the branch (the same name in another case): checked out there, one replaces the "
+                      f"other.")
     return head
+
+
+def clashes(added: list[str], tree: list[str]) -> list[str]:
+    """The paths of `added` that are another path of `tree` (all of the branch's files) on the Mac's disk (`folded`
+    alike, spelt otherwise), or a file where it has a folder, or a folder where it has a file."""
+    files: dict[str, set[str]] = {}
+    folders = set()
+    for path in tree:
+        key = folded(path)
+        files.setdefault(key, set()).add(path)
+        parts = key.split("/")
+        folders.update("/".join(parts[:i]) for i in range(1, len(parts)))
+
+    def clash(path: str) -> bool:
+        key = folded(path)
+        parts = key.split("/")
+        return bool(files.get(key, set()) - {path}) or key in folders or \
+            any("/".join(parts[:i]) in files for i in range(1, len(parts)))
+    return [path for path in added if clash(path)]
 
 
 def scratch_clone(base: str) -> Path:
@@ -834,7 +956,12 @@ def publish(number: int, out: Path) -> int:
         unused(folder, branch)
         if not push(f"{head}:refs/heads/{branch}", folder):
             raise Refused(f"`{branch}` appeared in {REPO} while this ran: nothing was pushed.")
-        pr = open_pr(number, issue["title"], base, branch, result)
+        try:
+            pr = open_pr(number, issue["title"], base, branch, result)
+        except Exception as error:
+            # Publish deletes no branch: the person who reads this does, before a relabel can create it again.
+            raise Stuck(f"`{branch}` is pushed to {REPO}, but GitHub didn't open its draft PR: delete the branch "
+                        f"`{branch}`, then relabel to start again.", f"```\n{str(error)[-2000:]}\n```") from None
         link = f"#{pr.get('number')} ({pr.get('html_url')})"
         if result["status"] == "ready":
             comment(number, f"A draft PR is open: {link}. Read it, mark it ready for review (the Mac tests and the "
@@ -846,11 +973,14 @@ def publish(number: int, out: Path) -> int:
         log(f"#{number}: {link}")
         return 0
     except Stuck as stuck:
-        log(f"not published: {stuck.reason}\n{stuck.details}")
-        stop(number, "Not published", stuck.reason, stuck.details)
+        reason, details = stuck.reason, stuck.details
     except Exception:
-        log(traceback.format_exc())
-        stop(number, "Not published", "the pipeline itself failed.", f"```\n{traceback.format_exc()[-3000:]}\n```")
+        reason, details = "the pipeline itself failed.", f"```\n{traceback.format_exc()[-3000:]}\n```"
+    log(f"not published: {reason}\n{details}")
+    try:
+        stop(number, "Not published", reason, details)
+    except Exception:  # the log says it: a traceback of its own would print the reason as it is
+        log(f"and not said on the issue:\n{traceback.format_exc()}")
     return 1
 
 

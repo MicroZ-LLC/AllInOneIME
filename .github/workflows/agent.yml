@@ -9,7 +9,7 @@
 #            runs the agents in a clone of this repository, and leaves its work as data: result.json and mac.bundle (a
 #            git bundle of the one branch), one artifact of those two files. One build at a time (they share
 #            ~/.agent-pipeline); a build dropped while it waited is said by publish ("relabel"). Nothing of it stays in
-#            the job's folders.
+#            the job's folders; a cancelled build kills its agents and leaves no result.
 #   publish  GitHub's machine, after every build: checks the issue again (open, labelled, the gate's digest), the
 #            artifact and the bundle, and that neither the branch X.Y.Z/issue-N nor any PR from it exists, then pushes
 #            the branch and opens a draft PR with the GitHub App's token (vars.AGENT_APP_CLIENT_ID and the key, a secret
@@ -71,7 +71,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.issue != ''
     runs-on: [self-hosted, macmini-agent]
-    timeout-minutes: 600
+    timeout-minutes: 600    # pipeline.py's own deadline (BUDGET, 570) ends the build first, as stuck with its work
     concurrency:
       group: agent-build
       cancel-in-progress: false
@@ -89,7 +89,8 @@ jobs:
           AGENT_BASE: ${{ needs.gate.outputs.base }}
           AGENT_KIND: ${{ needs.gate.outputs.kind }}
           AGENT_DIGEST: ${{ needs.gate.outputs.digest }}
-        run: python3 agent-src/.github/agent/pipeline.py build "$ISSUE" "$RUNNER_TEMP/agent-out"
+        # exec: the runner's SIGINT and SIGTERM for a cancelled job reach pipeline.py, which kills the agents with it
+        run: exec python3 agent-src/.github/agent/pipeline.py build "$ISSUE" "$RUNNER_TEMP/agent-out"
       - name: Keep the work for publish
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
