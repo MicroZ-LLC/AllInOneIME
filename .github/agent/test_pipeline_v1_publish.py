@@ -4,7 +4,8 @@
 # (AGENTS.md rule 11); each test names its rule and failed until v1 was in. The classes whose docstring starts "After
 # v1" were added after it, for rules the first pass left untested (`gate`, the push race, a stuck build without work,
 # the build's inputs); those whose docstring starts "Loop 1" pin findings of the first review of v1 (F4, F6, F7, F11)
-# and failed until each was fixed; "Loop 2", of the second review (G3, G4). Run by `make lint` (`pipeline-check`).
+# and failed until each was fixed; "Loop 2", of the second review (G3, G4); "Loop 3 (n)", of the third review's
+# finding n. Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1_publish.py
 
@@ -345,6 +346,40 @@ class Gate(World):
                 os.environ.update(env)
                 self.assertNotBuilt(word)
                 os.environ.update(AGENT_BASE=BASE, LABEL="agent:build")
+
+
+class Stale(World):
+    """Loop 3 (1): a draft is publish's own commit of the bundle head's tree, on the head's merge-base with the base.
+    When that merge-base is an older commit of the base (the build stopped before it merged the moved tip in, or the
+    base moved while publish ran), the draft's branch holds the base's older protected files (workflows, the pin, the
+    acceptance tests). Refused, ready or stuck, nothing pushed, the comment saying to relabel: the draft is only made on
+    the base's tip as publish last read it."""
+
+    def test_a_bundle_on_an_older_commit_of_the_base(self):
+        for status in ("ready", "stuck"):
+            with self.subTest(status=status):
+                self.reset()
+                self.sh("git", "checkout", "-q", "-B", BRANCH, self.old)
+                self.commit({"Sources/a.swift": "2\n"})
+                out = self.tmp / "agent-out"
+                self.bundle(out, since=self.old)
+                self.out(status=status, files={})
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertRefused(out, "tip", "relabel")
+
+    def test_the_base_moves_while_publish_runs(self):
+        out = self.out()
+        check = pipeline.unused
+
+        def moving(folder, branch):
+            check(folder, branch)
+            self.sh("git", "checkout", "-q", "-f", BASE)
+            moved = self.commit({".github/x.yml": "2\n"}, "base: moves on")
+            self.sh("git", "push", "-q", str(self.origin), f"{moved}:refs/heads/{BASE}")
+        self.saved["unused"] = check
+        pipeline.unused = moving
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertRefused(out, "moved", "relabel")
 
 
 class CreateOnly(World):

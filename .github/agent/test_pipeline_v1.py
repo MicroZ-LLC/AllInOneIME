@@ -5,7 +5,8 @@
 # rule 11): each test names its rule of the delta and failed until v1 was in, but those in classes named Guard*, which
 # passed before and must keep passing. The classes whose docstring starts "After v1" were added after it, for rules the
 # first pass left untested; those whose docstring starts "Loop 1" pin findings of the first review of v1 (F1, F3, F5,
-# F8) and failed until each was fixed; "Loop 2", of the second review (G1). Run by `make lint` (`pipeline-check`).
+# F8) and failed until each was fixed; "Loop 2", of the second review (G1); "Loop 3 (n)", of the third review's finding
+# n. Run by `make lint` (`pipeline-check`).
 #
 #   python3 -B .github/agent/test_pipeline_v1.py
 
@@ -185,6 +186,16 @@ class Bundle(Repo):
         with self.assertRaises(pipeline.Stuck) as refused:
             self.verify(since=self.old)
         self.assertIn("Makefile", refused.exception.reason)
+
+    def test_a_branch_on_an_older_commit_of_the_base(self):
+        """Loop 3 (1): a branch off an older commit of the base (the base moved on after the build began, and the build
+        stopped before it merged the tip in), whose only change is in Sources/, is refused, the reason saying it isn't
+        on the base's tip: published, the draft's tree would hold the base's older files (here the Makefile at v1)."""
+        self.sh("git", "checkout", "-q", "-B", BRANCH, self.old)
+        self.commit({"Sources/a.swift": "2\n"})
+        with self.assertRaises(pipeline.Stuck) as refused:
+            self.verify(since=self.old)
+        self.assertIn("tip", refused.exception.reason)
 
     def test_build_entry_points_and_lint_files(self):
         """P8/T2: each added or changed entry point or lint file is refused, by name."""

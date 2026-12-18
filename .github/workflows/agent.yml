@@ -11,7 +11,7 @@
 #            ~/.agent-pipeline); a build dropped while it waited is said by publish ("relabel"). Nothing of it stays in
 #            the job's folders; a cancelled build kills its agents and leaves no result.
 #   publish  GitHub's machine, after every build: checks the issue again (open, labelled, the gate's digest), the
-#            artifact and the bundle, and that neither the branch X.Y.Z/issue-N nor any PR from it exists, then pushes
+#            artifact and the bundle (on the base's tip, which hasn't moved since), and that neither the branch X.Y.Z/issue-N nor any PR from it exists, then pushes
 #            the branch (one commit of its own, with the bundle's tree: none of the build's messages or authors) and
 #            opens a draft PR with the GitHub App's token (vars.AGENT_APP_CLIENT_ID and the key, a secret
 #            of the environment agent-app, which only the default branch can use; this repository only, contents and

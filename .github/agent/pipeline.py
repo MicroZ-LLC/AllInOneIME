@@ -29,9 +29,9 @@
 # from the workflow's own checkout, never anything from the artifact, with the job's token for the issue (its one
 # comment, agent:stuck) and the GitHub App's for this repository alone (contents and pull requests: the push and the
 # PR; the key is a secret of the environment agent-app, which only the default branch can use). It checks the issue
-# again (`current_issue`), the result, then the bundle (`verify_bundle`; git there reads no configuration but the
-# clone's and fscks what it fetches: UBUNTU_GIT), refuses when the branch or any PR from it exists (`unused`: it only
-# creates), pushes the new branch as one commit of its own with the bundle's tree (`own_commit`: none of the build's
+# again (`current_issue`), the result, then the bundle (`verify_bundle`: on the base's tip; git there reads no
+# configuration but the clone's and fscks what it fetches: UBUNTU_GIT), refuses when the branch or any PR from it exists
+# (`unused`: it only creates) or the base moved since (`unmoved`), pushes the new branch as one commit of its own with the bundle's tree (`own_commit`: none of the build's
 # messages or names) and opens a draft PR that closes the issue (`open_pr`). The owner reads it, marks it
 # ready (the quality gate's Mac tests and the review run then) and merges it: nothing here merges, marks a PR ready,
 # or changes a branch or PR it didn't just create (nor deletes one: when GitHub doesn't open the PR after the push, the
@@ -430,7 +430,7 @@ def push(refspec: str, cwd: Path) -> bool:
 
 def own_commit(cwd: Path, head: str, base: str, number: int) -> str:
     """The one commit publish pushes for the build's verified `head` (`verify_bundle`): `head`'s tree, on the commit of
-    `base` where the branch leaves it (their one merge-base), its message and author the pipeline's (PUBLISHER), dated
+    `base` where the branch leaves it (their one merge-base: the base's tip, `verify_bundle`), its message and author the pipeline's (PUBLISHER), dated
     now. The build's commits are its word, as its report is: pushed as they are, a "Fixes #N" in a message closes issue
     N when the branch merges, a "[skip ci]" skips the quality gate's runs, and an author or a trailer names anyone."""
     start = git("merge-base", f"refs/remotes/origin/{base}", head, cwd=cwd)
@@ -863,8 +863,9 @@ def bundle_header(bundle: Path) -> tuple[list[str], list[tuple[str, str]]]:
 def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str) -> str:
     """Checks the build's bundle in a fresh clone of `base` (`cwd`) and fetches it: it verifies; it holds exactly the
     one ref refs/heads/`branch`, on commits of the base (its prerequisites are ancestors of refs/remotes/origin/`base`);
-    and its change, from where it leaves the base (their one merge-base, worked out here: no commit the build names
-    counts; with more than one, as after a criss-cross merge, no one diff shows what merging it would undo) to its head,
+    it leaves the base at its tip (their one merge-base, worked out here: no commit the build names counts; with more
+    than one, as after a criss-cross merge, no one diff shows what merging it would undo; an older commit would give
+    the draft the base's older files); and its change, from there to its head,
     read with renames as a deletion and an addition, changes something, touches nothing the pipeline owns
     (`owned_by_pipeline`), adds or changes no symbolic link or gitlink (a submodule), only adds acceptance tests
     (`is_acceptance`), and adds no path the Mac's disk takes for another (`clashes`). Returns its commit; raises Refused
@@ -890,6 +891,10 @@ def verify_bundle(cwd: Path, bundle: Path, branch: str, base: str) -> str:
                       f"base's tip merged too): no one diff shows what merging it would put back.")
     if not starts or not SHA.fullmatch(starts[0]) or not on_base(starts[0]):
         raise Refused(f"{what} shares no history with `{base}`.")
+    if starts[0] != git("rev-parse", "--verify", f"{tip}^{{commit}}", cwd=cwd):
+        raise Refused(f"{what} leaves `{base}` at an older commit, not at its tip: `{base}` moved on after the build "
+                      f"began, and the draft would hold its older files (the workflows, the pin, the acceptance "
+                      f"tests). Relabel to build on the tip.")
     listed = paths("diff", "--raw", "-z", "--no-renames", starts[0], head, cwd=cwd)
     changes = [(meta.split()[1], meta.split()[-1][:1], path) for meta, path in zip(listed[0::2], listed[1::2])]
     if not changes:
@@ -925,6 +930,15 @@ def clashes(added: list[str], tree: list[str]) -> list[str]:
         return bool(files.get(key, set()) - {path}) or key in folders or \
             any("/".join(parts[:i]) in files for i in range(1, len(parts)))
     return [path for path in added if clash(path)]
+
+
+def unmoved(folder: Path, base: str) -> None:
+    """Refused when `base` in the repository now isn't the tip the scratch clone (`folder`) fetched, which
+    `verify_bundle` found the bundle on: the draft is only made on the base's tip."""
+    now = run([*GIT, "ls-remote", "origin", f"refs/heads/{base}"], cwd=folder, check=True, stderr_apart=True).stdout
+    if now.split()[:1] != [git("rev-parse", "--verify", f"refs/remotes/origin/{base}^{{commit}}", cwd=folder)]:
+        raise Refused(f"`{base}` moved while this ran: the draft would hold its older files. Relabel to build on its "
+                      f"tip.")
 
 
 def scratch_clone(base: str) -> Path:
@@ -993,6 +1007,7 @@ def publish(number: int, out: Path) -> int:
         folder = scratch_clone(base)
         head = verify_bundle(folder, out / "mac.bundle", branch, base)
         unused(folder, branch)
+        unmoved(folder, base)
         if not push(f"{own_commit(folder, head, base, number)}:refs/heads/{branch}", folder):
             raise Refused(f"`{branch}` appeared in {REPO} while this ran: nothing was pushed.")
         try:
