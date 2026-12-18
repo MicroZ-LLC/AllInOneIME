@@ -49,10 +49,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SENDER: ${{ github.event.sender.login }}
+          TRIGGER: ${{ github.triggering_actor }}   # differs from SENDER on "Re-run": a re-run is a new build
         run: |
           role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .role_name) || role=none
+          { [ -n "$TRIGGER" ] && again=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$TRIGGER/permission" --jq .role_name); } || again=none
           case $role in
-            admin|maintain) echo "maintainer=true" >> "$GITHUB_OUTPUT" ;;
+            admin|maintain) case $again in
+                admin|maintain) echo "maintainer=true" >> "$GITHUB_OUTPUT" ;;
+                *) echo "::notice::run by $TRIGGER ($again), not a maintainer: ignored" ;;
+              esac ;;
             *) echo "::notice::labelled by $SENDER ($role), not a maintainer: ignored" ;;
           esac
       - if: steps.role.outputs.maintainer == 'true'

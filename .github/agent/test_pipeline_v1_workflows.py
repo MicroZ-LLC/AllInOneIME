@@ -285,7 +285,10 @@ class Policy(unittest.TestCase):
             self.assertEqual(expression(step.get("if")), "steps.role.outputs.maintainer == 'true'", step)
         fakes = self.tmp / "bin"
         fakes.mkdir()
-        (fakes / "gh").write_text('#!/bin/sh\nprintf "%s\\n" "$FAKE_ROLE"\nexit "$FAKE_EXIT"\n')
+        # A login named "writer" is a writer whatever the other's role: the one who re-runs a run counts too.
+        (fakes / "gh").write_text('#!/bin/sh\ncase "$2" in */writer/*) echo write; exit 0;; esac\n'
+                                  'printf "%s\\n" "$FAKE_ROLE"\nexit "$FAKE_EXIT"\n')
+        self.assertEqual(role.get("env", {}).get("TRIGGER"), "${{ github.triggering_actor }}")
         (fakes / "gh").chmod(0o755)
         for answer, code, admitted in (("admin", 0, True), ("maintain", 0, True), ("write", 0, False),
                                        ("triage", 0, False), ("read", 0, False), ("Admin", 0, False),
@@ -293,10 +296,13 @@ class Policy(unittest.TestCase):
             with self.subTest(role=answer, exit=code):
                 output = self.tmp / "output"
                 output.write_text("")
-                ran = shell(role["run"], dict(FAKE_ROLE=answer, FAKE_EXIT=str(code), GITHUB_OUTPUT=str(output),
-                                              GITHUB_REPOSITORY="o/r", SENDER="someone", GH_TOKEN=""), str(fakes))
-                self.assertEqual(ran.returncode, 0, ran.stderr)
-                self.assertEqual(output.read_text(), "maintainer=true\n" if admitted else "")
+                for trigger, also in (("someone", True), ("writer", False), ("", False)):
+                    output.write_text("")
+                    ran = shell(role["run"], dict(FAKE_ROLE=answer, FAKE_EXIT=str(code), GITHUB_OUTPUT=str(output),
+                                                  GITHUB_REPOSITORY="o/r", SENDER="someone", TRIGGER=trigger,
+                                                  GH_TOKEN=""), str(fakes))
+                    self.assertEqual(ran.returncode, 0, ran.stderr)
+                    self.assertEqual(output.read_text(), "maintainer=true\n" if admitted and also else "", trigger)
 
     def test_the_quality_jobs_depend_and_pass_on_exactly(self):
         changes, mac, gate = (self.quality[name] for name in ("changes", "mac-test", "gate"))
