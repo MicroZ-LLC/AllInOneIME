@@ -159,14 +159,16 @@ public enum FileSearch {
 
     /// Whether the files a name search found (`found`) fill `limit` rows for a query of `keywords` by themselves: so many
     /// of them are where `@open` lists files from, not noise, and named by the query (`FileSearchRanking.matches`, which
-    /// `FileSearchRanking.search` keeps). No file used or changed earlier than all of them can be listed then.
+    /// `FileSearchRanking.search` keeps). No file used or changed earlier than all of them can be listed then. A file is
+    /// one row however many steps found it (`FileSearchRanking.search` lists it once): the month's query finds
+    /// yesterday's files again, so counting each answer had 2 + 6 fill 8 rows, and `@open` listed 6.
     static func fillsRows(_ found: [FileSearchRanking.Found], limit: Int, keywords: [String],
                           places: [FileSearchRanking.Found]) -> Bool {
-        var rows = 0
-        for file in found where isCandidate(file.path) && !FileSearchRanking.isNoise(file.path)
+        var rows = Set<String>()
+        for file in found where !rows.contains(file.path) && isCandidate(file.path) && !FileSearchRanking.isNoise(file.path)
             && FileSearchRanking.matches(file.path, keywords: keywords, places: places) {
-            rows += 1
-            if rows >= limit { return true }
+            rows.insert(file.path)
+            if rows.count >= limit { return true }
         }
         return false
     }
