@@ -365,6 +365,13 @@ struct InstantFilesTests {
             let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
             let started = Date()
             let all = try await names("a", in: [folder])
+            // Nothing found here would check nothing: a failure, a known issue only when mdfind finds nothing here
+            // either (this checkout isn't in Spotlight's index: a folder kept out of it, a volume it doesn't index).
+            var unindexed = false
+            if all.isEmpty { unindexed = await mdfind("a", in: folder).isEmpty }
+            withKnownIssue("Spotlight doesn't index this checkout: mdfind finds nothing in it either") {
+                #expect(!all.isEmpty, "no file named \"a…\" found in \(folder): no dates checked")
+            } when: { unindexed }
             let recent = Set(try await names("a", in: [folder], within: 30).map(\.path))
             let lately = all.filter { file in
                 file.latest.map { $0 > started.addingTimeInterval(-29 * 86_400) && $0 < started.addingTimeInterval(-60) } ?? false
