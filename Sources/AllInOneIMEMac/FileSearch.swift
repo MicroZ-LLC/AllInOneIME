@@ -123,12 +123,7 @@ public enum FileSearch {
         let opened = openedFiles(history, keywords: keywords, places: places, apps: byPath)
         let listed = FileSearchRanking.search(
             query, limit: limit, history: history, apps: apps, isCandidate: isCandidate,
-            byName: { searched in
-                let found = spotlight.names(each: searched, in: scopes(), recentFirst: recentDays, enough: { found in
-                    fillsRows(found, limit: limit, keywords: keywords, places: places)
-                }) ?? []
-                return found.flatMap { $0 } + opened
-            },
+            byName: byName(limit: limit, keywords: keywords, places: places, opened: opened, with: spotlight),
             byContent: { predicate in
                 guard content, spotlight.hasTimeLeft,
                       let output = spotlight.mdfind(["-onlyin", home] + FileSearchRanking.attributes + [predicate]) else { return [] }
@@ -139,6 +134,20 @@ public enum FileSearch {
             })
         guard !spotlight.isCancelled else { return [] }
         return rows(listed)
+    }
+
+    /// `@open`'s search by name, as `search` hands it to `FileSearchRanking.search` (its `byName`): for the keywords it
+    /// is given, what Spotlight finds in the folders `@open` lists from (`scopes`), what was used or changed lately first
+    /// (`recentDays`) while that doesn't fill `limit` rows for `keywords` (`fillsRows`), each step's answer as it came;
+    /// then what `@open` opened before (`opened`), which Spotlight may not have looked at (a folder kept out of its index).
+    static func byName(limit: Int, keywords: [String], places: [FileSearchRanking.Found],
+                       opened: [FileSearchRanking.Found], with spotlight: Spotlight) -> ([String]) -> [FileSearchRanking.Found] {
+        { searched in
+            let found = spotlight.names(each: searched, in: scopes(), recentFirst: recentDays, enough: { found in
+                fillsRows(found, limit: limit, keywords: keywords, places: places)
+            }) ?? []
+            return found.flatMap { $0 } + opened
+        }
     }
 
     /// The days a name search looks back over first (`Spotlight.names(each:)`' `recentFirst`): the apps and the files used
