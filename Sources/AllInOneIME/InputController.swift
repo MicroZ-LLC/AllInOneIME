@@ -724,8 +724,10 @@ final class AllInOneIMEInputController: IMKInputController {
                 // The menu bar icon shows Code's mark while the field being typed in is in Code.
                 if Self.activeController === self { MenuBarIcon.shared.setCode(composer.coding ? composer.messages.codeMode : nil) }
             case let .readField(id, focus): readFieldAfterPause(id: id, in: target, focus: focus)
-            case let .readPasswordField(focus):
-                readPasswordField(focus: focus, in: target)
+            case let .readPasswordField(focus): readPasswordField(focus: focus, in: target)
+            // The characters before a run (the core's late read for the magic key): not read here yet, which the session
+            // takes as unknown, as 0.7.9 did.
+            case .readBeforeRun: break
             case let .readConversation(focus, parts): readConversation(focus: focus, parts: parts, in: target)
             case let .readSelection(id):
                 readSelectionAfterKey(id: id, in: target)
