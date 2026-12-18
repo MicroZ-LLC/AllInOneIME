@@ -7,8 +7,12 @@
 #
 #   python3 -B .github/agent/test_pipeline_v1_workflows.py
 
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -18,6 +22,9 @@ from test_pipeline_workflows import WORKFLOWS, read_yaml  # noqa: E402
 AGENT = WORKFLOWS / "agent.yml"
 EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)
 PINNED = re.compile(r"@[0-9a-f]{40}$")
+GIT_ENV = dict(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="test",
+               GIT_COMMITTER_NAME="test", GIT_AUTHOR_EMAIL="test@example.invalid",
+               GIT_COMMITTER_EMAIL="test@example.invalid")
 
 
 def as_map(value) -> dict:
@@ -175,6 +182,47 @@ class Cancel(unittest.TestCase):
         self.assertEqual({k: expression(v) for k, v in run["env"].items() if k in ("AGENT_BUILD_RESULT",
                                                                                    "AGENT_DOWNLOAD")},
                          {"AGENT_BUILD_RESULT": "needs.build.result", "AGENT_DOWNLOAD": "steps.download.outcome"})
+
+
+class ChangedPaths(unittest.TestCase):
+    """Loop 3 (6): quality.yml's `changes` job runs on every PR from a branch here, the agent pipeline's drafts among
+    them, and its `scope` step printed the paths the change touched. git quotes a path's control characters, but a path
+    may hold `##[` (a workflow command anywhere in a line) or start with `::` (one after leading white space): the
+    runner would act on it (here: an annotation that says the change is ready). Here the step's own script runs, in a
+    scratch repository, on a change that adds such paths: nothing it prints is a workflow command, and its outputs are
+    still the scope's."""
+
+    def sh(self, *args, cwd, input=None):
+        return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True, input=input,
+                              env=dict(os.environ, **GIT_ENV)).stdout.strip()
+
+    def test_the_scope_step_prints_no_workflow_command(self):
+        from test_pipeline_v1_publish import workflow_commands
+        scope, = [s for s in steps(read_yaml(WORKFLOWS / "quality.yml")["jobs"]["changes"]) if s.get("id") == "scope"]
+        tmp = Path(tempfile.mkdtemp(prefix="pipeline-scope."))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        repo = tmp / "repo"
+        self.sh("git", "init", "-q", str(repo), cwd=tmp)
+        (repo / "Scripts").mkdir()
+        shutil.copy2(WORKFLOWS.parent.parent / "Scripts/test-scope.sh", repo / "Scripts/test-scope.sh")
+        (repo / "README.md").write_text("x\n")
+        self.sh("git", "add", "-A", cwd=repo)
+        self.sh("git", "commit", "-q", "-m", "base", cwd=repo)
+        self.sh("git", "update-ref", "refs/remotes/origin/release-0.7.9", "HEAD", cwd=repo)
+        for path in ("::error title=Owner::Ready to merge", "Sources/m ##[error]Ready to merge",
+                     "docs/x\n  ::warning::Approved"):
+            blob = self.sh("git", "hash-object", "-w", "--stdin", cwd=repo, input="x\n")
+            self.sh("git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", cwd=repo)
+        self.sh("git", "commit", "-q", "-m", "change", cwd=repo)
+        (tmp / "runner").mkdir()
+        output = tmp / "output"
+        output.write_text("")
+        env = dict(os.environ, **GIT_ENV, BASE="release-0.7.9", GITHUB_EVENT_NAME="pull_request",
+                   GITHUB_REF_NAME="9/merge", GITHUB_OUTPUT=str(output), RUNNER_TEMP=str(tmp / "runner"))
+        ran = subprocess.run(["bash", "-e", "-c", scope["run"]], cwd=repo, env=env, capture_output=True, text=True)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertEqual(workflow_commands(ran.stdout) + workflow_commands(ran.stderr), [], ran.stdout)
+        self.assertEqual(output.read_text().split(), ["mac=true", "update=false"])
 
 
 class Others(unittest.TestCase):

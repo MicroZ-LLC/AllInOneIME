@@ -102,8 +102,9 @@ jobs:
             exit 0
           fi
           git diff --name-only --no-renames "origin/$BASE...HEAD" > "$RUNNER_TEMP/changed"
-          echo "Changed since $BASE:"
-          sed 's/^/  /' "$RUNNER_TEMP/changed"
+          # How many, not the paths: a path may hold a workflow command (`::` first, `##[` anywhere in a line), which
+          # the runner would act on in this log (a draft of the agent pipeline's runs this too).
+          echo "$(wc -l < "$RUNNER_TEMP/changed" | tr -d ' ') paths changed since $BASE"
           Scripts/test-scope.sh < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
 
   mac-test:
