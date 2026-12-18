@@ -579,6 +579,13 @@ class Checks:
 
 FAILURE = [re.compile(r"^✘ Test (?!run with )(.+?)(?: with \d+ test cases?)? failed after", re.M),
            re.compile(r"^Test Case '-\[(\S+ \S+)\]' failed", re.M)]
+PASSED = [re.compile(r"^✔ Test (?!run with )(.+?)(?: with \d+ test cases?)? passed after", re.M),
+          re.compile(r"^Test Case '-\[(\S+ \S+)\]' passed", re.M)]
+
+
+def named(patterns: list[re.Pattern], log: str) -> set[str]:
+    """The tests a run's log names in lines of `patterns` (FAILURE, PASSED)."""
+    return {name for pattern in patterns for name in pattern.findall(log)}
 
 
 def checks(base: str) -> Checks:
@@ -593,8 +600,8 @@ def checks(base: str) -> Checks:
         return Checks(False, False, set(), build.stdout[-8000:])
     lint = run(["make", "-k", "lint-local", f"LINT_BASE=refs/remotes/origin/{base}"], cwd=WORK, env=env, timeout=1800)
     test = run(["make", "test"], cwd=WORK, env=env, timeout=3600)
-    failures = {name for pattern in FAILURE for name in pattern.findall(test.stdout)}
-    return Checks(True, test.returncode == 0, failures, test.stdout, lint.returncode == 0, lint.stdout)
+    return Checks(True, test.returncode == 0, named(FAILURE, test.stdout), test.stdout, lint.returncode == 0,
+                  lint.stdout)
 
 
 def regressions(baseline: Checks, now: Checks, base: str) -> str | None:
@@ -613,32 +620,33 @@ def regressions(baseline: Checks, now: Checks, base: str) -> str | None:
 
 
 def retest(names: set[str], env: dict) -> Checks | None:
-    """Runs only the tests that failed again (`swift test --filter`, the build already there); None when the filter
-    found nothing to run (a test whose display name isn't its function's, or the pinned core's), so the caller runs it
-    all."""
+    """Runs only the tests that failed again (`swift test --filter`, the build already there): passed when each of
+    them is seen to pass, failed (those) when one is seen to fail; None when one of them isn't seen to run (a test whose
+    display name isn't its function's, or the pinned core's: a count of tests can't say which ran) or the run failed
+    otherwise (a crash, a timeout, a build error), so the caller runs it all."""
     # An XCTest failure is "Class method"; `--filter` takes "Class/method".
     escaped = [re.escape(re.sub(r"^([\w.]+) (\w+)$", r"\1/\2", name)) for name in sorted(names)]
     quiet = dict(env, AWS_CONFIG_FILE="/nonexistent/aws-config", AWS_SHARED_CREDENTIALS_FILE="/nonexistent/aws-credentials",
                  ALLINONEIME_REQUIRE_RIME_DATA="1")
     result = run(["swift", "test", "--filter", "|".join(escaped)], cwd=WORK, env=quiet, timeout=1800)
-    failures = {name for pattern in FAILURE for name in pattern.findall(result.stdout)}
-    # A run that failed without naming a test (a crash, a timeout, a build error) says nothing: run it all.
-    if result.returncode and not failures:
+    failures = named(FAILURE, result.stdout)
+    if not names <= failures | named(PASSED, result.stdout):
         return None
-    ran = sum(int(n) for n in re.findall(r"Test run with (\d+) tests?", result.stdout))
-    # Fewer tests ran than were asked for: some can't be found by this filter: run it all.
-    return Checks(True, not failures, failures, result.stdout) if ran >= len(names) else None
+    if failures & names:
+        return Checks(True, False, failures & names, result.stdout)
+    return None if result.returncode else Checks(True, True, set(), result.stdout)
 
 
 def test_regressions(baseline: Checks, now: Checks, base: str) -> str | None:
+    """What fails now that didn't on the release branch, once run again: the tests that failed, alone (`retest`), else
+    the whole suite, which then passes or fails only where the release branch fails."""
     if now.passed or (now.failures and not now.failures - baseline.failures):
         return None
-    # Only the tests that failed are run again (the whole suite only when they can't be found alone).
     suspects = now.failures - baseline.failures
     again = retest(suspects, tokenless_env()) if suspects else None
     if again is None:
         again = checks(base)
-    new = (again.failures - baseline.failures) & ((now.failures - baseline.failures) or again.failures)
+    new = again.failures - baseline.failures
     if again.passed or (again.failures and not new):
         return None
     lines = [line for line in again.log.splitlines() if line.startswith(("✘", "error:", "Test Case"))]

@@ -616,6 +616,69 @@ class Inert(unittest.TestCase):
                 self.assertEqual(links_off_the_page(pipeline.quoted(text)), [], pipeline.quoted(text))
 
 
+class Regressions(unittest.TestCase):
+    """Loop 3 (5): `regressions` after a test run that failed (the release branch's run passed: none failing there).
+    What failed is run again alone (`swift test --filter`, faked here), else the whole suite (`checks`, faked). A test
+    that fails once and passes alone is let through; but two runs that each failed are not clean because they failed
+    differently (A, then B alone), and a filtered run counts only when each test asked for is seen to run (a count of
+    tests can't say which ran)."""
+
+    GREEN = pipeline.Checks(True, True, set(), "")
+
+    def setUp(self):
+        saved = {name: getattr(pipeline, name) for name in ("run", "checks")}
+        self.addCleanup(lambda: [setattr(pipeline, name, value) for name, value in saved.items()])
+        self.whole = []
+
+    def fake(self, filtered: str, code: int, whole: set):
+        """The filtered run prints `filtered` and exits `code`; the whole suite fails `whole` (passes when empty)."""
+        pipeline.run = lambda args, **kw: subprocess.CompletedProcess(args, code, filtered, "")
+        log = "".join(f"✘ Test {name} failed after 0.1 seconds.\n" for name in sorted(whole))
+        pipeline.checks = lambda base: self.whole.append(base) or pipeline.Checks(True, not whole, set(whole), log)
+
+    def failed(self, *names) -> pipeline.Checks:
+        return pipeline.Checks(True, False, set(names), "")
+
+    def test_two_runs_that_failed_differently(self):
+        self.fake("error: no tests found\n", 1, {"B()"})  # the filter couldn't run A()
+        problem = pipeline.regressions(self.GREEN, self.failed("A()"), BASE)
+        self.assertEqual(self.whole, [BASE], "the whole suite wasn't run again")
+        self.assertIsNotNone(problem, "A() failed, then B(): reported as clean")
+        self.assertIn("B()", problem)
+
+    def test_a_filtered_run_that_ran_another_test(self):
+        self.fake("✔ Test other() passed after 0.1 seconds.\n"
+                  "✔ Test run with 1 test in 1 suite passed after 0.1 seconds.\n", 0, {"A()"})
+        problem = pipeline.regressions(self.GREEN, self.failed("A()"), BASE)
+        self.assertEqual(self.whole, [BASE], "A() wasn't seen to run alone, yet the whole suite wasn't run")
+        self.assertIsNotNone(problem)
+        self.assertIn("A()", problem)
+
+    def test_a_test_that_passes_alone(self):
+        for name, filtered in (("A()", "✔ Test A() passed after 0.1 seconds.\n"
+                                       "✔ Test run with 1 test in 1 suite passed after 0.1 seconds.\n"),
+                               ("Mod.Case testA", "Test Case '-[Mod.Case testA]' passed (0.010 seconds).\n")):
+            with self.subTest(name=name):
+                self.whole.clear()
+                self.fake(filtered, 0, {"Z()"})
+                self.assertIsNone(pipeline.regressions(self.GREEN, self.failed(name), BASE))
+                self.assertEqual(self.whole, [], "the whole suite was run again")
+
+    def test_a_test_that_fails_alone_too(self):
+        self.fake("✘ Test A() failed after 0.1 seconds.\n", 1, set())
+        problem = pipeline.regressions(self.GREEN, self.failed("A()"), BASE)
+        self.assertIsNotNone(problem)
+        self.assertIn("A()", problem)
+
+    def test_only_the_release_branchs_failures(self):
+        baseline = self.failed("Old()")
+        self.fake("", 1, {"Old()"})
+        self.assertIsNone(pipeline.regressions(baseline, self.failed("Old()"), BASE))
+        self.assertIsNone(pipeline.regressions(baseline, pipeline.Checks(True, False, set(), ""), BASE))
+        self.fake("", 1, {"Old()", "B()"})
+        self.assertIn("B()", pipeline.regressions(baseline, pipeline.Checks(True, False, set(), ""), BASE) or "")
+
+
 class Words(unittest.TestCase):
     def test_a_core_change_is_answered_blocked(self):
         """After v1 (P1): the rules every agent gets (rules.md, its system prompt) say that a change that needs
