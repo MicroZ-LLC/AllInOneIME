@@ -118,6 +118,17 @@ class World(unittest.TestCase):
         return subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/heads/{branch}"], cwd=self.origin,
                               capture_output=True, text=True).stdout.strip()
 
+    def assertPublished(self, head):
+        """The branch is in origin as publish's own commit for the bundle's `head` (v1, G3), not `head` itself:
+        `head`'s tree, its one parent the merge-base of `head` with the base in origin."""
+        pushed = self.origin_head()
+        self.assertTrue(pushed, "nothing pushed")
+        self.assertEqual(self.sh("git", "rev-parse", f"{pushed}^{{tree}}", cwd=self.origin),
+                         self.sh("git", "rev-parse", f"{head}^{{tree}}"), "not the bundle head's tree")
+        base = self.origin_head(BASE)
+        self.assertEqual(self.sh("git", "show", "-s", "--format=%P", pushed, cwd=self.origin).split(),
+                         self.sh("git", "merge-base", "--all", base, head).split(), "not on the merge-base")
+
     def pr_writes(self):
         return [args for args, _ in self.calls if "-X" in args and "/pulls" in " ".join(args)]
 
@@ -127,7 +138,7 @@ class GuardPublish(World):
         self.files({"Sources/a.swift": "fixed"})
         head = self.save("fix")
         self.assertEqual(pipeline.publish(9, self.out()), 0, self.comments)
-        self.assertEqual(self.origin_head(), head)
+        self.assertPublished(head)
 
 
 class Publish(World):
@@ -139,7 +150,7 @@ class Publish(World):
         self.out()
         os.chdir(self.tmp)
         self.assertEqual(pipeline.publish(9, Path("agent-out")), 0, self.comments)
-        self.assertEqual(self.origin_head(), head)
+        self.assertPublished(head)
 
     # H2. The issue's branch is already there, not made by this run (an earlier run's, or a person's): kept as it is.
     def test_an_existing_branch_is_not_overwritten(self):

@@ -104,6 +104,17 @@ class World(v1.Repo):
         return subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/heads/{BRANCH}"], cwd=self.origin,
                               capture_output=True, text=True).stdout.strip()
 
+    def assertPublished(self, head, msg="published"):
+        """The branch is in origin as publish's own commit for the bundle's `head` (G3), not `head` itself: `head`'s
+        tree, its one parent the merge-base of `head` with the base in origin."""
+        pushed = self.pushed()
+        self.assertTrue(pushed, f"{msg}: nothing pushed")
+        self.assertEqual(self.sh("git", "rev-parse", f"{pushed}^{{tree}}", cwd=self.origin),
+                         self.sh("git", "rev-parse", f"{head}^{{tree}}"), f"{msg}: not the bundle head's tree")
+        base = self.sh("git", "rev-parse", f"refs/heads/{BASE}", cwd=self.origin)
+        self.assertEqual(self.sh("git", "show", "-s", "--format=%P", pushed, cwd=self.origin).split(),
+                         self.sh("git", "merge-base", "--all", base, head).split(), f"{msg}: not on the merge-base")
+
     def assertRefused(self, out, *words):
         """Nothing pushed, no PR, one comment whose first paragraph names the rule (not a crash), agent:stuck."""
         self.assertEqual(self.publish(out), 1)
@@ -121,11 +132,11 @@ class World(v1.Repo):
 
 class Publish(World):
     def test_a_good_bundle_opens_a_draft_and_merges_nothing(self):
-        """P11/T9/W5: branch created, one POST pulls with draft true into the base, title the issue's, body with
-        `Closes #9`, App token only for the push and the PR, the issue token for the comment; no PATCH, no PUT (merge),
-        no GraphQL (ready), no DELETE but labels."""
+        """P11/T9/W5: branch created (publish's own commit of the bundle head's tree, G3), one POST pulls with draft
+        true into the base, title the issue's, body with `Closes #9`, App token only for the push and the PR, the issue
+        token for the comment; no PATCH, no PUT (merge), no GraphQL (ready), no DELETE but labels."""
         self.assertEqual(self.publish(self.out()), 0)
-        self.assertEqual(self.pushed(), self.sh("git", "rev-parse", "HEAD"))
+        self.assertPublished(self.sh("git", "rev-parse", "HEAD"))
         (args, app, sent), = self.writes("/pulls")
         self.assertTrue(app)
         self.assertEqual((sent["draft"], sent["head"], sent["base"], sent["title"]), (True, BRANCH, BASE, v1.TITLE))
@@ -596,7 +607,7 @@ class PullFails(World):
         out = self.out()
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(self.publish(out), 1)
-        self.assertEqual(self.pushed(), self.sh("git", "rev-parse", "HEAD"), "the case: pushed, then no PR")
+        self.assertPublished(self.sh("git", "rev-parse", "HEAD"), "the case: pushed, then no PR")
         comments = self.comments()
         self.assertEqual(len(comments), 1, comments)
         self.assertIn(BRANCH, comments[0].split("\n\n")[0], comments[0])
