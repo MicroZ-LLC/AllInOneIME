@@ -100,7 +100,8 @@ language pack updates (a download that can bring code that runs on this Mac), an
   repository's host, signed in by your own git and SSH setup; nothing you type goes with it.
 - Sync through iCloud (off by default): only into your own iCloud Drive, `~/Library/Mobile Documents/com~apple~CloudDocs/AllInOneIME/`,
   which Apple syncs to your other Macs; nothing goes to the developer's servers. What goes there: `settings.json` (the
-  synced settings, each with when it changed and a random id per Mac; your custom commands, also those that run a
+  synced settings, each with when it changed and a random id per Mac, and the time each custom command, hidden word and
+  English word was last changed; your custom commands, also those that run a
   program, which still run only when you pick them), `jargon.txt` (your jargon list), `rime/` (each Mac's snapshot of
   what pinyin learned, nothing else of the Rime folder: your custom phrases and Rime settings stay on the Mac), and only
   if you turn them on, the words you hide from the AI (in `settings.json`) and `questions.json` (recent questions and
