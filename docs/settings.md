@@ -231,8 +231,11 @@ Settings and the jargon list and custom commands have no switch: they sync unles
 with only one of hidden words and recent questions on (from before they were one switch) keeps it, and Settings says
 which.
 
-`iCloud Drive/AllInOneIME/settings.json` holds each setting with when it changed and on which Mac (a random id), and per
-setting the newest change wins: a list (your custom commands) is one value, per-app settings go app
+`iCloud Drive/AllInOneIME/settings.json` holds each setting with when it changed and on which Mac (a random id); the lists
+that merge item by item (your custom commands by name, the English words, and the hidden words when you sync them) also
+hold when each item last changed. Per setting the newest change wins; the lists merge item by item (those three by the
+time of each item's last change, and also the input and output languages, the removed candidates and the fuzzy pinyin
+pairs, which only keep what each Mac added or removed): per-app settings go app
 by app, and removing an app's settings is a change too. It syncs when the input method starts, about 5 s after you change
 something, when iCloud brings a change from another Mac (and every 5 minutes), and on **Sync Now**; the learned words when
 the input method starts, every 30 minutes (after a pause in typing) and on Sync Now. The status line says "Last synced
@@ -245,8 +248,12 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
   comes back once, and deleting it again sticks, when it came from the first Mac that turned sync on and that Mac was
   asleep while another Mac merged its list in, when it was deleted on a Mac still on 0.6.4, or when a Mac still on 0.6.4
   brings it back. A setting saved in Settings while a Mac is turning sync on is kept, and goes to the other Macs.
-- Turned back on after it was off: what iCloud changed meanwhile comes in (also where this Mac changed it too), what only
-  this Mac changed goes up, and a collection it added to meanwhile is merged, never dropped.
+- Turned back on after it was off (the whole sync, or only one of its switches): what only this Mac changed goes up and
+  what only iCloud changed comes in. A setting that is one value and that both Macs changed takes iCloud's. A list
+  (custom commands, English words, hidden words, removed candidates, languages, fuzzy pinyin) is merged item by item: what
+  either Mac added stays; an item both Macs edited keeps the newer edit, an edit made while it was off counting as
+  made when you made it, not when you turned it back on; an item you removed while it was off stays removed only when
+  you removed it after the other Mac's last edit of it, and otherwise comes back with that edit.
 - Recent questions of two Macs are merged; "Forget" on one Mac forgets every question asked before it on the others too.
   Turning "Remember recent questions" off deletes them on that Mac only, and turned on again, the other Macs' questions
   come back to it. A Forget made while a Mac doesn't sync the recent questions (or doesn't remember them) is that Mac's

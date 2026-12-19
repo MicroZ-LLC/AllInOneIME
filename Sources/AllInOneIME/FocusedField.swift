@@ -164,6 +164,20 @@ enum FocusedField {
         return AXUIElementGetPid(element, &told) == .success && told == pid ? element : nil  // no message to the app
     }
 
+    /// How many characters are before the caret in the focused field of `app`: the start of its selected range, as the
+    /// application itself tells it (`element(in:)`: never our own process, a quarter of a second at most). Never the length
+    /// of the field's value: an empty box of a web view host holds a placeholder there. Nil where it can't be told. Any thread.
+    static func accessibilityCaretOffset(in app: String?) -> Int? {
+        guard let element = element(in: app) else { return nil }
+        var selected: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
+              let selected, CFGetTypeID(selected) == AXValueGetTypeID() else { return nil }
+        var range = CFRange()
+        guard AXValueGetValue(unsafeDowncast(selected, to: AXValue.self), .cfRange, &range),  // type checked above
+              range.location >= 0 else { return nil }
+        return range.location
+    }
+
     /// Whether the focused element of `app` (a bundle id: the app being typed in, `element(in:)`) is a password field
     /// (`AXSecureTextField`): one whose app doesn't turn secure event input on for it, or not yet (a web page's, a field
     /// of the app's own drawing). Nil where it can't be told (`element(in:)`'s, and a read of its subrole that fails: no
