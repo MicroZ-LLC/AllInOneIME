@@ -4,8 +4,10 @@ section: Fixed
 
 ## en
 
-- If a window error is raised off the main thread (the freeze reported in #362: typing stopped in every app until the input method was restarted), the input method now logs it and restarts by itself instead of freezing. It also never reads its own windows through Accessibility, even when one of its panels takes the keyboard focus during a read.
+- Typing no longer freezes in every app after a window error inside the input method (#362): the input method now
+  restarts by itself within moments, and you keep typing. Two ways into the same freeze are closed too: one of its
+  panels opening while it read the field you type in, and Settings pages updating from the background.
 
 ## zh-CN
 
-- 如果在主线程之外出现窗口方面的错误（#362 报告的卡死：所有应用里都无法输入，直到重启输入法），输入法现在会先记录日志，然后自动重启，不再卡死。输入法也不会再通过辅助功能读取自己的窗口，即使读取过程中它的某个面板拿到了键盘焦点。
+- 输入法内部出现窗口错误后，不会再让所有应用都无法输入（#362）：输入法现在会在片刻内自动重启，你可以继续输入。导致同一卡死的另外两种情况也已修复：读取你正在输入的输入框时恰好打开了输入法自己的面板，以及设置页面在后台更新。
