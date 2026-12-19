@@ -59,7 +59,7 @@ struct TeamsAtAccessibilityCaretSourceTests {
         var function: String?
         for mark in text.ranges(of: "func ") {
             let name = text[mark.upperBound...].prefix { $0.isLetter || $0.isNumber || $0 == "_" }
-            if name.contains("caretOffset") { function = Self.balanced(in: text, from: mark.upperBound) }
+            if name.lowercased().contains("caretoffset") { function = Self.balanced(in: text, from: mark.upperBound) }
         }
         let body = try #require(function, "FocusedField.swift needs a function whose name contains caretOffset")
         #expect(body.contains("kAXSelectedTextRangeAttribute"), "it must read the selected range: \(body)")
