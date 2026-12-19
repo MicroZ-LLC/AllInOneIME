@@ -166,9 +166,17 @@ enum FocusedField {
 
     /// How many characters are before the caret in the focused field of `app`: the start of its selected range, as the
     /// application itself tells it (`element(in:)`: never our own process, a quarter of a second at most). Never the length
-    /// of the field's value: an empty box of a web view host holds a placeholder there. Nil where it can't be told. Any thread.
+    /// of the field's value: an empty box of a web view host holds a placeholder there. Nil where it can't be told, and for a
+    /// password field (`AXSecureTextField`, or a subrole that can't be read): its number is never read, so none is logged.
+    /// Any thread.
     static func accessibilityCaretOffset(in app: String?) -> Int? {
         guard let element = element(in: app) else { return nil }
+        var subrole: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) {
+        case .success where subrole as? String != kAXSecureTextFieldSubrole as String: break
+        case .noValue, .attributeUnsupported: break  // no subrole: no password field
+        default: return nil
+        }
         var selected: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
               let selected, CFGetTypeID(selected) == AXValueGetTypeID() else { return nil }
