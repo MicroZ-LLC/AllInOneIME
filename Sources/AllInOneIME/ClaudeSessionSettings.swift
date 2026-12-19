@@ -20,7 +20,7 @@ struct AIChoiceSettings: View {
         // Collapsed as the page goes (another page, the window closed) and as a new window starts, opened again, so that
         // the page comes back collapsed, unless the window is pointed at the cards (`SettingsModel.point`).
         .onDisappear { model.changeAICards { $0.pageLeft() } }
-        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened).receive(on: RunLoop.main)) { _ in
             if model.spot != .provider { model.changeAICards { $0.pageLeft() } }
         }
     }

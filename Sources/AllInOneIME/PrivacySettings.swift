@@ -59,7 +59,7 @@ struct PrivacySection: View {
         .onDisappear(perform: model.commitWords)
         // Another app in front, Settings left open: the field keeps the window's focus, but what that app sends next
         // hides the words typed.
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification).receive(on: RunLoop.main)) { _ in
             model.commitWords()
         }
         // The list read again (written by the search's Change, by hand): shown, unless the field is being edited.
@@ -106,7 +106,7 @@ struct PrivacySection: View {
         .disabled(!model.canSave)
         .onChange(of: model.config.learnsEnglishWords) { model.save() }
         .onDisappear(perform: commitName)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in commitName() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification).receive(on: RunLoop.main)) { _ in commitName() }
         Section {
             // In the update check's request (`UpdateController.installID`); off forgets the ID kept.
             Toggle(isOn: $model.config.sendsInstallID) {

@@ -77,6 +77,11 @@ public enum ExceptionLog {
         }
         report?(RaisedException(name: name, reason: String(reason.prefix(reasonLimit)), thread: threadName(),
                                 onMain: onMain, stack: stack(), uncaught: uncaught))
+        // Logged first, whatever the budget said. One raised off the main thread that says a window operation must be done
+        // on it ends the process (a crash report; macOS starts the input method again): a framework that swallows it leaves
+        // SwiftUI's lock taken and the main thread waits for it for good, which froze typing in every app (#362, the
+        // owner's decision).
+        if !onMain, ExceptionBudget.isMainThreadOnly(reason: reason) { abort() }
     }
 
     /// An Objective-C exception AppKit catches (raised in an event, a timer, a run loop's source) crashes the process,
@@ -131,6 +136,17 @@ public struct ExceptionBudget: Sendable {
         else { return false }
         aboutMainLogged += 1
         return true
+    }
+
+    /// Whether `reason` says something must be done only on the main thread ("NSWindow geometry should only be modified on
+    /// the main thread!", "NSView must be used from main thread only"), not merely that it is mentioned ("the main thread
+    /// is busy"). Raised off the main thread, such an exception ends the process (`ExceptionLog`, the owner's decision on
+    /// #362's freeze), so the rule is narrow: "main thread" with "should only be", "must be", or "only" before "on"/"from".
+    public static func isMainThreadOnly(reason: String) -> Bool {
+        let reason = reason.lowercased()
+        guard reason.contains("main thread") else { return false }
+        return reason.contains("should only be") || reason.contains("must be")
+            || reason.range(of: #"\bonly\b.*\b(on|from)\b"#, options: .regularExpression) != nil
     }
 
     private mutating func withinLimits(kind: String, onMain: Bool) -> Bool {

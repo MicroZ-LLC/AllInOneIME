@@ -144,7 +144,7 @@ enum WeekStatsShared {
 /// (`WeekStatsCard`, as the picture has it but for the page), "Hide my command names in the image" with what it does,
 /// Save as Image… and Copy Image, and where the stats are kept.
 struct WeekStatsPage: View {
-    @StateObject private var model = WeekStatsPageModel()
+    @StateObject private var model = OffMainPublishLog.watched(WeekStatsPageModel())
 
     var body: some View {
         ScrollView {
@@ -188,7 +188,7 @@ struct WeekStatsPage: View {
         .onAppear { model.refresh() }
         // Counted meanwhile (typing elsewhere, Settings left open): read again now and then, and when it comes back.
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in model.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in model.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in model.refresh() }
     }
 }
 

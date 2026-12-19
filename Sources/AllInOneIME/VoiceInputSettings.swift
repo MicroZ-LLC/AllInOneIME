@@ -18,7 +18,7 @@ struct VoiceInputRows: View {
             titled(UIText.voiceInputLabel, [UIText.voiceInputHelp, advice].compactMap { $0 }.joined(separator: "\n"))
         }
         .onAppear { fnKeyAction = VoiceInput.fnKeyAction }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in
             fnKeyAction = VoiceInput.fnKeyAction
         }
         if model.config.voiceInput { limitRow }

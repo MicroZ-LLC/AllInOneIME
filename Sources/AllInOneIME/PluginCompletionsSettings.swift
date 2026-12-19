@@ -255,7 +255,7 @@ struct PluginCompletionsView: View {
                 readPasswords()
             }
             .onChange(of: plugin) { readPasswords() }
-            .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged)) { _ in readStatuses() }
+            .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in readStatuses() }
         }
     }
 
@@ -409,7 +409,7 @@ struct ScriptCompletionView: View {
         case let .success(source)?:
             sourceRow(source)
                 .onAppear(perform: readStatus)
-                .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged)) { _ in readStatus() }
+                .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in readStatus() }
         case let .failure(refused)?:
             Label(tr("补全没有加载：", "Completions not loaded: ") + refused.reason, systemImage: "exclamationmark.triangle")
                 .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).padding(.leading, 28)

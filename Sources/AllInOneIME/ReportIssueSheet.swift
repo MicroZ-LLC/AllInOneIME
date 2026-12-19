@@ -25,7 +25,7 @@ struct ReportIssueButton: View {
 /// The draft being written or shown (`ReportIssueButton`).
 @MainActor
 final class SettingsReportDraft: ObservableObject {
-    static let shared = SettingsReportDraft()
+    static let shared = OffMainPublishLog.watched(SettingsReportDraft())
 
     /// The issue as it is now: the template, then the AI's draft as it comes; nil: none started.
     @Published private(set) var report: IssueReport?
