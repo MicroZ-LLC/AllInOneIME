@@ -102,7 +102,8 @@ language pack updates (a download that can bring code that runs on this Mac), an
   which Apple syncs to your other Macs; nothing goes to the developer's servers. What goes there: `settings.json` (the
   synced settings, each with when it changed and a random id per Mac, and the time each custom command, hidden word and
   English word was last changed; your custom commands, also those that run a
-  program, which still run only when you pick them), `jargon.txt` (your jargon list), `rime/` (each Mac's snapshot of
+  program, which still run only when you pick them; and for each list a few dates of the changes it was made on top of, by those
+  random Mac ids: nothing else), `jargon.txt` (your jargon list), `rime/` (each Mac's snapshot of
   what pinyin learned, nothing else of the Rime folder: your custom phrases and Rime settings stay on the Mac), and only
   if you turn them on, the words you hide from the AI (in `settings.json`) and `questions.json` (recent questions and
   answers, readable only by your user account). Turning those two off leaves them in iCloud until you remove them
