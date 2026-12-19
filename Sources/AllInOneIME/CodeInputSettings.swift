@@ -134,7 +134,7 @@ struct CodingPacksSections: View {
     var body: some View {
         installedSection
             .onAppear { packs.reload() }
-            .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged)) { _ in packs.reload() }
+            .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in packs.reload() }
         librarySection
     }
 

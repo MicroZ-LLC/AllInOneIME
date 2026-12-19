@@ -43,11 +43,27 @@ enum FocusedField {
 
     static func element() -> AXUIElement? {
         guard AXIsProcessTrusted(), !ownAppInFront else { return nil }
-        return focusedElement(of: AXUIElementCreateSystemWide())
+        // Through the application's own element, its pid refused if it is ours at the read itself: `ownAppInFront` above
+        // is the main thread's last word, outrun by a panel of ours becoming key during the read (#362).
+        return FocusedElementRead.read(ownPID: getpid(), focusedApplication: focusedApplication) {
+            focusedElement(of: AXUIElementCreateApplication($0))
+        }
     }
 
-    /// The focused element `root` tells (the system-wide element: whichever app's is in front just now; an app's: its
-    /// own), a quarter of a second at most.
+    /// The pid of the application in front just now, as the system-wide element tells it: its focused application, never
+    /// its focused element (asked of this process when the focus is one of its own windows' fields). Nil: none told, or
+    /// no answer in time.
+    private static func focusedApplication() -> pid_t? {
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.25)
+        var application: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(system, kAXFocusedApplicationAttribute as CFString, &application) == .success,
+              let application, CFGetTypeID(application) == AXUIElementGetTypeID() else { return nil }
+        var pid: pid_t = 0
+        return AXUIElementGetPid(unsafeDowncast(application, to: AXUIElement.self), &pid) == .success ? pid : nil  // type checked above
+    }
+
+    /// The focused element the application `root` tells (never the system-wide element), a quarter of a second at most.
     /// Nil where the element told is this process's own (`isOwn`: a panel's field focused without making this app the
     /// active one, the dashboard's search field): nothing further is asked of it.
     private static func focusedElement(of root: AXUIElement) -> AXUIElement? {
@@ -68,7 +84,9 @@ enum FocusedField {
     /// `element`'s reasons, no app told, or none running by that id.
     static func element(in app: String?) -> AXUIElement? {
         guard AXIsProcessTrusted(), let pid = process(of: app), !isOwn(pid) else { return nil }
-        return focusedElement(of: AXUIElementCreateApplication(pid))
+        return FocusedElementRead.read(ownPID: getpid(), focusedApplication: { pid }) {
+            focusedElement(of: AXUIElementCreateApplication($0))
+        }
     }
 
     /// `element(in:)` where `app` is an Electron app with a tree to wake (`chromium`: the input controller's
@@ -286,7 +304,7 @@ enum FocusedField {
             if error == .cannotComplete { read.timedOut = true }
             return error == .success ? value : nil
         }
-        func element(_ element: AXUIElement, _ name: String) -> AXUIElement? {
+        func child(_ element: AXUIElement, _ name: String) -> AXUIElement? {
             guard let found = value(element, name), CFGetTypeID(found) == AXUIElementGetTypeID() else { return nil }
             return (found as! AXUIElement)  // checked just above
         }
@@ -306,9 +324,9 @@ enum FocusedField {
         }
 
         let application = AXUIElementCreateApplication(pid)
-        guard let focused = element(application, kAXFocusedUIElementAttribute) else { return read.timedOut ? read : nil }
+        guard let focused = child(application, kAXFocusedUIElementAttribute) else { return read.timedOut ? read : nil }
         if value(focused, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole as String { return nil }
-        if let window = element(focused, kAXWindowAttribute) ?? element(application, kAXFocusedWindowAttribute) {
+        if let window = child(focused, kAXWindowAttribute) ?? child(application, kAXFocusedWindowAttribute) {
             read.window = frame(window)
         }
         if let selected = value(focused, kAXSelectedTextRangeAttribute), CFGetTypeID(selected) == AXValueGetTypeID() {
@@ -325,7 +343,7 @@ enum FocusedField {
                 let role = value(node, kAXRoleAttribute) as? String
                 if role == kAXWindowRole as String { break }
                 if role == "AXWebArea", let area = frame(node) { read.page = area }
-                current = element(node, kAXParentAttribute)
+                current = child(node, kAXParentAttribute)
             }
         }
         return read

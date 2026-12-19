@@ -28,7 +28,7 @@ struct StartPermissionsCard: View {
                 try? await Task.sleep(for: .seconds(StartPermissions.pollInterval))
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).receive(on: RunLoop.main)) { _ in
             Task { await refresh() }
         }
     }

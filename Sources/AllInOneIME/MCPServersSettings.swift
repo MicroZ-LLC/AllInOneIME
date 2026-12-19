@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import SwiftUI
 
 /// Settings → AI's MCP servers (owner, 0.7.5), under a CLI chosen as the AI: the servers in that agent's own config
@@ -9,7 +10,7 @@ import SwiftUI
 struct MCPServersSection: View {
     @ObservedObject var model: SettingsModel
     let agent: SessionAgent
-    @StateObject private var lister = MCPServerLister.preview ?? MCPServerLister()
+    @StateObject private var lister = MCPServerLister.preview ?? OffMainPublishLog.watched(MCPServerLister())
     /// The servers unchecked here: still shown collapsed, so that the click can be undone where it was made, until the
     /// list is toggled or the page shown again.
     @State private var keptShown: Set<String> = []

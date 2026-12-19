@@ -30,7 +30,7 @@ struct SuggestionsSection: View {
         }
         .disabled(!model.canSave)
         // Opened again, as a new window starts (`SettingsView`'s own state is reset the same way).
-        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened)) { _ in more.reset() }
+        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened).receive(on: RunLoop.main)) { _ in more.reset() }
         // The search pointing into it opens it, even folded by a click before.
         .onChange(of: model.spot, initial: true) { if model.spot == .suggestionsInsert || model.spot == .appInserts { more.reset() } }
     }

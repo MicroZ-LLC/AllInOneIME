@@ -161,7 +161,7 @@ struct CommandSourceStatus: View {
             }
             .font(.caption).fixedSize(horizontal: false, vertical: true)
             .onAppear(perform: read)
-            .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged)) { _ in read() }
+            .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in read() }
         }
     }
 

@@ -82,7 +82,7 @@ struct ExtensionSourcesSection: View {
         } message: {
             Text(tr("固定后停在这个版本，不再检查更新。", "It stays at that version and isn't checked for updates."))
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in
             sources.reload()
             quarantine()
         }

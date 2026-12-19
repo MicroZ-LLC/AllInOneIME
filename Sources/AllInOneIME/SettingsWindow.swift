@@ -1034,7 +1034,7 @@ final class SettingsModel: ObservableObject {
 
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
-    @StateObject private var personalDictionaries = PersonalDictionariesModel()
+    @StateObject private var personalDictionaries = OffMainPublishLog.watched(PersonalDictionariesModel())
     @State private var customModel = false
     @State private var customProviderModel = false
     @State private var pluginToRemove: InstalledPlugin?
@@ -2430,7 +2430,7 @@ struct SettingsView: View {
         .onAppear { shown() }
         // Opened again, the window and its settings kept: as a new one starts (`page`, else General; nothing searched, no
         // sheet or dialog up), its pages brought up to date as they come in.
-        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened)) { note in
+        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened).receive(on: RunLoop.main)) { note in
             page = (note.userInfo?["page"] as? String).flatMap(SettingsPage.init(rawValue:)) ?? Self.firstPage
             (query, chosen, openChip) = ("", 0, nil)
             (editingKey, keySheet, editingNotionToken) = (nil, nil, false)
@@ -2440,21 +2440,21 @@ struct SettingsView: View {
             (packToRemove, packToDelete) = (nil, nil)
             shown()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { note in
             model.windowBecameKey(note.object)  // its own, or a sheet on it, reads again (`SettingsWindow.concerns`)
         }
         // Settings back in front (the input method's process active again), not any window of it becoming key.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).receive(on: RunLoop.main)) { _ in
             assistant.dropStalePreview()
             assistant.probe()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEShowSettingsPage)) { note in
+        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEShowSettingsPage).receive(on: RunLoop.main)) { note in
             if let raw = note.userInfo?["page"] as? String, let shown = SettingsPage(rawValue: raw) { page = shown }
         }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEConfigChanged).receive(on: RunLoop.main)) { _ in
             model.reloadIfChangedOffMain {}  // the file read off the main thread, as wherever the window reads it again
         }
-        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEFocusAPIKey)) { note in
+        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEFocusAPIKey).receive(on: RunLoop.main)) { note in
             page = .ai
             // What the Assistant just set, read off the main thread; then, with the provider in use as the file has it:
             // its own row, ready to paste. Another one: the key sheet (nothing of it on this page; its card is pointed
