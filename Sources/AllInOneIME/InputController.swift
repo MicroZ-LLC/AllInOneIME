@@ -726,6 +726,7 @@ final class AllInOneIMEInputController: IMKInputController {
             case let .readField(id, focus): readFieldAfterPause(id: id, in: target, focus: focus)
             case let .readPasswordField(focus): readPasswordField(focus: focus, in: target)
             case let .readBeforeRun(id, focus): readBeforeRun(id: id, focus: focus, in: target)  // TextBeforeCaret.swift
+            case let .readCaretOffset(id, focus): readCaretOffset(id: id, focus: focus, in: target)  // AccessibilityCaretOffset.swift
             case let .readConversation(focus, parts): readConversation(focus: focus, parts: parts, in: target)
             case let .readSelection(id):
                 readSelectionAfterKey(id: id, in: target)

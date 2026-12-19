@@ -2,7 +2,6 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import AllInOneIMERime
 import AppKit
-import os
 
 extension SessionServices {
     /// The letters put in as typed once (an English word is learned the second time), every field's, until the input
@@ -149,17 +148,6 @@ extension SessionServices {
         // A web view host (Microsoft Teams) keeps telling a deleted character before the caret after ⌫: the core goes by
         // what it put in and what ⌫ took out instead (the magic key in a box emptied with ⌫ opens the list).
         services.staleAfterBackspace = { app in app.map { AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false }
-        // The same host's Accessibility tells the truth about the caret (the selected range's start, 0 in an emptied box): the
-        // core asks it for the magic key only, once per key, where it would go by the field's stale character. Numbers only
-        // in the log, also where it answers nothing or late (whether Teams answers while it waits for the key is not known).
-        services.caretOffsetFromAccessibility = { app in
-            guard let app, AllInOneIMEInputController.chromiumApps.isWebViewHost(app) else { return nil }
-            let started = ProcessInfo.processInfo.systemUptime
-            let offset = FocusedField.accessibilityCaretOffset(in: app)
-            let milliseconds = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
-            log.notice("magic key: accessibility caret \(offset.map(String.init) ?? "nil", privacy: .public) in a stale host (\(milliseconds, privacy: .public) ms)")
-            return offset
-        }
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.
         // A row that opens an app, a folder or a file shows its own icon (`ItemIcons`): loaded off the main thread with the
