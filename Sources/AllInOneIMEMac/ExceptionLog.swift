@@ -72,16 +72,16 @@ public enum ExceptionLog {
     /// `stack` read only for an exception logged (symbolizing it takes a moment).
     private static func tell(_ exception: NSException, stack: @autoclosure () -> [String], uncaught: Bool) {
         let name = exception.name.rawValue, reason = exception.reason ?? "", onMain = Thread.isMainThread
+        // One raised off the main thread that says a window operation must be done on it ends the process (a crash report;
+        // macOS starts the input method again): a framework that swallows it leaves SwiftUI's lock taken and the main
+        // thread waits for it for good, which froze typing in every app (#362, the owner's decision). Logged first, then abort.
+        let fatal = !onMain && ExceptionBudget.isMainThreadOnly(reason: reason)
         let report = state.withLock { state -> (@Sendable (RaisedException) -> Void)? in
-            uncaught || state.budget.allows(name: name, reason: reason, onMain: onMain) ? state.report : nil
+            uncaught || fatal || state.budget.allows(name: name, reason: reason, onMain: onMain) ? state.report : nil
         }
         report?(RaisedException(name: name, reason: String(reason.prefix(reasonLimit)), thread: threadName(),
                                 onMain: onMain, stack: stack(), uncaught: uncaught))
-        // Logged first, whatever the budget said. One raised off the main thread that says a window operation must be done
-        // on it ends the process (a crash report; macOS starts the input method again): a framework that swallows it leaves
-        // SwiftUI's lock taken and the main thread waits for it for good, which froze typing in every app (#362, the
-        // owner's decision).
-        if !onMain, ExceptionBudget.isMainThreadOnly(reason: reason) { abort() }
+        if fatal { abort() }
     }
 
     /// An Objective-C exception AppKit catches (raised in an event, a timer, a run loop's source) crashes the process,

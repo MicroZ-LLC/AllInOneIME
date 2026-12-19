@@ -1,6 +1,6 @@
 import Foundation
 
-/// How the focused element is read without ever asking this process (0.7.8, issue #362): Accessibility asked of this
+/// How the focused element is read without ever asking this process (0.7.9, issue #362): Accessibility asked of this
 /// process runs in it, on the asking thread, inside SwiftUI's view graph, and an exception there left SwiftUI's lock
 /// taken for good. A check made before the read (is one of our windows key?) can be outrun by a panel of ours becoming
 /// key during it, so the refusal is made on the pid of the one asked, at the single place that asks.

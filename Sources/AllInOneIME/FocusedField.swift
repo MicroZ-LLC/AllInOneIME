@@ -63,8 +63,7 @@ enum FocusedField {
         return AXUIElementGetPid(unsafeDowncast(application, to: AXUIElement.self), &pid) == .success ? pid : nil  // type checked above
     }
 
-    /// The focused element `root` tells (the system-wide element: whichever app's is in front just now; an app's: its
-    /// own), a quarter of a second at most.
+    /// The focused element the application `root` tells (never the system-wide element), a quarter of a second at most.
     /// Nil where the element told is this process's own (`isOwn`: a panel's field focused without making this app the
     /// active one, the dashboard's search field): nothing further is asked of it.
     private static func focusedElement(of root: AXUIElement) -> AXUIElement? {
