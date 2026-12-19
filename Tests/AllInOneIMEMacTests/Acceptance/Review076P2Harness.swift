@@ -182,7 +182,16 @@ enum Review076P2Harness {
     static int hooked_openat(int at, const char *path, int flags, ...) {
         mode_t mode = 0;
         if (flags & O_CREAT) { va_list ap; va_start(ap, flags); mode = (mode_t)va_arg(ap, int); va_end(ap); }
-        note(path);
+        // A name opened in a folder (`openat` with a folder's descriptor, as the private writers read): its full path.
+        char full[2200];
+        if (path && path[0] != '/' && at != AT_FDCWD && fcntl(at, F_GETPATH, full) != -1
+            && strlen(full) + 1 + strlen(path) < sizeof full) {
+            strcat(full, "/"); strcat(full, path); note(full);
+            // The folder as the system names it (/private/var/...): also as the test names it (/var/...).
+            if (strncmp(full, "/private/", 9) == 0) note(full + 8);
+        } else {
+            note(path);
+        }
         return openat(at, path, flags, mode);
     }
 

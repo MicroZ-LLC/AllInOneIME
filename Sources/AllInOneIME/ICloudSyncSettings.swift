@@ -192,6 +192,7 @@ struct ICloudSyncSection: View {
             line += count == 1 ? tr("；iCloud 里有 1 项设置没用在这台 Mac 上", "; 1 setting from iCloud isn't used here")
                 : tr("；iCloud 里有 \(count) 项设置没用在这台 Mac 上", "; \(count) settings from iCloud aren't used here")
         }
+        if let error = sync.questionsError { line += tr("；最近的问题没能同步：\(error)", "; recent questions didn't sync: \(error)") }
         return line
     }
 

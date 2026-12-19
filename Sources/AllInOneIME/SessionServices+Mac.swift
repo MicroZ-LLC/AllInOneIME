@@ -28,6 +28,10 @@ extension SessionServices {
     @MainActor
     static var mac: SessionServices {
         var services = SessionServices(converter: sharedConverter, loadSettings: { LiveConfig.current })
+        // What hiding sensitive information hides, for what leaves for an agent, a CLI or a web chat (`Egress`): the file
+        // as last read, nil while it doesn't parse. Without it a conversation handed on would read the file on the key's
+        // thread (the converter's loader).
+        services.redactionSettings = { LiveConfig.currentIfValid?.redaction }
         // The connection to the user's cloud provider opened as an AI command is written, after a pause.
         services.warmsConnections = true
         // librime's session once it has deployed; without the Chinese pack it never starts (Latin letters).
@@ -91,7 +95,17 @@ extension SessionServices {
         services.loadCommandUsage = { CommandUsageStore.usage }
         services.saveCommandUsage = { CommandUsageStore.save($0) }
         services.loadQuestionHistory = { QuestionHistoryStore.history }
-        services.recordQuestion = { QuestionHistoryStore.record($0) }
+        // A question is kept only with "Remember recent questions" on in the config file as it parses now: never by the
+        // defaults while it doesn't (on by default), nor by the settings as they were while a change is still being read
+        // (`LiveConfig.whenRead`); and never while they're being forgotten, until Remember is turned on again
+        // (`QuestionHistoryStore.record`).
+        services.recordQuestion = { entry in
+            LiveConfig.whenRead {
+                let latest = LiveConfig.latest
+                guard latest.settled, latest.config?.rememberQuestions == true else { return }
+                QuestionHistoryStore.record(entry)
+            }
+        }
         services.loadOpenHistory = { OpenHistoryStore.history }
         services.recordOpen = { OpenHistoryStore.record($0) }
         // This week's stats: counted in memory, written a moment later off the key's thread (`WeekStatsStore`).

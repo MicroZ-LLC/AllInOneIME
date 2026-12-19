@@ -1469,6 +1469,53 @@
         }
       }
     },
+    "; recent questions didn't sync: %@" : {
+      "comment" : "；最近的问题没能同步：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "; letzte Fragen nicht synchronisiert: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "; las preguntas recientes no se sincronizaron: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " ; questions récentes non synchronisées : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "。最近の質問を同期できませんでした：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "; 최근 질문을 동기화하지 못함: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "; as perguntas recentes não foram sincronizadas: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "；最近的問題沒能同步：%@"
+          }
+        }
+      }
+    },
     ": not hidden" : {
       "comment" : "：不隐藏",
       "localizations" : {
@@ -15023,6 +15070,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要刪除這個指令嗎？"
+          }
+        }
+      }
+    },
+    "Deleted" : {
+      "comment" : "已删除",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelöscht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已刪除"
+          }
+        }
+      }
+    },
+    "Deleting the saved questions…" : {
+      "comment" : "正在删除保存的问题…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesicherte Fragen werden gelöscht …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrando las preguntas guardadas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression des questions enregistrées…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存された質問を削除中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 질문 삭제 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagando as perguntas salvas…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在刪除儲存的問題⋯"
           }
         }
       }
@@ -30552,6 +30694,53 @@
         }
       }
     },
+    "Recent questions didn't sync: %@" : {
+      "comment" : "最近的问题没能同步：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte Fragen nicht synchronisiert: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las preguntas recientes no se sincronizaron: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions récentes non synchronisées : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近の質問を同期できませんでした：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최근 질문을 동기화하지 못함: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As perguntas recentes não foram sincronizadas: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近的問題沒能同步：%@"
+          }
+        }
+      }
+    },
     "Recognizes formatted values like emails, numbers and keys; it can't recognize names or addresses, so add the names to hide as your own words." : {
       "comment" : "能认出有固定格式的内容，比如邮箱、号码和密钥；认不出人名和地址，要隐藏的名字请加到上面的词里。",
       "extractionState" : "stale",
@@ -39353,6 +39542,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rime 使用者檔案夾中有你自己的 %@：未做更改，因此模糊音沒有開啟。"
+          }
+        }
+      }
+    },
+    "The saved questions couldn't be deleted. They're no longer shown or synced, and are deleted the next time AllInOneIME starts." : {
+      "comment" : "保存的问题没能删掉。它们不再显示，也不再同步；AllInOneIME 下次启动时会再删。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die gesicherten Fragen konnten nicht gelöscht werden. Sie werden nicht mehr angezeigt oder synchronisiert und beim nächsten Start von AllInOneIME gelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron borrar las preguntas guardadas. Ya no se muestran ni se sincronizan, y se borrarán la próxima vez que se inicie AllInOneIME."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de supprimer les questions enregistrées. Elles ne sont plus affichées ni synchronisées, et seront supprimées au prochain démarrage d’AllInOneIME."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存された質問を削除できませんでした。表示も同期もされなくなり、次にAllInOneIMEが起動したときに削除されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 질문을 삭제하지 못했습니다. 더 이상 표시되거나 동기화되지 않으며, 다음에 AllInOneIME가 시작될 때 삭제됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível apagar as perguntas salvas. Elas não são mais mostradas nem sincronizadas e serão apagadas na próxima vez que o AllInOneIME for iniciado."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "儲存的問題沒能刪掉。它們不再顯示，也不再同步；AllInOneIME 下次啟動時會再刪。"
           }
         }
       }

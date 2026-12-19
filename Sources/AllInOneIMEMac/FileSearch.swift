@@ -123,12 +123,7 @@ public enum FileSearch {
         let opened = openedFiles(history, keywords: keywords, places: places, apps: byPath)
         let listed = FileSearchRanking.search(
             query, limit: limit, history: history, apps: apps, isCandidate: isCandidate,
-            byName: { searched in
-                let found = spotlight.names(each: searched, in: scopes(), recentFirst: recentDays, enough: { found in
-                    fillsRows(found, limit: limit, keywords: keywords, places: places)
-                }) ?? []
-                return found.flatMap { $0 } + opened
-            },
+            byName: byName(limit: limit, keywords: keywords, places: places, opened: opened, with: spotlight),
             byContent: { predicate in
                 guard content, spotlight.hasTimeLeft,
                       let output = spotlight.mdfind(["-onlyin", home] + FileSearchRanking.attributes + [predicate]) else { return [] }
@@ -141,6 +136,20 @@ public enum FileSearch {
         return rows(listed)
     }
 
+    /// `@open`'s search by name, as `search` hands it to `FileSearchRanking.search` (its `byName`): for the keywords it
+    /// is given, what Spotlight finds in the folders `@open` lists from (`scopes`), what was used or changed lately first
+    /// (`recentDays`) while that doesn't fill `limit` rows for `keywords` (`fillsRows`), each step's answer as it came;
+    /// then what `@open` opened before (`opened`), which Spotlight may not have looked at (a folder kept out of its index).
+    static func byName(limit: Int, keywords: [String], places: [FileSearchRanking.Found],
+                       opened: [FileSearchRanking.Found], with spotlight: Spotlight) -> ([String]) -> [FileSearchRanking.Found] {
+        { searched in
+            let found = spotlight.names(each: searched, in: scopes(), recentFirst: recentDays, enough: { found in
+                fillsRows(found, limit: limit, keywords: keywords, places: places)
+            }) ?? []
+            return found.flatMap { $0 } + opened
+        }
+    }
+
     /// The days a name search looks back over first (`Spotlight.names(each:)`' `recentFirst`): the apps and the files used
     /// or changed since the start of yesterday, then in the last 30 days, then all its matches, each only when what was
     /// found before doesn't fill the rows (`fillsRows`). What was used or changed later is listed first
@@ -150,14 +159,16 @@ public enum FileSearch {
 
     /// Whether the files a name search found (`found`) fill `limit` rows for a query of `keywords` by themselves: so many
     /// of them are where `@open` lists files from, not noise, and named by the query (`FileSearchRanking.matches`, which
-    /// `FileSearchRanking.search` keeps). No file used or changed earlier than all of them can be listed then.
+    /// `FileSearchRanking.search` keeps). No file used or changed earlier than all of them can be listed then. A file is
+    /// one row however many steps found it (`FileSearchRanking.search` lists it once): the month's query finds
+    /// yesterday's files again, so counting each answer had 2 + 6 fill 8 rows, and `@open` listed 6.
     static func fillsRows(_ found: [FileSearchRanking.Found], limit: Int, keywords: [String],
                           places: [FileSearchRanking.Found]) -> Bool {
-        var rows = 0
-        for file in found where isCandidate(file.path) && !FileSearchRanking.isNoise(file.path)
+        var rows = Set<String>()
+        for file in found where !rows.contains(file.path) && isCandidate(file.path) && !FileSearchRanking.isNoise(file.path)
             && FileSearchRanking.matches(file.path, keywords: keywords, places: places) {
-            rows += 1
-            if rows >= limit { return true }
+            rows.insert(file.path)
+            if rows.count >= limit { return true }
         }
         return false
     }

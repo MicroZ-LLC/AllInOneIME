@@ -70,11 +70,8 @@ public enum ChromiumApps {
         return FileManager.default.fileExists(atPath: framework.path)
     }
 
-    /// Whether the app at `bundle` (its .app) is a web view host: one of `webViewFrameworks` in its Contents/Frameworks
-    /// and not Electron's (an Electron app stays one, whatever else it carries).
-    public static func hasWebView(bundle: URL) -> Bool { frameworkNames(in: bundle).map(hasWebView(frameworks:)) ?? false }
-
-    /// Whether `names` (an app's Contents/Frameworks) make it a web view host (`hasWebView(bundle:)`'s rule).
+    /// Whether `names` (an app's Contents/Frameworks, listed once for every kind: `Known`) make it a web view host: one
+    /// of `webViewFrameworks` there and not Electron's (an Electron app stays one, whatever else it carries).
     static func hasWebView(frameworks names: [String]) -> Bool {
         !names.contains(electronFramework) && names.contains(where: webViewFrameworks.contains)
     }
