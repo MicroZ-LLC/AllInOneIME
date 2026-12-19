@@ -150,11 +150,14 @@ extension SessionServices {
         // what it put in and what ⌫ took out instead (the magic key in a box emptied with ⌫ opens the list).
         services.staleAfterBackspace = { app in app.map { AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false }
         // The same host's Accessibility tells the truth about the caret (the selected range's start, 0 in an emptied box): the
-        // core asks it for the magic key only, where it would go by the field's stale character. Numbers only in the log.
+        // core asks it for the magic key only, once per key, where it would go by the field's stale character. Numbers only
+        // in the log, also where it answers nothing or late (whether Teams answers while it waits for the key is not known).
         services.caretOffsetFromAccessibility = { app in
-            guard let app, AllInOneIMEInputController.chromiumApps.isWebViewHost(app),
-                  let offset = FocusedField.accessibilityCaretOffset(in: app) else { return nil }
-            log.notice("magic key: accessibility caret \(offset, privacy: .public) in a stale host")
+            guard let app, AllInOneIMEInputController.chromiumApps.isWebViewHost(app) else { return nil }
+            let started = ProcessInfo.processInfo.systemUptime
+            let offset = FocusedField.accessibilityCaretOffset(in: app)
+            let milliseconds = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
+            log.notice("magic key: accessibility caret \(offset.map(String.init) ?? "nil", privacy: .public) in a stale host (\(milliseconds, privacy: .public) ms)")
             return offset
         }
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
