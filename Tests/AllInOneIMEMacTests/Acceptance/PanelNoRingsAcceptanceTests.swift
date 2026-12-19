@@ -125,7 +125,8 @@ private enum NoRingsSources {
         #expect(files.count > 10, "only \(files.count) Swift files found in \(folders)")
         for name in names {
             let found = files.flatMap { file in
-                file.lines.enumerated().filter { $0.element.contains(name) }.map { line in
+                // The name as a whole word: `staleAfter`, not `staleAfterBackspace` (another thing, Core #25's switch).
+                file.lines.enumerated().filter { $0.element.range(of: "\\b\(name)\\b", options: .regularExpression) != nil }.map { line in
                     "\(file.path):\(line.offset + 1): \(line.element.trimmingCharacters(in: .whitespaces).prefix(140))"
                 }
             }

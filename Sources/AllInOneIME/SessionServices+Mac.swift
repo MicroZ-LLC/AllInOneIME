@@ -145,6 +145,9 @@ extension SessionServices {
         services.wakesTree = { app in
             app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false
         }
+        // A web view host (Microsoft Teams) keeps telling a deleted character before the caret after ⌫: the core goes by
+        // what it put in and what ⌫ took out instead (the magic key in a box emptied with ⌫ opens the list).
+        services.staleAfterBackspace = { app in app.map { AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false }
         // `@open`: Spotlight's names told before what the files contain, as its text is typed (`FileSearchProgress`); what
         // is known at once listed from the key that changed the text, from memory made ready now, off the main thread.
         // A row that opens an app, a folder or a file shows its own icon (`ItemIcons`): loaded off the main thread with the
