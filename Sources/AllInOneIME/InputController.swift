@@ -607,7 +607,7 @@ final class AllInOneIMEInputController: IMKInputController {
     /// default, `Config.keyboardLayouts`), the others with the one the user picked in the system (or for
     /// English). macOS translates the keys with it for this text field, typing and shortcuts alike.
     @MainActor
-    private func applyKeyboardLayout(config: Config? = nil, client: IMKTextInput? = nil) {
+    func applyKeyboardLayout(config: Config? = nil, client: IMKTextInput? = nil) {
         let config = config ?? services.loadSettings()
         let language = composer.inputLanguage
         let id = config.keyboardLayout(for: language.isLatin ? language : .english) ?? Self.systemLayoutID
@@ -720,12 +720,11 @@ final class AllInOneIMEInputController: IMKInputController {
                 if id < 0 { opensHistory = true }
                 readClipboardAfterKey(id: id)
             case .keyboardLayout:
-                applyKeyboardLayout(client: target)
-                // The menu bar icon shows Code's mark while the field being typed in is in Code.
-                if Self.activeController === self { MenuBarIcon.shared.setCode(composer.coding ? composer.messages.codeMode : nil) }
+                applyKeyboardLayoutAndMenuBarMark(client: target)
             case let .readField(id, focus): readFieldAfterPause(id: id, in: target, focus: focus)
             case let .readPasswordField(focus): readPasswordField(focus: focus, in: target)
             case let .readBeforeRun(id, focus): readBeforeRun(id: id, focus: focus, in: target)  // TextBeforeCaret.swift
+            case let .readCaretOffset(id, focus): readCaretOffset(id: id, focus: focus, in: target)  // AccessibilityCaretOffset.swift
             case let .readConversation(focus, parts): readConversation(focus: focus, parts: parts, in: target)
             case let .readSelection(id):
                 readSelectionAfterKey(id: id, in: target)
