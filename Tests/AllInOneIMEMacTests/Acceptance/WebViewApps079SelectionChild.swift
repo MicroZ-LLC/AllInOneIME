@@ -235,13 +235,18 @@ enum WV {
         wvPutString(fieldElement, "AXValue", "hello")
     }
 
-    /// The app's page tree let go (in a web view host and a Chromium browser, before the key, and before the window's
-    /// read): its own element tells no focused element until `AXEnhancedUserInterface` is set true on it
-    /// (`wvTellFocusOnceSwitched`); the system-wide element tells the field all the while, as for an app with no tree to
-    /// wake, so that a read without the switch (`SelectedText.readWithAccessibility`) finds it there.
-    static func treeAsleep() {
-        wvRemove(appElement, "AXFocusedUIElement")
+    /// The app's page tree let go (in a Chromium browser, before the key, and before the window's read): its own element
+    /// tells no focused element until `AXEnhancedUserInterface` is set true on it (`wvTellFocusOnceSwitched`). The
+    /// system-wide element tells the field all the while and the focused application, as macOS resolves the system-wide
+    /// focus through that application (#362: it is the application's own answer, so it can't tell what the application's
+    /// element doesn't). `ownElementTellsAllTheWhile` (a web view host, whose read after the key is a non-Chromium app's
+    /// and goes through no page-tree switch): the application's element tells the field all the while too, so that a
+    /// read without the switch (`SelectedText.readWithAccessibility`) finds it through the application.
+    static func treeAsleep(ownElementTellsAllTheWhile: Bool = false) {
+        wvPutString("sys", "AXFocusedApplication", appElement)
         wvPutString("sys", "AXFocusedUIElement", fieldElement)
+        if ownElementTellsAllTheWhile { return }
+        wvRemove(appElement, "AXFocusedUIElement")
         wvTellFocusOnceSwitched(app: appElement, field: fieldElement)
     }
 
@@ -355,7 +360,7 @@ enum WV {
         controller.composer.setInputMode(.english)
         sayKind(app)
         // An Electron app's tree, woken as its field took the focus, stays built.
-        if kind != "electron" { treeAsleep() }
+        if kind != "electron" { treeAsleep(ownElementTellsAllTheWhile: kind == "webview") }
         let before = calls().count
         say("handled", press("~", 0x32, .shift))
         say("pendingAfterKey", controller.composer.selectionPending)

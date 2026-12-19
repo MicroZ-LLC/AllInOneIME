@@ -152,6 +152,14 @@ enum Obs {
     /// `name`, a field of the app `pid` runs (`role`, `subrole` nil: none), has the focus in `owner` ("sys", an app's).
     static func focus(_ name: String, in owner: String, role: String = "AXTextArea", subrole: String? = nil, pid: pid_t? = nil) {
         obsPutString(owner, "AXFocusedUIElement", name)
+        if owner == "sys" {
+            // As on macOS (#362): the system-wide focus is the focused application's: the system-wide element tells that
+            // application (a read made through it, never its focused element), and the application's own element tells
+            // the same field.
+            let application = "app:\(pid ?? Obs.pid)"
+            obsPutString(owner, "AXFocusedApplication", application)
+            obsPutString(application, "AXFocusedUIElement", name)
+        }
         obsPutString(name, "AXRole", role)
         if let subrole { obsPutString(name, "AXSubrole", subrole) } else { obsRemove(name, "AXSubrole") }
         if let pid { obsPutPid(name, pid) }

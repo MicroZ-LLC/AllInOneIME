@@ -365,7 +365,9 @@ extension Obs {
         case "parked-told", "parked-untold":
             parked(told: way == "parked-told")
         case "other-app-sys", "own-app-sys":
-            obsSleeps(app, -1)
+            // #362: the system-wide focus is the focused application's own answer, so a field of Obsidian's process told
+            // system-wide is told by its own element too: its tree is awake there (asleep, nothing could tell it).
+            if way == "other-app-sys" { obsSleeps(app, -1) }
             focus("sys-field", in: "sys", role: "AXTextArea", pid: way == "own-app-sys" ? pid : 1)
             selected("hello", at: NSRange(location: 0, length: 5), in: "sys-field")
             selectionField(app: electron, tells: .unreadable, passwordField: .some(false))
