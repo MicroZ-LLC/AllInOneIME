@@ -13,7 +13,7 @@ only_rules:
   - force_try
   - force_cast
   - force_unwrapping
-  - no_empty_block              # an empty catch, if or else; a comment inside says why it's empty
+  - no_empty_block              # an empty catch, if or else
   - unhandled_throwing_task     # Task { try ... } drops the error
   - unowned_variable_capture    # [unowned self] crashes when self is gone; use [weak self]
   # Bugs that compile.
@@ -57,7 +57,7 @@ custom_rules:
   blocking_call:
     name: Blocking call
     # Waits on a process, a semaphore, a sleep or the main queue. Never on the main thread (AGENTS.md); where it runs
-    # on another thread, say so: `// swiftlint:disable:next blocking_call` and the reason on the line above it.
+    # on another thread, say which in the directive: `// swiftlint:disable:next blocking_call - <thread>`.
     regex: '\b(waitUntilExit\(\)|Thread\.sleep|usleep\(|DispatchQueue\.main\.sync)|\.wait\(\)'
     match_kinds: [identifier, keyword]
     message: "Blocks the calling thread. Never on the main thread: say which thread runs it, or make it async."
@@ -70,7 +70,7 @@ custom_rules:
     # `String(contentsOf:)`). A regular expression, not the compiler: told at the first such call in a declaration (to its
     # closing brace at the same indentation, or on the opening line), whatever closure it is in. One that runs
     # elsewhere (a `nonisolated` function, a task group's child, a queue of its own): `// swiftlint:disable:next
-    # main_actor_blocking_call` and which thread, on the line above it; the declaration's next one is told then (so one
+    # main_actor_blocking_call - <thread>`, the thread in the directive; the declaration's next one is told then (so one
     # disabled hides none after it: this rule's violations are disabled where they are, never baselined).
     regex: '(?>^([ \t]*)(?:@MainActor\b[^{\n]*(?:\n\1@[^{\n]*)*+(?:\n\1[^ \t\n{][^{\n]*)?(?:\n\1[ \t)>][^{\n]*)*?\{|(?!//)[^/{\n]*\bTask(?:\.detached)?[ \t]*(?:\([^\n{]*\))?[ \t]*\{[ \t]*@MainActor\b[^\n{}]*?\bin\b))(?:[ \t]*(?://[^\n]*)?\n(?:(?!\1\})(?:[ \t]*//[ \t]*swiftlint:disable:next\b[^\n]*\bmain_actor_blocking_call\b[^\n]*\n[^\n]*|[ \t]*//[^\n]*|(?![^\n]*?(?:Thread\.sleep|usleep\(|\.wait\(|waitUntilExit\(\)|Data\(contentsOf:|String\(contentsOf|DispatchQueue\.main\.sync))[^\n]*)\n)*+(?!\1\}))?[^\n}]*?(Thread\.sleep|usleep\(|\.wait\(|waitUntilExit\(\)|Data\(contentsOf:|String\(contentsOf|DispatchQueue\.main\.sync)'
     capture_group: 2
