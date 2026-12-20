@@ -1518,6 +1518,132 @@ class ReproRuns(Repro):
             self.assertNotIn(secret, ran.text)
 
 
+class ReproWorktreeSafety(Repro):
+    def own_repo(self):
+        return make_repo(self.tmp, HEAD_FILES, deleted=["Tests/XTests/Gone.swift"])
+
+    def test_a_worktree_made_by_someone_else_is_refused_and_untouched(self):
+        root = self.own_repo()
+        other = os.path.join(self.tmp, "mine")
+        git(root, "worktree", "add", "--detach", other, "main")
+        write_files(other, {"Sources/X/X.swift": "let value = 99\n", "notes.txt": "unsaved\n"})
+        ran = self.repro("BugTests/reproduces", repo=root, extra=("--worktree", other))
+        self.assertFails(ran)
+        self.assertEqual(read_file(os.path.join(other, "notes.txt")), "unsaved\n")
+        self.assertEqual(read_file(os.path.join(other, "Sources/X/X.swift")), "let value = 99\n")
+        self.assertEqual(self.calls(), [])
+
+    def test_the_main_checkout_is_refused_and_untouched(self):
+        root = self.own_repo()
+        write_files(root, {"notes.txt": "unsaved\n", "Sources/X/X.swift": "let value = 77\n"})
+        ran = self.repro("BugTests/reproduces", repo=root, extra=("--worktree", root))
+        self.assertFails(ran)
+        self.assertEqual(read_file(os.path.join(root, "notes.txt")), "unsaved\n")
+        self.assertEqual(read_file(os.path.join(root, "Sources/X/X.swift")), "let value = 77\n")
+        self.assertEqual(git(root, "rev-parse", "--abbrev-ref", "HEAD"), "feature")
+        self.assertEqual(self.calls(), [])
+
+    def test_a_worktree_this_tool_made_is_still_reused(self):
+        root = self.own_repo()
+        worktree = os.path.join(self.tmp, "wt")
+        self.assertReproduced(self.repro("BugTests/reproduces", repo=root, extra=("--worktree", worktree)))
+        self.assertReproduced(self.repro("BugTests/reproduces", repo=root, extra=("--worktree", worktree)))
+
+
+def read_file(path):
+    try:
+        with open(path) as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
+class FailClosedAndMerged(FollowUpCase):
+    def test_a_failed_second_read_of_the_earlier_pr_fails_the_check(self):
+        module = load_script()
+
+        class Flaky:
+            def read(self, repo, number):
+                raise module.ReadError("couldn't read %s#%d" % (repo, number))
+
+        errors = module.manual_verification_errors(Flaky(), "acme/core", module.Ref(None, 4))
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("couldn't", errors[0].lower())
+        self.assertIn("#4", errors[0])
+
+    def test_an_earlier_pr_that_vanishes_on_the_second_read_fails_the_check(self):
+        module = load_script()
+
+        class Gone:
+            def read(self, repo, number):
+                return None
+
+        errors = module.manual_verification_errors(Gone(), "acme/core", module.Ref(None, 4))
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("#4", errors[0])
+
+    def test_an_open_linked_pr_is_an_error(self):
+        self.fixture("acme/core", 4, body="Not done.", merged=False, state="open")
+        self.fixture("acme/core", 9, body=fields(follow="#4"))
+        self.assertFails(self.check_pr(9), "#4 isn't merged")
+
+    def test_a_closed_but_unmerged_linked_pr_is_an_error(self):
+        self.fixture("acme/core", 4, body="Abandoned.", merged=False, state="closed")
+        self.fixture("acme/core", 9, body=fields(follow="#4"))
+        self.assertFails(self.check_pr(9), "#4 isn't merged")
+
+    def test_a_linked_pr_without_a_merged_field_is_an_error(self):
+        self.fixture("acme/core", 4, body="Unknown.", state="closed")
+        self.fixture("acme/core", 9, body=fields(follow="#4"))
+        self.assertFails(self.check_pr(9), "#4 isn't merged")
+
+    def test_an_unmerged_pr_deeper_in_a_chain_is_an_error(self):
+        self.fixture("acme/core", 3, body="Older.", merged=False, state="open")
+        self.fixture("acme/core", 4, body=fields(follow="#3"), merged=True, state="closed")
+        self.fixture("acme/core", 9, body=fields(follow="#4", why="the first fix missed a case"))
+        self.assertFails(self.check_pr(9), "#3 isn't merged")
+
+
+def load_script():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("check_pr_rules_under_test", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ReproQualifiedNames(Repro):
+    def other_module(self, name, other_status):
+        return [{"results": [case("BugTests", name, "pass"), ["OtherTests.BugTests", name, other_status]]},
+                {"results": [["OtherTests.BugTests", name, other_status]]}]
+
+    def test_a_module_qualified_name_is_not_credited_with_another_modules_failure(self):
+        runs = self.other_module("reproduces()", "fail")
+        ran = self.repro("XTests.BugTests/reproduces()", runs=runs)
+        self.assertFails(ran, "None of the reproduction tests fails")
+
+    def test_the_qualified_name_of_the_failing_module_is_credited(self):
+        runs = self.other_module("reproduces()", "fail")
+        self.assertReproduced(self.repro("OtherTests.BugTests/reproduces()", runs=runs))
+
+    def test_a_name_with_other_argument_labels_is_not_credited(self):
+        runs = [{"results": [case("BugTests", "parameterized(value:)", "fail")]},
+                {"results": [case("BugTests", "parameterized(value:)", "fail")]}]
+        ran = self.repro("BugTests/parameterized(other:)", runs=runs)
+        self.assertFails(ran, "None of the reproduction tests fails")
+
+    def test_the_same_argument_labels_are_credited(self):
+        runs = [{"results": [case("BugTests", "parameterized(value:)", "fail"),
+                             case("BugTests", "parameterized(other:)", "pass")]},
+                {"results": [case("BugTests", "parameterized(value:)", "fail")]}]
+        self.assertReproduced(self.repro("BugTests/parameterized(value:)", runs=runs))
+
+    def test_an_unqualified_name_still_matches_by_its_base_name(self):
+        runs = [{"results": [case("BugTests", "parameterized(value:)", "fail")]},
+                {"results": [case("BugTests", "parameterized(value:)", "fail")]}]
+        self.assertReproduced(self.repro("BugTests/parameterized", runs=runs))
+
+
 def test_ids():
     found = []
     for name, value in sorted(globals().items()):
