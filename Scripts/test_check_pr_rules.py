@@ -572,6 +572,80 @@ class OwnerLabel(FollowUpCase):
         self.assertFails(self.check_pr(9), "Why the last fix")
 
 
+NEEDS_LABEL = "needs-manual-verification"
+VERIFIED_LABEL = "manually-verified"
+
+
+class ManualVerification(FollowUpCase):
+    def earlier(self, labels, events=None, number=4):
+        values = dict(body="An on-screen change.", merged=True, state="closed", labels=list(labels))
+        if events is not None:
+            values["label_events"] = [{"event": "labeled", "label": label, "actor": actor} for label, actor in events]
+        self.fixture("acme/core", number, **values)
+        self.fixture("acme/core", 9, body=fields(follow="#%d" % number))
+        return self.check_pr(9)
+
+    def test_a_follow_up_of_an_unverified_pr_fails_in_plain_words(self):
+        ran = self.earlier([NEEDS_LABEL])
+        self.assertFails(ran, "#4 needs the owner's hands-on check first", "labelled needs-manual-verification")
+
+    def test_the_verified_label_from_an_admin_passes(self):
+        self.roles("acme/core", {"boss": "admin"})
+        ran = self.earlier([NEEDS_LABEL, VERIFIED_LABEL], [(NEEDS_LABEL, "agent"), (VERIFIED_LABEL, "boss")])
+        self.assertPasses(ran)
+
+    def test_the_verified_label_from_a_non_admin_fails(self):
+        for role in ("write", "maintain", "triage", "read"):
+            with self.subTest(role=role):
+                self.roles("acme/core", {"helper": role})
+                ran = self.earlier([NEEDS_LABEL, VERIFIED_LABEL], [(VERIFIED_LABEL, "helper")])
+                self.assertFails(ran, VERIFIED_LABEL, "helper", "admin")
+
+    def test_the_verified_label_without_an_event_fails(self):
+        self.roles("acme/core", {"boss": "admin"})
+        self.assertFails(self.earlier([NEEDS_LABEL, VERIFIED_LABEL], []), VERIFIED_LABEL)
+
+    def test_the_latest_verified_event_counts(self):
+        self.roles("acme/core", {"boss": "admin", "helper": "write"})
+        ran = self.earlier([NEEDS_LABEL, VERIFIED_LABEL], [(VERIFIED_LABEL, "boss"), (VERIFIED_LABEL, "helper")])
+        self.assertFails(ran, "helper")
+
+    def test_label_names_compare_case_insensitively(self):
+        self.roles("acme/core", {"boss": "admin"})
+        ran = self.earlier(["Needs-Manual-Verification", "Manually-Verified"], [("MANUALLY-VERIFIED", "boss")])
+        self.assertPasses(ran)
+        self.assertFails(self.earlier(["Needs-Manual-Verification"]), "hands-on")
+
+    def test_an_earlier_pr_without_the_needs_label_is_unchanged(self):
+        self.assertPasses(self.earlier([]))
+        self.assertPasses(self.earlier(["bug"]))
+
+    def test_the_verified_label_alone_is_unchanged(self):
+        self.assertPasses(self.earlier([VERIFIED_LABEL], [(VERIFIED_LABEL, "helper")]))
+
+    def test_a_follow_up_of_none_is_unchanged(self):
+        self.assertPasses(self.check_body(fields()))
+
+    def test_a_pr_of_the_other_repository_counts(self):
+        self.fixture("acme/other", 4, body="On screen.", merged=True, state="closed", labels=[NEEDS_LABEL])
+        self.fixture("acme/core", 9, body=fields(follow="acme/other#4"))
+        self.assertFails(self.check_pr(9), "acme/other#4 needs the owner's hands-on check first")
+
+    def test_the_local_labels_option_does_not_skip_the_earlier_pr_check(self):
+        self.fixture("acme/core", 4, body="On screen.", merged=True, state="closed", labels=[NEEDS_LABEL])
+        self.fixture("acme/core", 9, body=fields(follow="#4"))
+        self.assertFails(self.follow_up("--pr", "9", "--labels", VERIFIED_LABEL), "hands-on")
+
+    def test_the_template_line_does_not_count_as_the_why(self):
+        self.two_deep()
+        body = "Bug fix: no\nReproduction test: none\nFollow-up of: #5\nNeeds manual verification: no\nWhy the last fix didn't hold:\n"
+        self.assertFails(self.check_body(body), "Why the last fix")
+
+    def test_the_template_line_is_optional(self):
+        self.assertPasses(self.check_body(fields() + "Needs manual verification: yes\n"))
+        self.assertPasses(self.check_body(fields() + "Needs manual verification: no (on-screen-only behaviour)\n"))
+
+
 class TeamsChain(FollowUpCase):
     def teams(self, why33=None, why35=None, labels35=(), old=False):
         if old:

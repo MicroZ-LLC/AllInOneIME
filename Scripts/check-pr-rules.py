@@ -31,6 +31,8 @@ FOLLOW_UP_FORMS = [
 ]
 EMPTY_WHY = {"none", "n/a", "-", "…", "...", "tbd"}
 OWNER_LABEL = "owner-design-ok"
+NEEDS_LABEL = "needs-manual-verification"
+VERIFIED_LABEL = "manually-verified"
 MAX_LINKS = 20
 RERUN = (
     "Then re-run the job follow-up-check (GitHub runs repro-check and the gate again after it): "
@@ -546,24 +548,46 @@ def has_label(labels: List[str], wanted: str) -> bool:
 
 
 def owner_label_problem(
-    reader, repo: str, number: Optional[int], pr: Pr, labels: List[str], trusted: bool
+    reader, repo: str, number: Optional[int], pr: Pr, labels: List[str], trusted: bool, label: str = OWNER_LABEL
 ) -> Optional[str]:
-    if not has_label(labels, OWNER_LABEL):
+    if not has_label(labels, label):
         return None
     if trusted:
         return ""
     try:
-        login = reader.labeler(repo, number, pr, OWNER_LABEL) if number is not None else None
+        login = reader.labeler(repo, number, pr, label) if number is not None else None
         role = reader.role(repo, login) if login else None
     except ReadError as error:
-        return f"couldn't tell who added the label `{OWNER_LABEL}` ({error}), so it doesn't count."
+        return f"couldn't tell who added the label `{label}` ({error}), so it doesn't count."
     if role == "admin":
         return ""
     who = login if login and LOGIN.match(login) else "someone"
     return (
-        f"the label `{OWNER_LABEL}` was added by {who}, who is not an admin of the repository: only the owner "
-        "(an admin) adds it. Ask the owner to look at the design and add it."
+        f"the label `{label}` was added by {who}, who is not an admin of the repository: only the owner "
+        "(an admin) adds it."
     )
+
+
+def manual_verification_errors(reader, repo: str, first: Optional[Ref]) -> List[str]:
+    if first is None:
+        return []
+    target = resolve(first, repo)
+    try:
+        linked = reader.read(target[0], target[1])
+    except ReadError:
+        return []
+    if linked is None or not has_label(linked.labels, NEEDS_LABEL):
+        return []
+    shown = label_of(target[0], target[1], repo)
+    if not has_label(linked.labels, VERIFIED_LABEL):
+        return [
+            f"{shown} needs the owner's hands-on check first: it is labelled {NEEDS_LABEL}. Ask the owner to try it "
+            f"by hand and add the label `{VERIFIED_LABEL}` (only the owner adds it)."
+        ]
+    problem = owner_label_problem(reader, target[0], target[1], linked, linked.labels, False, VERIFIED_LABEL)
+    if problem:
+        return [f"{shown} needs the owner's hands-on check first: {problem}"]
+    return []
 
 
 def chain_rule_errors(depth: int, names: List[str], why: str, labels: List[str],
@@ -581,7 +605,7 @@ def chain_rule_errors(depth: int, names: List[str], why: str, labels: List[str],
             f"design. Ask the owner to look, and to add the label `{OWNER_LABEL}` (only the owner adds it)."
         )
     elif depth >= 3 and owner_problem:
-        errors.append(f"This PR is follow-up {depth} in a chain ({path}): {owner_problem}")
+        errors.append(f"This PR is follow-up {depth} in a chain ({path}): {owner_problem} Ask the owner to look at the design and add it.")
     return errors
 
 
@@ -681,6 +705,7 @@ def check_chain(args, reader, fields: Fields, current: Tuple[Optional[int], Pr],
     if depth >= 3:
         problem = owner_label_problem(reader, args.repo, number, pr, labels, args.labels is not None)
     errors += chain_errors + chain_rule_errors(depth, names, fields.why, labels, problem)
+    errors += manual_verification_errors(reader, args.repo, fields.follow_up_of)
     print(f"Follow-up {depth}: {' -> '.join(names)}." if depth else "Not a follow-up.")
     if errors:
         report_errors(errors)

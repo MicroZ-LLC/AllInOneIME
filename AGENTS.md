@@ -149,6 +149,12 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     fix didn't hold (`Why the last fix didn't hold:`, the cause it missed). At the third, the work stops: it goes on,
     and the PR merges, only once the owner has looked at the design and labelled the PR `owner-design-ok` (only the
     owner adds that label) **(checked: CI's follow-up-check walks the chain through the linked PRs' bodies)**.
+    A PR whose behaviour only shows in real apps on screen (Teams, Lark, WeChat, Slack, focus, drafts, AX timing) gets
+    the label `needs-manual-verification`. No follow-up PR in that area is merged until the owner has tried it by hand:
+    the earlier PR then carries the label `manually-verified` (only the owner adds it; an agent never adds it). The
+    Mac mini's on-screen runs come first, but they don't replace the owner's try **(checked: follow-up-check fails a
+    follow-up of a PR labelled `needs-manual-verification` that lacks `manually-verified`, or whose label an admin
+    didn't add)**.
     *Why: the owner, 2026-12-19: the Teams fix took four PRs (Core #27, #32, #33, #35); a fix that keeps coming back
     is a design problem, and another patch hides it.*
 
