@@ -429,7 +429,13 @@ def unused(folder: Path, branch: str) -> None:
                       f"publish only opens new ones. This issue is built again on another release, or by hand.")
 
 
-def open_pr(number: int, title: str, base: str, branch: str, result: dict) -> dict:
+def pr_fields(kind: str, number: int) -> str:
+    if kind == "fix":
+        return f"Bug fix: yes\nReproduction test: Issue{number}Tests\nFollow-up of: none"
+    return "Bug fix: no\nReproduction test: none\nFollow-up of: none"
+
+
+def open_pr(number: int, title: str, base: str, branch: str, result: dict, kind: str) -> dict:
     """The one PR publish opens, with the App's token: a draft from `branch` into `base`, titled as the issue (cut to
     200 characters; "[stuck] " first for unfinished work), whose body closes the issue and quotes the build's report as
     display text (`quoted`)."""
@@ -437,8 +443,9 @@ def open_pr(number: int, title: str, base: str, branch: str, result: dict) -> di
     what = ("The build stopped before it was done: this is its work so far, for a person to finish or close." if stuck
             else "Read the change, then mark it ready for review (the quality gate's Mac tests and the independent "
                  "review run then), and merge it once they pass.")
-    body = (f"Closes #{number}.\n\nBuilt by the agent pipeline from the issue as it was when it was labelled. "
-            f"{what}\n\n**The build's report** ({result['status']}):\n\n{quoted(result['report'])}\n\n"
+    body = (f"Closes #{number}.\n\n{pr_fields(kind, number)}\n\nBuilt by the agent pipeline from the issue as it was "
+            f"when it was labelled. {what}\n\n**The build's report** ({result['status']}):\n\n"
+            f"{quoted(result['report'])}\n\n"
             f"[Run]({RUN_URL})\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
     return gh("api", "-X", "POST", f"repos/{REPO}/pulls", "--input", "-", app=True,
               input=json.dumps({"title": ("[stuck] " if stuck else "") + title[:200], "head": branch, "base": base,
@@ -1111,7 +1118,7 @@ def publish(number: int, out: Path) -> int:
             raise Stuck(f"`{branch}` is pushed to {REPO}, but no draft PR was opened: {refused.reason} Delete the "
                         f"branch `{branch}` (and relabel to start again).") from None
         try:
-            pr = open_pr(number, issue["title"], base, branch, result)
+            pr = open_pr(number, issue["title"], base, branch, result, kind)
         except Exception as error:
             # Publish deletes no branch: the person who reads this does, before a relabel can create it again.
             raise Stuck(f"`{branch}` is pushed to {REPO}, but GitHub didn't open its draft PR: delete the branch "
