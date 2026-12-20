@@ -1149,29 +1149,15 @@ def manifest_changed(run: Run) -> bool:
     return git(["diff", "--quiet", run.merge_base, run.head, "--", "Package.swift"]).returncode != 0
 
 
-def build_with_only(run: Run, files: List[str]):
-    git_ok(["-C", run.work, "checkout", "-f", "--", "Tests"], "git checkout of the base's Tests")
-    git_ok(["-C", run.work, "clean", "-ffdx", "--", "Tests"], "git clean of the base's Tests")
-    restore = ["-C", run.work, "restore", f"--source={run.head}", "--worktree", "--", *files]
-    git_ok(restore, "git restore of the named tests' files")
-    return build_tests(run)
-
-
 def build_on_base(run: Run, found: Declared, names: List[str]) -> None:
-    if build_tests(run).returncode == 0:
+    built = build_tests(run)
+    if built.returncode == 0:
         return
-    files = files_declaring(names, found)
-    second = build_with_only(run, files)
-    if second.returncode != 0:
-        note = MANIFEST_NOTE if manifest_changed(run) else ""
-        raise Failure(
-            f"The PR's tests don't build on the base ({run.short}): a reproduction test is written against the "
-            f"code before the fix.{note}",
-            second.stdout.splitlines()[-40:],
-        )
-    print(
-        f"Built with only the files of the named tests ({', '.join(safe(path) for path in files)}): "
-        "the PR's other test changes don't build on the base."
+    note = MANIFEST_NOTE if manifest_changed(run) else ""
+    raise Failure(
+        f"The PR's tests don't build on the base as a whole ({run.short}): a reproduction test is written against "
+        f"the code before the fix, and the PR's other test changes build on the base too.{note}",
+        built.stdout.splitlines()[-40:],
     )
 
 
