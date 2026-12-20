@@ -516,6 +516,50 @@ class CreateOnly(World):
         self.assertIn("> First line.\n> Second line.", sent["body"])
         self.assertIn(pipeline.RUN_URL, sent["body"])
 
+    def body_of(self, kind, report="Done."):
+        os.environ["AGENT_KIND"] = kind
+        self.issue["labels"] = [{"name": f"agent:{kind}"}]
+        self.assertEqual(self.publish(self.out(report=report)), 0)
+        (_, _, sent), = self.writes("/pulls")
+        return sent["body"]
+
+    def test_the_pr_body_of_a_fix_names_its_reproduction_test(self):
+        lines = self.body_of("fix").splitlines()
+        for field in ("Bug fix: yes", "Reproduction test: Issue9Tests", "Follow-up of: none"):
+            self.assertIn(field, lines)
+        self.assertNotIn("Bug fix: no", lines)
+
+    def test_the_pr_body_of_a_build_is_no_bug_fix(self):
+        lines = self.body_of("build").splitlines()
+        for field in ("Bug fix: no", "Reproduction test: none", "Follow-up of: none"):
+            self.assertIn(field, lines)
+        self.assertNotIn("Bug fix: yes", lines)
+
+    def test_the_pr_body_fields_come_after_closes_and_before_the_quoted_report(self):
+        for kind in ("fix", "build"):
+            with self.subTest(kind=kind):
+                self.reset()
+                body = self.body_of(kind, report="First line.")
+                fields = [body.index(name) for name in ("Bug fix:", "Reproduction test:", "Follow-up of:")]
+                self.assertEqual(fields, sorted(fields))
+                self.assertLess(body.index("Closes #9"), fields[0])
+                self.assertLess(fields[-1], body.index("> First line."))
+                for line in body.splitlines():
+                    if line.startswith(("Bug fix:", "Reproduction test:", "Follow-up of:")):
+                        self.assertFalse(line.startswith(">"), line)
+
+    def test_a_report_with_field_lines_stays_quoted(self):
+        report = "Bug fix: no\nReproduction test: none\nFollow-up of: elsewhere"
+        for kind, field in (("fix", "Bug fix: yes"), ("build", "Bug fix: no")):
+            with self.subTest(kind=kind):
+                self.reset()
+                lines = self.body_of(kind, report=report).splitlines()
+                self.assertIn("> Bug fix: no", lines)
+                self.assertIn("> Follow-up of: elsewhere", lines)
+                self.assertEqual(lines.count("Bug fix: no") + lines.count("Bug fix: yes"), 1)
+                self.assertEqual(lines.count("Follow-up of: none"), 1)
+                self.assertIn(field, lines)
+
 
 class NoWork(World):
     def test_a_stuck_build_without_work(self):

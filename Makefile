@@ -182,7 +182,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -674,7 +674,7 @@ test-screen: deps
 # agent pipeline runs after its agents (the pin is the pipeline's: no agent changes it).
 lint: core-resolved core-pin lint-local
 
-lint-local: swiftlint ratchet strings-check changelog-check scope-check no-comments pipeline-check
+lint-local: swiftlint ratchet strings-check changelog-check scope-check no-comments pr-rules pipeline-check
 
 swiftlint:
 	"$(CORE)/Scripts/swiftlint.sh"
@@ -698,6 +698,9 @@ scope-check:
 no-comments:
 	python3 -B Scripts/check-no-comments.py --check
 	python3 -B Scripts/test_check_no_comments.py
+
+pr-rules:
+	python3 -B Scripts/test_check_pr_rules.py
 
 pipeline-check:
 	python3 -B .github/agent/test_pipeline.py

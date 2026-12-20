@@ -120,6 +120,23 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   on every push to `release-*`. Run `make check` before you push. The core's own tests run in
   [its repository](https://github.com/MicroZ-LLC/AllInOneIME-Core)'s Quality gate: macOS decides it, Linux and Windows run too and don't yet (`make check` there,
   or `Scripts/test.sh`, which runs them on Linux too).
+  The gate also reads the pull request's body (`.github/pull_request_template.md`; AGENTS.md rules 20 and 22), in both
+  repositories, with the base branch's copy of `Scripts/check-pr-rules.py` (a pull request's own copy of the script
+  isn't the one that runs; its workflow file is still its own, so the review flags a change that weakens the gate):
+  - **follow-up-check** (GitHub's Linux machine, seconds): the lines `Bug fix:` (yes or no) and `Follow-up of:` (`#N`
+    or none) are there; it follows `Follow-up of:` through the linked pull requests' bodies, and the second follow-up
+    in a chain needs `Why the last fix didn't hold:`; the third needs the label `owner-design-ok`, added by an admin of
+    the repository (it reads who added it).
+  - **repro-check** (only with `Bug fix: yes`): the tests named in `Reproduction test:` are built on the base's code
+    with the pull request's `Tests/` and run there: one of them must fail, twice; then the same tests run on the pull
+    request's code in the same job and must pass. In the core it runs on GitHub's macOS machine; here on the
+    maintainer's Mac, after mac-test, in a temporary folder (nothing kept between runs), and never on a draft: like
+    mac-test, it waits until the draft is marked ready.
+
+  Both read the body and labels when they run: after editing them, re-run the job "Quality gate: follow-up-check"
+  (GitHub runs repro-check and the gate again after it). The label `owner-design-ok` (description "The owner looked at
+  the design: a third follow-up may go on", color `0E8A16`) is created once in each repository, and only the owner adds
+  it to a pull request.
 - **review** (`.github/workflows/review.yml`): an independent review of the diff against AGENTS.md by another model
   (Codex CLI, else Claude Code), as one comment on the pull request. It fails only for a high-confidence correctness
   or privacy problem.
