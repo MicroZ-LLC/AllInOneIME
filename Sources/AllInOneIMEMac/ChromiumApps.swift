@@ -8,9 +8,7 @@ import Foundation
 /// focus) on the ↓ and ↑ that chose one (0.6.7.2's and 0.6.7.3's Electron harness measured it); WeChat's message box
 /// kept the first pinyin letter typed ("c测试" for ceshi, #193). Only there does the input method keep such a key from
 /// the app (`AllInOneIMEInputController.markRow`); other fields (AppKit's, WebKit's) never act on a key the input
-/// method took. Told by the app: a Chromium browser known by its bundle id (its web apps too), another app known by its
-/// (`otherApps`), or a bundle with Electron's, a Chromium browser's or any Chromium, CEF or Chromium Mojo framework in
-/// Contents/Frameworks. Of these, only an Electron app (`hasElectron`: Slack, Obsidian, VS Code) has its accessibility
+/// method took. Only an Electron app (`hasElectron`: Slack, Obsidian, VS Code) has its accessibility
 /// tree woken for its focused element (`AllInOneIMEInputController.wakesTree`); a browser, a CEF app or WeChat never.
 /// A third kind is a web view host (`hasWebView`: Microsoft Teams, on Microsoft's Chromium web view): no browser and no
 /// Electron app, its fields a Chromium page's all the same, and its tree built only with `AXEnhancedUserInterface` on,
@@ -48,11 +46,34 @@ public enum ChromiumApps {
         try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path)
     }
 
-    /// Whether the app at `bundle` (its .app) has Electron's or a Chromium framework in Contents/Frameworks: one of
-    /// `frameworks`, a Chromium browser's, or one with Chromium, CEF or Chromium's Mojo in its name (`frameworkNameParts`).
-    public static func hasChromium(bundle: URL) -> Bool { frameworkNames(in: bundle).map(hasChromium(frameworks:)) ?? false }
+    public static func hasChromium(bundle: URL) -> Bool {
+        frameworkNames(in: bundle).map { hasChromium(bundle: bundle, frameworks: $0) } ?? false
+    }
 
-    /// Whether `names` (an app's Contents/Frameworks) make it Chromium's (`hasChromium(bundle:)`'s rule).
+    static func hasChromium(bundle: URL, frameworks names: [String]) -> Bool {
+        hasChromium(frameworks: names) || hasBrandedChromium(bundle: bundle, frameworks: names)
+    }
+
+    static func hasBrandedChromium(bundle: URL, frameworks names: [String]) -> Bool {
+        let directory = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
+        let suffix = " Framework.framework"
+        return names.contains { name in
+            guard name.hasSuffix(suffix), name.count > suffix.count else { return false }
+            let helper = "Helpers/\(name.dropLast(suffix.count)) Helper.app"
+            let versions = directory.appendingPathComponent(name).appendingPathComponent("Versions", isDirectory: true)
+            let entries = (try? FileManager.default.contentsOfDirectory(atPath: versions.path)) ?? []
+            return entries.contains { entry in
+                let helperApp = versions.appendingPathComponent(entry).appendingPathComponent(helper)
+                return isChromiumVersion(entry) && FileManager.default.fileExists(atPath: helperApp.path)
+            }
+        }
+    }
+
+    private static func isChromiumVersion(_ name: String) -> Bool {
+        let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 4 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
+    }
+
     static func hasChromium(frameworks names: [String]) -> Bool {
         names.contains { name in
             guard !frameworks.contains(name), !webViewFrameworks.contains(name),
@@ -144,9 +165,9 @@ public enum ChromiumApps {
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
-                // Listed once, every kind told from it (none where it can't be listed).
                 let names = listFrameworks(bundle) ?? []
-                found = Kind(chromium: ChromiumApps.hasChromium(frameworks: names), electron: names.contains(ChromiumApps.electronFramework),
+                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
+                             electron: names.contains(ChromiumApps.electronFramework),
                              webView: ChromiumApps.hasWebView(frameworks: names))
             } else {
                 lock.withLock { missing[bundleID] = time }
@@ -195,6 +216,7 @@ extension ChromiumApps {
         guard last.location > 0 || window.location == 0 else { return nil }
         let character = text.substring(with: last)
         guard character != "\u{FFFD}" else { return nil }
+        if character.count == 1, let first = character.first, Composer.zeroWidthFillers.contains(first) { return .space }
         return .character(NSRange(location: window.location + last.location, length: last.length), character)
     }
 }

@@ -7,21 +7,14 @@ import InputMethodKit
 // A draft kept for the field that lost the focus without a click (#180, the core's InputSession+KeptDraft.swift), as
 // the Mac tells whether the field taking the focus is that one. A different controller's never is, but it isn't always
 // a field: the app switched to (Calculator, Finder) activates its controller with no text field focused, so the draft
-// stays kept until Accessibility tells another text field of its app has the focus (another app's, as an editor
-// `⌘Tab` went to, says nothing of it), or a key is typed in the app switched to (#200). The same controller's
-// (a page's fields share one, and so do a window's text fields) only where Accessibility tells the same element, a
-// text field or area, has the focus as when the draft was started, with the caret where it was left; where that can't
-// be told (Accessibility not allowed, the element not a text field: a page whose app doesn't tell its fields), the
-// draft goes, as before #180, rather than show in another field. The exceptions, with Accessibility allowed: an app
-// that tells no field at all (`FieldInfo.tellsNoField`: WeChat), where no element told is its field, each time (the
-// review of 0.7.6, fix 1); and an Electron app (`electronApp`) that told no element at all either time (Obsidian's
-// tree asleep), never one that told an element that is no text field (a page's web area) or whose subrole wasn't
-// read. In such an app the element is asked of the app itself, its tree woken first
-// (`FocusedField.identity(in:chromium:)`: Obsidian's never shows up as the system-wide one). Never in a password field
-// or while secure input is on. It goes too when another input source is selected, the screen locks or sleeps, and
-// after ten minutes (the owner, 2026-11-26, after the review of PR #188). While a draft is live, the field it was
-// started in is watched the same way (`DraftKeeper.watchField`): another field of the app taking the focus with no
-// click and nothing told (a page's fields share one client) ends it as a click does.
+// stays kept until Accessibility tells another text field of its app has the focus (another app's, as an editor `⌘Tab`
+// went to, says nothing of it), or a key is typed in the app switched to (#200). The same controller's (a page's fields
+// share one, and so do a window's text fields) only where Accessibility tells the same element, a text field or area,
+// has the focus as when the draft was started, with the caret where it was left. Never in a password field or while
+// secure input is on. It goes too when another input source is selected, the screen locks or sleeps, and after ten
+// minutes (the owner, 2026-11-26, after the review of PR #188). While a draft is live, the field it was started in is
+// watched the same way (`DraftKeeper.watchField`): another field of the app taking the focus with no click and nothing
+// told (a page's fields share one client) ends it as a click does.
 
 extension AllInOneIMEInputController {
     /// `deactivateServer`: the field lost the focus without a click (a click came first, as `pointerDown`). What was
@@ -122,7 +115,15 @@ extension AllInOneIMEInputController {
 
     /// `app` (a bundle id) and whether it is an Electron app with a tree to wake (`wakesTree`).
     @MainActor
-    func fieldApp(_ app: String?) -> FieldApp { FieldApp(id: app, chromium: wakesTree(app)) }
+    func fieldApp(_ app: String?) -> FieldApp {
+        FieldApp(id: app, chromium: wakesTree(app), chromiumPage: isChromiumPage(app))
+    }
+
+    @MainActor
+    func isChromiumPage(_ app: String?) -> Bool {
+        guard let app, chromiumApp(app), !electronApp(app) else { return false }
+        return !ChromiumApps.isBrowser(app) && !Self.chromiumApps.isWebViewHost(app)
+    }
 
     /// Whether `app` (a bundle id) is an Electron app (`electronApp`) with an accessibility tree to wake for its focused
     /// element (`FocusedField.element(in:chromium:)`): never a Chromium browser or an app on the Chromium Embedded
@@ -165,6 +166,7 @@ struct FieldRead: Sendable {
 struct FieldApp: Sendable {
     var id: String?
     var chromium = false
+    var chromiumPage = false
 }
 
 /// What keeping a draft asks of this Mac, or of a test: the element with the focus in a field's app (off the main thread:
@@ -324,9 +326,8 @@ final class DraftKeeper {
 
     /// The element `controller`'s field was told to be while what it composes was started, in this activation of it.
     /// Its `identity` is nil where Accessibility told no field (WeChat's whole window, Accessibility not allowed, a page
-    /// whose focus is no text element): the draft is kept, and comes back only in an app that tells no field, or an
-    /// Electron app that told no element at all (`TypedIn.noElement`), with Accessibility allowed
-    /// (`verify`); another app's field typed in drops it (`watchFocus` can't tell one from it).
+    /// whose focus is no text element): the draft is kept; another app's field typed in drops it (`watchFocus` can't
+    /// tell one from it).
     /// The result is nil where the answer is not in yet, or a password field was told.
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
         guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
@@ -374,11 +375,7 @@ final class DraftKeeper {
 
     /// `controller`'s field (`field`, of `app`) took the focus with its draft held: the element with the focus is asked
     /// once the focus settled, off the main thread, and the draft shows if it is the one it was kept for, no password
-    /// field, with secure input still off; else it goes. No field told, then and now, is that one only with
-    /// Accessibility allowed in an app that tells no field (`FieldInfo.tellsNoField`), or in an Electron app
-    /// (`app.chromium`: its tree woken for the reads, Obsidian's still told none) where no element at all was
-    /// told either time (`noElement`): elsewhere it is any field of the app, and so is an element told that is no text
-    /// field or whose subrole wasn't read (as before 0.7.6). Not once the field was left again or the draft went
+    /// field, with secure input still off; else it goes. Not once the field was left again or the draft went
     /// meanwhile.
     func verify(_ controller: AllInOneIMEInputController, client: IMKTextInput?, field: FieldInfo, app: FieldApp) {
         verifying += 1
@@ -396,10 +393,7 @@ final class DraftKeeper {
                     self.waited = nil
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
-                    // A field Accessibility never told (`element` nil) is back where it tells none again only in an app
-                    // that tells no field, or an Electron app that told no element at all then and now,
-                    // Accessibility allowed: elsewhere none told is any field (no Accessibility).
-                    let silent = field.tellsNoField || app.chromium && self.noElement && !now.told
+                    let silent = field.tellsNoField || (app.chromium || app.chromiumPage) && self.noElement && !now.told
                     guard now.field == self.element, now.field != nil || silent && self.readers.trusted(),
                           now.field?.secure != true, !controller.services.secureInputActive() else {
                         return controller.dropKeptDraft("another element has the focus, or none told")
