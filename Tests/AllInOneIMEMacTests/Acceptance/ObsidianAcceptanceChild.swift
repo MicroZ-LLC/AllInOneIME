@@ -606,7 +606,7 @@ enum Obs {
 
     static func larkKey(_ way: String) {
         obsTrusted(1)
-        make(passwordField: .some(false))
+        make(passwordField: Bool??.some(nil))
         let magic = way.hasPrefix("at-") ? "@" : "~"
         var settings = controller.services.loadSettings()
         settings.commandTrigger = magic
@@ -624,6 +624,7 @@ enum Obs {
             typedIn.selection = NSRange(location: (larkPlaceholder as NSString).length, length: 0)
         }
         field = typedIn
+        controller.clientOverride = typedIn
         say("textBefore", typedIn.text)
         controller.activateServer(typedIn)
         pump(0.6)
