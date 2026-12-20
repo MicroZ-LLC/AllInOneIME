@@ -2,8 +2,6 @@ import AllInOneIMEMac
 import CoreGraphics
 import Testing
 
-/// The self-test's narrow field (AutocompleteSelfTest): its harness window's field cut to 160 pt (to x 400), the caret
-/// after "Hello wor" at x 319, the suggestion ("ld, how are you?" and its key cap) 144 pt wide: cut at the field's edge.
 extension GhostPlacementTests {
     @Test func theSelfTestsNarrowFieldCutsItAtItsEdge() {
         let field = CGRect(x: 240, y: 360, width: 160, height: 72)

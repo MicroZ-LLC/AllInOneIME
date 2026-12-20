@@ -2,93 +2,47 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Acceptance tests for the menu bar panel without the clock (the owner, 2026-12-05: 「时钟不要，没必要」), from the spec,
-/// not from the code:
-///
-/// - The panel no longer shows the clock card (the date, the big clock, the week strip under it). It has only its six own
-///   cards: Reminders (提醒事项), Notes (笔记), This Week (本周), Claude tasks, Autocomplete (续写) and Background commands
-///   (后台命令), in their grid, with no right column.
-/// - Everything that only served the clock is gone: `ClockWidget`, `ClockColumn`, `WeekStrip`, `PanelClock` (its minute
-///   timer, and its reading again when the Mac's time is set or the day changes: `NSSystemClockDidChange`,
-///   `NSCalendarDayChanged`), the `PanelTimer`, `PanelSchedule` and `PanelTimers` it was given (nothing else used
-///   them), and `panel.clock`. What the This Week card needs stays: its calendar and the Mac's first weekday,
-///   `WeekStatsStore` (PanelWidgetsFixesAcceptanceTests).
-/// - The panel is no wider than its six cards need: `FloatingPanel.width` is the grid of cards
-///   (`FloatingPanelView.gridWidth`) and the padding on either side (`FloatingPanelView.padding`); the right column's
-///   width, and the gap before it, are gone from the total.
-/// - While it's down and seen, nothing of the panel keeps time for a clock: it stores no clock, and no timer on the
-///   minute comes with it.
-/// - The READMEs and the 0.7.7 changelog fragments no longer describe a clock in the panel (it never shipped).
-///
-/// The source scans read every Swift file in Sources/, comments included: a comment naming what's gone is out of date.
-/// `NoClockPanelChild` compiles all of Sources/AllInOneIME, main.swift's dispatch replaced, and drives the real
-/// `FloatingPanel` with the self-test's stand-ins (`PanelStandIns`, and two sample background commands through
-/// `ScriptTasks.shared.showSamples`) in an invisible window: its width and its window's, what it stores (Swift's
-/// reflection), the main run loop's timers (Core Foundation's description of the run loop, each with how often it
-/// repeats; the panel's own reminders and tasks timers set off the minute, so that one on the minute can only be a
-/// clock's), and what VoiceOver finds in it. The child uses nothing the change removes, so it builds before and after
-/// it. Offline: nothing real is read, nothing is sent.
 @Suite(.serialized)
 struct PanelNoClockAcceptanceTests {
-    // MARK: - Gone from the sources
 
-    /// The clock's card, the right column it filled, and the week strip under the clock.
     @Test func noSourceHasTheClockCardItsColumnOrItsWeekStrip() throws {
         try NoClockSources.expectNone(of: ["ClockWidget", "ClockColumn", "WeekStrip"])
     }
 
-    /// The panel's clock: its type, the panel's `clock`, and its minute arithmetic.
     @Test func noSourceHasThePanelsClock() throws {
         try NoClockSources.expectNone(of: ["PanelClock", "panel.clock", "untilNextMinute"])
     }
 
-    /// The clock read the time again when the Mac's time was set or the day changed; nothing else listens for those.
     @Test func nothingListensForTheMacsTimeBeingSetOrTheDayChanging() throws {
         try NoClockSources.expectNone(of: ["NSSystemClockDidChange", "NSCalendarDayChanged"])
     }
 
-    /// The timer helpers the clock was given (`PanelTimer`, `PanelTimers`, `PanelSchedule`): only the clock used them.
     @Test func theTimerHelpersOnlyTheClockUsedAreGone() throws {
         try NoClockSources.expectNone(of: ["PanelTimer", "PanelSchedule"])
     }
 
-    // MARK: - The panel
-
-    /// `FloatingPanel.width` is the grid of cards and the padding either side, no more (no right column, no gap before
-    /// one); dropped down, its window and its view are that wide.
     @Test func thePanelIsNoWiderThanItsGridOfCards() throws {
         let report = try NoClockPanelChild.report.get()
         try NoClockPanelChild.expect(report, "width.constant")
         try NoClockPanelChild.expect(report, "width.window")
     }
 
-    /// Dropped down with the sample and two background commands, light and English, dark and Chinese: VoiceOver finds the
-    /// six cards (each card's title; This Week's card is said by its row), and nothing in the panel says today's date or
-    /// the time now (the stand-ins' 17 October, 9:41), as the clock's card did.
     @Test func thePanelShowsItsSixCardsAndNoDateOrTime() throws {
         let report = try NoClockPanelChild.report.get()
         try NoClockPanelChild.expect(report, "cards.sample")
         try NoClockPanelChild.expect(report, "cards.darkChinese")
     }
 
-    /// Among what `FloatingPanel` stores, nothing named or typed as a clock.
     @Test func thePanelKeepsNoClock() throws {
         try NoClockPanelChild.expect(try NoClockPanelChild.report.get(), "stored.clock")
     }
 
-    /// Dropped down, and seen again after being hidden: of the timers that came on the main run loop with the panel (its
-    /// reminders read every 47 s and its tasks asked every 13 s here, both off the minute), none repeats every minute.
     @Test func whileDownNoTimerOnTheMinuteComesWithThePanel() throws {
         let report = try NoClockPanelChild.report.get()
         try NoClockPanelChild.expect(report, "timers.down")
         try NoClockPanelChild.expect(report, "timers.seenAgain")
     }
 
-    // MARK: - The docs
-
-    /// README.md, README.zh-CN.md and the 0.7.7 fragments that described the panel (changes/panel-widgets.md,
-    /// changes/panel-widgets-fixes.md) no longer say it shows a clock (clock, 时钟). The pictures' alt text (`<img …>`
-    /// lines) goes with the pictures, made again with `make panel-images`: not looked at here.
     @Test func theDocsNoLongerDescribeAClockInThePanel() throws {
         let root = NoClockSources.repository
         let words: [(path: String, words: [String])] = [
@@ -99,7 +53,7 @@ struct PanelNoClockAcceptanceTests {
         ]
         for (path, forbidden) in words {
             let file = root.appendingPathComponent(path)
-            guard FileManager.default.fileExists(atPath: file.path) else { continue }  // a fragment folded into another
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
             let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
             for word in forbidden {
                 let found = lines.enumerated().filter { line in
@@ -112,13 +66,10 @@ struct PanelNoClockAcceptanceTests {
     }
 }
 
-// MARK: - The sources
-
 private enum NoClockSources {
     static let repository = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// Every Swift file in `folders` (and folders in them): its path from the repository, and its lines.
     static func files(in folders: [String]) throws -> [(path: String, lines: [String])] {
         var files: [(path: String, lines: [String])] = []
         for folder in folders {
@@ -132,7 +83,6 @@ private enum NoClockSources {
         return files.sorted { $0.path < $1.path }
     }
 
-    /// None of `names` anywhere in `folders`' Swift files (comments included): for each one still there, where.
     static func expectNone(of names: [String], in folders: [String] = ["Sources"]) throws {
         let files = try files(in: folders)
         #expect(files.count > 10, "only \(files.count) Swift files found in \(folders)")
@@ -148,8 +98,6 @@ private enum NoClockSources {
     }
 }
 
-// MARK: - The whole panel
-
 private enum NoClockPanelChild {
     static let repository = NoClockSources.repository
     static let report: Result<[String: String], Error> = Result { try run() }
@@ -158,7 +106,6 @@ private enum NoClockPanelChild {
         let description: String
     }
 
-    /// `key` passed in the child's report; what it said when it didn't, and what else failed.
     static func expect(_ report: [String: String], _ key: String) throws {
         let failed = report.filter { $0.value == "fail" }.keys.sorted().joined(separator: ", ")
         let result = try #require(report[key], "no \(key) in the child's report; its output ends:\n\(report["output"]?.suffix(1500) ?? "")")

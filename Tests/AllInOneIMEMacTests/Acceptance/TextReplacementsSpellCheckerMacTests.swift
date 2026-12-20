@@ -2,26 +2,8 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// 0.7.7, spec "Text Replacements, round 2", item 3: "NSSpellChecker is created only when the Text Replacements switch is
-// on, lazily on the first composition that needs it. Switching the switch on later works without restart. With the
-// switch off, no NSSpellChecker is ever created." Independent acceptance tests, written from the spec by an author other
-// than the implementation's (whose changes don't edit them).
-//
-// Seen as AppKit tells it: `NSSpellChecker.sharedSpellCheckerExists`, whether the process's spell checker has been made.
-// The input method's sources (an executable target, which can't be imported) are compiled into a child, as
-// Settings120MacTests does it, with main.swift's dispatch replaced: the child starts as the input method does what these
-// rules are about (its launch warm-up, `LaunchWarmUp.run()`), then types into a text field through a session with the
-// Mac's services (`SessionServices.mac`, the Mac's Text Replacements read as the app reads them), level one a stand-in
-// for librime (letters compose, nothing else of the app's needed), and prints whether the spell checker exists at each
-// step, and how many times the session asked for the Mac's list. Each scenario runs in a process of its own (the spell
-// checker is the process's). The child's home is a folder of the test's: its config is the test's, never the user's;
-// no Text Replacement of the user's is printed (only how many times the list was read).
-// Not seen here: the Settings window's switch itself (it writes `textReplacements` to the config file, which the child
-// writes in its place), and the time the first read takes.
-
 @Suite(.serialized)
 struct TextReplacementsSpellCheckerMacTests {
-    /// Off: not at launch, not as letters are typed, not after the launch's work settles.
     @Test func withTheSwitchOffNoSpellCheckerIsEverMade() throws {
         let report = try SpellCheckerChild.run("off")
         #expect(report.value("SPELL", "start") == "0", "made before the test began: \(report)")
@@ -32,7 +14,6 @@ struct TextReplacementsSpellCheckerMacTests {
         }
     }
 
-    /// On: not at launch; made by the first composition, which reads the list.
     @Test func withTheSwitchOnItIsMadeByTheFirstCompositionNotAtLaunch() throws {
         let report = try SpellCheckerChild.run("on")
         #expect(report.value("SPELL", "start") == "0", "made before the test began: \(report)")
@@ -43,8 +24,6 @@ struct TextReplacementsSpellCheckerMacTests {
         #expect(report.value("SPELL", "typed") == "1", "the first composition didn't read the Mac's list: \(report)")
     }
 
-    /// Off at launch and while typing, turned on in the config file with no restart: the next composition makes it and
-    /// reads the list; turning it on alone makes none.
     @Test func turnedOnLaterTheNextCompositionMakesItWithNoRestart() throws {
         let report = try SpellCheckerChild.run("later")
         for step in ["launch", "settled", "typed"] {
@@ -59,7 +38,6 @@ struct TextReplacementsSpellCheckerMacTests {
 }
 
 enum SpellCheckerChild {
-    /// What the child printed: each line a tag, its keys and a value, tab-separated.
     struct Report: CustomStringConvertible {
         var values: [String: String]
         var status: Int32
@@ -74,7 +52,6 @@ enum SpellCheckerChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run with `scenario` ("off", "on", "later") in a home of its own, what it printed read back.
     static func run(_ scenario: String) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -98,7 +75,6 @@ enum SpellCheckerChild {
         let scratch = fm.temporaryDirectory.appendingPathComponent("spellchecker-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -115,7 +91,6 @@ enum SpellCheckerChild {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("spellchecker-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -144,10 +119,6 @@ enum SpellCheckerChild {
     }
 }
 
-/// What follows main.swift's `let arguments = …` in the child: one argument, the scenario ("off": the switch off; "on":
-/// on; "later": off, then turned on in the config file). It prints lines of a tag, a step and a value (tab-separated):
-/// SPELL (whether `NSSpellChecker.sharedSpellCheckerExists`: 1 or 0), COMPOSING (whether the session was composing the
-/// letters typed), READS (how many times the session asked for the Mac's list).
 private enum SpellCheckerHarness {
     static let swift = #"""
 

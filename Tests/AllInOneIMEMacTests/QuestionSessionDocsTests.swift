@@ -1,10 +1,6 @@
 import Foundation
 import Testing
 
-/// What the READMEs and the user guide (which `@question` reads from) say of the question sessions: each conversation a
-/// new one, nothing remembered across them; ⌘⏎ opens the CLI as the user set it up, a normal interactive session with
-/// their own rules, tools and MCP servers, unlike the web-only session; text not typed keeps the web to the addresses
-/// typed.
 struct QuestionSessionDocsTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -12,7 +8,6 @@ struct QuestionSessionDocsTests {
         try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
     }
 
-    /// The text of `document` from `heading` to the next heading of its level or above (one line, its wrapping undone).
     func section(_ document: String, _ heading: String) throws -> String {
         let start = try #require(document.range(of: heading))
         let rest = document[start.upperBound...]

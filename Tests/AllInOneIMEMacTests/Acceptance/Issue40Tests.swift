@@ -2,31 +2,8 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// Issue #40: unsaved Settings text fields are lost when the input method ends. Amazon Bedrock's Model ID and Region are
-// bound to the settings live but saved only on Return, when the window closes (`willClose`) or when its view goes away.
-// The Settings window lives in the input method's process. Ended by SIGTERM (`make install`'s pkill, the update helper
-// stopping an input method that hangs, launchd at logout or shutdown: main.swift's handler), the process exits from
-// the handler (`_exit`) without the window closing and without anything saving the window's settings, so what was typed
-// without Return is silently dropped. Expected: pending edits are saved before the input method ends.
-//
-// About → Update quits with `NSApp.terminate` (once the update is staged): AppKit closes every window as it terminates
-// (`-[NSWindow _closeForTermination]`), the window's `willClose` saves, and the typed value is kept already; that test
-// keeps it so.
-//
-// The input method's own code can't be imported here (it is an executable target): all of Sources/AllInOneIME is
-// compiled into a child process, with the Mac library, the core and librime, as the input method is built. Only
-// main.swift's dispatch (what follows `let arguments = …`) is replaced: the child does what `runServer` does about
-// ending (the app's delegate, and the signal sources it sets up and resumes, taken from main.swift as written; no
-// IMKServer, nothing else started), shows the real Settings window on the AI page, and types into the field as the
-// field editor takes keystrokes (no Return). Then it ends as the user's action does: About → Update (the page turned
-// to About, then `NSApp.terminate`), or SIGTERM. The child's home is a folder of the test's (the config file is never
-// the user's), its keychain an in-memory one and the window looks up no keys (`SettingsModel.looksUpKeys`, as the
-// self-test has it): nothing asks the user's keychain or the network.
-
 @Suite(.serialized)
 struct Issue40Tests {
-    /// Typed without Return, About shown, Update clicked: the input method quits (`NSApp.terminate`) for the helper. The
-    /// field's value is in config.json once it has (today too: the window closes as the app terminates).
     @Test(arguments: Issue40Child.Field.allCases)
     func aFieldTypedWithoutReturnIsSavedWhenUpdateQuits(_ field: Issue40Child.Field) throws {
         let report = try Issue40Child.run(.update, field)
@@ -35,8 +12,6 @@ struct Issue40Tests {
                 "About → Update quit the input method and dropped the \(field.title) typed without Return: \(report)")
     }
 
-    /// Typed without Return, then the input method gets SIGTERM (logging out, `make install`): the field's value is in
-    /// config.json once it has ended.
     @Test(arguments: Issue40Child.Field.allCases)
     func aFieldTypedWithoutReturnIsSavedWhenSIGTERMEndsTheInputMethod(_ field: Issue40Child.Field) throws {
         let report = try Issue40Child.run(.sigterm, field)
@@ -47,15 +22,11 @@ struct Issue40Tests {
 }
 
 enum Issue40Child {
-    /// How the input method ends after the field is typed in.
     enum Quit: String, Sendable {
-        /// About → Update: the page turned to About, then, the update staged, `NSApp.terminate` (`UpdateController.install`).
         case update
-        /// SIGTERM: logging out, `make install`, the update helper stopping an input method that hangs.
         case sigterm
     }
 
-    /// A field of the AI page bound live and saved on Return, Amazon Bedrock's.
     enum Field: String, CaseIterable, CustomTestStringConvertible, Sendable {
         case modelId = "model-id"
         case region
@@ -67,22 +38,18 @@ enum Issue40Child {
             case .region: "Region"
             }
         }
-        /// What config.json has before: what the field shows when the page opens (a model ID not among the suggested
-        /// ones, so that the field is shown).
         var before: String {
             switch self {
             case .modelId: "us.anthropic.issue40-before-v1:0"
             case .region: "us-west-1"
             }
         }
-        /// What the user types over it, without Return.
         var typed: String {
             switch self {
             case .modelId: "us.anthropic.issue40-typed-v1:0"
             case .region: "eu-central-1"
             }
         }
-        /// The field's value in `config`.
         func value(in config: Config) -> String? {
             switch self {
             case .modelId: config.modelId
@@ -92,9 +59,7 @@ enum Issue40Child {
     }
 
     struct Report: CustomStringConvertible {
-        /// What the field showed once typed in (nil: the child never got there).
         var typed: String?
-        /// The field's value in config.json once the child has ended.
         var saved: String?
         var status: Int32
         var output: String
@@ -119,7 +84,6 @@ enum Issue40Child {
     static func run(_ quit: Quit, _ field: Field) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
-        // The child's home: its config.json there, never the user's.
         let home = fm.temporaryDirectory.appendingPathComponent("issue40-home-\(UUID().uuidString)", isDirectory: true)
         let file = home.appendingPathComponent(".config/allinoneime/config.json")
         try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -139,8 +103,6 @@ enum Issue40Child {
         return Report(typed: typed, saved: saved, status: result.status, output: result.output)
     }
 
-    /// The lines of `runServer` (main.swift) that set up a signal (`signal(…)`) or resume a signal source: SIGTERM handled
-    /// as the input method handles it.
     static func signalSetUp(_ main: String) -> String {
         guard let start = main.range(of: "func runServer(") else { return "" }
         let body = main[start.lowerBound...]
@@ -154,7 +116,6 @@ enum Issue40Child {
         let scratch = fm.temporaryDirectory.appendingPathComponent("issue40-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -164,7 +125,6 @@ enum Issue40Child {
         try harness.write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("issue40")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             executable: executable,
@@ -175,7 +135,6 @@ enum Issue40Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue40-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -204,8 +163,6 @@ enum Issue40Child {
     }
 }
 
-/// What follows main.swift's `let arguments = …` in the child: the input method as `runServer` sets it up for ending,
-/// the Settings window on the AI page, the field typed in, then the input method ended as the scenario says.
 private enum Issue40Harness {
     static let swift = #"""
 

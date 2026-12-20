@@ -5,13 +5,7 @@ import AppKit
 import Foundation
 import Testing
 
-/// Clipboard history's recording on the Mac (`ClipboardRecorder`) with a pasteboard of the test's own: each copy's text
-/// kept, newest first and once; nothing read while reading would ask; never what was copied during secure input, what a
-/// password manager or clipboard tool marks, what isn't text, blank or too long. Its file (`ClipboardHistoryStore`): the
-/// user's only (0600), excluded from backups, its limit, deleted by Clear and when the history is turned off.
 struct ClipboardHistoryRecordingTests {
-    /// A pasteboard: what was copied (its types and text), counted as the system counts changes; whether reading it would
-    /// ask; how many times its types or text were read.
     final class FakePasteboard: ClipboardSource {
         var changeCount = 0
         var access = ClipboardAccess.allowed
@@ -35,13 +29,11 @@ struct ClipboardHistoryRecordingTests {
             return copiedImage
         }
 
-        /// An image copied (a screenshot: PNG first, no text).
         func copy(image: ClipboardImage, types: [String] = ["public.png"]) {
             (copiedImage, copiedText, copiedTypes) = (image, nil, types)
             changeCount += 1
         }
 
-        /// `text` copied, with `types` (plain text's by default).
         func copy(_ text: String?, types: [String] = ["public.utf8-plain-text"]) {
             (copiedText, copiedTypes, copiedImage) = (text, types, nil)
             changeCount += 1
@@ -54,8 +46,6 @@ struct ClipboardHistoryRecordingTests {
         return folder
     }
 
-    /// A recorder over a fake pasteboard, keeping its file in `folder`; secure input as `secure` says, the frontmost app
-    /// as `frontmost` does.
     static func recorder(in folder: URL, secure: @escaping () -> Bool = { false },
                          frontmost: @escaping () -> String? = { "com.apple.TextEdit" }) -> (ClipboardRecorder, FakePasteboard) {
         let pasteboard = FakePasteboard()
@@ -65,7 +55,7 @@ struct ClipboardHistoryRecordingTests {
             clock += 1
             return clock
         })
-        recorder.imageWork = { prepare, done in done(prepare()) }  // at once, not off the main thread
+        recorder.imageWork = { prepare, done in done(prepare()) }
         return (recorder, pasteboard)
     }
 
@@ -88,7 +78,6 @@ struct ClipboardHistoryRecordingTests {
         let copiedAt = recorder.store.items[0].copiedAt
         pasteboard.copy("one")
         #expect(recorder.poll(limit: 20) == .same && recorder.store.items[0].copiedAt == copiedAt, "the newest again: as it was")
-        // Kept across launches.
         let again = ClipboardHistoryStore.loaded(url: recorder.store.url)
         #expect(again.items == recorder.store.items)
     }
@@ -107,8 +96,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(ClipboardHistoryStore.loaded(url: recorder.store.url).items.map(\.text) == ["copy 7", "copy 6"], "and from the file")
     }
 
-    /// Reading would ask (Ask, never asked yet, Deny): nothing of the clipboard is read, only its change count; once
-    /// allowed, the next change is recorded.
     @Test func nothingIsReadWhileReadingWouldAsk() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -124,7 +111,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(recorder.poll(limit: 20) == .recorded && Self.texts(recorder) == ["allowed now"])
     }
 
-    /// Copied during secure input (a password field had the keys then, or at the look before): not recorded.
     @Test func notDuringSecureInput() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -143,8 +129,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(Self.texts(recorder) == ["fine"])
     }
 
-    /// Copied in a password manager (Keychain Access's Copy Password, Bitwarden's, which mark nothing): not recorded, its
-    /// app frontmost when the copy is found or at the look before, as with secure input; a text nor an image.
     @Test func notCopiedInAPasswordManager() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -164,12 +148,10 @@ struct ClipboardHistoryRecordingTests {
         pasteboard.copy("fine")
         #expect(recorder.poll(limit: 20) == .recorded)
         #expect(Self.texts(recorder) == ["fine"])
-        recorder.store.waitForWrites()  // its file is written off the main thread
+        recorder.store.waitForWrites()
         #expect(!(try String(contentsOf: recorder.store.url, encoding: .utf8)).contains("hunter"))
     }
 
-    /// What password managers and clipboard tools mark (concealed, transient, auto-generated), TerminalPaste's own writes
-    /// (transient), a file, what has no text, blank or longer than 100,000 characters: never recorded.
     @Test func neverRecorded() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -192,15 +174,13 @@ struct ClipboardHistoryRecordingTests {
         #expect(recorder.store.items.count == 1)
     }
 
-    /// The file is the user's only (0600), excluded from backups; Clear deletes it, and the next copy makes it again; the
-    /// history turned off is the same Clear (`ClipboardHistoryShared`).
     @Test func theFileIsTheUsersOnlyAndClearDeletesIt() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let (recorder, pasteboard) = Self.recorder(in: folder)
         pasteboard.copy("kept")
         recorder.poll(limit: 20)
-        recorder.store.waitForWrites()  // its file is written off the main thread
+        recorder.store.waitForWrites()
         let url = recorder.store.url
         let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
         #expect(mode == 0o600, "mode \(String(mode ?? 0, radix: 8))")
@@ -221,8 +201,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(FileManager.default.fileExists(atPath: url.path))
     }
 
-    /// Clear History (and the history turned off and on again: `ClipboardHistoryShared` forgets then too) doesn't record
-    /// what is on the clipboard at the next look: its change count is remembered, nothing of it read; only a later copy.
     @Test func clearDoesntRecordWhatIsOnTheClipboardAgain() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -235,7 +213,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(recorder.poll(limit: 20) == .unchanged && recorder.store.items.isEmpty && pasteboard.reads == reads,
                 "the next look: what was copied before Clear stays out")
         #expect(recorder.poll(limit: 20) == .unchanged && recorder.store.items.isEmpty)
-        // Copied while the history was off, then on again (forgotten as it comes on): not recorded either.
         pasteboard.copy("while off")
         recorder.forget()
         #expect(recorder.poll(limit: 20) == .unchanged && recorder.store.items.isEmpty)
@@ -243,9 +220,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(recorder.poll(limit: 20) == .recorded && Self.texts(recorder) == ["later"])
     }
 
-    /// The clipboard put back after a paste of ours (`TerminalPaste`: its write marked transient, then what was there
-    /// before) is never recorded as a new copy: not a token skipped during secure input, not what Clear History removed;
-    /// the newest still if it was; a copy made after is recorded as before.
     @Test func thePutBackAfterAPasteOfOursIsNeverRecorded() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -261,7 +235,6 @@ struct ClipboardHistoryRecordingTests {
         pasteboard.copy("token")
         recorder.putBack(at: pasteboard.changeCount, asAt: was)
         #expect(recorder.poll(limit: 20) == .unchanged && recorder.store.items.isEmpty, "the token put back: not recorded")
-        // Put back before the history looked at our write.
         pasteboard.copy("kept")
         #expect(recorder.poll(limit: 20) == .recorded)
         let kept = pasteboard.changeCount
@@ -269,7 +242,6 @@ struct ClipboardHistoryRecordingTests {
         pasteboard.copy("kept")
         recorder.putBack(at: pasteboard.changeCount, asAt: kept)
         #expect(recorder.poll(limit: 20) == .unchanged && recorder.clipboardIsNewest, "the newest still")
-        // Clear History while a paste is still to be put back.
         pasteboard.copy("pasted", types: ["public.utf8-plain-text", "org.nspasteboard.TransientType"])
         recorder.store.clear()
         recorder.forget()
@@ -279,7 +251,6 @@ struct ClipboardHistoryRecordingTests {
                 "what Clear History removed stays out")
         pasteboard.copy("a")
         #expect(recorder.poll(limit: 20) == .recorded && Self.texts(recorder) == ["a"])
-        // A copy the history hadn't looked at before the paste: the next look takes it as it would have.
         pasteboard.copy("unseen")
         let unseen = pasteboard.changeCount
         pasteboard.copy("pasted", types: ["public.utf8-plain-text", "org.nspasteboard.TransientType"])
@@ -288,7 +259,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(recorder.poll(limit: 20) == .recorded && Self.texts(recorder) == ["unseen", "a"])
     }
 
-    /// A file that can't be read is an empty history, made anew by the next copy.
     @Test func anUnreadableFileIsEmpty() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -300,8 +270,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(ClipboardHistoryStore.loaded(url: url).items.map(\.text) == ["new"])
     }
 
-    /// One item the store can't read (a damaged file, one written by a later version) is skipped, the rest kept; the next
-    /// copy deletes no kept image, nor one only the skipped item had; the file as it was is kept aside.
     @Test func anItemThatCantBeReadIsSkippedAndTheRestKept() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -314,8 +282,7 @@ struct ClipboardHistoryRecordingTests {
         first.recordImage(Self.png(10, 10, shade: 0.5), at: date + 3, limit: 20)
         let ids = first.items.compactMap { $0.image?.id }
         #expect(ids.count == 3)
-        first.waitForWrites()  // its file is written off the main thread
-        // The newest image's item damaged (its size gone), and an item that is no item at all.
+        first.waitForWrites()
         var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var items = try #require(json["items"] as? [[String: Any]])
         var damaged = try #require(items[0]["image"] as? [String: Any])
@@ -336,7 +303,6 @@ struct ClipboardHistoryRecordingTests {
         let aside = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix("clipboard-history-unreadable-") }
         #expect(aside.count == 1, "\(aside)")
         #expect(try aside.first.map { try Data(contentsOf: folder.appendingPathComponent($0)) } == written, "kept aside as it was")
-        // Kept on the next launch too, and Clear History deletes it all.
         ClipboardHistoryStore.loaded(url: url).record("newer", at: date + 5, limit: 20)
         store.waitForWrites()
         #expect(FileManager.default.fileExists(atPath: store.imagesURL.appendingPathComponent("\(ids[0]).png").path))
@@ -345,8 +311,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
-    /// A list's file with one item it can't read, beside the images of the three it can: the items' and images' ids, and
-    /// the file as written.
     static func damagedFile(_ url: URL) throws -> (ids: [String], written: Data) {
         let first = ClipboardHistoryStore.loaded(url: url)
         let date = Date(timeIntervalSince1970: 1_800_000_000)
@@ -354,7 +318,7 @@ struct ClipboardHistoryRecordingTests {
         first.record("a text", at: date + 1, limit: 20)
         first.recordImage(Self.png(10, 10, shade: 0.8), at: date + 2, limit: 20)
         let ids = first.items.compactMap { $0.image?.id }
-        first.waitForWrites()  // its file is written off the main thread
+        first.waitForWrites()
         var json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         var items = try #require(json["items"] as? [[String: Any]])
         items.insert(["text": 5], at: 1)
@@ -364,8 +328,6 @@ struct ClipboardHistoryRecordingTests {
         return (ids, written)
     }
 
-    /// The items read from a damaged file are written back at once (the file moved aside first): a restart before the
-    /// next copy still has them.
     @Test func theItemsReadAreKeptWithoutAnotherCopy() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -377,7 +339,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(ClipboardHistoryStore.loaded(url: url).items.map(\.text) == ["", "a text", ""], "after a restart")
     }
 
-    /// Where the damaged file can't be moved aside, nothing is written over it and no image is deleted, until it can be.
     @Test func aFileThatCantBeMovedAsideIsNeverWrittenOver() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -388,7 +349,7 @@ struct ClipboardHistoryRecordingTests {
             if fails { throw CocoaError(.fileWriteNoPermission) }
             try FileManager.default.moveItem(at: from, to: to)
         })
-        store.waitForWrites()  // its file read
+        store.waitForWrites()
         let date = Date(timeIntervalSince1970: 1_900_000_000)
         store.record("new", at: date, limit: 1)
         store.waitForWrites()
@@ -407,7 +368,6 @@ struct ClipboardHistoryRecordingTests {
         }
     }
 
-    /// A file that can't be read at all: kept aside, and the next copy deletes none of the images.
     @Test func anUnreadableFileDeletesNoImage() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -415,7 +375,7 @@ struct ClipboardHistoryRecordingTests {
         let first = ClipboardHistoryStore.loaded(url: url)
         first.recordImage(Self.png(10, 10), at: Date(), limit: 20)
         let id = try #require(first.items.first?.image?.id)
-        first.waitForWrites()  // its file is written off the main thread
+        first.waitForWrites()
         let damaged = Data(try Data(contentsOf: url).prefix(30))
         try damaged.write(to: url)
         let store = ClipboardHistoryStore.loaded(url: url)
@@ -427,9 +387,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(try aside.first.map { try Data(contentsOf: folder.appendingPathComponent($0)) } == damaged)
     }
 
-    // MARK: - Images (0.6.8.2)
-
-    /// A PNG `width` × `height` pixels, of `shade`.
     static func png(_ width: Int, _ height: Int, shade: CGFloat = 0.5) -> ClipboardImage {
         let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
                                       samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
@@ -454,7 +411,7 @@ struct ClipboardHistoryRecordingTests {
         let thumbnail = try #require(image.thumbnail)
         let thumb = try #require(NSBitmapImageRep(data: try Data(contentsOf: URL(fileURLWithPath: thumbnail))))
         #expect(thumb.pixelsWide == 96 && thumb.pixelsHigh == 48, "\(thumb.pixelsWide)×\(thumb.pixelsHigh)")
-        recorder.store.waitForWrites()  // the list's file is written off the main thread
+        recorder.store.waitForWrites()
         for file in [recorder.store.url.path, thumbnail, recorder.store.imagesURL.appendingPathComponent("\(image.id).png").path] {
             let mode = try FileManager.default.attributesOfItem(atPath: file)[.posixPermissions] as? Int
             #expect(mode == 0o600, "\(file): \(String(mode ?? 0, radix: 8))")
@@ -464,7 +421,6 @@ struct ClipboardHistoryRecordingTests {
         #expect(recorder.store.imagesURL.lastPathComponent == "clipboard-history-images", "named after the list's file")
         #expect(try recorder.store.imagesURL.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
         #expect(recorder.clipboardIsNewest, "the clipboard holds the newest copy still")
-        // Read again from the file, as the next launch does.
         let again = ClipboardHistoryStore.loaded(url: recorder.store.url)
         #expect(again.items.first?.image == image && again.items.count == 2)
     }
@@ -487,7 +443,7 @@ struct ClipboardHistoryRecordingTests {
         recorder.poll(limit: 2)
         #expect(recorder.store.items.map(\.text) == ["a text", ""])
         #expect(recorder.store.imageData(secondID) == nil, "the oldest dropped beyond the limit")
-        recorder.store.waitForWrites()  // its files are deleted off the main thread
+        recorder.store.waitForWrites()
         let files = try FileManager.default.contentsOfDirectory(atPath: recorder.store.imagesURL.path).sorted()
         #expect(files == ["\(firstID)-thumb.png", "\(firstID).png"].sorted(), "\(files)")
         recorder.store.clear()
@@ -524,8 +480,7 @@ struct ClipboardHistoryRecordingTests {
         pasteboard.copy("a text")
         recorder.poll(limit: 20)
         #expect(recorder.clipboardIsNewest)
-        recorder.store.waitForWrites()  // its write, off the main thread, deletes an images' folder it finds empty
-        // A file where the images' folder goes: it can't be made.
+        recorder.store.waitForWrites()
         try Data().write(to: recorder.store.imagesURL)
         pasteboard.copy(image: Self.png(8, 8))
         #expect(recorder.poll(limit: 20) == .notSaved)
@@ -557,7 +512,7 @@ struct ClipboardHistoryRecordingTests {
         recorder.poll(limit: 20)
         let (newer, older) = (try #require(recorder.store.items.first?.image?.id), try #require(recorder.store.items.last?.image?.id))
         recorder.store.trim(to: 1)
-        recorder.store.waitForWrites()  // its files are deleted off the main thread
+        recorder.store.waitForWrites()
         let files = try FileManager.default.contentsOfDirectory(atPath: recorder.store.imagesURL.path)
         #expect(files.allSatisfy { $0.hasPrefix(newer) } && !files.contains { $0.hasPrefix(older) }, "\(files)")
     }
@@ -566,7 +521,6 @@ struct ClipboardHistoryRecordingTests {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let (recorder, pasteboard) = Self.recorder(in: folder)
-        // Its preparation held back until a text copied after it was recorded.
         var held: (() -> Void)?
         recorder.imageWork = { prepare, done in held = { done(prepare()) } }
         pasteboard.copy(image: Self.png(8, 8))
@@ -589,14 +543,13 @@ struct ClipboardHistoryRecordingTests {
         recorder.store.clear()
         held?()
         #expect(recorder.store.items.isEmpty, "Clear History meanwhile: not added after it")
-        recorder.store.waitForWrites()  // its files are deleted off the main thread
+        recorder.store.waitForWrites()
         let files = (try? FileManager.default.contentsOfDirectory(atPath: recorder.store.imagesURL.path)) ?? []
         #expect(files.isEmpty, "its files deleted: \(files)")
     }
 }
 
 extension ClipboardHistoryStore {
-    /// A store over `url` with its file read (the store reads it off the thread that made it: `isLoading`).
     static func loaded(url: URL) -> ClipboardHistoryStore {
         let store = ClipboardHistoryStore(url: url)
         store.waitForWrites()

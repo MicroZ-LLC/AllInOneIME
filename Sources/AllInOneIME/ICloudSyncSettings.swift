@@ -2,17 +2,9 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-/// Settings → General → Sync through iCloud (「通过 iCloud 同步」, `ICloudSyncController`): off by default; on only with
-/// iCloud Drive there (else how to turn it on, and a button to that pane). One status row, its switch with the last sync
-/// under it and a ⋯ menu (Sync Now, API keys and passwords through iCloud Keychain, and one Remove from iCloud… that
-/// takes all of it out of iCloud, owner 0.7.5); one switch for
-/// the hidden words and the recent questions (off until chosen here). What else syncs (the settings, the jargon list and
-/// custom commands, and the learned words, whose switch went in 0.7.4) is on unless the config says otherwise, then
-/// shown with Restore Default. All of it is this Mac's own: never synced.
 struct ICloudSyncSection: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject private var sync = ICloudSyncController.shared
-    /// Turning it on found no iCloud Drive.
     @State private var driveMissing = false
     @State private var confirmingRemove = false
     @State private var removeError: String?
@@ -52,7 +44,6 @@ struct ICloudSyncSection: View {
                         Text(tr("只有开了「高级数据保护」才端到端加密；关掉后已同步的仍留在 iCloud 里，直到你移除。",
                                 "End-to-end encrypted only with Advanced Data Protection; turned off, what was synced stays in iCloud until you remove it."))
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        // One of the two on alone (a config from before they were one switch): which.
                         if model.config.iCloudSync.hiddenWords != model.config.iCloudSync.recentQuestions {
                             Text(model.config.iCloudSync.hiddenWords ? tr("现在只同步隐藏的词。", "Only the hidden words sync now.")
                                  : tr("现在只同步最近的问题。", "Only the recent questions sync now."))
@@ -60,7 +51,6 @@ struct ICloudSyncSection: View {
                         }
                     }
                 }
-                // What syncs unless the config says otherwise: one set off shows, with Restore Default.
                 if !model.config.iCloudSync.settings {
                     RestoreDefaultRow(title: tr("设置：不同步", "Settings: not synced"), note: tr("默认会同步。", "Synced by default.")) {
                         set(\.settings, true)
@@ -80,7 +70,6 @@ struct ICloudSyncSection: View {
             SectionTitle("iCloud", icon: CandidateView.Icon(symbol: "icloud.fill", color: .systemBlue))
         }
         .disabled(!model.canSave)
-        // Everything synced at once: what it takes out of iCloud said first.
         .confirmationDialog(tr("从 iCloud 移除同步的数据？", "Remove the synced data from iCloud?"), isPresented: $confirmingRemove) {
             Button(tr("移除", "Remove"), role: .destructive, action: remove)
             Button(tr("取消", "Cancel"), role: .cancel) {}
@@ -89,9 +78,6 @@ struct ICloudSyncSection: View {
         }
     }
 
-    /// What Remove from iCloud… takes out of iCloud, as its confirmation says it: everything synced (the AllInOneIME folder
-    /// in iCloud Drive, to the Trash), this Mac no longer syncing, what is on this Mac kept; with keys synced, that they
-    /// stay in iCloud Keychain (`keysStay`).
     static func removeMessage(keysStay: Bool) -> String {
         tr("这些会从 iCloud 云盘移除：设置、自定义命令和黑话库、学到的词、隐藏的词和最近的问题（AllInOneIME 文件夹移到废纸篓），这台 Mac 也不再同步；这台 Mac 上的都保留。还在同步的 Mac 会把它们的再放回去：先在那些 Mac 上关掉。",
            "Removed from iCloud Drive: your settings, custom commands and jargon, learned words, hidden words and recent questions (the AllInOneIME folder goes to the Trash), and this Mac stops syncing; everything on this Mac stays. Macs that still sync put theirs back: turn it off there first.")
@@ -99,8 +85,6 @@ struct ICloudSyncSection: View {
                                    "API keys and passwords stay in iCloud Keychain for your other Macs (and are copied to this Mac); to remove a key from all your Macs, use its Remove… while sync is on.") : "")
     }
 
-    /// The status row's ⋯: Sync Now, API keys and passwords (through iCloud Keychain, off until chosen; a build without
-    /// the provisioning profile can't), and taking all of it out of iCloud (asked first).
     private var moreMenu: some View {
         Menu {
             if model.config.iCloudSync.enabled {
@@ -124,7 +108,6 @@ struct ICloudSyncSection: View {
         .accessibilityLabel(tr("更多 iCloud 选项", "More iCloud options"))
     }
 
-    /// The hidden words and the recent questions, one switch: both on, or both off.
     private func setPrivate(_ on: Bool) {
         model.config.iCloudSync.hiddenWords = on
         model.config.iCloudSync.recentQuestions = on
@@ -138,16 +121,11 @@ struct ICloudSyncSection: View {
         sync.syncNow()
     }
 
-    /// Keys sync through iCloud Keychain while sync is on: the build is entitled to it, and "API keys and passwords" is on.
     private var syncsKeys: Bool { Self.entitled && model.config.iCloudSync.keys }
 
-    /// Whether this build can sync keys as the section shows it: as entitled for the settings' images
-    /// (`--settings-image`, a build without a provisioning profile), else as it is.
     static var shownEntitled: Bool?
     static var entitled: Bool { shownEntitled ?? APIKeys.Keychain.processIsEntitled }
 
-    /// The "API keys and passwords" row (off by default): it can be turned on only in a build entitled to the data
-    /// protection keychain (signed with the provisioning profile); elsewhere off and greyed, saying why.
     static func keysRow(entitled: Bool) -> (enabled: Bool, note: String) {
         entitled
             ? (true, tr("经过 iCloud 钥匙串，端到端加密；需要在 系统设置 → Apple 账户 → iCloud 里打开「密码与钥匙串」。",
@@ -155,7 +133,6 @@ struct ICloudSyncSection: View {
             : (false, tr("这个版本不能同步密钥（没有描述文件）", "This build can't sync keys (no provisioning profile)"))
     }
 
-    /// One of the switches under it: saved, and synced at once.
     private func binding(_ path: WritableKeyPath<ICloudSyncSettings, Bool>) -> Binding<Bool> {
         Binding(get: { model.config.iCloudSync[keyPath: path] }, set: { on in
             model.config.iCloudSync[keyPath: path] = on
@@ -212,7 +189,6 @@ struct ICloudSyncSection: View {
         }
     }
 
-    /// "Last synced 2 min ago".
     private func lastSynced(_ date: Date, now: Date) -> String {
         let ago = RelativeTime.ago(date, now: now, language: UIText.language, style: .shortThenDate)
         return tr("上次同步：\(ago)", "Last synced \(ago)")
@@ -225,7 +201,6 @@ struct ICloudSyncSection: View {
         }
     }
 
-    /// System Settings → Apple Account → iCloud (the Apple Account pane where that isn't found).
     static func openICloudSettings() {
         let panes = ["x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings?iCloud",
                      "x-apple.systempreferences:com.apple.preferences.AppleIDPrefPane"]

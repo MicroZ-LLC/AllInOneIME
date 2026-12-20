@@ -4,9 +4,6 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// What the move to AllInOneIME's own system identity hands to the next version (`IdentityHandover`, `CleanupRecord`):
-/// the record as a file (identifiers only, the user's alone), when it is the next version's, and a test install's key
-/// store. Files in a folder of the test's own.
 struct IdentityHandoverTests {
     let folder = TestScratch.temporary("identity-handover-\(UUID().uuidString)", isDirectory: true)
 
@@ -38,7 +35,6 @@ struct IdentityHandoverTests {
         #expect(read.launchAgents == record.launchAgents && read.keychainItems == record.keychainItems && read.loginKeys == record.loginKeys)
         #expect(read.caches == record.caches)
         #expect(abs(read.updated.timeIntervalSince(record.updated)) < 1 && read.format == CleanupRecord.currentFormat)
-        // Written again in one go: still the user's alone, nothing else left in the folder.
         record.loginKeys = []
         try record.write(to: url)
         #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int == 0o600)
@@ -48,8 +44,6 @@ struct IdentityHandoverTests {
         #expect(try CleanupRecord.read(at: url) == nil)
     }
 
-    /// A record without a list added since (the caches) reads with that list empty; one without its layout's number isn't
-    /// one.
     @Test func aListMissingFromTheFileIsEmpty() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -66,8 +60,6 @@ struct IdentityHandoverTests {
         #expect(!caches.isEmpty && CleanupRecord().isEmpty)
     }
 
-    /// 0.7.1.1's record keeps a copy of the old input source's entries (for its own rollback): this version reads it as
-    /// any other record, the copy left aside.
     @Test func aRecordWithTheBridgesCopyOfTheEntriesReads() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -86,7 +78,6 @@ struct IdentityHandoverTests {
         #expect(throws: (any Error).self) { try CleanupRecord.read(at: url) }
     }
 
-    /// The next version's once handed over, or once it hasn't changed for a while (the version that moved stopped).
     @Test func aRecordIsTheNextVersionsOnceHandedOverOrStale() {
         var record = sample()
         let now = record.updated
@@ -97,8 +88,6 @@ struct IdentityHandoverTests {
         #expect(!record.isEmpty && CleanupRecord().isEmpty)
     }
 
-    /// The test install's store: items by service and account, added only where there is none, read back with their
-    /// attributes; another service's items in the same file left alone.
     @Test func aTestInstallsStoreKeepsEachServiceApart() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent("login.plist")

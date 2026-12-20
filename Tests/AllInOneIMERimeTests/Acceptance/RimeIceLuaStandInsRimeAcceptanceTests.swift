@@ -6,33 +6,6 @@ import Testing
 import Darwin
 #endif
 
-// Real librime acceptance for "a Chinese pack from before (no `lua/`) types pinyin whoever owns the schema's patch"
-// (AllInOneIME 0.7.7, the review of 0.7.7/gpl-out-of-app, its blocker B1; the spec's R3: "Before the pack has `lua/`
-// … Chinese typing behaves as today before the pack: no crash, no Lua error in the Rime log, no broken schema"), written
-// from the review's text by a separate agent; the implementer doesn't edit it (AGENTS.md rule 11) but for
-// `StandInLuaRimeSeam`, below.
-//
-// The review: with pack 1.0.0 (no `lua/`) and the user's OWN `rime_ice.custom.yaml` (one the app didn't write: no marker
-// line of the app's; `patch:` / `menu/page_size: 6`), the app leaves the file alone, so the patch that leaves the schema's
-// Lua entries out never goes in: librime-lua fails to load each of rime-ice's 12 modules ("lua_gears.cc … Lua Compoment
-// of initialize error"), and pinyin gives no candidate at all (nihao, zhongguo, a: []). A Shuangpin user's own
-// `<schema>.custom.yaml` takes the same path. Required (the review's recommended fix, decided for this change): when the
-// pack lacks rime-ice's scripts, the app supplies stand-ins of its own that do nothing (a translator that yields nothing,
-// a filter that passes every candidate on, a processor that returns noop) for the missing modules, linked into the pack's
-// `lua/` by module name, so that no schema patch is needed and nobody's patch matters. They are the app's, not rime-ice's
-// (not GPL): no file of the app's is named as a rime-ice script is, none has a rime-ice script's text, and the bundle
-// audit (Scripts/check-bundle-licenses.sh) still passes with them. They never take the place of the pack's own scripts.
-//
-// How it is checked: as LuaInChinesePackRimeAcceptanceTests checks it (its seam, `LuaPackRimeSeam.prepareAsTheApp`, is
-// the app's preparation here too): rime-ice's data from `make deps` linked into a pack folder, its `lua/` left out (1.0.0)
-// or copied in (1.1.0); the app's own Lua in a folder standing in for the app's Contents/SharedSupport/rime-lua (this
-// file's seam); each librime scenario in a process of its own, its own temporary Rime folders, never the user's.
-
-/// THE ONE PLACE this file names where the app's own Lua comes from: what `make app` puts in the app's
-/// Contents/SharedSupport/rime-lua (`RimeDirectories.code`), which the app links into the pack (`LanguagePackStore.linkCode`).
-/// As written, every file of the repository's Resources/rime/lua (its folders kept) and rime-lua-aux-code's filter
-/// (aux_code.lua, from `make deps`). If the stand-ins come from elsewhere in the repository (or are made by the app
-/// rather than carried), change THIS to lay the folder out as `make app` does, and nothing else in this file.
 enum StandInLuaRimeSeam {
     static func fillAppLua(_ folder: URL) throws {
         let fm = FileManager.default
@@ -51,7 +24,6 @@ private enum StandInRime {
     static let rootKey = "ALLINONEIME_STANDIN_LUA_ACCEPTANCE_ROOT"
     static var worker: String? { ProcessInfo.processInfo.environment[workerKey] }
 
-    /// rime-ice's `lua/` as `make deps` unpacks it (its 29 scripts, lunar.db, from rime-ice 2026.06.30's full.zip).
     static let iceLua = RimeFixture.sharedData.appendingPathComponent("lua", isDirectory: true)
 
     static var dataAvailable: Bool {
@@ -61,12 +33,8 @@ private enum StandInRime {
         } && FileManager.default.fileExists(atPath: RimeFixture.thirdParty.appendingPathComponent("rime-aux-code/lua/\(ShapeCode.luaFilter).lua").path)
     }
 
-    /// The user's own patch the review used: no marker line of the app's, one setting of the user's.
     static let usersPatch = "patch:\n  menu/page_size: 6\n"
 
-    // MARK: rime-ice's scripts
-
-    /// rime-ice's scripts, by their path in its `lua/` ("date_translator.lua", "cold_word_drop/filter.lua").
     static func iceScripts() throws -> [String] {
         let fm = FileManager.default
         guard let walker = fm.enumerator(atPath: iceLua.path) else { return [] }
@@ -76,8 +44,6 @@ private enum StandInRime {
         return scripts.sorted()
     }
 
-    /// Whether `relative` (a path in a Lua folder) is named as one of rime-ice's scripts or its database is: one of its
-    /// top-level scripts' names anywhere, anything in a folder named as its `cold_word_drop/`, lunar.db.
     static func isNamedAsRimeIces(_ relative: String, scripts: [String]) -> Bool {
         let name = (relative as NSString).lastPathComponent
         let topLevel = Set(scripts.filter { !$0.contains("/") })
@@ -85,8 +51,6 @@ private enum StandInRime {
         return topLevel.contains(name) || name == "lunar.db" || relative.components(separatedBy: "/").dropLast().contains { folders.contains($0) }
             || folders.contains(name)
     }
-
-    // MARK: The pack and the app
 
     struct Setup {
         let store: LanguagePackStore
@@ -96,8 +60,6 @@ private enum StandInRime {
         var pack: URL { store.folder(.chinesePinyin) }
     }
 
-    /// The Chinese pack installed in `root`: rime-ice's data linked in (not its `lua/`); `withLua`: rime-ice's `lua/`
-    /// copied in as the pack's own folder (1.1.0), else none (1.0.0). The app's own Lua laid out by the seam.
     static func setUp(_ root: URL, withLua: Bool) throws -> Setup {
         let fm = FileManager.default
         let store = LanguagePackStore(directory: root.appendingPathComponent("LanguagePacks", isDirectory: true))
@@ -120,7 +82,6 @@ private enum StandInRime {
         return Setup(store: store, appLua: appLua, user: user, logs: logs)
     }
 
-    /// The user's own patch of `schema` (`<schema>.custom.yaml` in the user folder), written before the app prepares.
     @discardableResult
     static func writeUsersPatch(_ setup: Setup, schema: String) throws -> URL {
         let file = setup.user.appendingPathComponent("\(schema).custom.yaml")
@@ -133,8 +94,6 @@ private enum StandInRime {
                                                scheme: scheme, shapeCode: nil)
     }
 
-    /// The app's preparation, then librime started on the pack with a full check, as the app starts it. The deploy
-    /// must succeed.
     static func start(_ setup: Setup, scheme: PinyinScheme) throws -> RimeSession {
         try prepare(setup, scheme: scheme)
         try RimeService.shared.start(sharedDataDir: setup.pack, userDataDir: setup.user, logDir: setup.logs, fullCheck: true,
@@ -154,11 +113,6 @@ private enum StandInRime {
         return shown
     }
 
-    // MARK: What librime deployed
-
-    /// The Lua modules (`date_translator`, `cold_word_drop.filter`, …) the schema files in `folder` name in their
-    /// `lua_processor@*…`, `lua_translator@*…`, `lua_filter@*…`, `lua_segmentor@*…` entries (comments left out), as paths
-    /// in a Lua folder ("cold_word_drop/filter.lua"), per schema file.
     static func luaModules(in files: [URL]) throws -> [String: Set<String>] {
         let entry = try NSRegularExpression(pattern: #"lua_(?:processor|translator|filter|segmentor)@\*([A-Za-z0-9_./-]+)"#)
         var modules: [String: Set<String>] = [:]
@@ -175,8 +129,6 @@ private enum StandInRime {
         return modules
     }
 
-    /// The deployed schemas' (the user folder's build/, every patch applied) Lua modules whose script is in neither Lua
-    /// folder librime-lua reads (the pack's `lua/`, the user folder's `lua/`).
     static func luaEntriesWithoutTheirScript(_ setup: Setup) throws -> [String] {
         let fm = FileManager.default
         let build = setup.user.appendingPathComponent("build", isDirectory: true)
@@ -194,13 +146,8 @@ private enum StandInRime {
         return missing.sorted()
     }
 
-    // MARK: Running a scenario in a process of its own
-
-    /// Runs `scenario` in a process of its own, in a folder of its own, and returns librime's error and warning lines
-    /// about Lua from its log files and the process's standard error (librime-lua writes there).
     @discardableResult
     static func run(_ scenario: String) throws -> [String] {
-        // No "lua" in the folder's name: the lines are searched for it.
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("standin-rime-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -230,7 +177,6 @@ private enum StandInRime {
         if process.isRunning { kill(process.processIdentifier, SIGKILL) }
         process.waitUntilExit()
         let report = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
-        // The scenario's own expectations failing: said, and its Lua errors still read below.
         #expect(process.terminationReason == .exit && process.terminationStatus == 0, "\(scenario):\n\(report.suffix(6000))")
         try #require(report.contains("STANDIN_WORKER_FINISHED:\(scenario)"), "\(scenario) didn't run:\n\(report.suffix(6000))")
         var lines = report.components(separatedBy: "\n")
@@ -241,8 +187,6 @@ private enum StandInRime {
         return luaErrors(in: lines, paths: [root.path, root.resolvingSymlinksInPath().path, RimeFixture.thirdParty.path])
     }
 
-    /// glog's error, fatal and warning lines ("E20261205 19:06:33.007 … lua_gears.cc:131] …") that are about Lua, `paths`
-    /// taken out of them first, one of each.
     static func luaErrors(in lines: [String], paths: [String]) -> [String] {
         var seen = Set<String>(), errors: [String] = []
         for line in lines {
@@ -256,11 +200,7 @@ private enum StandInRime {
         return errors
     }
 
-    // MARK: Scenarios
-
     static let scenarios: [String: @Sendable (URL) throws -> Void] = [
-        // Pack 1.0.0 and the user's own rime_ice.custom.yaml: the deploy succeeds, pinyin has its candidates, the user's
-        // file is as they wrote it (and its setting deployed), every Lua entry of the deployed schemas finds a script.
         "users-own-rime-ice-patch": { root in
             let setup = try setUp(root, withLua: false)
             let patch = try writeUsersPatch(setup, schema: "rime_ice")
@@ -280,7 +220,6 @@ private enum StandInRime {
             #expect(missing.isEmpty, "the deployed schemas name Lua the pack's lua/ has no script for: \(missing)")
         },
 
-        // Pack 1.0.0, Microsoft Shuangpin, and the user's own double_pinyin_mspy.custom.yaml: the same.
         "users-own-shuangpin-patch": { root in
             let setup = try setUp(root, withLua: false)
             let schema = PinyinScheme.microsoft.schema
@@ -288,10 +227,8 @@ private enum StandInRime {
             let session = try start(setup, scheme: .microsoft)
             #expect(session.schema == schema)
 
-            // ni hao in Microsoft Shuangpin: n i, h ao (k).
             let nihao = candidates("nihk", in: session)
             #expect(nihao.prefix(3).contains("你好"), "nihk → \(nihao)")
-            // zhong guo: v s, g uo (o).
             let zhongguo = candidates("vsgo", in: session)
             #expect(zhongguo.prefix(3).contains("中国"), "vsgo → \(zhongguo)")
 
@@ -320,24 +257,16 @@ struct StandInLuaRimeAcceptanceWorker {
        .enabled(if: StandInRime.dataAvailable || RimeFixture.dataRequired,
                 "needs rime-ice's data with its Lua, and rime-lua-aux-code's filter (make deps)"))
 struct RimeIceLuaStandInsRimeAcceptanceTests {
-    /// Pack 1.0.0 with the user's own rime_ice.custom.yaml (`patch:` / `menu/page_size: 6`, no marker of the app's):
-    /// nihao → 你好, zhongguo → 中国, a has candidates; no Lua error in the Rime log or on standard error; every Lua
-    /// entry of the deployed schemas finds a script; the user's file is left as it is.
     @Test func aPackWithoutLuaAndTheUsersOwnRimeIcePatchTypesPinyin() throws {
         let errors = try StandInRime.run("users-own-rime-ice-patch")
         #expect(errors.isEmpty, "Lua errors in the Rime log: \(errors.prefix(5))")
     }
 
-    /// Pack 1.0.0, Microsoft Shuangpin, the user's own double_pinyin_mspy.custom.yaml: nihk → 你好, vsgo → 中国, no Lua
-    /// error, every Lua entry finds a script, the user's file left as it is.
     @Test func aPackWithoutLuaAndTheUsersOwnShuangpinPatchTypes() throws {
         let errors = try StandInRime.run("users-own-shuangpin-patch")
         #expect(errors.isEmpty, "Lua errors in the Rime log: \(errors.prefix(5))")
     }
 
-    /// Without librime: after the app's preparation of pack 1.0.0 (the user's own patches in place), every Lua module the
-    /// schemas the app may deploy name (rime-ice's and each Shuangpin scheme's) is a script in the pack's `lua/`, and none
-    /// of those scripts is rime-ice's (its text) or names the GPL: the app's stand-ins.
     @Test func thePackWithoutLuaGetsAStandInForEveryModule() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("standin-static-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -365,8 +294,6 @@ struct RimeIceLuaStandInsRimeAcceptanceTests {
         }
     }
 
-    /// The app's own Lua (what `make app` carries, the stand-ins with it): no file named as one of rime-ice's scripts or
-    /// its database is, none with the text of one, and the bundle audit passes an app holding it.
     @Test func theAppsOwnLuaIsNotRimeIces() throws {
         let fm = FileManager.default
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("standin-app-\(UUID().uuidString)")
@@ -391,7 +318,6 @@ struct RimeIceLuaStandInsRimeAcceptanceTests {
         }
         #expect(copied.isEmpty, "files of the app's Lua with the text of rime-ice's: \(copied)")
 
-        // The audit, on an app holding the app's Lua, with the notices the app ships.
         let notices = app.appendingPathComponent("Contents/Resources/THIRD_PARTY_NOTICES.md")
         try fm.createDirectory(at: notices.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.copyItem(at: RimeFixture.root.appendingPathComponent("THIRD_PARTY_NOTICES.md"), to: notices)
@@ -414,8 +340,6 @@ struct RimeIceLuaStandInsRimeAcceptanceTests {
         #expect(process.terminationStatus == 0, "the audit fails the app's own Lua: \(report.suffix(1500))")
     }
 
-    /// The new pack (its own `lua/`, rime-ice's scripts): after the app's preparation every script of rime-ice's in it is
-    /// still the pack's own file with rime-ice's text, none replaced by a stand-in or linked to the app's.
     @Test func theStandInsNeverReplaceThePacksOwnScripts() throws {
         let fm = FileManager.default
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("standin-new-\(UUID().uuidString)")

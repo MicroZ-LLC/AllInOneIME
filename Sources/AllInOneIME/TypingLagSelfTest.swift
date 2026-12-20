@@ -2,10 +2,6 @@ import AllInOneIMECore
 import AppKit
 
 extension SelfTest {
-    /// Issue #23: what the reused candidate window tells its callers (`shows`) and keeps (an invisible panel stays
-    /// invisible), the cached config following another file and a broken one, and rapid commits through the controller
-    /// with real Rime. No AI requests, posted keys or changes to the user's config. (The window's reuse, idle cleanup and
-    /// geometry, and the input menu's cache: TypingLagIndependentAcceptanceTests.)
     static func testTypingLag(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         section("typing lag: candidate window reuse")
         let panel = CandidatePanel()

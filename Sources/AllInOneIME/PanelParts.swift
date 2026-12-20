@@ -3,11 +3,6 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-// The menu bar panel's parts (`FloatingPanelView`): one look for a row under the pointer, one swipe to remove, one kind
-// of icon, one glass.
-
-/// The panel's glass, the system's own like the candidate panel's: Liquid Glass on macOS 26 (Clear or
-/// Tinted, as set in Appearance), a frosted material before; both solid with Reduce Transparency.
 struct GlassView: NSViewRepresentable {
     var cornerRadius: CGFloat
 
@@ -25,14 +20,13 @@ struct GlassView: NSViewRepresentable {
         let view = NSVisualEffectView()
         view.material = .hudWindow
         view.blendingMode = .behindWindow
-        view.state = .active  // the window is never key: keep it frosted, not flat gray
+        view.state = .active
         return view
     }
 
     func updateNSView(_ view: NSView, context: Context) {}
 }
 
-/// A soft highlight under the pointer.
 private struct HoverHighlight<S: Shape>: ViewModifier {
     let shape: S
     @State private var hovering = false
@@ -48,7 +42,6 @@ private struct HoverHighlight<S: Shape>: ViewModifier {
 extension View {
     func hoverHighlight<S: Shape>(_ shape: S) -> some View { modifier(HoverHighlight(shape: shape)) }
 
-    /// A list row: the whole row is clickable and lights up under the pointer, its text where it was.
     func rowHover() -> some View {
         padding(.horizontal, 5).padding(.vertical, 2)
             .contentShape(Rectangle())
@@ -56,9 +49,6 @@ extension View {
             .padding(.horizontal, -5).padding(.vertical, -2)
     }
 
-    /// A row of `panel`'s that two fingers swipe to the left, to its 「移除」 button (or, far enough, away at once); the
-    /// right-click menu and VoiceOver remove it too. Swiped, the row stays where it is and narrows (its text ends in
-    /// "…", its circle and its time stay whole), its button filling the room it leaves: all inside its card.
     func swipeable(_ row: PanelRow, in panel: FloatingPanel, scheme: ColorScheme) -> some View {
         let open = panel.swipedRow == row ? max(0, -panel.swipeOffset) : 0
         let label = tr("移除", "Remove")
@@ -66,8 +56,6 @@ extension View {
         return Narrowed(by: open) { self }
             .overlay(alignment: .trailing) {
                 if gap > 0 {
-                    // Over the row, as wide as the swipe but never wider than the row: what a long swipe squeezes
-                    // past the row's narrowest goes under it.
                     GeometryReader { proxy in
                         Button { panel.dismiss(row) } label: {
                             Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
@@ -91,8 +79,6 @@ extension View {
     }
 }
 
-/// Its one view laid out `by` points narrower than offered, at the leading edge, while it stays as wide as offered
-/// itself: a row swiped open (`swipeable`) never pushes past its card, however far the fingers go.
 private struct Narrowed: Layout {
     var by: CGFloat
 
@@ -114,7 +100,6 @@ private struct Narrowed: Layout {
     }
 }
 
-/// A symbol drawn white on a colored rounded square, like the command list's icons.
 struct IconView: View {
     let icon: CandidateView.Icon
     var size: CGFloat = 18
@@ -129,7 +114,6 @@ struct IconView: View {
     }
 }
 
-/// "AllInOneIME 0.7.0 is available": a click opens Settings → About, where Update is.
 struct PanelUpdateNotice: View {
     let update: UpdateManifest
     let panel: FloatingPanel

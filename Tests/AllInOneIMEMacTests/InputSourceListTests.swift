@@ -5,7 +5,6 @@ import Testing
 struct InputSourceListTests {
     let ours = "com.allinoneime.inputmethod.AllInOneIME"
 
-    /// The list as macOS had it on a Mac where AllInOneIME was enabled but missing from it.
     let system: [[String: Any]] = [
         ["InputSourceKind": "Keyboard Layout", "KeyboardLayout ID": 0, "KeyboardLayout Name": "U.S."],
         ["Bundle ID": "com.apple.CharacterPaletteIM", "InputSourceKind": "Non Keyboard Input Method"],
@@ -19,7 +18,6 @@ struct InputSourceListTests {
     @Test func addsOurEntryAtTheEndAndKeepsTheRest() throws {
         let added = try #require(InputSourceList.adding(ours, to: system))
         #expect(added.count == system.count + 1)
-        // The existing entries are unchanged, including the keyboard layout (which has no Bundle ID).
         #expect(NSArray(array: Array(added.dropLast())).isEqual(to: system))
         #expect(NSDictionary(dictionary: try #require(added.last))
             .isEqual(to: ["Bundle ID": ours, "InputSourceKind": "Keyboard Input Method"]))
@@ -33,7 +31,6 @@ struct InputSourceListTests {
     }
 
     @Test func noListIsLeftAlone() {
-        // Creating the list with only our entry would drop the keyboard layout.
         #expect(InputSourceList.adding(ours, to: nil) == nil)
         #expect(InputSourceList.removing(ours, from: nil) == nil)
     }
@@ -56,8 +53,6 @@ struct InputSourceListTests {
         #expect(InputSourceList.removing(ours, from: system) == nil)
     }
 
-    /// An input source's entries go by its ID, and stay while Text Input Sources files another source under them (its
-    /// cache keeping the old bundle ID for the path the next identity's app took).
     @Test func anEntryAnotherSourceIsFiledUnderStays() throws {
         let next = "com.example.next.inputmethod"
         let list = system + [InputSourceList.entry(bundleID: ours)]
@@ -68,7 +63,6 @@ struct InputSourceListTests {
             return
         }
         #expect(bundleIDs(updated) == bundleIDs(system))
-        // The cache files the next one under the old bundle ID: its entry is the next one's too.
         let bound = [InputSourceList.Filed(id: next, bundleID: ours)]
         guard case let .filedUnder(other) = InputSourceList.removingSource(ours, from: list, filed: bound) else {
             Issue.record("removed although another source is filed under it")

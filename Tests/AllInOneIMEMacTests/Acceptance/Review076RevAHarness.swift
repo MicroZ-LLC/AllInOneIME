@@ -1,7 +1,3 @@
-// The child of Review076RevAAcceptanceTests (the 0.7.6 review "revA", items 1, 3 and 4): what follows main.swift's
-// `let arguments = …` (the input controller, a field of the child's own, the keys pressed as they come on a Mac, the
-// panel's rows and the field's clicks), and C stand-ins, linked in ahead of the system's, that keep it from
-// Accessibility, secure input, posting keys and making a key tap. Its ways: Review076RevAHarnessB.swift.
 enum Review076RevAHarness {
     static let stubs = #"""
 #include <stdint.h>
@@ -18,7 +14,6 @@ void CGEventPostToPSN(void *psn, void *event) {}
 void *CGEventTapCreate(uint32_t tap, uint32_t place, uint32_t options, uint64_t mask, void *callback, void *info) { return 0; }
 """#
 
-    /// After main.swift's `let arguments = …`.
     static let swift = swiftA + swiftB + Review076RevFix1bHarness.swift
 
     static let swiftA = #"""

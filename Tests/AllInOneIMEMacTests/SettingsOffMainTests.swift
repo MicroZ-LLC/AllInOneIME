@@ -2,19 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Opening Settings, the one flow found that does, on threads other than the main one, all that the 0.7.8 hang's log
-/// showed before SwiftUI was updated off the main thread (SwiftUILockHangTests: the mechanism): the keychain read for
-/// the AllInOneIME Cloud session and `/me` asked on `URLSession.shared` with a 15 s timeout (`refreshAccount`), the
-/// Reminders permission asked of EventKit (the Doctor's probes), the voice models looked up (`refreshVoice`: Speech's
-/// supported languages). The child is the input method's own code (Sources/AllInOneIME, an executable target that can't
-/// be imported), compiled with Swift's dynamic actor-isolation checks (`-enable-actor-data-race-checks`: a main-actor
-/// closure run on another thread stops the child), the real Settings window (an `NSHostingController` in an `NSWindow`)
-/// opened on each page in turn, a keychain in memory holding a made-up session token, and every request answered by a
-/// stub (`URLProtocol`): nothing leaves the Mac. It tells each `objectWillChange` of the window's models, each change of
-/// a window's frame and each exception raised on a thread other than the main one, with its stack.
-///
-/// The hang's trigger was not found this way: opened here, Settings changes nothing off the main thread. This keeps it
-/// so, and `aChangeMadeOffTheMainThreadIsTold` shows the hooks would tell one.
 @Suite(.serialized)
 struct SettingsOffMainTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -31,8 +18,6 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "the child stopped (an isolation check?):\n\(output)")
     }
 
-    /// The hooks' own check: the window shown, a change sent from another thread is told; SwiftUI still updates the
-    /// window on the main thread then (it only says so in the log), so no frame changes off it.
     @Test func aChangeMadeOffTheMainThreadIsTold() throws {
         let output = try Self.run("control")
         let lines = output.split(separator: "\n").map(String.init)
@@ -41,8 +26,6 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "\(output)")
     }
 
-    /// Settings reads again as its own window, or a sheet on it, becomes key (`SettingsWindow.concerns`), never as
-    /// another window of the process does: the config file changed meanwhile is read then, and only then.
     @Test func settingsReadsAgainOnlyAsItsOwnWindowBecomesKey() throws {
         let output = try Self.run("key")
         let lines = output.split(separator: "\n").map(String.init)
@@ -53,8 +36,6 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "\(output)")
     }
 
-    /// Each model a window observes is watched from when the input method makes it (`OffMainPublishLog.watched`):
-    /// sent off the main thread, it's told in the input method's log, with its type and stack, and none of its values.
     @Test func eachModelAWindowObservesIsWatchedOffTheMainThread() throws {
         let output = try Self.run("watched")
         let lines = output.split(separator: "\n").map(String.init)
@@ -69,7 +50,6 @@ struct SettingsOffMainTests {
 
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child's output, run with `way` (compiled once), its home a folder of its own.
     static func run(_ way: String) throws -> String {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -100,7 +80,6 @@ struct SettingsOffMainTests {
 
     struct CompileFailure: Error, CustomStringConvertible { let description: String }
 
-    /// main.swift up to its dispatch, then the child's; the rest of Sources/AllInOneIME as it is.
     private static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("settings-off-main-\(UUID().uuidString)", isDirectory: true)
@@ -126,8 +105,6 @@ struct SettingsOffMainTests {
         return executable
     }
 
-    /// The child: the hooks (a window's frame changed, a model's `objectWillChange`, an exception, each told with its
-    /// thread when that isn't the main one), the stub, the keychain in memory, then Settings opened.
     static let childSource = #"""
         import AllInOneIMECore
         import AllInOneIMEMac

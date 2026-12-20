@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// Drive the real tap callback with local CGEvents. No system event tap, posted keys or visible windows.
 @Suite(.serialized)
 struct AuditEKeyTapCallbackTests {
     @Test func aStallCannotSendReturnOrFollowingPanelKeysToTheApp() throws {
@@ -72,8 +71,6 @@ struct AuditEKeyTapCallbackTests {
         #expect(report["enabled"] == "false", "the tap ended enabled after detach: \(report)")
     }
 
-    /// Give the child access to the file-private callback. The signal lets the test change focus precisely after
-    /// routing and before the main queue answers, without guessing how long to sleep on a busy test machine.
     static func copyGuard(_ source: URL, to directory: URL) throws -> String {
         let copy = directory.appendingPathComponent(source.lastPathComponent)
         let code = try String(contentsOf: source, encoding: .utf8)

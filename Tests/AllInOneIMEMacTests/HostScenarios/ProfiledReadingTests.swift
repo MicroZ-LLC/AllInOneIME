@@ -3,12 +3,8 @@ import AllInOneIMEMac
 import AppKit
 import Testing
 
-/// The input method's reading and anchoring code (the Mac library's, moved there from the input method's controller so
-/// that it runs in-process here), over a field of each host profile (`ProfiledTextClient`): what each tells it, and what
-/// it makes of that.
 @MainActor
 struct ProfiledReadingTests {
-    /// How the input method reads a field, with nothing of its process's to tell (no secure input, no Accessibility).
     func reading(_ client: ProfiledTextClient) -> FieldReading {
         FieldReading(isTerminal: { _ in false }, secureInputActive: { false },
                      chromiumApp: { [profile = client.profile] _ in profile.isChromium })
@@ -19,11 +15,6 @@ struct ProfiledReadingTests {
         return ProfiledTextClient(profile, text: text.text, selection: text.selection, marked: text.marked)
     }
 
-    // MARK: What the field tells
-
-    /// The text around the caret (`FieldTextReading`): where the field tells its length; where it tells 0 (Chromium's,
-    /// whatever its text), read back up to the caret and after it as far as it reads; nothing from a field that tells no
-    /// caret (a terminal, WeChat).
     @Test(arguments: HostProfile.allCases)
     func theTextAroundTheCaret(_ profile: HostProfile) throws {
         let client = try field(profile, "Hello wor|ld")
@@ -35,7 +26,6 @@ struct ProfiledReadingTests {
         case .tellsnothing:
             #expect(text == nil, "\(String(describing: text))")
         }
-        // Never during secure input, nor in a terminal: the field isn't even asked its length.
         client.resetCalls()
         #expect(FieldTextReading.read(from: client, before: 1500, after: 200, purpose: "test", secureInputActive: { true },
                                       isTerminal: { _ in false }) == nil)
@@ -44,8 +34,6 @@ struct ProfiledReadingTests {
         #expect(client.calls["length"] == nil)
     }
 
-    /// What a key reads (`FieldReading.context`): the selection's range, the character before the caret, the selected
-    /// text, as each field tells them.
     @Test(arguments: HostProfile.allCases)
     func whatAKeyReads(_ profile: HostProfile) throws {
         let client = try field(profile, "Hi [Bob]")
@@ -57,15 +45,13 @@ struct ProfiledReadingTests {
         } else {
             #expect(context.selectedRange == 3..<6)
             #expect(context.selection == Composer.Selection(text: "Bob", range: 3..<6))
-            #expect(context.beforeCaret == .nothing)  // a selection: nothing before a caret
+            #expect(context.beforeCaret == .nothing)
         }
         let caret = try field(profile, "Hi Bob|")
         let before = reading(caret).context(in: caret) { _ in [.beforeCaret] }.beforeCaret
         #expect(before == (profile == .tellsnothing ? .unknown : .text("b")))
     }
 
-    /// Chromium's view during a key tells the ranges as they were when the key came: the input method's marked text is
-    /// in it only once the run loop turned.
     @Test(arguments: [HostProfile.chromium, .electron, .nstextview])
     func theRangesDuringAKey(_ profile: HostProfile) throws {
         let client = try field(profile, "Hi |")
@@ -82,7 +68,6 @@ struct ProfiledReadingTests {
         }
     }
 
-    /// Chromium tells a substring only within ±100 UTF-16 units of its caret, and none past its text's end.
     @Test func chromiumsSubstringsAreNearTheCaret() throws {
         let long = String(repeating: "a", count: 300)
         let client = try field(.chromium, long + "|" + long)
@@ -94,8 +79,6 @@ struct ProfiledReadingTests {
         #expect(short.attributedSubstring(from: NSRange(location: 0, length: 2))?.string == "Hi")
     }
 
-    /// WebKit reads anywhere in its text and nothing past its end; Qt only within 1024 of its caret, cut to it
-    /// (`NSIntersectionRange`): a range partly past what it has reads the part it has, one wholly past it nil.
     @Test func webKitAndQtSubstrings() throws {
         let long = String(repeating: "a", count: 1100)
         let webkit = try field(.webkit, long + "|bc")
@@ -106,13 +89,11 @@ struct ProfiledReadingTests {
         #expect(qt.attributedSubstring(from: NSRange(location: 70, length: 10))?.string == "aaaa", "cut to what it has")
         #expect(qt.attributedSubstring(from: NSRange(location: 1100, length: 50))?.string == "bc", "cut at the end")
         #expect(qt.attributedSubstring(from: NSRange(location: 1102, length: 5)) == nil)
-        // Qt's rect is its cursor's, whatever range is asked; WebKit's the range's.
         let rect = qt.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
         #expect(rect.minX == ProfiledTextClient.lineOrigin.x + 1100 * 8)
         #expect(webkit.firstRect(forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil).minX == ProfiledTextClient.lineOrigin.x)
     }
 
-    /// A replacement range Qt can't place (past its text) goes in at its cursor; the others drop it (as they did).
     @Test func aReplacementRangePastTheEnd() throws {
         let qt = try field(.qt, "Hi |")
         qt.insertText("x", replacementRange: NSRange(location: 10, length: 2))
@@ -122,14 +103,11 @@ struct ProfiledReadingTests {
         #expect(webkit.doc == "x ")
     }
 
-    /// Typing a result out (`TypingField`): the caret and the length as the field tells them; typed at the caret.
     @Test(arguments: HostProfile.allCases)
     func typingOut(_ profile: HostProfile) throws {
         let client = try field(profile, "Hi |")
         let typing = TypingField(client, pastesControls: false)
         #expect(typing.caret == (profile == .tellsnothing ? nil : 3))
-        // Chromium, WebKit, Qt, a terminal and WeChat tell a length of 0 whatever their text: taken as told (a typo's
-        // check then finds the field not as long as what was typed, and the app gets no typos).
         #expect(typing.length == (profile.tellsLength ? 3 : 0))
         var typist = TypeOut.Typist(TypeOut.plan(for: "Bob", rate: 40), start: typing.caret ?? 0, length: typing.length)
         var steps = 0
@@ -137,11 +115,6 @@ struct ProfiledReadingTests {
         #expect(client.doc == "Hi Bob")
     }
 
-    // MARK: The panel's anchor
-
-    /// Where the panel goes (`FieldAnchor.place`): under the line NSTextView tells, at the rect a terminal or WeChat
-    /// always tells; in Chromium, whose first key of a composition tells the page's corner, not there, and once asked
-    /// again after the run loop turned, under the marked text.
     @Test(arguments: HostProfile.allCases)
     func thePanelsAnchor(_ profile: HostProfile) throws {
         let client = try field(profile, "Hi |")
@@ -163,13 +136,11 @@ struct ProfiledReadingTests {
             #expect(placed.placement.source == .field && placed.placement.rect.minX == ProfiledTextClient.lineOrigin.x + 3 * 8)
             #expect(asked == 0 && lastByApp[profile.app] == placed.placement.rect)
         case .qt:
-            // Qt tells its cursor's rect for any range: after the marked text here (nothing is marked in practice).
             #expect(placed.placement.source == .field && placed.placement.rect.minX == ProfiledTextClient.lineOrigin.x + 5 * 8)
             #expect(asked == 0)
         case .tellsnothing:
             #expect(placed.placement == PanelAnchor.Placement(rect: ProfiledTextClient.fixedCaret.offsetBy(dx: 0, dy: -18), source: .field))
         case .chromium, .electron:
-            // The page's corner isn't trusted; nothing better known: as told, and asked again.
             #expect(placed.placement.source == .told && placed.placement.reasks && asked == 1)
             let reasked = FieldAnchor.reasked(in: client, selection: nil, memory: &memory, screens: screens)
             let marked = try #require(FieldAnchor.caretAnchor(client))
@@ -177,11 +148,6 @@ struct ProfiledReadingTests {
         }
     }
 
-    // MARK: The events and their copies
-
-    /// Chromium's copy of a modifier change (the same event, 5–20 ms later) and Electron's (100 ms or more later, after
-    /// the next change) are told as copies (`MacKeyEvents.copy`) and never reach the session; a change of its own is no
-    /// copy.
     @Test(arguments: [HostProfile.chromium, .electron])
     func theCopiesOfAModifierChange(_ profile: HostProfile) throws {
         var events = HostEvents(profile: profile, seed: "copies")
@@ -196,7 +162,6 @@ struct ProfiledReadingTests {
         events.move(to: events.now + 0.08)
         let up = try #require(events.flagsChanged(keyCode: 0x38, flags: []))
         if profile == .chromium {
-            // The copy came before the release.
             let first = try #require(events.nextCopy)
             #expect(first - 1000 >= 0.005 && first - 1000 <= 0.020)
         }
@@ -205,15 +170,12 @@ struct ProfiledReadingTests {
         while let event = events.takeCopy() {
             #expect(copy(event) == .echo, "\(event)")
         }
-        // The next tap, its own time: no copy.
         events.move(to: events.now + 0.5)
         #expect(copy(try #require(events.flagsChanged(keyCode: 0x38, flags: shiftDown))) == nil)
         let change = MacKeyEvents.modifierChange(down, now: down.timestamp + 0.01)
         #expect(change.key == MacKeyCodes.key(0x38) && change.modifiers == [.shift, .leftShift])
         #expect(abs(change.late - 0.01) < 0.0001)
     }
-
-    // MARK: The scenario format
 
     @Test func aScenarioIsReadAsTheContractWritesIt() throws {
         let scenario = try HostCase.parse(#"""

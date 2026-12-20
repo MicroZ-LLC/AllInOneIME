@@ -3,18 +3,11 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEMac
 
-/// `@open`'s search by name as `FileSearch.search` hands it to `FileSearchRanking.search` (its `byName`), made by the
-/// helper both use, `FileSearch.byName`: a test asks what `@open` asks, not a copy of it. Over a scripted Spotlight
-/// (`InstantFilesTests.scripted`); the files are `OpenFillsRowsTests`' 20 named "notes", latest first.
 struct OpenByNameSeamTests {
-    /// `body` on a thread of its own (it blocks), awaited (as `InstantFilesTests.inBackground`).
     func inBackground<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in Thread { continuation.resume(returning: body()) }.start() }
     }
 
-    /// What `@open` lists for "notes" (`FileSearchRanking.search`, 8 rows, by `FileSearch.byName`) when Spotlight's
-    /// query of yesterday finds `yesterday` of the files named so and the month's `month` (all of them: 20), and the
-    /// days asked. No app index (`AppIndex.shared` can't be replaced: no places) and nothing opened before.
     func open(yesterday: Int, month: Int) async -> (rows: [String], days: [Int?]) {
         let (spotlight, asked) = InstantFilesTests.scripted {
             OpenFillsRowsTests.notes($0.days == 1 ? yesterday : $0.days == 30 ? month : 20)
@@ -28,8 +21,6 @@ struct OpenByNameSeamTests {
         return (rows, asked.withLock { $0 }.map(\.days))
     }
 
-    /// `OpenFillsRowsTests.openListsEightRowsWhenTheRecentStepsFindSixFiles`, through `FileSearch.byName`: a file the
-    /// month's query and yesterday's both found is one file toward the rows (`fillsRows`).
     @Test func openByNameListsEightRowsWhenTheRecentStepsFindSixFiles() async {
         let paths = OpenFillsRowsTests.paths(8)
         let tooFew = await open(yesterday: 2, month: 6)
@@ -42,9 +33,6 @@ struct OpenByNameSeamTests {
         #expect(await open(yesterday: 8, month: 12) == (paths, [1]), "yesterday's 8 fill them")
     }
 
-    /// What `FileSearch.byName` gives `FileSearchRanking.search`: for each keyword it is given, what Spotlight found in
-    /// the folders `@open` lists from (`FileSearch.scopes`), the recent ones first (`recentDays`), then what `@open`
-    /// opened before (`opened`), which Spotlight may not have looked at (a folder kept out of its index).
     @Test func openByNameAsksTheScopesAndAddsWhatWasOpenedBefore() async {
         let opened = [FileSearchRanking.Found(path: OpenFillsRowsTests.home + "/Desktop/notes kept.txt")]
         let (spotlight, asked) = InstantFilesTests.scripted { $0.days == nil ? OpenFillsRowsTests.notes(3) : [] }

@@ -3,11 +3,7 @@ import Foundation
 import os
 import Testing
 
-/// The main thread's watch (`StallWatch`, `MainThreadWatchdog`, `MainThreadStack`) and the exception log's message
-/// split (`ExceptionLog.chunked`): a stall told once and its end once, the stack of a main thread that waits read from
-/// another thread as it waits, nothing told while it answers.
 struct MainThreadWatchdogTests {
-    // MARK: - When a stall is told
 
     @Test func aPingAnsweredInTimeTellsNothingAndTheNextTickSendsAnother() {
         var watch = StallWatch(limit: 2)
@@ -29,8 +25,6 @@ struct MainThreadWatchdogTests {
         #expect(watch.tick(now: 484) == (false, .stalled(seconds: 3)), "the next stall is told again")
     }
 
-    // MARK: - The log's messages
-
     @Test func linesAreJoinedIntoMessagesUnderTheLimitInOrder() {
         let lines = (0..<40).map { "frame \($0) SomeImage someSymbol + \($0 * 4)" }
         let chunks = ExceptionLog.chunked(lines, limit: 200)
@@ -46,17 +40,12 @@ struct MainThreadWatchdogTests {
         #expect(chunks.first == "short" && chunks.last == "after")
     }
 
-    // MARK: - The watch on the main thread
-
-    /// The main thread's stack read from another thread while it waits (on a semaphore here, which the reader signals
-    /// once it has read it), as `sample` shows it.
     @MainActor @Test func theMainThreadsStackIsReadFromAnotherThreadAsItWaits() {
         let stack = MainThreadStack()
         let read = OSAllocatedUnfairLock(initialState: [String]())
         let waiting = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
         let reader = Thread {
             _ = waiting.wait(timeout: .now() + 30)
-            // The main thread is a few instructions from its wait once it said so: read until it's in it.
             let deadline = Date().addingTimeInterval(30)
             repeat {
                 let frames = MainThreadStack.symbols(stack.addresses())
@@ -67,7 +56,7 @@ struct MainThreadWatchdogTests {
         }
         reader.start()
         waiting.signal()
-        let answered = done.wait(timeout: .now() + 60)  // the test's own main thread, held as a hang holds it
+        let answered = done.wait(timeout: .now() + 60)
         let frames = read.withLock { $0 }.joined(separator: "\n")
         #expect(answered == .success, "the reader never finished")
         #expect(frames.contains("semaphore_wait_trap") || frames.contains("semaphore_timedwait_trap"),
@@ -75,14 +64,11 @@ struct MainThreadWatchdogTests {
         #expect(frames.contains("dispatch_semaphore_wait"), "the frames past the wait's aren't followed: \(frames)")
     }
 
-    /// The main thread held up past the limit: a stall told from the watchdog's thread with a stack, then its end once
-    /// it answers again. (The other tests of this process use the main thread too: theirs may be told as well; which
-    /// one is told when is `StallWatch`'s tests', and the stack the test above's.)
     @MainActor @Test func aMainThreadHeldUpIsToldThenItsEnd() async throws {
         let lines = OSAllocatedUnfairLock(initialState: [String]())
         let watchdog = MainThreadWatchdog(limit: 0.3, every: 0.1) { line in lines.withLock { $0.append(line) } }
         try await Task.sleep(for: .milliseconds(200))
-        Self.holdUp(seconds: 1)  // the main thread held up, as a hang holds it
+        Self.holdUp(seconds: 1)
         for _ in 0..<50 where !lines.withLock({ $0.contains { $0.hasPrefix("main thread answers again after ") } }) {
             try await Task.sleep(for: .milliseconds(100))
         }
@@ -93,6 +79,5 @@ struct MainThreadWatchdogTests {
         #expect(told.contains { $0.hasPrefix("main thread answers again after ") }, "\(told)")
     }
 
-    /// Holds up the calling thread (a test's own: no shipped code waits on the main one).
     static func holdUp(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 }

@@ -6,12 +6,6 @@ import Foundation
 import InputMethodKit
 import Testing
 
-/// Independent acceptance tests for the 0.7.6 main-thread and one-time wiring review items.
-/// Prefer runtime behavioral tests through existing seams (`FieldReading`, `ClipboardHistoryStore`,
-/// `ClipboardRecorder`, `KeyboardLayout.Cache`, `PanelAnchor.Memory`, `FieldAnchor`, `GhostPlacement`,
-/// `TypeOut.Typist`, and `RimeService.EnglishLoad` in a compiled child). Where code lives only in the
-/// `AllInOneIME` executable target, follow every helper file implementing the path and check generically
-/// for blocking calls or inline Accessibility reads on the main thread.
 @Suite(.serialized)
 struct Release076MainThreadReviewTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -21,11 +15,6 @@ struct Release076MainThreadReviewTests {
         try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
     }
 
-    // MARK: - Item 3: One-time global UI wiring
-
-    /// Item 3. Global UI wiring (preview attachment, icon and clipboard-refresh callbacks) belongs to app
-    /// startup (`wireUI`), guarded against repeated runs, and never repeats in per-session creation
-    /// (`SessionServices.mac` or `InputController.makeSession`).
     @Test func globalUIWiringIsNotRepeatedForEachSession() throws {
         let servicesSource = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/SessionServices+Mac.swift"))
         let controllerSource = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/InputController.swift"))
@@ -51,10 +40,6 @@ struct Release076MainThreadReviewTests {
         #expect(mainSource.contains("SessionServices.wireUI()"), "startup must perform one-time UI wiring")
     }
 
-    // MARK: - Item 25: Password field & Accessibility off main
-
-    /// Item 25. First-key context reading must never invoke the Accessibility password-field reader
-    /// synchronously on the main thread; it fails closed and marks the answer as following off-main.
     @Test @MainActor func firstKeyDoesNotReadPasswordFieldThroughAccessibility() throws {
         let field = ReviewTextInput(text: "hello world", caret: 5)
         let probe = PasswordReaderProbe()
@@ -83,7 +68,6 @@ struct Release076MainThreadReviewTests {
         #expect(context.passwordFieldUnknown, "pending password-field answer must fail closed")
         #expect(context.passwordFieldFollows, "first key must defer the password-field check off main")
 
-        // Follow the controller's off-main helper (`readPasswordField`): its main-thread path must not call AX inline.
         let focusedAX = try SwiftSourceAudit.focusedFieldAXMembers(in: Self.source("Sources/AllInOneIME/FocusedField.swift"))
         let overlay = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/AutocompleteOverlay.swift"))
         let readPasswordField = try SwiftSourceAudit.body(of: "func readPasswordField(", in: overlay)
@@ -94,14 +78,7 @@ struct Release076MainThreadReviewTests {
                 "readPasswordField contains a blocking call: \(SwiftSourceAudit.blockingMatches(in: readPasswordField))")
     }
 
-    /// Item 25. An autocomplete or Code's-words pause read (`readFieldAfterPause` -> `FieldReading.contextAfterPause`)
-    /// asks Accessibility whether the focused field is a password field off the main thread first
-    /// (`FocusedFieldReaders.isSecure` on `DispatchQueue.global`), then hops back to main and hands
-    /// `contextAfterPause` a pre-answered `passwordField` closure that performs no Accessibility.
     @Test @MainActor func pauseReadDoesNotReadPasswordFieldThroughAccessibility() throws {
-        // Runtime seam check: `FieldReading.contextAfterPause` honors pre-answered password-field states
-        // (`false`, `true`, `nil`) for both autocomplete (`id: 1`) and Code's words (`id: -1`), and skips
-        // the closure entirely during secure input.
         let field = ReviewTextInput(text: "hello world", caret: 5)
         for id in [1, -1] {
             let notPassword = FieldReading(isTerminal: { _ in false }, secureInputActive: { false }, passwordField: { false })
@@ -134,9 +111,6 @@ struct Release076MainThreadReviewTests {
             #expect(probe.calls == 0, "contextAfterPause(id: \(id)) must not consult passwordField during secure input")
         }
 
-        // Source audit of the real executable path (`AutocompleteOverlay.readFieldAfterPause` and
-        // `InputController.fieldReading`): Accessibility runs off main via `FocusedFieldReaders.isSecure` on a
-        // background queue, and `contextAfterPause` on main only receives a pre-answered closure.
         let focusedAX = try SwiftSourceAudit.focusedFieldAXMembers(in: Self.source("Sources/AllInOneIME/FocusedField.swift"))
         let overlayRaw = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/AutocompleteOverlay.swift"))
         let (overlay, overlayAXProperties) = SwiftSourceAudit.stripStoredClosureDefaults(in: overlayRaw, focusedFieldAX: focusedAX)
@@ -154,7 +128,6 @@ struct Release076MainThreadReviewTests {
         )
         #expect(violations.isEmpty, "pause read violates off-main Accessibility invariant: \(violations)")
 
-        // Negative self-checks on inline scratch samples: prove the audit fails if the old main-thread calls return.
         let oldFieldReading = """
         { FieldReading(isTerminal: Self.isTerminal(app:), secureInputActive: services.secureInputActive, passwordField: { FocusedField.isSecure() }) }
         """
@@ -190,28 +163,23 @@ struct Release076MainThreadReviewTests {
         ).isEmpty, "audit must fail when readFieldAfterPause calls FocusedField.isSecure() on main")
     }
 
-    /// Item 25. Panel placement and ghost placement must never call Accessibility synchronously on the main
-    /// thread—neither in the top-level entry points (`anchor`, `placeGhost`) nor in their helper files
-    /// (`InputController+PanelAnchor.swift`, `askGhostField`, `showGhost`). Also verifies the pure Mac seams
-    /// accept a deferred (`nil`) window/caret/field answer and update once the answer arrives.
     @Test @MainActor func panelAndGhostPlacementDoNotCallAccessibilityInline() throws {
-        // Runtime seam check: deferred window and caret answers return immediately and settle later.
         let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
         let window = CGRect(x: 100, y: 100, width: 800, height: 600)
         let field = PanelAnchor.Field(client: ObjectIdentifier(ReviewTextInput()), app: "com.example.App", session: 1)
         var memory = PanelAnchor.Memory()
         memory.enter(field)
-        memory.learnWindow { nil } // Pending off-main read.
+        memory.learnWindow { nil }
         #expect(memory.windowAsked && memory.window == nil)
 
         let client = ReviewTextInput(text: "abc", caret: 3)
-        client.lineRect = CGRect(x: 100, y: 682, width: 1, height: 18) // Top-left corner of window, untrusted once window is known.
+        client.lineRect = CGRect(x: 100, y: 682, width: 1, height: 18)
         var lastByApp: [String: CGRect] = [:]
         memory.learned(window: (frame: window, timedOut: false))
         #expect(memory.window == window)
         let placed = FieldAnchor.place(in: client, app: field.app, selection: nil, memory: &memory,
                                        lastByApp: &lastByApp, screens: [screen], pointer: { .zero },
-                                       accessibility: { _ in nil }) // Pending off-main AX caret read.
+                                       accessibility: { _ in nil })
         #expect(placed.placement.reasks, "untrusted anchor with pending AX read must fall back and schedule re-ask")
 
         let ghostSize = CGSize(width: 120, height: 18)
@@ -221,7 +189,6 @@ struct Release076MainThreadReviewTests {
                                                 field: CGRect(x: 180, y: 280, width: 90, height: 40), chrome: 30, minimumText: 20)
         #expect(pendingGhost != nil && clippedGhost != nil && (clippedGhost?.width ?? 0) < (pendingGhost?.width ?? 0))
 
-        // Helper-following generic source checks across every file implementing panel and ghost placement.
         let focusedAX = try SwiftSourceAudit.focusedFieldAXMembers(in: Self.source("Sources/AllInOneIME/FocusedField.swift"))
         #expect(focusedAX.contains("caret") && focusedAX.contains("windowFrame") && focusedAX.contains("frame") && focusedAX.contains("isSecure"),
                 "FocusedField AX classifier missed known AX readers: \(focusedAX)")
@@ -269,8 +236,6 @@ struct Release076MainThreadReviewTests {
             #expect(blocking.isEmpty, "\(label) contains a blocking call: \(blocking)")
         }
 
-        // Self-checks on inline scratch samples: property defaults and `AXIsProcessTrusted` pass, while any
-        // inline `FocusedField.*`, `AXUIElement*`, seam call, or immediately-invoked default on main fails.
         let safeSample = SwiftSourceAudit.stripStoredClosureDefaults(in: """
         struct AnchorReaders {
             var trusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
@@ -330,15 +295,10 @@ struct Release076MainThreadReviewTests {
         }
     }
 
-    // MARK: - Item 27: iCloud key migration and config I/O off main
-
-    /// Item 27. Keychain migration, config reads/writes, and sync runs stay off the main thread across both
-    /// `ICloudSyncController.swift` and `ICloudSyncController+Keys.swift`.
     @Test func iCloudKeyMigrationAndConfigIOStayOffMain() throws {
         let controller = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/ICloudSyncController.swift"))
         let keysHelper = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/ICloudSyncController+Keys.swift"))
 
-        // Neither file may ever block on a wait, sleep, or synchronous queue hop.
         #expect(SwiftSourceAudit.blockingMatches(in: controller).isEmpty,
                 "ICloudSyncController.swift has blocking call(s): \(SwiftSourceAudit.blockingMatches(in: controller))")
         #expect(SwiftSourceAudit.blockingMatches(in: keysHelper).isEmpty,
@@ -351,7 +311,6 @@ struct Release076MainThreadReviewTests {
         let config = try SwiftSourceAudit.body(of: "private var config:", in: controller)
         let keySyncOnQueue = try SwiftSourceAudit.body(of: "func keySyncOnQueue(", in: keysHelper)
 
-        // Follow `run()` excluding its `engine.writeConfig = { ... }` callback (which runs on the sync queue).
         let (runWithoutWriteCallback, writeConfigClosure) = SwiftSourceAudit.stripAssignedClosure("engine.writeConfig", in: run)
 
         let mainThreadPaths: [(label: String, body: String)] = [
@@ -368,16 +327,13 @@ struct Release076MainThreadReviewTests {
             }
         }
 
-        // `keySyncOnQueue` must dispatch `applyKeySync` onto the background sync queue (not inline or on main).
         #expect(keySyncOnQueue.contains("queue.async"), "keySyncOnQueue must dispatch key migration onto the background sync queue")
         #expect(keySyncOnQueue.contains("applyKeySync("), "keySyncOnQueue must perform applyKeySync on the background queue")
 
-        // Follow `settings` -> `config`: polling must read cached `LiveConfig.current`, not `Config.load(`.
         #expect(!settings.contains("Config.load("), "settings reparses the config on main")
         #expect(!config.contains("Config.load("), "config reparses the config on main")
         #expect(config.contains("LiveConfig.current"), "config must use cached LiveConfig.current for the live config file")
 
-        // `engine.writeConfig` must write off main (only notifications hop asynchronously to main).
         let writeCallback = try #require(writeConfigClosure, "run() must configure engine.writeConfig")
         #expect(SwiftSourceAudit.blockingMatches(in: writeCallback).isEmpty,
                 "writeConfig has blocking call(s): \(SwiftSourceAudit.blockingMatches(in: writeCallback))")
@@ -386,10 +342,6 @@ struct Release076MainThreadReviewTests {
                 "writeConfig must not run config file I/O on the main queue")
     }
 
-    // MARK: - Item 28: Clipboard history disk I/O & image preparation off main
-
-    /// Item 28. Every clipboard history mutation (`record`, `trim`, `add`, `discard`, `clear`) must enqueue
-    /// disk work and return promptly even while the background `writes` queue is busy reading the history file.
     @Test @MainActor func clipboardHistoryMutationsNeverWaitForDisk() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("clipboard-mut-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -413,7 +365,7 @@ struct Release076MainThreadReviewTests {
                 return state.continuation
             }
             waiter?.resume()
-            _ = gate.wait(timeout: .now() + 3) // Background `writes` queue only; bounded if a mutation regresses.
+            _ = gate.wait(timeout: .now() + 3)
             return try? Data(contentsOf: file)
         })
         defer {
@@ -422,7 +374,6 @@ struct Release076MainThreadReviewTests {
             try? FileManager.default.removeItem(at: folder)
         }
 
-        // Wait until the serial `writes` queue is actively blocked inside `readFile`.
         await withCheckedContinuation { continuation in
             let alreadyStarted = entered.withLock { state -> Bool in
                 if state.started { return true }
@@ -454,7 +405,6 @@ struct Release076MainThreadReviewTests {
         store.waitForWrites()
         #expect(store.items.isEmpty)
 
-        // Generic source check across all mutation methods (excluding the explicit test-only `waitForWrites`).
         let source = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIMEMac/ClipboardHistoryStore.swift"))
         for declaration in ["public func record(", "public func add(", "public func discard(", "public func trim(",
                             "public func clear()", "private func keep(", "private func removeUnlisted()"] {
@@ -464,9 +414,6 @@ struct Release076MainThreadReviewTests {
         }
     }
 
-    /// Item 28. Reading `NSPasteboard` stays on the main thread (it is a single shared AppKit object; off-main reads
-    /// raced main-thread uses and crashed in `-[NSPasteboard _updateTypeCacheIfNeeded]`). What must stay off main is
-    /// image preparation (decoding, thumbnailing, PNG encoding, file writes) through `ClipboardRecorder.imageWork`.
     @Test @MainActor func clipboardPollingDoesNotPrepareImagesInline() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("clipboard-image-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -492,7 +439,7 @@ struct Release076MainThreadReviewTests {
                 let onMain = Thread.isMainThread
                 probe.withLock { $0.preparedOnMain = onMain }
                 if !onMain {
-                    _ = gate.wait(timeout: .now() + 5) // Background worker only; held until poll returns.
+                    _ = gate.wait(timeout: .now() + 5)
                 }
                 return prepare()
             }, { prepared in
@@ -553,8 +500,6 @@ struct Release076MainThreadReviewTests {
         return ClipboardImage(data: data, width: width, height: height)
     }
 
-    /// Item 28. `imageWork` is the existing seam. Keep image preparation pending, then assert the ⌃V lookup returns
-    /// within 60 ms on main. The old semaphore path waits 150 ms even though the panel could show immediately.
     @Test @MainActor func quickClipboardPanelDoesNotWaitForImage() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("clipboard-quick-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -562,19 +507,13 @@ struct Release076MainThreadReviewTests {
         let store = ClipboardHistoryStore(url: folder.appendingPathComponent("history.json"))
         await store.waitForLoad()
         let recorder = ClipboardRecorder(source: ReviewImageSource(), store: store, secureInput: { false }, frontmostApp: { nil })
-        recorder.imageWork = { _, _ in } // Pending image work; no worker or pasteboard is touched.
+        recorder.imageWork = { _, _ in }
         let start = ProcessInfo.processInfo.systemUptime
         _ = recorder.poll(limit: 20, quick: true)
         let elapsed = ProcessInfo.processInfo.systemUptime - start
         #expect(elapsed < 0.06, "quick ⌃V blocked main for \(elapsed) seconds while the image was pending")
     }
 
-    // MARK: - Item 29: English dictionary loader never waited for
-
-    /// Item 29. Runtime check of `RimeService.EnglishLoad` with a gated loader (compiled against the built
-    /// `AllInOneIMERime` module via `SourceCompiler`): `dictionary` returns `nil` promptly on main while
-    /// loading, the loader runs off main, and the dictionary appears once loading finishes. Also checks
-    /// `Rime.swift` generically for any `.wait(`, sleep, or `.sync` on the `englishDictionary` / `EnglishLoad` path.
     @Test func unfinishedEnglishDictionaryNeverWaitsForLoader() throws {
         let run = try EnglishLoadChild.run()
         #expect(run.status == 0, "EnglishLoad runtime probe failed (exit \(run.status)):\n\(run.output)")
@@ -591,7 +530,6 @@ struct Release076MainThreadReviewTests {
             Issue.record("missing BEFORE_ELAPSED measurement:\n\(run.output)")
         }
 
-        // Generic source check on `RimeService.englishDictionary` and `EnglishLoad` (catches any `.wait()`, not just `group.wait()`).
         let rime = SwiftSourceAudit.stripCommentsAndStrings(try CoreCheckout.text("Sources/AllInOneIMERime/Rime.swift"))
         let serviceGetter = try SwiftSourceAudit.body(of: "public var englishDictionary: EnglishDictionary?", in: rime)
         let loadClass = try SwiftSourceAudit.body(of: "final class EnglishLoad:", in: rime)
@@ -606,11 +544,6 @@ struct Release076MainThreadReviewTests {
         }
     }
 
-    // MARK: - Item 30: Keyboard layout lookup cached across keys
-
-    /// Item 30. Runtime check through `KeyboardLayout.Cache`: repeated lookups of an installed or missing
-    /// layout make at most one underlying TIS lookup until invalidated (`forget`), after which exactly one
-    /// more lookup is performed. Also verifies `makeSession` and `typeOut` route through the cache.
     @Test @MainActor func appliedKeyboardLayoutIsReusedAcrossKeys() throws {
         let cache = KeyboardLayout.Cache.shared
         let previous = cache.lookUp
@@ -636,7 +569,6 @@ struct Release076MainThreadReviewTests {
         for _ in 0..<5 { _ = KeyboardLayout.cached(id: "com.example.keylayout.Installed") }
         #expect(lookups.withLock { $0 } == 3, "invalidation must permit exactly one fresh lookup")
 
-        // Follow callers in the executable target (`makeSession` and `typeOut`) and notification wiring in `KeyboardLayout.swift`.
         let controller = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/InputController.swift"))
         let typeOut = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/InputController+TypeOut.swift"))
         let layoutSource = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIMEMac/KeyboardLayout.swift"))
@@ -656,13 +588,7 @@ struct Release076MainThreadReviewTests {
                 "KeyboardLayout.Cache must invalidate on system keyboard input source change notifications")
     }
 
-    // MARK: - Item 31: stopTyping never sleeps on main
-
-    /// Item 31. Runtime test through `TypeOut.Typist.stopping` with a lagging fake field and fake retry loop
-    /// (zero real sleeps), plus generic source checks following `stopTyping` into `InputController+TypeOut.swift`
-    /// and `InputController+Leaving.swift`.
     @Test func stopTypingNeverSleepsOnMain() throws {
-        // Build a deterministic plan containing a slip.
         let plan = TypeOut.plan(for: "hello world", rate: 20, mistakes: true, random: { 0.0 })
         let hasSlip = plan.contains(where: \.isSlip)
         try #require(hasSlip, "deterministic plan must contain a slip")
@@ -676,8 +602,6 @@ struct Release076MainThreadReviewTests {
         }
         try #require(typist.typing.inSlip, "typist should be mid-slip before stopping")
 
-        // Simulate a lagging field (like Chromium) that takes 2 polls to report what was typed, and 1 more
-        // poll to report the typo replacement.
         field.lagReadsRemaining = 2
         var deferredChecks = 0
         let start = ProcessInfo.processInfo.systemUptime
@@ -687,7 +611,6 @@ struct Release076MainThreadReviewTests {
                 settledRest = rest
             } else {
                 deferredChecks += 1
-                // Once the first lag finishes and stopping issues its replacement, add 1 poll of lag for the fix check.
                 if field.replaceCount == 1, !field.addedPostFixLag {
                     field.addedPostFixLag = true
                     field.lagReadsRemaining = 1
@@ -702,7 +625,6 @@ struct Release076MainThreadReviewTests {
         field.type(rest)
         #expect(field.actualText == "hello world", "field text after settling stop: \(field.actualText)")
 
-        // Immediate stop (`waiting: false`) settles on the very first call even while lagging.
         let immediateField = DelayedTypeOutField()
         var immediateTypist = TypeOut.Typist(plan, start: 0, length: 0, proven: true)
         while !immediateTypist.typing.inSlip { _ = immediateTypist.step(in: immediateField) }
@@ -710,7 +632,6 @@ struct Release076MainThreadReviewTests {
         #expect(immediateTypist.stopping(insertingRest: true, in: immediateField, waiting: false) != nil,
                 "stopping(waiting: false) must settle immediately without deferring")
 
-        // Follow `stopTyping` into every file that implements the path.
         let controller = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/InputController.swift"))
         let typeOutHelper = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/InputController+TypeOut.swift"))
         let leavingHelper = SwiftSourceAudit.stripCommentsAndStrings(try Self.source("Sources/AllInOneIME/InputController+Leaving.swift"))
@@ -733,8 +654,6 @@ struct Release076MainThreadReviewTests {
                 "settleStop must defer retries asynchronously rather than sleeping synchronously")
     }
 }
-
-// MARK: - Test doubles & helpers
 
 private final class PasswordReaderProbe: @unchecked Sendable {
     private let state = Locked(initialState: (calls: 0, calledOnMain: false))
@@ -853,8 +772,6 @@ private final class DelayedTypeOutField: TypeOut.Field {
     }
 }
 
-/// Compiles a tiny runtime probe against the built `AllInOneIMERime` module to exercise `RimeService.EnglishLoad`
-/// directly with a gated loader on a real process's main thread.
 private enum EnglishLoadChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
@@ -942,11 +859,7 @@ print("AFTER_HAS_HELLO \(after?.contains("hello") == true)")
 """#
 }
 
-// MARK: - Swift-aware source audit helpers
-
 private enum SwiftSourceAudit {
-    /// Removes Swift comments (`//`, nested `/* ... */`) and string literal text (preserving `\(... )` code
-    /// and balanced braces) so regex and body extraction operate only on live code.
     static func stripCommentsAndStrings(_ source: String) -> String {
         let chars = Array(source)
         let n = chars.count
@@ -975,7 +888,6 @@ private enum SwiftSourceAudit {
                 if chars[i] == "\\" && matches(i + 1, hashes, "#") {
                     let after = i + 1 + hashes
                     if after < n && chars[after] == "(" {
-                        // Enter string interpolation: preserve code inside `\(...)`.
                         i = after + 1
                         out.append(" ")
                         interpolationStack.append(StringFrame(hashes: hashes, multiline: multiline, parenDepth: 1))
@@ -995,13 +907,11 @@ private enum SwiftSourceAudit {
 
         while i < n {
             let c = chars[i]
-            // Line comment
             if c == "/", i + 1 < n, chars[i + 1] == "/" {
                 i += 2
                 while i < n && chars[i] != "\n" { i += 1 }
                 continue
             }
-            // Nested block comment
             if c == "/", i + 1 < n, chars[i + 1] == "*" {
                 var depth = 1
                 i += 2
@@ -1013,7 +923,6 @@ private enum SwiftSourceAudit {
                 out.append(" ")
                 continue
             }
-            // Inside `\(... )` interpolation
             if !interpolationStack.isEmpty {
                 if c == "(" {
                     interpolationStack[interpolationStack.count - 1].parenDepth += 1
@@ -1030,7 +939,6 @@ private enum SwiftSourceAudit {
                     out.append(c); i += 1; continue
                 }
             }
-            // String literal (raw or regular, single-line or multiline)
             if c == "#" || c == "\"" {
                 var h = 0
                 while i + h < n && chars[i + h] == "#" { h += 1 }
@@ -1075,7 +983,6 @@ private enum SwiftSourceAudit {
         matchingDelimiter(open: "{", close: "}", from: opening, in: text)
     }
 
-    /// Skips whitespace and an optional balanced `(...)` argument list to find a trailing `{ ... }` closure.
     private static func trailingClosureRange(after index: String.Index, in text: String) -> ClosedRange<String.Index>? {
         var cursor = index
         while cursor < text.endIndex && text[cursor].isWhitespace { cursor = text.index(after: cursor) }
@@ -1092,8 +999,6 @@ private enum SwiftSourceAudit {
     private static let offMainPattern = #"(?:DispatchQueue\.global\s*\([^)]*\)\s*\.async|\b(?!main\b)[A-Za-z_]\w*\s*\.async|\bTask\.detached)\b"#
     private static let mainCallbackPattern = #"\b(?:DispatchQueue\.main\.async(?:After)?|MainActor\.run)\b"#
 
-    /// Extracts the bodies of any `DispatchQueue.main.async`, `DispatchQueue.main.asyncAfter`, or `MainActor.run`
-    /// closures inside `stripped` (handling nested parentheses such as `deadline: .now() + 0.1`).
     static func nestedMainCallbacks(in stripped: String) -> String {
         guard let regex = try? NSRegularExpression(pattern: mainCallbackPattern) else {
             return ""
@@ -1131,9 +1036,6 @@ private enum SwiftSourceAudit {
         return result
     }
 
-    /// Returns the code that executes on the calling (main) thread: strips closures dispatched asynchronously
-    /// onto background queues (`DispatchQueue.global(...).async`, `<non-main-queue>.async`, `Task.detached`),
-    /// while pulling any nested `DispatchQueue.main.async` / `MainActor.run` blocks back in so they are still audited.
     static func mainThreadCode(in stripped: String) -> String {
         guard let offMainRegex = try? NSRegularExpression(pattern: offMainPattern) else { return stripped }
 
@@ -1160,9 +1062,6 @@ private enum SwiftSourceAudit {
         return result
     }
 
-    /// Returns the code that runs off the main thread inside `DispatchQueue.global(...).async`,
-    /// `<non-main-queue>.async`, or `Task.detached` closures (excluding nested `DispatchQueue.main.async` /
-    /// `MainActor.run` callbacks hopped back to main).
     static func offMainCode(in stripped: String) -> String {
         guard let offMainRegex = try? NSRegularExpression(pattern: offMainPattern) else { return "" }
         var extracted = ""
@@ -1182,8 +1081,6 @@ private enum SwiftSourceAudit {
         return extracted
     }
 
-    /// Separates `<property> = { ... }` from a function body so a stored callback executed on a background queue
-    /// can be audited independently from the caller's synchronous main-thread body.
     static func stripAssignedClosure(_ property: String, in stripped: String) -> (outer: String, closure: String?) {
         let pattern = NSRegularExpression.escapedPattern(for: property) + #"\s*=\s*\{"#
         guard let regex = try? NSRegularExpression(pattern: pattern),
@@ -1198,9 +1095,6 @@ private enum SwiftSourceAudit {
         return (outer, closure)
     }
 
-    /// Generic blocking-call detector: catches any `.wait(`, `Thread.sleep`, `usleep(`, `nanosleep(`,
-    /// `Darwin.sleep(`, bare synchronous `sleep(` (excluding `await sleep(` and `Task.sleep`),
-    /// `DispatchQueue.main.sync`, any `.sync(` / `.sync {`, and `waitUntilExit(`.
     static func blockingMatches(in stripped: String) -> [String] {
         let patterns = [
             #"\.wait\s*\("#,
@@ -1220,7 +1114,6 @@ private enum SwiftSourceAudit {
                 if let range = Range(match.range, in: stripped) { hits.append(String(stripped[range])) }
             }
         }
-        // Catch bare synchronous `sleep(...)` while permitting Swift concurrency `await sleep(...)` and `Task.sleep(...)`.
         if let bareSleep = try? NSRegularExpression(pattern: #"(?:^|[^.\w])sleep\s*\("#) {
             for match in bareSleep.matches(in: stripped, range: fullRange) {
                 guard let range = Range(match.range, in: stripped) else { continue }
@@ -1233,9 +1126,6 @@ private enum SwiftSourceAudit {
         return hits
     }
 
-    /// Classifies every `FocusedField` static member that makes Accessibility IPC calls (`AXUIElement*`, or
-    /// transitively another AX member) by inspecting `FocusedField.swift`. Excludes `AXIsProcessTrusted`, which is
-    /// a local, non-blocking permission check rather than an IPC call to an app.
     static func focusedFieldAXMembers(in rawFocusedFieldSource: String) throws -> Set<String> {
         let stripped = stripCommentsAndStrings(rawFocusedFieldSource)
         let declRegex = try NSRegularExpression(pattern: #"\bstatic\s+(?:func|var)\s+([A-Za-z_]\w*)"#)
@@ -1252,12 +1142,10 @@ private enum SwiftSourceAudit {
         var axMembers: Set<String> = []
         for (name, memberBodies) in bodies {
             let joined = memberBodies.joined(separator: "\n")
-            // Exclude `AXIsProcessTrusted`: it is a local, non-blocking permission check, not an IPC call to an app.
             if joined.contains("AXUIElement") || !blockingMatches(in: joined).isEmpty {
                 axMembers.insert(name)
             }
         }
-        // Transitive closure (e.g. `frame(top:)` and `isSecure()` call `element()`).
         var changed = true
         while changed {
             changed = false
@@ -1276,13 +1164,9 @@ private enum SwiftSourceAudit {
         return axMembers
     }
 
-    /// Finds any direct Accessibility IPC call (`AXUIElement*`) or call to an AX-using `FocusedField.<member>` in
-    /// `mainCode`. Excludes `AXIsProcessTrusted`, which is a local, non-blocking permission check rather than an IPC
-    /// call to the focused app.
     static func axCalls(in mainCode: String, focusedFieldAX: Set<String>) -> [String] {
         var hits: [String] = []
         let fullRange = NSRange(mainCode.startIndex..<mainCode.endIndex, in: mainCode)
-        // Exclude `AXIsProcessTrusted`: it is a local, non-blocking permission check, not an IPC call to an app.
         if let direct = try? NSRegularExpression(pattern: #"\bAXUIElement\w*\b"#) {
             for match in direct.matches(in: mainCode, range: fullRange) {
                 if let r = Range(match.range, in: mainCode) { hits.append(String(mainCode[r])) }
@@ -1299,10 +1183,6 @@ private enum SwiftSourceAudit {
         return hits
     }
 
-    /// Replaces stored closure property defaults (`var`/`let` at type-member scope whose initializer is `{ ... }`
-    /// not immediately invoked with `(`) with `{ }`, and returns the names of any such properties whose default
-    /// closure performs an Accessibility call. Stored defaults are declarations, not calls on main; invocations
-    /// through those seam properties are checked separately by `seamAXCalls`.
     static func stripStoredClosureDefaults(in stripped: String, focusedFieldAX: Set<String>)
         -> (code: String, axProperties: Set<String>) {
         enum Scope { case typeBody, other }
@@ -1389,9 +1269,8 @@ private enum SwiftSourceAudit {
                     }
                     if word == "class" {
                         let next = skipWhitespace(from: wordEnd)
-                        if let (nextWord, _) = readIdentifier(at: next), classModifiers.contains(nextWord) {
-                            // `class func` / `class var`, not a class type declaration.
-                        } else {
+                        let isClassMemberModifier = readIdentifier(at: next).map { classModifiers.contains($0.0) } ?? false
+                        if !isClassMemberModifier {
                             pendingTypeBody = true
                         }
                         out += word
@@ -1406,7 +1285,6 @@ private enum SwiftSourceAudit {
                             if afterEq < stripped.endIndex && stripped[afterEq] == "{",
                                let closeBrace = matchingBrace(from: afterEq, in: stripped) {
                                 let afterClose = skipWhitespace(from: stripped.index(after: closeBrace))
-                                // Keep immediately-invoked closures (`= { ... }()`); strip stored closure defaults.
                                 if afterClose == stripped.endIndex || stripped[afterClose] != "(" {
                                     let closureBody = String(stripped[afterEq...closeBrace])
                                     if !axCalls(in: closureBody, focusedFieldAX: focusedFieldAX).isEmpty {
@@ -1501,7 +1379,6 @@ private enum SwiftSourceAudit {
         var aliases: [BoundSeamAlias] = []
         let fullRange = NSRange(code.startIndex..<code.endIndex, in: code)
 
-        // Single binding: `let read = Self.focusedFieldReaders.isSecure`
         if let single = try? NSRegularExpression(
             pattern: #"\b(?:let|var)\s+([A-Za-z_]\w*)(?:\s*:[^=\n]+)?\s*=\s*(?:Self\.)?([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b(?!\s*\()"#
         ) {
@@ -1521,7 +1398,6 @@ private enum SwiftSourceAudit {
             }
         }
 
-        // Tuple binding: `let (box, held, top, readCaret) = (..., Self.anchorReaders.caret)`
         if let tupleHead = try? NSRegularExpression(pattern: #"\b(?:let|var)\s*\(([^)]+)\)\s*=\s*\("#),
            let memberExpr = try? NSRegularExpression(pattern: #"^(?:Self\.)?([A-Za-z_]\w*)\.([A-Za-z_]\w*)$"#) {
             for match in tupleHead.matches(in: code, range: fullRange) {
@@ -1552,9 +1428,6 @@ private enum SwiftSourceAudit {
         return aliases
     }
 
-    /// Detects calls in `code` made through Accessibility reader seam properties (both direct calls like
-    /// `Self.anchorReaders.caret(...)` / `readers.windowFrame(...)` and calls through local aliases such as
-    /// `let readCaret = Self.anchorReaders.caret; readCaret(...)`).
     static func seamAXCalls(
         in code: String,
         axProperties: Set<String>,
@@ -1592,8 +1465,6 @@ private enum SwiftSourceAudit {
         return hits
     }
 
-    /// Audits `body` (with stored closure defaults already stripped) for any Accessibility call executing
-    /// synchronously on the main thread: direct `AXUIElement*`, `FocusedField.<ax>`, or seam-property calls.
     static func auditMainThreadAX(
         in strippedBody: String,
         focusedFieldAX: Set<String>,
@@ -1604,11 +1475,6 @@ private enum SwiftSourceAudit {
             + seamAXCalls(in: mainCode, axProperties: axSeamProperties)
     }
 
-    /// Audits the real pause-read path (`InputController.fieldReading` and `AutocompleteOverlay.readFieldAfterPause`):
-    /// - `fieldReading` must not wire Accessibility into `passwordField`.
-    /// - `readFieldAfterPause` must never block or invoke Accessibility (directly or via `focusedFieldReaders`) on main.
-    /// - `readFieldAfterPause` must invoke the Accessibility password check off main (`DispatchQueue.global`) and hand
-    ///   `contextAfterPause` a pre-answered closure on main.
     static func auditPauseRead(
         readAfterPause: String,
         fieldReading: String,
@@ -1641,7 +1507,6 @@ private enum SwiftSourceAudit {
             violations.append("readFieldAfterPause calls passwordFieldByAccessibility on main")
         }
 
-        // Verify the off-main dispatched block actually invokes the Accessibility password check.
         let offMain = offMainCode(in: readAfterPause)
         let readerNames = discoverReaderNames(in: readAfterPause, roots: ["focusedFieldReaders"])
         let secureAliases = boundAXAliases(in: readAfterPause, axProperties: ["isSecure"], readerNames: readerNames)
@@ -1656,7 +1521,6 @@ private enum SwiftSourceAudit {
             violations.append("readFieldAfterPause does not run the Accessibility password check off main")
         }
 
-        // Verify `contextAfterPause` on main is given a pre-answered closure.
         let assignsPreAnswered = (try? NSRegularExpression(pattern: #"\.passwordField\s*=\s*\{"#))?
             .firstMatch(in: mainCode, range: NSRange(mainCode.startIndex..<mainCode.endIndex, in: mainCode)) != nil
         if !assignsPreAnswered || !mainCode.contains("contextAfterPause(") {

@@ -4,12 +4,9 @@ import Foundation
 import Testing
 @testable import AllInOneIMERime
 
-/// Uses the real librime and the rime-ice data prepared by `make deps` (rime-data in ThirdParty).
 enum RimeFixture {
     static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    /// Where `make deps` puts librime and rime-ice: $ALLINONEIME_THIRDPARTY if it is set, else the repository's
-    /// ThirdParty. The one rule, as Package.swift, the Makefile and Scripts/make-dmg.sh have it.
     static let thirdParty: URL = {
         if let given = ProcessInfo.processInfo.environment["ALLINONEIME_THIRDPARTY"], !given.isEmpty {
             return URL(fileURLWithPath: given, isDirectory: true)
@@ -17,23 +14,15 @@ enum RimeFixture {
         return root.appendingPathComponent("ThirdParty", isDirectory: true)
     }()
     static let sharedData = thirdParty.appendingPathComponent("rime-data")
-    /// `make test` (which runs `make deps` first) sets ALLINONEIME_REQUIRE_RIME_DATA: there, missing data is a failure,
-    /// not a skip.
     static var dataRequired: Bool { ProcessInfo.processInfo.environment["ALLINONEIME_REQUIRE_RIME_DATA"] == "1" }
-    /// librime's user folder: one per test process, so that runs in two checkouts at once don't use (and
-    /// delete) the same one. Removed when the process exits.
     static let userData = TestScratch.temporary("allinoneime-rime-tests-\(ProcessInfo.processInfo.processIdentifier)")
 
-    /// Starts librime once per test process; returns the deployment time.
     static let startup: Result<TimeInterval, Error> = {
         do {
             guard FileManager.default.fileExists(atPath: sharedData.appendingPathComponent("build/rime_ice.table.bin").path) else {
                 throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: sharedData.path + " (run `make deps`)"])
             }
-            // Left by an earlier process with the same id that didn't get to exit (a crash): start fresh.
             try? FileManager.default.removeItem(at: userData)
-            // Registered before librime starts: exit handlers run last first, so what librime sets up from here
-            // on is torn down before its folder goes.
             atexit { try? FileManager.default.removeItem(at: RimeFixture.userData) }
             let started = Date()
             try RimeService.shared.start(sharedDataDir: sharedData, userDataDir: userData, logDir: nil)
@@ -59,14 +48,12 @@ func key(_ char: Character, code: UInt16 = 0, modifiers: KeyModifiers = []) -> K
 let space = KeyEvent(keyCode: VirtualKey.space, characters: " ")
 let enter = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r")
 
-/// "@i" and Tab: an @improve draft ("@improve "), whose sentence the action key then sends.
 func startImprove(_ composer: Composer) {
     _ = composer.handleKeyDown(KeyEvent(keyCode: 0x13, characters: "@", modifiers: .shift))
     _ = composer.handleKeyDown(key("i"))
     _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
 }
 
-/// Sends text through the same keysym mapping the input method uses.
 func type(_ text: String, into session: RimeSession) {
     for ch in text {
         let event = ch == " " ? space : key(ch)
@@ -106,7 +93,7 @@ struct RimeEngineTests {
 
     @Test func punctuationRawInputAndLatinMode() throws {
         let s = try RimeFixture.session()
-        #expect(s.processKey(0x2C, mask: 0))  // ','
+        #expect(s.processKey(0x2C, mask: 0))
         #expect(s.takeCommit() == "，")
 
         type("hello", into: s)
@@ -115,12 +102,11 @@ struct RimeEngineTests {
 
         s.setAsciiMode(true)
         #expect(s.snapshot().isAsciiMode)
-        #expect(!s.processKey(0x61, mask: 0))  // 'a' goes to the application
+        #expect(!s.processKey(0x61, mask: 0))
         s.setAsciiMode(false)
         #expect(!s.snapshot().isAsciiMode)
     }
 
-    /// rime-ice's date translator is a Lua script: this proves the bundled plugins load.
     @Test func luaPluginsLoad() throws {
         let s = try RimeFixture.session()
         type("rq", into: s)
@@ -151,7 +137,6 @@ struct RimeEngineTests {
         try Data("user database".utf8).write(to: database)
         try RimeService.prepareLunarDatabase(sharedDataDir: RimeFixture.sharedData, userDataDir: user)
         #expect(try String(contentsOf: database, encoding: .utf8) == "user database")
-        // Other schemas need no lunar database: a shared folder without it still starts normally.
         try RimeService.prepareLunarDatabase(sharedDataDir: folder.appendingPathComponent("missing"), userDataDir: user)
     }
 
@@ -178,8 +163,6 @@ struct RimeEngineTests {
         #expect(composer.phase == .translating(id: 1))
     }
 
-    /// ⌥Space with real librime: it converts the pinyin still being typed and sends the sentence;
-    /// Space picks words and, once nothing is left to convert, types a space.
     @Test func optionSpaceActsWithTheRealEngine() throws {
         let optionSpace = KeyEvent(keyCode: VirtualKey.space, characters: "\u{A0}", charactersIgnoringModifiers: " ",
                                    modifiers: .option)
@@ -189,21 +172,19 @@ struct RimeEngineTests {
         let r = composer.handleKeyDown(optionSpace)
         #expect(r.handled && r.effects.first == .startConversion(input: "我今天有点不舒服", id: 1))
         #expect(composer.phase == .translating(id: 1) && !composer.engineState.isComposing)
-        // Back to the draft: ⌫ on the conversation's empty line (Esc closes it, 0.7.8).
         _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
 
         for ch in "xiangqingjia" { _ = composer.handleKeyDown(key(ch)) }
-        _ = composer.handleKeyDown(space)  // picks the words
+        _ = composer.handleKeyDown(space)
         let typed = composer.draft
         #expect(typed.hasPrefix("@improve 我今天有点不舒服") && !composer.engineState.isComposing)
-        _ = composer.handleKeyDown(space)  // nothing left to convert: a space
+        _ = composer.handleKeyDown(space)
         #expect(composer.draft == typed + " " && composer.phase == .drafting)
         #expect(composer.handleKeyDown(optionSpace).effects.first
                 == .startConversion(input: String(typed.dropFirst("@improve ".count)), id: 2))
         composer.engine?.clearComposition()
     }
 
-    /// The defaults with real librime: a regular input method, and ⏎ runs an @ command.
     @Test func regularInputMethodWithAtCommandsWithTheRealEngine() throws {
         let composer = Composer(engine: try RimeFixture.session())
         #expect(composer.actionKey == .enter)
@@ -218,8 +199,6 @@ struct RimeEngineTests {
         composer.engine?.clearComposition()
     }
 
-    /// With real librime: a second "@" inside a command's text brings up the commands that run there,
-    /// letters for the symbol, Chinese again after it.
     @Test func commandInsideATextWithTheRealEngine() throws {
         let engine = try RimeFixture.session()
         let composer = Composer(engine: engine)
@@ -250,8 +229,6 @@ struct RimeEngineTests {
         composer.engine?.clearComposition()
     }
 
-    /// An @improve command with real librime: Return converts the pinyin still being typed and sends
-    /// it; ⇧Return keeps the letters as typed.
     @Test func returnActsWithTheRealEngine() throws {
         let composer = Composer(engine: try RimeFixture.session())
         #expect(composer.actionKey == .enter)
@@ -259,18 +236,17 @@ struct RimeEngineTests {
         for ch in "wojintianyoudianbushufu" { _ = composer.handleKeyDown(key(ch)) }
         let r = composer.handleKeyDown(enter)
         #expect(r.handled && r.effects.first == .startConversion(input: "我今天有点不舒服", id: 1))
-        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))  // back to the draft
+        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
         let shiftReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
         let asTyped = composer.handleKeyDown(shiftReturn)
         #expect(asTyped.effects.contains(.commit("@improve 我今天有点不舒服")) && composer.phase == .idle)
         startImprove(composer)
         for ch in "nihao" { _ = composer.handleKeyDown(key(ch)) }
         _ = composer.handleKeyDown(shiftReturn)
-        #expect(composer.draft == "@improve nihao")  // librime's Return: the letters as typed
+        #expect(composer.draft == "@improve nihao")
         composer.engine?.clearComposition()
     }
 
-    /// An Option tap with real librime: it converts the pinyin and sends it.
     @Test func optionTapActsWithTheRealEngine() throws {
         let composer = Composer(engine: try RimeFixture.session(), actionKey: .optionTap)
         #expect(composer.actionKey == .optionTap)
@@ -284,8 +260,6 @@ struct RimeEngineTests {
         composer.engine?.clearComposition()
     }
 
-    /// ⇧Space with real librime is Space: it picks the candidate, in a command too, and with nothing
-    /// pending it is the app's.
     @Test func shiftSpaceIsSpaceWithTheRealEngine() throws {
         let composer = Composer(engine: try RimeFixture.session())
         let shiftSpace = KeyEvent(keyCode: VirtualKey.space, characters: " ", modifiers: .shift)
@@ -301,8 +275,6 @@ struct RimeEngineTests {
         composer.engine?.clearComposition()
     }
 
-    /// English mode in real librime: letters, capitals and punctuation collect into an @improve
-    /// command, a double Space sends it (`space` action key), ⇧Return inserts it as typed.
     @Test func englishModeDraftsWithTheRealEngine() throws {
         let composer = Composer(engine: try RimeFixture.session(), actionKey: .space)
         composer.setInputMode(.english)
@@ -318,14 +290,13 @@ struct RimeEngineTests {
         #expect(composer.draft == "@improve Hi, team" && composer.isLatinDraft)
         _ = composer.handleKeyDown(space)
         #expect(composer.handleKeyDown(space).effects.first == .startConversion(input: "Hi, team", id: 1))
-        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))  // back to the draft
+        _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
         let r = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift))
         #expect(r.handled && r.effects.contains(.commit("@improve Hi, team ")))
         composer.setInputMode(.chinese)
         #expect(!composer.engineState.isAsciiMode)
     }
 
-    /// rime-ice rejects keys carrying the Caps Lock mask; turning Caps Lock on mid-word must not freeze it.
     @Test func capsLockMidCompositionKeepsEditing() throws {
         let composer = Composer(engine: try RimeFixture.session())
         for ch in "nihao" { _ = composer.handleKeyDown(key(ch)) }
@@ -337,7 +308,6 @@ struct RimeEngineTests {
         #expect(r.effects.contains(.commit("你好")))
     }
 
-    /// A Shift tap after picking part of the input keeps the picked word (librime's commit_code).
     @Test func shiftTapKeepsPickedWords() throws {
         let composer = Composer(engine: try RimeFixture.session())
         for ch in "nihaoma" { _ = composer.handleKeyDown(key(ch)) }
@@ -359,7 +329,6 @@ struct RimeEngineTests {
         #expect(!composer.engineState.isComposing)
     }
 
-    /// librime reuses session ids after a redeploy; an old session must never act on a new one.
     @Test func redeployInvalidatesOldSessions() throws {
         var old: RimeSession? = try RimeFixture.session()
         RimeService.shared.redeploy()
@@ -367,13 +336,12 @@ struct RimeEngineTests {
         #expect(RimeService.shared.waitUntilReady(timeout: 120))
         let fresh = try #require(RimeService.shared.makeSession())
         #expect(old?.isValid == false)
-        old = nil  // its deinit must not destroy `fresh`, even if librime reused the id
+        old = nil
         #expect(fresh.isValid)
         type("nihao", into: fresh)
         #expect(fresh.snapshot().candidates.first?.text == "你好")
     }
 
-    /// Fuzzy pinyin: with n ↔ l, "lan" also offers the nan words (难, 南, 男); off again, it doesn't.
     @Test func fuzzyPinyinWithTheRealEngine() throws {
         _ = try RimeFixture.startup.get()
         let schema = RimeFixture.sharedData.appendingPathComponent("rime_ice.schema.yaml")

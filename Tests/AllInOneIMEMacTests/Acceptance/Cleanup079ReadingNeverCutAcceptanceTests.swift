@@ -1,25 +1,6 @@
 import Foundation
 import Testing
 
-// Acceptance tests for the UI cleanup of 0.7.9, round 1, requirement R10 ("A candidate's reading is never cut"), written
-// from the spec (aio-notes/cleanup079/SPEC-r1.md, R10) by a separate agent (AGENTS.md rule 11): the implementer never
-// edits this file; if a test looks wrong, say so in the PR.
-//
-// R10.1 In the candidate strip (`PanelModel.horizontal`), when a candidate and its grey reading (the row's `comment`,
-//       "[wo shi yi ge zhong guo ren]") together are wider than the cell allows, the reading is not drawn (today it is
-//       cut: "[wo shi yi ge zhong guo r…").
-// R10.2 The candidate itself is drawn in full when it fits the cell alone; a candidate wider than the cell alone is cut
-//       with "…" as today.
-// R10.3 A reading that fits is drawn as today.
-// Must not change: the Core row still holds the reading (VoiceOver reads it); the cell widths' limits.
-//
-// How it is seen: the Mac's real CandidateView, compiled with AppKit into a small program as CandidatePanelLayoutTests
-// and PanelContrastTests do, shows one strip in which the same candidate comes twice, once with a reading too long to fit
-// beside it and once with none. The reading not drawn means the two cells are drawn alike: the same text frame, no cut
-// (`RowLayout.cut` nil), and the same pixels beside their number keycaps (both not highlighted, rendered with
-// `cacheDisplay`; the keycaps, 2 and 3, differ). Neither is the first cell (the first may be as wide as the row:
-// `cellTextLimit`). A reading that fits widens its cell beside its twin without one; a candidate too long alone is
-// still cut (`cut` set).
 @Suite(.serialized)
 struct Cleanup079ReadingNeverCutAcceptanceTests {
     @Test func aReadingTooLongBesideItsCandidateIsNotDrawn() throws {

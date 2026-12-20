@@ -1,7 +1,3 @@
-// The ways of Review076ThirdPassTests in the child process of Review076SecondPassChild (compiled into it, after the
-// acceptance harness's `P2` and before that suite's dispatch, which asks `P2.third` for a way it doesn't know): what the
-// third review of the 0.7.6 review's fixes found in the input method's own code.
-
 enum Review076ThirdPassChild {
     static let ways = #"""
 

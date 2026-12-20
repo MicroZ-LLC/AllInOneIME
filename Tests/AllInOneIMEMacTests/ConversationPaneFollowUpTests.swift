@@ -4,8 +4,6 @@ import ApplicationServices
 import Foundation
 import Testing
 
-/// The follow-up review of the conversation walk (0.7.7, revision 8): where the field's pane ends, and what the walk does
-/// with what it can't tell in time.
 struct ConversationPaneFollowUpTests {
     let en = InterfaceWords(language: "en")
     static let slack = "com.tinyspeck.slackmacgap"
@@ -15,7 +13,6 @@ struct ConversationPaneFollowUpTests {
         return walk.source(above: try focused ?? #require(tree.focused))
     }
 
-    /// What the reader gives a chat app (`FrontContextWays`): the conversation, never its window's text.
     func front(_ tree: FixtureTree) throws -> FrontContext? {
         let read = try walk(tree)
         return FrontContextWays.context(app: Self.slack, name: "Chat", read: read) {
@@ -24,16 +21,11 @@ struct ConversationPaneFollowUpTests {
         }
     }
 
-    /// The elements (by number) whose text `source` holds.
     func elements(_ source: FrontContext.Source?) -> [Int] {
         guard let source else { return [] }
         return FixtureTree.elements(in: FrontContext(app: "Chat", source: source).text(limit: ReplyContext.Limits.message)).sorted()
     }
 
-    // MARK: Finding 1: threads in one flat list
-
-    /// Two threads in one flat list (as Slack's Threads view may be: each thread's heading, root, replies, then a footer
-    /// holding its composer): the second thread's composer has its own thread's messages, never the first thread's.
     @Test(arguments: [true, false])
     func aThreadsComposerStopsAtTheThreadBefore(ids: Bool) throws {
         func id(_ seconds: Int) -> String { ids ? " id=threads-list_\(seconds).000100" : "" }
@@ -71,10 +63,6 @@ struct ConversationPaneFollowUpTests {
         #expect(read == (ids ? [19, 20, 22, 23] : [17, 19, 20, 22, 23]))
     }
 
-    // MARK: Finding 2: a short bar between the composer and its list
-
-    /// A reply bar of two short pieces ("Replying to", "Ann") between a page's composer and its list: the list's rows
-    /// are the conversation, the bar none of it.
     @Test func aTwoPieceReplyBarInAPageKeepsTheList() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -98,7 +86,6 @@ struct ConversationPaneFollowUpTests {
         #expect(elements(source) == [6, 8, 10], "\(elements(source))")
     }
 
-    /// The same in a native chat (Telegram's reply panel over its table of messages): the table's rows, not nothing.
     @Test func aTwoPieceReplyBarInANativeChatKeepsTheList() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T8|nl=0
@@ -128,10 +115,6 @@ struct ConversationPaneFollowUpTests {
         #expect(elements(source) == [7, 8, 11, 12, 15, 16], "\(elements(source))")
     }
 
-    // MARK: Finding 3: another pane inside a plain group
-
-    /// A navigation, a complementary pane or a dialog in a plain group beside an empty new chat: never read, at any
-    /// depth; the chat app gives nothing.
     @Test(arguments: ["AXLandmarkNavigation", "AXLandmarkComplementary", "AXApplicationDialog"])
     func anotherPaneInAPlainGroupIsNeverRead(subrole: String) throws {
         let tree = FixtureTree("""
@@ -155,10 +138,6 @@ struct ConversationPaneFollowUpTests {
         #expect(context == nil, "the window: \(context.map { $0.chip(en) } ?? "")")
     }
 
-    // MARK: Finding 4: what can't be told in time
-
-    /// A sidebar's list of conversations (`sidebar`: its subrole) beside the pane (`pane`: its subrole) of a new chat's
-    /// composer, nothing above it yet.
     static func newChat(sidebar: String, pane: String) -> String {
         """
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -178,8 +157,6 @@ struct ConversationPaneFollowUpTests {
         """
     }
 
-    /// The way up cut short (a parent not told in time below the page): the field isn't walked by a native window's
-    /// rules, which read the sidebar's conversations; the chat app gives nothing.
     @Test func aWayUpCutShortReadsNothing() throws {
         var tree = FixtureTree(Self.newChat(sidebar: "/AXLandmarkNavigation", pane: "/AXApplicationDialog"))
         tree.leaveUnanswered(kAXParentAttribute, of: 2)
@@ -189,8 +166,6 @@ struct ConversationPaneFollowUpTests {
         #expect(context == nil, "the window: \(context.map { $0.chip(en) } ?? "")")
     }
 
-    /// A subrole not told in time, of a pane beside the field's (the navigation: element 3) or of the field's own pane
-    /// (its dialog: element 11): no end of the pane is guessed past it; the chat app gives nothing.
     @Test(arguments: [3, 11])
     func aPanesSubroleNotToldReadsNothing(element: Int) throws {
         var tree = FixtureTree(element == 3 ? Self.newChat(sidebar: "/AXLandmarkNavigation", pane: "")

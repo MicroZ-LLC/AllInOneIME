@@ -3,15 +3,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// Follow-up D/E of 0.7.8's review, the diagnostics' findings (E5, E6), each reproduced before it is fixed.
-
-/// E5: the input method's watch (`StallWatch.standard`: slow from a quarter second, a stall from 1 s) with the input
-/// method's ticks (HangLog's, an eighth of a second apart). A wait answered past the limit is a stall whether or not a
-/// tick came between the limit and the answer: classified by how long it took, never as slow.
 struct FollowUpDEStallClassificationTests {
-    /// The main thread answers 1.02 s after the ping, past the 1 s limit, before the tick that would have told the stall
-    /// (due at 1 s, late by its timer's leeway: the last one came at 0.875 s): what is told is a stall of 1.02 s (its
-    /// end, or the stall itself), not "slow".
     @Test func aWaitPastTheLimitAnsweredBeforeTheNextTickIsAStallNotSlow() {
         var watch = StallWatch.standard
         #expect(watch.tick(now: 0) == (true, nil))
@@ -28,8 +20,6 @@ struct FollowUpDEStallClassificationTests {
         }
     }
 
-    /// The same on a busy Mac, its ticks a quarter second apart and the one after 0.95 s not in yet: a wait answered
-    /// after 1.15 s is a stall, not slow.
     @Test func aWaitPastTheLimitIsAStallWhereverTheTicksFall() {
         var watch = StallWatch.standard
         #expect(watch.tick(now: 0) == (true, nil))
@@ -45,8 +35,6 @@ struct FollowUpDEStallClassificationTests {
         }
     }
 
-    /// The control (passes today, and must after the fix): a wait under the limit is still slow, and a wait told as a
-    /// stall at a tick still ends as recovered.
     @Test func aWaitUnderTheLimitIsStillSlowAndATickToldStallStillRecovers() {
         var watch = StallWatch.standard
         _ = watch.tick(now: 0)
@@ -57,10 +45,6 @@ struct FollowUpDEStallClassificationTests {
     }
 }
 
-/// E6: a complete crash report of the input method's, already in DiagnosticReports when the input method starts (the
-/// crash before this launch, its report written by then), is in `RecentProblems` at once, so a `@reportissue` right
-/// after the launch tells it. The child is HangLog.swift itself with a few lines of the test's, in a home of its own (its
-/// own DiagnosticReports folder): nothing of the Mac's is read.
 struct FollowUpDECrashReportTests {
     @Test func aCompleteCrashReportPresentAtLaunchReachesRecentProblemsAtOnce() async throws {
         let report = try await FollowUpDEHangLogChild.run()
@@ -74,9 +58,6 @@ struct FollowUpDECrashReportTests {
     }
 }
 
-/// HangLog.swift compiled with a `main` of the test's (`program`): it writes a complete crash report into its own
-/// DiagnosticReports, modified two minutes before it starts HangLog, then looks at `RecentProblems` every 50 ms for 10 s.
-/// Told back as "REPORT key=value" lines.
 enum FollowUpDEHangLogChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 

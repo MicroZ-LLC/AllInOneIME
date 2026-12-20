@@ -2,45 +2,11 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// WeChat 4.2 (`com.tencent.xinWeChat`, `FieldInfo.tellsNoField`), seen on screen: `hello wrold` selected in the message
-// box, the command trigger `~`, `improve`, ⏎ ⏎, result 1 picked, ⏎. Expected: the result in place of the selected text.
-// Seen: `hello wroldHello, world.`, the result at the caret, before PR #213 and after it. The trigger key marks the
-// selected text in its own place and commits it as it was (`draftKeyMark`, `markKeyAddingNothing`: the log's "marked …
-// in place of 11"), so WeChat's own selection is a caret after it. WeChat honours a replacement range, an insert's and a
-// mark's alike, only where it is what the field has selected now (the trigger key's mark was: the text was selected);
-// with a caret it ignores the range and puts the text in at the caret. So PR #213's mark over the selection's range
-// (`markRow` with it, "13 UTF-16 units in place of 11" in the log) went in at the caret too.
-//
-// Expected (the spec): in an app that tells no field, a result in place of the selection the trigger key marked
-// (`selectionMarked`), where the field still holds that text in that range with the caret right after it, first has
-// the field select that text again: the controller's `selectBackwards` (Shift+← posted once per character, the selected
-// text's `Character` count), the field's selected range then waited for (on the main run loop, about 0.5 s at most)
-// until it is that range, and the result inserted with no range (`insertText(_:replacementRange:)` with `NSNotFound`),
-// which replaces what is selected. Where the field doesn't select it within the wait, the result goes in as today
-// (inserted with the range: at the caret), never in place of other text. Where the field no longer holds the text
-// there, nothing is selected and the result goes in as today; where the caret isn't right after it, nothing is selected
-// either (the session gives the command up: `SessionText.selectionUnchanged`). A kept draft restored
-// (the focus lost and back: a new field session) still replaces. Nothing else changes: another app's result still goes
-// in with `insertText` over the range; Esc on a command on the selection leaves the text; WeChat isn't learned as an app
-// whose selection isn't used (`LearnedStore.turnSelectionOff`) by such a replace.
-//
-// The input method's own controller, as Issue58Tests runs it: Sources/AllInOneIME compiled into a child with main.swift's
-// dispatch replaced, its keys pressed through `handle(_:client:)` into a field of the child's own (`ReplaceField`:
-// WeChat's message box as above, or TextEdit's NSTextView), the result from a stand-in for the on-device model (nothing
-// sent anywhere), `selectBackwards` replaced by Shift+← the field gets a little later, one key at a time. No key tap, no
-// key posted, no Accessibility (stubbed off: nothing read of the Mac's own apps), secure input off, the child's home and
-// keychain its own.
-//
-// 0.7.8 (AI commands, spec rules 7 and 16): `@improve` runs in the conversation; the result is picked there (⇧⏎ inserts
-// version 1, `Hello, world.`) and replaces the selected range as before.
-
 @Suite(.serialized)
 struct WeChatSelectionReplaceAcceptanceTests {
     static let selected = "hello wrold", result = "Hello, world."
     static let weChat: Result<WeChatReplaceChild.Report, Error> = Result { try WeChatReplaceChild.run("wechat") }
 
-    /// The run as seen on screen: the trigger key marked the selected text in its own place and committed it (the
-    /// caret after it), the draft started on it, the model's result was picked.
     static func expectTheRunSeenOnScreen(_ report: WeChatReplaceChild.Report, text: String = selected, range: String = "{0, 11}",
                                          after: String = "{11, 0}") {
         #expect(report["triggerCalls"]?.contains("mark \(text)@\(range) [selected \(range)]") == true
@@ -49,8 +15,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
         #expect(report["selectionRead"] == text && report["picked"] == Self.result, "\(report)")
     }
 
-    /// The result replaces the selected text: the field made to select it again (Shift+← once per character), then the
-    /// result inserted with no range over that selection; never at the caret.
     @Test func inWeChatThePickedResultReplacesTheSelectedText() throws {
         let report = try Self.weChat.get()
         Self.expectTheRunSeenOnScreen(report)
@@ -61,8 +25,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
                 "the result wasn't inserted with no range over the selection made again: \(report)")
     }
 
-    /// The same replace leaves WeChat's selection in use: not learned as an app whose field didn't take a result in
-    /// place of the selection (read back after `replacementChecks`), and the trigger on a new selection takes it.
     @Test func inWeChatSuchAReplaceDoesNotTurnTheSelectionOff() throws {
         let report = try Self.weChat.get()
         #expect(report["selectionOff"] == "false", "WeChat learned as an app whose selection isn't used: \(report)")
@@ -70,8 +32,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
                 "the trigger on a new selection in WeChat didn't take it: \(report)")
     }
 
-    /// The focus lost and back while `~improve` is written on the selection: the draft kept and shown again, in a new
-    /// field session, the field as it was. The picked result still replaces the selected text.
     @Test func inWeChatAKeptDraftRestoredStillReplacesTheSelectedText() throws {
         let report = try WeChatReplaceChild.run("wechat-kept")
         Self.expectTheRunSeenOnScreen(report)
@@ -81,8 +41,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
         #expect(report["selectBackwards"] == "11", "\(report)")
     }
 
-    /// Selected text whose characters aren't one UTF-16 unit each (`你好 😀` after `Hi `: 4 characters, 5 units): the
-    /// field is moved back by its characters, as Shift+← moves, and only it is replaced.
     @Test func inWeChatMultiByteSelectedTextIsSelectedAgainByItsCharacters() throws {
         let report = try WeChatReplaceChild.run("wechat-multibyte")
         Self.expectTheRunSeenOnScreen(report, text: "你好 😀", range: "{3, 5}", after: "{8, 0}")
@@ -90,9 +48,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
         #expect(report["document"] == "Hi \(Self.result)" && report["marked"] == "", "\(report)")
     }
 
-    /// WeChat's field no longer holding the selection's text at its range when the result is picked: nothing is
-    /// selected or marked over that range (it would take out text that isn't the selection); the result goes in as
-    /// today, at the caret, nothing taken out.
     @Test func inWeChatAFieldNoLongerHoldingTheSelectionGetsTheResultAsToday() throws {
         let report = try WeChatReplaceChild.run("wechat-changed")
         #expect(report["picked"] == Self.result, "\(report)")
@@ -102,9 +57,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
         #expect(report["document"] == "HELLO WROLD\(Self.result)" && report["marked"] == "", "\(report)")
     }
 
-    /// The text still there but the caret no longer right after it (in the middle of it): Shift+← from there would
-    /// select other text, so nothing is selected backwards; the command is given up, as the session has it for a
-    /// selection changed since (`SessionText.selectionUnchanged`), and the field keeps its text.
     @Test func inWeChatACaretNoLongerAfterTheSelectionSelectsNothingAndLosesNothing() throws {
         let report = try WeChatReplaceChild.run("wechat-caret-moved")
         Self.expectTheRunSeenOnScreen(report)
@@ -112,8 +64,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
         #expect(report["document"] == Self.selected && report["marked"] == "", "\(report)")
     }
 
-    /// A field that never selects the text again (Shift+← not followed): after the wait the result goes in as today,
-    /// with the range (at the caret), the selected text kept and nothing left marked.
     @Test func inWeChatAFieldThatDoesNotSelectTheTextAgainLosesNothing() throws {
         let report = try WeChatReplaceChild.run("wechat-unmoved")
         Self.expectTheRunSeenOnScreen(report)
@@ -122,8 +72,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
         #expect(report["document"] == "\(Self.selected)\(Self.result)" && report["marked"] == "", "\(report)")
     }
 
-    /// Another app (TextEdit's NSTextView, which honours an insert's range): the result goes in with `insertText` over
-    /// the selection's range, never marked, nothing selected backwards, as today.
     @Test func anotherAppStillGetsTheResultInsertedOverTheRange() throws {
         let report = try WeChatReplaceChild.run("textedit")
         #expect(report["selectionRead"] == Self.selected && report["picked"] == Self.result, "\(report)")
@@ -133,8 +81,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
         #expect(report["document"] == Self.result && report["marked"] == "", "\(report)")
     }
 
-    /// Esc on `~improve` written on WeChat's selection: the selected text as it was, nothing left marked, nothing
-    /// selected backwards.
     @Test func inWeChatEscLeavesTheSelectedText() throws {
         let report = try WeChatReplaceChild.run("wechat-esc")
         #expect(report["selectionRead"] == Self.selected && report["composing"] == "false", "\(report)")
@@ -146,7 +92,6 @@ struct WeChatSelectionReplaceAcceptanceTests {
 enum WeChatReplaceChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
-    /// What the child told: its "KV key value" lines.
     struct Report: CustomStringConvertible {
         var values: [String: String]
         subscript(key: String) -> String? { values[key] }

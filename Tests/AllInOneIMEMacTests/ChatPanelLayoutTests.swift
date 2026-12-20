@@ -2,61 +2,36 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// An `@question` conversation drawn as a chat on the Mac's panel (0.7.8: `PanelModel.chat`, `ChatPanelLook`): the panel
-/// as tall as the current round, the earlier rounds above it out of view (the rows moved up by them), the line of input
-/// under the rows and above the footer, an earlier row highlighted brought into view, the wheel moving them and typing
-/// bringing the current round back; a very long round no taller than the panel gets. The panel's sources and the chat's
-/// are compiled with the core into a small program, as CandidatePanelLayoutTests does (offscreen windows only). With
-/// ALLINONEIME_RENDER_CHAT set to a folder, it also writes the panel as PNGs there, light and dark, to look at:
-///
-///     swift build --build-tests && ALLINONEIME_RENDER_CHAT=/tmp/chat swift test --skip-build --filter ChatPanelLayoutTests
 @Suite(.serialized)
 struct ChatPanelLayoutTests {
     @Test func theChatIsSizedToItsCurrentRoundWithTheEarlierOnesAbove() throws {
         try Self.run("sizes")
     }
 
-    /// Review of 0.7.8: a long conversation (40 rounds) draws only the rows in view, and lays its rows out again (a key
-    /// typed on the line, a piece of an answer) from their sizes measured once.
     @Test func onlyTheRowsInViewAreDrawnTheirSizesMeasuredOnce() throws {
         try Self.run("drawn")
     }
 
-    /// Review of 0.7.8: every row a digit picks shows its digit: an answer's (each round's, while the latest offered no
-    /// versions) on a keycap in its badge's place, as a version's; one no digit picks keeps its badge.
     @Test func everyRowADigitPicksShowsItsDigit() throws {
         try Self.run("digits")
     }
 
-    /// Review of 0.7.8: a drag over a long answer lays its text out once for the press (not on each move of the mouse),
-    /// redraws only that row as it goes, and tells the selection once, as the button goes up.
     @Test func aDragLaysTheRowOutOnceAndRedrawsOnlyIt() throws {
         try Self.run("drag")
     }
 
-    /// Review of 0.7.8: a conversation that goes (its first answer failed, the panel hidden) while the mouse drags over it
-    /// takes the drag with it: the next one draws nothing selected.
     @Test func aDragEndsWithTheConversation() throws {
         try Self.run("gone")
     }
 
-    /// Review of 0.7.8: rows the wheel moved up stay there when a drag in an earlier round takes the line's selection away.
     @Test func aDragKeepsTheRowsWhereTheWheelPutThem() throws {
         try Self.run("keep")
     }
 
-    /// M2, M8: the mouse's events handed to the application as the window server's are (`NSApp.sendEvent`: the panel's
-    /// window finds the view under the press, and sends the drag and the release to it), on the panel that never becomes
-    /// key: a drag selects and picks nothing, a click on a version picks it, and the panel is still not key. (Events posted
-    /// to the window server need the Accessibility permission, which a test run doesn't have.)
     @Test func theApplicationsOwnDispatchDragsAndClicksOnTheNeverKeyPanel() throws {
         try Self.run("routed")
     }
 
-    /// Owner 2026-12-15: the conversation's button ("↗ Continue in Claude") at the right end of the title's line, clear of
-    /// the title, inside the panel; a click on it tells `handoff(0)` (⌘⏎'s first without the list) and picks no row; VoiceOver
-    /// has it as a button whose press does the same, its tooltip the hint; the panel never key. Rendered in Chinese and
-    /// English, light and dark (ALLINONEIME_RENDER_CHAT).
     @Test func theContinueButtonSitsAtTheTitlesEndAndClicksThrough() throws {
         try Self.run("continue")
     }

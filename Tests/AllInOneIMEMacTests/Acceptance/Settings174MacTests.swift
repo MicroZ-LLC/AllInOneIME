@@ -2,20 +2,6 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// #174's headless seam is the page's `AIPickerState`: `choosing: Bool`, `visibleGroups`,
-/// `scrollTarget: AIChoice?`, `change()`, `cancel()`, `pick(_:)`, `pageLeft()`, and
-/// `show(search:target:)`. `visibleGroups` is empty while collapsed and equals `AIChoice.groups`
-/// while choosing. `pageLeft()` collapses choosing and clears `scrollTarget` when leaving the
-/// page; `cancel()` and `pick(_:)` collapse and clear `scrollTarget`; `show(search:target:)`
-/// collapses when `search` and `target` are `nil` or name the current AI, and opens choosing for
-/// a generic AI search (`"Choose the AI"` / `"选择 AI"`) or another AI.
-/// `SettingsModel.aiPageShown()` checks only the visible CLIs through an injectable
-/// `cliChecks: ([SessionAgent]) -> Void` closure (none when collapsed with a non-CLI provider,
-/// only the chosen CLI when collapsed with a CLI, and all offered CLIs while choosing). The view
-/// calls it on page entry and when choosing changes. The Cancel button in `AIPicker.swift` carries
-/// `.keyboardShortcut(.cancelAction)` on the same `Button` statement so Esc takes the same
-/// `cancel()` path. These seams let the real page state be tested with no window server, user
-/// config, CLI, or network request.
 @Suite(.serialized)
 struct Settings174MacTests {
     @Test func collapsedPageAndChoosingShowTheRightChoices() throws {

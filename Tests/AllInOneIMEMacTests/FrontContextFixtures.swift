@@ -1,12 +1,4 @@
-/// Accessibility trees read from real apps on 2026-12-05 for the on-screen check of the window in front (0.7.7,
-/// revision 7), as `FixtureTree` reads them, minimised and redacted: every text only as its shape (`T<length>|nl=<line
-/// breaks>`); roles, subroles, DOM classes (the long ones cut to what tells the element) and frames as read; the DOM ids
-/// of a workspace's conversations and the times in message ids replaced by made-up ones. No text of anyone's.
 enum FrontContextFixtures {
-    /// Slack's main window, a self-DM with four messages, the composer focused: one web area holding the top bar, the tab
-    /// rail, the sidebar (here the DMs page: another conversation's row, its sender, time and preview), a resizer, and
-    /// the conversation's pane: its header, its tabs, screen-reader texts, the message list (the foreword, a day's
-    /// pinned date and divider before each message, a spacer at the end) and the composer under it.
     static let slack = """
     AXWindow/AXStandardWindow (135,95,1200,800) title=T39|nl=0
       AXScrollArea (135,95,1200,800)
@@ -106,7 +98,6 @@ enum FrontContextFixtures {
                               AXButton dom=c-wysiwyg_container__send_button (1244,832,32,28) title=T4|nl=0 desc=T4|nl=0
     """
 
-    /// A day's pinned date (its id the day in milliseconds and the conversation's id) and its divider, at `y`.
     private static func day(_ y: Int, id: String) -> String {
         """
                                   AXGroup dom=c-virtual_list__item.c-virtual_list__item--sticky id=message-list_\(id).D00EXAMPLE0 (633,\(y),698,10)
@@ -118,8 +109,6 @@ enum FrontContextFixtures {
         """
     }
 
-    /// A message's row at `y` (its id its time): the sender (a button's title), a separator, the time (a link), and the
-    /// text: a sentence, a link that shows it again (the link's text is the sentence's), and a last character.
     private static func message(_ y: Int, id: String) -> String {
         """
                                   AXGroup dom=c-virtual_list__item id=message-list_\(id) (633,\(y),698,76)
@@ -137,9 +126,6 @@ enum FrontContextFixtures {
         """
     }
 
-    /// TextEdit's document window, its text area focused: the text in a scroll area with a ruler, the format bar (style
-    /// and alignment segments, buttons, pop-ups, the font size's combo box), the window's buttons, and the title bar's
-    /// text (the window's title).
     static let textEdit = """
     AXWindow/AXStandardWindow (146,72,586,488) title=T11|nl=0
       AXScrollArea (146,140,586,420)

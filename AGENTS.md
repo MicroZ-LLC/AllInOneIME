@@ -36,16 +36,16 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
    tests (Swift Testing). *Why: every platform shares the core.*
 6. **Never block the main thread** on file or network I/O, a process (`waitUntilExit`), a semaphore, a sleep or
    `DispatchQueue.main.sync` **(checked for new calls: SwiftLint `blocking_call`)**. Where one runs on another thread,
-   disable the rule on that line and say which thread. *Why: InputMethodKit calls in on the main thread; a wait there
-   freezes typing in every app.*
+   disable the rule on that line and say which thread in the directive (`// swiftlint:disable:next blocking_call -
+   <thread>`). *Why: InputMethodKit calls in on the main thread; a wait there freezes typing in every app.*
 7. **No crash shortcuts in shipped code** (`Sources/`, in both repositories): no `try!`, `as!`, force unwrap, `[unowned
-   self]`, or empty `catch`/`if`/`else` (a comment inside saying why it's empty is fine) **(checked: SwiftLint)**. In
-   tests use `throws` and `#require`. *Why: a crash in an input method takes the user's typing with it.*
+   self]`, or empty `catch`/`if`/`else` **(checked: SwiftLint)**. In tests use `throws` and `#require`. *Why: a crash
+   in an input method takes the user's typing with it.*
 8. **Small units.** New functions at most 60 lines of code, complexity 15, types 400 lines, files 400 lines of code
    (not counting comments and blank lines); a file over 400 today may not grow, so a change there moves code out first
    **(checked: SwiftLint, `make ratchet`: the core's Scripts/check-ratchet.sh)**. *Why: what one reviewer can hold in their head.*
-9. **Match the code around it**: naming, idiom, comment density (comments say why), Swift 6 strict concurrency. No
-   style rules beyond that; no unrelated refactors, version bumps or reformatting in a change.
+9. **Match the code around it**: naming, idiom, Swift 6 strict concurrency. No style rules beyond that; no unrelated
+   refactors, version bumps or reformatting in a change.
    *Why: reviewable diffs.*
 10. **No secrets or private content**: no keys, tokens, certificates, personal data, internal hostnames, or anything
     specific to a company or a person's machine, in code, tests, docs or commits. Fake keys in tests are obviously fake
@@ -96,7 +96,7 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     its debt today; after fixing some, `make lint-baseline` lowers them. A PR that raises them fails CI **(checked)**.
     *Why: a ratchet.*
 18. **Commit messages** read like the repository's: `Area: what changed, as the user sees it`, plain English, no
-    `feat:` prefix. Code, comments and commits are in English.
+    `feat:` prefix. Code and commits are in English.
 19. **Core lives in AllInOneIME-Core**: the core's only source is MicroZ-LLC/AllInOneIME-Core (since 0.7.9; its
     branches and versions are this repository's: `mainline`, `release-X.Y.Z`, tags `vX.Y.Z`). This repository
     depends on it by URL, pinned to a commit on the Core repository's `release-X.Y.Z` during a cycle and to its version
@@ -117,3 +117,11 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     way, with the reproduction in it; an unverified suspicion stays in the notes, not in the issue list.
     *Why: the owner, 2026-11-14: fixes made from a guess came back; a reproduction proves the cause and the fix; the
     issue list holds only real bugs.*
+
+## Comments
+
+21. **Code explains itself**: names, types and small functions say what the code does and why. No code comments:
+    code is the source of truth. `make lint` fails on any Swift comment (Scripts/check-no-comments.py); only tool
+    directives such as `// swift-tools-version` and `// swiftlint:` stay. Where code is hard to follow, make the code
+    clearer (rename, extract, add a type), never add a comment. **(checked: `make lint`)**
+    *Why: the owner, 2026-12-19: code is the source of truth.*

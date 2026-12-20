@@ -2,17 +2,7 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import AppKit
 
-/// Clipboard history's text preview in the self-test (`--selftest DIR --clipboard-only`, after ClipboardHistorySelfTest's
-/// part): ⌃V in a field of its own over a made-up history, the real panel, ↓ to a row; beside it the text of the row
-/// chosen, where `TextPreviewLayout.frame` puts it (the checks the image's preview has: on the panel's right 8 pt from it,
-/// on its left only without room there, its top at the row's unless moved onto the screen, never over the panel), as
-/// much as fits in 12 lines, the line under it saying what didn't; none for a short text its row shows whole; gone once
-/// Esc hides the panel. Each scene drawn offscreen, light and dark, next to the other snapshots
-/// (`clipboard-text-preview-*.png`), the interface in Chinese for them. Nothing of the user's: not their clipboard, their
-/// history or their texts (all made up here), and no text in the output but the rows' first lines the panel shows.
 extension SelfTest {
-    /// A scene: the history (newest first, each copied `ago` seconds before), how many ↓ from the first row, and where
-    /// the caret is (nil: the fake field's own).
     struct TextPreviewScene {
         var name: String
         var history: [(text: String, ago: TimeInterval)]
@@ -20,8 +10,6 @@ extension SelfTest {
         var caret: NSRect?
     }
 
-    /// What a scene showed: the panel and the row chosen (its top), the screen's visible frame, the preview's row, frame
-    /// and drawing (nil: none), whether its window was over the panel, and whether it went once Esc hid the panel.
     struct TextPreviewSeen {
         var panel = NSRect.zero
         var rowTop: CGFloat = 0
@@ -34,8 +22,6 @@ extension SelfTest {
         var gone = false
     }
 
-    /// Made-up texts: a notice of several paragraphs (as the owner's mockup's first scene), a piece of code longer than 12
-    /// lines, and short ones a row shows whole.
     enum TextPreviewSamples {
         static let notice = """
             各位好，
@@ -86,7 +72,7 @@ extension SelfTest {
             controller.activateServer(client)
             controller.composer.setInputMode(settings.defaultInput)
         }
-        settings.uiLanguage = "zh"  // the snapshots in Chinese, as the mockup
+        settings.uiLanguage = "zh"
         controller.applySettings()
         typealias S = TextPreviewSamples
         let day: TimeInterval = 86_400
@@ -104,7 +90,6 @@ extension SelfTest {
 
         testShortTextHasNoPreview(controller, in: snapshotDirectory)
 
-        // The panel at the screen's right edge: the preview on its left.
         let visible = (CandidatePanel.shared.screen ?? NSScreen.main)?.visibleFrame ?? .zero
         var edge = notice
         (edge.name, edge.caret) = ("clipboard-text-preview-left", NSRect(x: visible.maxX - 120, y: visible.midY + 120, width: 1, height: 18))
@@ -115,13 +100,10 @@ extension SelfTest {
               + "on its left (\(left.frame.map(NSStringFromRect) ?? "none"))")
     }
 
-    /// A short text first: no preview for it, nor for a one-line link the row shows whole; ↓ to a notice brings one, the
-    /// preview following the row chosen.
     static func testShortTextHasNoPreview(_ controller: AllInOneIMEInputController, in directory: URL) {
         typealias S = TextPreviewSamples
         let short = TextPreviewScene(name: "clipboard-text-preview-short", history: [(S.thanks, 30), (S.link, 120), (S.notice, 600)])
         let shown = showTextPreview(controller, short, in: directory) { field in
-            // ↓ to the link (one line, shown whole), then to the notice.
             let preview = ImagePreview.shared
             _ = controller.handle(event("", code: VirtualKey.down), client: field)
             _ = pump(timeout: 0.5) { false }
@@ -136,14 +118,10 @@ extension SelfTest {
               + "once Esc hid the panel")
     }
 
-    /// `scene` shown: ⌃V in a field of its own, `downs` ↓, the preview waited for (a turn of the run loop after the key);
-    /// snapshots of the panel and the preview (or the panel alone), light and dark; then Esc, and whether the preview
-    /// went with the panel.
     static func showTextPreview(_ controller: AllInOneIMEInputController, _ scene: TextPreviewScene, in directory: URL) -> TextPreviewSeen {
         showTextPreview(controller, scene, in: directory) { _ in true }.seen
     }
 
-    /// The same, `then` run on the field before Esc (its answer handed back as `followed`).
     static func showTextPreview(_ controller: AllInOneIMEInputController, _ scene: TextPreviewScene, in directory: URL,
                                 then: (FakeTextClient) -> Bool) -> (seen: TextPreviewSeen, followed: Bool) {
         let panel = CandidatePanel.shared, preview = ImagePreview.shared
@@ -163,7 +141,7 @@ extension SelfTest {
         for _ in 0..<scene.downs { _ = controller.handle(event("", code: VirtualKey.down), client: field) }
         let chosen = scene.downs
         _ = pump(timeout: 2) { preview.textShown?.row == chosen }
-        _ = pump(timeout: 0.3) { false }  // and nothing else after it
+        _ = pump(timeout: 0.3) { false }
         var seen = TextPreviewSeen()
         seen.panel = panel.frame
         seen.visible = (panel.screen ?? NSScreen.main)?.visibleFrame ?? .zero
@@ -182,7 +160,6 @@ extension SelfTest {
         return (seen, followed)
     }
 
-    /// The panel and the preview beside it as `ImagePreview.snapshot` draws them (the panel alone without a preview).
     static func writeTextPreviewSnapshot(_ name: String, in directory: URL, appearance: NSAppearance.Name) {
         guard let rep = ImagePreview.shared.snapshot(appearance: appearance) else {
             return snapshot(name, in: directory, appearance: appearance)
@@ -191,8 +168,6 @@ extension SelfTest {
         if let png = rep.representation(using: .png, properties: [:]), (try? png.write(to: url)) != nil { print("  snapshot \(url.path)") }
     }
 
-    /// The preview of `text` shown for `row`, as `TextPreviewLayout.frame` places it beside the panel and as much of it as
-    /// fits, `footer` under it (nil: not checked), gone with the panel.
     static func checkTextPreview(_ seen: TextPreviewSeen, of text: String, row: Int, footer: String?, _ what: String) {
         let placed = TextPreviewLayout.frame(panel: seen.panel, rowTop: seen.rowTop, visible: seen.visible) {
             ImagePreview.preview(of: text, width: $0).size

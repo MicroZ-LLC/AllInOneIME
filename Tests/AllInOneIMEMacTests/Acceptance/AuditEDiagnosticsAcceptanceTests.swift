@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// In each case the child gets a separate temporary home, including its own DiagnosticReports directory.
 struct AuditEDiagnosticsAcceptanceTests {
     typealias Child = HangDiagnosticsAcceptanceChild
 
@@ -41,8 +40,6 @@ struct AuditEDiagnosticsAcceptanceTests {
 }
 
 extension HangDiagnosticsAcceptanceChild {
-    /// Run the input method's startup up to AppKit, then substitute our own application for the IMK server.
-    /// The same child on the pre-audit source runs with an empty startup and survives the exception.
     static func appStartup() throws -> String {
         let main = try String(contentsOf: repository.appendingPathComponent("Sources/AllInOneIME/main.swift"), encoding: .utf8)
         guard let server = main.range(of: "func runServer("),
@@ -53,8 +50,6 @@ extension HangDiagnosticsAcceptanceChild {
         return String(main[main.index(after: body)..<app.lowerBound])
     }
 
-    /// AppKit's event loop catches this exception. Without the input method's registration it runs the next event.
-    /// Exit on the fatal signal so the test doesn't leave a crash report on the machine running it.
     static let appKitSource = #"""
     @interface TestApp : NSApplication @end
     @implementation TestApp

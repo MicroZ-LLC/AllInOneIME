@@ -6,11 +6,6 @@ import Testing
 import Darwin
 #endif
 
-// Real librime acceptance for Zhuyin, independent of the implementation.
-// Assumed API: RimeSession.selectSchema("bopomofo") -> Bool, as in the Shuangpin acceptance tests;
-// the bundled bopomofo schema uses Daqian keys and terra_pinyin.dict.yaml. Each scenario has its own
-// process and temporary Rime user folder, never the user's Rime data.
-
 private enum ZhuyinRime {
     static let workerKey = "ALLINONEIME_ZHUYIN_ACCEPTANCE_WORKER"
     static let rootKey = "ALLINONEIME_ZHUYIN_ACCEPTANCE_ROOT"
@@ -103,14 +98,14 @@ private enum ZhuyinRime {
             try start(root, traditional: true)
             let session = try session("bopomofo")
             #expect(session.api.pointee.get_option(session.id, "zh_hant_tw") != 0)
-            expect("su3cl3", in: session, word: "你好") // ㄋㄧˇ ㄏㄠˇ on Standard/Daqian
+            expect("su3cl3", in: session, word: "你好")
         },
         "tone-and-switch": { root in
             try start(root)
             let session = try session("bopomofo")
             let before = type("su", in: session)
             #expect(before.isComposing)
-            let after = type("3", in: session) // ˇ is a syllable's tone, not candidate 3
+            let after = type("3", in: session)
             #expect(session.rawInput == "su3")
             #expect(after.isComposing && after.preedit != before.preedit)
             #expect(after.candidates.prefix(5).contains { $0.text == "你" })

@@ -4,12 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMERime
 
-/// The app's stand-ins for the Lua modules a Chinese pack from before 1.1.0 has no script for (`LuaStandIn`), with
-/// librime: a script of the user's own of a module's name (the Rime user folder's `lua/`, which librime-lua reads first)
-/// still wins over the stand-in; once the pack has rime-ice's scripts (the automatic update), the next deployment in the
-/// same process loads them, the stand-ins being kept out of Lua's module cache; and a module only the user's own patch
-/// names (one of rime-ice's optional ones) gets a stand-in too. Each in a process of its own (`RimeWorker`): librime
-/// starts once per process.
 struct LuaStandInRimeTests {
     let root = TestScratch.temporary("rime-standin-\(UUID().uuidString)")
 
@@ -29,9 +23,6 @@ struct LuaStandInRimeTests {
         try RimeWorker.run("standin-then-the-packs-scripts", root: root)
     }
 
-    /// Pack 1.0.0 and the user's own rime_ice.custom.yaml adding one of rime-ice's optional modules as its script says
-    /// (`engine/filters/@next: lua_filter@*cn_en_spacer`), which no schema of the pack's names (the review's B4): it gets
-    /// a stand-in too, so pinyin has its candidates (nihao → 你好) and librime logs no Lua error.
     @Test(.enabled(if: runs)) func aModuleTheUsersPatchAddsGetsAStandIn() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try RimeWorker.run("standin-users-patch-adds-a-module", root: root)
@@ -39,9 +30,6 @@ struct LuaStandInRimeTests {
         #expect(errors.isEmpty, "Lua errors in the Rime log: \(errors.prefix(5))")
     }
 
-    /// glog's error, warning and fatal lines about Lua ("E20261206 … lua_gears.cc:83] … module 'x' not found") that a
-    /// scenario run in `root` left on its standard error (`RimeWorker`'s output.txt) and in its log folder (`logs`), the
-    /// test's own folders taken out of them first (their paths may have "lua" in them).
     static func luaErrors(in root: URL) -> [String] {
         let logs = root.appendingPathComponent("logs", isDirectory: true)
         let files = [root.appendingPathComponent("output.txt")]
@@ -55,8 +43,6 @@ struct LuaStandInRimeTests {
         }
     }
 
-    // MARK: Set up as the app
-
     struct Setup {
         let store: LanguagePackStore
         let appLua: URL
@@ -64,7 +50,6 @@ struct LuaStandInRimeTests {
         var pack: URL { store.folder(.chinesePinyin) }
     }
 
-    /// Pack 1.0.0 in `root` (rime-ice's data linked in, not its `lua/`), the app's own Lua beside it.
     static func setUp(_ root: URL) throws -> Setup {
         let fm = FileManager.default
         let store = LanguagePackStore(directory: root.appendingPathComponent("LanguagePacks", isDirectory: true))
@@ -81,8 +66,6 @@ struct LuaStandInRimeTests {
         return Setup(store: store, appLua: appLua, user: user)
     }
 
-    /// What the app does before librime starts (`RimeStartup.start`): its Lua linked, the stand-ins placed (for the
-    /// modules the user folder's own files name too), the patch.
     static func prepare(_ setup: Setup) throws {
         try setup.store.linkCode(.chinesePinyin, from: setup.appLua, userDir: setup.user)
         _ = try FuzzyPinyin.apply([], characters: .simplified, scheme: .full, shapeCode: nil,
@@ -112,10 +95,8 @@ struct LuaStandInRimeTests {
     }
 
     static let scenarios: [String: @Sendable (URL) throws -> Void] = [
-        // The user's own date_translator.lua in the user folder's lua/: rq gives its candidate, not the stand-in's nothing.
         "standin-users-own-script": { root in
             let setup = try setUp(root)
-            // First among the candidates, as rime-ice's date_translator puts its own (quality 100).
             let script = "return function(input, seg, env)\n  if input ~= \"rq\" then return end\n"
                 + "  local cand = Candidate(\"date\", seg.start, seg._end, \"USERS-OWN-DATE\", \"\")\n  cand.quality = 100\n  yield(cand)\nend\n"
             let own = setup.user.appendingPathComponent("lua/date_translator.lua")
@@ -132,8 +113,6 @@ struct LuaStandInRimeTests {
             #expect(nihao.prefix(3).contains("你好"), "nihao → \(nihao)")
         },
 
-        // Stand-ins first (no date for rq, pinyin types); then the pack gets rime-ice's scripts in the same folder, as the
-        // automatic update brings them: the app's preparation takes the stand-ins out, and after the redeploy rq gives the date.
         "standin-then-the-packs-scripts": { root in
             let setup = try setUp(root)
             try prepare(setup)
@@ -158,8 +137,6 @@ struct LuaStandInRimeTests {
             #expect(dated.contains { dates.contains($0) }, "rime-ice's date_translator, loaded at the redeploy: \(dated)")
         },
 
-        // Pack 1.0.0 and the user's own rime_ice.custom.yaml adding rime-ice's optional cn_en_spacer, which no schema of
-        // the pack's names: its stand-in in the pack's lua/ too, the patch deployed, nihao → 你好 (the test reads the logs).
         "standin-users-patch-adds-a-module": { root in
             let setup = try setUp(root)
             let patch = "patch:\n  engine/filters/@next: lua_filter@*cn_en_spacer\n"

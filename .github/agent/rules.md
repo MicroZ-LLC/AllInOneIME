@@ -85,4 +85,5 @@ lines on what and why. No trailers: the pipeline adds them.
 ## Your reply
 
 The JSON the schema asks for. Summaries are a few plain sentences a maintainer can read on the issue. Write in
-English: summaries, questions, commit messages and code comments (the repository is English first).
+English: summaries, questions and commit messages (the repository is English first). Write no code comments
+(AGENTS.md rule 21).

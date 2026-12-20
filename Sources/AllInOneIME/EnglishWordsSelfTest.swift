@@ -2,12 +2,6 @@ import AllInOneIMECore
 import AppKit
 
 extension SelfTest {
-    /// English words among pinyin's candidates (`EnglishWordsEngine`) in the fake text field, on the real librime: a
-    /// word rime-ice lacks ("bedrock", from the curated list) first when all its letters are typed, second while longer;
-    /// letters put in as typed twice learned (into the self-test's own config file) and offered at once; nothing learned
-    /// during secure input, in an app with no AI, a terminal or a remote desktop; rime-ice's own English words as they were.
-    /// A word typed twice in English mode learned too, nothing shown there; not one with a capital first, not during
-    /// secure input or in a terminal.
     static func testEnglishWords(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("English words among pinyin's candidates", needs: .composing)
         let settingsBefore = settings
@@ -23,17 +17,12 @@ extension SelfTest {
             controller.activateServer(client)
             controller.applySettings()
         }
-        // The fake field is no password field: secure input off, whatever holds it on this Mac now (the lock screen), and
-        // none as Accessibility would tell it (it isn't the one focused). That is told off the key, asked as the field
-        // takes the focus (`readPasswordField`): until it is answered nothing is learned in it. A field is asked once, and the
-        // one before was, of Accessibility (this Mac's frontmost app, which can't tell: nothing learned there): a field of its own.
         controller.services.secureInputActive = { false }
         controller.passwordField = { false }
         controller.commitComposition(client)
         controller.activateServer(client)
         func toldNoPasswordField() { _ = pump(timeout: 0.2) { false } }
         func candidates() -> [String] { controller.composer.engineState.candidates.map(\.text) }
-        // What was learned is written a moment later, off the main thread (`SessionServices.englishWordsWriter`).
         func learned() -> [String] {
             SessionServices.englishWordsWriter.flush()
             return (try? Config.load())?.englishWords ?? []
@@ -53,7 +42,6 @@ extension SelfTest {
               "rime-ice's own English word as before, once (\(candidates().prefix(3)))")
         _ = escape(controller, client)
 
-        // Learned the second time letters are put in as typed (⏎), kept in the self-test's config, offered at once.
         check(Config.defaultURL != Config.userURL, "words are learned into the self-test's own config")
         type("frobnicate", controller, client)
         check(enter(controller, client) && client.inserted.last == "frobnicate", "⏎ puts 'frobnicate' in as typed")
@@ -70,7 +58,6 @@ extension SelfTest {
         }
         _ = escape(controller, client)
 
-        // Never during secure input, in an app with no AI, a terminal, a remote desktop; pinyin never. Each put in twice.
         func putInTwice(_ letters: String) {
             for _ in 0..<2 {
                 type(letters, controller, client)
@@ -97,10 +84,7 @@ extension SelfTest {
         check(!learned().contains("quuxify") && !learned().contains("nihao"),
               "nothing learned during secure input, in an app with no AI, a terminal, a remote desktop or an SSH client, or of pinyin (\(learned()))")
 
-        // Words typed in English mode (a tap of Shift: the keys go straight to the app, nothing is shown) are learned too:
-        // the second time, by the same rule; then pinyin offers them.
-        controller.services.pointerUsedWithin = { _ in false }  // the user's own clicks meanwhile
-        /// Whether each key went straight to the app.
+        controller.services.pointerUsedWithin = { _ in false }
         func typeInEnglish(_ text: String) -> Bool {
             text.map { character in
                 switch character {
@@ -138,8 +122,6 @@ extension SelfTest {
         _ = escape(controller, client)
     }
 
-    /// Settings → Input → Chinese → English Words: words added and removed are saved at once (a config file of its own),
-    /// the switch too; the page drawn in Chinese and English with sample words (nothing saved).
     static func testEnglishWordsSettings(snapshotDirectory: URL) {
         section("Settings → Input → English words")
         let dir = snapshotDirectory.appendingPathComponent("english-words-config")
@@ -171,7 +153,6 @@ extension SelfTest {
         let found = ["英文词", "english words"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(found.allSatisfy { $0 == .englishWords } && SettingsSpot.englishWords.chip == .language(.english),
               "the search finds the English words, in the English chip (\(found))")
-        // In either interface language: in Chinese the titles don't say "learn", so only the words a row goes by tell.
         let chosen = UIText.choice
         defer { UIText.choice = chosen }
         let learning = ["zh", "en"].flatMap { language -> [SettingsSpot?] in

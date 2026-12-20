@@ -17,8 +17,6 @@ struct Review076P2MacTests {
         let atOnce = try #require(report["atOnce"]), typed = try #require(report["typed"])
         #expect(before.count < intended.count, "the type-out had no rest left to insert: \(report)")
         #expect(atOnce == before, "leaving put something into the old field at that moment: \(report)")
-        // The stop settles by itself about 3 s later, the field left long since: it may still take its typo out where it
-        // was typed (the field then holds less, or as much), but none of the type-out's rest goes in.
         #expect(report["settled"] == "true", "the stop never settled after the field was left: \(report)")
         #expect(typed != intended, "the settled stop inserted the rest into the field that was left: \(report)")
         #expect(typed.count <= before.count, "the settled stop put more of the type-out into the field that was left: \(report)")

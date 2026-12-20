@@ -1,8 +1,3 @@
-// The child of Freeze362NotificationHopTests: the input method's own code (all of Sources/AllInOneIME, compiled with
-// Swift's dynamic actor-isolation checks, `-enable-actor-data-race-checks`: a main-actor closure that runs off the main
-// thread stops the process), the real Settings window opened on each page in turn, and one notification posted from a
-// thread of its own after each page is up. It prints PAGE <name> before each and DONE at the end, so where it stopped
-// is told. A keychain in memory and a stub for every request keep it offline (the SettingsOffMainTests setup).
 enum Freeze362NotificationChild {
     static let source = #"""
         import AllInOneIMECore

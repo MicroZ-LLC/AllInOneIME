@@ -4,7 +4,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Quit with edits still in the window. Read what the process left on disk before another launch can prune it.
 struct QuitCommandPrivacyAcceptanceTests {
     @Test func deletedAndRenamedCommandsLoseTheirNamesOnQuit() throws {
         let root = StringCatalogTests.root

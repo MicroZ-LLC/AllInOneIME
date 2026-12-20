@@ -1,25 +1,4 @@
 #!/usr/bin/env swift
-// Writes and signs the in-app updater's manifest (Updater in AllInOneIMECore) for the site (public/ in MicroZ-LLC/AllInOneIME-site, served at
-// https://allinoneime.com/update-v2.json), which 0.7.1 and later read. update.json, which the versions before 0.7.1
-// read, is left as it is: it names 0.7.1 for good (they install no other bundle IDs than theirs), the version that
-// moves AllInOneIME to its own system identity. `make update-manifest` runs it.
-//
-//   swift Scripts/build-update-manifest.swift --out DIR --zip ZIP --url URL --notes URL
-//        --summary-en TEXT --summary-zh TEXT
-//        the update archive `make dmg` wrote (build/AllInOneIME-<version>-update.zip) and where it will be
-//        downloaded from (its GitHub release asset); the version, build and minimum macOS are read from the
-//        apps inside it. Signed with the releases' own key from the login keychain (not the plugins' or the
-//        language packs')
-//   … --test-key KEYFILE
-//        signed with a test key instead (KEYFILE: a raw Ed25519 private key, base64; made if missing, and its
-//        public half printed for `AllInOneIME --install-update … --key`), for a local test server
-//   swift Scripts/build-update-manifest.swift --create-key
-//        once: makes the releases' key and stores it in the login keychain only (never in a file, never
-//        printed); prints its public half, for Updater.publicKey and `publicKeyBase64` below
-//
-// The archive itself is not in the repository: it's a release asset, and `url` points there. The app checks
-// the signature before reading the manifest, then the archive against its sha256 and size here, then the apps
-// inside against the version and build here.
 
 import CryptoKit
 import Foundation
@@ -33,7 +12,6 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-/// Runs `security` with `input` on its standard input; its output, and whether it succeeded.
 func security(_ arguments: [String], input: String? = nil) -> (ok: Bool, output: Data) {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
@@ -50,7 +28,6 @@ func security(_ arguments: [String], input: String? = nil) -> (ok: Bool, output:
     return (process.terminationStatus == 0, data)
 }
 
-/// The releases' key from the login keychain (macOS may ask to allow access); never printed.
 func keychainKey() -> Curve25519.Signing.PrivateKey? {
     let found = security(["find-generic-password", "-s", keychainService, "-a", keychainAccount, "-w"])
     guard found.ok, let raw = Data(base64Encoded: String(decoding: found.output, as: UTF8.self)
@@ -63,7 +40,6 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 if arguments == ["--create-key"] {
     guard keychainKey() == nil else { fail("the keychain already has a releases key (service \(keychainService)); not replaced") }
     let key = Curve25519.Signing.PrivateKey()
-    // Through `security -i`'s standard input, so the secret is never in a process's arguments.
     let command = "add-generic-password -s \(keychainService) -a \(keychainAccount) -l \"AllInOneIME releases signing key\" "
         + "-j \"Ed25519 private key (raw, base64) for update.json; see Scripts/build-update-manifest.swift\" "
         + "-w \(key.rawRepresentation.base64EncodedString())\n"
@@ -90,14 +66,12 @@ guard let outPath = option("--out"), let zipPath = option("--zip"), let url = op
 }
 guard !summaryEn.isEmpty, !summaryZh.isEmpty else { fail("the summary is empty in English or Chinese (UPDATE_SUMMARY_EN, UPDATE_SUMMARY_ZH)") }
 let testKeyFile = option("--test-key")
-// A release is downloaded from GitHub (or allinoneime.com); a test server from this Mac.
 let local = url.hasPrefix("http://127.0.0.1") || url.hasPrefix("http://localhost")
 guard url.hasPrefix("https://github.com/MicroZ-LLC/AllInOneIME/releases/download/") || url.hasPrefix("https://allinoneime.com/")
         || (testKeyFile != nil && local) else {
     fail("\(url): not a release asset of MicroZ-LLC/AllInOneIME (the app downloads from nowhere else)")
 }
 
-// The archive: its size and sha256, and the apps inside, unpacked into a temporary folder to read their versions.
 let zip = URL(fileURLWithPath: zipPath)
 guard let archive = FileManager.default.contents(atPath: zip.path), !archive.isEmpty else { fail("\(zipPath): no such archive") }
 let sha256 = SHA256.hash(data: archive).map { String(format: "%02x", $0) }.joined()
@@ -116,7 +90,6 @@ func info(_ app: String) -> [String: Any] {
     return info
 }
 let ime = info("AllInOneIME.app"), settings = info("AllInOneIME Settings.app")
-// The apps' bundle IDs: AllInOneIME's system identity (Updater.bundleID and settingsBundleID in AllInOneIMECore).
 guard ime["CFBundleIdentifier"] as? String == "com.allinoneime.inputmethod.AllInOneIME",
       settings["CFBundleIdentifier"] as? String == "com.allinoneime.settings",
       let version = ime["CFBundleShortVersionString"] as? String, let build = ime["CFBundleVersion"] as? String,

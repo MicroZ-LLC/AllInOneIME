@@ -1,13 +1,6 @@
 import Foundation
 import Testing
 
-/// 0.7.6 revFix1, its review: a command's result in place of the selection, picked with ⏎ as a Chromium or Electron
-/// app's page hands it over (Accessibility off), in a field that ignores `insertText`'s replacement range and puts the
-/// result after the selected text. Nothing is marked at a place worked out from where the result should have gone
-/// (`putInAfterKey`): the field's own text is never marked over, the result goes in after it, and the app is learned
-/// (`learnIfNotReplaced`). The child is Review076RevAAcceptanceTests' (`fix1b`: `~hello`, "Hello, world." for "hello
-/// wrold"), its Electron app whose field appends (`appends-electron`) standing in for Slack: the same path, an app told
-/// as Chromium's that isn't WeChat.
 @Suite(.serialized)
 struct Review076RevFix1AppendingFieldTests {
     @Test func aFieldThatAppendsKeepsItsOwnTextAndIsLearned() throws {

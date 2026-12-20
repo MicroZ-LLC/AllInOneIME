@@ -2,29 +2,18 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The children of the Quality079ForgetMac… suites: all of Sources/AllInOneIME (an executable target, which can't be
-/// imported) compiled with main.swift's dispatch replaced by `base` and a suite's ways, as KeptDraftAppSwitchChild does
-/// it. Each way runs in a process of its own, in a home of the test's (CFFIXED_USER_HOME, HOME: the config, the recent
-/// questions and the sync record are the child's, never the user's; `base` checks that before it touches a file and
-/// stops otherwise), with the AWS files pointed at nothing, a keychain in memory and a folder of the home as iCloud
-/// Drive. Nothing is asked of a model: the answers are the child's own (`ForgetHeldModel`). A way prints
-/// "REPORT key=value" lines.
-///
-/// A home can be run in twice (`run(_:_:home:)`): a way that ends the process midway (a crash), then a launch again.
 enum Quality079ForgetMacChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    /// A child: what is compiled after main.swift's `let arguments = …`, and the enums whose `run(_:)` dispatch the ways.
     struct Kind: Sendable {
         var name: String
         var parts: [String]
         var ways: [String]
     }
 
-    /// The suites' children, each compiled once.
     final class Built: @unchecked Sendable {
         private let lock = NSLock()
         private var done: [String: Result<URL, Error>] = [:]
@@ -39,14 +28,12 @@ enum Quality079ForgetMacChild {
     }
     static let built = Built()
 
-    /// A fresh home for one test (removed by `remove`).
     static func home() throws -> URL {
         let home = TestScratch.temporary("q079-forget-home-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         return home
     }
 
-    /// The home removed, folders a way made read-only first made writable again.
     static func remove(_ home: URL) {
         let fm = FileManager.default
         if let all = fm.enumerator(at: home, includingPropertiesForKeys: nil) {
@@ -55,7 +42,6 @@ enum Quality079ForgetMacChild {
         try? fm.removeItem(at: home)
     }
 
-    /// `way` of the child `kind` in `home`: its "REPORT key=value" lines (and "status").
     static func run(_ kind: Kind, _ way: String, home: URL) throws -> [String: String] {
         let executable = try built.executable(kind)
         let process = Process()
@@ -98,7 +84,6 @@ enum Quality079ForgetMacChild {
         return report
     }
 
-    /// One way in a fresh home.
     static func run(_ kind: Kind, _ way: String) throws -> [String: String] {
         let home = try home()
         defer { remove(home) }
@@ -144,17 +129,12 @@ enum Quality079ForgetMacChild {
         return executable
     }
 
-    /// The fields' harnesses (KeptDraftControllerTests' and ControllerOffMainTests': `OffMain`, `OffMainField`,
-    /// `KeptDrafts`) after this child's dispatch, for the children whose ways type into a field; their own dispatch is
-    /// never reached.
     enum ControllerParts {
         static func after(_ kind: Kind) -> String {
             kind.ways.contains("ForgetFieldWays") ? KeptDraftControllerTests.harness + ControllerOffMainChild.harness : ""
         }
     }
 
-    /// What every child has: the home checked, the files' places, the questions seeded and read, Settings' model, the
-    /// questions' file queue held and drained, this Mac's sync on a folder of the home.
     static let base = #"""
 
     // MARK: - Quality079ForgetMac: the base (in place of main.swift's dispatch)

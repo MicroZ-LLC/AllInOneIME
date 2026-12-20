@@ -2,13 +2,9 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// What the review of 0.7.6's start and Settings found, read from the input method's sources (the executable target
-/// can't be linked into a test; the logic each part goes by is tested where it lives: `InputSourceCheck.isEnabledNow`
-/// below, `Config.fastConfig` and one @'s click in the core).
 struct StartAndAutocompleteWiringTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The Swift source at `path` without comments.
     func code(_ path: String) throws -> String {
         try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
             .split(separator: "\n", omittingEmptySubsequences: false)
@@ -16,7 +12,6 @@ struct StartAndAutocompleteWiringTests {
             .joined(separator: "\n")
     }
 
-    /// `code` from `start` to the end of its block (the first line closing at `start`'s indentation).
     func block(_ code: String, _ start: String) throws -> String {
         let begin = try #require(code.range(of: start), "no \(start)")
         let lineStart = code[..<begin.lowerBound].lastIndex(of: "\n").map { code.index(after: $0) } ?? code.startIndex
@@ -26,11 +21,6 @@ struct StartAndAutocompleteWiringTests {
         return String(rest[..<end])
     }
 
-    // MARK: - The start's step 1 never blocks the main thread (rule 6)
-
-    /// Step 1 looks whether the input source is added as the window shows and as each one is added or taken out, on the
-    /// main thread: read only (`InputSourceCheck.isEnabledNow`), never the check that registers the bundle and waits up
-    /// to 2 s for it, nor the one that synchronizes the user's input sources' preferences.
     @Test func stepOneLooksAtTheInputSourceReadOnly() throws {
         let window = try code("Sources/AllInOneIME/StartWindow.swift")
         #expect(!window.contains("check.isEnabled()") && !window.contains("InputSourceCheck.system("), "a registering check on the main thread")
@@ -38,25 +28,16 @@ struct StartAndAutocompleteWiringTests {
         #expect(window.contains("InputSourceCheck.isEnabledNow("), "step 1 doesn't look read only")
     }
 
-    /// The start shows the settings Settings has (kept by `SettingsWindow`), not a second model read from the config file
-    /// and the AWS files on the main thread; and so what Settings looks at (a CLI's sign-in) is what the start sees.
     @Test func theStartSharesSettingsModel() throws {
         let window = try code("Sources/AllInOneIME/StartWindow.swift")
         #expect(!window.contains("SettingsModel()"), "the start builds settings of its own")
         #expect(window.contains("SettingsWindow.shared.settings"), "the start doesn't take Settings' model")
         let settings = try code("Sources/AllInOneIME/SettingsWindow.swift")
-        // Its parameters after the page left open (it may take more: whether it activates, F2 of fixafter078).
         let show = try block(settings, "private func show(opening page: SettingsPage?")
         #expect(show.components(separatedBy: "SettingsModel()").count == 1, "Settings builds a model beside the start's: \(show)")
     }
 
-    // MARK: - Step 3 (connect an AI; step 2 before 0.7.7's Permissions step) goes on with a CLI
-
-    /// Back on the start (from Settings or Terminal) on step 3 with a CLI chosen that isn't ready: its sign-in looked at
-    /// now (forced: one signed in in Terminal within the last minute), and the step goes on when the look comes back.
     @Test func backOnStepThreeTheCLIChosenIsLookedAtAgain() throws {
-        // Through Settings → AI's model (ClaudeSessionSettings.swift), the only place a sign-in is looked at
-        // (QuestionSessionMacAcceptanceTests.theSignInIsLookedAtOnlyOnTheAIPageAndAsACLIIsPicked).
         let window = try code("Sources/AllInOneIME/StartWindow.swift")
         let refresh = try block(window, "private static func refreshAI(")
         #expect(refresh.contains("pickedCLIShownAgain()"), "the CLI chosen isn't looked at again: \(refresh)")
@@ -65,16 +46,12 @@ struct StartAndAutocompleteWiringTests {
         #expect(again.contains("config.ai.agent") && again.contains("refreshSessions([agent], force: true)"), "\(again)")
     }
 
-    // MARK: - Use My Own AI… opens the choices whatever is in use
-
     @Test func useMyOwnAIPointsAtACardNotInUse() throws {
         let view = try code("Sources/AllInOneIME/StartView.swift")
         let own = try block(view, "private func ownAI(")
         #expect(!own.contains("card: AIChoice.all.first)"), "the first card, which may be the one in use (collapsed then): \(own)")
         #expect(own.contains("!= settings.config.ai"), "\(own)")
     }
-
-    // MARK: - Autocomplete: one answer for Settings, the input menu and the menu-bar panel (rule 1)
 
     @Test func theInputMenuAndThePanelGoByTheFastConfig() throws {
         let menu = try code("Sources/AllInOneIME/InputMenu.swift")
@@ -86,14 +63,11 @@ struct StartAndAutocompleteWiringTests {
         #expect(!panel.contains("AutocompleteSwitch.modelName(LiveConfig.current)"), "the panel names the provider, not the fast fallback")
         #expect(!panel.contains("AutocompleteSwitch.destination(LiveConfig.current)"), "the panel's destination isn't the fast fallback's")
         #expect(panel.contains("AutocompleteSwitch.shown(LiveConfig.current)"), "the panel doesn't go by the fast config")
-        // The panel's switch is its autocomplete card's (the panel drawn as widgets).
         let toggle = try block(try code("Sources/AllInOneIME/PanelWidgetExtras.swift"), "struct AutocompleteWidget: View")
         #expect(toggle.contains(".disabled(!panel.autocompleteAvailable)"), "the panel's switch can be turned on where it can't run: \(toggle)")
         let settings = try code("Sources/AllInOneIME/ClaudeSessionSettings.swift")
         #expect(settings.contains("config.fastConfig(aiFacts)"), "Settings goes by another rule than the menu")
     }
-
-    // MARK: - Settings → AI's note, true with a CLI in both languages (rule 14)
 
     @Test func theProviderNoteIsTrueWithACLIInBothLanguages() throws {
         let note = try block(try code("Sources/AllInOneIME/SettingsSearch.swift"), "var note: String? {")
@@ -104,8 +78,6 @@ struct StartAndAutocompleteWiringTests {
     }
 }
 
-/// The read-only look at an input source (`InputSourceCheck.isEnabledNow`): enabled as itself, as Text Input Sources has
-/// it now, nothing registered or waited for.
 struct InputSourceReadOnlyTests {
     static let id = "com.allinoneime.inputmethod.AllInOneIME"
 
@@ -120,8 +92,6 @@ struct InputSourceReadOnlyTests {
         #expect(!InputSourceCheck.isEnabledNow(Self.id, as: state(true, true, "com.example.inputmethod.Old")))
     }
 
-    /// The Mac's own look, for an ID no input source has: not enabled, at once (the registering check waits up to 2 s
-    /// for a source that doesn't come).
     @Test @MainActor func aSourceThatIsntThereIsNotEnabledAtOnce() {
         let start = Date()
         #expect(!InputSourceCheck.isEnabledNow("com.example.inputmethod.NotInstalled"))

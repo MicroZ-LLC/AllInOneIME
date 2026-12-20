@@ -5,25 +5,7 @@ import Foundation
 import InputMethodKit
 import Testing
 
-// Reproductions for the 0.7.8 audit's C3, written from the audit's text by the independent test author (AGENTS.md rules 11
-// and 20). The ranges a field's app reports through InputMethodKit (`selectedRange()`, `markedRange()`) come from any app,
-// buggy ones too: a negative length (an unsigned underflow, 0 - 1 as NSUInteger, seen as an Int), a length just short of
-// NSNotFound with a real location, a location near Int.max, one that is negative as an Int. The helpers that turn them
-// into Swift ranges or end offsets (`location..<NSMaxRange(range)`, `length - end`, `start - span`) trap ("Range requires
-// lowerBound <= upperBound", arithmetic overflow), and a trap in the input method takes typing in every app down with it.
-// Expected: no reported range crashes them; one that doesn't add up is none told (nil, unknown, unreadable), and
-// well-formed ones read as before (the controls at the end, which pass today).
-//
-// NSMaxRange is Foundation's C inline function: it wraps (Int.max - 1 + 5 is Int.min + 3), it doesn't trap; what traps is
-// the range or the subtraction made of what it gives. So `FieldAnchor.caretRect`, which only passes NSMaxRange's value on
-// to the field, doesn't trap today (its test is a guard that passes today), nor does `FieldReading.selection(in:)` itself:
-// it hands the range on, and `FieldReading.read` traps on it.
-//
-// Each crash runs in a child process (Swift Testing's exit test): the test fails with the child's crash instead of taking
-// the test run down, and passes once the child exits cleanly.
-
 struct Audit078AFieldRangeTests {
-    /// A range as an app reports it, by what is wrong with it.
     struct Told: Sendable, CustomTestStringConvertible {
         let name: String
         let location: Int
@@ -35,17 +17,12 @@ struct Audit078AFieldRangeTests {
         }
     }
 
-    /// Ranges whose end (`location + length`, wrapped) is before their start: `FieldReading.range` traps on each.
     static let endBeforeStart: [Told] = [
         Told("a negative length (0 - 1 as NSUInteger)", 5, -1),
         Told("a location near Int.max", Int.max - 1, 5),
         Told("a real location, a length just short of NSNotFound", 7, NSNotFound - 1),
     ]
 
-    // MARK: FieldReading.range(_:)
-
-    /// `FieldReading.range` of a range that doesn't add up is none (nil), never a trap. (Fails today: the child dies of
-    /// "Range requires lowerBound <= upperBound", `location..<NSMaxRange(range)` with the end before the start.)
     @Test(arguments: endBeforeStart)
     func aRangeThatDoesntAddUpIsNone(_ told: Told) async {
         let (location, length) = (told.location, told.length)
@@ -55,9 +32,6 @@ struct Audit078AFieldRangeTests {
         }
     }
 
-    /// The selected range the field tells, read with a key (`context(in:wants:)`, `.selectedRange`) and once typing
-    /// pauses (`contextAfterPause`): a negative length is no range told. (Fails today: the child dies of "Range requires
-    /// lowerBound <= upperBound" in `FieldReading.range`.)
     @Test(arguments: ["a key", "a pause"])
     func aNegativeSelectedLengthIsReadAsNoRange(_ when: String) async {
         await #expect(processExitsWith: .success, "the selected range read with \(when)") { [when] in
@@ -73,11 +47,6 @@ struct Audit078AFieldRangeTests {
         }
     }
 
-    // MARK: The selection FieldReading reads
-
-    /// A selection that runs past Int.max (its location near it), its app reading back text for it as a buggy app may:
-    /// no selection, never a trap. (Fails today: `selection(in:)` passes it on, and `read(_:of:into:)` dies making
-    /// `read.range.location..<NSMaxRange(read.range)` of it: "Range requires lowerBound <= upperBound".)
     @Test func aSelectionPastIntMaxIsNoSelection() async {
         await #expect(processExitsWith: .success, "the selection read with a key") {
             let none = await MainActor.run {
@@ -89,17 +58,11 @@ struct Audit078AFieldRangeTests {
         }
     }
 
-    // MARK: FieldTextReading.read
-
-    /// Carets that don't add up in a field that tells its length: past Int.max, and a location negative as an Int.
     static let caretsThatDontAddUp: [Told] = [
         Told("a selection past Int.max", Int.max - 1, 5),
         Told("a location negative as an Int (2^63 as NSUInteger)", Int.min, 0),
     ]
 
-    /// The text around a caret that doesn't add up, in a field that tells its length (11) and reads back text for any
-    /// range: it can't be read (nil), never a trap. (Fails today: the child dies of an arithmetic overflow, `length - end`
-    /// past Int.max for the first, `start - span` below Int.min for the second.)
     @Test(arguments: caretsThatDontAddUp)
     func aCaretThatDoesntAddUpReadsNoText(_ told: Told) async {
         let (location, length) = (told.location, told.length)
@@ -110,8 +73,6 @@ struct Audit078AFieldRangeTests {
         }
     }
 
-    /// The same through IMK (`read(from:before:after:purpose:…)`, as autocomplete and `@reply` read a field): a selection
-    /// past Int.max reads no text. (Fails today: arithmetic overflow, as above.)
     @Test func aFieldsSelectionPastIntMaxReadsNoText() async {
         await #expect(processExitsWith: .success, "the text around a field's selection past Int.max") {
             let none = await MainActor.run {
@@ -124,9 +85,6 @@ struct Audit078AFieldRangeTests {
         }
     }
 
-    /// Marked text past Int.max beside a caret that adds up (at 3 of "hello world"): read by the caret, or not at all,
-    /// never a trap. (Fails today: the marked range is gone by, and the child dies of an arithmetic overflow, `length -
-    /// end`.)
     @Test func markedTextPastIntMaxDoesntCrashTheRead() async {
         await #expect(processExitsWith: .success, "the text around marked text past Int.max") {
             let signals = FieldTextReading.Signals(length: 11, selected: NSRange(location: 3, length: 0),
@@ -138,11 +96,6 @@ struct Audit078AFieldRangeTests {
         }
     }
 
-    // MARK: FieldAnchor.caretRect(_:)
-
-    /// The caret's rect where the marked range doesn't add up (past Int.max, a length of NSNotFound with a real location,
-    /// a negative length). Passes today (NSMaxRange wraps, and the wrapped offset is only passed on to the field): a guard
-    /// that a fix doesn't bring a trap here.
     @Test func markedTextThatDoesntAddUpDoesntCrashTheCaretsRect() async {
         await #expect(processExitsWith: .success, "the caret's rect by marked text that doesn't add up") {
             await MainActor.run {
@@ -156,8 +109,6 @@ struct Audit078AFieldRangeTests {
             exit(EXIT_SUCCESS)
         }
     }
-
-    // MARK: Controls (pass today): well-formed ranges read as before
 
     @Test func wellFormedRangesReadAsBefore() {
         #expect(FieldReading.range(NSRange(location: 3, length: 4)) == 3..<7)
@@ -198,9 +149,6 @@ struct Audit078AFieldRangeTests {
     }
 }
 
-/// A field whose app tells whatever it is given: `selectedRange()`, `markedRange()`, `length()`. It reads its `text` back
-/// for a range inside it, and `elsewhere` for any other (nil; or, a buggy app, some text whatever is asked), and tells a
-/// rect for any range (`rect(at:)`).
 final class Audit078AField: NSObject, IMKTextInput {
     let text: String
     let selected: NSRange
@@ -213,7 +161,6 @@ final class Audit078AField: NSObject, IMKTextInput {
         (self.text, self.selected, self.marked, self.told, self.elsewhere) = (text, selected, marked, length, elsewhere)
     }
 
-    /// `text` in `range`, where all of the range is in it (checked without overflowing); nil otherwise.
     static func read(_ text: String, _ range: NSRange) -> String? {
         let total = (text as NSString).length
         guard range.location != NSNotFound, range.location >= 0, range.length >= 0, range.location <= total,
@@ -221,7 +168,6 @@ final class Audit078AField: NSObject, IMKTextInput {
         return (text as NSString).substring(with: range)
     }
 
-    /// The rect the field tells for a range at `location`.
     static func rect(at location: Int) -> CGRect { CGRect(x: 100 + CGFloat(location) * 8, y: 500, width: 1, height: 18) }
 
     func selectedRange() -> NSRange { selected }

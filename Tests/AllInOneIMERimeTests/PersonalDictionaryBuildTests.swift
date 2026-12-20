@@ -4,9 +4,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMERime
 
-/// What real librime builds of the personal dictionaries' wrapper, and that it goes with the last of them: the files
-/// `PersonalDictionaryStore` removes then are the ones librime made (their names are its own), and pinyin deploys and
-/// works without them. In a process of its own (`RimeWorker`).
 struct PersonalDictionaryBuildTests {
     @Test(.enabled(if: RimeWorker.scenario == nil && (RimeWorker.dataAvailable || RimeWorker.required)))
     func whatRimeBuiltGoesWithTheLastDictionary() throws {

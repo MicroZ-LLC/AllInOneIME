@@ -1,20 +1,4 @@
 #!/usr/bin/env swift
-// Writes and signs packs.json, the language pack library's index (LanguagePackLibrary), for the language
-// library repository MicroZ-LLC/AllInOneIME-languages (served at https://languages.allinoneime.com/packs.json).
-//
-//   swift Scripts/build-packs-index.swift OUT_DIR ENTRY.json...
-//        the entries `make pack` wrote (build/packs/*.tar.xz.json), every version on offer; signed with the
-//        language packs' own key from the login keychain (not the plugins')
-//   swift Scripts/build-packs-index.swift --test-key KEYFILE OUT_DIR ENTRY.json...
-//        signed with a test key instead (KEYFILE: a raw Ed25519 private key, base64; made if missing, and
-//        its public half printed for `AllInOneIME --install-pack … --key`), for a local test server
-//   swift Scripts/build-packs-index.swift [--test-key KEYFILE] --coding OUT_DIR ENTRY.json...
-//        coding-packs.json instead, the coding language packs' index (CodingPackLibrary), from the entries
-//        `make coding-packs` wrote (build/coding-packs/*.json.entry), signed with the same key
-//
-// The archives themselves are not in the repository (too large for git): they are release assets, and
-// each entry's url points there. The app checks the signature before reading packs.json, then each
-// archive against its sha256 and size here.
 
 import CryptoKit
 import Foundation
@@ -29,7 +13,6 @@ if arguments.first == "--test-key", arguments.count > 1 {
     testKeyFile = arguments[1]
     arguments.removeFirst(2)
 }
-// Coding language packs: their own index, entries by language.
 let coding = arguments.first == "--coding"
 if coding { arguments.removeFirst() }
 let indexName = coding ? "coding-packs.json" : "packs.json"
@@ -67,7 +50,6 @@ if let testKeyFile {
     }
     print("test public key: \(privateKey.publicKey.rawRepresentation.base64EncodedString())")
 } else {
-    // The private key comes from the login keychain (macOS may ask to allow access); never printed.
     let security = Process()
     security.executableURL = URL(fileURLWithPath: "/usr/bin/security")
     security.arguments = ["find-generic-password", "-s", keychainService, "-a", keychainAccount, "-w"]

@@ -2,13 +2,10 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-/// How the candidate panel looks: how a word's candidates are laid out (Common → Typing), and whether the keys are
-/// explained at the panel's bottom (`Config.keyHints`, More Settings → Interface and sync). Each saved as it changes.
 struct CandidatePanelRows: View {
     enum Rows { case layout, keyHints }
 
     @ObservedObject var model: SettingsModel
-    /// The row shown.
     var rows: Rows
 
     var body: some View {
@@ -22,8 +19,6 @@ struct CandidatePanelRows: View {
         }
     }
 
-    /// Common → how the candidates of a word being typed (pinyin, Hindi) are laid out: in a column, or in a row like
-    /// macOS's own panel (owner, 0.7.4: with the input languages, no longer in Advanced).
     private var layoutRow: some View {
         LabeledContent {
             Picker("", selection: $model.config.candidateLayout) {
@@ -37,8 +32,6 @@ struct CandidatePanelRows: View {
         .settingsRow(.candidateLayout, shown: model.spot)
     }
 
-    /// Interface and sync → the keys explained at the bottom of the candidate box (⏎ inserts, Esc cancels…): on by default; off for a
-    /// smaller box once they're known (forum, 0.7.5).
     private var keyHintsRow: some View {
         Toggle(isOn: $model.config.keyHints) {
             titled(.keyHints)
@@ -46,7 +39,6 @@ struct CandidatePanelRows: View {
         .settingsRow(.keyHints, shown: model.spot)
     }
 
-    /// What the candidate layout's row says for `layout`, as the core's settings document says it too.
     static func layoutNote(_ layout: CandidateArrangement) -> String {
         layout == .horizontal
             ? tr("候选并排，像系统自带的输入法：← → 选词（拼音里先把光标移到末尾），↑↓ 或 - = 翻页。",

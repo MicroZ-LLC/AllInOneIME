@@ -2,33 +2,11 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// The spec (0.7.6, the Slack draft): a draft kept for the field that lost the focus without a click (#180), Slack's
-// message field left by ⌘-Tab, is dropped within 0.1 s ("the kept draft is dropped (another field took the focus)")
-// wherever the app switched to has a text field of its own focused (TextEdit, a Chrome page's field, Slack's search).
-// `DraftKeeper.watchFocus` reads the system-wide focused element, the other app's, and drops the draft as it differs
-// from the draft's, which it always does. An element of ANOTHER process says nothing of the draft's field: the draft
-// stays kept, hidden, and comes back in its own field (the same element), which `verify` already tells. Unchanged:
-// another element of the SAME process drops it; where the process of either isn't told (nil), the elements are compared
-// as before (one differing drops it); a key typed in the other app drops it. And the 0.12 s poll of a live draft's field
-// (`DraftKeeper.watchField`) asks Accessibility nothing while the draft's app (its element's process) is not the
-// frontmost app, and still ends the draft, as before, when its own app is in front and tells another of its fields.
-//
-// The ways run in children of their own, as KeptDraftAppSwitchAcceptanceTests' do: Sources/AllInOneIME compiled with
-// main.swift's dispatch replaced, with KeptDraftControllerTests' and ControllerOffMainTests' harnesses (their fields,
-// their controllers, `DraftKeeper.shared.readers` the child's own). Each app is a controller and a field of the child's
-// own; nothing is typed into another app, the panel is drawn invisible. The poll's ways are a child apart: they tell
-// which app is in front through `DraftKeeperReaders.frontmostProcess` (the fix's: the child's real frontmost app is
-// whatever the Mac running the tests has in front), which the focus ways don't need.
-
 @Suite(.serialized)
 struct KeptDraftOtherAppFieldAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try KeptDraftOtherAppFieldChild.run(way, in: .focus) }
     static func poll(_ way: String) throws -> [String: String] { try KeptDraftOtherAppFieldChild.run(way, in: .poll) }
 
-    /// (a) ⌘-Tab from Slack's message field (element "A" of process 101) to an app whose own text field has the focus:
-    /// Accessibility tells, after the settle, a text field of another process (202). The draft stays kept, hidden,
-    /// nothing of it in the other field; back in its own field (the same element), it shows as it was. The app switched
-    /// to activated after the field's end is told, or before it.
     @Test(arguments: ["after", "before"]) func anotherAppsTextFieldLeavesTheDraftKept(_ order: String) throws {
         let report = try Self.run("other-process-" + order)
         #expect(report["keptOnLeave"] == "true", "premise (the draft is kept as its field lost the focus): \(report)")
@@ -41,8 +19,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
         #expect(report["typed"] == "", "the draft went into its field: \(report)")
     }
 
-    /// (a) Kept through another app's text field, the draft still goes once a key is typed there: the key is typed as
-    /// any, and the draft doesn't come back in its own field.
     @Test func aKeyTypedInAnotherAppsTextFieldStillDropsTheDraft() throws {
         let report = try Self.run("other-process-key")
         #expect(report["keptOnLeave"] == "true", "\(report)")
@@ -54,8 +30,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
         #expect(report["restored"] == "false" && report["typed"] == "", "\(report)")
     }
 
-    /// (b) Another text field of the same app (another element, the same process: a second window's field) told after
-    /// the settle: that field took the focus, the draft goes, and it doesn't come back in its own field.
     @Test func anotherFieldOfTheSameProcessDropsTheDraft() throws {
         let report = try Self.run("same-process")
         #expect(report["keptOnLeave"] == "true", "\(report)")
@@ -65,8 +39,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
         #expect(report["restored"] == "false" && report["typed"] == "", "\(report)")
     }
 
-    /// (c) The process not told (nil) of both elements, of the one told, or of the draft's: compared as before, another
-    /// element drops the draft.
     @Test(arguments: ["nil-both", "nil-told", "nil-kept"]) func anUntoldProcessComparesTheElementsAsBefore(_ way: String) throws {
         let report = try Self.run(way)
         #expect(report["keptOnLeave"] == "true", "\(report)")
@@ -75,8 +47,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
         #expect(report["restored"] == "false" && report["typed"] == "", "\(report)")
     }
 
-    /// (d) A draft live in Slack's field (process 101), another app in front (202; its own field told meanwhile): the
-    /// 0.12 s poll asks Accessibility nothing, and the draft stays live, nothing of it in its field.
     @Test func noAccessibilityReadWhileTheDraftsAppIsNotInFront() throws {
         let report = try Self.poll("poll-away")
         let (front, away) = (Int(report["readsInFront"] ?? "") ?? -1, Int(report["readsAway"] ?? "") ?? -1)
@@ -86,8 +56,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
                 "the draft ended, or went in, while another app was in front: \(report)")
     }
 
-    /// (d) Unchanged: the draft's app in front, another of its fields told (a page's script moved the focus, no click):
-    /// the poll still ends the draft, nothing of it in.
     @Test func inFrontAnotherFieldOfTheDraftsAppStillEndsIt() throws {
         let report = try Self.poll("poll-front")
         #expect(report["liveBefore"] == "true", "premise: \(report)")
@@ -95,8 +63,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
         #expect(report["typed"] == "", "\(report)")
     }
 
-    /// After KeptDraftControllerTests' harness, before ControllerOffMainTests' (whose dispatch, after this one's, is
-    /// never reached): the focus ways.
     static let focusHarness = #"""
 
     import OSLog
@@ -194,8 +160,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
 
     """#
 
-    /// The poll's ways, in the same place as `focusHarness`: which app is in front is the child's own
-    /// (`readers.frontmostProcess`), and each Accessibility read is counted.
     static let pollHarness = #"""
 
     /// The process the child tells is the frontmost app's (any thread).
@@ -273,7 +237,6 @@ struct KeptDraftOtherAppFieldAcceptanceTests {
     """#
 }
 
-/// The children this suite's ways run in: each compiled once, run once for each of its ways.
 enum KeptDraftOtherAppFieldChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
     enum Kind { case focus, poll }
@@ -283,7 +246,6 @@ enum KeptDraftOtherAppFieldChild {
     static let focus: Result<URL, Error> = Result { try compile(KeptDraftOtherAppFieldAcceptanceTests.focusHarness, named: "otherappfield") }
     static let poll: Result<URL, Error> = Result { try compile(KeptDraftOtherAppFieldAcceptanceTests.pollHarness, named: "otherapppoll") }
 
-    /// The child run in `way`: its "REPORT key=value" lines.
     static func run(_ way: String, in kind: Kind) throws -> [String: String] {
         let result = try launch(kind == .focus ? focus.get() : poll.get(), way)
         guard result.status == 0 else { throw Failure(description: "the child (\(way)) failed (\(result.status)):\n\(result.output)") }
@@ -327,8 +289,6 @@ enum KeptDraftOtherAppFieldChild {
         return (process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus, output)
     }
 
-    /// main.swift up to its dispatch, then KeptDraftControllerTests' harness, `harness` (with its dispatch) and
-    /// ControllerOffMainTests' (the fields and the controller's set-up they share).
     static func compile(_ harness: String, named name: String) throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("\(name)-child-\(UUID().uuidString)", isDirectory: true)

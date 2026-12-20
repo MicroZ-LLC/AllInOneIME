@@ -2,37 +2,12 @@ import AppKit
 import Foundation
 import Testing
 
-// Issue #45: a terminal paste stalls typing while it saves a Universal Clipboard item. With Paste from Other Apps set to
-// Allow, a multi-line result going into a terminal (inserted, or typed out: each line break), and a kept image from
-// ⌃V's history, go in as a paste: the clipboard is saved first (`ClipboardSnapshot.take`, reading every type of every
-// item), on the main thread. When what is on the clipboard was copied on an iPhone (Universal Clipboard: its data is
-// fetched over the network when read) or is an app's promised data that is slow to come, the input method waits on it,
-// and the keys typed meanwhile wait too. Expected: the paste never waits on remote or promised data: it skips those
-// types, or goes in on one line as without read access. Clipboard history already never reads Universal Clipboard's
-// data, for the same reason (`SystemClipboard.remoteType`).
-//
-// The input method's own code can't be imported here (it is an executable target): its TerminalPaste.swift and its
-// "can paste in terminal" (InputController's `canPasteInTerminal` default) are compiled into a child process, with the
-// Mac library and the core, as the input method runs them (on a run loop, as the input method's main thread). There the
-// general pasteboard is a named one of the test's (the Mac's own clipboard is never touched), Paste from Other Apps is
-// Allow, Accessibility is granted, and the keys TerminalPaste posts never leave the child: a ⌘V or ⌃V has the terminal
-// read the clipboard, as another app. What the user copied is put on that pasteboard by a second process, the app it
-// was copied in (Universal Clipboard's, or another app's), which hands its text over only when it is read, two seconds
-// after being asked (the network, a busy app). The child measures how long each paste waits before the terminal gets
-// it, and how long its main thread, where the input method answers keys, is kept from answering.
-
 @Suite(.serialized)
 struct Issue45Tests {
-    /// What the user copied (on the iPhone, in another app).
     static let copied = "copied on the iPhone"
-    /// A multi-line result, as `@improve` or `@question` puts one in.
     static let answer = "first line\nsecond line"
-    /// Longer than a paste or a key ever waits on the clipboard; well under the two seconds the copy's data takes.
     static let limit: TimeInterval = 0.5
 
-    /// Copied on an iPhone (Universal Clipboard), then a result pasted into the terminal (inserted, typed out, a kept
-    /// image): it goes in at once, the keys typed meanwhile aren't held up, the iPhone is never asked for the copy's data
-    /// (fetched over the network), and what was copied there is still on the clipboard after.
     @Test(arguments: Issue45Child.Action.allCases)
     func aUniversalClipboardCopyNeverHoldsUpAPaste(_ action: Issue45Child.Action) throws {
         let (report, asked) = try Issue45Child.run(action, .remote)
@@ -44,15 +19,12 @@ struct Issue45Tests {
         #expect(asked == 0, "\(action.title): the iPhone was asked for the copy's data \(asked) times (over the network): \(report)")
         let text = report.clipboardTypes.contains(NSPasteboard.PasteboardType.string.rawValue)
         if action == .image {
-            // Without saving the clipboard, the image is left on it for the user's own paste, as without read access.
             #expect(text || report.clipboardTypes.contains(NSPasteboard.PasteboardType.png.rawValue), "the clipboard left empty: \(report)")
         } else {
             #expect(text, "\(action.title): what was copied on the iPhone is no longer on the clipboard: \(report)")
         }
     }
 
-    /// Copied in an app that hands its data over only when it is read and takes its time (a promised type): a result
-    /// pasted into the terminal still goes in at once, and the keys typed meanwhile aren't held up.
     @Test(arguments: Issue45Child.Action.allCases)
     func aSlowPromisedCopyNeverHoldsUpAPaste(_ action: Issue45Child.Action) throws {
         let (report, _) = try Issue45Child.run(action, .promised)
@@ -63,8 +35,6 @@ struct Issue45Tests {
                 "\(action.title): keys typed meanwhile waited \(Self.seconds(report.longestStall)) (the main thread was held): \(report)")
     }
 
-    /// Copied in an app that hands its data over at once when read: a result is pasted and the clipboard put back as
-    /// before. (And the copy's data is read across processes here, so the waits above are real.)
     @Test func aCopyWhoseDataComesAtOnceIsPastedAndPutBack() throws {
         let (report, asked) = try Issue45Child.run(.insert, .instant)
         #expect(report.path == "pasted" && report.terminalGot.contains("text:" + Self.answer), "\(report)")
@@ -76,13 +46,9 @@ struct Issue45Tests {
 }
 
 enum Issue45Child {
-    /// How the result goes into the terminal.
     enum Action: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// A multi-line result inserted (`insert`: a paste where it can be, else one line).
         case insert
-        /// A multi-line result typed out (`typeOut`): each line break pasted, the next line typed between them.
         case typeOut = "type-out"
-        /// A kept image from ⌃V's history (`TerminalPaste.pasteImage`, with ⌃V: a terminal's paste key).
         case image
         var testDescription: String { rawValue }
 
@@ -95,32 +61,19 @@ enum Issue45Child {
         }
     }
 
-    /// What the user copied, and how its app hands it over when read.
     enum Kind: String, Sendable {
-        /// On an iPhone (Universal Clipboard: `com.apple.is-remote-clipboard` among its types), its text two seconds to
-        /// come (the network).
         case remote
-        /// In an app that promises its text, two seconds to come.
         case promised
-        /// In an app that promises its text and hands it over at once.
         case instant
     }
 
-    /// What the child saw.
     struct Report: Decodable, CustomStringConvertible {
-        /// "pasted", or "one line" (inserted, as without read access), "typed" (the line breaks typed out).
         var path: String
-        /// Whether the result went in (the terminal got the paste, or it was inserted on one line).
         var wentIn: Bool
-        /// The longest a paste took before the terminal got it, in seconds.
         var slowest: Double
-        /// The longest the input method's main thread was kept from answering, in seconds.
         var longestStall: Double
-        /// What the terminal read off the clipboard at each paste key: "text:…", "png:<bytes>".
         var terminalGot: [String]
-        /// The clipboard's types after, as another app sees them (reading them never asks for data).
         var clipboardTypes: [String]
-        /// The clipboard's text after (only where it comes at once).
         var clipboardText: String?
 
         var description: String {
@@ -136,12 +89,10 @@ enum Issue45Child {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// `action` with `kind` on the clipboard: what the child saw, and how many times the copy's app was asked for its data.
     static func run(_ action: Action, _ kind: Kind) throws -> (report: Report, asked: Int) {
         let executable = try compiled.get()
         let name = "com.allinoneime.inputmethod.issue45.\(UUID().uuidString)"
         defer { NSPasteboard(name: NSPasteboard.Name(name)).releaseGlobally() }
-        // The app the copy was made in, on the clipboard until the end.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue45-source-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -170,8 +121,6 @@ enum Issue45Child {
         return (report, sourceLog().split(separator: "\n").filter { $0.hasPrefix("ASKED ") }.count)
     }
 
-    /// InputController's `canPasteInTerminal` default, as written there (`TerminalPaste.isAllowed()` where it can't be
-    /// found).
     static func canPasteInTerminal() throws -> String {
         let source = try String(contentsOf: repository.appendingPathComponent("Sources/AllInOneIME/InputController.swift"), encoding: .utf8)
         guard let declaration = source.range(of: #"var canPasteInTerminal\s*:[^=\n]*=\s*"#, options: .regularExpression),
@@ -201,7 +150,6 @@ enum Issue45Child {
         try Issue45Harness.stubs.write(to: stubs, atomically: true, encoding: .utf8)
         let clang = try command(URL(fileURLWithPath: "/usr/bin/xcrun"), ["clang", "-c", stubs.path, "-o", stubsObject.path], timeout: 60)
         guard clang.status == 0 else { throw Failure(description: clang.output) }
-        // The Mac library and the core, as `swift test` built them for this target.
         let executable = scratch.appendingPathComponent("issue45")
         let sources = [repository.appendingPathComponent("Sources/AllInOneIME/TerminalPaste.swift").path, harness.path]
         let swift = try SourceCompiler.compile(repository: repository, sources: sources,
@@ -212,7 +160,6 @@ enum Issue45Child {
     }
 
     private static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue45-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -237,9 +184,6 @@ enum Issue45Child {
     }
 }
 
-/// The child's sources: a harness around the input method's TerminalPaste.swift (nothing of it rewritten), and C stand-ins
-/// for Accessibility and posting keys, linked in ahead of the system's. The same executable is the copy's app
-/// (`source`) and the input method (the action).
 private enum Issue45Harness {
     static let stubs = #"""
 #include <stdint.h>

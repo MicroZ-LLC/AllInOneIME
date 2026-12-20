@@ -2,66 +2,33 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// #121's card wording, status tones, search, and one-click selection remain in #174's choosing view.
-//
-// The #121 properties preserved in #174's choosing view, as seen here:
-//   1. Every offered choice is a card in its `AIChoice.Group`, while choosing.
-//   2. "and one click chooses": a card's pick, which is `SettingsModel.choose`, makes that choice the AI.
-//   3. The chosen card says 「正在使用」 / 'In use'; no other card does (`AIChoiceCard.caption`).
-//   4. "Unchosen cards never use the problem color": "A card that isn't chosen shows its status in secondary gray, never
-//      orange", for every kind of status (not signed in, not installed, can't start, no key, no AWS profile, no AWS
-//      credentials, Apple's model not available …) and for every card of a Mac with nothing set up.
-//   5. "The search's AI terms ('kiro', 'bedrock', '订阅') still land on the AI page."
-// Not seen here: the page as drawn (the outline, the gray and the orange themselves, the chosen AI's own rows above the
-// cards, the AI commands below), and the CLI checks while collapsed (Settings174MacTests covers these).
-//
-// The input method's own code can't be imported here (it is an executable target): as Settings120MacTests does it, all
-// of Sources/AllInOneIME is compiled into a child process, with the Mac library, the core and librime, as the input
-// method is built. Only main.swift's dispatch (what follows `let arguments = …`) is replaced: the child prints the
-// cards and what each says, for each AI chosen in turn, in each interface language. The child's home is a folder of the
-// test's, its keychain in memory: nothing of the user's is read, and no CLI is run.
-
 @Suite(.serialized)
 struct Settings121MacTests {
     typealias Report = Settings121Child.Report
 
-    /// The interface languages (config `uiLanguage`).
     static let interfaces = ["en", "zh"]
-    /// "The chosen card … says 「正在使用」 / 'In use'".
     static let inUse = ["en": "In use", "zh": "正在使用"]
 
-    /// What the Mac has (the child's `AIFacts`): nothing set up, as "on a fresh install most cards are not set up" (each
-    /// CLI signed out, not installed or unable to start; no key; no AWS profile; signed out of AllInOneIME Cloud; Apple
-    /// Intelligence off); everything set up (and no Apple model on this system: not offered); nothing looked at yet.
     static let variants = ["unset", "setUp", "checking"]
-    /// Whether the variant's system offers Apple's on-device model (`AppleModelAvailability.isOffered`).
     static let appleOffered = ["unset": true, "setUp": false, "checking": true]
 
-    /// Every AI there is to choose (`AIChoice.all`), by `id`.
     static let choices = AIChoice.all.map(\.id)
-    /// The choices offered whatever the Mac has: the CLIs, the API-key providers, Amazon Bedrock. (AllInOneIME Cloud is
-    /// offered once the service is set up, Apple's model where the system has it, and the one chosen always.)
     static let alwaysOffered = AIChoice.all.filter { $0 != .provider(.hosted) && $0 != .provider(.apple) }.map(\.id)
 
-    /// Every kind of status a card may say (the child's `AIStatus` values, by these names), and the ones that are a
-    /// problem (`AIStatus.isProblem`: what the chosen AI says in orange).
     static let statuses = ["unknown", "signedIn", "signedOut", "notInstalled", "cannotStart", "keySaved", "keyShell", "keyMissing",
                            "keyLoading", "aws", "noAWSProfile", "noAWSCredentials", "appleAvailable", "appleUnsupportedSystem",
                            "appleDeviceNotEligible", "appleNotEnabled", "appleModelNotReady"]
     static let problems = ["signedOut", "notInstalled", "cannotStart", "keyMissing", "noAWSProfile", "noAWSCredentials",
                            "appleUnsupportedSystem", "appleDeviceNotEligible", "appleNotEnabled", "appleModelNotReady"]
-    /// What the problem ones say on their card, as today.
     static let problemTexts: [String: (en: String, zh: String)] = [
         "signedOut": ("Not signed in", "没登录"), "notInstalled": ("Not installed", "没装"), "cannotStart": ("Can't start", "启动不了"),
         "keyMissing": ("No key", "没填 Key"), "noAWSProfile": ("No such AWS profile", "没有这个 AWS profile"),
     ]
 
-    /// Each interface, each variant of what the Mac has, each AI chosen in turn.
     static var pages: [(interface: String, variant: String, chosen: String)] {
         interfaces.flatMap { interface in variants.flatMap { variant in choices.map { (interface, variant, $0) } } }
     }
 
-    /// The choosing view includes every offered choice, including the current AI, in its original group.
     @Test func everyOfferedChoiceIsACardWhileChoosing() throws {
         let report = try Settings121Child.report.get()
         for (interface, variant, chosen) in Self.pages {
@@ -75,7 +42,6 @@ struct Settings121MacTests {
             #expect(Set(cards).isSubset(of: Self.choices), "\(page): cards for \(Set(cards).subtracting(Self.choices).sorted())")
             let apple = AIChoice.provider(.apple).id
             #expect(cards.contains(apple) == (Self.appleOffered[variant] == true || chosen == apple), "\(page): Apple's card: \(cards)")
-            // The cards in `AIChoice.all`'s order: each group's, the groups in order.
             #expect(cards == Self.choices.filter { cards.contains($0) }, "\(page): the cards' order: \(cards)")
             let groups = try #require(report.list("GROUPS", interface, variant, chosen), "\(page): no groups told: \(report)")
             #expect(groups == AIChoice.Group.allCases.map(\.rawValue).filter { groups.contains($0) }, "\(page): the groups' order: \(groups)")
@@ -92,7 +58,6 @@ struct Settings121MacTests {
         }
     }
 
-    /// The chosen card alone says "In use" in the choosing view.
     @Test func onlyChosenCardIsInUseForEachAIChosenInTurn() throws {
         let report = try Settings121Child.report.get()
         for (interface, variant, chosen) in Self.pages {
@@ -105,9 +70,6 @@ struct Settings121MacTests {
         }
     }
 
-    /// "A card that isn't chosen shows its status in secondary gray, never orange: on a fresh install most cards are not
-    /// set up": every card but the chosen one says its status's text, in `.secondary`. With nothing set up, the cards
-    /// with a problem to tell are most of them, and each is gray all the same.
     @Test func everyUnchosenCardSaysItsStatusInSecondary() throws {
         let report = try Settings121Child.report.get()
         for (interface, variant, chosen) in Self.pages {
@@ -123,14 +85,10 @@ struct Settings121MacTests {
                         "\(page): \(card) says \(report.value("TEXT", interface, variant, chosen, card) ?? "nothing"), its status \(status)")
                 if report.value("STATUSPROBLEM", interface, variant, chosen, card) == "1" { problems += 1 }
             }
-            // The fresh install the issue speaks of: the test's cards do have problems to tell.
             if variant == "unset" { #expect(problems >= cards.count - 1, "\(page): only \(problems) of \(cards.count) cards have a problem") }
         }
     }
 
-    /// The same for every kind of status there is (`AIStatus`), the problem ones too ("never orange"): not chosen, the
-    /// caption is the status's text in `.secondary`; chosen, it is 「正在使用」 / "In use" in `.inUse`, whatever the
-    /// status.
     @Test func everyKindOfStatusIsSecondaryOnAnUnchosenCard() throws {
         let report = try Settings121Child.report.get()
         for interface in Self.interfaces {
@@ -148,7 +106,6 @@ struct Settings121MacTests {
                 #expect(report.value("KINDTEXT", interface, kind, "chosen") == Self.inUse[interface],
                         "\(interface): \(kind), chosen, says \(report.value("KINDTEXT", interface, kind, "chosen") ?? "nothing")")
             }
-            // What the problem ones say, as their cards said it before.
             for (kind, text) in Self.problemTexts {
                 #expect(report.value("KINDTEXT", interface, kind, "unchosen") == (interface == "zh" ? text.zh : text.en),
                         "\(interface): \(kind) says \(report.value("KINDTEXT", interface, kind, "unchosen") ?? "nothing")")
@@ -156,8 +113,6 @@ struct Settings121MacTests {
         }
     }
 
-    /// "A click on a card chooses it, as picking does today (`SettingsModel.choose`)": "one click chooses". Each card's
-    /// pick in turn makes its choice the AI (`Config.ai`), and then that card alone is the one in use.
     @Test func aClickOnACardChoosesIt() throws {
         let report = try Settings121Child.report.get()
         for choice in Self.choices {
@@ -166,8 +121,6 @@ struct Settings121MacTests {
         }
     }
 
-    /// "The search's AI terms ('kiro', 'bedrock', '订阅') still land on the AI page": each finds a row of the AI page, in
-    /// either interface language.
     @Test func theSearchsAITermsLandOnTheAIPage() throws {
         let report = try Settings121Child.report.get()
         for interface in Self.interfaces {
@@ -178,7 +131,6 @@ struct Settings121MacTests {
         }
     }
 
-    /// The collapsed row restores the visible Change action in both interface languages.
     @Test func theChosenRowOffersChangeAgain() throws {
         let sources = Settings121Child.repository.appendingPathComponent("Sources/AllInOneIME")
         let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
@@ -198,18 +150,14 @@ struct Settings121MacTests {
 }
 
 enum Settings121Child {
-    /// What the child printed: each line a tag, its keys and a value, tab-separated.
     struct Report: CustomStringConvertible {
         var values: [String: String]
         var status: Int32
         var output: String
-        /// The value of the line `tag` with these keys.
         func value(_ tag: String, _ keys: String...) -> String? { values[([tag] + keys).joined(separator: "\t")] }
-        /// The comma-separated value of the line `tag` with these keys.
         func list(_ tag: String, _ keys: String...) -> [String]? {
             values[([tag] + keys).joined(separator: "\t")].map { $0.split(separator: ",").map(String.init) }
         }
-        /// The child's output is long (a line for each card of each page): its failures, else its first lines.
         var description: String {
             let lines = output.split(separator: "\n")
             let failures = lines.filter { $0.hasPrefix("FAIL") }
@@ -222,14 +170,11 @@ enum Settings121Child {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
-    /// The child run once, for every test: everything it is asked, in both interface languages.
     static let report: Result<Report, Error> = Result { try run(Settings121MacTests.interfaces) }
 
-    /// The child run with the interface languages `interfaces`, what it printed read back.
     static func run(_ interfaces: [String]) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
-        // The child's home: never the user's config.
         let home = fm.temporaryDirectory.appendingPathComponent("settings121-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
@@ -250,7 +195,6 @@ enum Settings121Child {
         let scratch = fm.temporaryDirectory.appendingPathComponent("settings121-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -258,7 +202,6 @@ enum Settings121Child {
         try (String(main[..<cut.upperBound]) + Settings121Harness.swift).write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("settings121")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             executable: executable,
@@ -269,7 +212,6 @@ enum Settings121Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("settings121-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -298,14 +240,6 @@ enum Settings121Child {
     }
 }
 
-/// What follows main.swift's `let arguments = …` in the child: each argument an interface language, answered in lines of
-/// a tag, keys and a value (tab-separated). For each kind of status: what it says and whether it is a problem
-/// (KINDSTATUS, KINDPROBLEM), and its card's caption chosen and not (KINDTONE, KINDTEXT). For each variant of what the
-/// Mac has and each AI chosen in turn: the choices offered (OFFERED), the grid's cards (CARDS) and groups (GROUPS,
-/// GROUP), and each card's caption (TONE, TEXT) and status (STATUSTEXT, STATUSPROBLEM). The search's AI terms (FOUND).
-/// Once: each card picked in turn (PICKED: the AI then; PICKEDINUSE: the cards in use then). Only the contract's names
-/// of #121 (`AIChoiceCard.caption`, `Tone`, `AIChoicesGrid(chosen:groups:status:pick:cancel:)`) and what was there before are
-/// used.
 private enum Settings121Harness {
     static let swift = #"""
 

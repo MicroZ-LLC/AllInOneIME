@@ -2,23 +2,8 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Acceptance tests for the menu bar panel's widgets (0.7.7), from the owner's decision, not from the code:
-///
-/// - Since the owner's decisions of 2026-12-05 the panel has no right column: the CPU, memory and battery rings card is
-///   gone, and with it every reading of the Mac (PanelNoRingsAcceptanceTests pins that), and then the clock card
-///   (「时钟不要」: PanelNoClockAcceptanceTests pins that). Since 2026-12-04 the CPU and memory sparkline cards
-///   (`SparkWidget`) are gone too; `Sparkline` (and `Sparkline.points`) stays: the This Week card draws one.
-/// - Nothing of the panel runs before it first drops down or once it's closed (`isIdle`).
-/// - No new permission, setting, @ command or shortcut; nothing written, nothing sent.
-/// - The week card's numbers come through `DashboardSources`; the states (loading, not allowed, failed, empty) still
-///   draw; rows still open on a click and are removed by the right-click menu's / VoiceOver's Remove and a swipe.
-///
-/// The app's executable can't be imported here. `PanelChild` compiles all of Sources/AllInOneIME, main.swift's dispatch
-/// replaced, and drives the real `FloatingPanel` with the self-test's stand-ins, in an invisible window, reading what it
-/// shows through its accessibility tree and drawing it offscreen. Offline: nothing real is read.
 @Suite(.serialized)
 struct PanelWidgetsAcceptanceTests {
-    // MARK: - The panel
 
     @Test func everyStateDraws() throws {
         let report = try PanelChild.report.get()
@@ -57,14 +42,10 @@ struct PanelWidgetsAcceptanceTests {
         }
     }
 
-    // MARK: - A short screen
-
-    /// On a screen whose visible part is 600 pt tall, the sample's panel is capped under it.
     @Test func onAShortScreenThePanelIsCappedUnderIt() throws {
         try PanelChild.expect(try PanelChild.report.get(), "short.sampleCapped")
     }
 
-    /// `SparkWidget` and the history are gone from the app; `Sparkline` stays for This Week's card (comments aside).
     @Test func theSparkCardsAndTheHistoryAreGoneTheWeekCardsSparklineStays() throws {
         try PanelChild.expect(try PanelChild.report.get(), "sparkline.stays")
         let folder = PanelChild.repository.appendingPathComponent("Sources/AllInOneIME")
@@ -85,13 +66,11 @@ struct PanelWidgetsAcceptanceTests {
         #expect(all.contains("Sparkline(values:"), "nothing draws a Sparkline (This Week's card did)")
     }
 
-    /// The docs no longer promise the CPU and memory lines or a minute kept in memory.
     @Test func theDocsNoLongerMentionTheLastMinutesLines() throws {
         let root = PanelChild.repository
         func read(_ path: String) throws -> String {
             try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
         }
-        // Wrapped lines joined: English with a space, Chinese with nothing.
         let english = try [read("README.md"), ReleaseNotes.text(fragment: "panel-widgets.md", changelog: "CHANGELOG.md", root: root)].joined(separator: "\n")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         for phrase in ["over the last minute as lines", "the last minute is kept in memory", "last minute's numbers"] {
@@ -105,8 +84,6 @@ struct PanelWidgetsAcceptanceTests {
     }
 }
 
-// MARK: - The whole panel
-
 private enum PanelChild {
     static let repository = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -116,7 +93,6 @@ private enum PanelChild {
         let description: String
     }
 
-    /// `key` passed in the child's report; what it said when it didn't, and what else failed.
     static func expect(_ report: [String: String], _ key: String) throws {
         let failed = report.filter { $0.value == "fail" }.keys.sorted().joined(separator: ", ")
         let result = try #require(report[key], "no \(key) in the child's report; its output ends:\n\(report["output"]?.suffix(1500) ?? "")")

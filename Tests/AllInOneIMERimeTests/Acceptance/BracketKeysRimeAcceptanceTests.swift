@@ -7,46 +7,20 @@ import Testing
 import Darwin
 #endif
 
-// 0.7.7, spec "\"[\" and \"]\" with a candidate highlighted (full pinyin and Shuangpin)", with the real librime and
-// rime-ice (`make deps`), written from the spec by a separate agent; the implementer doesn't edit it (AGENTS.md rule
-// 11). One rule for every candidate (rule 1, one behaviour):
-// 1. "[" puts in the first character, "]" the last, of the candidate highlighted whose text is Chinese (has Han), a
-//    Text Replacement phrase in Chinese included: that character alone, and the composition ends. librime's own
-//    candidates keep what rime-ice's keys do with them (select_first_character / select_last_character).
-// 2. A candidate that isn't Chinese (an English word, a Text Replacement phrase in Latin text): the candidate goes in,
-//    then the bracket as librime types it with nothing composed (【 】 in Chinese punctuation, [ ] in English), as any
-//    other punctuation key after a candidate highlighted. The key is never swallowed.
-// 3. In Microsoft, Sogou and Ziguang Shuangpin ";" is a final (their schemas' `ing`), not punctuation, whatever is
-//    highlighted (an English word included): nothing goes in, ";" goes to librime and the composition goes on.
-// The engines as the app stacks them on librime's session: English words among its candidates (`EnglishWordsEngine`,
-// the made-up word `BracketKeysRime.word` the one offered), the Mac's Text Replacements (`TextReplacementsEngine`,
-// made-up phrases only, spec item 4). The bracket with nothing composed is asked of librime in the same session, as it
-// is set, so no glyph is written here; what a key puts in the field is what the engine commits, then the key itself
-// where the engine lets it through (`BracketKeysRime.document`). Full pinyin runs in this process's librime (`RimeFixture`); Shuangpin needs its
-// schemas deployed, so each of its scenarios runs in a process of its own with its own user folder, as
-// ShuangpinRimeTests does. Skipped without rime-ice's data, unless `make test` requires it.
-
 enum BracketKeysRime {
     static let leftBracket = Int32(0x5B)
     static let rightBracket = Int32(0x5D)
     static let semicolon = Int32(0x3B)
     static let brackets = [leftBracket, rightBracket]
 
-    /// Made up: an English word (offered as a word the user taught is, `EnglishWordsEngine.words`; rime-ice's own
-    /// dictionary has no such word), and two Text Replacement phrases, one in Chinese, one in Latin text.
     static let word = "Limvex"
     static let chinesePhrase = "示例短语"
     static let latinPhrase = "Example phrase"
 
     static let fullPinyin = "rime_ice"
     static let xiaohe = "double_pinyin_flypy"
-    /// The schemes whose ";" is a final ("ing"): Microsoft, Sogou, Ziguang.
     static let semicolonSchemes = ["double_pinyin_mspy", "double_pinyin_sogou", "double_pinyin_ziguang"]
-    /// Letters with two-character words for their first rows, whose second row's characters differ from the first's:
-    /// shi shi, in full pinyin and in Xiaohe (sh = u).
     static let letters = [fullPinyin: "shishi", xiaohe: "uiui"]
-    /// The made-up word's first letters, which put it after librime's page (still pinyin): li, then the initial m,
-    /// which ";" ends in the ";" schemes (ming).
     static let wordPrefix = "lim"
 
     static var dataAvailable: Bool {
@@ -55,13 +29,10 @@ enum BracketKeysRime {
 
     static func name(_ key: Int32) -> String { String(UnicodeScalar(UInt8(key))) }
 
-    /// What reaches the field for `key`: what the engine put in, then the key itself where the engine let it through.
     static func document(committed: String?, handled: Bool, key: Int32) -> String {
         (committed ?? "") + (handled ? "" : name(key))
     }
 
-    /// What a key did: the rows shown for the letters, the row highlighted before it, what went in after it (and
-    /// whether the engine took the key), and what is still composed.
     struct Typed: CustomStringConvertible {
         var rows: [String]
         var highlighted: Int
@@ -77,8 +48,6 @@ enum BracketKeysRime {
         }
     }
 
-    /// librime's `session` in `schema` as the app stacks it: English words among its candidates, the Text
-    /// Replacements `replacements` among them.
     struct Stack {
         let session: RimeSession
         let engine: PinyinEngine
@@ -95,8 +64,6 @@ enum BracketKeysRime {
             self.schema = schema
         }
 
-        /// What reaches the field for `key` with nothing composed, librime's alone, in this session as it is set now
-        /// (its punctuation): something, and nothing left composed.
         func bare(_ key: Int32) throws -> String {
             session.clearComposition()
             _ = session.takeCommit()
@@ -110,7 +77,6 @@ enum BracketKeysRime {
             return typed
         }
 
-        /// `letters` typed, ↓ until the row `onto` picks from the rows shown is highlighted, then `key`.
         func type(_ letters: String, onto: ([String]) -> Int?, then key: Int32) throws -> Typed {
             engine.clearComposition()
             _ = engine.takeCommit()
@@ -127,16 +93,12 @@ enum BracketKeysRime {
         }
     }
 
-    /// The second row when it is librime's own, Chinese, of two characters or more, its first and last characters not
-    /// the first row's.
     static func ordinarySecond(_ rows: [String]) -> Int? {
         guard rows.count > 2, rows[1] != word, rows[1].containsHan, rows[1].count >= 2,
               rows[0].first != rows[1].first, rows[0].last != rows[1].last else { return nil }
         return 1
     }
 
-    /// Rule 1, librime's own candidate (as today): ↓ onto the second row, "[" puts in its first character alone, "]"
-    /// its last; nothing is left composed.
     static func bracketsOnOrdinaryCandidate(_ session: RimeSession, schema: String) throws {
         let stack = try Stack(session, schema: schema)
         let letters = try #require(Self.letters[schema])
@@ -148,8 +110,6 @@ enum BracketKeysRime {
         }
     }
 
-    /// Rule 1, a Text Replacement phrase in Chinese, second among librime's candidates, ↓ onto it: "[" its first
-    /// character alone, "]" its last, not the whole phrase and a bracket; nothing is left composed.
     static func bracketsOnChinesePhrase(_ session: RimeSession, schema: String) throws {
         let letters = try #require(Self.letters[schema])
         let stack = try Stack(session, schema: schema, replacements: [letters: chinesePhrase])
@@ -160,8 +120,6 @@ enum BracketKeysRime {
         }
     }
 
-    /// Rule 2, a Text Replacement phrase in Latin text, second, ↓ onto it: the whole phrase, then the bracket as librime
-    /// types it with nothing composed; nothing is left composed.
     static func bracketsOnLatinPhrase(_ session: RimeSession, schema: String, englishPunctuation: Bool = false) throws {
         let letters = try #require(Self.letters[schema])
         let stack = try Stack(session, schema: schema, replacements: [letters: latinPhrase])
@@ -174,9 +132,6 @@ enum BracketKeysRime {
         }
     }
 
-    /// Rule 2, an English word highlighted: first, all its letters typed; after librime's page, its first letters typed
-    /// and ↓ onto it. The word, then the bracket as librime types it with nothing composed; the key isn't swallowed,
-    /// nothing is left composed.
     static func bracketsOnEnglishWord(_ session: RimeSession, schema: String, englishPunctuation: Bool = false) throws {
         let stack = try Stack(session, schema: schema)
         if englishPunctuation { try setEnglishPunctuation(session) }
@@ -190,8 +145,6 @@ enum BracketKeysRime {
         }
     }
 
-    /// Rule 3: in Microsoft, Sogou and Ziguang Shuangpin, ";" after "lim" with the made-up English word highlighted is
-    /// the final of m (ming): nothing goes in, the word included; ";" is librime's input and it goes on composing.
     static func semicolonWithEnglishWord(_ session: RimeSession) throws {
         for schema in semicolonSchemes {
             let stack = try Stack(session, schema: schema)
@@ -201,7 +154,6 @@ enum BracketKeysRime {
         }
     }
 
-    /// Rule 3's guard, librime's own: the same with librime's own candidate highlighted (↓ onto its second).
     static func semicolonWithOrdinaryCandidate(_ session: RimeSession) throws {
         for schema in semicolonSchemes {
             let stack = try Stack(session, schema: schema)
@@ -212,15 +164,12 @@ enum BracketKeysRime {
         }
     }
 
-    /// rime-ice's "中英标点" switch on: English punctuation with Chinese typed.
     static func setEnglishPunctuation(_ session: RimeSession) throws {
         session.api.pointee.set_option(session.id, "ascii_punct", 1)
         try #require(session.api.pointee.get_option(session.id, "ascii_punct") != 0)
         try #require(!session.snapshot().isAsciiMode, "Chinese is typed, only the punctuation is English")
     }
 }
-
-// MARK: - Full pinyin, in this process's librime
 
 extension RimeEngineTests {
     @Test(.enabled(if: BracketKeysRime.dataAvailable || RimeFixture.dataRequired, "needs rime-ice's data (make deps)"))
@@ -243,16 +192,12 @@ extension RimeEngineTests {
         try BracketKeysRime.bracketsOnEnglishWord(RimeFixture.session(), schema: BracketKeysRime.fullPinyin)
     }
 
-    /// Rule 2 with English punctuation (rime-ice's "中英标点"), where librime lets a bracket with nothing composed through
-    /// to the field: after the candidate, the bracket goes in the same way, never swallowed.
     @Test(.enabled(if: BracketKeysRime.dataAvailable || RimeFixture.dataRequired, "needs rime-ice's data (make deps)"))
     func bracketKeysAfterALatinCandidateInEnglishPunctuation() throws {
         try BracketKeysRime.bracketsOnLatinPhrase(RimeFixture.session(), schema: BracketKeysRime.fullPinyin, englishPunctuation: true)
         try BracketKeysRime.bracketsOnEnglishWord(RimeFixture.session(), schema: BracketKeysRime.fullPinyin, englishPunctuation: true)
     }
 }
-
-// MARK: - Shuangpin, each scenario in a process of its own
 
 private enum BracketKeysWorker {
     static let workerKey = "ALLINONEIME_BRACKET_KEYS_ACCEPTANCE_WORKER"
@@ -265,7 +210,6 @@ private enum BracketKeysWorker {
         }
     }
 
-    /// Runs `scenario` in a copy of this test process with a user folder of its own, and waits for it.
     static func run(_ scenario: String) throws {
         let root = TestScratch.temporary("bracket-keys-rime-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -300,7 +244,6 @@ private enum BracketKeysWorker {
         try #require(report.contains("BRACKET_KEYS_WORKER_FINISHED:\(scenario)"), "\(scenario) didn't run:\n\(report)")
     }
 
-    /// librime deployed in `root` with the schemas these scenarios type in, and a session.
     static func session(_ root: URL) throws -> RimeSession {
         let user = root.appendingPathComponent("Rime")
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
@@ -337,15 +280,11 @@ struct BracketKeysRimeAcceptanceWorker {
 @Suite(.serialized, .enabled(if: BracketKeysWorker.worker == nil),
        .enabled(if: BracketKeysWorker.dataAvailable || RimeFixture.dataRequired, "needs rime-ice's Shuangpin data (make deps)"))
 struct BracketKeysRimeAcceptanceTests {
-    /// Rules 1 and 2 in Xiaohe: ↓ onto librime's own second candidate, a Text Replacement phrase in Chinese, one in
-    /// Latin text; an English word highlighted.
     @Test(arguments: ["xiaohe-ordinary-candidate", "xiaohe-chinese-phrase", "xiaohe-latin-phrase", "xiaohe-english-word"])
     func bracketKeysInXiaohe(_ scenario: String) throws { try BracketKeysWorker.run(scenario) }
 
-    /// Rule 3: ";" is a final in Microsoft, Sogou and Ziguang Shuangpin with an English word highlighted.
     @Test func semicolonIsAFinalWithAnEnglishWordHighlighted() throws { try BracketKeysWorker.run("semicolon-english-word") }
 
-    /// Rule 3's guard: and with librime's own candidate highlighted, as librime has it.
     @Test func semicolonIsAFinalWithAnOrdinaryCandidateHighlighted() throws {
         try BracketKeysWorker.run("semicolon-ordinary-candidate")
     }

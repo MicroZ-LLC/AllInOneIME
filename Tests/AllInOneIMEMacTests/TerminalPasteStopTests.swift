@@ -3,24 +3,8 @@ import AppKit
 import Foundation
 import Testing
 
-// Stopping a terminal type-out of three lines or more (#54, after its acceptance tests' two): a key or a click puts the
-// rest of the answer in at once, and the rest has line breaks of its own, so it is pasted (`insert`), in a task of its
-// own, while the stopped line break's paste may still be keeping what is on the clipboard. Should the stopped one then
-// write the clipboard, it takes the rest's paste over and puts the user's copy back at once, before the terminal reads
-// the rest's ⌘V: the terminal pastes what the user copied. A stopped paste never touches the clipboard
-// (`TerminalPaste.write`).
-//
-// As Issue54Tests (Acceptance) does it: all of Sources/AllInOneIME compiled into a child process with main.swift's
-// dispatch replaced, a named pasteboard of the test's as the general one, Paste from Other Apps Allow, Accessibility
-// granted, the keys posted kept in the child, and the terminal reading the clipboard 50 ms after each ⌘V. What the user
-// copied is put on that pasteboard by a second process, which hands it over 0.15 seconds after being asked, and copies
-// it anew for each round. Which of the two pastes is done keeping it first varies, so each stop is tried a few rounds.
-
 @Suite(.serialized)
 struct TerminalPasteStopTests {
-    /// A three-line answer typed out into a terminal, stopped by a key or a click while its first line break's paste is
-    /// keeping what the user copied: the terminal never reads that, it reads the rest of the answer, line breaks and all,
-    /// and what the user copied is on the clipboard again after.
     @Test(arguments: TerminalPasteStopChild.Stop.allCases)
     func stoppingALongerTypeOutWhileTheClipboardIsKeptNeverPastesWhatTheUserCopied(_ stop: TerminalPasteStopChild.Stop) throws {
         let rounds = try TerminalPasteStopChild.run(stop)
@@ -37,20 +21,15 @@ struct TerminalPasteStopTests {
 
 enum TerminalPasteStopChild {
     static let copied = "SECRET"
-    /// The rest of `answer` once its first line is typed (the line break being pasted then is left out).
     static let rest = "echo two\necho three"
     static let rounds = 8
 
-    /// A stop that puts the rest in at once.
     enum Stop: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// A letter key, handed over by the terminal.
         case key
-        /// A click elsewhere in the terminal (`commitComposition`).
         case click
         var testDescription: String { rawValue }
     }
 
-    /// What the child saw in a round.
     struct Round: Decodable, CustomStringConvertible {
         var stoppedBeforePasteKey: Bool
         var pasteKeys: Int
@@ -78,7 +57,6 @@ enum TerminalPasteStopChild {
             ?? repository.appendingPathComponent("ThirdParty")
     }
 
-    /// `rounds` of the answer typed out and stopped by `stop`, in one child.
     static func run(_ stop: Stop) throws -> [Round] {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -89,7 +67,6 @@ enum TerminalPasteStopChild {
         defer { try? fm.removeItem(at: home) }
         let environment = ["CFFIXED_USER_HOME": home.path, "HOME": home.path]
 
-        // The app the copy was made in: copies it anew at each SIGUSR1.
         let log = TestScratch.temporary("pastestop-source-\(UUID().uuidString).log")
         fm.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -176,8 +153,6 @@ enum TerminalPasteStopChild {
     }
 }
 
-/// The child's sources: what follows main.swift's `let arguments = …`, and C stand-ins for Accessibility, the modifier
-/// keys' state, the key tap and posting keys, linked in ahead of the system's. The same executable is the copy's app.
 private enum TerminalPasteStopHarness {
     static let stubs = #"""
 #include <stdint.h>

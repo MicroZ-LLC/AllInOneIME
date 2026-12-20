@@ -1,8 +1,6 @@
 import Foundation
 import Testing
 
-/// A successful page goes straight to the caller, without the window fallback's focus check.
-/// The AX reader lives in the executable, so check the order of its calls in the source.
 struct PageSnapshotPrivacyTests {
     @Test func aSuccessfulSnapshotRechecksFocusBeforeSelectionAndBeforeReturning() throws {
         let source = try AuditCSource.code("Sources/AllInOneIME/PageContextReader.swift")

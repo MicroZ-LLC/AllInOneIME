@@ -2,9 +2,6 @@ import AllInOneIMEMac
 import ApplicationServices
 import Foundation
 
-/// An app's Accessibility elements as the walks over the window in front read them (`ConversationWalk`,
-/// `FrontWindowWalk`): each call bounded by what is left of `deadline` (`ConversationReader`'s rule, 50 ms at most),
-/// none made once it is spent. Off the main thread: it waits on the app.
 struct AXTree: AccessibilityTree {
     let deadline: TimeInterval
 
@@ -23,8 +20,6 @@ struct AXTree: AccessibilityTree {
         ask(element, kAXChildrenAttribute).map { ($0 as? [AXUIElement]) ?? [] }
     }
 
-    /// `name` of `element` as told (nil: it has none), or whether no answer came. A call that fails with less than a
-    /// call's time left had the deadline's for its timeout: time up, never a busy app's no answer.
     private func ask(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<CFTypeRef?> {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return .timeUp }
@@ -33,12 +28,10 @@ struct AXTree: AccessibilityTree {
         switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
         case .success: return .told(value)
         case .noValue, .attributeUnsupported: return .told(nil)
-        // None in time (.cannotComplete), the element gone: as `FocusedField.isSecure`'s rule.
         default: return left < Self.perCall ? .timeUp : .unanswered
         }
     }
 
-    /// The longest a call waits (`ConversationReader`'s rule).
     private static let perCall: TimeInterval = 0.05
 
     func strings(_ element: AXUIElement, _ names: [String]) -> [String: String] {

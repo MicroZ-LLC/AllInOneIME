@@ -1,4 +1,3 @@
-// Review076RevAAcceptanceTests' child, continued: the controller made, and each way the tests run it.
 extension Review076RevAHarness {
     static let swiftB = #"""
 

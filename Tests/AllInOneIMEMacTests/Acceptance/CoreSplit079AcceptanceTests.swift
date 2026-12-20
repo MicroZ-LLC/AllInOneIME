@@ -1,14 +1,6 @@
 import Foundation
 import Testing
 
-// Acceptance (0.7.9, "Core in one place", written from its spec by the test agent, not the implementer): the cut
-// itself. MicroZ-LLC/AllInOneIME-Core is the only source of the core: this repository has no Core folder, no mirror
-// script and no split-paths check; Package.swift depends on the Core repository by URL, pinned to a revision during a
-// cycle and to an exact version at release (SPEC 2a), and Package.resolved holds that pin; the core's own gate (its
-// tests, the iOS build, the portability lint) runs in the Core repository, so the Makefile has no test-core, check-ios
-// or portable target and quality.yml no core-test job; `make lint` checks the pin (core-pin). The tests read the core's
-// files from its checkout (CoreCheckout), which `make test-mac` names in ALLINONEIME_CORE_DIR.
-
 struct CoreSplit079AcceptanceTests {
     static let repository = CoreCheckout.repository
     static let coreURL = "https://github.com/MicroZ-LLC/AllInOneIME-Core.git"
@@ -17,7 +9,6 @@ struct CoreSplit079AcceptanceTests {
         try String(contentsOf: repository.appendingPathComponent(path), encoding: .utf8)
     }
 
-    /// The files git tracks below `path` (and those it would: new, not ignored).
     static func tracked(_ path: String) throws -> [String] {
         let git = Process(), output = Pipe()
         git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
@@ -31,8 +22,6 @@ struct CoreSplit079AcceptanceTests {
         return listed.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
     }
 
-    /// The rule for `target` in the Makefile: its line (`target: prerequisites`, with its continuation lines) and its
-    /// recipe (the tab-indented lines after it), or nil when there is no such rule.
     static func makeRule(_ target: String, in makefile: String) -> String? {
         let lines = makefile.components(separatedBy: "\n")
         let head = try? Regex("^" + NSRegularExpression.escapedPattern(for: target) + #"\s*:(?!=)"#)
@@ -43,8 +32,6 @@ struct CoreSplit079AcceptanceTests {
         while i < lines.count, lines[i].hasPrefix("\t") { rule.append(lines[i]); i += 1 }
         return rule.joined(separator: "\n")
     }
-
-    // MARK: - The repository
 
     @Test func theRepositoryHasNoCoreFolder() throws {
         let left = try Self.tracked("Core")
@@ -59,14 +46,11 @@ struct CoreSplit079AcceptanceTests {
                 + "(the release's tag step on the Core repository replaces the mirror)."))
     }
 
-    /// The core's checkout is where the tests read it from (ALLINONEIME_CORE_DIR, else .build/checkouts).
     @Test func theCoresCheckoutIsThere() throws {
         let root = try CoreCheckout.require()
         #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("Sources/AllInOneIMECore").path),
                 "\(root.path) has no Sources/AllInOneIMECore: \(CoreCheckout.variable) doesn't name the core's package")
     }
-
-    // MARK: - The pin
 
     @Test func thePackageDependsOnTheCoreRepositoryByURLAndAFixedRequirement() throws {
         let code = Manifest.code(try Self.read("Package.swift"))
@@ -92,7 +76,6 @@ struct CoreSplit079AcceptanceTests {
         let revision = try #require(state["revision"] as? String, "the allinoneime-core pin has no revision")
         #expect(revision.count == 40 && revision.allSatisfy(\.isHexDigit), "the pin's revision isn't a commit: \(revision)")
         #expect(state["branch"] == nil, "the core is pinned to a branch (\(state["branch"] ?? "")): pin a revision or a version")
-        // The commit Package.swift names, when it names one, is the one resolved.
         let manifest = Manifest.code(try Self.read("Package.swift"))
         let commit = try Regex(#""([0-9a-f]{40})""#)
         let commits = Set(manifest.matches(of: commit).compactMap { $0.output[1].substring.map(String.init) })
@@ -100,8 +83,6 @@ struct CoreSplit079AcceptanceTests {
             #expect(named == revision, "Package.swift pins \(named) but Package.resolved has \(revision): run `swift package resolve`")
         }
     }
-
-    // MARK: - The Makefile and CI
 
     @Test(arguments: ["test-core", "check-ios", "portable"])
     func theMakefileHasNoCoreOnlyTarget(_ target: String) throws {
@@ -122,7 +103,6 @@ struct CoreSplit079AcceptanceTests {
                 "Scripts/check-core-pin.sh (make lint's core-pin) is missing")
     }
 
-    /// `make test-mac` names the core's checkout to the tests (CoreCheckout reads it).
     @Test func testMacNamesTheCoresCheckout() throws {
         let makefile = try Self.read("Makefile")
         let testMac = try #require(Self.makeRule("test-mac", in: makefile), "the Makefile has no `test-mac:` rule")

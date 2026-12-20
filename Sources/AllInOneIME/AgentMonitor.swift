@@ -3,10 +3,6 @@ import AllInOneIMEMac
 import AppKit
 import UserNotifications
 
-/// `@agent` in the background: starts Claude Code background sessions, looks at them every few seconds
-/// while any is running, and notifies when one is done (or waits for the user). Clicking the
-/// notification opens the session in Terminal (`claude attach`). The tasks being watched survive a
-/// restart of the input method.
 @MainActor
 final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AgentMonitor()
@@ -16,18 +12,13 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var timer: Timer?
     private var polling = false
     static let interval: TimeInterval = 8
-    /// Looks in a row at which every task only waited for the user: then it looks less often (a minute,
-    /// then five), until @tasks or the menu bar panel asks again.
     private var waitingLooks = 0
     private var currentInterval: TimeInterval {
         guard !watch.isEmpty, watch.allWaiting else { return Self.interval }
         return waitingLooks < 5 ? 60 : 300
     }
-    /// The newest sessions as last seen (by @tasks, or a look every few seconds), and their last replies as read so far:
-    /// the end of each transcript only, read again only once it changed (`AgentReplyCache`).
     private var seen: [AgentSession]?
     private var replies = AgentReplyCache()
-    /// How many sessions @tasks lists.
     static let listed = 9
 
     private override init() {
@@ -36,16 +27,13 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         super.init()
     }
 
-    /// Where `claude` is, as the question session finds it (`ClaudeSessionMac.claudeURL`, the Claude app's copy too).
     var claude: String { ClaudeSessionMac.claudeURL?.path ?? "claude" }
 
-    /// At launch: notifications come back here; tasks from before a restart are watched again.
     func setUp() {
         UNUserNotificationCenter.current().delegate = self
         if !watch.isEmpty { schedule() }
     }
 
-    /// Starts `prompt` in the background in the home folder; returns its id.
     func start(_ prompt: String) async throws -> String {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         let output = try await Self.run(claude, ClaudeAgents.startArguments(prompt))
@@ -60,7 +48,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         return id
     }
 
-    /// The background sessions, newest first, with their last replies (the transcripts' ends, off the main thread).
     func list() async throws -> [(session: AgentSession, reply: String?)] {
         lookOftenAgain()
         let output = try await Self.run(claude, ClaudeAgents.listArguments)
@@ -73,8 +60,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         return listed(sessions)
     }
 
-    /// The list as last seen, with the replies read so far, at once (nothing run or read): what @tasks shows while it
-    /// asks Claude Code again. Nil before the first look.
     var lastListed: [(session: AgentSession, reply: String?)]? { seen.map(listed) }
 
     private func listed(_ sessions: [AgentSession]) -> [(session: AgentSession, reply: String?)] {
@@ -82,20 +67,14 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         return sessions.map { ($0, known[$0.sessionId]) }
     }
 
-    /// The newest `listed` of `sessions`, newest first.
     static func newest(_ sessions: [AgentSession]) -> [AgentSession] {
         Array(sessions.sorted { ($0.startedAt ?? 0) > ($1.startedAt ?? 0) }.prefix(listed))
     }
 
-    /// Whether it looks at the tasks every few seconds now (one started with @agent isn't done yet);
-    /// each look is posted as `.allInOneIMEAgentsPolled`.
     var isWatching: Bool { timer != nil && currentInterval == Self.interval }
 
-    /// The prompt a task it watches was started with (for one Claude Code hasn't named yet).
     func prompt(for id: String) -> String? { watch.tasks.first { $0.id == id }?.prompt }
 
-    /// Opens the session in Terminal, to read all of it and go on: joined while it runs, resumed once
-    /// its process has exited (`ClaudeAgents.openArguments`).
     func open(_ id: String) {
         Task {
             let sessions = (try? await Self.run(claude, ClaudeAgents.listArguments))
@@ -122,7 +101,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Someone looks at the tasks: every few seconds again.
     private func lookOftenAgain() {
         guard waitingLooks > 0 else { return }
         waitingLooks = 0
@@ -142,8 +120,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             }
             guard let output = try? await Self.run(claude, ClaudeAgents.listArguments) else { return }
             let sessions = ClaudeAgents.sessions(from: Data(output.utf8))
-            self.seen = Self.newest(sessions)  // what @tasks shows at once next
-            // What it saw, for the menu bar panel: it doesn't ask Claude Code itself meanwhile.
+            self.seen = Self.newest(sessions)
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
             for event in self.watch.update(with: sessions) {
                 switch event {
@@ -175,8 +152,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         if let data = try? JSONEncoder().encode(watch) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 
-    // Clicking the notification opens the task (or what a script extension printed in the background); an update's goes to
-    // the updater, with the button clicked (`SystemUpdateNotices`).
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
@@ -190,7 +165,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    // Shown even while a text field is active.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound])
@@ -209,9 +183,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Runs `claude` in the home folder (a folder it trusts) with the login shell's PATH; its output. Its end is told by
-    /// its termination handler (`ProcessOutput`), never `waitUntilExit` on a dispatch thread, which missed about one exit
-    /// in ten: the task list would wait for a `claude agents` long gone.
     nonisolated static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval = 30) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global().async {
@@ -240,18 +211,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 }
 
 extension Notification.Name {
-    /// The input method's menu changed a setting in the config file (an open settings window reads it again).
     static let allInOneIMEConfigChanged = Notification.Name("AllInOneIMEConfigChanged")
-    /// Something asks the settings window to show a page (`SettingsWindow.show(page:)`). userInfo: "page"
-    /// (a `SettingsPage` raw value). Main thread.
     static let allInOneIMEShowSettingsPage = Notification.Name("AllInOneIMEShowSettingsPage")
-    /// The settings window opened again, kept since it was closed (`SettingsWindow.show`): its view starts over as a new
-    /// one would. userInfo: "page" (a `SettingsPage` raw value), none for General. Main thread.
     static let allInOneIMESettingsReopened = Notification.Name("AllInOneIMESettingsReopened")
-    /// AgentMonitor looked at the background tasks (every few seconds while it watches some). userInfo:
-    /// "sessions" ([AgentSession], as `claude agents --json --all` listed them). Posted on the main thread.
     static let allInOneIMEAgentsPolled = Notification.Name("AllInOneIMEAgentsPolled")
-    /// @agent started a background task (the menu bar panel looks at once). userInfo: "id" (String, its
-    /// short id). Posted on the main thread.
     static let allInOneIMEAgentStarted = Notification.Name("AllInOneIMEAgentStarted")
 }

@@ -1,16 +1,10 @@
 import Foundation
 import AllInOneIMECore
 
-/// The real git: /usr/bin/git (which runs the one of Xcode or the command line tools), in `environment`
-/// (`ExtensionSources.gitEnvironment`), started in a session of its own: no controlling terminal (ssh can't ask for a
-/// host key or a password, even when the command line runs it from Terminal), stdin closed, and stopped after `timeout`
-/// with everything it started (its process group).
 public struct ProcessGitRunner: GitRunning {
     public var executable: URL
     public var environment: [String: String]
     public var timeout: TimeInterval
-    /// Where Xcode or the command line tools may be (`DeveloperTools.folders`): without them, /usr/bin/git only offers
-    /// to install them, so it isn't run.
     public var developerFolders: [String]
 
     public init(executable: URL = URL(fileURLWithPath: "/usr/bin/git"), environment: [String: String],
@@ -21,8 +15,6 @@ public struct ProcessGitRunner: GitRunning {
         self.developerFolders = developerFolders
     }
 
-    /// The user's git: the login shell's environment and SSH agent. Slow the first time (the login shell is read): off
-    /// the main thread.
     public static func user() async -> ProcessGitRunner {
         ProcessGitRunner(environment: ExtensionSources.gitEnvironment(base: ShellEnvironment.current, login: ShellEnvironment.login))
     }
@@ -48,9 +40,6 @@ public struct ProcessGitRunner: GitRunning {
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
-        // A new session: no controlling terminal, and a process group of its own to stop. Every signal back to its
-        // default and none blocked: the input method ignores SIGTERM and SIGPIPE, and git, inheriting that, would wait
-        // forever at exit for an upload-pack its SIGTERM can't stop. Only stdin, stdout and stderr are passed on.
         var defaults = sigset_t()
         sigfillset(&defaults)
         posix_spawnattr_setsigdefault(&attributes, &defaults)
@@ -81,8 +70,6 @@ public struct ProcessGitRunner: GitRunning {
         let reading = DispatchGroup()
         for (pipe, isError) in [(out, false), (err, true)] {
             reading.enter()
-            // As it comes, not to the end of the pipe first: something git starts in the background (a credential
-            // cache's daemon) may hold the pipe open long after git has exited, and what git printed is kept even so.
             Self.onThreadOfItsOwn {
                 captured.read(pipe.fileHandleForReading, error: isError)
                 reading.leave()
@@ -90,8 +77,7 @@ public struct ProcessGitRunner: GitRunning {
         }
         let (exited, exit) = waitForExit(pid)
         if exited.wait(timeout: .now() + timeout) == .timedOut {
-            _ = captured.take()  // discard further output even while stopping the group
-            // Its whole group (ssh and whatever else it started).
+            _ = captured.take()
             kill(-pid, SIGTERM)
             if exited.wait(timeout: .now() + 1) == .timedOut {
                 kill(-pid, SIGKILL)
@@ -100,7 +86,6 @@ public struct ProcessGitRunner: GitRunning {
             _ = reading.wait(timeout: .now() + 1)
             throw ExtensionSourceError.timedOut(timeout)
         }
-        // The pipes end at once, unless something git left running holds them: then what was read is what git printed.
         _ = reading.wait(timeout: .now() + Self.pipesAfterExit)
         let (output, errors) = captured.take()
         if let failure = exit.failure() {
@@ -111,7 +96,6 @@ public struct ProcessGitRunner: GitRunning {
         return GitResult(status: status, output: String(decoding: output, as: UTF8.self), errors: String(decoding: errors, as: UTF8.self))
     }
 
-    /// `child`'s exit waited for on a thread of its own: signalled once it has ended, with how.
     private static func waitForExit(_ child: pid_t) -> (DispatchSemaphore, ExitStatus) {
         let exited = DispatchSemaphore(value: 0)
         let exit = ExitStatus()
@@ -125,25 +109,18 @@ public struct ProcessGitRunner: GitRunning {
         return (exited, exit)
     }
 
-    /// `work`, which waits (for git, its output, its exit), on a thread of its own, not one of GCD's: a process gets 64 of
-    /// those, a git call here holds four, and with many calls at once (the tests run dozens) a call waited for a free
-    /// one, its timeout counting only from then.
     private static func onThreadOfItsOwn(_ work: @escaping @Sendable () -> Void) {
         let thread = Thread(block: work)
         thread.qualityOfService = .utility
         thread.start()
     }
 
-    /// How long the pipes are read once git has exited before what was read is all it printed (`ProcessOutput`'s rule).
     static let pipesAfterExit: TimeInterval = 1
 
-    /// What the two pipes held, read on two threads as it comes. Once taken, what they still read (a background job
-    /// left holding them) is dropped.
     final class Captured: @unchecked Sendable {
         private let lock = NSLock()
         private var output = Data(), errors = Data()
         private var taken = false
-        /// `handle` (standard output, or standard error: `error`) read to its end, a chunk at a time.
         func read(_ handle: FileHandle, error: Bool) {
             while true {
                 let chunk = handle.availableData
@@ -166,7 +143,6 @@ public struct ProcessGitRunner: GitRunning {
         }
     }
 
-    /// How it ended: its wait status, or the error waiting for it gave (errno).
     private final class ExitStatus: @unchecked Sendable {
         private let lock = NSLock()
         private var value: Int32 = 0

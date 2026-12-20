@@ -2,13 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// 0.7.6, WeChat: an app whose Accessibility tells no focused text element (FocusedField.identity() is nil) still gets
-// its kept draft back. The controller keeps an "unidentified field" draft on focus loss and shows it when the same
-// controller is activated again with the caret where it was left, secure input off and Accessibility still telling no
-// field. Another field told (a text field, a password field), a moved caret, secure input, a key typed in another
-// controller, drop it; another app's controller activating with some element told (Finder) does not.
-// Ways run in ControllerOffMainTests' child (KeptDraftControllerTests.harness).
-
 @Suite(.serialized)
 struct KeptDraftUnidentifiedFieldAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try ControllerOffMainChild.run("kept-wx-" + way) }

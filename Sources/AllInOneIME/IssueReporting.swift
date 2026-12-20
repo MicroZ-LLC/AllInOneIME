@@ -1,9 +1,6 @@
 import AllInOneIMECore
 import AppKit
 
-/// What a report of a problem says about this Mac and the settings (`IssueReport.Diagnostics`), for `@reportissue`,
-/// the input menu's "Report an Issue…" and Settings → About. Only versions, kinds and counts: the plugins and the
-/// extensions are counted, never named.
 @MainActor
 enum IssueReporting {
     static func diagnostics(config: Config, plugins: Int, extensions: Int) -> IssueReport.Diagnostics {
@@ -13,18 +10,15 @@ enum IssueReporting {
             guard case let .installed(record) = LanguagePackManager.shared.state(pack) else { return nil }
             return "\(record.id) \(record.version)"
         }
-        // The interface language picked, or the system's (which it follows) with "system".
         return IssueReport.Diagnostics(config: config, macOS: macOS, architecture: architecture,
                                        interfaceLanguage: config.uiLanguage ?? "system (\(UIText.language))",
                                        languagePacks: packs, plugins: plugins, extensions: extensions)
     }
 
-    /// The installed plugins and extensions, as the input method has them now (no scan).
     static func current(config: Config) -> IssueReport.Diagnostics {
         diagnostics(config: config, plugins: LivePlugins.current().count, extensions: LiveExtensions.current(config).commands.count)
     }
 
-    /// This build's architecture, and Rosetta when an Intel build runs on Apple silicon.
     static var architecture: String {
         #if arch(arm64)
         return "arm64"

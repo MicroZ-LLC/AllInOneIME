@@ -2,14 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// Issue #362 (0.7.7), decision (c), the behavioural part (the source reading is Freeze362NotificationTests). Each
-// notification a Settings page listens for (`.onReceive(NotificationCenter…)`) is posted from a thread of its own while
-// the real Settings window shows each page in turn, in a child compiled from Sources/AllInOneIME with Swift's dynamic
-// actor-isolation checks (the SettingsOffMainTests pattern). A subscriber that runs its closure on the posting thread
-// runs main-actor code off the main thread: the child stops there. Wanted: it reaches DONE for every notification
-// (each subscriber hops to the main thread with `.receive(on:)`) and that none of the models the pages observe
-// (`OffMainPublishLog.watch`) is sent off the main thread, nor SwiftUI tells a thread issue (runtime issues, read from the
-// child's own log). Closures that only change a view's @State leave nothing to see here: the source reading covers them. `config-changed` is the control that already hops.
 @Suite(.serialized)
 struct Freeze362NotificationHopTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -24,9 +16,6 @@ struct Freeze362NotificationHopTests {
                 "a model changed, or SwiftUI told of a thread, off the main thread:\n\(output)")
     }
 
-    /// Controls, passing today: `config-changed` is the one site that hops already (the child's setup works, a posting
-    /// thread alone stops nothing); `suggestions` has sites that only change a view's @State or a model that publishes
-    /// nothing observable here, so only the source reading (Freeze362NotificationTests) can tell them.
     @Test(arguments: ["config-changed", "suggestions"])
     func aNotificationWhoseSubscribersShowNothingOffTheMainThreadStopsNothing(way: String) throws {
         let lines = try Self.run(way).split(separator: "\n").map(String.init)
@@ -66,7 +55,6 @@ struct Freeze362NotificationHopTests {
         return said + (process.isRunning ? "\nTIMED OUT" : "")
     }
 
-    /// main.swift up to its dispatch, then the child's; the rest of Sources/AllInOneIME as it is.
     private static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("freeze362-notification-\(UUID().uuidString)", isDirectory: true)

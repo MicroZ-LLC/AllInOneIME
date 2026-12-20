@@ -2,13 +2,11 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// A Settings save that cannot finish must neither keep the delegate on the main thread nor hold up
-/// stopping script extensions and question sessions. Only the eventual completion needs to wait for all three.
 struct QuitCleanupAcceptanceTests {
     @MainActor @Test func snapshotSavesOffMainBeforeQuitCompletes() {
         let running = DispatchGroup()
-        running.enter()  // the child stopped
-        running.enter()  // the save started
+        running.enter()
+        running.enter()
         let release = DispatchSemaphore(value: 0)
         let saved = DispatchSemaphore(value: 0)
         let finished = DispatchGroup()
@@ -25,7 +23,6 @@ struct QuitCleanupAcceptanceTests {
             #expect(saved.wait(timeout: .now()) == .success, "quit completed before the snapshot was saved")
             finished.leave()
         }
-        // Let the main run loop deliver the snapshot, as AppKit does while waiting for the reply.
         func completed(_ group: DispatchGroup) -> Bool {
             let deadline = Date().addingTimeInterval(2)
             while group.wait(timeout: .now()) == .timedOut, Date() < deadline {

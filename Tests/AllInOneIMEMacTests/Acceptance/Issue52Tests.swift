@@ -1,35 +1,10 @@
 import Foundation
 import Testing
 
-// Issue #52: clipboard history reads Universal Clipboard text on the main thread. With the history on and Paste from
-// Other Apps set to Allow, each copy is recorded at the history's next look (`ClipboardRecorder.poll`): its text read
-// with `SystemClipboard.text()`, on the input method's main thread. A copy made on an iPhone or another Mac (Universal
-// Clipboard: `com.apple.is-remote-clipboard` among its types) hands its text over only when it is read, fetched over
-// the network, so typing waits on it: at the look each second, at ⌃V's panel (it looks before showing the history), and
-// at a paste into a terminal (it looks before its write). `SystemClipboard.image()` already skips a remote item for
-// exactly this reason; `text()` doesn't. Expected: no wait on the main thread for a copy made on an iPhone, and a copy
-// made on this Mac still recorded.
-//
-// The input method's own code can't be imported here (it is an executable target): as Issue35Tests does it, its
-// ClipboardHistory.swift (`ClipboardHistoryShared`: the recorder over the general pasteboard, its look each second, the
-// panel's items) and TerminalPaste.swift (its look before a write) are compiled into a child process, with the Mac
-// library and the core, and started as at launch (`ClipboardHistoryShared.start()`) on a run loop, as the input method's
-// main thread. There the general pasteboard is a private one of the child's (the Mac's own clipboard is never touched),
-// Paste from Other Apps is Allow, Accessibility is granted and the keys TerminalPaste posts never leave the child, the
-// child's home is a folder of the test's (the history's file is never the user's), and the stand-ins are those of the
-// input method's own files not compiled in: whether secure input is on (SecureInput), the config as the file has it
-// (LiveConfig, the history on), the log. Once it runs, the user copies: a second process, the app the copy was made in
-// (Universal Clipboard's, or an app on this Mac), puts it on that pasteboard and hands its text over only when it is
-// read, two seconds after being asked where it came from an iPhone (the network). The child measures how long its main
-// thread, where the input method answers keys, is kept from answering as the history looks at that copy.
-
 @Suite(.serialized)
 struct Issue52Tests {
-    /// Longer than typing ever waits on the clipboard; well under the two seconds the iPhone's copy takes.
     static let limit: TimeInterval = 0.5
 
-    /// Copied on an iPhone (Universal Clipboard), then typing on (`path`: the look each second, ⌃V's panel, a result pasted
-    /// into a terminal): the history's look never holds the main thread up while the text is fetched from the iPhone.
     @Test(arguments: Issue52Child.Path.allCases)
     func aUniversalClipboardCopyNeverHoldsUpTyping(_ path: Issue52Child.Path) throws {
         let report = try Issue52Child.run(path, .remote)
@@ -41,8 +16,6 @@ struct Issue52Tests {
                 "\(path.title): keys typed meanwhile waited \(Self.seconds(report.longestStall)) (the main thread read the iPhone's copy): \(report)")
     }
 
-    /// Copied in an app on this Mac, its text handed over at once: the history records it at its next look, as before,
-    /// without holding typing up. (And the copy's text is read across processes here, so the wait above is real.)
     @Test func aCopyMadeOnThisMacIsStillRecorded() throws {
         let report = try Issue52Child.run(.tick, .local)
         #expect(report.copied, "the copy never reached the clipboard: \(report)")
@@ -55,14 +28,9 @@ struct Issue52Tests {
 }
 
 enum Issue52Child {
-    /// Where the history looks at the copy, as the user types on.
     enum Path: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// Its look each second (`ClipboardHistoryShared.start`'s timer on the main run loop).
         case tick
-        /// ⌃V's panel, which looks before showing the history (`ClipboardHistoryShared.services.items`).
         case panel
-        /// A multi-line result pasted into a terminal, which has the history look before its write
-        /// (`TerminalPaste.paste`, `TerminalPaste.lookBeforeWrite`).
         case paste
         var testDescription: String { rawValue }
 
@@ -75,28 +43,18 @@ enum Issue52Child {
         }
     }
 
-    /// Where the user copied, and how its app hands the text over when read.
     enum Kind: String, Sendable {
-        /// On an iPhone (Universal Clipboard: `com.apple.is-remote-clipboard` among its types), its text two seconds to
-        /// come (the network).
         case remote
-        /// In an app on this Mac that hands its text over at once.
         case local
 
         var text: String { self == .remote ? "copied on the iPhone" : "copied on this Mac" }
     }
 
-    /// What the child saw.
     struct Report: Decodable, CustomStringConvertible {
-        /// Whether the copy reached the clipboard.
         var copied: Bool
-        /// How long the panel's items (the paste) took on the main thread, in seconds; nil for the look each second.
         var call: Double?
-        /// The longest the input method's main thread was kept from answering, from the copy on, in seconds.
         var longestStall: Double
-        /// The history's items after three seconds of typing on.
         var history: [String]
-        /// How many times the copy's app was asked for its text.
         var asked: Int
 
         var description: String {
@@ -111,10 +69,8 @@ enum Issue52Child {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The history started, then `kind`'s copy made and the history looking at it through `path`: what the child saw.
     static func run(_ path: Path, _ kind: Kind) throws -> Report {
         let executable = try compiled.get()
-        // The child's home: the history's file there, never the user's.
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("issue52-home-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -137,7 +93,6 @@ enum Issue52Child {
         try Issue52Harness.stubs.write(to: stubs, atomically: true, encoding: .utf8)
         let clang = try command(URL(fileURLWithPath: "/usr/bin/xcrun"), ["clang", "-c", stubs.path, "-o", stubsObject.path], timeout: 60)
         guard clang.status == 0 else { throw Failure(description: clang.output) }
-        // The Mac library and the core, as `swift test` built them for this target.
         let sources = ["TerminalPaste.swift", "ClipboardHistory.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("issue52")
@@ -152,7 +107,6 @@ enum Issue52Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue52-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -178,9 +132,6 @@ enum Issue52Child {
     }
 }
 
-/// The child's sources: a harness around the input method's TerminalPaste.swift and ClipboardHistory.swift (nothing of
-/// them rewritten), and C stand-ins for Accessibility and posting keys, linked in ahead of the system's. The same
-/// executable is the copy's app (`source`) and the input method (the path).
 private enum Issue52Harness {
     static let stubs = #"""
 #include <stdint.h>
