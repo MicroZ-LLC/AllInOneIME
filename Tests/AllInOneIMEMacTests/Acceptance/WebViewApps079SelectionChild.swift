@@ -400,6 +400,8 @@ enum WV {
         case ("select", 3): select(parts[1], parts[2])
         case ("front", 2): front(parts[1])
         case ("front", 3) where parts[1] == "lark": lark(parts[2])
+        case ("front", 4) where parts[1] == "tree": tree(kind: parts[2], parts[3])
+        case ("wakes", 2): wakes(parts[1])
         default: fail("unknown way \(way)")
         }
         exit(0)

@@ -9,6 +9,7 @@ struct LarkNode {
     var subrole = ""
     var value = ""
     var focused = false
+    var focusedLater = false
 }
 
 enum LarkConversation {
@@ -19,30 +20,72 @@ enum LarkConversation {
     static let draft = "Draft: remind me about the invoice"
     static let secret = "not-a-real-password-42"
 
-    static func window() -> [LarkNode] {
+    static let otherChats = ["Chat: Gus Example", "Chat: Hana Example"]
+
+    static func window(mainLandmark: Bool = false, navigation: Bool = false) -> [LarkNode] {
         var nodes = [LarkNode(depth: 0, role: kAXWindowRole as String)]
         nodes.append(LarkNode(depth: 1, role: kAXGroupRole as String))
         for text in sidebarTexts { nodes.append(LarkNode(depth: 2, role: kAXStaticTextRole as String, value: text)) }
         for level in 1...8 { nodes.append(LarkNode(depth: level, role: kAXGroupRole as String)) }
         nodes.append(LarkNode(depth: 9, role: kAXScrollAreaRole as String))
         nodes.append(LarkNode(depth: 10, role: "AXWebArea", focused: true))
-        for message in messages {
-            for level in 11...17 { nodes.append(LarkNode(depth: level, role: kAXGroupRole as String)) }
-            nodes.append(LarkNode(depth: 18, role: kAXStaticTextRole as String, value: message))
-        }
-        nodes.append(LarkNode(depth: 11, role: kAXGroupRole as String))
-        nodes.append(LarkNode(depth: 12, role: kAXTextFieldRole as String, subrole: kAXSecureTextFieldSubrole as String, value: secret))
-        nodes.append(LarkNode(depth: 11, role: kAXGroupRole as String))
-        nodes.append(LarkNode(depth: 12, role: kAXTextAreaRole as String, value: draft))
-        nodes.append(LarkNode(depth: 13, role: kAXStaticTextRole as String, value: draft))
+        if navigation { nodes += panes(navigation: true, main: false, at: 11) }
+        let shift = mainLandmark ? 1 : 0
+        if mainLandmark { nodes.append(LarkNode(depth: 11, role: kAXGroupRole as String, subrole: "AXLandmarkMain")) }
+        nodes += conversation(at: 11 + shift)
         nodes.append(LarkNode(depth: 4, role: kAXGroupRole as String))
         nodes.append(LarkNode(depth: 5, role: "AXWebArea"))
         nodes.append(LarkNode(depth: 6, role: kAXStaticTextRole as String, value: otherWebAreaText))
         return nodes
     }
 
+    static func panes(navigation: Bool, main: Bool, at depth: Int) -> [LarkNode] {
+        guard navigation else { return [] }
+        var nodes = [LarkNode(depth: depth, role: kAXGroupRole as String, subrole: "AXLandmarkNavigation")]
+        for chat in otherChats { nodes.append(LarkNode(depth: depth + 1, role: kAXStaticTextRole as String, value: chat)) }
+        return nodes
+    }
+
+    static func conversation(at depth: Int) -> [LarkNode] {
+        var nodes: [LarkNode] = []
+        for message in messages {
+            for level in depth...(depth + 6) { nodes.append(LarkNode(depth: level, role: kAXGroupRole as String)) }
+            nodes.append(LarkNode(depth: depth + 7, role: kAXStaticTextRole as String, value: message))
+        }
+        nodes.append(LarkNode(depth: depth, role: kAXGroupRole as String))
+        nodes.append(LarkNode(depth: depth + 1, role: kAXTextFieldRole as String, subrole: kAXSecureTextFieldSubrole as String, value: secret))
+        nodes.append(LarkNode(depth: depth, role: kAXGroupRole as String))
+        nodes.append(LarkNode(depth: depth + 1, role: kAXTextAreaRole as String, value: draft))
+        nodes.append(LarkNode(depth: depth + 2, role: kAXStaticTextRole as String, value: draft))
+        return nodes
+    }
+
+    static func webViewHost(sidebarFirst: Bool = true) -> [LarkNode] {
+        var nodes = [LarkNode(depth: 0, role: kAXWindowRole as String), LarkNode(depth: 1, role: kAXGroupRole as String)]
+        nodes.append(LarkNode(depth: 2, role: "AXWebArea", focused: true))
+        nodes += panes(navigation: true, main: false, at: 3)
+        nodes.append(LarkNode(depth: 3, role: kAXGroupRole as String, subrole: "AXLandmarkMain"))
+        for message in messages {
+            nodes.append(LarkNode(depth: 4, role: kAXGroupRole as String))
+            nodes.append(LarkNode(depth: 5, role: kAXStaticTextRole as String, value: message))
+        }
+        nodes.append(LarkNode(depth: 4, role: kAXGroupRole as String))
+        nodes.append(LarkNode(depth: 5, role: kAXTextAreaRole as String, focusedLater: true))
+        return nodes
+    }
+
+    static func electronChat() -> [LarkNode] {
+        var nodes = [LarkNode(depth: 0, role: kAXWindowRole as String), LarkNode(depth: 1, role: kAXGroupRole as String)]
+        nodes.append(LarkNode(depth: 2, role: "AXWebArea", focused: true))
+        for text in otherChats + messages {
+            nodes.append(LarkNode(depth: 3, role: kAXGroupRole as String))
+            nodes.append(LarkNode(depth: 4, role: kAXStaticTextRole as String, value: text))
+        }
+        return nodes
+    }
+
     static func encoded(_ nodes: [LarkNode]) -> String {
-        let lines = nodes.map { [String($0.depth), $0.role, $0.subrole, $0.value, $0.focused ? "F" : ""].joined(separator: "\t") }
+        let lines = nodes.map { [String($0.depth), $0.role, $0.subrole, $0.value, $0.focused ? "F" : $0.focusedLater ? "G" : ""].joined(separator: "\t") }
         return Data(lines.joined(separator: "\n").utf8).base64EncodedString()
     }
 }

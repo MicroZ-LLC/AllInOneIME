@@ -18,7 +18,7 @@ void aio_ax_put_list(const char *element, const char *attribute, const char *nam
 
 @_silgen_name("aio_ax_put_list") func wvPutList(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ names: UnsafePointer<CChar>)
 
-func wvTellFocusLater(app: String, field: String, after seconds: TimeInterval) {
+func wvTellFocusLater(app: String, field: String, after seconds: TimeInterval, then later: String = "") {
     let switched = "set|\(app)|AXEnhancedUserInterface|true|"
     Thread.detachNewThread {
         let deadline = Date().addingTimeInterval(60)
@@ -29,6 +29,10 @@ func wvTellFocusLater(app: String, field: String, after seconds: TimeInterval) {
                 if calls.contains(switched) {
                     Thread.sleep(forTimeInterval: seconds)
                     wvPutString(app, "AXFocusedUIElement", field)
+                    if !later.isEmpty {
+                        Thread.sleep(forTimeInterval: 1.5)
+                        wvPutString(app, "AXFocusedUIElement", later)
+                    }
                     return
                 }
             }
@@ -44,8 +48,10 @@ extension WV {
         var subrole: String
         var value: String
         var focused: Bool
+        var later: Bool
     }
 
+    nonisolated(unsafe) static var laterFocus = ""
     static let larkID = "com.larksuite.larkApp"
     static let larkFramework = "Lark Framework.framework/Versions/147.0.7727.149/Helpers/Lark Helper.app"
 
@@ -54,7 +60,7 @@ extension WV {
         return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 5, let depth = Int(parts[0]) else { fail("a tree line is not understood: \(line)") }
-            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4] == "F")
+            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4] == "F", later: parts[4] == "G")
         }
     }
 
@@ -69,6 +75,7 @@ extension WV {
         }
         var focused = ""
         for (index, node) in nodes.enumerated() {
+            if node.later { laterFocus = "lark-\(index)" }
             let name = "lark-\(index)"
             wvPutPid(name, pid)
             wvPutString(name, "AXRole", node.role)
@@ -102,15 +109,42 @@ extension WV {
 
     static var appElementRef: AXUIElement { AXUIElementCreateApplication(dock.processIdentifier) }
 
-    static func lark(_ encoded: String) {
+    static func wakes(_ kind: String) {
+        let apps: [String: (id: String, frameworks: [String]?)] = [
+            "lark": (larkID, [larkFramework]), "teams": ("com.microsoft.teams2", ["MSWebView2.framework"]),
+            "electron": ("com.hnc.discord", ["Electron Framework.framework", "Squirrel.framework"]),
+            "native": ("com.example.native", []), "chrome": ("com.google.Chrome", nil),
+        ]
+        guard let entry = apps[kind] else { fail("unknown wakes kind \(kind)") }
+        tell(entry.id, bundle: entry.frameworks.map { bundle(kind, $0) })
+        standIns()
+        make()
+        say("wakesTree", controller.services.wakesTree(entry.id))
+    }
+
+    static func lark(_ encoded: String) { tree(kind: "lark", encoded) }
+
+    static let treeApps: [String: (id: String, frameworks: [String])] = [
+        "lark": (larkID, [larkFramework]),
+        "teams": ("com.microsoft.teams2", ["MSWebView2.framework"]),
+        "electron": ("com.hnc.discord", ["Electron Framework.framework", "Squirrel.framework"]),
+    ]
+
+    static func tree(kind: String, _ encoded: String) {
+        guard let entry = treeApps[kind] else { fail("unknown tree kind \(kind)") }
+        let larkID = entry.id
         let nodes = larkNodes(encoded)
-        tell(larkID, bundle: bundle("lark", [larkFramework]))
+        tell(larkID, bundle: bundle(kind, entry.frameworks))
         wvTrusted(1)
         let app = appElement
         wvPutBool(app, "AXEnhancedUserInterface", 0)
         wvPutString("sys", "AXFocusedApplication", app)
         let focused = putLarkTree(nodes)
-        wvTellFocusLater(app: app, field: focused, after: 0.3)
+        if kind == "electron" {
+            wvPutString(app, "AXFocusedUIElement", focused)
+        } else {
+            wvTellFocusLater(app: app, field: focused, after: 0.3, then: laterFocus)
+        }
         make()
         sayKind(larkID)
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
