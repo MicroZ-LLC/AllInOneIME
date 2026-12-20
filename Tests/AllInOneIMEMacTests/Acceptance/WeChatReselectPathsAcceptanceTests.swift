@@ -83,13 +83,6 @@ struct WeChatReselectPathsAcceptanceTests {
         Self.expectNoReturnReachedWeChat(report)
     }
 
-    @Test func withoutAccessibilityAnElectronNamedAppKeepsReturnFromTheAppWhileItsProbeIsPending() throws {
-        let report = try WeChatReselectChild.run("electron-named-noax-return")
-        Self.expectNoReturnReachedWeChat(report)
-        #expect(report["document"] == Self.selected + Self.wrapped && report["marked"] == "",
-                "the selected text lost, or other text taken out: \"\(report["document"] ?? "?")\": \(report)")
-    }
-
     @Test func withoutAccessibilityInWeChatAClickKeepsTheSelectedText() throws {
         let report = try WeChatReselectChild.run("wechat-noax-click")
         Self.expectTheTriggerSeenOnScreen(report)

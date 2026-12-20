@@ -27,7 +27,7 @@ public enum ChromiumApps {
         hasChromium(frameworks: names) || hasBrandedChromium(bundle: bundle, frameworks: names)
     }
 
-    public static func hasBrandedChromium(bundle: URL, frameworks names: [String]) -> Bool {
+    static func hasBrandedChromium(bundle: URL, frameworks names: [String]) -> Bool {
         let directory = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
         let suffix = " Framework.framework"
         return names.contains { name in
@@ -76,20 +76,16 @@ public enum ChromiumApps {
         }
         private let lock = NSLock()
         private var apps: [String: Kind] = [:]
-        private var pending: [String: Kind] = [:]
         private var missing: [String: TimeInterval] = [:]
-        private var started: Set<String> = []
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
-        private let brandedChromium: (URL, [String]) -> Bool
         private let retry: TimeInterval
         private let now: () -> TimeInterval
 
         public init(retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
                     listFrameworks: @escaping (_ bundle: URL) -> [String]? = ChromiumApps.frameworkNames(in:),
-                    brandedChromium: @escaping (_ bundle: URL, _ frameworks: [String]) -> Bool = ChromiumApps.hasBrandedChromium(bundle:frameworks:),
                     locate: @escaping (String) -> URL?) {
-            (self.retry, self.now, self.listFrameworks, self.brandedChromium, self.locate) = (retry, now, listFrameworks, brandedChromium, locate)
+            (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
         }
 
         public func isChromium(_ bundleID: String?) -> Bool { kind(of: bundleID).chromium }
@@ -103,60 +99,29 @@ public enum ChromiumApps {
             return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID)
         }
 
-        public func prefetch(_ bundleID: String?) {
-            guard let bundleID, !bundleID.isEmpty, !ChromiumApps.isBrowser(bundleID), !ChromiumApps.otherApps.contains(bundleID) else { return }
-            let time = now()
-            let skip = lock.withLock { apps[bundleID] != nil || pending[bundleID] != nil || missing[bundleID].map { time - $0 < retry } == true }
-            guard !skip else { return }
-            DispatchQueue.global(qos: .utility).async { [self] in _ = resolve(bundleID, time: time, inline: true) }
-        }
-
-        private static func onMainThread() -> Bool { pthread_main_np() != 0 }
-
         private func kind(of bundleID: String?) -> Kind {
             guard let bundleID, !bundleID.isEmpty else { return .neither }
             let time = now()
             let known: Kind? = lock.withLock {
-                if let known = apps[bundleID] ?? pending[bundleID] { return known }
+                if let known = apps[bundleID] { return known }
                 if let looked = missing[bundleID], time - looked < retry { return .neither }
                 return nil
             }
             if let known { return known }
+            let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
-                let found = Kind(chromium: true, electron: false)
-                lock.withLock { (apps[bundleID], missing[bundleID]) = (found, nil) }
-                return found
-            }
-            return resolve(bundleID, time: time, inline: !Self.onMainThread())
-        }
-
-        private func resolve(_ bundleID: String, time: TimeInterval, inline: Bool) -> Kind {
-            guard let bundle = locate(bundleID) else {
+                found = Kind(chromium: true, electron: false)
+            } else if let bundle = locate(bundleID) {
+                let names = listFrameworks(bundle) ?? []
+                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
+                             electron: names.contains(ChromiumApps.electronFramework),
+                             webView: ChromiumApps.hasWebView(frameworks: names))
+            } else {
                 lock.withLock { missing[bundleID] = time }
                 return .neither
             }
-            let names = listFrameworks(bundle) ?? []
-            let old = Kind(chromium: ChromiumApps.hasChromium(frameworks: names),
-                           electron: names.contains(ChromiumApps.electronFramework),
-                           webView: ChromiumApps.hasWebView(frameworks: names))
-            let start: Bool = lock.withLock {
-                if old.chromium { (apps[bundleID], missing[bundleID]) = (old, nil); return false }
-                guard started.insert(bundleID).inserted else { return false }
-                pending[bundleID] = old
-                return true
-            }
-            guard start else { return lock.withLock { apps[bundleID] ?? pending[bundleID] } ?? old }
-            let finish = { [self] in
-                var found = old
-                found.chromium = brandedChromium(bundle, names)
-                lock.withLock { (apps[bundleID], pending[bundleID], missing[bundleID]) = (found, nil, nil) }
-                return found
-            }
-            guard inline else {
-                DispatchQueue.global(qos: .utility).async { _ = finish() }
-                return old
-            }
-            return finish()
+            lock.withLock { (apps[bundleID], missing[bundleID]) = (found, nil) }
+            return found
         }
     }
 }

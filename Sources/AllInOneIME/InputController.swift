@@ -56,7 +56,7 @@ final class AllInOneIMEInputController: IMKInputController {
     private var keyComposes = false
     var draftInPanelBeforeKey = false
     var untoldSelection = UntoldSelection()
-    var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) }; AllInOneIMEInputController.chromiumApps.prefetch(app) }
+    var recordApp: (String) -> Void = { app in MainActor.assumeIsolated { RecentApps.record(app) } }
     var openItem: (String) -> Void = { path in
         MainActor.assumeIsolated { ReportPictures.whenTaken { FileOpenPolicy.open(path) } }
     }

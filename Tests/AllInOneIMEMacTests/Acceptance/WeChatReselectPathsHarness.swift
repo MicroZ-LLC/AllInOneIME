@@ -137,7 +137,6 @@ final class ReselectField: NSObject, IMKTextInput {
 
 @MainActor
 enum Reselect {
-    static let electronNamed = "com.example.electronnamed"
     static let weChat = "com.tencent.xinWeChat", slack = "com.tinyspeck.slackmacgap", textEdit = "com.apple.TextEdit"
     static let selected = "hello wrold", wrapped = "**hello wrold**", clipboard = "Hello, world.", signature = "Best wishes"
     static var controller: AllInOneIMEInputController!
@@ -353,16 +352,6 @@ enum Reselect {
             settle(from: before, expecting: clipboard)
         case "wechat-noax-return":
             make(app: weChat, accessibility: false)
-            bold(clicking: false, expecting: selected + wrapped)
-        case "electron-named-noax-return":
-            make(app: electronNamed, accessibility: false)
-            let named = electronNamed
-            let known = ChromiumApps.Known(now: { 100 }, listFrameworks: { _ in
-                Thread.sleep(forTimeInterval: 1.5)
-                return ["Electron Framework.framework"]
-            }) { $0 == named ? URL(fileURLWithPath: "/nonexistent/Electron.app") : nil }
-            controller.chromiumApp = { known.isChromium($0) }
-            controller.electronApp = { known.isElectron($0) }
             bold(clicking: false, expecting: selected + wrapped)
         case "wechat-noax-click":
             make(app: weChat, accessibility: false)
