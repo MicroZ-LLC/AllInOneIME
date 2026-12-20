@@ -20,7 +20,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public private(set) var name: String?
     public private(set) var refusal: ConversationShape.Refusal?
     public private(set) var cutShort = false
-    public private(set) var besidePane = false
+    public private(set) var webAreaRefusal: ConversationWebAreaRefusal?
     public var inPage: Bool { shape.inPage }
     public var inToolbar: Bool { shape.inToolbar }
     public var noConversation: Bool { shape.fieldRefusal != nil }
@@ -103,7 +103,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
         if tree.string(field, kAXRoleAttribute) == webAreaRole {
             var web = ConversationWebArea(tree: tree, characters: characters, elements: elements)
-            defer { (besidePane, cutShort) = (web.holdsPanes, web.cutShort) }
+            defer { (cutShort, webAreaRefusal) = (web.cutShort, web.refusal) }
             return web.source(in: field)
         }
         guard let text = messages(above: field) else { return nil }

@@ -51,7 +51,8 @@ language pack updates (a download that can bring code that runs on this Mac), an
   kept in your recent questions. Never read: during secure input, in an app with No AI, in a field the Mac hasn't told is
   no password field (nor any password field's value; in Chromium browsers and apps built like them, such as Teams and
   Lark, the Mac doesn't tell the message box, so the page that has the focus is checked instead, and a password box
-  there turns on secure input), in a terminal or a password manager, the input method's own
+  there turns on secure input; where the page itself has the focus (Lark), only the one pane above its one message box is
+  taken, never another pane or list beside it, and nothing when the page can't be told apart that way or checked whole), in a terminal or a password manager, the input method's own
   windows, with a selection or something pasted (they are what goes), with the switch off; a file selected in Finder on a
   network volume isn't opened. A pause or a read under way is dropped when you leave the field or the Mac locks or
   sleeps. AllInOneIME keeps nothing of it and logs only its kind and length; a CLI answering questions keeps it in that

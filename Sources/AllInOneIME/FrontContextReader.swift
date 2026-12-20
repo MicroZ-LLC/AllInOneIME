@@ -98,7 +98,7 @@ enum FrontContextReader {
         walk.tellsSides = ConversationRows.isBubbleChat(app)
         let source = walk.source(above: focused)
         if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
-        if walk.besidePane { log.notice("front context: no conversation taken (a pane beside the chat in the page)") }
+        if let refusal = walk.webAreaRefusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
         if walk.cutShort { log.notice("front context: a read not answered in time cut the conversation's read short") }
         return source
     }
@@ -106,8 +106,14 @@ enum FrontContextReader {
     static let webAreaSettle: TimeInterval = 1
 
     private struct WebAreaWait {
+        var web: AXUIElement?
         var since: TimeInterval?
         var read = false
+
+        mutating func follow(_ element: AXUIElement) {
+            if let web, CFEqual(web, element) { return }
+            self = WebAreaWait(web: element)
+        }
     }
 
     static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval, chatOf app: String? = nil,
@@ -122,18 +128,30 @@ enum FrontContextReader {
                     return focused
                 }
                 if let app, let take, role == webAreaRole {
-                    if let source = settledConversation(focused, app: app, wait: &wait, by: deadline) {
-                        take(source)
-                        return focused
-                    }
+                    if takeSettled(focused, in: application, app: app, wait: &wait, by: deadline, taking: take) { return focused }
                 } else {
                     wait = WebAreaWait()
                 }
+            } else {
+                wait = WebAreaWait()
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
             // swiftlint:disable:next blocking_call - the reader's own thread, never the main one
             Thread.sleep(forTimeInterval: 0.1)
         }
+    }
+
+    private static func takeSettled(_ web: AXUIElement, in application: AXUIElement, app: String, wait: inout WebAreaWait,
+                                    by deadline: TimeInterval, taking take: (FrontContext.Source) -> Void) -> Bool {
+        wait.follow(web)
+        guard let source = settledConversation(web, app: app, wait: &wait, by: deadline) else { return false }
+        guard let again = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
+              CFEqual(again, web) else {
+            wait = WebAreaWait()
+            return false
+        }
+        take(source)
+        return true
     }
 
     private static func settledConversation(_ web: AXUIElement, app: String, wait: inout WebAreaWait,
