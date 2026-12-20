@@ -17,6 +17,7 @@ struct MagicChordSwitchesAcceptanceTests {
         var activations = 0
         var failsOnWrite = false
         var failsOnEntry = false
+        var failsOnWriteOf: Int?
 
         func entry(id: Int) throws -> Data? {
             if failsOnEntry { throw WriteFailed() }
@@ -24,7 +25,7 @@ struct MagicChordSwitchesAcceptanceTests {
         }
 
         func write(_ entry: Data?, id: Int) throws {
-            if failsOnWrite { throw WriteFailed() }
+            if failsOnWrite || failsOnWriteOf == id { throw WriteFailed() }
             writes.append(id)
             entries[id] = entry
         }
@@ -139,6 +140,17 @@ struct MagicChordSwitchesAcceptanceTests {
         writer.failsOnEntry = false
         #expect(switches.restore(keeping: nil) == [64])
         #expect(store.records.isEmpty)
+    }
+
+    @Test func aPartialTurnOffStillActivatesOnceForWhatItWrote() throws {
+        let (switches, writer, store, _) = try Self.spotlightRig()
+        writer.failsOnWriteOf = 64
+        #expect(throws: WriteFailed.self) {
+            try switches.turnOff(ids: [60, 64], for: Self.commandSpace, parameters: { _ in [32, 49, 1_048_576] })
+        }
+        #expect(writer.writes == [60])
+        #expect(store.records.map(\.id) == [60])
+        #expect(writer.activations == 1)
     }
 
     static let physicalKeyKept: [KeyShortcut] = [
