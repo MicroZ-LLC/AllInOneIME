@@ -19,7 +19,7 @@ let rimeLib = thirdParty + "/librime/dist/lib"
 /// vX.Y.Z on that commit, replaces it (`exact:`). Scripts/check-core-pin.sh (`make lint`) checks both. After a change,
 /// `swift package resolve` (Package.resolved holds the pin). To build on a local clone of the core instead:
 /// `swift package edit allinoneime-core --path <clone>` (`swift package unedit allinoneime-core` ends it).
-let coreRevision = "0a04e646734d81dad59d631695e06a0f5f95c50b"
+let coreRevision = "240553c03f28d27a701fffbffe7532aef0596946"
 
 /// FoundationModels (Apple's on-device model, macOS 26) is weak-linked: the app still runs on macOS 14. On everything
 /// here that links the core (Scripts/check-weak-links.sh checks the built binaries).
