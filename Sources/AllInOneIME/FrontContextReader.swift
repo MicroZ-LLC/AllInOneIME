@@ -35,7 +35,7 @@ enum FrontContextReader {
         let application = AXUIElementCreateApplication(pid)
         let electron = wakesTree(app)
         let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
-        let focused = pageTree ? builtFocus(application, by: deadline)
+        let focused = pageTree ? builtFocus(application, by: deadline, settlingWebArea: AppClass(app: app) == .chat)
             : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
         guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
         switch passwordState(focused, by: deadline) {
@@ -97,13 +97,23 @@ enum FrontContextReader {
         return source
     }
 
-    static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {
+    static let webAreaSettle: TimeInterval = 1
+
+    static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval, settlingWebArea: Bool = false) -> AXUIElement? {
+        var webAreaSince: TimeInterval?
         while true {
             guard !SecureInput.isOn else { return nil }
             if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
                let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25) {
                 let subrole = ConversationReader.string(focused, kAXSubroleAttribute, by: deadline, perCall: 0.25)
                 if FrontWindowNodes.isFocusedField(role: role, subrole: subrole, editable: isEdited(focused, by: deadline)) { return focused }
+                if settlingWebArea, role == "AXWebArea", !ConversationReader.children(focused, by: deadline).isEmpty {
+                    let since = webAreaSince ?? ProcessInfo.processInfo.systemUptime
+                    webAreaSince = since
+                    if ProcessInfo.processInfo.systemUptime - since >= webAreaSettle { return focused }
+                } else {
+                    webAreaSince = nil
+                }
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
             // swiftlint:disable:next blocking_call - the reader's own thread, never the main one

@@ -100,6 +100,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
+        if tree.string(field, kAXRoleAttribute) == ConversationWebArea<Tree>.role {
+            var web = ConversationWebArea(tree: tree, characters: characters, elements: elements)
+            return web.source(in: field)
+        }
         guard let text = messages(above: field) else { return nil }
         if let rows { return .conversation(name: name, messages: rows) }
         return .conversation(name: name, messages: text.components(separatedBy: "\n"), rows: false)
@@ -305,7 +309,7 @@ private let conversationTextRoles: Set<String> = [kAXStaticTextRole, kAXCellRole
 private let conversationSkippedRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole,
                                                      kAXMenuBarRole, kAXMenuRole, kAXScrollBarRole]
 private let conversationPageSkippedRoles: Set<String> = [kAXToolbarRole, kAXTabGroupRole, kAXMenuBarRole, kAXMenuRole]
-private let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXLandmarkMain", "AXLandmarkComplementary",
+let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXLandmarkMain", "AXLandmarkComplementary",
                                                      "AXLandmarkNavigation", "AXTabPanel"]
 private let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
 private let conversationThreadFieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole]

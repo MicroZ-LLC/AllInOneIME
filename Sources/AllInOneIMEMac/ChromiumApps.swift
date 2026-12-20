@@ -72,6 +72,7 @@ public enum ChromiumApps {
             var chromium: Bool
             var electron: Bool
             var webView = false
+            var branded = false
             static let neither = Kind(chromium: false, electron: false)
         }
         private let lock = NSLock()
@@ -96,7 +97,7 @@ public enum ChromiumApps {
 
         public func wakesWithEnhancedUserInterface(_ bundleID: String?) -> Bool {
             guard let bundleID, !bundleID.isEmpty else { return false }
-            return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID)
+            return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID) || kind(of: bundleID).branded
         }
 
         private func kind(of bundleID: String?) -> Kind {
@@ -115,7 +116,8 @@ public enum ChromiumApps {
                 let names = listFrameworks(bundle) ?? []
                 found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
                              electron: names.contains(ChromiumApps.electronFramework),
-                             webView: ChromiumApps.hasWebView(frameworks: names))
+                             webView: ChromiumApps.hasWebView(frameworks: names),
+                             branded: ChromiumApps.hasBrandedChromium(bundle: bundle, frameworks: names))
             } else {
                 lock.withLock { missing[bundleID] = time }
                 return .neither
