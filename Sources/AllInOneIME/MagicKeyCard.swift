@@ -15,7 +15,6 @@ struct MagicKeyCard: View {
 
     private var trigger: String { model.config.commandTrigger }
     private var chord: KeyShortcut? { model.config.magicChord }
-    private var keys: [String]? { chord.map { MagicChord.keys($0, language: UIText.language) } }
 
     var body: some View {
         Section {
@@ -69,7 +68,7 @@ struct MagicKeyCard: View {
     private var bigKey: some View {
         Button { open.toggle() } label: {
             Group {
-                if let keys { MagicKeyCaps(keys: keys, height: 52) } else { KeyCap(symbol: trigger, size: 60, alone: 1) }
+                if let chord { MagicKeyCaps(chord: chord, height: 52) } else { KeyCap(symbol: trigger, size: 60, alone: 1) }
             }
             .keyboardFrame(padding: 7, keySize: 60)
             .contentShape(Rectangle())
@@ -108,8 +107,8 @@ struct MagicKeyCard: View {
             Text(tr("命令面板", "command panel")).foregroundStyle(.secondary)
             Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2).accessibilityHidden(true)
             Text(tr("例如 ", "e.g. ")).foregroundStyle(.secondary)
-            if let keys {
-                MagicKeyCaps(keys: keys, height: 22)
+            if let chord {
+                MagicKeyCaps(chord: chord, height: 22)
                 Text("translate").monospaced().foregroundStyle(.primary)
             } else {
                 Text(trigger + "translate").monospaced().foregroundStyle(.primary)
@@ -121,7 +120,7 @@ struct MagicKeyCard: View {
     }
 
     @ViewBuilder private var hintKeys: some View {
-        if let keys { MagicKeyCaps(keys: keys, height: 22) } else { KeyCap(symbol: trigger, size: 22, alone: 1) }
+        if let chord { MagicKeyCaps(chord: chord, height: 22) } else { KeyCap(symbol: trigger, size: 22, alone: 1) }
     }
 
     @ViewBuilder private var warning: some View {
@@ -138,15 +137,21 @@ struct MagicKeyCard: View {
 }
 
 struct MagicKeyCaps: View {
-    let keys: [String]
+    let chord: KeyShortcut
     let height: CGFloat
 
     var body: some View {
         HStack(spacing: max(2, height * 8 / 52)) {
-            ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+            ForEach(Array(legends.enumerated()), id: \.offset) { _, key in
                 KeyCap(symbol: key, size: height, alone: 1)
             }
         }
+    }
+
+    private var legends: [String] {
+        let keys = MagicChord.keys(chord, language: UIText.language)
+        guard chord.usage == 0x2C, let word = keys.last else { return keys }
+        return Array(keys.dropLast()) + [KeyCap.spaceLegend(word, keySize: height)]
     }
 }
 

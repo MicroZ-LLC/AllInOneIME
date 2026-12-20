@@ -5,13 +5,13 @@ import SwiftUI
 
 @MainActor
 enum MagicKeyImages {
-    static func run(output: URL, chinese: Bool, dark: Bool) -> Never {
+    static func run(output: URL, chinese: Bool, dark: Bool, language chosen: String? = nil) -> Never {
         NSApplication.shared.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        UIText.choice = chinese ? "zh" : "en"
+        UIText.choice = chosen ?? (chinese ? "zh" : "en")
         MagicChordStatus.shared.frozen = true
         let appearance: NSAppearance.Name = dark ? .darkAqua : .aqua
-        let suffix = (dark ? "-dark" : "-light") + (chinese ? "-zh" : "")
+        let suffix = (dark ? "-dark" : "-light") + (chinese ? "-zh" : "") + (chosen.map { "-" + $0 } ?? "")
         let language = UIText.language
         let raycast = MagicChordTaker(kind: .app(bundleID: LauncherHotkeys.raycastID), name: "Raycast")
         let spotlight = MagicChordTaker(kind: .systemHotkey(ids: [64]), name: SymbolicHotkeys.displayName(id: 64, language: language))
@@ -37,10 +37,13 @@ enum MagicKeyImages {
 
         let cardSize = NSSize(width: 720, height: 150), popoverSize = NSSize(width: 420, height: 330)
         let commandLetter = KeyShortcut(keyCode: 0x26, modifiers: .command, name: "⌘J")
+        let optionLetter = KeyShortcut(keyCode: 0x0E, modifiers: .option, name: "⌥E")
         let reason = spotlight.reason(commandSpace, modifier: nil, language: language)
         let taken = MagicKeyVerdict(chord: commandSpace, text: reason, isProblem: true, buttons: [.tryAnother, .useAnyway], opens: nil)
         let letterText = MagicChordProblem.menuShortcut.message(commandLetter, language: language)
         let refused = MagicKeyVerdict(chord: commandLetter, text: letterText, isProblem: true, buttons: [.tryAnother], opens: nil)
+        let optionText = MagicChordProblem.optionTypes.message(optionLetter, language: language)
+        let optionRefused = MagicKeyVerdict(chord: optionLetter, text: optionText, isProblem: true, buttons: [.tryAnother], opens: nil)
         let notASymbol = Config.CommandTriggerProblem.notASymbol.message(language: language)
         shoot("card-character", size: cardSize, chord: nil, card: true)
         shoot("card-chord", size: cardSize, chord: MagicChord.recommended, card: true)
@@ -56,6 +59,8 @@ enum MagicKeyImages {
               stage: .characterRefused(notASymbol), card: false)
         shoot("popover-taken", size: NSSize(width: 420, height: 380), chord: nil, stage: .verdict(taken), card: false)
         shoot("popover-command-letter", size: NSSize(width: 420, height: 380), chord: nil, stage: .verdict(refused), card: false)
+        shoot("popover-option-letter", size: NSSize(width: 420, height: 380), chord: nil,
+              stage: .verdict(optionRefused), card: false)
         exit(0)
     }
 }

@@ -40,7 +40,7 @@ struct MagicChordRecorderField: View {
 
     @ViewBuilder private var content: some View {
         if !recording, let chord = dialog.shownChord {
-            MagicKeyCaps(keys: MagicChord.keys(chord, language: UIText.language), height: 26)
+            MagicKeyCaps(chord: chord, height: 26)
         } else {
             Text(MagicKeyPopoverText.press).font(.callout).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }

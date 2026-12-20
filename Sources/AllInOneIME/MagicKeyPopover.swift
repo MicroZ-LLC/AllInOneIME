@@ -95,9 +95,8 @@ struct MagicKeyPopover: View {
     }
 
     private var chip: some View {
-        let keys = MagicChord.keys(MagicChord.recommended, language: UIText.language)
-        return HStack(spacing: 5) {
-            MagicKeyCaps(keys: keys, height: 20)
+        HStack(spacing: 5) {
+            MagicKeyCaps(chord: MagicChord.recommended, height: 20)
             Text(MagicKeyPopoverText.recommended).font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
         }
         .lineLimit(1)

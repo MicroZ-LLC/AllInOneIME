@@ -6,7 +6,7 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
 
 - **Common**: the settings most people need. First, a field to say what to change ("translate into English and
   Japanese, candidates in a column"; ⏎ asks the AI, as the search's **Change: …** does). Then the magic key: a card
-  with the key drawn large (a character, or the keys of a key combination, Space a small square key like the others), what it does and an example (`@translate`),
+  with the key drawn large (a character, or the keys of a key combination, Space a small square key like the others, shown as ␣ when its word would be too small), what it does and an example (`@translate`),
   and **Change** next to the title (a click on the key opens a small popover with CHARACTER: one tile with the character
   you use and "at line start"; click it and type another (`~ ! @ # $ % ^ & * +`; Esc or a click elsewhere cancels, another
   symbol is refused with the reason and **Try another**); beside it **None**, only while a key combination is set, turns the
@@ -14,7 +14,8 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   modifier (⌘ ⌥ ⌃ ⇧) and one key, or click ⌥ Space (recommended); ⊗ in the field removes it, and the character comes back
   on if it was None; Esc closes the popover). Some combinations are always refused, whatever this Mac has,
   each with its reason: Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃V, ⌘Tab
-  (it switches apps), and ⌘ with a letter, digit or symbol (apps use those for their menu shortcuts). ⌘Space and ⌘ with an
+  (it switches apps), ⌘ with a letter, digit or symbol (apps use those for their menu shortcuts), and ⌥ with a letter, digit or symbol (it
+  types characters, such as accents). ⌥Space, ⌘Space and ⌘ or ⌥ with an
   F-key are allowed and checked live. One that macOS, Raycast or Alfred takes is named, with **Try another** and **Use it anyway**. **Use it
   anyway** on a macOS shortcut asks first, then turns that shortcut off, as System Settings → Keyboard → Keyboard Shortcuts
   would, and turns it back on when you choose another magic key, remove the combination or uninstall
@@ -143,7 +144,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `actionKey` | Action key: `"enter"` (⏎), `"optionTap"` (Tap ⌥), `"optionSpace"` (⌥Space), `"space"` (Space), or a key recorded in Settings, as an object: `{"keyCode": 36, "usage": 40, "modifiers": 2, "name": "⌃⏎"}` | `"enter"` |
 | `commandTrigger` | The magic key, the symbol that opens commands at the start of a line: one of `"~"`, `"!"`, `"@"`, `"#"`, `"$"`, `"%"`, `"^"`, `"&"`, `"*"`, `"+"`, or `"\|"` (offered before 0.7.7); any other value is `"@"` | `"@"` |
 | `commandTriggerOn` | `false`: the character doesn't open the commands (Settings → Common → Magic key → None); only while a key combination is set, and removing the key combination turns it back on; not synced through iCloud | `true` |
-| `magicChord` | The magic key as a key combination, one of ⌘ ⌥ ⌃ ⇧ plus one key, set in Settings (it records the key, checks that nothing on this Mac takes it first, and refuses the ones that would block typing: ⌘ with a letter, digit or symbol is refused as the apps' menu shortcut, ⌘Tab switches apps, ⌘Space and ⌘ with an F-key are checked live); pressed anywhere, it opens the commands; not synced through iCloud | none |
+| `magicChord` | The magic key as a key combination, one of ⌘ ⌥ ⌃ ⇧ plus one key, set in Settings (it records the key, checks that nothing on this Mac takes it first, and refuses the ones that would block typing: ⌘ with a letter, digit or symbol is refused as the apps' menu shortcut, ⌥ with a letter, digit or symbol is refused because it types characters, ⌘Tab switches apps, ⌘Space and ⌘ with an F-key are checked live); pressed anywhere, it opens the commands; not synced through iCloud | none |
 | `uiLanguage` | Interface language (settings window, candidate panel hints, menu): `"zh"` (Simplified Chinese), `"en"`, or the code of another language the app ships: `"zh-Hant"`, `"ja"`, `"ko"`, `"de"`, `"fr"`, `"es"`, `"pt-BR"` | `null` (follow the system) |
 | `presetCommands` | What of the preset AI commands differs from their defaults, by id, each field optional: `{"improve": {"name": "polish", "summary": "…", "prompt": "…", "deleted": true}, "translate": {…}}`; no entry is the default (Restore Default removes it) | `{}` |
 | `jargonFile` | Your own jargon list file | `null` (i.e. `~/.config/allinoneime/jargon.txt`) |

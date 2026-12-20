@@ -37,6 +37,13 @@ struct KeyCap: View, Animatable {
         return max(size, 0.5)
     }
 
+    static let spaceSymbol = "␣"
+    static let smallestWordSize: CGFloat = 8
+
+    static func spaceLegend(_ word: String, keySize: CGFloat) -> String {
+        legendPointSize(word, keySize: keySize) >= smallestWordSize ? word : spaceSymbol
+    }
+
     static func hairline(displayScale: CGFloat) -> CGFloat { displayScale >= 1 ? 1 / displayScale : 1 }
 
     private var mark: CGFloat { chosen ? min(1, max(0, 1 - alone) / 0.45) : 0 }
@@ -163,7 +170,7 @@ private struct KeyLegends: View {
 
 enum KeyLegend {
     static func outline(_ text: String, size: CGFloat, weight: NSFont.Weight, onLine: Bool = false) -> Path {
-        let font = NSFont.systemFont(ofSize: size, weight: weight) as CTFont
+        let font = drawingFont(for: text, size: size, weight: weight)
         let characters = Array(text.utf16)
         var glyphs = [CGGlyph](repeating: 0, count: characters.count)
         guard CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) else { return Path() }
@@ -180,6 +187,14 @@ enum KeyLegend {
         let box = path.boundingBoxOfPath
         guard !box.isNull, [box.minX, box.minY, box.width, box.height].allSatisfy(\.isFinite) else { return Path() }
         return Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
+    }
+
+    private static func drawingFont(for text: String, size: CGFloat, weight: NSFont.Weight) -> CTFont {
+        let font = NSFont.systemFont(ofSize: size, weight: weight) as CTFont
+        let characters = Array(text.utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+        if CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) { return font }
+        return CTFontCreateForString(font, text as CFString, CFRange(location: 0, length: characters.count))
     }
 }
 
