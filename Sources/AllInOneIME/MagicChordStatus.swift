@@ -20,8 +20,9 @@ final class MagicChordStatus: ObservableObject {
     func recheck(config: Config?, atStart: Bool = false) {
         guard !frozen else { return }
         let chord = config?.magicChord
+        let takers = RememberedChordTakers(live: MacChordTakers.system, unseen: UserDefaultsUnseenChordStore())
         Self.queue.async {
-            let result = MagicChordRecheck(switches: .system, takers: MacChordTakers.system).run(config)
+            let result = MagicChordRecheck(switches: .system, takers: takers).run(config)
             if atStart, let chord, case let .taken(takers)? = result {
                 let names = takers.map(\.name).joined(separator: ", ")
                 Self.log.notice("magic key combination \(MagicChord.name(chord, language: "en")) taken by \(names)")

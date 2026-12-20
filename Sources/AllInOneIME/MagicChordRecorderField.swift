@@ -7,7 +7,7 @@ struct MagicChordRecorderField: View {
     @ObservedObject var settings: SettingsModel
 
     private var recording: Bool { dialog.stage == .recording }
-    private var removable: Bool { dialog.stage == .idle && settings.config.magicChord != nil }
+    private var removable: Bool { dialog.allowsRemove && settings.config.magicChord != nil }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -40,7 +40,7 @@ struct MagicChordRecorderField: View {
 
     @ViewBuilder private var content: some View {
         if !recording, let chord = dialog.shownChord {
-            MagicKeyCaps(keys: MagicChord.keys(chord, language: UIText.language), height: 26, wide: 48)
+            MagicKeyCaps(keys: MagicChord.keys(chord, language: UIText.language), height: 26)
         } else {
             Text(MagicKeyPopoverText.press).font(.callout).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }

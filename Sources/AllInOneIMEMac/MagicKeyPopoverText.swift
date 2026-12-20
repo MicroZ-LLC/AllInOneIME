@@ -3,8 +3,11 @@ import AllInOneIMECore
 public enum MagicKeyPopoverText {
     public static var character: String { tr("字符", "Character") }
     public static var combination: String { tr("组合键", "Key combination") }
-    public static var afterSpace: String { tr("行首或空格后", "at line start or after a space") }
-    public static var current: String { tr("当前", "current") }
+    public static var atLineStart: String { tr("行首", "at line start") }
+    public static var pressCharacter: String { tr("按下一个字符…", "Press a character…") }
+    public static var noneChoice: String { tr("无", "None") }
+    public static var noneHelp: String { tr("不用字符打开命令", "Don't open the commands with a character") }
+    public static var characterHint: String { tr("点一下，再按新的字符", "Click, then type the new character") }
     public static var press: String { tr("按下组合键…", "Press a key combination…") }
     public static var recommended: String { tr("推荐", "recommended") }
     public static var footer: String {

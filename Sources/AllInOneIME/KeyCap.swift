@@ -25,6 +25,21 @@ struct KeyCap: View, Animatable {
         set { alone = newValue }
     }
 
+    static func legendInset(keySize: CGFloat) -> CGFloat { max(1.5, keySize * 0.08) }
+
+    static func legendPointSize(_ legend: String, keySize: CGFloat) -> CGFloat {
+        let largest = keySize * 0.3
+        let room = keySize - 2 * legendInset(keySize: keySize)
+        func width(_ size: CGFloat) -> CGFloat {
+            (legend as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size)]).width
+        }
+        var size = max(largest, 1)
+        let full = width(size)
+        if full > room, full > 0 { size *= room / full }
+        while size > 0.5, width(size) > room { size *= 0.95 }
+        return max(size, 0.5)
+    }
+
     static func hairline(displayScale: CGFloat) -> CGFloat { displayScale >= 1 ? 1 / displayScale : 1 }
 
     private var mark: CGFloat { chosen ? min(1, max(0, 1 - alone) / 0.45) : 0 }
@@ -104,8 +119,8 @@ private struct KeyLegends: View {
 
     var body: some View {
         if symbol.count > 1 {
-            Text(symbol).font(.system(size: max(10.5, keySize * 0.4))).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.5)
-                .padding(.horizontal, 6).frame(width: keyWidth, height: keySize)
+            Text(symbol).font(.system(size: KeyCap.legendPointSize(symbol, keySize: keySize))).foregroundStyle(ink)
+                .lineLimit(1).fixedSize().frame(width: keyWidth, height: keySize)
         } else {
             outlined
         }

@@ -12,14 +12,17 @@ struct MagicKeyPopover: View {
     }
 
     private var trigger: String { settings.config.commandTrigger }
+    private var characterOn: Bool { settings.config.commandTriggerOn }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             caption(MagicKeyPopoverText.character)
             HStack(spacing: 10) {
-                ForEach(MagicKeyChoices.characters(current: trigger), id: \.self) { tile($0) }
+                tile
+                if settings.config.magicChord != nil { noneChoice }
                 Spacer(minLength: 0)
             }
+            refusedCharacter
             caption(MagicKeyPopoverText.combination).padding(.top, 2)
             HStack(spacing: 10) {
                 MagicChordRecorderField(dialog: dialog, settings: settings)
@@ -31,7 +34,7 @@ struct MagicKeyPopover: View {
         }
         .padding(14)
         .frame(width: 380)
-        .background(Color.clear.contentShape(Rectangle()).onTapGesture { dialog.cancelRecording() })
+        .background(Color.clear.contentShape(Rectangle()).onTapGesture { dialog.cancelEitherRecording() })
         .onDisappear { dialog.stopListening() }
     }
 
@@ -39,31 +42,60 @@ struct MagicKeyPopover: View {
         Text(text).font(.caption).foregroundStyle(.secondary).textCase(.uppercase)
     }
 
-    private func tile(_ symbol: String) -> some View {
-        let current = symbol == trigger
-        return Button { dialog.choose(character: symbol) } label: {
+    private var tile: some View {
+        let recording = dialog.stage == .recordingCharacter
+        let note = recording ? MagicKeyPopoverText.pressCharacter
+            : characterOn ? MagicKeyPopoverText.atLineStart : MagicKeyPopoverText.none
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return Button { dialog.startRecordingCharacter() } label: {
             VStack(spacing: 6) {
-                KeyCap(symbol: symbol, size: 34, alone: 1)
-                Text(current ? MagicKeyPopoverText.current : MagicKeyPopoverText.afterSpace)
-                    .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                KeyCap(symbol: trigger, size: 34, alone: 1, dimmed: !characterOn)
+                Text(note).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(current ? Color.accentColor.opacity(0.15) : Color.clear))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(current ? Color.accentColor : Color.secondary.opacity(0.4), lineWidth: current ? 1.5 : 1))
+            .background(shape.fill(characterOn ? Color.accentColor.opacity(0.15) : Color.clear))
+            .overlay(shape.strokeBorder(recording || characterOn ? Color.accentColor : Color.secondary.opacity(0.4),
+                                        lineWidth: recording ? 2 : characterOn ? 1.5 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(MagicKeyNames.spoken(symbol))
-        .accessibilityAddTraits(current ? .isSelected : [])
+        .accessibilityLabel(MagicKeyPopoverText.character)
+        .accessibilityValue(characterOn ? MagicKeyNames.spoken(trigger) : MagicKeyPopoverText.none)
+        .accessibilityHint(MagicKeyPopoverText.characterHint)
+        .help(MagicKeyPopoverText.characterHint)
+    }
+
+    private var noneChoice: some View {
+        let selected = !characterOn
+        return Button { dialog.chooseNone() } label: {
+            Text(MagicKeyPopoverText.noneChoice).font(.callout)
+                .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Capsule().fill(selected ? Color.accentColor.opacity(0.15) : Color.clear))
+                .overlay(Capsule().strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.4),
+                                                lineWidth: selected ? 1.5 : 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(MagicKeyPopoverText.noneHelp)
+        .accessibilityHint(MagicKeyPopoverText.noneHelp)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var refusedCharacter: some View {
+        if case let .characterRefused(message) = dialog.stage {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(message).font(.callout).foregroundStyle(Color.red).fixedSize(horizontal: false, vertical: true)
+                Button(MagicKeyPopoverText.tryAnother) { dialog.tryAnotherCharacter() }.buttonStyle(.bordered)
+            }
+        }
     }
 
     private var chip: some View {
         let keys = MagicChord.keys(MagicChord.recommended, language: UIText.language)
         return HStack(spacing: 5) {
-            KeyCap(symbol: keys[0], size: 18, alone: 1)
-            Text(keys[1]).font(.callout)
+            MagicKeyCaps(keys: keys, height: 18)
             Text(MagicKeyPopoverText.recommended).font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
         }
         .lineLimit(1)

@@ -31,10 +31,3 @@ public enum MagicKeyFlow {
         return ids.isEmpty ? .saveOnly : .confirmTurnOff(ids: ids, names: names)
     }
 }
-
-public enum MagicKeyChoices {
-    public static func characters(current: String) -> [String] {
-        let presets = ["@", "~"]
-        return presets.contains(current) ? presets : presets + [current]
-    }
-}

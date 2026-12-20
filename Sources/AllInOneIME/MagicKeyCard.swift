@@ -69,7 +69,7 @@ struct MagicKeyCard: View {
     private var bigKey: some View {
         Button { open.toggle() } label: {
             Group {
-                if let keys { MagicKeyCaps(keys: keys, height: 52, wide: 92) } else { KeyCap(symbol: trigger, size: 60, alone: 1) }
+                if let keys { MagicKeyCaps(keys: keys, height: 52) } else { KeyCap(symbol: trigger, size: 60, alone: 1) }
             }
             .keyboardFrame(padding: 7, keySize: 60)
             .contentShape(Rectangle())
@@ -109,7 +109,7 @@ struct MagicKeyCard: View {
             Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2).accessibilityHidden(true)
             Text(tr("例如 ", "e.g. ")).foregroundStyle(.secondary)
             if let keys {
-                MagicKeyCaps(keys: keys, height: 20, wide: 40)
+                MagicKeyCaps(keys: keys, height: 20)
                 Text("translate").monospaced().foregroundStyle(.primary)
             } else {
                 Text(trigger + "translate").monospaced().foregroundStyle(.primary)
@@ -121,14 +121,15 @@ struct MagicKeyCard: View {
     }
 
     @ViewBuilder private var hintKeys: some View {
-        if let keys { MagicKeyCaps(keys: keys, height: 20, wide: 40) } else { KeyCap(symbol: trigger, size: 20, alone: 1) }
+        if let keys { MagicKeyCaps(keys: keys, height: 20) } else { KeyCap(symbol: trigger, size: 20, alone: 1) }
     }
 
     @ViewBuilder private var warning: some View {
         if let chord, case let .taken(takers)? = status.check {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                Text(MagicKeyText.cardWarning(chord: chord, takers: takers, trigger: trigger, language: UIText.language))
+                Text(MagicKeyText.cardWarning(chord: chord, takers: takers, trigger: model.config.commandTriggerOn ? trigger : nil,
+                                              language: UIText.language))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 2)
@@ -139,12 +140,11 @@ struct MagicKeyCard: View {
 struct MagicKeyCaps: View {
     let keys: [String]
     let height: CGFloat
-    let wide: CGFloat
 
     var body: some View {
         HStack(spacing: max(2, height * 8 / 52)) {
             ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
-                KeyCap(symbol: key, size: height, width: key.count > 2 || key == tr("空格", "Space") ? wide : nil, alone: 1)
+                KeyCap(symbol: key, size: height, alone: 1)
             }
         }
     }

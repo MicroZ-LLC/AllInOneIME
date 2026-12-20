@@ -17,7 +17,7 @@ public struct TurnedOffHotkey: Codable, Equatable, Sendable {
 }
 
 public protocol SymbolicHotkeyWriter: Sendable {
-    func entry(id: Int) -> Data?
+    func entry(id: Int) throws -> Data?
     func write(_ entry: Data?, id: Int) throws
     func activate() throws
 }
@@ -46,7 +46,7 @@ public struct MagicChordSwitches: Sendable {
         var records: [TurnedOffHotkey] = []
         do {
             for id in ids {
-                let before = writer.entry(id: id)
+                let before = try writer.entry(id: id)
                 guard let values = Self.parameters(of: before) ?? parameters(id),
                       let written = Self.disabledEntry(parameters: values) else { continue }
                 try writer.write(written, id: id)
@@ -67,8 +67,8 @@ public struct MagicChordSwitches: Sendable {
         var kept = records.filter(isKept)
         var restored: [Int] = []
         for record in records where !isKept(record) {
-            guard Self.same(writer.entry(id: record.id), record.written) else { continue }
             do {
+                guard Self.same(try writer.entry(id: record.id), record.written) else { continue }
                 try writer.write(record.before, id: record.id)
                 restored.append(record.id)
             } catch {

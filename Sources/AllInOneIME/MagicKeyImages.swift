@@ -18,10 +18,11 @@ enum MagicKeyImages {
         let commandSpace = KeyShortcut(keyCode: 0x31, modifiers: .command, name: "⌘Space")
 
         func shoot(_ name: String, size: NSSize, chord: KeyShortcut?, status: MagicChordCheck? = nil,
-                   stage: MagicKeyDialog.Stage = .idle, card: Bool) {
+                   stage: MagicKeyDialog.Stage = .idle, characterOff: Bool = false, card: Bool) {
             let model = SettingsModel(configURL: Config.defaultURL, persists: false)
             model.config.commandTrigger = "~"
             model.config.magicChord = chord
+            model.config.commandTriggerOn = !characterOff
             MagicChordStatus.shared.check = status
             let dialog = MagicKeyDialog(settings: model)
             dialog.stage = stage
@@ -35,15 +36,26 @@ enum MagicKeyImages {
         }
 
         let cardSize = NSSize(width: 720, height: 150), popoverSize = NSSize(width: 420, height: 330)
+        let commandLetter = KeyShortcut(keyCode: 0x26, modifiers: .command, name: "⌘J")
+        let reason = spotlight.reason(commandSpace, modifier: nil, language: language)
+        let taken = MagicKeyVerdict(chord: commandSpace, text: reason, isProblem: true, buttons: [.tryAnother, .useAnyway], opens: nil)
+        let letterText = MagicChordProblem.menuShortcut.message(commandLetter, language: language)
+        let refused = MagicKeyVerdict(chord: commandLetter, text: letterText, isProblem: true, buttons: [.tryAnother], opens: nil)
+        let notASymbol = Config.CommandTriggerProblem.notASymbol.message(language: language)
         shoot("card-character", size: cardSize, chord: nil, card: true)
         shoot("card-chord", size: cardSize, chord: MagicChord.recommended, card: true)
         shoot("card-chord-taken", size: NSSize(width: 720, height: 190), chord: MagicChord.recommended,
               status: .taken([raycast]), card: true)
+        shoot("card-none-taken", size: NSSize(width: 720, height: 190), chord: MagicChord.recommended,
+              status: .taken([raycast]), characterOff: true, card: true)
         shoot("popover-character", size: popoverSize, chord: nil, card: false)
         shoot("popover-chord", size: popoverSize, chord: MagicChord.recommended, card: false)
-        let reason = spotlight.reason(commandSpace, modifier: nil, language: language)
-        let verdict = MagicKeyVerdict(chord: commandSpace, text: reason, isProblem: true, buttons: [.tryAnother, .useAnyway], opens: nil)
-        shoot("popover-taken", size: NSSize(width: 420, height: 380), chord: nil, stage: .verdict(verdict), card: false)
+        shoot("popover-none", size: popoverSize, chord: MagicChord.recommended, characterOff: true, card: false)
+        shoot("popover-recording-character", size: popoverSize, chord: nil, stage: .recordingCharacter, card: false)
+        shoot("popover-character-refused", size: NSSize(width: 420, height: 420), chord: nil,
+              stage: .characterRefused(notASymbol), card: false)
+        shoot("popover-taken", size: NSSize(width: 420, height: 380), chord: nil, stage: .verdict(taken), card: false)
+        shoot("popover-command-letter", size: NSSize(width: 420, height: 380), chord: nil, stage: .verdict(refused), card: false)
         exit(0)
     }
 }
