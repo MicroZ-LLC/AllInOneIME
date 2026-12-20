@@ -1317,22 +1317,30 @@ class ReproHead(Repro):
         self.assertEqual(len(self.worktrees()), 1)
 
 
-class ReproFallback(Repro):
-    def test_a_test_file_that_does_not_build_on_the_base_is_left_out(self):
+class ReproNoPartialFallback(Repro):
+    WHOLE = "build on the base as a whole"
+
+    def test_a_shared_helper_that_does_not_build_on_the_base_fails_the_check(self):
         ran = self.repro("BugTests/reproduces", break_when_present=["Tests/XTests/BrokenTests.swift"])
-        self.assertReproduced(ran)
-        self.assertIn("Built with only the files of the named tests", ran.text)
-        self.assertIn("NewTests.swift", ran.text)
-        builds = without_product_builds(self.runs_of("build"))
-        self.assertEqual(len(builds), 3)
-        second = builds[1]["snapshot"]
-        self.assertEqual(second["new_tests"], NEW_TESTS)
-        self.assertFalse(second["broken"])
-        self.assertEqual(builds[2]["phase"], "head")
-        self.assertTrue(builds[2]["snapshot"]["broken"])
+        self.assertFails(ran, self.WHOLE)
+        self.assertNotIn("Built with only the files", ran.text)
+        self.assertEqual(self.runs_of("test"), [])
+
+    def test_the_base_is_built_once_with_the_full_overlay_and_never_with_a_subset(self):
+        self.repro("BugTests/reproduces", break_when_present=["Tests/XTests/BrokenTests.swift"])
+        builds = [call for call in without_product_builds(self.runs_of("build")) if call["phase"] == "base"]
+        self.assertEqual(len(builds), 1, self.calls())
+        self.assertEqual(builds[0]["snapshot"]["new_tests"], NEW_TESTS)
+        self.assertEqual(builds[0]["snapshot"]["changed_tests"], HEAD_FILES["Tests/XTests/ChangedTests.swift"])
+        self.assertTrue(builds[0]["snapshot"]["broken"])
+
+    def test_the_failure_is_not_reported_as_a_reproduction(self):
+        ran = self.repro("BugTests/reproduces", break_when_present=["Tests/XTests/BrokenTests.swift"])
+        self.assertNotIn("Reproduced", ran.text)
 
     def test_no_fallback_line_when_everything_builds(self):
         ran = self.repro("BugTests/reproduces")
+        self.assertReproduced(ran)
         self.assertNotIn("Built with only the files", ran.text)
 
     def test_the_named_tests_own_file_not_building_is_an_error(self):
@@ -1346,15 +1354,17 @@ class ReproFallback(Repro):
                          break_when_present=["Tests/XTests/NewTests.swift"])
         self.assertFails(ran, "build on the base", "The PR changes Package.swift")
 
-    def test_a_changed_manifest_is_not_mentioned_when_the_fallback_builds(self):
+    def test_a_changed_manifest_does_not_rescue_a_helper_that_does_not_build(self):
         ran = self.repro("BugTests/reproduces", repo=self.manifest_repo,
                          break_when_present=["Tests/XTests/BrokenTests.swift"])
-        self.assertReproduced(ran)
+        self.assertFails(ran, self.WHOLE)
 
-    def test_a_plain_base_build_failure_runs_the_fallback_then_fails(self):
+    def test_a_plain_base_build_failure_fails_without_a_retry(self):
         ran = self.repro("BugTests/reproduces", build_exit=1)
         self.assertFails(ran, "build on the base")
         self.assertEqual(self.runs_of("test"), [])
+        builds = [call for call in without_product_builds(self.runs_of("build")) if call["phase"] == "base"]
+        self.assertEqual(len(builds), 1, self.calls())
 
 
 class ReproWorktree(Repro):
@@ -1676,23 +1686,37 @@ def job_block(text, name):
 
 
 class QualityWorkflowRerun(unittest.TestCase):
-    def test_the_pull_request_trigger_includes_body_and_label_edits(self):
+    def test_the_pull_request_trigger_includes_every_needed_type(self):
         types = pull_request_types(workflow_text())
-        for name in ("edited", "labeled", "unlabeled"):
+        for name in ("opened", "synchronize", "reopened", "ready_for_review", "edited", "labeled", "unlabeled"):
             self.assertIn(name, types, "pull_request types: %s" % types)
 
-    def test_the_default_types_are_still_there(self):
-        types = pull_request_types(workflow_text())
-        for name in ("opened", "synchronize", "reopened"):
-            self.assertIn(name, types)
-
-    def test_the_checks_of_the_fields_do_not_skip_those_events(self):
+    def test_no_job_is_skipped_by_the_event_action(self):
         text = workflow_text()
-        for job in ("follow-up-check", "repro-check", "gate"):
+        jobs = re.findall(r"^  ([a-z][\w-]*):\n", text[text.index("\njobs:"):], re.M)
+        self.assertIn("gate", jobs)
+        for job in jobs:
             block = job_block(text, job)
             self.assertTrue(block, job)
-            condition = re.search(r"^    if: (.*)$", block, re.M)
-            self.assertNotIn("github.event.action", condition.group(1) if condition else "", job)
+            conditions = re.findall(r"^    if: (.*)$", block, re.M)
+            for condition in conditions:
+                self.assertNotIn("github.event.action", condition, job)
+
+    def test_nothing_in_the_jobs_reads_the_event_action(self):
+        text = workflow_text()
+        self.assertNotIn("github.event.action", text[text.index("\njobs:"):])
+
+    def test_the_gate_reads_only_its_own_needs(self):
+        block = job_block(workflow_text(), "gate")
+        self.assertTrue(block)
+        self.assertIn("needs.", block)
+        for word in ("run_id", "gh run", "gh api", "RUN_ID", "HEAD_SHA", "actions/runs"):
+            self.assertNotIn(word, block)
+
+    def test_the_gate_has_no_actions_permission(self):
+        text = workflow_text()
+        self.assertNotRegex(text, r"actions:\s*read")
+        self.assertNotRegex(job_block(text, "gate"), r"^    permissions:", re.M)
 
     def test_a_label_or_body_edit_reads_the_pull_request_afresh(self):
         block = job_block(workflow_text(), "follow-up-check")
