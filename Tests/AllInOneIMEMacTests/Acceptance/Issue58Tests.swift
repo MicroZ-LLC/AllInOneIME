@@ -2,30 +2,8 @@ import AppKit
 import Foundation
 import Testing
 
-// Issue #58: tabs and control characters in a clipboard row or a snippet reach the shell. Into a terminal, only text
-// with a line break goes in as a paste (`insert`: where Accessibility lets the paste key be posted) or on one line
-// (where it can't: the session's `intoField`). One-line text with a tab, ESC, ^C or ^D is inserted as it is
-// (`insertText`): the terminal hands a tab to the shell as completion (the command line garbled) and ^D as the end of
-// input (an empty shell closes). Copy a Makefile line ("\tmake test") or a TSV pair, ⌃V in Terminal, ⏎ on its row; or
-// a snippet with a tab. Expected: the text arrives as copied, through the paste as multi-line text does, or with its
-// tabs made spaces and its other control characters dropped, as command output already is (`CommandRunner.oneLine`).
-// Either way nothing typed into the terminal has a control character, and the text's words arrive as they were.
-//
-// Here where the paste key can be posted (the core's Issue58Tests has the terminal where it can't). As Issue54Tests
-// does it: all of Sources/AllInOneIME is compiled into a child process, with the Mac library, the core and librime, as
-// the input method is built, and only main.swift's dispatch replaced. The child makes the input controller and a
-// terminal's field (Terminal's bundle id, `FakeTextClient`), its session focused there, and presses the keys as the
-// user does: ⌃V and ⏎ on the row (the clipboard history and what ⌃V reads of the clipboard the child's own), or
-// "@tsv" and ⏎ for a snippet. Pasting is allowed and recorded (`canPasteInTerminal`, `pasteInTerminal`), never posted;
-// what is inserted is the field's. Secure input is off for the child (it may be on on the Mac running the tests: a login
-// window). No key tap is made and no key is posted; the child's home is a folder of the test's and its keychain an
-// in-memory one: nothing reads the user's config, keychain, clipboard or history.
-
 @Suite(.serialized)
 struct Issue58Tests {
-    /// ⌃V ⏎ on a row (or `@tsv` ⏎ for a snippet) of one-line text with a tab or a control character, in a terminal
-    /// that can be pasted into: nothing typed into it has a control character, and the text's words arrive (pasted or
-    /// typed) as they were.
     @Test(arguments: Issue58Child.Case.all)
     func aTabOrControlCharacterIsNeverTypedIntoATerminal(_ item: Issue58Child.Case) throws {
         let report = try Issue58Child.run(item)
@@ -43,12 +21,10 @@ struct Issue58Tests {
 }
 
 enum Issue58Child {
-    /// A text and how it is put in.
     struct Case: CustomTestStringConvertible, Sendable {
         enum How: String, Sendable { case row, snippet }
         var how: How
         var text: String
-        /// The words it holds.
         var words: [String]
 
         var testDescription: String {
@@ -56,8 +32,8 @@ enum Issue58Child {
         }
 
         static let all: [Case] = [
-            Case(how: .row, text: "\tmake test", words: ["make", "test"]),  // a Makefile line
-            Case(how: .row, text: "name\tvalue", words: ["name", "value"]),  // a TSV pair
+            Case(how: .row, text: "\tmake test", words: ["make", "test"]),
+            Case(how: .row, text: "name\tvalue", words: ["name", "value"]),
             Case(how: .row, text: "echo hi\u{1B}", words: ["echo", "hi"]),
             Case(how: .row, text: "\u{03}sleep 1", words: ["sleep", "1"]),
             Case(how: .row, text: "exit\u{04}", words: ["exit"]),
@@ -66,16 +42,11 @@ enum Issue58Child {
         ]
     }
 
-    /// What the child saw.
     struct Report: Decodable, CustomStringConvertible {
-        /// Whether the clipboard history's panel showed, with its rows.
         var shown: Bool
         var rows: [String]
-        /// What went into the terminal's field (`insertText`), in order.
         var inserted: [String]
-        /// What was pasted into it (`pasteInTerminal`), in order.
         var pasted: [String]
-        /// What is marked in it once it's all over.
         var marked: String
         var output: String?
 
@@ -91,7 +62,6 @@ enum Issue58Child {
 
     struct Failure: Error, CustomStringConvertible { var description: String }
 
-    /// `text` with its control characters shown (`\t`, `\u{1B}`).
     static func shown(_ text: String) -> String {
         "\"" + text.unicodeScalars.map { $0.escaped(asASCII: true) }.joined() + "\""
     }
@@ -100,7 +70,6 @@ enum Issue58Child {
         text.unicodeScalars.filter { $0.properties.generalCategory == .control }
     }
 
-    /// The words of `text`, between blank space and control characters.
     static func words(_ text: String) -> [String] {
         let spaced = String(String.UnicodeScalarView(text.unicodeScalars.map { $0.properties.generalCategory == .control ? " " : $0 }))
         return spaced.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -116,16 +85,13 @@ enum Issue58Child {
             ?? repository.appendingPathComponent("ThirdParty")
     }
 
-    /// `item` put into a terminal's field by the child.
     static func run(_ item: Case) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
-        // The child's home: never the user's config.
         let home = fm.temporaryDirectory.appendingPathComponent("issue58-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home.appendingPathComponent(".config/allinoneime"), withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
         let environment = ["CFFIXED_USER_HOME": home.path, "HOME": home.path]
-        // The text as JSON: its control characters kept as they are.
         let text = String(decoding: try JSONEncoder().encode([item.text]), as: UTF8.self)
         let result = try command(executable, [item.how.rawValue, text], environment: environment, timeout: 60)
         guard result.status == 0, let line = result.output.split(separator: "\n").last(where: { $0.hasPrefix("REPORT ") }) else {
@@ -142,7 +108,6 @@ enum Issue58Child {
         let scratch = fm.temporaryDirectory.appendingPathComponent("issue58-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -154,7 +119,6 @@ enum Issue58Child {
         try Issue58Harness.stubs.write(to: stubs, atomically: true, encoding: .utf8)
         let clang = try command(URL(fileURLWithPath: "/usr/bin/xcrun"), ["clang", "-c", stubs.path, "-o", stubsObject.path], timeout: 60)
         guard clang.status == 0 else { throw Failure(description: clang.output) }
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("issue58")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             extraObjects: [stubsObject.path], executable: executable,
@@ -165,7 +129,6 @@ enum Issue58Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue58-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -194,9 +157,6 @@ enum Issue58Child {
     }
 }
 
-/// The child's sources: what follows main.swift's `let arguments = …` (the input controller in a terminal's field, the
-/// keys pressed as the scenario says), and C stand-ins for Accessibility and secure input, and that keep it from posting
-/// keys or making a key tap, linked in ahead of the system's.
 private enum Issue58Harness {
     static let stubs = #"""
 #include <stdint.h>

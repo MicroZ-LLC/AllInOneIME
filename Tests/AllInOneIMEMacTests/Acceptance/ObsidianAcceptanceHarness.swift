@@ -1,22 +1,6 @@
 import AllInOneIMETestSupport
 import Foundation
 
-// The child of ObsidianKeptDraftAcceptanceTests and ObsidianSelectionAcceptanceTests (one compile for both): the input
-// method's own controller (Sources/AllInOneIME compiled with main.swift's dispatch replaced by `swift`, in
-// ObsidianAcceptanceChild.swift), its keys pressed through `handle(_:client:)` into a field of the child's own, as on
-// screen in Obsidian 1.15.1.
-//
-// Accessibility is the C stand-ins' (`stubs`), linked in ahead of the system's: every AXUIElement call the input
-// method's code makes goes to a table the child fills, never to a real app. An element is a CFString ("sys" the
-// system-wide one, "app:<pid>" an app's, any other name a field's). An app's element may sleep, as Obsidian's tree does
-// (Chromium builds it only for an assistive app): it tells nothing (kAXErrorNoValue) until `AXManualAccessibility` is
-// set true on it, then from `wakeAfter` seconds later (never, below 0). Every call is recorded, with whether it was made
-// on the main thread. `AXIsProcessTrusted` says what the child sets; secure input is off; no key is posted, no key tap.
-//
-// The app typed in, told as built on Chromium or Electron (the controller's `chromiumApp`), is the Dock's bundle id:
-// its process runs on every Mac with a login, so the input method finds a process for it (`FocusedField.process(of:)`)
-// as it finds Obsidian's on screen. Nothing is asked of the Dock itself: its pid only names the stand-ins' element.
-// Nothing is typed into another app, nothing is sent anywhere (a snippet; the on-device model's stand-in answers no one).
 enum ObsidianChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
     struct Report: CustomStringConvertible {
@@ -29,7 +13,6 @@ enum ObsidianChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`: what it said ("KV <key> <base64>" lines).
     static func run(_ way: String) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -111,8 +94,6 @@ enum ObsidianChild {
         }
         return executable
     }
-
-    // MARK: - The C stand-ins
 
     static let stubs = #"""
 #include <ApplicationServices/ApplicationServices.h>

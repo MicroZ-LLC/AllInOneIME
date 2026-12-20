@@ -1,17 +1,10 @@
 import Foundation
 import Testing
 
-// Spec (0.7.6 review item 7, Settings -> AI): "Save and Use" in the API key sheet saves the key, chooses that provider
-// as the AI and runs Test Connection. The user must then SEE the result: Settings -> AI shows the connection-test
-// row only while collapsed, so after Save and Use the page must be collapsed (not choosing), the provider in use,
-// and the test result passed. Offline: key in an in-memory keychain, connection test stubbed, home in a temp folder.
-// Compiles all of Sources/AllInOneIME into a child (as Regress076UnreadableConfigPickerTests does).
-
 @Suite(.serialized)
 struct SaveAndUseTestResultAcceptanceTests {
     private func report() throws -> [String: String] { try SaveUseChild.report.get() }
 
-    /// Must stay true (guards against over-fixing): the key is saved, the provider chosen, the test run once.
     @Test func saveAndUseSavesTheKeyChoosesTheProviderAndRunsTheTestOnce() throws {
         let report = try report()
         #expect(report["keyStored"] == "true", "\(report)")

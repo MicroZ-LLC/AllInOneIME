@@ -1,7 +1,5 @@
 import AllInOneIMECore
 
-/// OpenAI-compatible services offered under "Common Services…": their base URLs (a model to start
-/// with only where its ID is long-standing; otherwise the model is typed in).
 struct CompatibleService: Identifiable {
     let name: String
     let baseURL: String

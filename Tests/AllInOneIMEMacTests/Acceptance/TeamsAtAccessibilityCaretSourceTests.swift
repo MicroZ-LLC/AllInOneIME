@@ -1,50 +1,6 @@
 import Foundation
 import Testing
 
-// The Mac side of the Teams magic-key fix (0.7.9, "teams-at-ax"): written from the spec by an author other than the
-// implementer's (AGENTS.md rule 11); the implementer never edits this file. Source-read test (nothing is run: the read
-// asks the live Accessibility tree, which a test must not touch), as the other source-reading acceptance tests here.
-//
-// The spec (DESIGN.md, item 1): no key waits for Accessibility. The core no longer has the synchronous hook
-// `SessionServices.caretOffsetFromAccessibility`; it asks `SessionOutput.readCaretOffset(id:focus:)` off the key's path
-// and the shell answers `SessionEvent.caretOffset(Int?, id:focus:)`: the number of characters before the caret in the field
-// that has the focus, as the host's own Accessibility tells it (the focused element's selected range location), for a web
-// view host only (Microsoft Teams: the same predicate as `staleAfterBackspace`), never read on the main thread (a quarter of
-// a second at most per call), and handed back to the session on the main thread, as `readBeforeRun` does.
-//
-// What the implementer must provide (the exact shape these tests read; names beyond these are free):
-//  1. No file under Sources/AllInOneIME mentions `caretOffsetFromAccessibility` (SessionServices+Mac.swift sets no hook).
-//  2. Sources/AllInOneIME/InputController.swift has a case for `.readCaretOffset(` in its output switch (next to
-//     `.readBeforeRun`).
-//  3. Exactly one function whose name is or contains `readCaretOffset` is declared (`func readCaretOffset...`) in some file
-//     under Sources/AllInOneIME (TextBeforeCaret.swift's neighbour in a small file of its own is the plan, but any file
-//     does). Its body (braces balanced, nested closures included) is:
-//       a. limited to web view hosts: it contains `AllInOneIMEInputController.chromiumApps.isWebViewHost`;
-//       b. it calls `FocusedField.accessibilityCaretOffset` (the read lives there, `element(in:)`: never our own process,
-//          0.25 s messaging timeout);
-//       c. off the main thread: a `DispatchQueue.global` (or `Task.detached`) appears before that call in the body, and the
-//          body never has `DispatchQueue.main.sync`;
-//       d. it hands `.caretOffset(` back to the session on the main thread: `DispatchQueue.main` appears after the call
-//          and `.caretOffset(` appears in the body (the answer carries `id` and `focus`);
-//       e. the log line keeps its content, "accessibility caret <n|nil> in a stale host (<ms> ms)" (the file that declares
-//          the function contains `accessibility caret`), counts only.
-//  4. FocusedField's reader is as before: a function whose name contains `CaretOffset` (`accessibilityCaretOffset(in:)`;
-//     the match ignores case) reads the selected range's location, no value length, through `element(in:`.
-//
-// Loop C (DESIGN.md P3 and the reviewer's minor points; written by the test author of that loop). The handler (the one function
-// whose name contains `readCaretOffset`) must not race the key that asked, must re-check secure input where it reads, and must
-// never read or log a password field's offset (rule 4: no password length is logged). The exact shape these tests read:
-//  5. Off the key: the body has `DispatchQueue.global(...).asyncAfter(deadline: .now() + <seconds>` with seconds >= 0.1 (a
-//     number literal; the probe saw Teams' Accessibility right ~0.1 s after a key), the receiver being a global queue (never
-//     `DispatchQueue.main`), the `asyncAfter` before the `FocusedField.accessibilityCaretOffset` call (the call runs inside it),
-//     and no `DispatchQueue.main.sync`. A `DispatchQueue.main.async` hop before it (the key is done) is the plan, not tested.
-//  6. Secure input is asked again on the background thread, after the queue hop and before the read: the text between that
-//     `asyncAfter` and `FocusedField.accessibilityCaretOffset` contains `SecureInput.isOn` (the check TextBeforeCaret.read
-//     makes at the same place), answering nil where it is on.
-//  7. A password field is answered nil, its number never read: `FocusedField.accessibilityCaretOffset` itself refuses an
-//     AXSecureTextField: its body reads `kAXSubroleAttribute` and compares to `kAXSecureTextFieldSubrole` BEFORE it reads
-//     `kAXSelectedTextRangeAttribute`, and still goes through `element(in:` (test 4). (FocusedField.isSecure is the same
-//     check as `readPasswordField` makes; the handler need not call it.) The handler logs only what that function returns.
 @Suite
 struct TeamsAtAccessibilityCaretSourceTests {
     static let sources = URL(fileURLWithPath: #filePath)
@@ -55,7 +11,6 @@ struct TeamsAtAccessibilityCaretSourceTests {
         try String(contentsOf: sources.appendingPathComponent(name), encoding: .utf8)
     }
 
-    /// The text from the first `{` at or after `start` to its matching `}`.
     static func balanced(in text: String, from start: String.Index) -> String? {
         guard let open = text[start...].firstIndex(of: "{") else { return nil }
         var depth = 0
@@ -68,13 +23,11 @@ struct TeamsAtAccessibilityCaretSourceTests {
         return nil
     }
 
-    /// Every Swift file under Sources/AllInOneIME: its name and text.
     static func allSources() throws -> [(name: String, text: String)] {
         let names = try FileManager.default.contentsOfDirectory(atPath: sources.path).filter { $0.hasSuffix(".swift") }.sorted()
         return try names.map { ($0, try read($0)) }
     }
 
-    /// The file and body of the one function whose name contains `readCaretOffset`.
     static func readCaretOffsetFunction() throws -> (file: String, text: String, body: String) {
         var found: [(file: String, text: String, body: String)] = []
         for (name, text) in try allSources() {
@@ -136,10 +89,6 @@ struct TeamsAtAccessibilityCaretSourceTests {
                 "it must go through the focused application's element by pid (refuses our own process): \(body)")
     }
 
-    // MARK: - Loop C
-
-    /// The seconds of the first `.asyncAfter(deadline: .now() + <number>` in `body` that has a number there, the range of the
-    /// call, and the receiver's name after the last `DispatchQueue.` before it.
     private static func deferral(in body: String) throws -> (seconds: Double, range: Range<String.Index>, queue: Substring) {
         let call = try #require(body.range(of: ".asyncAfter(deadline: .now() +"),
                                 "the read must be scheduled with asyncAfter(deadline: .now() + <seconds>) so it runs after the key: \(body)")
@@ -151,7 +100,6 @@ struct TeamsAtAccessibilityCaretSourceTests {
         return (seconds, call, queue)
     }
 
-    /// P3 (a): the read is scheduled on a global queue at least 0.1 s ahead, the read inside it, nothing waits on the main thread.
     @Test func theReadWaitsForTheKeyToBeDoneAtLeastATenthOfASecond() throws {
         let body = try Self.readCaretOffsetFunction().body
         let later = try Self.deferral(in: body)
@@ -162,7 +110,6 @@ struct TeamsAtAccessibilityCaretSourceTests {
         #expect(!body.contains("DispatchQueue.main.sync"), "nothing may wait on the main thread: \(body)")
     }
 
-    /// P3 (b): secure input is checked again on the background thread, after the hop and before the read.
     @Test func secureInputIsCheckedAgainOnTheBackgroundThreadBeforeTheRead() throws {
         let body = try Self.readCaretOffsetFunction().body
         let later = try Self.deferral(in: body)
@@ -172,7 +119,6 @@ struct TeamsAtAccessibilityCaretSourceTests {
                 "secure input must be asked again between the queue hop and the read (as TextBeforeCaret.read does): \(body)")
     }
 
-    /// P3 (c): a password field's offset is never read: the reader refuses an AXSecureTextField before it asks for the range.
     @Test func aPasswordFieldIsAnsweredNilBeforeTheRangeIsRead() throws {
         let text = try Self.read("FocusedField.swift")
         var function: String?

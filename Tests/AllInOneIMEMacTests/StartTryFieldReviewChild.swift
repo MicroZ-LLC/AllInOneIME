@@ -1,9 +1,3 @@
-// The ways of StartTryFieldReviewTests in the child process of Review076SecondPassChild (compiled into it after the About
-// review's, and asked by that suite's dispatch for a way none of the others knows): when and how the start's try step
-// (step 4 since 0.7.7's Permissions step; step 3 before) puts the magic key, or an example, into its field
-// (`StartModel.tryInput`, `StartModel.windowBecameKey`). Nothing is posted, no window shown: the model alone, with
-// defaults in the test's folder.
-
 enum StartTryFieldReviewChild {
     static let ways = #"""
 

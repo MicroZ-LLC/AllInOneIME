@@ -1,11 +1,3 @@
-// The ways of ReportDraftReviewControllerTests in the child process of Review076SecondPassChild (compiled into it after
-// key sync's, and asked by that suite's dispatch for a way none of the others knows): what the second review of
-// `@reportissue`'s draft (PR #307) found in the input method's own code. Settings' sheet started for the app in front,
-// two reports' pages each waiting for its own front window, (the third review) the input menu's report in a field
-// only where the controller typed in last has a client, and (the fourth) an earlier report's front window, taken late,
-// kept off Settings' sheet's picture. Nothing is sent: no key in the keychain (in memory), the provider's address this
-// Mac's; nothing is put on the user's clipboard (a pasteboard of the child's own).
-
 enum ReportDraftReviewChild {
     static let ways = #"""
 

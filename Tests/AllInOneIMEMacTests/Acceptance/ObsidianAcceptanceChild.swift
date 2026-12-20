@@ -1,5 +1,3 @@
-// ObsidianChild's Swift (ObsidianAcceptanceHarness.swift): what follows main.swift's `let arguments = …` in the child,
-// the input method's controller, a field of the child's own and the ways the Obsidian acceptance tests run.
 extension ObsidianChild {
 
     static let swift = #"""

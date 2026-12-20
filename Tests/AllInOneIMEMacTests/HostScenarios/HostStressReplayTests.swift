@@ -4,11 +4,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The core's random scenarios (`HostStress`, the same seeds) replayed through the Mac's own reading and anchoring code
-/// (`HostReplayer`) on each of its profiles, checked after every step: nothing typed lost or doubled, nothing left
-/// marked in the field. Without "@" drafts: the replayer's session has the default AI provider, and nothing may leave
-/// the process. A failure is shrunk to the fewest steps that still fail and reported as a scenario file.
-/// `ALLINONEIME_HOST_STRESS=<runs>` for a long run, as the core's.
 @MainActor
 struct HostStressReplayTests {
     static let fixedRuns = 25
@@ -26,7 +21,6 @@ struct HostStressReplayTests {
         }
     }
 
-    /// The first failure of `steps` on `profile`, each step followed by the checks; nil: none.
     static func firstFailure(_ header: [String], _ steps: [String], on profile: HostProfile) throws -> String? {
         let checked = steps.flatMap { [$0, "EXPECT nolost", "EXPECT marked none"] }
         let scenario = try HostCase.parse(HostStress.text(header, checked), source: "stress")

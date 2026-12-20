@@ -3,18 +3,12 @@ import AllInOneIMEMac
 import AppKit
 
 extension SelfTest {
-    /// Settings with made-up AWS profiles in a temporary HOME (named by AWS_CONFIG_FILE), a fake `credential_process`
-    /// script run for real and STS answered by a stand-in: the kind next to each profile, the status line, the command for
-    /// an expired SSO sign-in, and Settings → Assistant's checks saying the same. The user's ~/.aws is never read and their
-    /// programs never run. (How every kind of profile resolves, is cached and refreshed, and Bedrock's retry with fresh
-    /// credentials: AWSCredentialsTests and AWSCredentialsAcceptanceTests.)
     static func testAWSCredentials(snapshotDirectory: URL) {
         section("AWS credentials in Settings (fake profiles in a temporary HOME)")
         let home = snapshotDirectory.appendingPathComponent("aws-home-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }
         try? FileManager.default.createDirectory(at: home.appendingPathComponent(".aws/sso/cache"), withIntermediateDirectories: true)
         let config = home.appendingPathComponent("aws-config")
-        // The fake credential process: prints credentials good for an hour.
         let script = home.appendingPathComponent("my-creds")
         let expires = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600))
         let body = """
@@ -49,7 +43,6 @@ extension SelfTest {
             """.utf8).write(to: config)
         try? Data(#"{"accessToken": "selftest-sso-token", "expiresAt": "\#(ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60)))"}"#.utf8)
             .write(to: AWSSSO.cacheFile(key: "old-sso", in: home.appendingPathComponent(".aws/sso/cache")))
-        // STS: a stand-in.
         let send: AWSCredentialContext.Send = { request in
             let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3000))
             let body = "<AssumeRoleResponse><AssumeRoleResult><Credentials><AccessKeyId>ASIASELFTESTROLE</AccessKeyId><SecretAccessKey>s</SecretAccessKey>"
@@ -57,12 +50,10 @@ extension SelfTest {
             return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!)
         }
         let environment = ["HOME": home.path, "AWS_CONFIG_FILE": config.path]
-        // The program runs with the login shell's PATH, as in the input method.
         var processEnvironment = ShellEnvironment.current
         processEnvironment["HOME"] = home.path
         let resolver = AWSCredentialResolver(context: AWSCredentialContext(environment: environment, processEnvironment: processEnvironment,
                                                                            send: send))
-        // Fetched first: the status lines say when the credentials expire.
         for profile in ["tools", "dev"] {
             var done = false
             Task {
@@ -72,7 +63,6 @@ extension SelfTest {
             _ = pump(timeout: 15) { done }
         }
 
-        // Settings → AI Provider: the kind next to each profile, the status line, the command for an expired sign-in.
         let model = SettingsModel(configURL: home.appendingPathComponent("config.json"), persists: false)
         model.aws.resolver = resolver
         for profile in ["sso-old", "dev", "tools"] {
@@ -92,7 +82,6 @@ extension SelfTest {
               && model.credentialStatus.contains("Run `aws sso login --profile sso-old` in Terminal"),
               "an expired SSO sign-in: \(model.credentialStatus)")
 
-        // Settings → Assistant's checks: the kind and expiry, or the expired sign-in with its command to copy.
         var facts = Doctor.Facts()
         var doctorConfig = Config.default
         doctorConfig.provider = .bedrock

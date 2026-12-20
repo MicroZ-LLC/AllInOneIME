@@ -1,30 +1,11 @@
 import Foundation
 import Testing
 
-/// Quality review 0.7.9, privacy: "Remember recent questions" turned off in Settings forgets the questions on this Mac
-/// for good (the lead's decisions, 2026-12-17). Today the shell does it in three steps (`SettingsModel.forgetQuestions`,
-/// SettingsWindow.swift:101-107, from `SettingsStore.setRememberQuestions`): (1) the forgotten mark at once
-/// (`ICloudSyncController.questionsForgotten`, ICloudSyncController.swift:393), (2) the file's clear queued on the
-/// questions' file queue (`QuestionHistoryStore.clear`, QuestionHistoryStore.swift:31-57), (3) the switch saved by the
-/// window's `.onChange` (SettingsWindow.swift:2413). Decided:
-/// - after the switch-off, no question from before is shown at any later moment (Settings' count, the lists, after a
-///   launch again), and no questions file with content is left once it is done; a quit or crash midway is finished at
-///   the next launch before anything reads or syncs the questions;
-/// - a failed delete never shows them again, and is tried again;
-/// - quitting waits for the questions' writes within the quit's time;
-/// - a switch-off that came from another Mac through iCloud deletes nothing here and leaves no mark (kept, a control).
-///
-/// The ways run in a child (`Quality079ForgetMacChild`), in a home of the test's; the race with a sync run is held at
-/// the engine's own seam (`beforeQuestionsCommit`) and the questions' file queue held by a gate: no timing decides.
 @Suite(.serialized)
 struct Quality079ForgetMacAcceptanceTests {
     typealias Child = Quality079ForgetMacChild
     static func run(_ way: String) throws -> [String: String] { try Child.run(Child.today, way) }
 
-    // MARK: Controls: what passes today and must keep passing
-
-    /// Control. Off, nothing in between, then on again: the file goes, Settings counts 0, the switch is saved off, and
-    /// turning it on brings nothing back.
     @Test func turningRememberOffAndOnAgainLeavesNoQuestionOnThisMac() throws {
         let r = try Self.run("normal-off-on")
         #expect(r["countBefore"] == "1", "setup: \(r)")
@@ -33,10 +14,6 @@ struct Quality079ForgetMacAcceptanceTests {
         #expect(r["shownAfterOn"] == "", "turned on again, the old question is listed: \(r)")
     }
 
-    /// Control: the order. With the questions' file queue held (a write under way), turning it off leaves the mark at
-    /// once, the clear waits (the file still has the question), the lists show nothing meanwhile, and the switch is saved
-    /// after; once the queue goes on the file is gone. (That the mark is written before the clear is queued can't be
-    /// seen apart from "at once" here: both happen inside the switch's call.)
     @Test func theMarkComesAtOnceTheClearWaitsInItsQueueAndTheSaveFollows() throws {
         let r = try Self.run("order-held")
         #expect(r["markAtOnce"] == "true", "no forgotten mark as the switch went off: \(r)")
@@ -46,16 +23,12 @@ struct Quality079ForgetMacAcceptanceTests {
         #expect(r["fileAfter"] == "false" && r["shownAfter"] == "" && r["countAfter"] == "0", "\(r)")
     }
 
-    /// Control: with iCloud sync on, the mark is written also before the first sync made this Mac's record.
     @Test func withSyncOnTheMarkIsWrittenAlsoBeforeTheFirstSync() throws {
         let r = try Self.run("mark-first-sync")
         #expect(r["recordBefore"] == "false", "setup: \(r)")
         #expect(r["mark"] == "true", "\(r)")
     }
 
-    /// Control (current product decision: keep). "Remember" turned off on another Mac reaches this one through iCloud:
-    /// the questions on this Mac are not deleted and no forgotten mark is written (`forgetQuestions` is only the switch's,
-    /// SettingsWindow.swift:94-107; the sync writes the config and Settings reads it again).
     @Test func rememberTurnedOffOnAnotherMacDeletesNothingHereAndLeavesNoMark() throws {
         let r = try Self.run("remote-off")
         #expect(r["appliedOff"] == "false", "setup: the other Mac's switch-off didn't arrive: \(r)")
@@ -63,17 +36,6 @@ struct Quality079ForgetMacAcceptanceTests {
         #expect(r["mark"] == "false", "a forgotten mark was written: \(r)")
     }
 
-    // MARK: A sync run's commit during the switch-off
-
-    /// The switch goes off at a sync run's commit (`.local`: the merge written into this Mac's file; `.upload`: put up),
-    /// after the run read the file with a question never synced; the clear waits in its queue until the run ended.
-    /// Then the file is empty, the store lists nothing, the next run doesn't fill it again, and the question isn't in
-    /// iCloud nor on the other Mac.
-    ///
-    /// Expected today: the shell's parts pass (file, store, next run); the iCloud part FAILS until the core fix
-    /// (AllInOneIME-Core 0.7.9/question-history-forget, dbaa5f7: a commit refused once the mark is there) is pinned: the
-    /// pinned `commitQuestions` (core ICloudSyncEngine+Questions.swift:140-158) asks only the config, still "on" as the
-    /// switch isn't saved yet, and puts the question up. The user sees it come back on their other Mac.
     @Test(arguments: ["local", "upload"])
     func rememberTurnedOffDuringASyncCommitLeavesNothingHereNorInICloud(_ commit: String) throws {
         let r = try Self.run("commit-race-" + commit)
@@ -85,18 +47,6 @@ struct Quality079ForgetMacAcceptanceTests {
         #expect(r["onOtherMac"] == "false", "the forgotten question reached the other Mac: \(r)")
     }
 
-    // MARK: A quit or a crash midway
-
-    /// The input method ends (a crash, the watchdog) after the switch went off and before the clear ran (`saved`: after
-    /// the switch was saved too). At the next launch nothing of the questions is shown (the store, Settings' count) and
-    /// the next sync puts nothing up.
-    ///
-    /// Expected today: FAIL. Nothing records the forget that is under way: the clear was a block on a queue
-    /// (QuestionHistoryStore.swift:44) and is lost with the process; at launch nothing finishes it (main.swift:110-212),
-    /// `QuestionHistoryStore.history` reads the file as it is (QuestionHistoryStore.swift:16-23), Settings counts it
-    /// (SettingsWindow.swift:85), and, unsaved, the first run reads and deletes the mark (core
-    /// ICloudSyncEngine+Questions.swift:51-58) and puts the question up, "Remember" still on in the file. The user sees
-    /// the questions they asked to forget listed again, and on their other Macs.
     @Test(arguments: ["crash-after-mark", "crash-after-save"])
     func aCrashMidwayLeavesNothingShownOrSyncedAtTheNextLaunch(_ crash: String) throws {
         let home = try Child.home()
@@ -111,27 +61,12 @@ struct Quality079ForgetMacAcceptanceTests {
         #expect(r["shownAfterSync"] == "false", "\(r)")
     }
 
-    /// Quitting while a write of the questions is under way (0.3 s more, within the quit's time) right after the switch
-    /// went off: the quit's work ends only once the clear ran; the file is gone when the process ends.
-    ///
-    /// Expected today: FAIL. `finishQuit` (main.swift:91-101) drains the English words' and clipboard history's writers,
-    /// not the questions' (`QuestionHistory.updateLater`'s queue); its completion ends the process with the clear still
-    /// waiting, and the question stays on disk.
     @Test func quittingWaitsForTheQuestionsClearWithinTheQuitsTime() throws {
         let r = try Self.run("quit-drain")
         #expect(r["fileAtQuitStart"] == "true", "setup: \(r)")
         #expect(r["fileAtQuitEnd"] == "false", "the process ended with the forgotten question on disk: \(r)")
     }
 
-    // MARK: A failed delete
-
-    /// The file can't be deleted (its folder read-only). The question is never listed again: not once the failed clear
-    /// is done, nor after "Remember" is turned on again.
-    ///
-    /// Expected today: FAIL. The clear's outcome is only logged; the pending count goes down and the list is read again
-    /// from the file all the same (QuestionHistoryStore.swift:45-56), so `history` lists the question again, and so does
-    /// "@question" once the switch is on again. (That Settings doesn't say "No questions saved" meanwhile, and that the
-    /// delete is tried again: Quality079ForgetMacSettingsSeamAcceptanceTests, Quality079ForgetMacLaunchSeamAcceptanceTests.)
     @Test(arguments: ["delete-fails", "delete-fails-then-on"])
     func aFailedDeleteNeverShowsTheQuestionsAgain(_ way: String) throws {
         let r = try Self.run(way)
@@ -141,8 +76,6 @@ struct Quality079ForgetMacAcceptanceTests {
             #expect(r["shownAfterOn"] == "false", "listed again once Remember was turned on: \(r)")
         }
     }
-
-    // MARK: The child's ways
 
     static let ways = #"""
 
@@ -358,7 +291,6 @@ struct Quality079ForgetMacAcceptanceTests {
 }
 
 extension Quality079ForgetMacChild {
-    /// The child of the suites that use only what the app has today (no seam to add).
     static let today = Kind(name: "today",
                             parts: [Quality079ForgetMacAcceptanceTests.ways, Quality079ForgetMacFieldAcceptanceTests.ways],
                             ways: ["ForgetStoreWays", "ForgetFieldWays"])

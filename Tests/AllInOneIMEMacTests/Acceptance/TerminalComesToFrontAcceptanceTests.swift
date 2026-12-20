@@ -1,32 +1,11 @@
 import Foundation
 import Testing
 
-// Acceptance tests for "Terminal always comes to the front" (owner, 2026-12-15, found by on-screen checks of RC2): the
-// chat panel's "Continue in Claude Code" hand-off with Terminal not running started Terminal, but it stayed hidden behind
-// the app in front, its window not shown; with Terminal already running it came to the front. Spec: Terminal comes to
-// the front with the new window visible, whether or not it was running. Written from the spec by a separate agent
-// (AGENTS.md rule 11). The input method is an executable target that tests can't link, and what is checked is the
-// window server's, which no test reaches: these read the AppleScript `TerminalLauncher` sends, from its source, as
-// AgentProgramLookupTests and ShellReadinessTests read that file. How the spec's words are read:
-//  T1. "The script": a run of AppleScript lines in TerminalLauncher.swift (its Swift string literals, in source order,
-//      escapes read as AppleScript gets them) from `tell application "Terminal"` to its `end tell`; a one-line
-//      `tell application "Terminal" to …` is a script of its own. Swift names (variables, functions) are not read.
-//  T2. "The script for the case where Terminal was NOT running": the one that waits for Terminal's own window (a
-//      `repeat … end repeat` over its `count of windows`), then opens one itself if none came (the `do script ""`
-//      fallback). "Activated again after its window exists": a line of it that activates Terminal comes after that
-//      wait and that fallback, and before the line that ends the script with `return` (nothing after it runs).
-//  T3. "The running case still activates": the other script that opens a window (`do script ""`) activates Terminal
-//      before it returns.
-//  T4. "Every entry point goes that way": `TerminalLauncher.agent` hands to `launch`, `launch` to `runWhenReady` (where
-//      the scripts run); the hand-off, `@agent`, the input method's session, AgentMonitor and the AWS sign-in call
-//      `TerminalLauncher.agent` or `.launch`; no other file of the input method tells Terminal anything by AppleScript.
-
 struct TerminalComesToFrontAcceptanceTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
     static let launcher = "Sources/AllInOneIME/TerminalLauncher.swift"
 
-    /// The Swift source at `path` without comments.
     static func code(_ path: String) throws -> String {
         try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
             .split(separator: "\n", omittingEmptySubsequences: false)
@@ -34,7 +13,6 @@ struct TerminalComesToFrontAcceptanceTests {
             .joined(separator: "\n")
     }
 
-    /// The body of the function declared by `declaration` in `code`, braces included (nil: none).
     static func body(of declaration: String, in code: String) -> String? {
         guard let start = code.range(of: declaration), let open = code[start.upperBound...].firstIndex(of: "{") else {
             return nil
@@ -50,10 +28,6 @@ struct TerminalComesToFrontAcceptanceTests {
         return nil
     }
 
-    // MARK: - The AppleScript in the source (T1)
-
-    /// The Swift string literals in `code`, in order, as the text they make: `\"` and `\\` read as the characters they
-    /// stand for, an interpolation kept as written. A multi-line literal gives each of its lines, trimmed.
     static func literals(_ code: String) -> [String] {
         let characters = Array(code)
         var found: [String] = [], index = 0
@@ -84,7 +58,6 @@ struct TerminalComesToFrontAcceptanceTests {
             while index < characters.count, characters[index] != "\"", characters[index] != "\n" {
                 if characters[index] == "\\", let next = at(index + 1) {
                     if next == "(" {
-                        // An interpolation: kept as written, up to its closing parenthesis.
                         var depth = 0
                         while index < characters.count {
                             let character = characters[index]
@@ -111,7 +84,6 @@ struct TerminalComesToFrontAcceptanceTests {
         return found
     }
 
-    /// The AppleScript scripts in `code` (T1), each its lines, trimmed, in source order.
     static func scripts(_ code: String) -> [[String]] {
         var scripts: [[String]] = [], current: [String]?
         for literal in literals(code) {
@@ -119,7 +91,7 @@ struct TerminalComesToFrontAcceptanceTests {
             if current == nil {
                 guard line.hasPrefix("tell application \"Terminal\"") else { continue }
                 if line != "tell application \"Terminal\"" {
-                    scripts.append([line])  // "tell application "Terminal" to …"
+                    scripts.append([line])
                     continue
                 }
                 current = [line]
@@ -134,21 +106,14 @@ struct TerminalComesToFrontAcceptanceTests {
         return scripts
     }
 
-    /// Whether `line` tells Terminal to come to the front ("activate", "if … then activate", "tell application
-    /// "Terminal" to activate", "activate application "Terminal"").
     static func activates(_ line: String) -> Bool {
         line.split(whereSeparator: { $0 == " " || $0 == "\t" }).contains("activate")
     }
 
-    /// Whether `line` opens a new Terminal window (`do script ""`, nothing run in it).
     static func opensAWindow(_ line: String) -> Bool { line.contains("do script \"\"") }
 
     static func shown(_ script: [String]) -> String { script.joined(separator: " ⏎ ") }
 
-    // MARK: - T2: Terminal not running
-
-    /// Terminal not running: the script that starts it waits for its own window, opens one if none came, then
-    /// activates Terminal again, so that it comes to the front with that window, before the script returns.
     @Test func notRunning_terminalIsActivatedAgainOnceItsWindowExists() throws {
         let scripts = Self.scripts(try Self.code(Self.launcher))
         try #require(!scripts.isEmpty, "no AppleScript to Terminal found in \(Self.launcher)")
@@ -166,8 +131,6 @@ struct TerminalComesToFrontAcceptanceTests {
                 "Terminal isn't activated once its window exists, only when it was started: \(Self.shown(notRunning))")
     }
 
-    /// The not-running script still starts Terminal itself (it is what launches it) and still returns its window, the
-    /// one the command is typed into.
     @Test func notRunning_theScriptStillStartsTerminalAndReturnsItsWindow() throws {
         let scripts = Self.scripts(try Self.code(Self.launcher))
         let notRunning = try #require(scripts.first { $0.contains("end repeat") }, "\(scripts.map(Self.shown))")
@@ -177,9 +140,6 @@ struct TerminalComesToFrontAcceptanceTests {
         #expect(notRunning.contains { $0.hasPrefix("return") && $0.contains("front window") }, "\(Self.shown(notRunning))")
     }
 
-    // MARK: - T3: Terminal running
-
-    /// Terminal already running: the script that opens a window there still activates Terminal before it returns.
     @Test func running_terminalIsStillActivated() throws {
         let scripts = Self.scripts(try Self.code(Self.launcher))
         let notRunning = scripts.first { $0.contains("end repeat") }
@@ -191,9 +151,6 @@ struct TerminalComesToFrontAcceptanceTests {
         }
     }
 
-    // MARK: - T4: every entry point
-
-    /// `agent` hands to `launch`, `launch` to `runWhenReady`, where the scripts above run.
     @Test func everyEntryPointGoesThroughTheSamePath() throws {
         let code = try Self.code(Self.launcher)
         let agent = try #require(Self.body(of: "static func agent(", in: code), "no TerminalLauncher.agent")
@@ -204,9 +161,6 @@ struct TerminalComesToFrontAcceptanceTests {
         #expect(ready.contains("osascript("), "runWhenReady runs no script: \(ready)")
     }
 
-    /// The hand-off (⌘⏎ and the conversation's button: `continueInAgent`), `@agent` and a `terminal` command
-    /// (`runInTerminal`, `launchInTerminal`), the input method's own session, AgentMonitor and the AWS sign-in open
-    /// Terminal through `TerminalLauncher`; nothing else in the input method tells Terminal anything by AppleScript.
     @Test func everyCallerOpensTerminalThroughTheLauncher() throws {
         let callers: [(file: String, call: String)] = [
             ("SessionServices+Mac.swift", "services.continueInAgent = { try TerminalLauncher.agent("),

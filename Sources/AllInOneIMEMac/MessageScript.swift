@@ -1,8 +1,5 @@
 import Foundation
 
-/// The AppleScript that sends an iMessage (an SMS when there is no iMessage account). The handle and
-/// the text are passed as arguments (`on run argv`), never written into the script, so nothing in
-/// them can be read as AppleScript.
 public enum MessageScript {
     public static let iMessage = """
         on run argv
@@ -20,7 +17,6 @@ public enum MessageScript {
 
         """
 
-    /// osascript's arguments: the script comes on standard input ("-"), then its own arguments.
     public static func osascriptArguments(handle: String, text: String) -> [String] {
         ["-", handle, text]
     }

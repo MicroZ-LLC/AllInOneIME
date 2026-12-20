@@ -19,11 +19,8 @@ struct UserGuideCoverageTests {
                       "clipboard history", "autocomplete", "Translate as You Type", "privacy", "updates"] {
             #expect(searchable.contains(topic.lowercased()), "guide omits \(topic)")
         }
-        // #120: the pinyin scheme is its own "Chinese typing" row on Common.
         #expect(guide.contains("Settings → Common → Chinese typing"))
 
-        // Read the same SettingsDocument fields the SettingsService tests do, from isolated config files.
-        // Different providers and input modes expose conditional fields that the default document misses.
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("guide-fields-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -51,7 +48,6 @@ struct UserGuideCoverageTests {
         }
         #expect(!fields.isEmpty, "the test must see the Settings document")
         for field in fields.values.sorted(by: { $0.id < $1.id }) {
-            // Fields without a visible label give readers no Settings name to look up in the guide.
             guard !field.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             let label = field.label.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             #expect(searchable.contains(label) || searchable.contains("`\(field.id)`"),

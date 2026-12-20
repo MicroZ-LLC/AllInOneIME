@@ -1,45 +1,9 @@
 import Foundation
 import Testing
 
-// Acceptance tests for the UI cleanup of 0.7.9, round 1, the Mac shell's side of group B: R5 rows 7–9, R6 (Settings:
-// three titles and two lines), R7 (Settings: one word for "remove"), R8 (five long help texts) and R9.1–R9.3 ("@improve
-// also translates" leaves Settings and the input menu), written from the spec (aio-notes/cleanup079/SPEC-r1.md) by a
-// separate agent (AGENTS.md rule 11): the implementer never edits this file; if a test looks wrong, say so in the PR.
-// The core's side is in the core's repository (MicroZ-LLC/AllInOneIME-Core), in
-// Tests/AllInOneIMECoreTests/Acceptance/Cleanup079FalseTextAcceptanceTests.swift and
-// Cleanup079ImproveTranslatesAcceptanceTests.swift.
-//
-// How it is seen. These texts are drawn inside SwiftUI views and alerts of the input method's executable target, which
-// can't be imported or linked into a test (InputMenuWritesTests reads them from the sources the same way). So each
-// requirement is read twice, as the user gets it:
-//   - the source file the spec names (Sources/AllInOneIME/…, Sources/AllInOneIMEInstaller/Installer.swift) holds the new
-//     English and Chinese text and no longer the old; and
-//   - the string catalogs the app ships (Resources/Localizable.xcstrings, and the core's, read from its checkout
-//     through CoreCheckout, for a key the core already has) hold the new English as a live key (not stale) whose
-//     Chinese (the key's comment, the `tr("中文", …)` text) is the spec's, translated into the other 7 languages, and
-//     the old English is no longer a live key (rule 3: "the catalog entry is replaced, not added beside the old one").
-// In both, an interpolation (`\(name)` in the code, `%@` / `%1$@` / `%lld` in the catalog) is read as "%@", and a literal
-// written in pieces joined by "+" is read whole. The search's rows for R9 are seen through the child process of
-// Settings075MacTests (its variant `improveOn`: the config with `improveTranslates` true).
-//
-// Assumptions where the spec leaves a choice:
-// 1. R5 row 7 gives only the changed part of the installer's sentence ("… At the start of a line in any text field, type
-//    @, then whatever you want, …"): that part is checked, the rest of the text is as today.
-// 2. R6.1: `kiro-session` is `sessionName` and `Kiro CLI` the agent's name, so both are interpolations ("%@").
-// 3. R6.3 ("the row under the header does not repeat the header"): the card's file says "Removed candidates" once (its
-//    header), and keeps the count line and "None yet".
-// 4. R7 row 7: the four buttons are told by what they set (`remove` in SettingsLongLists.swift, `refusedToDelete` and
-//    `pluginToRemove` in SettingsWindow.swift).
-// 5. R8 text 2: "no sentence added for voice input" and the cost "the voice sentence of text 2 is removed": the voice
-//    sentence is gone.
-// 6. R9.2's row is checked in the source as the window's other restore rows are written (`RestoreDefaultRow` under
-//    `if model.config.improveTranslates`, its note `RestoreDefaultRow.defaultIs(tr("关", "Off"))`, its title ending in
-//    `tr("开", "On")`, its button setting the value false); what the search finds is checked through the child.
 @Suite(.serialized)
 struct Cleanup079SettingsTextMacAcceptanceTests {
     typealias T = Cleanup079MacText
-
-    // MARK: - R5 rows 7, 8, 9
 
     @Test func r5_7_theInstallersLastDialogSaysTheStartOfALine() throws {
         let source = try T.source("Sources/AllInOneIMEInstaller/Installer.swift")
@@ -68,12 +32,10 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         let chinese = "打开以后它改过（联系的网址、前缀、查询或脚本），已经关掉：要用的话再打开一次。"
         let source = try T.source("Sources/AllInOneIME/PluginCompletionsSettings.swift")
         T.expectHas(source, chinese, "PluginCompletionsSettings.swift")
-        T.expectHas(source, english, "PluginCompletionsSettings.swift")  // English does not change
+        T.expectHas(source, english, "PluginCompletionsSettings.swift")
         T.expectHasNot(source, "插件更新后变了", "PluginCompletionsSettings.swift")
         try T.expectCatalog(english, chinese: chinese)
     }
-
-    // MARK: - R6 Settings: three titles and two lines
 
     @Test func r6_1_aCLIsCardSaysConversation() throws {
         let source = try T.source("Sources/AllInOneIME/AIPicker.swift")
@@ -93,7 +55,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         }
         for old in ["Session: %@", "✓ The next question starts a new session"] { try T.expectNoLiveKey(old) }
         try T.expectNoLiveKey(containing: "Each @question conversation is a new one here")
-        // Must not change: the button and what names the AI.
         T.expectHas(source, "\"Start Over\"", "AIPicker.swift")
         T.expectHas(source, "startOver()", "AIPicker.swift")
     }
@@ -103,7 +64,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         T.expectHasNot(source, "Commands and features", "SettingsPages.swift")
         T.expectHasNot(source, "命令与功能", "SettingsPages.swift")
         try T.expectNoLiveKey("Commands and features")
-        // Must not change: "Translate to" stays where it is, in Common's commands section.
         T.expectHas(source, "outputLanguagesRow", "SettingsPages.swift")
         T.expectHas(source, "case .commands", "SettingsPages.swift")
     }
@@ -112,7 +72,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         let source = try T.source("Sources/AllInOneIME/RemovedCandidatesSettings.swift")
         #expect(T.count(source, "\"Removed candidates\"") == 1, "the card says \"Removed candidates\" \(T.count(source, "\"Removed candidates\"")) times")
         #expect(T.count(source, "\"删掉的候选词\"") == 1, "the card says 「删掉的候选词」 \(T.count(source, "\"删掉的候选词\"")) times")
-        // The row's one line: the count, or None yet.
         for text in ["\"%@, the newest first\"", "\"%@ 个，新的在前\"", "\"None yet\"", "\"还没有\""] {
             T.expectHas(source, text, "RemovedCandidatesSettings.swift")
         }
@@ -139,10 +98,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         try T.expectNoLiveKey("%@ settings you rarely change are in More Settings, in %@ groups; or just say what to change above.")
     }
 
-    // MARK: - R7 One word for "remove"
-
-    /// The editor's destructive button (it removes the command, a preset's or a prompt command's) says Remove / 移除, and
-    /// no "Delete" is left in the editor or live in the catalogs.
     @Test func r7_1_theAICommandEditorSaysRemove() throws {
         let source = try T.source("Sources/AllInOneIME/AICommandsSettings.swift")
         let destructive = T.matches(source, #"Button\((tr\("[^"]*", "[^"]*"\)), role: \.destructive\)"#)
@@ -154,8 +109,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         try T.expectCatalog("Remove", chinese: "移除")
     }
 
-    /// Addendum after the review of group B: after Remove, a preset's row says "Removed" / 已移除 (with Add Back); the help
-    /// above the list says 移除后还能加回来; the keychain failure says 没能从钥匙串里移除.
     @Test func r7_theStateTheHelpAndTheFailureSayRemove() throws {
         let editor = try T.source("Sources/AllInOneIME/AICommandsSettings.swift")
         T.expectHas(editor, "\"已移除\", \"Removed\"", "AICommandsSettings.swift")
@@ -170,11 +123,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         T.expectHasNot(plugins, "没能从钥匙串里删除", "PluginCompletionsSettings.swift")
     }
 
-    /// Addendum after the review of group B, widened by the second review: in es and fr every live entry of the app's
-    /// catalog whose English holds "remove" in any case says Quitar / Retirer, never Eliminar / Supprimer (the stems
-    /// "elimin", "supprim", any case). The one exception, named: an entry whose English says "delete" too (the
-    /// uninstaller's "removes it from your input sources, and deletes the input method"), where the deleting is
-    /// Eliminar / Supprimer. The core's catalog: Cleanup079RemoveWordAcceptanceTests.
     @Test func r7_spanishAndFrenchSayQuitarAndRetirerInTheAppsCatalog() throws {
         let removes = try T.appEntries().filter {
             let english = $0.english ?? $0.key
@@ -237,7 +185,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         try T.expectCatalog("Remove…", chinese: "移除…")
     }
 
-    /// Must not change: Forget, Forget All, Clear History, Restore Default, Remove Pack.
     @Test func r7_theOtherWordsStay() throws {
         for (english, chinese) in [("Forget", "忘掉"), ("Forget All", "全部忘掉"), ("Clear History", "清除历史"),
                                    ("Restore Default", "恢复默认"), ("Remove Pack", "移除语言包")] {
@@ -245,9 +192,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         }
     }
 
-    // MARK: - R8 Five long help texts
-
-    /// Text 4 as the addendum after the review of group B words it (116 characters; the wording merged before it must go).
     static let helpTexts: [(file: String, english: String, chinese: String?, limit: Int, old: [String])] = [
         ("Sources/AllInOneIME/SettingsSearch.swift",
          "After @, this Mac reads the text you can see in the window you type in (never a password field, no screen capture). It leaves the Mac only with a request that takes it; @agent and @reply also take the Chrome page. Needs Accessibility.",
@@ -278,10 +222,8 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         let source = try T.source(text.file)
         T.expectHas(source, "\"" + text.english + "\"", name)
         for old in text.old { T.expectHasNot(source, old, name) }
-        // "the English of each text is at most the number in the table" (text 3 with "English, Chinese" for its languages).
         let shown = text.english.replacingOccurrences(of: "%@", with: "English, Chinese")
         #expect(shown.count <= text.limit, "text \(index + 1): \(shown.count) characters, more than \(text.limit)")
-        // Text 5's Chinese does not change.
         let chinese = text.chinese ?? "读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。"
         T.expectHas(source, "\"" + chinese + "\"", name)
         try T.expectCatalog(text.english, chinese: chinese)
@@ -294,15 +236,12 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         try T.expectNoLiveKey("Voice input asks for the microphone and speech recognition again too.")
     }
 
-    /// Must not change: text 1's other form (the front window's reading off) and the controls beside the texts.
     @Test func r8_theOtherFormOfText1Stays() throws {
         let english = "The address and what's on screen go along, never a password field; needs Accessibility."
         T.expectHas(try T.source("Sources/AllInOneIME/SettingsSearch.swift"), "\"" + english + "\"", "SettingsSearch.swift")
         try T.expectCatalog(english, chinese: "网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。")
         T.expectHas(try T.source("Sources/AllInOneIME/SettingsWindow.swift"), "ReportIssueButton(", "SettingsWindow.swift")
     }
-
-    // MARK: - R9.1–R9.3 "@improve also translates" leaves Settings and the input menu
 
     @Test func r9_1_theAICommandsSectionHasNoSwitch() throws {
         let source = try T.source("Sources/AllInOneIME/SettingsWindow.swift")
@@ -321,8 +260,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         #expect(block.contains(".settingsRow(.improveTranslates"), "the row is the search's improveTranslates row: \(block)")
     }
 
-    /// As the sidebar's search finds rows (Settings075MacTests' child): off (the default), the row isn't there to find;
-    /// on, its restore row is found by the row's words, on the AI page.
     @Test func r9_2_theSearchFindsTheRestoreRowOnlyWhileItIsOn() throws {
         typealias Ask = Settings075Child.Ask
         let queries = ["title:improveTranslates", "@improve", "improve translate"]
@@ -342,8 +279,6 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         }
     }
 
-    /// In any case: the menu's code (comments left out) never says "also translates", 同时翻译 or the setting's name, but
-    /// in `SettingsSpot`'s list of rows declared in the same file.
     @Test func r9_3_theInputMenuHasNoImproveTranslatesItem() throws {
         let code = T.withoutComments(try T.source("Sources/AllInOneIME/InputMenu.swift")).lowercased()
         let lines = code.components(separatedBy: "\n").filter { !($0.trimmingCharacters(in: .whitespaces).hasPrefix("case ") && $0.contains("improvetranslates,")) }
@@ -353,10 +288,9 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         T.expectHasNot(menu, "improvetranslates", "InputMenu.swift")
         #expect(code.contains("case aicommands, improvetranslates,"), "the premise: SettingsSpot still lists the row")
         try T.expectNoLiveKey("@improve Also Translates")
-        try T.expectNoLiveKey("@improve also translates: On")  // the restore row's title is built from parts, no key of its own
+        try T.expectNoLiveKey("@improve also translates: On")
     }
 
-    /// Must not change: the settings page's line for the key (English and Simplified Chinese); the search's words for the row.
     @Test func r9_theKeysDocumentationAndWordsStay() throws {
         T.expectHas(try T.source("docs/settings.md"), "| `improveTranslates` |", "docs/settings.md")
         T.expectHas(try T.source("docs/zh-CN/settings.md"), "| `improveTranslates` |", "docs/zh-CN/settings.md")
@@ -364,18 +298,15 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
     }
 }
 
-/// Reading the sources and the catalogs as the user's text: interpolations as "%@", pieces joined by "+" read whole.
 enum Cleanup079MacText {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    /// `path`'s text (relative to the repository), its literals' interpolations as "%@" and `"…" + "…"` joined.
     static func source(_ path: String) throws -> String {
         let text = try String(contentsOf: repository.appendingPathComponent(path), encoding: .utf8)
         return joined(interpolationsAsArguments(text))
     }
 
-    /// `\( … )` (balanced, nested parentheses and all) as "%@".
     static func interpolationsAsArguments(_ text: String) -> String {
         var out = "", chars = Array(text), index = 0
         while index < chars.count {
@@ -396,26 +327,22 @@ enum Cleanup079MacText {
         return out
     }
 
-    /// `"abc" + "def"` (across lines too) as `"abcdef"`.
     static func joined(_ text: String) -> String {
         text.replacingOccurrences(of: #""\s*\+\s*""#, with: "", options: .regularExpression)
     }
 
     static func count(_ text: String, _ part: String) -> Int { text.components(separatedBy: part).count - 1 }
 
-    /// `text` without its `//` comments (a "//" after the start of a line or a space: not a URL's).
     static func withoutComments(_ text: String) -> String {
         text.replacingOccurrences(of: #"(?m)(^|\s)//.*$"#, with: "$1", options: .regularExpression)
     }
 
-    /// The first capture group of each match of `pattern` in `text`.
     static func matches(_ text: String, _ pattern: String) -> [String] {
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let ns = text as NSString
         return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)) }
     }
 
-    /// The live entries of the app's own catalog (Resources/Localizable.xcstrings) alone.
     static func appEntries() throws -> [Entry] { try entries.get().filter { $0.catalog == "Resources/Localizable.xcstrings" } }
 
     static func expectHas(_ text: String, _ part: String, _ place: String, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -426,21 +353,17 @@ enum Cleanup079MacText {
         #expect(!text.contains(part), "\(place) still says \"\(part)\"", sourceLocation: sourceLocation)
     }
 
-    /// `length` characters of `text` from the first `start`.
     static func block(_ text: String, after start: String, length: Int) -> String? {
         guard let range = text.range(of: start) else { return nil }
         return String(text[range.lowerBound...].prefix(length))
     }
 
-    /// The labels (`tr(…)`) of the buttons whose action begins by setting `variable` (`Button(tr(…)) { variable = …`).
     static func buttonLabels(_ text: String, settingFirst variable: String) -> [String] {
         let pattern = #"Button\((tr\("[^"]*", "[^"]*"\))\)\s*\{\s*"# + NSRegularExpression.escapedPattern(for: variable) + #"\s*="#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let ns = text as NSString
         return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)) }
     }
-
-    // MARK: The catalogs
 
     struct Entry {
         var catalog: String
@@ -452,11 +375,8 @@ enum Cleanup079MacText {
 
     static let others = ["de", "es", "fr", "ja", "ko", "pt-BR", "zh-Hant"]
 
-    /// The live (not stale) entries of the app's catalog and the core's, keys and texts with their arguments as "%@".
     static let entries: Result<[Entry], Error> = Result {
         var all: [Entry] = []
-        // The app's catalog is in this repository; the core's is in its checkout (CoreCheckout: it fails, never
-        // skips, when the checkout isn't there).
         let catalogs: [(name: String, url: URL)] = [
             ("Resources/Localizable.xcstrings", repository.appendingPathComponent("Resources/Localizable.xcstrings")),
             ("the core's Resources/Localizable.xcstrings", try CoreCheckout.file("Resources/Localizable.xcstrings")),
@@ -477,15 +397,12 @@ enum Cleanup079MacText {
         return all
     }
 
-    /// "%1$@", "%lld" … as "%@".
     static func plain(_ text: String) -> String {
         text.replacingOccurrences(of: #"%(\d+\$)?(@|lld|ld|d)"#, with: "%@", options: .regularExpression)
     }
 
     static func liveEntry(key: String) throws -> Entry? { try entries.get().first { $0.key == key } }
 
-    /// A live key whose English is `english` (or, keyed, whose English text is), with `chinese` its Chinese and a
-    /// translation in each of the other 7 languages.
     static func expectCatalog(_ english: String, chinese: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
         let matching = try entries.get().filter { $0.english == plain(english) || plain($0.key) == plain(english) }
         guard !matching.isEmpty else {
@@ -500,7 +417,6 @@ enum Cleanup079MacText {
         }
     }
 
-    /// A live key whose English holds `part`, with Chinese holding `chinese`.
     static func expectCatalog(containing part: String, chinese: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
         let matching = try entries.get().filter { ($0.english ?? $0.key).contains(plain(part)) }
         #expect(matching.contains { $0.chinese?.contains(plain(chinese)) == true },

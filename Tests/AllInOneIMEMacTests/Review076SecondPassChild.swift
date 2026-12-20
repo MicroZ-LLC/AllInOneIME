@@ -1,20 +1,12 @@
 import AllInOneIMETestSupport
 import Foundation
 
-// The child process of Review076SecondPassTests: what the second review of the 0.7.6 review's fixes found in the input
-// method's own code (Sources/AllInOneIME, an executable target that can't be imported). As ControllerOffMainTests and the
-// Review076P2 acceptance suite do it, all of it is compiled once into a child with main.swift's dispatch replaced: here
-// by that suite's harness (its fields, its keychain, its helpers: `Review076P2Harness.swift`, read, not changed) with the
-// ways below in place of its own dispatch. The child's home is a folder of the test's, its keychain in memory; nothing
-// is typed into an app, nothing leaves the Mac.
-
 enum Review076SecondPassChild {
     typealias Failure = Review076P2Child.Failure
 
     static let repository = Review076P2Child.repository
     static let compiled: Result<(executable: URL, hook: URL), Error> = Result { try compile() }
 
-    /// What the child told in `way`: its "KV key value" lines, and each watched file opened ("main" or "other", its path).
     static func run(_ way: String, timeout: TimeInterval = 90) throws -> Review076P2Child.Report {
         let (executable, hook) = try compiled.get()
         let fm = FileManager.default
@@ -42,9 +34,6 @@ enum Review076SecondPassChild {
         return Review076P2Child.Report(values: values, opened: opened, output: run.output)
     }
 
-    /// What the ways reach that the input method keeps private, by file: its declaration, and the same without `private`.
-    /// As the acceptance child has it, its harness calls `TerminalLauncher.runWhenReady`; the report's ways give
-    /// `ReportPictures` a window being taken (ReportDraftReviewChild.swift).
     private static let unprivate: [String: (from: String, to: String)] = [
         "TerminalLauncher.swift": ("private static func runWhenReady(", "static func runWhenReady("),
         "ReportPictures.swift": ("private static var taking:", "static var taking:"),
@@ -58,7 +47,6 @@ enum Review076SecondPassChild {
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
-        // The acceptance harness with its last line, its own dispatch, replaced by this suite's.
         let theirs = "MainActor.assumeIsolated { P2.run(arguments.first ?? \"\") }"
         guard let last = Review076P2Harness.swift.range(of: theirs, options: .backwards) else {
             throw Failure(description: "the Review076P2 harness has no `\(theirs)`")
@@ -85,7 +73,6 @@ enum Review076SecondPassChild {
             throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n"
                           + (errors.isEmpty ? swift.output : errors.joined(separator: "\n")))
         }
-        // The library that tells which thread opens a watched file (the acceptance harness's).
         let hookSource = scratch.appendingPathComponent("opens.c"), hook = scratch.appendingPathComponent("opens.dylib")
         try Review076P2Harness.opens.write(to: hookSource, atomically: true, encoding: .utf8)
         let clang = try command("/usr/bin/xcrun", ["clang", "-dynamiclib", "-O1", hookSource.path, "-o", hook.path], timeout: 120,
@@ -120,7 +107,6 @@ enum Review076SecondPassChild {
         return (status, output())
     }
 
-    /// After the acceptance harness's `P2`: this suite's ways, and the dispatch.
     static let ways = #"""
 
     /// A keychain in memory whose first two looks at an account in `slow` wait, each for its own `release`, after the

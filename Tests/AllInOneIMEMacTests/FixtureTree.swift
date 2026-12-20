@@ -2,13 +2,6 @@ import AllInOneIMEMac
 import ApplicationServices
 import Foundation
 
-/// An Accessibility tree read from a real app and redacted, standing in for the app's elements in the walks over the
-/// window in front (`ConversationWalk`, `FrontWindowWalk`), as the dump tool wrote it (FrontContextFixtures): an element a
-/// line, indented two spaces a level, `Role[/Subrole]`, then `dom=` (its DOM classes), `id=` (its DOM id), its frame
-/// `(x,y,w,h)`, and its strings (`val=`, `title=`, `desc=`, `help=`, `url=`), each only as its shape: `T<length>|nl=<line
-/// breaks>` (`-`: not a string). `<== FOCUSED` marks the focused element. Each shape becomes a made-up text of that
-/// length that names where it is: "v12···" for the value of the 12th element (one-based), "t" a title, "d" a
-/// description; `token(_:)` finds them again in what a walk read.
 struct FixtureTree: AccessibilityTree {
     struct Node {
         var role: String
@@ -19,7 +12,6 @@ struct FixtureTree: AccessibilityTree {
         var children: [Int] = []
     }
 
-    /// How many times the walk asked an element's DOM id, and each element's string by name (keyed by `key`).
     final class Reads {
         var domIDs = 0
         var asked: [String: Int] = [:]
@@ -28,9 +20,6 @@ struct FixtureTree: AccessibilityTree {
     private(set) var nodes: [Node] = []
     private(set) var focused: Int?
     let reads = Reads()
-    /// The reads that get no answer (none in time, as a busy app's): `name` of an element (`kAXParentAttribute`: its
-    /// parent, `kAXChildrenAttribute`: its children), keyed by `key`; and the one the reader's deadline ends
-    /// (`runOutOfTime`).
     private var unanswered: Set<String> = []
     private var timeUpAt: String?
 
@@ -79,8 +68,6 @@ struct FixtureTree: AccessibilityTree {
         return node
     }
 
-    /// The made-up text of a shape `T<length>|nl=<breaks>`: "v12" padded with "·" to its length, its line breaks at its
-    /// end (a blank composer's value is its one line break).
     private static func text(_ shape: String, letter: String, index: Int) -> String? {
         guard shape.hasPrefix("T") else { return nil }
         let parts = shape.dropFirst().split(separator: "|")
@@ -91,11 +78,8 @@ struct FixtureTree: AccessibilityTree {
         return words + String(repeating: "\n", count: breaks)
     }
 
-    /// The text made up for a string of the `number`th element (one-based): "v" its value, "t" its title, "d" its
-    /// description.
     static func token(_ letter: String, _ number: Int) -> String { "\(letter)\(number)" }
 
-    /// The elements a walk's text names (`token`), by number (one-based).
     static func elements(in text: String) -> Set<Int> {
         var found: Set<Int> = []
         let scalars = Array(text)
@@ -114,35 +98,25 @@ struct FixtureTree: AccessibilityTree {
         return found
     }
 
-    /// The first element whose DOM classes contain `name`, else nil.
     func first(class name: String) -> Int? {
         nodes.indices.first { nodes[$0].classes.split(separator: ".").contains { $0 == name } }
     }
 
-    /// The first element of `role` (and `subrole` where given).
     func first(role: String, subrole: String? = nil) -> Int? {
         nodes.indices.first { nodes[$0].role == role && (subrole == nil || nodes[$0].strings[kAXSubroleAttribute] == subrole) }
     }
 
-    /// `element` and every element in it, by number (one-based, as `token` names them).
     func numbers(in element: Int) -> Set<Int> {
         nodes[element].children.reduce(into: [element + 1]) { $0.formUnion(numbers(in: $1)) }
     }
 
-    /// Changes `name` of `element` (a text the shape couldn't tell: the same as another's, a document's lines).
     mutating func set(_ name: String, of element: Int, to value: String) { nodes[element].strings[name] = value }
 
-    /// Leaves the read of `name` of `element` (`kAXParentAttribute`: its parent) unanswered, as a busy app's that took more
-    /// than its time.
     mutating func leaveUnanswered(_ name: String, of element: Int) { unanswered.insert(Self.key(element, name)) }
 
-    /// Makes the read of `name` of `element` the one the reader's deadline ends: it gets no answer, its own timeout the
-    /// deadline's (`.timeUp`), while the clock (`timeUp`) doesn't tell it yet (Accessibility's timer a little early).
     mutating func runOutOfTime(at name: String, of element: Int) { timeUpAt = Self.key(element, name) }
 
     private static func key(_ element: Int, _ name: String) -> String { "\(element) \(name)" }
-
-    // MARK: AccessibilityTree
 
     var timeUp: Bool { false }
 

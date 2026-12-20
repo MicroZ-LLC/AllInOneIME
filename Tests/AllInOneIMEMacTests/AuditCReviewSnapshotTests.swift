@@ -3,19 +3,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMEMac
 
-/// The review of 0.7.8's freeze audit, part C: a paste of ours (`TerminalPaste`) keeps what is on the clipboard
-/// (`ClipboardSnapshot.take(_:access:within:)`), writes its own, pastes, and puts what it kept back. A type an item lists
-/// whose data can't be read was dropped from what is kept, which was kept all the same: put back, the user's clipboard
-/// came back without it (the rich text, the image an app offers beside its text). Where any type can't be read, nothing
-/// is kept (nil: the paste leaves the clipboard alone). On a pasteboard of the test's own.
 @Suite(.serialized)
 @MainActor
 struct AuditCReviewSnapshotTests {
-    /// A type the test declares on its pasteboard and never gives data for: listed, unreadable.
     static let neverGiven = NSPasteboard.PasteboardType("com.allinoneime.inputmethod.tests.never-given")
 
-    /// A pasteboard of the test's own with text on it, and `neverGiven` declared beside it (the way an app promises a
-    /// type: `declareTypes`), its data never given.
     static func copiedWithAnUnreadableType() -> NSPasteboard {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("com.allinoneime.inputmethod.tests.review-snapshot.\(UUID().uuidString)"))
         pasteboard.clearContents()
@@ -24,9 +16,6 @@ struct AuditCReviewSnapshotTests {
         return pasteboard
     }
 
-    /// The type is listed and its data can't be read, as the snapshot's reader reads it (a connection of its own, on the
-    /// reader's queue), at once (not the reader's time limit). Then no snapshot is taken: one without it, put back after
-    /// the paste, would lose it.
     @Test func aTypeWhoseDataCantBeReadTakesNoSnapshot() async throws {
         let pasteboard = Self.copiedWithAnUnreadableType()
         defer { pasteboard.releaseGlobally() }

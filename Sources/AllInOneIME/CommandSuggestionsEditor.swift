@@ -1,20 +1,12 @@
 import AllInOneIMECore
 import SwiftUI
 
-// Settings → Custom Commands, the Suggestions type (spec Suggestions v1, decision 24): a custom command that is a
-// suggestion source. Its form in the command editor (prefix, program, look up as you type, refresh, what a row inserts),
-// how it is doing (as a plugin's completion source says it in Settings → Plugins) and Refresh Now.
-
 extension SettingsModel {
-    /// "Refresh Now" for the custom command named `name`'s source: its program run again at once, paused or not.
     func refreshNow(command name: String) {
         guard store.persists else { return }
         SuggestionsShared.refreshNow(plugin: CompletionSourceKey.customCommands, source: name.lowercased())
     }
 
-    /// A custom command saved or deleted that is (or was) a suggestion source: the field being typed in takes it at once
-    /// (one saved runs its program again, its edit being new; one deleted or renamed is forgotten, its cached list
-    /// deleted).
     func commandSourceChanged(saved: CustomCommand?, was: CustomCommand?) {
         guard store.persists, saved?.type == .suggestions || was?.type == .suggestions else { return }
         if let saved, saved.type == .suggestions {
@@ -25,15 +17,11 @@ extension SettingsModel {
     }
 }
 
-/// The editor's Insert: one of the presets, or the templates written under Advanced.
 enum InsertChoice: Hashable {
     case preset(CustomCommand.InsertPreset)
     case own
 }
 
-/// The Suggestions type's part of the command editor: the prefix, the program (as a command line), Look up as you type
-/// (from the Nth character), how often the list is run again, how long it may run, and what a row inserts (a preset, or
-/// under Advanced the templates as config.json has them).
 struct SuggestionSourceForm: View {
     @Binding var prefix: String
     @Binding var commandLine: String
@@ -41,13 +29,10 @@ struct SuggestionSourceForm: View {
     @Binding var queryMinChars: Int
     @Binding var refresh: String
     @Binding var timeout: Double
-    /// `insert` as JSON text (empty: the default, the match alone).
     @Binding var insert: String
     let missingProgram: String?
     @State private var advanced = false
 
-    /// How often the list may be run again (`refresh`): from 5 minutes to 7 days, and what the command has if it's
-    /// another.
     private var refreshChoices: [String] {
         let choices = ["5m", "15m", "30m", "1h", "6h", "12h", "1d", "7d"]
         return choices.contains(refresh) ? choices : choices + [refresh]
@@ -99,7 +84,6 @@ struct SuggestionSourceForm: View {
         }
     }
 
-    /// The preset the templates are, or the user's own; a preset picked writes its templates.
     private var insertChoice: Binding<InsertChoice> {
         Binding(get: {
             guard case let .some(parsed) = Self.parse(insert) else { return .own }
@@ -110,13 +94,11 @@ struct SuggestionSourceForm: View {
         })
     }
 
-    /// "Every 15 min", "Every 1 h".
     static func every(_ refresh: String) -> String {
         let seconds = (try? CustomCommand(name: "x", type: .suggestions, prefix: "x", refresh: refresh).suggestionSource?.get())?.refresh
         return seconds.map { tr("每 \(CompletionSource.interval($0))", "Every \(CompletionSource.interval($0))") } ?? refresh
     }
 
-    /// `text` read as `insert`: `.some(nil)` when it is empty (the default's), nil when it isn't JSON.
     static func parse(_ text: String) -> AIConfig.JSONValue?? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .some(nil) }
@@ -124,7 +106,6 @@ struct SuggestionSourceForm: View {
         return .some(value)
     }
 
-    /// `insert` as the editor shows it: JSON, its keys sorted, indented.
     static func text(_ insert: AIConfig.JSONValue?) -> String {
         guard let insert, let object = try? JSONSerialization.jsonObject(with: Data(insert.json.utf8)),
               let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
@@ -134,14 +115,9 @@ struct SuggestionSourceForm: View {
 }
 
 extension CustomCommand.InsertPreset {
-    /// The default's templates as config.json writes them, for the editor to show (`insert` is nil for it).
     static let defaultInsert: AIConfig.JSONValue = .object(["default": .string("{arg}")])
 }
 
-/// How a custom suggestion source is doing, under it in the command editor and the command list: that it came from
-/// another Mac and runs nothing until allowed, why it isn't used, that Suggestions are off, or its items, when it last
-/// updated and its last error; read again whenever suggestions report a change. With `refresh`, Refresh Now beside it
-/// (not for one awaiting confirmation: nothing of it runs).
 struct CommandSourceStatus: View {
     let command: CustomCommand
     let config: Config

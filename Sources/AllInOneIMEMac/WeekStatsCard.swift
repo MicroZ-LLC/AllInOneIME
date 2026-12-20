@@ -1,28 +1,15 @@
 import AllInOneIMECore
 import AppKit
 
-/// This week's card, drawn: Settings → This Week shows it (`style` `.page`), and the picture `WeekStatsShareImage` copies
-/// or saves is it (`.share`, 640 × 540 points), so the two are the same card. As the owner's design lays it out (Main,
-/// ShareCard, FirstWeek): the days and the version on top; the headline, the week's number and how it compares, the days
-/// and apps, the characters typed, the bars for the week's days (from the first weekday on) on the left; the commands run most, each with its own icon
-/// as the command list draws it, on the right; where they came from and how many used AI; the clipboard history pastes at
-/// the bottom. In the system's fonts and colors (the label colors, the accent color) of the appearance it's drawn in.
-///
-/// Drawn with AppKit's text and Core Graphics into the current graphics context, flipped, on any thread: the picture is
-/// made off the main thread too.
 public struct WeekStatsCard: @unchecked Sendable {
     public enum Style: Sendable {
-        /// On the settings page: today named and bold, the card's own background and border.
         case page
-        /// The picture: every day named, 540 points tall, the card in the middle of it.
         case share
     }
 
     public let text: WeekStatsText
     public let style: Style
-    /// The user's own command names hidden (`.share` only: the page always shows them).
     public let hideOwnCommandNames: Bool
-    /// A command's icon, by its id and where it comes from (the command list's: `IconToken.command`).
     public let icon: (WeekStats.Snapshot.CommandCount) -> IconToken
 
     public static let shareSize = CGSize(width: 640, height: 540)
@@ -35,7 +22,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         self.icon = icon
     }
 
-    /// A command's icon without the catalog: a built-in one's own, else one for where it comes from.
     public static func builtInIcon(_ command: WeekStats.Snapshot.CommandCount) -> IconToken {
         if let builtIn = Command.builtins.first(where: { $0.name == command.id }), command.source == .builtIn {
             return IconToken.command(builtIn)
@@ -46,28 +32,20 @@ public struct WeekStatsCard: @unchecked Sendable {
         }
     }
 
-    // MARK: - Size
-
     private var padding: CGFloat { style == .share ? 32 : 22 }
     private static let gap: CGFloat = 16
     private static let columnGap: CGFloat = 28
     private static let barHeight: CGFloat = 64
 
-    /// How tall the card is `width` points wide: the picture's 540; the page's as its content needs.
     public func height(forWidth width: CGFloat) -> CGFloat {
         style == .share ? Self.shareSize.height : contentHeight(width)
     }
 
-    /// What the card's content takes `width` points wide, its padding included: the days, the columns, where from and
-    /// the pastes, each after the one before.
     private func contentHeight(_ width: CGFloat) -> CGFloat {
         let inner = width - 2 * padding
         return padding + 16 + Self.gap + columnsHeight(inner) + Self.gap + 1 + Self.gap + 58 + Self.gap + 1 + Self.gap + 18 + padding
     }
 
-    // MARK: - Drawing
-
-    /// Draws the card in `rect` of the current graphics context (flipped), in its drawing appearance.
     public func draw(in rect: CGRect) {
         let palette = Palette()
         let inner = rect.insetBy(dx: padding, dy: padding)
@@ -83,10 +61,7 @@ public struct WeekStatsCard: @unchecked Sendable {
             rect.fill()
         }
         var y = inner.minY
-        // The picture is as tall whatever the week: its content in the middle of it, the pastes right under where from
-        // (no band between them).
         if style == .share { y += max(((rect.height - contentHeight(rect.width)) / 2).rounded(), 0) }
-        // The days, and the version.
         let version = attributed(text.versionLabel, Fonts.small, palette.secondary)
         let versionWidth = ceil(version.size().width)
         draw(version, x: inner.maxX - versionWidth, y: y, width: versionWidth, line: 16)
@@ -110,9 +85,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         drawFooter(CGRect(x: inner.minX, y: y, width: inner.width, height: 18), palette)
     }
 
-    // MARK: The left column
-
-    /// The headline's block and the bars: as tall as either column needs.
     private func columnsHeight(_ width: CGFloat) -> CGFloat {
         max(leftHeight, rightHeight((width - Self.columnGap) / 2))
     }
@@ -122,7 +94,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         draw(attributed(style == .share ? text.shareHeadline : text.headline, Fonts.headline, palette.primary),
              x: rect.minX, y: y, width: rect.width, line: 20)
         y += 20 + 8
-        // The number, and what it counts on its baseline.
         let number = attributed(text.count, Fonts.number, palette.primary, kern: -1)
         let numberSize = number.size()
         let numberTop = y + (64 - (Fonts.number.ascender - Fonts.number.descender)) / 2
@@ -143,7 +114,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         }
         draw(attributed(text.activity, Fonts.small, palette.secondary), x: rect.minX, y: y, width: rect.width, line: 16)
         y += 16
-        // "打了 12,340 个字" under it, when any were typed.
         if let characters = text.charactersTyped {
             y += Self.lineGap
             draw(attributed(characters, Fonts.small, palette.secondary), x: rect.minX, y: y, width: rect.width, line: 16)
@@ -155,16 +125,13 @@ public struct WeekStatsCard: @unchecked Sendable {
 
     private var hasComparisonLine: Bool { text.comparison != nil }
     private var hasCharactersLine: Bool { text.charactersTyped != nil }
-    /// Between two lines of small text, one under the other.
     private static let lineGap: CGFloat = 4
 
-    /// What `drawLeft` draws, from the headline to the weekdays under the bars.
     private var leftHeight: CGFloat {
         20 + 8 + 64 + 8 + (hasComparisonLine ? 22 + 8 : 0) + 16 + (hasCharactersLine ? Self.lineGap + 16 : 0) + 18
             + 16 + 4 + Self.barHeight + 4 + 16
     }
 
-    /// The comparison's pill: an arrow and the percent, in the accent color on a wash of it. Its width.
     private func drawBadge(_ percent: String, trend: WeekStatsText.Trend, x: CGFloat, y: CGFloat, _ palette: Palette) -> CGFloat {
         let label = attributed(percent, Fonts.badge, palette.accent)
         let arrow: NSImage? = trend == .same ? nil
@@ -181,8 +148,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         return width
     }
 
-    /// The week's days, from its first weekday on: each day's count over its bar (the tallest the full height), its weekday under it; a day without
-    /// any (or still to come) a short gray bar and a dash.
     private func drawBars(_ rect: CGRect, _ palette: Palette) {
         let days = text.week.days
         let gap: CGFloat = 6
@@ -208,8 +173,6 @@ public struct WeekStatsCard: @unchecked Sendable {
             draw(name, x: x - gap / 2, y: bottom + 4, width: width + gap, line: 16, centered: true)
         }
     }
-
-    // MARK: The right column
 
     private func rightHeight(_ width: CGFloat) -> CGFloat {
         let rows = CGFloat(text.week.topCommands.count)
@@ -255,8 +218,6 @@ public struct WeekStatsCard: @unchecked Sendable {
             .draw(with: CGRect(x: rect.minX, y: y, width: rect.width, height: footnoteHeight(rect.width)), options: [.usesLineFragmentOrigin])
     }
 
-    /// A command's icon as the command list draws it: its symbol in its color on a light wash of it, a rounded square;
-    /// an emoji as it is.
     private func drawIcon(_ token: IconToken, in frame: CGRect, _ palette: Palette) {
         let color = Self.color(token.color)
         let fallback = token.fallback.appleSymbol
@@ -287,7 +248,6 @@ public struct WeekStatsCard: @unchecked Sendable {
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 
-    /// An icon's color: the system's (they follow the appearance), a gray, or an exact one (the command list's).
     public static func color(_ color: IconToken.Color) -> NSColor {
         switch color {
         case .red: return .systemRed
@@ -309,8 +269,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         }
     }
 
-    // MARK: Where from, and the pastes
-
     private func drawSources(_ rect: CGRect, _ palette: Palette) {
         var y = rect.minY
         let ai = attributed(text.aiSummary, Fonts.small, palette.secondary)
@@ -319,7 +277,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         draw(attributed(text.sourcesTitle, Fonts.smallBold, palette.secondary), x: rect.minX, y: y,
              width: rect.width - aiWidth - 12, line: 16)
         y += 16 + 8
-        // The split: the user's own, built in, plugins, as many as each ran; gray when none ran.
         let counts = text.week.sourceCounts
         let parts = WeekStats.CommandSource.allCases.map { ($0, counts[$0]) }.filter { $0.1 > 0 }
         let colors: [WeekStats.CommandSource: NSColor] = [.own: palette.accent, .builtIn: palette.accentMid, .plugin: palette.accentLight]
@@ -339,7 +296,6 @@ public struct WeekStatsCard: @unchecked Sendable {
             }
         }
         y += 10 + 8
-        // The legend.
         var x = rect.minX
         for source in WeekStats.CommandSource.allCases {
             colors[source]?.setFill()
@@ -354,7 +310,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         }
     }
 
-    /// A segment of the split bar: rounded more at the bar's ends.
     private static func segment(_ rect: CGRect, first: Bool, last: Bool) -> NSBezierPath {
         let outer: CGFloat = 5, inner: CGFloat = 2
         let left = first ? outer : inner, right = last ? outer : inner
@@ -372,7 +327,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         return path
     }
 
-    /// "另外，从剪贴板历史粘贴了 47 次" (the number bold) with the clipboard's icon, and what is kept of them on the right.
     private func drawFooter(_ rect: CGRect, _ palette: Palette) {
         let note = attributed(text.clipboardNote, Fonts.small, palette.secondary)
         let noteWidth = ceil(note.size().width)
@@ -391,15 +345,12 @@ public struct WeekStatsCard: @unchecked Sendable {
         draw(pastes, x: rect.minX + 19, y: rect.minY, width: rect.width - 19 - noteWidth - 12, line: 18)
     }
 
-    // MARK: - Text
-
     private func attributed(_ string: String, _ font: NSFont, _ color: NSColor, kern: CGFloat = 0) -> NSAttributedString {
         var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         if kern != 0 { attributes[.kern] = kern }
         return NSAttributedString(string: string, attributes: attributes)
     }
 
-    /// One line of `text` in a line `line` points tall at `y`, cut short with "…" past `width`.
     private func draw(_ text: NSAttributedString, x: CGFloat, y: CGFloat, width: CGFloat, line: CGFloat, centered: Bool = false,
                       alignment: NSTextAlignment = .left) {
         guard width > 0 else { return }
@@ -420,7 +371,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
     }
 
-    /// Fonts are immutable: shared by every thread that draws.
     private enum Fonts {
         nonisolated(unsafe) static let small = NSFont.systemFont(ofSize: 12)
         nonisolated(unsafe) static let smallBold = NSFont.systemFont(ofSize: 12, weight: .semibold)
@@ -432,7 +382,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         nonisolated(unsafe) static let badge = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         nonisolated(unsafe) static let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
         nonisolated(unsafe) static let count = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-        /// The week's number: the system's rounded design, bold, digits of one width.
         nonisolated(unsafe) static let number: NSFont = {
             let bold = NSFont.systemFont(ofSize: 64, weight: .bold)
             let rounded = bold.fontDescriptor.withDesign(.rounded) ?? bold.fontDescriptor
@@ -442,8 +391,6 @@ public struct WeekStatsCard: @unchecked Sendable {
         }()
     }
 
-    /// The card's colors in the drawing appearance (light or dark): the system's labels and separators, the accent color
-    /// and two lighter steps of it (toward the background) for the split.
     private struct Palette {
         let dark: Bool
         let background: NSColor

@@ -5,12 +5,6 @@ import os
 import SwiftUI
 
 extension SelfTest {
-    /// Extension sources drawn, against a bare repository made here (file://, never the network), with a config file and
-    /// a clones folder of their own (never the user's sources or config): the Add from Link sheet and the review with its
-    /// warning (extension-source-add*.png, extension-source-review*.png), then the source enabled with a new commit
-    /// upstream on Settings → Custom Commands (settings-commands-sources*.png) and in the menu bar panel's line
-    /// (panel-extension-sources.png); and Remove when the Trash refuses. Adding, the review, Enable, checks, updates,
-    /// pins, a force push, the command line and Remove themselves: ExtensionSourcesTests and ExtensionSourcesAcceptanceTests.
     static func testExtensionSources(snapshotDirectory: URL) {
         section("extension sources (a local bare repository)")
         let fm = FileManager.default
@@ -28,7 +22,6 @@ extension SelfTest {
         defer { UIText.choice = pickedBefore }
         UIText.choice = "en"
 
-        // The repository: a bundle in ext/ with one command.
         let bare = dir.appendingPathComponent("remote.git"), work = dir.appendingPathComponent("work")
         func git(_ arguments: [String], in folder: URL = work) -> Bool {
             let process = Process()
@@ -66,7 +59,6 @@ extension SelfTest {
         }
         let url = "file://" + bare.path
 
-        // Its own clones folder and git (the user's environment: no prompts, batch ssh; file:// needs no network).
         sources.root = dir.appendingPathComponent("Sources", isDirectory: true)
         sources.git = ProcessGitRunner(environment: ExtensionSources.gitEnvironment(base: ShellEnvironment.current, login: ShellEnvironment.login))
         sources.trashItem = { try FileManager.default.removeItem(at: $0) }
@@ -78,7 +70,6 @@ extension SelfTest {
         try? fresh.write(to: configURL)
         let model = SettingsModel(configURL: configURL)
 
-        // Added: cloned into staging for the review.
         var source = ExtensionSource(url: url)
         guard let clone = runAsync(60, { try await sources.stageForReview(source) }) else {
             check(false, "cloned the local repository")
@@ -104,13 +95,11 @@ extension SelfTest {
         UIText.choice = "en"
         check(ExtensionSourceText.unsigned(url).hasPrefix("This source isn't signed: it will run programs from file://"), "…with its warning")
 
-        // Enabled: the staged clone in place, trusted, the bundle's folder in the load list (saved).
         _ = try? sources.install(clone)
         ExtensionSources.enable(source, in: &model.config, root: sources.root)
         model.save()
         model.refreshExtensions()
 
-        // A new commit upstream, found by a check: the update Custom Commands and the panel show.
         write("ext/hello.sh", "#!/bin/sh\necho hello there\n", executable: true)
         _ = commit("Say more")
         _ = runAsync(60) { await sources.check(source) }
@@ -120,7 +109,6 @@ extension SelfTest {
             SettingsImage.render(model, page: .commands, to: image) { _ = pump(timeout: $0) { false } }
             check(fm.fileExists(atPath: image.path), "Custom Commands shows the source with its update (\(image.lastPathComponent))")
         }
-        // The menu bar panel's quiet line.
         UIText.choice = "en"
         let notice = snapshotDirectory.appendingPathComponent("panel-extension-sources.png")
         renderOffscreen(ExtensionSourceNotice(sources: sources, configured: { [source] }, open: {}).padding(10).frame(width: 360)
@@ -129,7 +117,6 @@ extension SelfTest {
         check(fm.fileExists(atPath: notice.path) && sources.updateCount(for: [source]) == 1,
               "the menu bar panel's line says there is 1 update (\(notice.lastPathComponent))")
 
-        // Remove when the Trash refuses: the status goes anyway, and the failure is told.
         let trashing = sources.trashItem
         sources.trashItem = { _ in throw CocoaError(.fileWriteNoPermission) }
         let other = ExtensionSource(url: "file://" + dir.appendingPathComponent("other.git").path)
@@ -141,12 +128,6 @@ extension SelfTest {
         try? fm.removeItem(at: ExtensionSources.cloneFolder(for: other.url, root: sources.root))
     }
 
-    /// Settings → Commands → Extension Sources' "Trust its updates" (0.6.7.1 §2), on the sample sources with a config file
-    /// and a clones folder of its own (never the user's): under each reviewed source, off by default and not written while
-    /// off, its line under it; as VoiceOver finds it, a switch named with its source ("Trust its updates: my-extensions",
-    /// in Chinese too); pressed, on and saved with its source
-    /// (`"trustUpdates": true`), the other sources and keys as they were; pressed again, off, the key gone; the settings
-    /// search finds it. Drawn in both languages, one source's on (settings-extension-sources-trust*.png).
     static func testExtensionSourceTrust(snapshotDirectory: URL) {
         section("extension sources: Trust its updates")
         let fm = FileManager.default
@@ -165,7 +146,6 @@ extension SelfTest {
         }
         UIText.choice = "en"
         sources.root = dir.appendingPathComponent("Sources", isDirectory: true)
-        // Saved in its own clones folder too: the section reads sources.json again as a window becomes key.
         let statuses = ExtensionSourceSamples.statuses()
         try? ExtensionSourceStatus.save(statuses, to: sources.statusFile)
         sources.show(statuses)
@@ -182,7 +162,6 @@ extension SelfTest {
         check(model.config.extensionSources.count == 3 && model.config.extensionSources.allSatisfy { !$0.trustUpdates }
               && !saved().contains("trustUpdates"), "Trust its updates is off by default, and not written while off")
 
-        // The section as VoiceOver finds it (`AXEnhancedUserInterface`, as Settings' own checks set it).
         func enhanced(_ on: Bool) {
             _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
         }
@@ -205,7 +184,6 @@ extension SelfTest {
         func switches() -> [NSObject] { trustSwitches(in: window) }
         func labels(_ found: [NSObject]) -> Set<String> { Set(found.compactMap { ax($0, "accessibilityLabel") as? String }) }
         func value(_ node: NSObject?) -> Int? { node.flatMap { (ax($0, "accessibilityValue") as? NSNumber)?.intValue } }
-        // The first source's switch pressed: the window's top switch clicked (this test's own window), as a click does.
         func appKitSwitches(_ view: NSView) -> [NSSwitch] { ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches) }
         func pressFirst() {
             let top = window.contentView.map(appKitSwitches)?.max { $0.convert($0.bounds, to: nil).maxY < $1.convert($1.bounds, to: nil).maxY }
@@ -230,7 +208,6 @@ extension SelfTest {
         check(ExtensionSourceText.trustUpdatesHelp == "Its extensions' suggestions keep running after its updates; turn on only for a source you trust, such as your team's repository.",
               "…the line says what it does and when to turn it on")
 
-        // Pressed: on, saved with its source; the others and the rest of the file as they were.
         pressFirst()
         _ = pump(timeout: 2) { model.config.extensionSources.first?.trustUpdates == true }
         let stored = try? Config.load(from: configURL)
@@ -240,8 +217,6 @@ extension SelfTest {
               && saved().contains(#""trustUpdates" : true"#), "pressed: on, saved with its source (\(stored?.extensionSources.map(\.trustUpdates) ?? []))")
         _ = pump(timeout: 1) { value(switches().first) == 1 }
         check(value(switches().first) == 1, "…and the switch shows it on")
-        // Off, what the source pins is read off the main thread first, then saved (`SettingsModel.setTrustUpdates`): waited
-        // for as the other sections wait for such a read, since a full run's other work can hold it up past 2 s.
         pressFirst()
         _ = pump(timeout: 15) { model.extensionWork == 0 && model.config.extensionSources.first?.trustUpdates == false }
         check((try? Config.load(from: configURL)) == loaded && !saved().contains("trustUpdates"), "pressed again: off, the key gone")
@@ -250,7 +225,6 @@ extension SelfTest {
               "the settings search finds it under Extension Sources")
         enhanced(false)
 
-        // The images: the first source trusted.
         model.setTrustUpdates(true, of: ExtensionSourceSamples.sources[0], root: sources.root)
         for chinese in [false, true] {
             UIText.choice = chinese ? "zh" : "en"
@@ -261,12 +235,6 @@ extension SelfTest {
         check((try? Data(contentsOf: Config.userURL)) == realBefore, "the real config file was not touched")
     }
 
-    /// What an extension source's suggestions can be pinned by (0.6.7.1 §2), with a config file and a clones folder of its
-    /// own (never the user's): a command of a source whose updates aren't trusted, its repository past 2,000 files, says
-    /// under it in Settings → Commands that its repository is too large to check for changes, its switch disabled, and
-    /// turning it on approves nothing; under the limits, neither. Two addresses whose clones would share a folder (the
-    /// same name and 4-byte hash): the second is refused by Add from Link… and by `--add-source`, with the reason, nothing
-    /// cloned or written. Drawn (settings-extension-completion-too-large.png).
     static func testExtensionSourceLimits(snapshotDirectory: URL) {
         section("extension sources: what can be pinned, one folder a source")
         let fm = FileManager.default
@@ -285,7 +253,6 @@ extension SelfTest {
         UIText.choice = "en"
         sources.root = dir.appendingPathComponent("Sources", isDirectory: true)
 
-        // A source's clone: its bundle in ext/ (a command with suggestions), and 2,001 more files elsewhere in it.
         let source = ExtensionSource(url: "https://git.example.com/team/desk.git", path: "ext")
         let clone = ExtensionSources.cloneFolder(for: source.url, root: sources.root)
         let bundle = ExtensionSources.bundleFolder(for: source, root: sources.root)
@@ -316,7 +283,6 @@ extension SelfTest {
             return
         }
 
-        // Its row as VoiceOver finds it: the reason, and the switch.
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
         func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
         func appKitSwitches(_ view: NSView) -> [NSSwitch] { ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches) }
@@ -332,7 +298,6 @@ extension SelfTest {
         }
         _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
         defer { _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: false as NSNumber, with: "AXEnhancedUserInterface") }
-        // Its repository read off the main thread, as when the extensions are read again or the window becomes key.
         func read() {
             model.readExtensionDigests(only: [command])
             _ = pump(timeout: 10) { model.extensionWork == 0 }
@@ -365,7 +330,6 @@ extension SelfTest {
         check(model.config.completionSources.first?.scriptSHA256 == ExtensionDigest.of(command, root: sources.root),
               "…and turning it on pins its repository")
 
-        // Two addresses, one folder ("tools-4317a211"): the second refused while the first is configured.
         let (first, second) = ("https://git.example.com/team47341/tools.git", "https://git.example.com/team67519/tools.git")
         let cliRoot = dir.appendingPathComponent("CLI", isDirectory: true)
         let cliConfig = dir.appendingPathComponent("cli-config.json")
@@ -391,13 +355,6 @@ extension SelfTest {
         check((try? Data(contentsOf: Config.userURL)) == realBefore, "the real config file was not touched")
     }
 
-    /// What Settings reads of an extension source for its suggestions, and where (0.6.7.1 §2), with a config file and a
-    /// clones folder of its own (never the user's): never on the main thread nor as a row is drawn, but off it, as the
-    /// extensions are read again, the window becomes key or a switch changes, the switch showing as it was meanwhile (a
-    /// slow read here). Turning suggestions on, and "Trust its updates" off, read first and only then save; a press undone
-    /// meanwhile isn't applied. A repository part of which can't be read says so under the command, its switch disabled,
-    /// and turning it on approves nothing. A source whose bundle folder an update turned into a link out of its clone loads
-    /// nothing, and its row says its folder leads out of the repository.
     static func testExtensionSourceReading(snapshotDirectory: URL) {
         section("extension sources: what Settings reads, and where")
         let fm = FileManager.default
@@ -416,7 +373,6 @@ extension SelfTest {
         UIText.choice = "en"
         sources.root = dir.appendingPathComponent("Sources", isDirectory: true)
 
-        // A reviewed source (its updates not trusted): its bundle in ext/, a command with suggestions.
         let source = ExtensionSource(url: "https://git.example.com/team/reading.git", path: "ext")
         let clone = ExtensionSources.cloneFolder(for: source.url, root: sources.root)
         let bundle = ExtensionSources.bundleFolder(for: source, root: sources.root)
@@ -445,7 +401,6 @@ extension SelfTest {
         func saved() -> Config? { try? Config.load(from: configURL) }
         let model = SettingsModel(configURL: configURL)
 
-        // A slow read that notes where it runs.
         let reads = OSAllocatedUnfairLock(initialState: (count: 0, onMain: 0, delay: 0.3))
         model.readExtension = { command, root in
             let delay = reads.withLock { state -> Double in
@@ -470,7 +425,6 @@ extension SelfTest {
         check(settled() && reads.withLock { $0.count } == 1 && reads.withLock { $0.onMain } == 0,
               "…once, off the main thread (\(reads.withLock { $0 }))")
 
-        // Its row as VoiceOver finds it.
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
         func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
         func appKitSwitches(_ view: NSView) -> [NSSwitch] { ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches) }
@@ -495,8 +449,6 @@ extension SelfTest {
         check(reads.withLock { $0.count } == 1 && enabledOff(first) && !first.texts.contains(CompletionSource.repositoryTooLarge),
               "drawing its row reads nothing: off, its switch enabled")
 
-        // Its repository grows past the limits; read again (as when the window becomes key): as it was meanwhile, then
-        // too large.
         let data = clone.appendingPathComponent("data", isDirectory: true)
         try? fm.createDirectory(at: data, withIntermediateDirectories: true)
         for index in 0...ExtensionDigest.maxFiles { try? Data("\(index)\n".utf8).write(to: data.appendingPathComponent("file-\(index).txt")) }
@@ -514,7 +466,6 @@ extension SelfTest {
         model.readExtensionDigests()
         check(settled() && enabledOff(row()), "under the limits again, once read again")
 
-        // Turned on: nothing saved while it is read, the switch as it was; then on with what was read, and saved.
         slow(1)
         model.setCompletionSource(declared, of: command, enabled: true)
         let pressed = row(pumping: 0.2)
@@ -525,14 +476,12 @@ extension SelfTest {
               && pinned != nil && reads.withLock { $0.onMain } == 0, "…then on with what was read, and saved (read off the main thread)")
         let on = row()
         check(on.switches.first?.state == .on, "…and its switch shows it on")
-        // Off, on, off again before the read is done: off.
         model.setCompletionSource(declared, of: command, enabled: false)
         model.setCompletionSource(declared, of: command, enabled: true)
         model.setCompletionSource(declared, of: command, enabled: false)
         check(settled() && model.config.completionSources.isEmpty && saved()?.completionSources.isEmpty == true,
               "pressed on and off again while it is read: off, the read not applied")
 
-        // Trust its updates: on (its suggestions follow, nothing read), turned on; off: what it pins read first, then saved.
         slow(0.3)
         model.setTrustUpdates(true, of: source, root: sources.root)
         model.setCompletionSource(declared, of: command, enabled: true)
@@ -547,7 +496,6 @@ extension SelfTest {
               && reads.withLock { $0.count } > count && reads.withLock { $0.onMain } == 0,
               "…then off and saved, its suggestions pinned to what was read (off the main thread)")
 
-        // Part of its repository can't be read: said under the command, its switch disabled, turning it on approves nothing.
         slow(0)
         model.setCompletionSource(declared, of: command, enabled: false)
         let locked = clone.appendingPathComponent("private", isDirectory: true)
@@ -568,7 +516,6 @@ extension SelfTest {
         UIText.choice = "en"
         try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
 
-        // An update turns its bundle folder into a link out of its clone: nothing of it loads, and its row says why.
         let elsewhere = dir.appendingPathComponent("elsewhere/ext", isDirectory: true)
         try? fm.createDirectory(at: elsewhere.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? fm.moveItem(at: bundle, to: elsewhere)
@@ -593,7 +540,6 @@ extension SelfTest {
         check((try? Data(contentsOf: Config.userURL)) == realBefore, "the real config file was not touched")
     }
 
-    /// This app's executable with `arguments`: its exit status and what it printed (both streams).
     static func runSelf(_ arguments: [String]) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
@@ -607,7 +553,6 @@ extension SelfTest {
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 
-    /// `view` drawn offscreen into a PNG of `size`.
     static func renderOffscreen<V: View>(_ view: V, size: NSSize, to url: URL) {
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
@@ -623,7 +568,6 @@ extension SelfTest {
     }
 }
 
-/// Sample sources for the settings' images (`--settings-image`): made-up addresses and commits, never the user's.
 enum ExtensionSourceSamples {
     static var sources: [ExtensionSource] {
         [ExtensionSource(url: "git@github.com:you/my-extensions.git", path: "extensions/team"),
@@ -632,7 +576,6 @@ enum ExtensionSourceSamples {
                          authHint: "Sign in to your network first, then click Check Now.")]
     }
 
-    /// What each sample source loads, as its row says.
     static var loaded: [String: [String]] {
         let s = sources
         return [s[0].url: ["@standup", "@tickets"], s[1].url: ["@deploy", "@logs"], s[2].url: ["@draft"]]

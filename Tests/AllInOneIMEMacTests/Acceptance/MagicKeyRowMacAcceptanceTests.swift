@@ -3,33 +3,8 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-// The magic key is the whole Mac number row (owner, 2026-12-01; #237): the Mac's half. The acceptance tests, written from
-// the owner's words by an author other than the implementation's (whose changes don't edit them).
-//
-// The owner's spec, the points seen here:
-//   1. Settings → Common's magic key card opens the whole Mac number row, left to right, 13 keys, each with both
-//      legends as the keyboard prints them (the symbol typed with Shift on top, the key's own under it):
-//      ~/` !/1 @/2 #/3 $/4 %/5 ^/6 &/7 */8 (/9 )/0 _/- +/=.
-//   2. ( ) and _ are shown but disabled: they can't be chosen (`MagicKeyPicker.choose` is false and nothing changes),
-//      and VoiceOver says they are "not available".
-//   3. The keys that can be chosen are exactly ~ ! @ # $ % ^ & * +; @ is the default, and VoiceOver says so ("default",
-//      "默认").
-//   4. A config holding an older magic key, |, keeps it: it isn't on the row nor can be chosen, but is valid; the card
-//      shows it (its legends | over \, its name "vertical bar", one more radio button after the row's, so that the
-//      group's selection has a button); opening and closing the row, or a key that can't be chosen, leaves it as it is.
-// Not seen here (no offline way to reach it): the arrow keys moving over ( ) and _ (a SwiftUI view's own state,
-// `onKeyPress` on the row as drawn), the word "default" printed under the strip (in the view's body), and the window as
-// drawn. The settings images and the self-test show those.
-//
-// As CommonOrderAcceptanceTests does it, the input method's sources (an executable target, which can't be imported)
-// are compiled into a child process with main.swift's dispatch replaced; the row's view (MagicKeyRow.swift) goes in as a
-// copy with an extension added at its end, so that the child reaches what VoiceOver is told of each key (the view's own
-// `spoken`, `dimmed` and `choices`). The child prints the legends of each key and those names; its home is a folder of
-// the test's: nothing reads the user's config.
-
 @Suite(.serialized)
 struct MagicKeyRowMacAcceptanceTests {
-    /// The number row, left to right: the symbol on top, the key's own character under it.
     static let numberRow: [(top: String, bottom: String)] = [
         ("~", "`"), ("!", "1"), ("@", "2"), ("#", "3"), ("$", "4"), ("%", "5"), ("^", "6"), ("&", "7"), ("*", "8"),
         ("(", "9"), (")", "0"), ("_", "-"), ("+", "="),
@@ -37,9 +12,6 @@ struct MagicKeyRowMacAcceptanceTests {
     static let choosable = ["~", "!", "@", "#", "$", "%", "^", "&", "*", "+"]
     static let disabled = ["(", ")", "_"]
 
-    // MARK: 1. The whole number row
-
-    /// "13 keys, left to right": the row's symbols and the keys' own characters, in the keyboard's order.
     @Test func theRowIsTheWholeNumberRowLeftToRight() {
         let row = MagicKeyPicker.row
         #expect(row.count == 13, "the row has \(row.count) keys")
@@ -51,7 +23,6 @@ struct MagicKeyRowMacAcceptanceTests {
         }
     }
 
-    /// "Dual legends": each key of the row as drawn, its symbol on top and its own character under it.
     @Test func eachKeyIsPrintedWithBothLegends() throws {
         let report = try MagicKeyRowChild.report.get()
         for expected in Self.numberRow {
@@ -62,10 +33,6 @@ struct MagicKeyRowMacAcceptanceTests {
         }
     }
 
-    // MARK: 2. ( ) _ shown, disabled
-
-    /// "( ) _ are shown but disabled: not choosable": on the row, `canChoose` false, and choosing one does nothing (the row
-    /// stays open, nothing being chosen, nothing to save); a key that can be chosen still can afterwards.
     @Test func parenthesesAndUnderscoreAreShownButCannotBeChosen() {
         let symbols = MagicKeyPicker.row.map(\.symbol)
         for symbol in Self.disabled {
@@ -85,8 +52,6 @@ struct MagicKeyRowMacAcceptanceTests {
         }
     }
 
-    /// "Accessibility says not available": VoiceOver's name of ( ) and _ says so, in English and in Chinese; no key that
-    /// can be chosen says it.
     @Test func parenthesesAndUnderscoreAreNotAvailableToVoiceOver() throws {
         let report = try MagicKeyRowChild.report.get()
         for symbol in MagicKeyPicker.row.map(\.symbol) {
@@ -99,10 +64,6 @@ struct MagicKeyRowMacAcceptanceTests {
         }
     }
 
-    // MARK: 3. The ten, and the default
-
-    /// "The choosable magic keys are exactly ~ ! @ # $ % ^ & * +": the row's keys that can be chosen, the list the core
-    /// checks; each chosen from the open row closes it and is the one to save.
     @Test func theTenCanBeChosenAndNothingElse() {
         let chosen = MagicKeyPicker.row.map(\.symbol).filter(MagicKeyPicker.canChoose)
         #expect(chosen == Self.choosable, "the row offers \(chosen)")
@@ -119,8 +80,6 @@ struct MagicKeyRowMacAcceptanceTests {
         }
     }
 
-    /// "@ is the default and carries the default label": the default config's magic key, on the row, and VoiceOver's name
-    /// for it says "default" ("默认" in Chinese), no other key's does.
     @Test func atSignIsTheDefaultAndSaysSo() throws {
         #expect(Config.default.commandTrigger == "@")
         #expect(MagicKeyPicker.row.contains { $0.symbol == "@" } && MagicKeyPicker.canChoose("@"))
@@ -133,10 +92,6 @@ struct MagicKeyRowMacAcceptanceTests {
         }
     }
 
-    // MARK: 4. An older | kept
-
-    /// "| is not in the row nor choosable but is valid"; the row opened and closed (the big key, Esc), or | chosen, gives
-    /// nothing to save: the config's | stays.
     @Test func anOlderPipeIsValidButNotOnTheRowAndNeverChanged() throws {
         #expect(!MagicKeyPicker.row.contains { $0.symbol == "|" || $0.base == "|" }, "| is on the row")
         #expect(!MagicKeyPicker.canChoose("|"), "| can be chosen")
@@ -144,7 +99,6 @@ struct MagicKeyRowMacAcceptanceTests {
         var config = try JSONDecoder().decode(Config.self, from: Data(#"{"commandTrigger": "|"}"#.utf8))
         #expect(config.commandTrigger == "|", "| is read as \(config.commandTrigger)")
 
-        // What the card saves: only a key `choose` accepts (`finish` just closes the row).
         var saved: [String] = []
         var picker = MagicKeyPicker()
         picker.toggle()
@@ -169,8 +123,6 @@ struct MagicKeyRowMacAcceptanceTests {
         #expect(saved.isEmpty, "the row gave \(saved) to save")
     }
 
-    /// "The big key shows it": | is printed as on its key (| over \), VoiceOver names it ("vertical bar", "竖线") without
-    /// "not available", and the row's radio group gets one more button for it, after the row's, so it is the one selected.
     @Test func anOlderPipeIsShownAsTheKeyInUse() throws {
         let report = try MagicKeyRowChild.report.get()
         #expect(report["LEGEND_TOP\t|"] == "|", "| on top: \(report["LEGEND_TOP\t|"] ?? "none")")
@@ -191,7 +143,6 @@ private enum MagicKeyRowChild {
 
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
-    /// The child's lines, compiled and run once for every test: a tag and its keys (tab-separated) to the value.
     static let report: Result<[String: String], Error> = Result { try run() }
 
     static func run() throws -> [String: String] {
@@ -199,7 +150,6 @@ private enum MagicKeyRowChild {
         let scratch = fm.temporaryDirectory.appendingPathComponent("magic-key-row-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: scratch) }
-        // The child's home: never the user's config.
         let home = scratch.appendingPathComponent("home", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         let executable = try compile(into: scratch)
@@ -231,8 +181,6 @@ private enum MagicKeyRowChild {
         return values
     }
 
-    /// main.swift as written up to its dispatch, then the harness; MagicKeyRow.swift with `probe` at its end; the rest of
-    /// Sources/AllInOneIME as it is.
     static func compile(into scratch: URL) throws -> URL {
         let fm = FileManager.default
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
@@ -259,7 +207,6 @@ private enum MagicKeyRowChild {
         return executable
     }
 
-    /// At the end of MagicKeyRow.swift's copy: what VoiceOver is told of each key, as the row's view says it.
     static let probe = #"""
 
 // MARK: - MagicKeyRowMacAcceptanceTests' probe (in the child's copy only)
@@ -271,9 +218,6 @@ extension MagicKeyRow {
 }
 """#
 
-    /// What follows main.swift's `let arguments = …` in the child: for each key of the row and |, LEGEND_TOP and
-    /// LEGEND_BOTTOM (as its key is printed), DIMMED, and in each interface language SPOKEN (VoiceOver's name on the row)
-    /// and BIG_KEY (the big key's value); CHOICES, the radio group's buttons with @, ~ or | in use.
     static let harness = #"""
 
 // MARK: - MagicKeyRowMacAcceptanceTests' child (in place of main.swift's dispatch)

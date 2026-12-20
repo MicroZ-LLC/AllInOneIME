@@ -1,8 +1,6 @@
 import Foundation
 import Testing
 
-/// Source-level contract for the Mac-only SwiftUI editor. The app's CommandEditor lives in the executable target,
-/// which the Mac test target cannot import; no UI automation or application launch is needed here.
 struct CustomCommandEditorAcceptanceTests {
     private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -26,7 +24,6 @@ struct CustomCommandEditorAcceptanceTests {
         let catalog = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: Self.root.appendingPathComponent("Resources/Localizable.xcstrings")))
             as? [String: Any])
         let strings = try #require(catalog["strings"] as? [String: Any])
-        // The Chinese side is in tr(zh, en); the seven other shipped translations live in this catalog.
         for key in ["Icon", "Color", "Emoji…", "Default", "Test run", "Sample input", "This sends the sample to %@", "Run"] {
             let entry = try #require(strings[key] as? [String: Any], "Missing Mac editor string: \(key)")
             let translations = try #require(entry["localizations"] as? [String: Any])

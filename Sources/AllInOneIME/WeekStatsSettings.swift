@@ -4,12 +4,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// This week's stats in the input method (`WeekStats`): the counts every text field adds to, the page's one preference,
-/// and the picture copied or saved.
 enum WeekStatsShared {
-    /// The counts on this Mac (~/Library/Application Support/AllInOneIME/usage.json, `WeekStatsStore`, its salt in the
-    /// keychain). The self-test and the images use their own (`use`), never the user's.
-    /// Made on first use only: a `use` before it means the user's file and keychain item are never opened.
     static var store: WeekStatsStore {
         get {
             if let given { return given }
@@ -20,11 +15,8 @@ enum WeekStatsShared {
         set { given = newValue }
     }
     private(set) static var given: WeekStatsStore?
-    /// Settings → This Week's "Hide my command names in the image".
     static let preferences = WeekStatsPagePreferences()
 
-    /// `store` in place of the user's for the rest of the run (the self-test, the images): nothing of theirs is read or
-    /// counted; `icons` (the samples') in place of the commands there are.
     static func use(_ store: WeekStatsStore, icons: ((WeekStats.Snapshot.CommandCount) -> IconToken)? = nil) {
         self.store = store
         shownIcons = icons
@@ -32,39 +24,28 @@ enum WeekStatsShared {
     }
 
     private static var shownIcons: ((WeekStats.Snapshot.CommandCount) -> IconToken)?
-    /// Whether `store` is the user's (not one `use` gave).
     private static var isUsers = true
 
-    /// The user's own commands deleted or renamed since they ran keep no name in the stats: their runs are kept among the
-    /// earlier commands (`WeekStats.keepCommands`), by the config as it is (nothing while it doesn't parse). At launch,
-    /// when the config changes (`LiveConfig.parsedAnew`) and before the week is shown or copied; never in a store `use`
-    /// gave.
     static func keepOwnCommands() {
         guard isUsers, let config = LiveConfig.currentIfValid else { return }
         store.stats.keepCommands(WeekStats.ownCommandNames(config), from: .own)
     }
 
-    /// Prunes deleted or renamed command names in memory against `config`, without reading disk or opening an unused
-    /// store (used when saving on quit).
     static func keepOwnCommands(from config: Config) {
         guard isUsers, let store = given else { return }
         store.stats.keepCommands(WeekStats.ownCommandNames(config), from: .own)
     }
 
-    /// `week` as it is now, shown or copied (`keepOwnCommands` first).
     static func snapshot(_ week: WeekStats.Week) -> WeekStats.Snapshot {
         keepOwnCommands()
         return store.stats.snapshot(for: week)
     }
 
-    /// A command by its name and where it comes from: the stats count the same name from two sources apart.
     private struct CommandName: Hashable {
         var id: String
         var source: WeekStats.CommandSource
     }
 
-    /// Each command's icon as the command list draws it, from the commands there are now (one gone since, or now from
-    /// elsewhere: its kind's). The extensions as last indexed: nothing is scanned for it.
     static func icons(_ config: Config = LiveConfig.current) -> (WeekStats.Snapshot.CommandCount) -> IconToken {
         if let shownIcons { return shownIcons }
         let index = LiveExtensions.current(config)
@@ -78,8 +59,6 @@ enum WeekStatsShared {
         }
     }
 
-    /// The week's picture on the clipboard, in the appearance the Mac is in, the user's names hidden if they asked
-    /// (`@stats`'s ⌘C, the page's Copy Image). Whether it is there.
     @MainActor @discardableResult
     static func copyImage(_ week: WeekStats.Week = .current) -> Bool {
         do {
@@ -93,8 +72,6 @@ enum WeekStatsShared {
         }
     }
 
-    /// `@stats`'s ⌘C: `copyImage`, the picture made off the main thread once the key is answered, then put on the
-    /// clipboard there; `done` told there whether it is.
     @MainActor
     static func copyImageSoon(then done: @escaping @MainActor (Bool) -> Void) {
         let (week, language, hide) = (snapshot(.current), UIText.language, preferences.hideOwnCommandNames)
@@ -116,7 +93,6 @@ enum WeekStatsShared {
         }
     }
 
-    /// Save as Image…: the picture in a PNG where the user says (a save panel, over `window`).
     @MainActor
     static func saveImage(_ week: WeekStats.Week, over window: NSWindow?) {
         let snapshot = snapshot(week)
@@ -140,9 +116,6 @@ enum WeekStatsShared {
     }
 }
 
-/// Settings → This Week (本周统计), as the owner's design has it: the title with This Week / Last Week, the card
-/// (`WeekStatsCard`, as the picture has it but for the page), "Hide my command names in the image" with what it does,
-/// Save as Image… and Copy Image, and where the stats are kept.
 struct WeekStatsPage: View {
     @StateObject private var model = OffMainPublishLog.watched(WeekStatsPageModel())
 
@@ -186,13 +159,11 @@ struct WeekStatsPage: View {
         }
         .background(Color(nsColor: .textBackgroundColor))
         .onAppear { model.refresh() }
-        // Counted meanwhile (typing elsewhere, Settings left open): read again now and then, and when it comes back.
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in model.refresh() }
     }
 }
 
-/// What Settings → This Week shows: the week picked, its counts as last read, the preference.
 @MainActor
 final class WeekStatsPageModel: ObservableObject {
     @Published var week: WeekStats.Week = .current {
@@ -202,12 +173,10 @@ final class WeekStatsPageModel: ObservableObject {
     @Published var hideOwnCommandNames = WeekStatsShared.preferences.hideOwnCommandNames {
         didSet { WeekStatsShared.preferences.hideOwnCommandNames = hideOwnCommandNames }
     }
-    /// Copy Image says it copied (or couldn't), for a moment.
     @Published private(set) var copied: Bool?
     private var icons = WeekStatsShared.icons()
 
     var text: WeekStatsText { WeekStatsText(snapshot, language: UIText.language) }
-    /// Copy Image's label, "Image copied" (or "Couldn't copy the image") for a moment after a click.
     var copyLabel: String { copied.map { $0 ? text.imageCopied : text.imageNotCopied } ?? text.copyImageLabel }
     var card: WeekStatsCard { WeekStatsCard(week: snapshot, language: UIText.language, style: .page, icon: icons) }
 
@@ -228,7 +197,6 @@ final class WeekStatsPageModel: ObservableObject {
     }
 }
 
-/// The card on the page: `WeekStatsCard` drawn in the window's appearance, as tall as it needs for the page's width.
 struct WeekStatsCardView: NSViewRepresentable {
     let card: WeekStatsCard
 

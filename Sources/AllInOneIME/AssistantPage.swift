@@ -3,92 +3,51 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// Settings changed by describing them (`AIConfig`, through `AIConfigService` and the environment `AIConfigSession`
-/// builds: the sidebar search's "Change: …") and the setup checked on this Mac (`Doctor`, with `DoctorSession`'s probes and
-/// `DoctorService` for a question: each page's banners, About → Troubleshoot…). One model for the process (`shared`): a
-/// preview, the undo of the last changes and the findings stay while other pages are shown, and go when the input method
-/// quits.
 @MainActor
 final class AssistantModel: ObservableObject {
     static let shared = OffMainPublishLog.watched(AssistantModel())
 
-    // MARK: Change settings in a sentence
-
-    /// What the user wants changed, as typed.
     @Published var request = ""
-    /// The request is on its way to the model.
     @Published private(set) var working = false
-    /// The changes to confirm: a typed request's, or a finding's fix (`fix`).
     @Published private(set) var preview: AIConfig.Preview?
-    /// Its rows as shown, in the interface language of the moment it was made.
     @Published private(set) var lines: [String] = []
-    /// Why there is no preview (no model, not understood, nothing to change), or what applying couldn't do: one line.
     @Published private(set) var message: String?
-    /// Over the preview, and while it is on its way: the request went to the user's own provider, being too long for the
-    /// on-device model.
     @Published private(set) var notice: String?
-    /// "Changed 2 settings", while those changes can be undone (`AIConfigSession.lastApplied`) or after an action.
     @Published private(set) var applied: String?
-    /// The changes applied wrote settings: Undo is offered.
     @Published private(set) var appliedWritesSettings = false
-    /// What Undo did: what it put back, and what it left because it changed since.
     @Published private(set) var undone: String?
-    /// Test Connection after the provider changed: running, then its result.
     @Published private(set) var connection: String?
 
-    // MARK: Check for problems
-
-    /// The findings, in `Doctor`'s order (problems first); empty until the first probe is in.
     @Published private(set) var findings: [Doctor.Finding] = []
-    /// The probes (and the connection test, from Check) are running.
     @Published private(set) var checking = false
-    /// What's wrong, in the user's words: Check asks the model about it (`DoctorService`).
     @Published var question = ""
-    /// A key typed into the question: dropped before anything was sent, and said so under it.
     @Published private(set) var questionNote: String?
-    /// The model's explanation of the findings for `question`, and the findings whose fixes it named.
     @Published private(set) var explanation: String?
-    /// The fixes it named (matched to the findings by their fix: the rows may be probed again meanwhile).
     @Published private(set) var recommended: [Doctor.Fix] = []
-    /// Check is running its connection test (the button waits for it; the quick probes don't hold it).
     @Published private(set) var checkingConnection = false
-    /// The finding whose command was just copied ("Copied" for a moment).
     @Published private(set) var copied: Int?
-    /// The ✓ rows shown under their line (`fold`, opened): folded each time Settings opens, then as the user leaves it.
     @Published var showsFine = false
 
-    /// How many times the probes ran, and the connection test (the self-test counts them).
     private(set) var probes = 0
     private(set) var connectionTests = 0
 
     private var requestTask: Task<Void, Never>?
-    /// The request on its way, by number (a new one, or Cancel, counts up): what one cancelled or replaced since says
-    /// when it gets somewhere (where it went instead, its answer, its failure) is dropped.
     private var requestNumber = 0
     private var checkTask: Task<Void, Never>?
     private var connectionTask: Task<Void, Never>?
     private var lastProbe: Date?
-    /// The last connection test's result, and the config and keys it ran with: shown again with the probes while both
-    /// are as they were.
     private var tested: (config: Config, keySaved: [Provider: Bool], connection: Doctor.Facts.Connection)?
-    /// A fix or an undo asked for the probes while Check was running: they run once it's done.
     private var pendingReprobe = false
-    /// The settings a preview was made against (`dropStalePreview`).
     private var previewConfig: Config?
 
     init() {}
 
     var canPreview: Bool { !request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !working }
 
-    /// The last changes can still be undone (within ten minutes).
     var canUndo: Bool {
         appliedWritesSettings && AIConfigSession.lastApplied?.canUndo(at: AIConfigSession.now()) == true
     }
 
-    // MARK: Request → preview → apply → undo
-
-    /// The request sent (⌘⏎, Preview): a key typed into it never goes out (the key field opens instead); the answer
-    /// becomes the preview, or the one line that says why there is none.
     func sendRequest() {
         let typed = request.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty else { return }
@@ -97,7 +56,6 @@ final class AssistantModel: ObservableObject {
         dismissPreview()
         let text = AIConfig.Text(language: UIText.language)
         let keys = AIConfig.droppingKeys(typed)
-        // The key goes from the field too (and from this model, which outlives the window): what's left, if anything.
         if keys.dropped { request = keys.text.filter(\.isLetter).count < 2 ? "" : keys.text }
         if keys.dropped, keys.text.filter(\.isLetter).count < 2 {
             log.notice("assistant: a key typed into the request was dropped; nothing sent")
@@ -108,7 +66,6 @@ final class AssistantModel: ObservableObject {
         let config = config()
         let models = AIConfigSession.knownModels()
         let service = AIConfigSession.service
-        // The AWS profiles' names go to a cloud provider only when the request is about AWS or Bedrock.
         let showsAWS = service.onDevice || AIConfig.mentionsAWS(keys.text)
         log.notice("assistant: request sent (\(keys.text.count) chars, \(service.onDevice ? "on device" : "provider", privacy: .public))")
         working = true
@@ -123,35 +80,29 @@ final class AssistantModel: ObservableObject {
             guard !Task.isCancelled else { return }
             let text = AIConfig.Text(language: env.language)
             do {
-                // Too long for the on-device model: where it goes instead is said before it goes.
                 let answer = try await service.ask(keys.text, context: context, tools: tools) { [weak self] provider in
                     await self?.sentInstead(provider, request: number, text: text)
                 }
                 guard let self, !Task.isCancelled, self.requestNumber == number else { return }
                 self.working = false
-                // Answered on the device: no line.
                 self.notice = answer.instead.map(text.sentInstead)
                 self.show(answer: answer.text, env: env, droppedKey: (keys.dropped, keys.provider))
             } catch {
                 guard let self, !Task.isCancelled, self.requestNumber == number else { return }
                 log.error("assistant: the request failed: \(AllInOneIMEInputController.errorKind(error), privacy: .public)")
                 self.working = false
-                // The line says what the provider asked instead did (or that it isn't set up).
                 self.notice = nil
                 self.message = UIText.describe(error)
             }
         }
     }
 
-    /// Request `number` goes to `provider` instead of the on-device model (too long for it): said while it is on its way,
-    /// unless it was cancelled or replaced since.
     private func sentInstead(_ provider: Provider, request number: Int, text: AIConfig.Text) {
         guard number == requestNumber else { return }
         log.notice("assistant: too long for the on-device model; sent to \(provider.rawValue, privacy: .public) instead")
         notice = text.sentInstead(provider)
     }
 
-    /// The answer checked against the settings as they are now: the preview, or the line that says why not.
     private func show(answer: String, env: AIConfig.Environment, droppedKey: (dropped: Bool, provider: Provider?)) {
         let proposal = try? AIConfig.parse(answer)
         let config = config()
@@ -173,7 +124,6 @@ final class AssistantModel: ObservableObject {
         lines = preview.rows.map { Self.line($0, language: language) }
     }
 
-    /// A row as the page shows it: a key to enter says what Apply does here (the core's row speaks of ⏎ in the panel).
     static func line(_ row: AIConfig.Row, language: String) -> String {
         guard case let .needsKey(provider) = row.status, provider != .bedrock else { return row.text(language: language) }
         let t = InterfaceWords(language: language)
@@ -182,13 +132,10 @@ final class AssistantModel: ObservableObject {
         return row.label + t.tr("：", ": ") + text
     }
 
-    /// Over a preview whose request had a key typed into it: it was dropped before anything was sent.
     static var droppedKeyNote: String {
         tr("别在这里打密钥：它没有发出去。密钥请在「AI」里填", "Don't type keys here: it wasn't sent. Add keys in AI.")
     }
 
-    /// Esc or Cancel while the request is on its way: nothing more comes of it, and the line that says where it went
-    /// instead goes with it.
     func cancelRequest() {
         requestTask?.cancel()
         requestTask = nil
@@ -197,7 +144,6 @@ final class AssistantModel: ObservableObject {
         notice = nil
     }
 
-    /// Cancel on the preview: nothing changes.
     func dismissPreview() {
         preview = nil
         lines = []
@@ -205,17 +151,12 @@ final class AssistantModel: ObservableObject {
         notice = nil
     }
 
-    /// The page shown again: a preview made before the settings changed elsewhere (another page, the menu, a hand edit)
-    /// would apply against values it didn't show, so it goes.
     func dropStalePreview() {
         guard preview != nil, let made = previewConfig, made != config() else { return }
         log.notice("assistant: the settings changed since the preview was made; it's dropped")
         dismissPreview()
     }
 
-    /// Apply: the changes written to the config file (the input method and Settings' other pages read it from there),
-    /// with Undo for ten minutes; a fix's actions done; the key field opened when a provider needs a key (it is entered
-    /// there, never here); Test Connection after the provider changed.
     func apply() {
         guard let preview, preview.canApply else { return }
         self.preview = nil
@@ -233,9 +174,7 @@ final class AssistantModel: ObservableObject {
             }
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
         }
-        // A fix's actions besides the settings: a file tidied, a pack downloaded, a pane opened.
         for action in preview.actions { DoctorSession.perform(action) }
-        // Tidying the file (the repeated languages) writes it too: the other pages read it again.
         if preview.actions.contains(.resaveConfig) { NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil) }
         appliedWritesSettings = !preview.edits.isEmpty
         applied = preview.edits.isEmpty
@@ -247,18 +186,14 @@ final class AssistantModel: ObservableObject {
         DoctorSession.whenEnabled { [weak self] in self?.reprobe() }
     }
 
-    /// "已改 2 项" / "Changed 2 settings".
     static func changed(_ count: Int) -> String { AIConfig.Text(language: UIText.language).applied(count) }
 
-    /// Autocomplete turned on by `edits`: where its text goes now, as its row said (`Autocomplete.Words.destination`),
-    /// after the confirmation; else nothing.
     static func autocompleteOn(_ edits: [AIConfig.Edit]) -> String {
         guard edits.contains(.autocomplete(true)), let config = try? Config.load(from: AIConfigSession.url),
               let destination = Autocomplete.Words(language: UIText.language).destination(config) else { return "" }
         return tr("。", ". ") + destination
     }
 
-    /// Settings' own Test Connection on the config file as it is now; its line under the confirmation.
     private func testConnection() {
         connection = tr("正在测试连接…", "Testing the connection…")
         connectionTests += 1
@@ -271,7 +206,6 @@ final class AssistantModel: ObservableObject {
         }
     }
 
-    /// Undo: the values the last changes replaced, back (within ten minutes); a key changed since is left, and named.
     func undo() {
         let text = AIConfig.Text(language: UIText.language)
         defer {
@@ -285,11 +219,10 @@ final class AssistantModel: ObservableObject {
         }
         do {
             guard let report = try AIConfig.undoing(last, at: AIConfigSession.url, now: AIConfigSession.now()) else {
-                AIConfigSession.lastApplied = nil  // ten minutes have passed: nothing left to undo
+                AIConfigSession.lastApplied = nil
                 undone = text.nothingToUndo
                 return
             }
-            // Only once it's done: an undo that couldn't write can be tried again.
             AIConfigSession.lastApplied = nil
             log.notice("assistant: \(report.undone) changes undone, \(report.skipped.count) changed since and left as they are")
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
@@ -300,7 +233,6 @@ final class AssistantModel: ObservableObject {
         reprobe()
     }
 
-    /// What a new request or apply replaces: the last outcome's lines.
     private func clearOutcome() {
         message = nil
         notice = nil
@@ -313,7 +245,6 @@ final class AssistantModel: ObservableObject {
         }
     }
 
-    /// The card closed: what the last request or apply said goes (Undo with it).
     func dismissOutcome() {
         message = nil
         notice = nil
@@ -323,12 +254,10 @@ final class AssistantModel: ObservableObject {
         appliedWritesSettings = false
     }
 
-    /// Whether there's a request, its preview or what came of it to show.
     var showsChange: Bool {
         working || preview != nil || message != nil || applied != nil || undone != nil || notice != nil
     }
 
-    /// The page shown again: a confirmation whose undo has run out goes.
     func expireUndo() {
         if appliedWritesSettings, !canUndo {
             applied = nil
@@ -337,26 +266,17 @@ final class AssistantModel: ObservableObject {
         }
     }
 
-    // MARK: Check for problems
-
-    /// The quick probes, as the page appears or Settings comes to the front: never a permission asked, a key read or the
-    /// AI called. Not again while they run, nor within two seconds of the last (the page appearing and the window coming
-    /// to the front at once), unless `now`.
     func probe(now: Bool = false) {
         guard !checking, now || lastProbe.map({ Date().timeIntervalSince($0) > 2 }) ?? true else { return }
         run(connection: false)
     }
 
-    /// Check: the probes, then the connection test (it calls the AI provider) where it can tell anything; with a question,
-    /// the model's explanation of the findings.
     func check() {
         checkTask?.cancel()
         checking = false
         run(connection: true)
     }
 
-    /// The probes again after a fix (the last connection result kept while the config is as it was); after Check, when
-    /// it's running.
     private func reprobe() {
         guard !findings.isEmpty else { return }
         guard !checking else {
@@ -376,7 +296,6 @@ final class AssistantModel: ObservableObject {
             explanation = nil
             recommended = []
             questionNote = nil
-            // A key typed into the question never goes out, nor stays in the field.
             let keys = AIConfig.droppingKeys(self.question)
             if keys.dropped {
                 self.question = keys.text.filter(\.isLetter).count < 2 ? "" : keys.text
@@ -388,8 +307,6 @@ final class AssistantModel: ObservableObject {
         let run = probes
         checkTask = Task { @MainActor [weak self] in
             let language = UIText.language
-            // Each check's findings as it ends, the local ones first (what isn't checked yet shows as the last check found
-            // it, or not at all the first time); the connection test last.
             var facts = await DoctorSession.probe { [weak self] partial in
                 guard let self, !Task.isCancelled, self.probes == run else { return }
                 self.findings = Doctor.findings(self.withTested(partial), language: language, keeping: self.findings)
@@ -414,7 +331,6 @@ final class AssistantModel: ObservableObject {
             self.findings = findings
             if !question.isEmpty {
                 do {
-                    // The model reads the findings in English, in the same order as the page's (the fixes' ids match).
                     let english = Doctor.findings(facts, chinese: false)
                     let answer = try await DoctorSession.service.ask(question, findings: english, config: facts.config ?? .default)
                     guard !Task.isCancelled else { return }
@@ -436,7 +352,6 @@ final class AssistantModel: ObservableObject {
         }
     }
 
-    /// `facts` with the last connection test's result while the config and the keys are as they were then.
     private func withTested(_ facts: Doctor.Facts) -> Doctor.Facts {
         guard let tested, let config = facts.config, tested.config == config, tested.keySaved == facts.keySaved else { return facts }
         var facts = facts
@@ -444,25 +359,18 @@ final class AssistantModel: ObservableObject {
         return facts
     }
 
-    /// Every finding is fine: the folded line says "Everything looks good" (else "N more look good").
     var allFine: Bool { !findings.isEmpty && findings.allSatisfy { $0.status == .ok } }
 
-    /// The problems and warnings, a row each, always shown, with their index among all the findings (what Fix and
-    /// Copied go by).
     var issues: [(offset: Int, element: Doctor.Finding)] { findings.enumerated().filter { $0.element.status != .ok } }
 
-    /// What is fine, folded under one line (`fold`) until it is opened (`showsFine`).
     var fine: [(offset: Int, element: Doctor.Finding)] { findings.enumerated().filter { $0.element.status == .ok } }
 
-    /// The line what is fine is folded under: "Everything looks good", else "N more look good"; nil while nothing is.
     var fold: String? {
         let count = fine.count
         guard count > 0 else { return nil }
         return allFine ? tr("一切正常", "Everything looks good") : tr("另外 \(count) 项正常", "\(count) more look good")
     }
 
-    /// Fix on finding `index`: a config fix shows its changes in the preview above (Apply, Undo); the others act at once,
-    /// as they did before. The probes run again after.
     func fix(_ index: Int) {
         guard findings.indices.contains(index), let fix = findings[index].fix else { return }
         switch fix {
@@ -470,7 +378,6 @@ final class AssistantModel: ObservableObject {
             cancelRequest()
             clearOutcome()
             dismissPreview()
-            // The request's own task: Cancel stops it, and a request sent meanwhile replaces it.
             working = true
             requestTask = Task { @MainActor [weak self] in
                 let env = await AIConfigSession.environment("")
@@ -500,7 +407,6 @@ final class AssistantModel: ObservableObject {
         }
         log.notice("assistant: a fix was done")
         lastProbe = nil
-        // A moment for what it started (the input method enabled again, a download) before the probes look again.
         Task { @MainActor [weak self] in
             await DoctorSession.settle(moment: 0.5)
             self?.reprobe()
@@ -509,7 +415,6 @@ final class AssistantModel: ObservableObject {
 
     private func config() -> Config { (try? Config.load(from: AIConfigSession.url)) ?? .default }
 
-    /// Stops what's on its way (the self-test, between its parts).
     func reset() {
         cancelRequest()
         checkTask?.cancel()
@@ -520,8 +425,6 @@ final class AssistantModel: ObservableObject {
     }
 }
 
-/// The search's "Change: …" at the top of the page shown: the request, while it's on its way (Cancel), its preview (Cancel,
-/// Apply), and what came of it (Undo for ten minutes, Done). A fix of the checks that changes settings shows here too.
 struct ChangeCard: View {
     @ObservedObject var assistant: AssistantModel
 
@@ -595,7 +498,6 @@ struct ChangeCard: View {
         }
     }
 
-    /// A change as Settings names it, old → new; a refused part, a key to enter or an action as one line.
     @ViewBuilder private func previewRow(_ row: AIConfig.Row, line: String) -> some View {
         switch row.status {
         case .change:
@@ -612,8 +514,6 @@ struct ChangeCard: View {
     }
 }
 
-/// What the checks found wrong on a page, at its top: a row each, with what its button does ("Add Key…", "Download",
-/// "Open System Settings").
 struct ProblemBanners: View {
     @ObservedObject var assistant: AssistantModel
     let page: SettingsPage
@@ -631,9 +531,6 @@ struct ProblemBanners: View {
     }
 }
 
-/// A finding with its index among all of them (what its button and Copied go by): its status icon, the title with the
-/// detail under it (on a page's banner, `brief`, its one-sentence summary where it has one: Troubleshoot shows the
-/// detail), and its fix at the end.
 struct FindingRow: View {
     @ObservedObject var assistant: AssistantModel
     let finding: Doctor.Finding
@@ -656,7 +553,6 @@ struct FindingRow: View {
         }
     }
 
-    /// What a fix's button says it does, never just "Fix".
     static func title(_ fix: Doctor.Fix) -> String {
         switch fix {
         case .enableInputMethod: return tr("重新启用输入法", "Enable Input Method")
@@ -672,7 +568,6 @@ struct FindingRow: View {
     }
 }
 
-/// About's line under Troubleshoot: everything fine (green), or how many things to look at.
 struct TroubleshootSummary: View {
     @ObservedObject var assistant: AssistantModel
 
@@ -689,8 +584,6 @@ struct TroubleshootSummary: View {
     }
 }
 
-/// About → Troubleshoot…: the setup checked on this Mac (the probes again as it opens), and a question for the AI about
-/// what's wrong; problems and warnings each on a row, what is fine folded under one green line.
 struct TroubleshootSheet: View {
     @ObservedObject var assistant: AssistantModel
     let done: () -> Void
@@ -715,7 +608,6 @@ struct TroubleshootSheet: View {
 
     @ViewBuilder private var checkSection: some View {
         Section {
-            // As the other text fields with a button (API key): the label, the field, the button after it.
             LabeledContent(tr("问题", "Question")) {
                 HStack(spacing: 8) {
                     TextField(text: $assistant.question, prompt: Text(tr("遇到什么问题？（可选）", "What's wrong? (optional)"))) {
@@ -734,8 +626,6 @@ struct TroubleshootSheet: View {
                 Label(explanation, systemImage: "sparkles").labelStyle(StatusLabelStyle(color: .purple))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // Problems and warnings each on a row (problems first); what is fine folded under one green line, opened by
-            // clicking it. Each as Settings' other rows: its status icon, the title with the detail under it, its fix.
             ForEach(assistant.issues, id: \.offset) { index, finding in
                 FindingRow(assistant: assistant, finding: finding, index: index)
             }
@@ -759,7 +649,6 @@ struct TroubleshootSheet: View {
         }
     }
 
-    /// A status icon before a row's title, with a short explanation under the title as System Settings shows them.
     static func statusTitled(_ status: Doctor.Status, _ title: String, _ note: String?) -> some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
@@ -791,7 +680,6 @@ struct TroubleshootSheet: View {
     }
 }
 
-/// A label whose icon has a color of its own and whose title is in the text's; the icon as wide as the other rows' (20).
 private struct StatusLabelStyle: LabelStyle {
     let color: Color
 

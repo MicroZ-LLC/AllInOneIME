@@ -4,11 +4,7 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// What 0.6.6 and earlier learned outside the one local store (`LegacyLearned`): the apps where typos couldn't be fixed
-/// (the defaults) and the suggestion rows picked (suggestion-picks.json), moved into `LearnedStore` at launch, removed
-/// from where they were only once the store's file has them; nothing lost, nothing else touched.
 struct LegacyLearnedTests {
-    /// A folder, defaults and a store of the test's own: the user's are never read.
     final class Place {
         let folder: URL
         let suite = "com.allinoneime.tests.learned.\(UUID().uuidString)"
@@ -44,7 +40,7 @@ struct LegacyLearnedTests {
         place.defaults.set(["com.example.ignores-ranges", "com.example.other"], forKey: LegacyLearned.typosKey)
         try place.writePicks([Self.pick(1), Self.pick(2)])
         let store = place.store()
-        store.recordPick(Self.pick(3))  // picked with this version before the move: after the old ones
+        store.recordPick(Self.pick(3))
 
         #expect(LegacyLearned.move(into: store, defaults: place.defaults, picksURL: place.picksURL) == .moved(typosOff: 2, picks: 2))
         #expect(store.typosOff(in: "com.example.ignores-ranges") && store.typosOff(in: "COM.EXAMPLE.OTHER"))
@@ -52,14 +48,12 @@ struct LegacyLearnedTests {
         #expect(place.defaults.object(forKey: LegacyLearned.typosKey) == nil)
         #expect(!FileManager.default.fileExists(atPath: place.picksURL.path))
 
-        // In the store's file: a new launch has them.
         let again = place.store()
         #expect(again.typosOffApps == ["com.example.ignores-ranges", "com.example.other"])
         #expect(again.picks == [Self.pick(1), Self.pick(2), Self.pick(3)])
         #expect(LegacyLearned.move(into: again, defaults: place.defaults, picksURL: place.picksURL) == .nothingToMove)
     }
 
-    /// An older version run again meanwhile writes them again: moved in at the next launch, added to what is there.
     @Test func whatAnOlderVersionAddedLaterIsMovedInToo() throws {
         let place = try Place()
         let store = place.store()
@@ -69,7 +63,6 @@ struct LegacyLearnedTests {
         #expect(place.store().typosOffApps == ["com.example.first", "com.example.later"])
     }
 
-    /// The store's file can't be written: what was kept the old way stays where it is.
     @Test func nothingIsRemovedWhenTheStoreCantBeWritten() throws {
         let place = try Place()
         let blocker = place.folder.appendingPathComponent("not-a-folder")

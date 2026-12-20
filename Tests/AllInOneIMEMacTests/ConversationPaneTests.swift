@@ -4,21 +4,13 @@ import ApplicationServices
 import Foundation
 import Testing
 
-/// The review of revision 7 (0.7.7, its last bullet): in a chat app only the conversation of the field's pane, else
-/// nothing readable; a pane ends at another pane beside it and at a list reached after other text; a chat whose messages
-/// are no rows stays a conversation (its latest text kept); a thread's composer in a list's item has the items before it
-/// for its messages.
 struct ConversationPaneTests {
     let en = InterfaceWords(language: "en")
     static let slack = "com.tinyspeck.slackmacgap", messages = "com.apple.MobileSMS"
-    /// The chat apps (`AppClass.chat`) review 1's windows are read in: Slack and Messages, and WhatsApp, Signal, LINE and
-    /// Lark/Feishu, whose whole window (its list of chats, their previews too) was read until they were made chat apps.
     static let chatApps = [slack, messages, "net.whatsapp.WhatsApp", "desktop.WhatsApp", "org.whispersystems.signal-desktop",
                            "jp.naver.line.mac", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu",
                            "com.larksuite.larkApp"]
 
-    /// What the reader gives `app` whose focused element is `focused` (`FrontContextWays`): its way's read, the
-    /// conversation, and the window's text where the way may fall back to it.
     func front(_ tree: FixtureTree, focused: Int, app: String) -> FrontContext? {
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
         let read = walk.source(above: focused)
@@ -33,17 +25,12 @@ struct ConversationPaneTests {
         return walk.source(above: try #require(tree.focused))
     }
 
-    /// The elements (by number) whose text `context` holds.
     func elements(_ context: FrontContext?) -> [Int] {
         context.map { FixtureTree.elements(in: $0.text(limit: ReplyContext.Limits.message)).sorted() } ?? []
     }
 
     func elements(_ source: FrontContext.Source?) -> [Int] { elements(source.map { FrontContext(app: "Chat", source: $0) }) }
 
-    // MARK: Review 1: a chat app never falls back to its whole window
-
-    /// 1(a): the field refused (the focus on Slack's page itself, as while its tree wakes; its sidebar's search):
-    /// nothing, not the window with its sidebar's other conversations.
     @Test(arguments: chatApps) func aRefusedFieldInAChatAppGivesNothingNotTheWindow(app: String) throws {
         var (tree, _, _, _) = try FrontContextFixtureTests.slack()
         let sidebar = tree.numbers(in: try #require(tree.first(class: "p-view_contents--sidebar")))
@@ -55,8 +42,6 @@ struct ConversationPaneTests {
         #expect(searched == nil, "the window, its sidebar's \(Set(elements(searched)).intersection(sidebar).sorted()) too")
     }
 
-    /// 1(b): nothing above the field in its pane (the composer first in its dialog; its list not built yet): nothing,
-    /// not the window with the navigation's other conversations.
     @Test(arguments: chatApps) func aPaneWithNothingAboveTheFieldGivesNothingNotTheWindow(app: String) throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -77,8 +62,6 @@ struct ConversationPaneTests {
         #expect(context == nil, "the window, the navigation's \(elements(context)) too")
     }
 
-    /// 1(c): a native chat with two short messages (no conversation's shape): nothing, not the window with its list of
-    /// conversations, which an app that is no chat app gets.
     @Test(arguments: chatApps) func aNativeChatWithTooLittleGivesNothingNotTheWindow(app: String) throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T8|nl=0
@@ -107,10 +90,6 @@ struct ConversationPaneTests {
         #expect(!list.isDisjoint(with: elements(other)), "another app: the window, its list's previews too")
     }
 
-    // MARK: Review 2: what ends the field's pane
-
-    /// The navigation beside the field's pane (no main landmark around the pane) ends it: its one conversation in a list
-    /// never replaces the pane's messages.
     @Test func aNavigationBesideThePaneEndsIt() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -132,8 +111,6 @@ struct ConversationPaneTests {
         #expect(read == [11, 12, 13])
     }
 
-    /// A list reached after the pane's text was read (a list of channels beside the messages, no landmark) ends the pane
-    /// instead of replacing what was read.
     @Test func aListAfterOtherTextEndsThePane() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -154,7 +131,6 @@ struct ConversationPaneTests {
         #expect(read == [10, 11, 12])
     }
 
-    /// A short line between the composer and the list ("Ann is typing…") is no message: the list's rows are read.
     @Test func aTypingLineBeforeTheListIsNoMessage() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -174,8 +150,6 @@ struct ConversationPaneTests {
         #expect(elements(source) == [6, 8])
     }
 
-    /// The NIT: a player's slider just above the composer (a voice note) is no resizer: the pane goes on. A resizer (a
-    /// thin one, or one not shown, as Slack's) ends it.
     @Test func onlyAResizersSliderEndsThePane() throws {
         let player = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -205,10 +179,6 @@ struct ConversationPaneTests {
         #expect(past == nil)
     }
 
-    // MARK: Review 3: a chat with no rows is a conversation
-
-    /// Where nothing tells where a message ends, what was read is a conversation's all the same: its latest text goes
-    /// where little goes (the on-device model's), it goes as a conversation, and only the chip says lines.
     @Test func aChatWithNoRowsKeepsItsLatestTextAsAConversation() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T8|nl=0
@@ -231,9 +201,6 @@ struct ConversationPaneTests {
         #expect(Prompt.withFrontContext("", context, limit: FrontContext.limit(.apple)).contains("kind=\"conversation\""))
     }
 
-    // MARK: Review 6: a composer in a list's item
-
-    /// A thread's composer in the last item of its list: the items before it are its messages, a row each.
     @Test func aComposerInAListsItemHasTheItemsBeforeItForMessages() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -267,8 +234,6 @@ struct ConversationPaneTests {
         #expect(text.split(separator: "\n").map { FixtureTree.elements(in: String($0)).sorted() } == [[8, 10, 11], [13, 15, 16], [18, 20, 21]])
     }
 
-    /// A composer in an item that holds its own conversation before it (a thread among threads): that conversation,
-    /// never the items before it (other threads).
     @Test func aComposerInAnItemWithItsOwnTextNeverReadsTheOtherItems() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -290,10 +255,6 @@ struct ConversationPaneTests {
         #expect(read == [11, 12])
     }
 
-    // MARK: The NIT: a list's DOM ids
-
-    /// A list's DOM ids are asked from its end, a few to tell whether its items tell a message's, and counted with the
-    /// elements visited: not every item's first.
     @Test func aListsIDsAreAskedFromItsEndAndCounted() throws {
         func list(timed: Bool) -> FixtureTree {
             var lines = ["AXWindow (0,0,800,600)", "  AXWebArea (0,0,800,600)", "    AXList (0,0,800,500)"]

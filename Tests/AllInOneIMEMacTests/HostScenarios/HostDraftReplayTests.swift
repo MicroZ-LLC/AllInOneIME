@@ -3,12 +3,6 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// The core's HostDraftTests through the Mac's own reading code, on each of its profiles: a command's draft typed key
-/// by key, and 2000 characters pasted into one with ⌘V, never reach the field's client while they are written: it is
-/// asked to mark nothing and given nothing (`ProfiledTextClient.marks`, `inserts`), and the draft is in the panel's
-/// input line. (No command is run: the replayer's session has the default AI provider. Dictation is the core's alone:
-/// the Mac's shell only records it, `PlatformAction.startVoice`.) The draft on a line of its own: only at the start does
-/// the magic key open the list (owner, 2026-12-03).
 @MainActor
 struct HostDraftReplayTests {
     @Test(arguments: HostProfile.allCases)

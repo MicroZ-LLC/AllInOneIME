@@ -7,7 +7,6 @@ import Darwin
 import Foundation
 import Testing
 
-/// Regression tests for macOS platform safety and reliability fixes.
 struct AuditMacPlatformTests {
     @Test func fileOpenPolicyRevealsNonExecutableRunnableFilesOnAPFS() throws {
         let dir = TestScratch.temporary("audit-mac-09-\(UUID().uuidString)")
@@ -112,8 +111,6 @@ struct AuditMacPlatformTests {
     }
 
     @Test func detachedUpdateSpawnResetsSignalsMaskAndClosesInheritedFDs() throws {
-        // Ignore AND block SIGTERM in the parent so the child only exits on SIGTERM if both POSIX_SPAWN_SETSIGDEF
-        // and POSIX_SPAWN_SETSIGMASK (with an empty mask) are applied.
         let prev = signal(SIGTERM, SIG_IGN)
         defer { _ = signal(SIGTERM, prev) }
         var blockMask = sigset_t()
@@ -123,7 +120,6 @@ struct AuditMacPlatformTests {
         try #require(pthread_sigmask(SIG_BLOCK, &blockMask, &oldMask) == 0)
         defer { _ = pthread_sigmask(SIG_SETMASK, &oldMask, nil) }
 
-        // Create an inheritable pipe (explicitly clear FD_CLOEXEC on write end) to verify POSIX_SPAWN_CLOEXEC_DEFAULT.
         var pipeFDs: [Int32] = [-1, -1]
         try #require(pipe(&pipeFDs) == 0)
         var writeOpen = true
@@ -156,8 +152,6 @@ struct AuditMacPlatformTests {
             waitpid(pid, &ws, 0)
         }
 
-        // Closing the parent's write end must immediately yield EOF on the read end while the child is still running,
-        // proving the child did not inherit the descriptor.
         close(pipeFDs[1])
         writeOpen = false
         var pfd = pollfd(fd: pipeFDs[0], events: Int16(POLLIN | POLLHUP), revents: 0)

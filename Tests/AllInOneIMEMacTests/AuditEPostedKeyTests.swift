@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMEMac
 
 struct AuditEPostedKeyTests {
-    /// IMK may deliver the app's restamped ⌃V before the main queue processes the tap's observation.
-    /// A second delivery with the app's time must still pass, and a new user press must open history.
     @Test func delayedTapDoesNotForgetTheAppsTimestamp() {
         var keys = PostedKeys()
         let control = CGEventFlags.maskControl.rawValue

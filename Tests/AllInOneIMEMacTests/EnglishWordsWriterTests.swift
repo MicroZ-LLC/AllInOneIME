@@ -1,10 +1,6 @@
 import Foundation
 import Testing
 
-/// The English words the input method learns are written into the config file off the main thread
-/// (`EnglishWords.Writer`, whose keeping and draining the core's tests show): what it couldn't write yet is tried again
-/// once the file reads anew and parses, and drained before the input method ends, on SIGTERM (an update, `make install`,
-/// logging out) and when it terminates (the updater's quit). Read from the sources, as the input method can't be run here.
 struct EnglishWordsWriterTests {
     @Test func whatWasLearnedIsDrainedBeforeTheInputMethodEnds() throws {
         let main = try InputMenuWritesTests.source("main.swift")

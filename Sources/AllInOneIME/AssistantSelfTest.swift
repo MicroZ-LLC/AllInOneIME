@@ -2,8 +2,6 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-/// Stands in for the on-device model in the self-test: available, held to the schema, answers with the JSON it's given
-/// (no live AI), and counts the requests.
 final class CannedGuidedModel: AppleGuidedBackend, @unchecked Sendable {
     var answer: String
     private(set) var requests = 0
@@ -26,14 +24,12 @@ final class CannedGuidedModel: AppleGuidedBackend, @unchecked Sendable {
     }
 }
 
-/// Holds whoever waits on it until it opens, cancelled or not.
 final class SelfTestGate: @unchecked Sendable {
     private let lock = NSLock()
     private var isOpen = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
     private var arrived = 0
 
-    /// How many have come to it.
     var arrivals: Int { lock.withLock { arrived } }
 
     func wait() async {
@@ -60,9 +56,6 @@ final class SelfTestGate: @unchecked Sendable {
     }
 }
 
-/// Stands in for the on-device model in the page's checks: a request whose sentence has `marker` in it is too long by
-/// the model's count, given once `gate` opens (cancelled or not, as the framework's count goes on): the user's own
-/// provider is asked instead. Any other is answered with `answer`.
 final class TooLongGuidedModel: AppleGuidedBackend, @unchecked Sendable {
     let marker: String
     let gate: SelfTestGate?
@@ -92,9 +85,6 @@ final class TooLongGuidedModel: AppleGuidedBackend, @unchecked Sendable {
 }
 
 extension SelfTest {
-    /// What Settings → Assistant runs against in the self-test: a config file of its own, a stand-in on-device model,
-    /// made-up apps and keys, a stand-in connection test and fake probes; the key field and the fixes' actions recorded,
-    /// never done. Put back by `restore`.
     @MainActor
     final class AssistantRig {
         let url: URL
@@ -103,7 +93,6 @@ extension SelfTest {
         var performed: [AIConfig.Action] = []
         var tested = 0
         var probed = 0
-        /// What the probes find (the config file as it is now, read with them).
         var facts: (URL) -> Doctor.Facts = { _ in Doctor.Facts() }
         private let saved = (AIConfigSession.url, AIConfigSession.service, AIConfigSession.environment, AIConfigSession.openKeyField,
                              AIConfigSession.testConnection, AIConfigSession.lastApplied, DoctorSession.probe, DoctorSession.perform,
@@ -145,7 +134,6 @@ extension SelfTest {
         }
     }
 
-    /// The made-up setup the checks find: a language pack missing, a typing speed out of range, no key for the provider.
     static func troubledFacts(_ url: URL) -> Doctor.Facts {
         var facts = Doctor.Facts()
         facts.configData = try? Data(contentsOf: url)
@@ -158,7 +146,6 @@ extension SelfTest {
         return facts
     }
 
-    /// The made-up setup with nothing wrong: in use, a key for the provider, the apps it controls allowed, every pack in.
     static func fineFacts(_ url: URL) -> Doctor.Facts {
         var facts = Doctor.Facts()
         facts.configData = try? Data(contentsOf: url)
@@ -172,11 +159,6 @@ extension SelfTest {
         return facts
     }
 
-    /// Settings → Assistant's first section, "Change settings in a sentence", on a config file of the self-test's own with
-    /// a canned answer: the request → the preview (old → new, a refused part with its reason) → Apply writes the file →
-    /// Undo puts it back; a request it can't do is one line; a key typed into the request is never sent (the key field
-    /// opens); a provider change runs Test Connection, its result in the section; a provider without a key opens its key
-    /// field and isn't switched to. The user's config file is never touched.
     static func testAIConfig(snapshotDirectory: URL) {
         section("Settings → Assistant: change settings in a sentence (canned answer)")
         let realBefore = try? Data(contentsOf: Config.userURL)
@@ -199,12 +181,10 @@ extension SelfTest {
             _ = pump(timeout: 5) { !assistant.working }
         }
 
-        // Nothing typed: Preview is off, nothing sent.
         assistant.request = "  "
         assistant.sendRequest()
         check(!assistant.canPreview && model.requests == 0 && assistant.preview == nil, "an empty request sends nothing")
 
-        // The preview: a row per change, old → new, a refused part with its reason; nothing changes yet.
         ask("candidates in a column, no AI in WeChat", """
             {"changes": [{"key": "candidateLayout", "value": "vertical"}, {"key": "appProfiles.*.noAI", "app": "微信", "value": true},
                          {"key": "customCommands", "value": []}], "note": "竖排候选，微信里不用 AI。"}
@@ -215,7 +195,6 @@ extension SelfTest {
         check(assistant.preview?.note == "竖排候选，微信里不用 AI。" && rig.file().candidateLayout == .horizontal,
               "its note shows; nothing changed before Apply")
 
-        // Apply: written to the file, "已改 2 项" with Undo.
         assistant.apply()
         let applied = rig.file()
         check(applied.candidateLayout == .vertical && applied.profile(for: "com.tencent.xinWeChat")?.noAI == true,
@@ -224,14 +203,12 @@ extension SelfTest {
               "the section says what changed and offers Undo (\(assistant.applied ?? "-"))")
         check(rig.tested == 0, "no Test Connection when the provider didn't change")
 
-        // Undo: the values those keys had, back.
         assistant.undo()
         let undone = rig.file()
         check(undone.candidateLayout == .horizontal && undone.appProfiles.isEmpty, "Undo puts back exactly what changed")
         check(assistant.undone == "已撤销刚才的设置修改" && assistant.applied == nil && !assistant.canUndo,
               "and says so (\(assistant.undone ?? "-"))")
 
-        // Undo of a key changed since: left as it is, and named.
         ask("translate into English and French", #"{"changes": [{"key": "outputLanguages", "value": ["en", "fr"]}]}"#)
         assistant.apply()
         var changed = rig.file()
@@ -243,12 +220,10 @@ extension SelfTest {
               "Undo leaves a setting changed since, and names it (\(assistant.undone ?? "-"))")
         try? start.write(to: rig.url)
 
-        // Cancel: nothing changes.
         ask("translate into English and French", #"{"changes": [{"key": "outputLanguages", "value": ["en", "fr"]}]}"#)
         assistant.dismissPreview()
         check(assistant.preview == nil && rig.file().outputLanguages == [.english, .chinese], "Cancel on the preview changes nothing")
 
-        // A preview made before the settings changed elsewhere goes when the page shows again; one still current stays.
         ask("translate into English and French", #"{"changes": [{"key": "outputLanguages", "value": ["en", "fr"]}]}"#)
         assistant.dropStalePreview()
         let kept = assistant.preview != nil
@@ -259,22 +234,18 @@ extension SelfTest {
         check(kept && assistant.preview == nil, "a preview stays while the settings are as they were, and goes once they changed elsewhere")
         try? start.write(to: rig.url)
 
-        // Nothing it can do: one line.
         ask("install the weather plugin", #"{"changes": [{"key": "plugins", "value": []}]}"#)
         check(assistant.preview == nil && assistant.message == "✕ plugins：请到设置里对应的那一页改",
               "a refused request is one line (\(assistant.message ?? "-"))")
-        // An app's starting input, as an earlier version set it: refused, saying it is learned; nothing written.
         ask("微信里用中文", #"{"changes": [{"key": "appProfiles.*.inputLanguage", "app": "微信", "value": "zh"}]}"#)
         check(assistant.preview == nil && assistant.message == "✕ 按 App · 微信 · 开始的输入语言：这是学出来的：在这个 App 里打字前用 Shift 切换，连续两次就记住"
               && rig.file().appProfiles.isEmpty, "an app's starting input isn't set here: the line says it's learned (\(assistant.message ?? "-"))")
-        // The model as the rules ask: nothing changed, its note says why.
         ask("微信里用英文开始", #"{"changes": [], "note": "微信从哪种输入开始是学出来的：在微信里打字前用 Shift 切换，连续两次。"}"#)
         check(assistant.preview == nil && assistant.message == "微信从哪种输入开始是学出来的：在微信里打字前用 Shift 切换，连续两次。",
               "an answer that changes nothing says why in one line (\(assistant.message ?? "-"))")
         ask("make it nice", "not json")
         check(assistant.message == "没能把这句话变成设置", "an answer that isn't settings is one line (\(assistant.message ?? "-"))")
 
-        // A key typed into the request: never sent; the key field opens instead.
         let requests = model.requests
         assistant.request = "sk-ant-" + "api03-abcdefghijklmnopqrstuvwxyz0123456789"
         assistant.sendRequest()
@@ -282,7 +253,6 @@ extension SelfTest {
               "a key typed into the request isn't sent; the key field opens (\(rig.opened))")
         check(assistant.request.isEmpty, "and it doesn't stay in the field")
 
-        // A key with other words: the words go, the key doesn't (nor stays in the field); the preview says so.
         let key = "sk-ant-" + "api03-abcdefghijklmnopqrstuvwxyz0123456789"
         ask("candidates in a column " + key, #"{"changes": [{"key": "candidateLayout", "value": "vertical"}]}"#)
         check(model.requests == requests + 1 && !(model.prompts.last ?? key).contains(key) && assistant.preview?.droppedKey == true
@@ -290,14 +260,12 @@ extension SelfTest {
               "a key mixed into a request is dropped before it's sent and from the field; the preview says so (\(assistant.request))")
         assistant.dismissPreview()
 
-        // A provider change: applied, then Test Connection, its result in the section.
         ask("use Claude", #"{"changes": [{"key": "provider", "value": "anthropic"}]}"#)
         assistant.apply()
         _ = pump(timeout: 3) { assistant.connection?.hasPrefix("✓") == true }
         check(rig.file().provider == .anthropic && rig.tested == 1 && assistant.connection == "✓ 连接正常：0.8 s: Hello",
               "a provider change runs Test Connection, its result under the confirmation (\(assistant.connection ?? "-"))")
 
-        // A provider without a key isn't switched to: its row says so; Apply applies the rest and opens its key field.
         ask("use Gemini, candidates in a column",
             #"{"changes": [{"key": "provider", "value": "gemini"}, {"key": "candidateLayout", "value": "vertical"}]}"#)
         check(assistant.lines == ["候选排列：横排 → 竖排", "Gemini API 需要 API key：点「应用」后在「AI」里填（不会发给 AI）"],
@@ -306,7 +274,6 @@ extension SelfTest {
         check(rig.file().provider == .anthropic && rig.file().candidateLayout == .vertical && rig.opened == [.anthropic, .gemini]
               && rig.tested == 1, "Apply applies the rest and opens Gemini's key field; the provider stays (\(rig.opened))")
 
-        // In English.
         UIText.choice = .english
         try? start.write(to: rig.url)
         ask("translate into English and French, no AI in WeChat, candidates in a column", Self.assistantChanges)
@@ -329,15 +296,10 @@ extension SelfTest {
         testAppInsertOff(snapshotDirectory: snapshotDirectory)
     }
 
-    /// The line over the preview that says the request went to the user's own provider (too long for the on-device
-    /// model) is that request's alone: one cancelled, or replaced by another, while the model was still counting it says
-    /// nothing when it gets to the provider, over the next one's preview or after; Cancel takes the line away with the
-    /// request; a request answered on the device has none. The provider is never reached (its credentials are held,
-    /// then refused).
     static func testSentInsteadIsTheRequestsOwn(snapshotDirectory: URL) {
         var start = settings
         start.provider = .bedrock
-        start.candidateLayout = .horizontal  // the canned answer changes it, whatever sections before left
+        start.candidateLayout = .horizontal
         let rig = AssistantRig(snapshotDirectory, name: "assistant-instead.json", config: start)
         UIText.choice = .english
         let credentials = SelfTestGate()
@@ -356,8 +318,6 @@ extension SelfTest {
         let assistant = AssistantModel()
         defer { assistant.reset() }
 
-        // Replaced while the model counted it: the next request is answered on the device, and the first, too long, says
-        // nothing over its preview.
         let replaced = SelfTestGate()
         use(TooLongGuidedModel(marker: "slowly", gate: replaced, answer: canned))
         assistant.request = "candidates in a column, slowly"
@@ -373,7 +333,6 @@ extension SelfTest {
               "a request replaced while the model counted it says nothing over the next one's preview (\(assistant.notice ?? "no line"); "
                   + "\(assistant.lines), \(assistant.message ?? "no message"))")
 
-        // Cancelled while the model counted it: nothing after.
         let cancelled = SelfTestGate()
         use(TooLongGuidedModel(marker: "slowly", gate: cancelled, answer: canned))
         assistant.request = "candidates in a column, slowly"
@@ -385,7 +344,6 @@ extension SelfTest {
         check(cancelled.arrivals == 1 && assistant.notice == nil && !assistant.working && assistant.preview == nil && assistant.message == nil,
               "a request cancelled while the model counted it says nothing after (\(assistant.notice ?? "no line"))")
 
-        // Cancelled on its way to the provider: the line goes with it.
         use(TooLongGuidedModel(marker: "slowly", answer: canned))
         assistant.request = "candidates in a column, slowly"
         assistant.sendRequest()
@@ -399,8 +357,6 @@ extension SelfTest {
               "Cancel on the way to the provider takes the line that says so away, and nothing comes after (said: \(said), gone: \(gone))")
     }
 
-    /// The settings the page's images are made from: made-up, never the user's (a provider without a key, a typing speed
-    /// out of range, Korean without its pack).
     static var assistantSampleConfig: Config {
         var config = Config.default
         config.provider = .anthropic
@@ -411,20 +367,13 @@ extension SelfTest {
         return config
     }
 
-    /// The settings pages as the owner simplified them (0.7.4): the candidate layout on Input and the previous per-app
-    /// settings on Advanced; what has no row of its own any more (how many texts the clipboard history keeps, iCloud's
-    /// learned words, a new version's notification) shown where it was only once set otherwise, with Restore Default;
-    /// Suggestions' More… and Commands' Folders and sources… folded until something is set there; Words to hide only
-    /// while hiding is on; @agent's On this Mac only for an agent not installed; the four links in one row; and the
-    /// search finding each of them on its page. `shown`: the texts of `model`'s page in a window, as VoiceOver finds them.
     static func testSimplifiedPages(_ model: SettingsModel, shown: (SettingsPage) -> [String]) {
         let saved = model.config
         defer { (model.config, model.spot) = (saved, nil) }
         func has(_ texts: [String], _ text: String) -> Bool { texts.contains { $0.contains(text) } }
 
-        // The search: each still found, on its page.
         var previous = saved
-        previous.appProfiles = ["com.apple.mail": AppProfile(typeOut: true)]  // a previous per-app setting
+        previous.appProfiles = ["com.apple.mail": AppProfile(typeOut: true)]
         let found: [(String, SettingsSpot, SettingsPage)] = [
             ("横排", .candidateLayout, .common), ("keep", .clipboardHistory, .common), ("notify", .updates, .about),
             ("icloud learned words", .iCloudSync, .interface), ("codename", .wordsToHide, .privacy),
@@ -436,7 +385,6 @@ extension SelfTest {
         }.map(\.0)
         check(missed.isEmpty, "the search finds what moved or was folded, each on its page (missed: \(missed))")
 
-        // What opens by itself.
         var more = Config.default
         let foldedMore = !SuggestionsSection.opensByItself(more, spot: nil) && SuggestionsSection.opensByItself(more, spot: .appInserts)
         more.suggestionsInsert = .title
@@ -454,15 +402,12 @@ extension SelfTest {
               && ExtensionSourcesSection.opensByItself(fresh, updates: 0, error: false, spot: .extensionSources),
               "Commands' Folders and sources… folded by default; open with a source, an error, or the search pointing into it")
 
-        // Common and Advanced.
         model.config = previous
         let common = shown(.common), advanced = shown(.advanced)
         check(has(common, SettingsSpot.candidateLayout.title) && !has(advanced, SettingsSpot.candidateLayout.title)
               && has(advanced, SettingsSpot.previousAppSettings.title),
               "the candidate layout on Common, not Advanced; the previous per-app settings on Advanced")
 
-        // Common's clipboard history's length and Interface and sync's iCloud learned words, set otherwise, with Restore
-        // Default; Suggestions' Insert and In these apps under More…, folded until the search points at them.
         model.config = saved
         model.config.clipboardHistoryLimit = 50
         model.config.iCloudSync = ICloudSyncSettings(enabled: true, learnedWords: false)
@@ -482,7 +427,6 @@ extension SelfTest {
               && has(folded, tr("更多…", "More…", key: "settings.more")) && has(unfolded, SettingsSpot.appInserts.title),
               "Suggestions: Insert and In these apps under More…, folded; the search opens it")
 
-        // About: a new version's notification turned off, with Restore Default; the links in one row.
         model.config = saved
         model.config.notifiesUpdates = false
         model.spot = .updates
@@ -495,7 +439,6 @@ extension SelfTest {
                   .allSatisfy { has(links, $0) },
               "About: a new version's notification turned off shows with Restore Default; the four links")
 
-        // Privacy: Words to hide only while hiding is on.
         model.config = saved
         model.config.redaction.enabled = false
         let notHiding = shown(.privacy)
@@ -504,7 +447,6 @@ extension SelfTest {
         check(!has(notHiding, SettingsSpot.wordsToHide.title) && has(hiding, SettingsSpot.wordsToHide.title),
               "Privacy: Words to hide only while hiding sensitive information is on")
 
-        // Commands: @agent's On this Mac only for an agent not installed.
         model.config = saved
         model.config.agent = .claude
         let program = AgentKind.claude.program() ?? "claude"
@@ -518,9 +460,6 @@ extension SelfTest {
               "@agent: On this Mac only when the agent chosen isn't installed")
     }
 
-    /// Settings → Assistant as its images show it, in the interface language: the canned answer's preview over the
-    /// made-up findings (`troubledFacts`; `fine`: `fineFacts`, the typing speed in range; `noAccessibility`: with
-    /// Accessibility not allowed, its list of what doesn't work fully), all from `rig`'s stand-ins and config file.
     static func sampleAssistant(_ rig: AssistantRig, fine: Bool = false, noAccessibility: Bool = false) -> AssistantModel {
         let facts: (URL) -> Doctor.Facts = fine ? fineFacts : troubledFacts
         rig.facts = noAccessibility ? { var shown = facts($0); shown.accessibility = .denied; return shown } : facts
@@ -534,7 +473,6 @@ extension SelfTest {
             rig.model.answer = assistantChanges
             shown.request = "翻译成英语和法语，微信里不用 AI，候选竖排"
         } else {
-            // In English, nothing Chinese: translating into German before, Spanish and French after.
             var config = (try? Config.load(from: rig.url)) ?? assistantSampleConfig
             config.setOrder([OutputLanguage.english, OutputLanguage("de")])
             try? config.write(to: rig.url)
@@ -548,23 +486,16 @@ extension SelfTest {
         return shown
     }
 
-    /// The canned answer the page's images show: three changes.
     static let assistantChanges = """
         {"changes": [{"key": "outputLanguages", "value": ["en", "fr"]}, {"key": "appProfiles.*.noAI", "app": "WeChat", "value": true},
                      {"key": "candidateLayout", "value": "vertical"}]}
         """
 
-    /// The English images' canned answer: three changes, none of them about Chinese.
     static let assistantChangesInEnglish = """
         {"changes": [{"key": "outputLanguages", "value": ["es", "fr"]}, {"key": "iCloudSync.enabled", "value": true},
                      {"key": "candidateLayout", "value": "vertical"}]}
         """
 
-    /// Settings → Assistant's second section, "Check for problems", with fake probes on a config file of the self-test's
-    /// own: the quick probes alone (no connection test), problems first; a config fix shows in the first section's preview
-    /// and applies and undoes like a request; the other fixes act at once (recorded here, never done), the key's opens the
-    /// key field; Check runs the connection test, and with a question the model's explanation (a stand-in on-device
-    /// model); problems and warnings each a row, what is fine folded under one line. The user's config is never touched.
     static func testDoctor(snapshotDirectory: URL) {
         section("Settings → Assistant: check for problems (fake probes)")
         let realBefore = try? Data(contentsOf: Config.userURL)
@@ -592,7 +523,6 @@ extension SelfTest {
         check(rig.tested == 0 && assistant.connectionTests == 0, "the probes never run the connection test")
         func index(_ prefix: String) -> Int { assistant.findings.firstIndex { $0.text(chinese: true).hasPrefix(prefix) } ?? -1 }
 
-        // The typing speed's fix: in the first section's preview, applied, then undone.
         assistant.fix(index("✗ 打字速度"))
         _ = pump(timeout: 5) { assistant.preview != nil }
         check(assistant.lines == ["打字速度：每秒 100 个字 → 每秒 16 个字"] && rig.file().typeOutRate == 100,
@@ -605,15 +535,12 @@ extension SelfTest {
         check(rig.file().typeOutRate == 100, "Undo puts it back")
         probed()
 
-        // The pack's fix acts at once (recorded here): no preview.
         assistant.fix(index("✗ 韩语语言包"))
         check(rig.performed == [.downloadPack(.korean)] && assistant.preview == nil, "a pack's fix downloads it at once (\(rig.performed))")
-        // The provider without a key: Settings at its key field, nothing else.
         assistant.fix(index("✗ AI 服务"))
         check(rig.opened == [.anthropic] && rig.file().provider == .anthropic, "the key's fix opens Settings at the key field (\(rig.opened))")
         _ = pump(timeout: 1) { !assistant.checking && rig.probed >= 4 }
 
-        // Check with a question: the connection test (a key now), then the model's explanation.
         rig.facts = { url in
             var facts = troubledFacts(url)
             facts.keySaved = [.anthropic: true]
@@ -630,7 +557,6 @@ extension SelfTest {
               && assistant.recommended == assistant.findings.filter { $0.title.hasPrefix("打字速度") }.compactMap(\.fix),
               "the question is answered on device, its fix marked (\(assistant.explanation ?? "-"), \(assistant.recommended.count))")
 
-        // A key typed into the question: never sent, nor left in the field.
         let key = "sk-ant-" + "api03-abcdefghijklmnopqrstuvwxyz0123456789"
         assistant.question = "why does " + key + " fail"
         assistant.check()
@@ -638,7 +564,6 @@ extension SelfTest {
         check(model.requests == 2 && !(model.prompts.last ?? key).contains(key) && !assistant.question.contains(key)
               && assistant.questionNote != nil, "a key typed into the question isn't sent, and leaves the field (\(assistant.question))")
 
-        // A command to copy: Copied for a moment.
         rig.facts = { url in
             var facts = troubledFacts(url)
             facts.recentErrors = []
@@ -665,8 +590,6 @@ extension SelfTest {
             check(false, "an expired SSO sign-in's finding offers its command to copy (\(assistant.findings.map { $0.text(chinese: false) }))")
         }
 
-        // Problems and warnings each a row, never folded; what is fine folded under one line, at first; opened, it stays
-        // so while the probes run again.
         let passed = assistant.findings.filter { $0.status == .ok }
         check(!assistant.showsFine && !passed.isEmpty && assistant.fold == "另外 \(passed.count) 项正常"
               && assistant.fine.map(\.element) == passed
@@ -693,14 +616,6 @@ extension SelfTest {
         check(!assistant.showsFine, "reset folds it again")
     }
 
-    /// The settings window (Settings v2): six pages in the sidebar, in order, opened on General, no Assistant or Apps
-    /// page; the probes run as it opens (never the connection test), and what they find wrong is a banner at the top of
-    /// its page, its fix saying what it does (never just "Fix"), and a dot on the page's row; the sidebar's search finds
-    /// rows at once (typing sends nothing), shows the one chosen on its page, and its last row, "Change: …", asks the AI
-    /// as "Change settings in a sentence" did (the preview at the top of the page, Apply); a setting no longer shown, set
-    /// otherwise than its default, shows with Restore Default; Troubleshoot's checks as VoiceOver finds them, what is fine
-    /// folded until a click opens it; and the images in both languages, light and dark (`assistant*.png`: the search's
-    /// Change; `settings-problem*.png`: a banner and its dot).
     static func testSettingsPages(snapshotDirectory: URL) {
         section("Settings: the pages, the search, banners, Restore Default")
         let start = assistantSampleConfig
@@ -716,14 +631,10 @@ extension SelfTest {
               && SettingsSpot.search("诊断", trigger: "@", config: start).first == .troubleshoot,
               "searching for doctor or 诊断 finds About → Troubleshoot")
 
-        // VoiceOver's view of a window: SwiftUI builds the views' accessibility for an assistive app only, which says so
-        // with `AXEnhancedUserInterface` on the app: set here on this process's own, by its selector (AppKit has no API
-        // for it), and off again after.
         func enhanced(_ on: Bool) {
             _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: on as NSNumber, with: "AXEnhancedUserInterface")
         }
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
-        // A table's rows (the sidebar's pages) are its `accessibilityRows`, besides its children.
         func nodes(_ node: NSObject) -> [NSObject] {
             let children = ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []) + ((ax(node, "accessibilityRows") as? [NSObject]) ?? [])
             return [node] + children.flatMap(nodes)
@@ -745,14 +656,12 @@ extension SelfTest {
         enhanced(true)
         defer { enhanced(false) }
 
-        // A window opened with no page asked for: Common, its probes, no connection test.
         let assistant = AssistantModel()
         let model = SettingsModel(configURL: rig.url, persists: false)
         let window = open(SettingsView(model: model, assistant: assistant))
         _ = pump(timeout: 5) { !assistant.findings.isEmpty && !assistant.checking }
         _ = pump(timeout: 0.8) { false }
         let shown = texts(window)
-        // The sidebar's rows: an outline whose rows don't list their texts as children; each row's view does.
         func sidebar(_ window: NSWindow) -> [String] {
             guard let outline = nodes(window).first(where: { $0 is NSOutlineView }) as? NSOutlineView else { return [] }
             return (0..<outline.numberOfRows).flatMap { row -> [String] in
@@ -772,22 +681,17 @@ extension SelfTest {
               "Settings opens on Common: the input languages and Translate to there; fuzzy pinyin in Input and keys")
         check(rig.probed >= 1 && !assistant.findings.isEmpty && rig.tested == 0 && assistant.connectionTests == 0,
               "its probes ran as it opened (\(rig.probed)), never the connection test")
-        // The made-up problems: Common's (the input method, if any, and Korean's pack) on its banner; AI's (no key) only
-        // a dot on its row here.
         let common = assistant.issues.filter { SettingsPage.of($0.element.area) == .common }.map(\.element)
         check(common.allSatisfy { shown.contains($0.title) }
               && rows.contains(SettingsPage.ai.title + tr("：", ": ") + tr("有问题", "Has a problem"))
               && !shown.contains(tr("修复", "Fix")),
               "Common's problems on its banner, a dot on AI's row (no key), no button just \"Fix\" (\(common.map(\.title)); "
                   + "banner \(common.allSatisfy { shown.contains($0.title) }), rows \(rows), Fix \(shown.contains(tr("修复", "Fix"))))")
-        // A pack's problem is Common's, with the input languages (its banner there); its button says Download.
         let download = assistant.issues.map(\.element).first { if case .downloadPack = $0.fix { return true } else { return false } }
         check(download.map { SettingsPage.of($0.area) == .common && $0.fix.map(FindingRow.title) == tr("下载", "Download") } == true,
               "the pack's problem on Common, its button says Download")
         close(window)
 
-        // AI: the provider's problem on its banner, its button Add Key…; a setting no longer shown, set otherwise than its
-        // default, on its row with Restore Default, which restores it.
         model.config.maxTokens = 3000
         let ai = open(SettingsView(model: model, page: .ai, assistant: assistant))
         _ = pump(timeout: 1) { false }
@@ -806,7 +710,6 @@ extension SelfTest {
         _ = pump(timeout: 1) { model.config.maxTokens == Config.default.maxTokens }
         check(model.config.maxTokens == Config.default.maxTokens, "Restore Default puts the default back (\(model.config.maxTokens))")
         close(ai)
-        // The pages as the owner simplified them (0.7.4), each in a window of its own, scrolled to `model.spot` if set.
         testSimplifiedPages(model) { page in
             let window = open(SettingsView(model: model, page: page, assistant: assistant), height: 900)
             _ = pump(timeout: 1) { false }
@@ -814,8 +717,6 @@ extension SelfTest {
             return texts(window)
         }
 
-        // The search: typed into, it lists rows at once and sends nothing; the row chosen shows on its page; Return on
-        // "Change: …" (the only row when nothing matches) asks the AI, the preview at the top of the page.
         let search = open(SettingsView(model: model, assistant: assistant))
         _ = pump(timeout: 0.6) { false }
         func textFields(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(textFields) }
@@ -854,8 +755,6 @@ extension SelfTest {
         assistant.dismissPreview()
         close(search)
 
-        // Troubleshoot's checks: the problems' rows, then what is fine folded under one line, a disclosure, collapsed; a
-        // click on its title opens it (the ✓ rows under it), one on its chevron folds it again.
         let sheet = open(TroubleshootSheet(assistant: assistant) {}, height: 560)
         _ = pump(timeout: 2) { !assistant.checking }
         _ = pump(timeout: 0.5) { false }
@@ -882,7 +781,6 @@ extension SelfTest {
         }
         let issues = assistant.issues.map(\.element.title)
         let passed = assistant.fine.map(\.element.title).filter { !issues.contains($0) }
-        /// The problems' rows above the line, which says how many more are fine.
         func above(_ seen: Shown) -> Bool {
             !issues.isEmpty && seen.label?.contains(assistant.fold ?? "-") == true
                 && issues.allSatisfy { title in seen.texts.firstIndex(of: title).map { $0 < seen.fold ?? 0 } ?? false }
@@ -900,8 +798,6 @@ extension SelfTest {
               "a click on its chevron folds it again (\(String(describing: closed.expanded)))")
         close(sheet)
 
-        // The images: the search's Change with its preview, and a page's banner with its dot, in Chinese and English,
-        // light and dark.
         for (language, suffix) in [("zh", ""), ("en", "-en")] {
             UIText.choice = language
             try? start.write(to: rig.url)
@@ -926,12 +822,6 @@ extension SelfTest {
         }
     }
 
-    /// A key row never removes a key, and says whether there is one. Settings opened at the key of the provider in use
-    /// (as Settings → Assistant opens it) shows its paste field; ⏎ on it empty, the focus moved on and the window closed: every key
-    /// is still there. An empty or blank save does nothing; only Remove…, confirmed (`removeKey`), removes one, and only
-    /// that one. Another provider's key opens the key sheet instead (nothing of it on this page): Esc changes nothing,
-    /// Save keeps the key without switching, Save and Use switches and runs Test Connection. In an in-memory keychain:
-    /// the user's is never touched.
     static func testKeyFieldsKeepKeys(snapshotDirectory: URL) {
         let url = snapshotDirectory.appendingPathComponent("keyfields-config.json")
         let saved = (APIKeys.keychain, AIConfigSession.keySource, SettingsModel.looksUpKeys, SettingsModel.connectionTest)
@@ -940,7 +830,7 @@ extension SelfTest {
         defer {
             (APIKeys.keychain, AIConfigSession.keySource, SettingsModel.looksUpKeys, SettingsModel.connectionTest) = saved
             try? FileManager.default.removeItem(at: url)
-            _ = secureInputGoes()  // a key field's, if it had the focus
+            _ = secureInputGoes()
         }
         try? APIKeys.save("sk-selftest-gemini-0001", for: .gemini)
         try? APIKeys.save("sk-selftest-openai-0002", for: .openai)
@@ -965,8 +855,6 @@ extension SelfTest {
               "the row says the key is saved, with its last 4 characters (\(model.keyStatus(.gemini)))")
         func keys() -> [String?] { [store.read("gemini"), store.read("openai"), store.read("anthropic")] }
         let all: [String?] = ["sk-selftest-gemini-0001", "sk-selftest-openai-0002", nil]
-        /// A key pressed in `target`: its first responder gets it, or, as a key equivalent (Esc, ⌘⏎), the button that has it
-        /// (the window needn't be the key window: the self-test may not be the active app).
         func key(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [], in target: NSWindow, equivalent: Bool = false) {
             for type in [NSEvent.EventType.keyDown, .keyUp] {
                 guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags,
@@ -980,27 +868,24 @@ extension SelfTest {
         func type(_ text: String, in target: NSWindow) {
             for character in text { key(String(character), character == "-" ? 0x1B : keyCodes[character] ?? 0, in: target) }
         }
-        /// Settings → Assistant asking for `provider`'s key: the sheet once it's up (another provider), else nil.
         func ask(_ provider: Provider) -> NSWindow? {
             NotificationCenter.default.post(name: .allInOneIMEFocusAPIKey, object: nil, userInfo: ["provider": provider.rawValue])
-            if provider == .gemini {  // the one in use: its own row
+            if provider == .gemini {
                 _ = pump(timeout: 1) { window.firstResponder is NSText }
                 return nil
             }
             _ = pump(timeout: 3) { window.attachedSheet != nil }
-            _ = pump(timeout: 0.5) { false }  // its field focused
+            _ = pump(timeout: 0.5) { false }
             return window.attachedSheet
         }
 
-        // The provider in use: its own row, the paste field focused; ⏎ on it empty, then Tab away.
         _ = ask(.gemini)
-        let focused = window.firstResponder is NSText  // a field editor: the paste field has the focus
+        let focused = window.firstResponder is NSText
         key("\r", 0x24, in: window)
         key("\t", 0x30, in: window)
         check(focused && window.attachedSheet == nil && keys() == all,
               "the key of the provider in use: its own row's paste field (focused: \(focused)); ⏎ on it empty removes nothing")
 
-        // Another provider: the sheet. ⏎ on it empty saves nothing; Esc closes it and changes nothing.
         let sheet = ask(.openai)
         check(sheet != nil && provider() == .gemini, "another provider's key opens the key sheet, the provider stays")
         if let sheet {
@@ -1010,7 +895,6 @@ extension SelfTest {
         }
         check(sheet != nil && window.attachedSheet == nil && keys() == all && provider() == .gemini, "Esc closes the sheet and changes nothing")
 
-        // Save (⏎): the key kept, no switch.
         let saving = ask(.anthropic)
         if let saving {
             type("sk-selftest-claude-0003", in: saving)
@@ -1020,7 +904,6 @@ extension SelfTest {
         check(saving != nil && window.attachedSheet == nil && store.read("anthropic") == "sk-selftest-claude-0003" && provider() == .gemini
               && tested == 0, "Save keeps the key and doesn't switch (\(provider().rawValue))")
 
-        // Save and Use (⌘⏎): kept, switched to, Test Connection run.
         let using = ask(.openai)
         if let using {
             type("sk-selftest-openai-0004", in: using)
@@ -1029,7 +912,7 @@ extension SelfTest {
         }
         check(using != nil && window.attachedSheet == nil && store.read("openai") == "sk-selftest-openai-0004" && provider() == .openai
               && tested == 1, "Save and Use keeps the key, switches to it and runs Test Connection (\(provider().rawValue), \(tested))")
-        if let open = window.attachedSheet { window.endSheet(open) }  // whatever failed above: not left up
+        if let open = window.attachedSheet { window.endSheet(open) }
 
         window.close()
         _ = pump(timeout: 0.3) { false }
@@ -1042,9 +925,6 @@ extension SelfTest {
         check(keys() == [nil, "sk-selftest-openai-0004", "sk-selftest-claude-0003"], "Remove…, confirmed, removes that key only")
     }
 
-    /// Settings → AI Provider says in each key's row whether it is set, from the lookup Settings → Assistant's checks use
-    /// too (a stand-in here: the user's keychain is never asked): a key in the keychain is "✓ Saved · ends in a1b2"
-    /// (its last 4 kept with it, not read), one in the shell names its variable, none is "No API key yet".
     static func testKeyStatus(snapshotDirectory: URL) {
         let url = snapshotDirectory.appendingPathComponent("keys-config.json")
         let saved = (AIConfigSession.keySource, SettingsModel.looksUpKeys, APIKeys.keychain)
@@ -1052,7 +932,6 @@ extension SelfTest {
             (AIConfigSession.keySource, SettingsModel.looksUpKeys, APIKeys.keychain) = saved
             try? FileManager.default.removeItem(at: url)
         }
-        // The keychain in memory: OpenAI's key saved (its last 4 kept), Claude's in the shell, Gemini's nowhere.
         APIKeys.keychain = .inMemory()
         try? APIKeys.save("sk-selftest-openai-a1b2", for: .openai)
         AIConfigSession.keySource = { $0 == .openai ? .keychain : $0 == .anthropic ? .environment("ANTHROPIC_API_KEY") : .none }
@@ -1068,8 +947,6 @@ extension SelfTest {
         check(keyed == [.openai, .anthropic], "Settings → Assistant's checks see the same keys (\(keyed))")
     }
 
-    /// Settings deletes the questions kept only when its switch turns "Remember recent questions" off, never when the
-    /// window reads the config again with it off (as Settings → Assistant writes it, which may still be undone).
     static func testRememberQuestionsReload(snapshotDirectory: URL) {
         let url = snapshotDirectory.appendingPathComponent("remember-config.json")
         defer {

@@ -3,9 +3,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Quick (速成, `PinyinScheme.quick`) in what the Mac shell and the release are made of, as Wubi 86's are
-/// (WubiRepositoryTests): the settings search's words, the data the Makefile fetches and the Chinese pack carries (not
-/// the app: its Cangjie table's header says GPL), the notices (with what that header says), the documentation.
 struct QuickRepositoryTests {
     private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent()
@@ -41,7 +38,6 @@ struct QuickRepositoryTests {
         #expect(makefile.contains(#"EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh"#), "the pack has it")
         #expect(makefile.contains("pack: $(RIME_BUILT) $(QUICK_BUILT)") && makefile.contains("AUX_CODE_PACK_TABLE := cangjie5_quick_code.txt"))
         #expect(makefile.contains("deps: ") && makefile.contains("$(QUICK_BUILT) $(AUX_CODE_BUILT)"), "make deps fetches it")
-        // The disk image has no Quick data, so no license of its own for it.
         #expect(try !read("Scripts/make-dmg.sh").contains("Quick"))
         #expect(try !read("Resources/DMG-ReadMe.txt").contains("Quick"))
         let notices = try read("THIRD_PARTY_NOTICES.md")
@@ -50,9 +46,6 @@ struct QuickRepositoryTests {
         #expect(notices.contains(#"says "License: GPL""#), "the Cangjie table's header is noted")
     }
 
-    /// `make deps`, `make pack` and `make install-pack` never write the pack's own data (QUICK_DATA, ThirdParty/rime-quick)
-    /// into rime-ice's folder (RIME_DATA, ThirdParty/rime-data): a ThirdParty several checkouts share is read by other
-    /// branches too, whose `make pack` takes that folder as it is. `make pack` merges the two in the build folder.
     @Test func thePacksOwnDataStaysOutOfRimeIcesFolder() throws {
         let sandbox = TestScratch.temporary("quick-make-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: sandbox, withIntermediateDirectories: true)
@@ -66,7 +59,6 @@ struct QuickRepositoryTests {
         make.executableURL = URL(fileURLWithPath: "/usr/bin/make")
         make.arguments = ["-n", "-C", Self.root.path, "deps", "pack", "install-pack",
                           "ALLINONEIME_THIRDPARTY=\(thirdParty)", "BUILD_DIR=\(build)"]
-        // Not an outer make's flags (`make test` runs this).
         make.environment = ProcessInfo.processInfo.environment.filter {
             !["MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "GNUMAKEFLAGS", "ALLINONEIME_THIRDPARTY"].contains($0.key)
         }

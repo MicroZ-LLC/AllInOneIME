@@ -1,17 +1,11 @@
 import AllInOneIMECore
 import Foundation
 
-/// A host scenario (`Tests/HostScenarios/*.hostcase` in the core's checkout, the host scenario contract v1): a field,
-/// the steps a user and the host take in it, and what is expected after them, the same on every profile. One step per
-/// line; `#` outside quotes starts a comment; a line ending in `@profile <names>` holds only on those profiles (with
-/// the owner's OK, said in a comment).
 struct HostCase: Sendable, CustomStringConvertible {
     var name = ""
-    /// Where it was read from (a file, or a test's own text), for the failures' messages.
     var source = ""
     var profiles: [HostProfile] = HostProfile.allCases
     var language: Language = .chinese
-    /// `SET <configKey> <value>` lines (contract v1.1): the config the field starts with.
     var settings: [(key: String, value: String)] = []
     var field = HostText()
     var steps: [Step] = []
@@ -21,7 +15,6 @@ struct HostCase: Sendable, CustomStringConvertible {
     struct Step: Sendable {
         var line: Int
         var action: Action
-        /// The profiles it holds on (`@profile`); nil: every one.
         var only: Set<HostProfile>?
 
         func applies(to profile: HostProfile) -> Bool { only?.contains(profile) ?? true }
@@ -30,10 +23,8 @@ struct HostCase: Sendable, CustomStringConvertible {
     enum Action: Sendable {
         case type(String)
         case keys([HostKey])
-        /// A click at a text offset; nil: outside the field.
         case click(Int?)
         case focus(Focus)
-        /// The input source switched to ABC (true) and back (false).
         case switchToABC(Bool)
         case appClears
         case wait(TimeInterval)
@@ -45,18 +36,15 @@ struct HostCase: Sendable, CustomStringConvertible {
     enum Expectation: Sendable {
         case doc(String)
         case marked(String?)
-        /// The panel's input line (its prompt and text), its caret where the text has a `|` (contract v1.3); nil: none.
         case preedit(String?, caret: Int?)
         case panel(shown: Bool)
         case language(Language)
-        /// What autocomplete and the AI would read before the caret; nil: nothing (unreadable).
         case contextBefore(String?)
         case switches(Int)
         case calls([CallBudget])
         case noLost
     }
 
-    /// At most (or exactly) `limit` calls of `method` through IMK for each key.
     struct CallBudget: Sendable, CustomStringConvertible {
         enum Comparison: String, Sendable { case atMost = "<=", below = "<", exactly = "==" }
         var method: String
@@ -82,13 +70,10 @@ struct HostCase: Sendable, CustomStringConvertible {
     }
 }
 
-/// A key a scenario presses: a named one or a character, with the modifiers held for it; or a modifier pressed alone
-/// (`shift`, `capslock`).
 struct HostKey: Sendable, Equatable {
     enum Kind: Sendable, Equatable {
         case named(String)
         case character(Character)
-        /// A modifier key pressed and released on its own (a tap of Shift).
         case modifierTap(String)
         case capsLock
     }
@@ -101,7 +86,6 @@ struct HostKey: Sendable, Equatable {
         if lower == "capslock" { return HostKey(kind: .capsLock) }
         if HostKeys.modifiers[lower] != nil { return HostKey(kind: .modifierTap(lower)) }
         var parts = token.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
-        // "cmd++": the key is "+".
         if token.hasSuffix("++") { parts = Array(parts.dropLast(2)) + ["+"] }
         guard let last = parts.last, !last.isEmpty else { return nil }
         let modifiers = parts.dropLast().map { $0.lowercased() }
@@ -112,11 +96,8 @@ struct HostKey: Sendable, Equatable {
     }
 }
 
-/// A field's text as a scenario writes it (`TEXT`): `|` the caret, `[…]` a selection, `{…}` marked text; a backslash
-/// keeps the next character as it is.
 struct HostText: Sendable, Equatable {
     var text = ""
-    /// UTF-16 offsets.
     var selection = NSRange(location: 0, length: 0)
     var marked: NSRange?
 
@@ -153,7 +134,6 @@ struct HostText: Sendable, Equatable {
 }
 
 extension HostCase {
-    /// Reads a scenario from `text`; `source` names it in errors.
     static func parse(_ text: String, source: String) throws -> HostCase {
         var scenario = HostCase()
         scenario.source = source
@@ -299,14 +279,11 @@ extension HostCase {
         return nil
     }
 
-    /// The first word and the rest, trimmed.
     private static func split(_ text: String) -> (String, String) {
         guard let space = text.firstIndex(where: { $0 == " " || $0 == "\t" }) else { return (text, "") }
         return (String(text[..<space]), text[space...].trimmingCharacters(in: .whitespaces))
     }
 
-    /// A quoted string's text: `\"` a quote, `\n` and `\t` a line break and a tab, `\` and any other character the
-    /// character. With `markup` (`TEXT`'s) the backslash stays before any other character, for the markup to keep it.
     private static func quoted(_ text: String, markup: Bool = false, fail: (String) -> ParseError) throws -> String {
         guard text.count >= 2, text.first == "\"", text.last == "\"" else { throw fail("expected a quoted string, not \(text)") }
         var result = "", escaped = false
@@ -330,7 +307,6 @@ extension HostCase {
         return result
     }
 
-    /// `line` without its comment: from a `#` outside quotes.
     private static func stripComment(_ line: String) -> String {
         var inQuotes = false, escaped = false
         for index in line.indices {

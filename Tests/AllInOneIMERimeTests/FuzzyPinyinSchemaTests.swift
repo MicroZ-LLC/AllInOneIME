@@ -2,11 +2,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Fuzzy pinyin's rules read from rime-ice's own schema (`make deps`), as the input method patches it; the rules
-/// themselves are tested in the core (FuzzyPinyinTests).
 struct FuzzyPinyinSchemaTests {
     static let schema = RimeFixture.sharedData.appendingPathComponent("rime_ice.schema.yaml")
-    /// Run alone before `make deps`, the test is skipped, and says so; in `make test` a missing schema fails it.
     static var runs: Bool { RimeFixture.dataRequired || FileManager.default.fileExists(atPath: schema.path) }
 
     @Test(.enabled(if: runs, "no rime-ice schema in ThirdParty/rime-data or $ALLINONEIME_THIRDPARTY/rime-data (make deps)"))

@@ -5,8 +5,6 @@ import AppKit
 import Foundation
 import Testing
 
-/// Issue #61: display sleep and wake can leave the candidate box missing in one app while Notes still shows it.
-/// Screen and window-server answers are supplied by the test; no real app receives keys.
 @Suite(.serialized)
 struct Issue61WakePresenceTests {
     @Test(arguments: ["mac-wake", "screen-wake", "screen-change"])
@@ -43,7 +41,7 @@ struct Issue61WakePresenceTests {
         memory.enter(.init(client: ObjectIdentifier(client), app: "com.tinyspeck.slackmacgap", session: 1))
         memory.learnWindow { (ProfiledTextClient.window, false) }
         var lastByApp = ["com.tinyspeck.slackmacgap": CGRect(x: 2200, y: 400, width: 1, height: 18)]
-        client.beginTurn() // Electron has not sent its caret bounds for this composition yet.
+        client.beginTurn()
         let placed = FieldAnchor.place(in: client, app: "com.tinyspeck.slackmacgap", selection: nil,
                                        memory: &memory, lastByApp: &lastByApp,
                                        screens: [CGRect(x: 0, y: 0, width: 1512, height: 900)],

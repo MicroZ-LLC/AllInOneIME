@@ -1,8 +1,6 @@
 import Foundation
 import Testing
 
-/// The child in RimeExitWaitAcceptanceTests exercises the real session lifecycle. Check the two connections
-/// in the Mac executable too, since the child asks for prewarming itself.
 struct RimeReadinessAcceptanceTests {
     @Test func theAppPreparesASessionWhenLibrimeIsReady() throws {
         let packs = try InputMenuWritesTests.source("LanguagePacks.swift")

@@ -6,12 +6,6 @@ import Testing
 import Darwin
 #endif
 
-// Independent acceptance of the agreed personal-dictionary behavior, through real librime candidates and commits.
-// The deliberately unrelated code/text mappings cannot be synthesized by ordinary pinyin. Cases first establish
-// absence. Update/removal cases never commit their mappings, so the legitimate learned dictionary cannot mask a bug.
-// Each case runs in a separate copy of this test executable with its own temporary Rime user folder. The normal
-// RimeFixture singleton and maintenance threads in other suites are never used or reset by this suite.
-
 private enum PersonalDictionaryRimeAcceptance {
     static let workerKey = "ALLINONEIME_PERSONAL_DICTIONARY_ACCEPTANCE_WORKER"
     static let rootKey = "ALLINONEIME_PERSONAL_DICTIONARY_ACCEPTANCE_ROOT"
@@ -65,9 +59,6 @@ private enum PersonalDictionaryRimeAcceptance {
         process.executableURL = executable
         if let bundleArgument = CommandLine.arguments.firstIndex(of: "--test-bundle-path"),
            bundleArgument + 1 < CommandLine.arguments.count {
-            // Swift 6.4's Swift Build runner dynamically loads a test bundle. Earlier SwiftPM versions execute
-            // the generated package test binary directly. Preserve only the bundle argument, not the parent's
-            // filters or its event-stream output file.
             let bundlePath = CommandLine.arguments[bundleArgument + 1]
             process.arguments = ["--test-bundle-path", bundlePath, "--filter", "PersonalDictionaryRimeWorkerTests",
                                  bundlePath, "--testing-library", "swift-testing"]
@@ -77,7 +68,6 @@ private enum PersonalDictionaryRimeAcceptance {
         var environment = ProcessInfo.processInfo.environment
         environment[workerKey] = scenario
         environment[rootKey] = root.path
-        // Each worker uses explicit paths. It never opens the installed IME or launches an app.
         environment["ALLINONEIME_THIRDPARTY"] = thirdParty.path
         process.environment = environment
         process.standardOutput = out
@@ -188,7 +178,6 @@ private final class PersonalDictionaryRimeWorld {
         return file
     }
 
-    /// Goes through normal keys and visible pages. It neither reads compiled tables nor uses private Rime APIs.
     func candidates(_ input: String) throws -> [String] {
         let session = try #require(service.makeSession())
         for byte in input.utf8 { _ = session.processKey(Int32(byte), mask: 0) }
@@ -407,8 +396,6 @@ struct PersonalDictionaryRimeWorkerTests {
         try world.excludes(PersonalDictionaryRimeAcceptance.textC, for: PersonalDictionaryRimeAcceptance.codeC)
         let source = try world.source(rows: ["\(PersonalDictionaryRimeAcceptance.textA)\tce shi ci ku\t900000"])
         _ = try world.store.importDictionary(from: source, fuzzyPinyin: [])
-        // The first merged dictionary needs a full real compilation in this fresh user directory. Change both
-        // vocabulary and spelling while that older deployment is still active; do not sleep through the race.
         world.service.redeploy(invalidateGeneratedSchema: true)
         try #require(!world.service.isReady, "The fixture must start older maintenance")
         _ = try world.source(rows: ["\(PersonalDictionaryRimeAcceptance.textC)\tce shi geng xin\t900000"])
@@ -505,7 +492,6 @@ struct PersonalDictionaryRimeWorkerTests {
         let beforeFile = try world.sync()
         let before = try String(contentsOf: beforeFile, encoding: .utf8)
         try #require(before.contains("你好"), "The fixture must first create an actual learned-word record")
-        // Seed a word learned on another installation through librime's existing public sync mechanism.
         let installation = try String(contentsOf: world.user.appendingPathComponent("installation.yaml"), encoding: .utf8)
         let ownID = try #require(installation.components(separatedBy: "\n").first { $0.hasPrefix("installation_id:") })
             .dropFirst("installation_id:".count).trimmingCharacters(in: CharacterSet(charactersIn: " \""))

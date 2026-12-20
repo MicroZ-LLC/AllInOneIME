@@ -2,9 +2,6 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// Wubi 86 (`PinyinScheme.wubi`) in what the Mac shell and the release are made of: the settings search's words (the
-/// search reads them from its row, in the executable), the data the Makefile fetches and the app carries, its license
-/// on the disk image and in the notices, the documentation.
 struct WubiRepositoryTests {
     private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent()
@@ -21,7 +18,6 @@ struct WubiRepositoryTests {
         for word in ["wubi", "五笔", "五筆", "86"] {
             #expect(keywords.contains(word), "Settings search must find \(word)")
         }
-        // Its names in either language come from the scheme's own (`PinyinScheme.others`).
         #expect(keywords.contains("pinyinscheme.others.map"))
         #expect(PinyinScheme.others.contains(.wubi))
     }

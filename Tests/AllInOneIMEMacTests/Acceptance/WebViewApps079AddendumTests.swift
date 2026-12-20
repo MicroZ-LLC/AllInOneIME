@@ -3,33 +3,13 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// Acceptance tests for 0.7.9's addendum (2026-12-17, after the on-screen tests in Teams), the Mac half of R6 and R8,
-// written from the spec by a separate agent (AGENTS.md rule 11): the implementer never edits this file; if a test looks
-// wrong, say so in the PR.
-//
-// R6. The session asks the shell for the window where the field's password state could not be told and the shell says
-//     its read of the window wakes the app's tree and tells the focused element itself (`SessionServices.wakesTree`).
-//     On the Mac that service answers yes for an Electron app whose tree is woken, as before, and for a web view host;
-//     no for every other app. The Mac sets it in the input method's executable target (SessionServices+Mac.swift),
-//     which a test can't load: what it asks is read from its source without comments (`AuditCSource`, as
-//     WebViewApps079SourceTests does), and what those it asks answer for each kind of app is asked of the library
-//     (`ChromiumApps.Known`, `FieldInfo`) over the made-up bundles of WebViewApps079AcceptanceTests.
-// R8. The Mac shell logs, at debug level only, where the caret is and what kind of character is before it (its Unicode
-//     general category, whether it is a line break or a blank), never the character itself: the log's words for a
-//     character (`FieldReading.kind(of:)`) asked for characters of each kind, and the lines the read of what is before
-//     the caret logs (`FieldReading.beforeCaret(in:)`) read from the source.
-
 struct WebViewApps079WakesTreeTests {
     typealias Source = FollowUpFront078Source
 
     static let file = "\(Source.executable)/SessionServices+Mac.swift"
-    /// Names that would make the service say yes for more than an Electron app and a web view host: a Chromium browser
-    /// (the session asks `FieldInfo.chromiumBrowser` for those itself), a CEF app, WeChat, or every Chromium app.
     static let broader = ["wakesWithEnhancedUserInterface", "isBrowser", "isChromium", "chromiumApp", "chromiumBrowser",
                           "hasChromium", "otherApps", "ChromiumBrowsers"]
 
-    /// What the Mac sets `wakesTree` to: from `services.wakesTree =` to the end of its closure (or of its line, where it
-    /// is a function named), with the bodies of the executable's functions it calls, two calls deep.
     static func service() throws -> (statement: String, asked: String) {
         let code = try AuditCSource.code(file)
         let start = try #require(code.range(of: "services.wakesTree ="), "\(file) no longer sets services.wakesTree")
@@ -48,7 +28,6 @@ struct WebViewApps079WakesTreeTests {
         String(code).range(of: #"\b\#(word)\b"#, options: .regularExpression) != nil
     }
 
-    /// The Mac sets the service once, in SessionServices+Mac.swift, and nowhere else in the executable.
     @Test func r6_theServiceIsSetOnceByTheMac() throws {
         let folder = AuditCSource.root.appendingPathComponent(Source.executable)
         let files = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".swift") }.sorted()
@@ -62,8 +41,6 @@ struct WebViewApps079WakesTreeTests {
         #expect(sets == ["SessionServices+Mac.swift"], "services.wakesTree set in \(sets)")
     }
 
-    /// The service asks the rule of an Electron app whose tree is woken, as before (Electron's, and not an app that
-    /// tells no field: `FrontContextReader.wakesTree`), and whether the app is a web view host.
     @Test func r6_theServiceAsksTheElectronRuleAndTheWebViewHost() throws {
         let (statement, asked) = try Self.service()
         #expect(Self.names("isWebViewHost", in: asked) || Self.names("hasWebView", in: asked),
@@ -74,8 +51,6 @@ struct WebViewApps079WakesTreeTests {
                 "services.wakesTree no longer leaves out an app that tells no field, as the Electron wake does: \(statement)")
     }
 
-    /// Nothing it asks would say yes for any other app: no browser's rule, no Chromium app's, not the AXEnhancedUserInterface
-    /// wake's rule (which says yes for a browser too).
     @Test func r6_theServiceAsksNothingThatTellsAnyOtherApp() throws {
         let (statement, asked) = try Self.service()
         for word in Self.broader {
@@ -83,9 +58,6 @@ struct WebViewApps079WakesTreeTests {
         }
     }
 
-    /// What the service asks, app by app: yes for an Electron app (Electron's framework with MSWebView2.framework beside
-    /// it too) and for a web view host; no for a Chromium browser, WeChat (by its id and by a bundle with its Mojo), a CEF
-    /// app, Zoom, a native app, MSWebView2.framework outside Contents/Frameworks, an app not found, no app.
     @Test func r6_whatTheServiceAsksSaysYesForAnElectronAppAndAWebViewHostOnly() throws {
         let (world, known) = try WebViewApps079AcceptanceTests.everyKind()
         defer { world.remove() }
@@ -110,8 +82,6 @@ struct WebViewApps079WakesTreeTests {
 struct WebViewApps079CaretLogTests {
     typealias Source = FollowUpFront078Source
 
-    /// A character of each kind: its general category, by Swift's name and Unicode's two letters, and whether it is a
-    /// line break or a blank.
     static let kinds: [(character: String, category: String, code: String, lineBreak: Bool, blank: Bool)] = [
         ("1", "decimalNumber", "Nd", false, false), ("a", "lowercaseLetter", "Ll", false, false),
         ("Z", "uppercaseLetter", "Lu", false, false), ("中", "otherLetter", "Lo", false, false),
@@ -124,7 +94,6 @@ struct WebViewApps079CaretLogTests {
         ("\u{2028}", "lineSeparator", "Zl", true, false), ("\u{2029}", "paragraphSeparator", "Zp", true, false),
     ]
 
-    /// Characters of one kind each (the same category, as much a line break or a blank): the log tells them alike.
     static let alike: [[String]] = [
         ["a", "q", "z", "\u{00E9}"], ["A", "Q", "Z"], ["0", "1", "9"], ["中", "文", "あ"], ["@", ".", "!", "#"],
         ["😀", "©"], [" ", "\u{3000}", "\u{00A0}"], ["\n", "\r", "\u{0085}"],
@@ -134,7 +103,6 @@ struct WebViewApps079CaretLogTests {
         String(code).range(of: #"\b\#(word)\b"#, options: .regularExpression) != nil
     }
 
-    /// The log tells the character's general category, by its name or its two letters.
     @Test func r8_theLogTellsTheGeneralCategory() {
         for kind in Self.kinds {
             let said = FieldReading.kind(of: kind.character)
@@ -143,8 +111,6 @@ struct WebViewApps079CaretLogTests {
         }
     }
 
-    /// It tells whether the character is a line break or a blank: within one category (control characters) a line break,
-    /// a blank and neither are told apart, and line breaks of that category alike.
     @Test func r8_theLogTellsALineBreakAndABlank() {
         let lineBreak = FieldReading.kind(of: "\n"), blank = FieldReading.kind(of: "\t"), neither = FieldReading.kind(of: "\u{0001}")
         #expect(lineBreak != neither, "a line break told as a control character that is none: \(lineBreak)")
@@ -155,8 +121,6 @@ struct WebViewApps079CaretLogTests {
         }
     }
 
-    /// Never the character itself: characters of one kind are told alike (nothing tells which), a character outside
-    /// ASCII never appears, nor the text before the last character.
     @Test func r8_theLogNeverHoldsTheCharacter() {
         for group in Self.alike {
             let said = Set(group.map { FieldReading.kind(of: $0) })
@@ -174,9 +138,6 @@ struct WebViewApps079CaretLogTests {
         }
     }
 
-    /// The lines the read of what is before the caret logs: each at debug level (os's `debug` or `trace`), none through
-    /// print, NSLog or os_log; none interpolates the field's text (the string read back, the client, its substring) but
-    /// through `kind(of:)`; the caret's place is logged, and the kind of the character read back.
     @Test func r8_theBeforeCaretLinesAreDebugAndInterpolateNoTextOfTheField() throws {
         let file = "Sources/AllInOneIMEMac/FieldReading.swift"
         let read = try #require(try Source.functions(in: file).first { $0.name == "beforeCaret" }, "no beforeCaret")
@@ -204,7 +165,6 @@ struct WebViewApps079CaretLogTests {
         #expect(interpolations.contains { Self.names("location", in: $0) }, "beforeCaret doesn't log where the caret is: \(interpolations)")
     }
 
-    /// From the parenthesis at `open` to the one closing it; nil where none closes.
     static func balanced(_ code: String, from open: String.Index) -> String? {
         var depth = 0
         var index = open
@@ -219,7 +179,6 @@ struct WebViewApps079CaretLogTests {
         return nil
     }
 
-    /// The expressions interpolated in `code`'s string literals (`\(…)`), each without its parentheses.
     static func interpolations(in code: String) -> [String] {
         var found: [String] = []
         var rest = code.startIndex..<code.endIndex

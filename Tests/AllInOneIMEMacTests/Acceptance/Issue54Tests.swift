@@ -2,44 +2,14 @@ import AppKit
 import Foundation
 import Testing
 
-// Issue #54: stopping a terminal type-out can paste the user's previous clipboard. With Type results out on, a
-// multi-line result typed into a terminal has each line break pasted (`TerminalPaste.paste`), awaited inside the typing
-// task. When typing stops (Esc or another key, the field left, a click elsewhere in the terminal, another result typed
-// out) the task is cancelled, and every `try? await Task.sleep` of the paste under way returns at once: the wait for
-// the modifier keys to be let go, and the wait for the terminal to read the clipboard. The ⌘V is posted all the same,
-// and what the user had copied (a password, a token) is put back on the clipboard right after it, before the terminal
-// reads: the terminal pastes that. Expected: the put-back waits for the terminal to read, whether or not typing was
-// stopped; or a stopped paste posts no ⌘V at all. Either way the terminal never gets what the user copied, and the
-// user's copy is on the clipboard again after.
-//
-// The input method's own code can't be imported here (it is an executable target): as Issue40Tests does it, all of
-// Sources/AllInOneIME is compiled into a child process, with the Mac library, the core and librime, as the input method
-// is built. Only main.swift's dispatch (what follows `let arguments = …`) is replaced: the child makes the input
-// controller and a terminal's field (Terminal's bundle id; it tells no caret, as a terminal), has a two-line result
-// typed out into it (the session's `typeOut` output, as Type results out answers a result), and stops it as the user
-// does, while the first line break's paste is under way: between what is on the clipboard being kept and the ⌘V. As in
-// Issue45Tests, the general pasteboard is a named one of the test's (the Mac's own clipboard is never touched), Paste
-// from Other Apps is Allow, Accessibility is granted, and the keys TerminalPaste posts never leave the child; no key tap
-// is made. A ⌘V has the terminal read the clipboard 50 ms later (it takes the key, then reads; later still when busy
-// with output). What the user copied is put on that pasteboard by a second process, the app it was copied in (a
-// password manager), which hands its text over when it is read. The child's home is a folder of the test's and its
-// keychain an in-memory one: nothing reads the user's config or keychain.
-
 @Suite(.serialized)
 struct Issue54Tests {
-    /// The wait these scenarios end with (the 0.7.6 review's item 36): a type-out that never ends (Esc while ⌘ is held, the
-    /// typing task then kept from ending, as one stuck would be) is told as a failure once the child's time runs out,
-    /// not reported as whatever was seen by then. Before, the child reported at its deadline as if all were over, and
-    /// a stuck type-out passed every case here.
     @Test func aTypeOutThatNeverEndsFailsTheScenario() throws {
         let failure = #expect(throws: Issue54Child.Failure.self) { try Issue54Child.run(.escape, .modifierHeld, holdingTypeOut: true) }
         let said = failure?.description ?? ""
         #expect(said.contains("still busy") && said.contains("still typing out"), "\(said)")
     }
 
-    /// A two-line result being typed out into a terminal, stopped (`stop`) while its line break's paste waits (`window`):
-    /// the terminal never reads what the user copied (it reads the line break, or no ⌘V comes), and what the user copied
-    /// is on the clipboard again after.
     @Test(arguments: Issue54Child.Window.allCases, Issue54Child.Stop.allCases)
     func stoppingATypeOutMidPasteNeverPastesWhatTheUserCopied(_ window: Issue54Child.Window, _ stop: Issue54Child.Stop) throws {
         let report = try Issue54Child.run(stop, window)
@@ -52,8 +22,6 @@ struct Issue54Tests {
         #expect(report.clipboardAfter == Issue54Child.copied, "\(when): what the user copied is no longer on the clipboard: \(report)")
     }
 
-    /// The same result left to finish: its line break is pasted, the terminal reads it, and what the user copied is on
-    /// the clipboard again after. (And the harness pastes as the input method does, so the cases above stop a real paste.)
     @Test func aTypeOutLeftToFinishPastesItsLineBreakAndPutsTheClipboardBack() throws {
         let report = try Issue54Child.run(nil, nil)
         #expect(report.typed == Issue54Child.answer.replacingOccurrences(of: "\n", with: ""), "the lines typed: \(report)")
@@ -63,20 +31,13 @@ struct Issue54Tests {
 }
 
 enum Issue54Child {
-    /// What the user copied (in a password manager).
     static let copied = "SECRET"
-    /// A two-line result, as `@question` puts code in.
     static let answer = "echo one\necho two"
 
-    /// How typing is stopped, as the user stops it.
     enum Stop: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// Another field takes the focus (⌘Tab to another app, a click in another window): `deactivateServer`.
         case focusLeft = "focus-left"
-        /// A click elsewhere in the terminal: the app wants everything in now (`commitComposition`).
         case click
-        /// Another result typed out (the session's `typeOut` output again).
         case newResult = "new-result"
-        /// Esc, handed over by the terminal as a key.
         case escape
         var testDescription: String { rawValue }
 
@@ -90,13 +51,8 @@ enum Issue54Child {
         }
     }
 
-    /// Where the line break's paste is when typing is stopped: after what is on the clipboard is being kept, before ⌘V.
     enum Window: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// ⌘ is held (⌘Tab on its way): the paste is written and its ⌘V waits for ⌘ to be let go (`modifiersUp`), which
-        /// it is 0.3 seconds after the stop.
         case modifierHeld = "modifier-held"
-        /// What the user copied is handed over by its app when read, 0.15 seconds after being asked: the paste waits
-        /// for it to be kept (well within `TerminalPaste.keepTimeout`).
         case slowCopy = "slow-copy"
         var testDescription: String { rawValue }
 
@@ -108,20 +64,12 @@ enum Issue54Child {
         }
     }
 
-    /// What the child saw.
     struct Report: Decodable, CustomStringConvertible {
-        /// Whether typing was stopped before any ⌘V was posted.
         var stoppedBeforePasteKey: Bool
-        /// The ⌘V posted.
         var pasteKeys: Int
-        /// What the terminal read off the clipboard at each ⌘V (50 ms after it).
         var terminalGot: [String]
-        /// What was inserted into the terminal's field (typed).
         var typed: String
-        /// The clipboard's text once it is all over.
         var clipboardAfter: String?
-        /// Whether it was all over when this was told: nothing typing out, pasting or waiting to run, quiet for a
-        /// moment. False: the child's time ran out first, and `busy` says what was still going on.
         var settled: Bool
         var busy: String?
         var output: String?
@@ -147,19 +95,16 @@ enum Issue54Child {
             ?? repository.appendingPathComponent("ThirdParty")
     }
 
-    /// A two-line result typed out into a terminal and stopped by `stop` in `window` (nil: left to finish).
     static func run(_ stop: Stop?, _ window: Window?, holdingTypeOut: Bool = false) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
         let name = "com.allinoneime.inputmethod.issue54.\(UUID().uuidString)"
         defer { NSPasteboard(name: NSPasteboard.Name(name)).releaseGlobally() }
-        // The child's home: never the user's config.
         let home = fm.temporaryDirectory.appendingPathComponent("issue54-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home.appendingPathComponent(".config/allinoneime"), withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
         let environment = ["CFFIXED_USER_HOME": home.path, "HOME": home.path]
 
-        // The app the copy was made in, on the clipboard until the end.
         let log = fm.temporaryDirectory.appendingPathComponent("issue54-source-\(UUID().uuidString).log")
         fm.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -192,8 +137,6 @@ enum Issue54Child {
         var report = try JSONDecoder().decode(Report.self, from: Data(line.dropFirst("REPORT ".count).utf8))
         report.output = result.output.split(separator: "\n").filter { $0.hasPrefix("FAIL") }.joined(separator: "\n")
         if report.output?.isEmpty == true { report.output = nil }
-        // Its time ran out with something still going on (a type-out that never ended, a paste never put back): what
-        // it saw then is not the outcome, and passes for no scenario.
         guard report.settled else {
             throw Failure(description: "the child (\(stop?.rawValue ?? "none"), \(window?.rawValue ?? "none")) was still busy when its time ran out (\(report.busy ?? "?")): \(report)")
         }
@@ -205,7 +148,6 @@ enum Issue54Child {
         let scratch = fm.temporaryDirectory.appendingPathComponent("issue54-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -217,7 +159,6 @@ enum Issue54Child {
         try Issue54Harness.stubs.write(to: stubs, atomically: true, encoding: .utf8)
         let clang = try command(URL(fileURLWithPath: "/usr/bin/xcrun"), ["clang", "-c", stubs.path, "-o", stubsObject.path], timeout: 60)
         guard clang.status == 0 else { throw Failure(description: clang.output) }
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("issue54")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             extraObjects: [stubsObject.path], executable: executable,
@@ -228,7 +169,6 @@ enum Issue54Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue54-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -257,9 +197,6 @@ enum Issue54Child {
     }
 }
 
-/// The child's sources: what follows main.swift's `let arguments = …` (the input controller typing a result out into a
-/// terminal's field, stopped as the scenario says), and C stand-ins for Accessibility, the modifier keys' state, the key
-/// tap and posting keys, linked in ahead of the system's. The same executable is the copy's app (`source`).
 private enum Issue54Harness {
     static let stubs = #"""
 #include <stdint.h>

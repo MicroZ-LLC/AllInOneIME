@@ -2,7 +2,6 @@ import AllInOneIMECore
 import AppKit
 import os
 
-/// Sends each request on as it is (to the real service) and keeps its body: what left the Mac.
 final class LoggingProxyProtocol: URLProtocol, @unchecked Sendable {
     private static let bodies = OSAllocatedUnfairLock(initialState: [String]())
     static var sent: [String] { bodies.withLock { $0 } }
@@ -52,9 +51,6 @@ final class LoggingProxyProtocol: URLProtocol, @unchecked Sendable {
 }
 
 extension SelfTest {
-    /// Hiding sensitive values (live): @improve on a sentence with an email and a phone number. What was sent (the
-    /// logging proxy) holds placeholders, never the values; the versions have the values back; the panel says how
-    /// many were hidden; the version picked goes in with them.
     static func testRedaction(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("hiding sensitive information from the AI (live Bedrock)", needs: [.composing, .bedrock])
         let (converterBefore, document, inserted) = (controller.services.converter, client.document, client.inserted)
@@ -92,7 +88,6 @@ extension SelfTest {
               && !model.rows.contains { $0.comment.contains(RedactionPanel.changed) },
               "the panel says what was hidden, quietly (\(model.detail ?? "-"))")
         readmeSnapshot("redaction", controller, client, in: snapshotDirectory)
-        // A placeholder the model changed past telling: the row as written, marked.
         var choices = controller.composer.choices
         if let row = choices.firstIndex(where: { $0.kind == .version }) {
             choices[row].text = "Please let [EMAIL_9] know the meeting has moved."
@@ -112,7 +107,6 @@ extension SelfTest {
         check(client.document.contains(email) && client.document.contains(phone) && !client.document.contains("[EMAIL"),
               "the version picked goes in with the real values ('\(client.document)')")
 
-        // Without hiding (the setting off), the panel says nothing of it.
         var shown = PanelModel()
         RedactionPanel.annotate(&shown, choices: [], hidden: 0, phase: .choosing)
         check(shown.detail == nil, "nothing hidden: no line about it")

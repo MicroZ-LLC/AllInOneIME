@@ -1,9 +1,6 @@
 import Foundation
 import Testing
 
-/// Independent acceptance for https://github.com/MicroZ-LLC/AllInOneIME/issues/23.
-/// These tests were derived from the issue without reading the implementation author's tests.
-/// The child uses real AppKit windows and librime, with temporary config/user folders only.
 @Suite(.serialized)
 struct TypingLagIndependentAcceptanceTests {
     @Test func candidateNoticeAndChipReuseWindowsAcrossCommits() throws {
@@ -51,11 +48,8 @@ private enum Issue23AcceptanceChild {
         let fm = FileManager.default
         let scratch = fm.temporaryDirectory.appendingPathComponent("issue23-independent-harness-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
-        // The executable target cannot be imported by this test target. Compile its production panel,
-        // view, icon, live-config and menu builder into a separate process. Unrelated menu actions
-        // are stand-ins; no product implementation is rewritten or copied into the test oracle.
         let menu = try String(contentsOf: repository.appendingPathComponent("Sources/AllInOneIME/InputMenu.swift"), encoding: .utf8)
-        guard let end = menu.range(of: "    /// IMK hands menu actions") else {
+        guard let end = menu.range(of: "    static func menuItem(from") else {
             throw ChildError("Could not isolate the production makeMenu declaration")
         }
         let menuURL = scratch.appendingPathComponent("ProductionMenu.swift")
@@ -85,7 +79,6 @@ private enum Issue23AcceptanceChild {
     }
 
     private static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> CommandResult {
-        // A file avoids pipe-buffer deadlocks on compiler diagnostics / librime deployment output.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue23-child-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)

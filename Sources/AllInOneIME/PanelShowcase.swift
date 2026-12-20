@@ -3,17 +3,10 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// `AllInOneIME --showcase OUT-DIR [dark] [zh] …`: the menu bar panel drawn offscreen with sample data
-/// (`PanelWidgetsShowcase`), for the README, the release notes and the wiki. With `screen`, what only the screen can show
-/// instead, captured with `screencapture` over a colorful window (its frosted glass has something to blur): the candidate
-/// panel under a line being typed, `candidates.png` in a column and `candidates-horizontal.png` in a row; then two
-/// settings menus open (`captureLanguageMenu`): `language-menu.png` and `note-save-to-menu.png`. That needs the screen
-/// unlocked; the windows are up for a few seconds.
 @MainActor
 enum PanelShowcase {
     static let backdrop = CGRect(x: 120, y: 160, width: 760, height: 450)
 
-    /// `options`, the command's words (`PanelWidgetsShowcase` reads the panel's).
     static func run(output: URL, dark: Bool, chinese: Bool, options: [String]) -> Never {
         if options.contains("screen") { runOnScreen(output: output, dark: dark, chinese: chinese) }
         PanelWidgetsShowcase.run(output: output, dark: dark, chinese: chinese, options: options)
@@ -32,7 +25,7 @@ enum PanelShowcase {
         back.orderFrontRegardless()
 
         func capture(_ name: String) {
-            let height = NSScreen.screens[0].frame.height  // screencapture counts from the top
+            let height = NSScreen.screens[0].frame.height
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
             task.arguments = ["-x", "-R", "\(Int(backdrop.minX)),\(Int(height - backdrop.maxY)),\(Int(backdrop.width)),\(Int(backdrop.height))",
@@ -42,7 +35,6 @@ enum PanelShowcase {
             print("  \(output.appendingPathComponent(name).path)")
         }
         let footer = chinese ? "空格 选词 · 开头打 @ 用命令" : "Space picks · @ for commands"
-        // As under a line being typed at the backdrop's left.
         let line = NSRect(x: backdrop.minX + 60, y: backdrop.maxY - 150, width: 2, height: 20)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             MainActor.assumeIsolated {
@@ -56,7 +48,6 @@ enum PanelShowcase {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
             MainActor.assumeIsolated {
                 capture("candidates.png")
-                // The same in a row (`candidateLayout`), the second highlighted as → would.
                 let rows = (chinese ? ["我们", "我门", "握们", "沃们", "卧"] : ["we", "well", "were", "went", "west"]).enumerated().map {
                     PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
                 }
@@ -77,15 +68,10 @@ enum PanelShowcase {
         exit(0)
     }
 
-    /// A settings menu clicked open on screen and captured: Settings → More Settings → Interface and sync's interface language menu, each language
-    /// in its own (`language-menu.png`), then Settings → Commands → Notes (@note)'s "Save to" (`note-save-to-menu.png`).
-    /// The settings window from a config of its own (the defaults; nothing saved, no key looked up); run it with a
-    /// sample home (CFFIXED_USER_HOME) so the Commands page lists no plugins of the user's. Exits when done.
     static func captureLanguageMenu(output: URL, appearance: NSAppearance?) {
         let config = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-showcase-\(UUID().uuidString).json")
         try? Config.default.write(to: config)
         SettingsModel.looksUpKeys = false
-        // Each found by the item it shows (its menu is filled as it opens).
         let menus: [(page: SettingsPage, item: String, file: String, setUp: (SettingsModel) -> Void)] = [
             (.interface, tr("跟随系统", "Follow the system"), "language-menu.png", { _ in }),
             (.commands, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
@@ -100,8 +86,6 @@ enum PanelShowcase {
             let model = SettingsModel(configURL: config, persists: false)
             menu.setUp(model)
             let frame = NSRect(x: backdrop.minX, y: backdrop.minY + 10, width: 880, height: 640)
-            // A plain backdrop under the window and the margin captured around it, wider below and on the right where
-            // the menu may reach past the window: nothing else on the screen shows.
             let shot = NSRect(x: frame.minX - 24, y: frame.minY - 150, width: frame.width + 24 + 60, height: frame.height + 150 + 24)
             let plain = NSWindow(contentRect: shot, styleMask: [.borderless], backing: .buffered, defer: false)
             plain.backgroundColor = NSColor(calibratedWhite: appearance?.name == .darkAqua ? 0.16 : 0.93, alpha: 1)
@@ -128,12 +112,10 @@ enum PanelShowcase {
                         plain.close()
                         return capture(index + 1)
                     }
-                    // Room under it for the menu, which drops from the item checked.
                     button.scrollToVisible(button.bounds.insetBy(dx: 0, dy: -60).offsetBy(dx: 0, dy: button.isFlipped ? 340 : -340)
                         .union(button.bounds))
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                         MainActor.assumeIsolated {
-                            // The window and the plain margin around it; screencapture counts from the top.
                             let height = NSScreen.screens[0].frame.height
                             let path = output.appendingPathComponent(menu.file).path
                             let open = button.menu
@@ -147,7 +129,7 @@ enum PanelShowcase {
                                 print("  \(path)")
                                 RunLoop.main.perform(inModes: [.eventTracking, .common, .default]) { open?.cancelTracking() }
                             }
-                            button.performClick(nil)  // tracks the menu until it's cancelled above
+                            button.performClick(nil)
                             window.close()
                             plain.close()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated { capture(index + 1) } }
@@ -159,7 +141,6 @@ enum PanelShowcase {
         capture(0)
     }
 
-    /// A busy, colorful screen: the glass blurs it.
     private struct Backdrop: View {
         let chinese: Bool
         var body: some View {
@@ -169,7 +150,6 @@ enum PanelShowcase {
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 VStack(alignment: .leading, spacing: 14) {
                     Text(chinese ? "第四季度计划" : "Q4 Planning").font(.system(size: 44, weight: .heavy))
-                    // One bullet: the candidate window under it hides the rest, and a half-hidden line looks cut off.
                     Text("• " + (chinese ? "上线新手引导" : "Ship the onboarding flow")).font(.system(size: 24, weight: .semibold))
                 }
                 .foregroundStyle(.white)
@@ -181,28 +161,8 @@ enum PanelShowcase {
     }
 }
 
-/// `AllInOneIME --settings-image OUT-DIR [zh] [dark]`: every page of the settings window drawn offscreen,
-/// `settings-<page>.png`, from the config file as it is (nothing is saved), with sample apps and hidden words; and the custom
-/// command editor (`renderCommandEditor`). The long lists (`CollapsedRows`; `lists`, the command line's words):
-/// `mcp=many` Settings → AI with Claude Code chosen and twelve sample MCP servers, three checked (`MCPServerLister.crowded`);
-/// `commands=many` Your Commands with nine sample commands of five kinds (`CommandEditor.examples`), not the user's;
-/// `plugins=many` Plugins with eight made-up plugins, two with preferences (`PluginSamples`), in memory: the user's plugins
-/// folder is neither read nor written; `expand=1` these lists shown whole (Show less ▴), else collapsed as a page starts
-/// (Show all N ▸): 3 rows, then the toggle.
 @MainActor
 enum SettingsPageImages {
-    /// The command's `options` (what follows `--settings-image`): `zh` and `dark`, and
-    /// - `extensions=<folder>[,<found folder>…]`: the Custom Commands page shows those folders' extensions instead of the
-    ///   user's (the first as added, the others as found by Spotlight);
-    /// - `update=available|current|downloading|failed`: the About page's Updates card in that state;
-    /// - `agent=gemini|kiro|custom:<command>`: the agent `@agent` hands the text to;
-    /// - `doctor=fine`: About → Troubleshoot's checks with nothing wrong (else made-up problems); `doctor=open` or
-    ///   `doctor=fine,open`: what is fine opened (else folded); `noax` with either: Accessibility not allowed;
-    /// - `start=N`: the start's step N instead of the settings' pages, and nothing else (`StartImages`);
-    /// - `width=N`: the window N points wide instead of 880 (760, the narrowest it can be);
-    /// - `magickey=…`: Common's magic key card open (`open`), with the keyboard focus on ! as when picking a key with ← →
-    ///   (`picking`), a key turning into the magic key (`effect:0.5`), another key in use (`key:#`), any of them
-    ///   comma-separated (`MagicKeyCard.showForImages`); else closed, as a page starts.
     static func run(output: URL, options: [String]) -> Never {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
@@ -219,55 +179,40 @@ enum SettingsPageImages {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         UIText.choice = chinese ? "zh" : "en"
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
-        model.profileShownAs = "default"  // not the user's own profile name
-        // AWS profiles: samples of every kind in a folder of their own, never the user's ~/.aws (`AWSProfileSamples`).
+        model.profileShownAs = "default"
         AWSProfileSamples.use(in: model)
-        // Fuzzy pinyin shown on, with its pairs (the model saves nothing).
         if !model.config.inputLanguages.contains(.chinese) { model.config.setOrder(model.config.inputLanguages + [.chinese]) }
         if model.config.fuzzyPinyin.isEmpty { model.config.fuzzyPinyin = SettingsModel.fuzzyDefaults }
-        // Code shown added, in Python (the model saves nothing).
         if model.config.codingLanguage == nil { model.config.codingLanguage = "python" }
-        // Sample apps (Insert's, Apps without AI, the previous per-app settings), never the user's own (the images go into
-        // docs and release notes).
         model.config.appProfiles = AppProfileSamples.profiles
-        // Hiding sensitive information shown on, with its switches and sample words, never the user's own.
         model.config.redaction = RedactionSettings(enabled: true, customWords: ["Project Atlas", "Phoenix"])
-        // What is learned (Privacy → Learned…): samples, in memory, never the user's.
         let learnedSamples = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-learned-\(UUID().uuidString)")
         LearnedShared.store = LearnedSamples.store(in: learnedSamples)
-        // This week's stats (This Week, Privacy → Learned…): the design's sample week, never the user's counts.
         WeekStatsShared.use(WeekStatsSamples.store(in: learnedSamples.appendingPathComponent("week-stats")), icons: WeekStatsSamples.icon)
-        // Extension sources: samples, never the user's (their statuses only shown, never saved).
         model.config.extensionSources = ExtensionSourceSamples.sources
         for source in model.config.extensionSources { ExtensionSources.enable(source, in: &model.config) }
         ExtensionSourceController.shared.show(ExtensionSourceSamples.statuses())
         ExtensionSourcesSection.shownLoaded = ExtensionSourceSamples.loaded
-        // Public examples rather than the user's own folders, when given (`extensions=<folder>[,<found folder>…]`:
-        // the first as added, any others as if Spotlight had found them).
         if let extensions {
             let paths = extensions.split(separator: ",").map { ExtensionStore.abbreviated((String($0) as NSString).expandingTildeInPath) }
             model.config.extensionFolders = Array(paths.prefix(1))
             model.config.findRaycastScripts = paths.count > 1
             model.config.hiddenExtensionFolders = []
             LiveExtensions.shownFound = Array(paths.dropFirst())
-            // Their completion sources shown turned on (`bookmarks`' `bm.`): the switch under the command, what it does.
             for command in LiveExtensions.load(model.config).commands {
                 guard case let .success(source)? = command.completion else { continue }
                 model.config.setCompletionSource(source, of: command, enabled: true)
             }
         }
         if let agent { useAgent(agent, in: model) }
-        // Sync through iCloud shown on, synced a while ago (nothing is read or synced).
         model.config.iCloudSync = ICloudSyncSettings(enabled: true)
-        // …with its "API keys and passwords" row as a build with the provisioning profile shows it, turned on.
         ICloudSyncSection.shownEntitled = true
         model.config.iCloudSync.keys = true
         ICloudSyncController.shared.show(status: .synced(Date().addingTimeInterval(-120)), lastSync: Date().addingTimeInterval(-120))
-        // The Updates card in a state of its own (nothing is checked or downloaded).
         if let update {
             let updates = UpdateController.shared
             updates.lastChecked = Date().addingTimeInterval(-2 * 3600)
-            updates.updatesInPlace = true  // as the installed copy shows it (Update, not Download)
+            updates.updatesInPlace = true
             switch update {
             case "available": updates.state = .available(.sample())
             case "downloading": updates.state = .downloading(.sample(), 0.42)
@@ -278,17 +223,12 @@ enum SettingsPageImages {
             default: updates.state = .upToDate
             }
         }
-        // The checks and the search's Change: a sample request and findings from stand-ins and a config file of their own
-        // (no probe of this Mac, no AI, nothing of the user's): the pages with nothing wrong, then made-up problems (unless
-        // `doctor=fine`) on a page's banner and in Troubleshoot (`doctor=open`: what is fine opened there; `doctor=noax`:
-        // Accessibility not allowed too).
         let samples = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-assistant-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: samples, withIntermediateDirectories: true)
         let rig = SelfTest.AssistantRig(samples, name: "config.json", config: SelfTest.assistantSampleConfig)
         let shownChecks = doctor?.split(separator: ",") ?? []
         let fine = SelfTest.sampleAssistant(rig, fine: true)
         fine.dismissPreview()
-        // The AI page's CLIs: as the owner's design shows them (Antigravity not signed in), never this Mac's.
         model.sessionAvailability = [.claude: .ready, .codex: .ready, .antigravity: .signedOut, .kiro: .ready]
         func render(_ page: SettingsPage, _ name: String, assistant: AssistantModel = fine, query: String = "",
                     troubleshoot: Bool = false) {
@@ -298,7 +238,6 @@ enum SettingsPageImages {
         }
         useLongLists(lists, in: model)
         for page in SettingsPage.allCases { render(page, page.rawValue) }
-        // Settings no longer shown, set otherwise than their default: their rows with Restore Default.
         let saved = model.config
         model.config.maxTokens = 3000
         model.config.redaction.phones = false
@@ -306,18 +245,13 @@ enum SettingsPageImages {
         render(.ai, "restore-default")
         render(.privacy, "restore-default-privacy")
         render(.suggestions, "restore-default-insert")
-        // …and those whose rows went in 0.7.4 (the owner's simplification): how many the clipboard history keeps, iCloud's
-        // learned words, a new version's notification.
         model.config.clipboardHistoryLimit = 50
         model.config.iCloudSync.learnedWords = false
         model.config.notifiesUpdates = false
         for (page, name) in [(SettingsPage.common, "restore-default-common"), (.interface, "restore-default-interface")] { render(page, name) }
         render(.about, "restore-default-about")
-        // …and the one whose switch went in 0.7.5 (learned per app now): "Use the selected text".
         model.config.useSelection = false
         render(.advanced, "restore-default-advanced")
-        // What is folded, folded: Suggestions' More… (no app with its own Insert) and Commands' Folders and sources… (no
-        // source); Words to hide gone with hiding off.
         model.config = saved
         model.config.appProfiles = [:]
         model.config.extensionSources = []
@@ -325,29 +259,23 @@ enum SettingsPageImages {
         render(.suggestions, "suggestions-folded")
         render(.commands, "commands-folded")
         render(.privacy, "privacy-not-hiding")
-        // Insert set to Markdown link, everywhere (0.6.7.1).
         model.config = saved
         model.config.suggestionsInsert = .markdownLink
         render(.suggestions, "insert-markdown-link")
-        // Caps Lock switching the input language (0.7.4), with what it says under it.
         model.config = saved
         model.config.switchKey = .capsLock
         render(.common, "common-caps-lock")
         model.config = saved
-        // The AI page with Claude Code chosen, with where what has to be fast goes, its card In use, and its MCP servers
-        // (0.7.5: a sample's, never this Mac's).
         model.config.ai = .cli(.claude)
         MCPServerLister.withSample(model) { render(.ai, "ai-claude-code") }
         model.config = saved
         let troubled = SelfTest.sampleAssistant(rig, fine: shownChecks.contains("fine"), noAccessibility: shownChecks.contains("noax"))
         troubled.showsFine = shownChecks.contains("open")
-        // The sample request's preview where the search's "Change: …" shows it, the search typed.
         render(.common, "search", assistant: troubled, query: troubled.request)
         troubled.dismissPreview()
         render(.ai, "problem", assistant: troubled)
         render(.about, "troubleshoot", assistant: troubled, troubleshoot: true)
         rig.restore()
-        // Privacy → Learned…: the list with the samples, then empty (all forgotten, in memory).
         SettingsImage.render(model, page: .privacy, assistant: fine, learned: true, to: output.appendingPathComponent("settings-learned.png"),
                              appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         model.forgetAllLearned()
@@ -356,8 +284,6 @@ enum SettingsPageImages {
                              appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         try? FileManager.default.removeItem(at: learnedSamples)
         try? FileManager.default.removeItem(at: samples)
-        // AI Provider's key row with a key saved (its last 4 shown) and without one, and the key sheet for another
-        // provider: sample states, no keychain asked.
         let (provider, cli) = (model.config.provider, model.config.questionBackend)
         model.showKeys([.openai: .keychain, .anthropic: .none, .gemini: .none], endings: [.openai: "a1b2"])
         for (shown, sheet, name) in [(Provider.openai, nil, "key-saved"), (.gemini, nil, "key-missing"), (.bedrock, Provider.gemini, "key-sheet")] {
@@ -366,9 +292,7 @@ enum SettingsPageImages {
                                  appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         (model.config.provider, model.config.questionBackend) = (provider, cli)
-        // Bedrock with a role, an SSO profile, and an SSO sign-in that expired.
         AWSProfileSamples.render(model, to: output, appearance: dark ? .darkAqua : .aqua)
-        // Input with its options under the chips (each input's options under its name).
         for input in model.config.inputs {
             SettingsImage.render(model, page: .inputAndKeys, inputTab: input,
                                  to: output.appendingPathComponent("settings-input-\(input.rawValue).png"),
@@ -378,7 +302,6 @@ enum SettingsPageImages {
         exit(0)
     }
 
-    /// `@agent` handing the text to another agent (`agent=gemini`, `agent=custom:muse --`).
     private static func useAgent(_ agent: String, in model: SettingsModel) {
         let (kind, command) = agent.firstIndex(of: ":").map { (String(agent[..<$0]), String(agent[agent.index(after: $0)...])) }
             ?? (agent, "")
@@ -386,7 +309,6 @@ enum SettingsPageImages {
         model.config.agentCommand = CustomCommand.arguments(fromCommandLine: command) ?? []
     }
 
-    /// The long lists' samples, never the user's (`mcp=many`, `commands=many`, `plugins=many`, `expand=1`: `run`'s doc).
     private static func useLongLists(_ lists: [String], in model: SettingsModel) {
         if lists.contains("mcp=many") {
             model.config.ai = .cli(.claude)
@@ -399,7 +321,7 @@ enum SettingsPageImages {
         }
         if lists.contains("plugins=many") {
             PluginSamples.shown = PluginSamples.plugins
-            model.config.pluginPreferences = [:]  // the samples' rows show no value of the user's
+            model.config.pluginPreferences = [:]
             model.refreshPlugins()
         }
         if lists.contains("expand=1") { model.expandedLists = Set(CollapsedRows.Kind.allCases) }
@@ -408,9 +330,6 @@ enum SettingsPageImages {
         }
     }
 
-    /// Settings → Commands → a command's Edit: a program with its icon and color chosen and a Test run done
-    /// (`settings-command-editor.png`), an AI instruction with an emoji and a failed run (`settings-command-editor-ai.png`),
-    /// and the Icon's picker (`settings-command-icon-picker.png`). Sample commands and outcomes: nothing is run or saved.
     static func renderCommandEditor(to output: URL, chinese: Bool, appearance: NSAppearance.Name) {
         let shout = CustomCommand(name: "shout", type: .run, summary: chinese ? "转成大写" : "Uppercase", argv: ["tr", "a-z", "A-Z"],
                                   stdin: CustomCommand.placeholder + "\n", icon: "bolt", color: "purple")
@@ -428,7 +347,6 @@ enum SettingsPageImages {
                size: NSSize(width: 330, height: 300), to: output.appendingPathComponent("settings-command-icon-picker.png"), appearance: appearance)
     }
 
-    /// `view` drawn offscreen in `appearance` into a PNG of `size`, on the window's background (a sheet's).
     static func render<V: View>(_ view: V, size: NSSize, to url: URL, appearance: NSAppearance.Name) {
         let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),

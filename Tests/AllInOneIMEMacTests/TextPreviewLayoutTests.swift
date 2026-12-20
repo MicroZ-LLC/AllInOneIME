@@ -4,18 +4,11 @@ import AppKit
 import Foundation
 import Testing
 
-/// Clipboard history's text preview beside the panel (`TextPreviewLayout`; the input method's TextPreview.swift draws
-/// it), beyond the acceptance tests: what of a text fits in so many wrapped lines, where it stops (at a line's end: the
-/// lines after it hidden; inside one: room made for a "…"), how few characters of a large copy are laid out, and where
-/// the window goes: on the panel's right as wide as it wants up to the room there, on its left only without 160 pt on
-/// the right, none without room on either side. Made-up text only.
 @MainActor
 struct TextPreviewLayoutTests {
     typealias Layout = TextPreviewLayout
 
     static let font = NSFont.systemFont(ofSize: 13)
-
-    // MARK: - What fits
 
     @Test func aFewShortLinesShowWholeAsWideAsTheWidestLine() {
         let body = "first made-up line\n\n    an indented one"
@@ -43,7 +36,6 @@ struct TextPreviewLayoutTests {
         #expect(body.hasPrefix(fitted.text) && fitted.text.last?.isWhitespace == false, "no space left before the \"…\"")
         #expect(fitted.hiddenLines == 2, "the long line started shows in part: not hidden")
         #expect(fitted.size.width <= 200)
-        // The last line and its "…" on one line still.
         let last = String(fitted.text.split(separator: "\n").last ?? "").split(separator: " ").suffix(3).joined(separator: " ")
         let wrapped = Layout.fit(fitted.text + "…", width: 200, font: Self.font)
         #expect(wrapped.lines == Layout.maxLines && !wrapped.cut, "\(last)…")
@@ -58,7 +50,6 @@ struct TextPreviewLayoutTests {
     }
 
     @Test func aLargeCopyIsLaidOutFromItsStartOnly() {
-        // A hundred thousand characters with many short lines: what shows is its start, the lines after counted whole.
         let body = (1...10_000).map { "row \($0)" }.joined(separator: "\n")
         #expect(body.count > 70_000)
         let fitted = Layout.fit(body, width: 312, font: Self.font)
@@ -78,8 +69,6 @@ struct TextPreviewLayoutTests {
         #expect(Layout.attributes(Self.font, color: .labelColor)[.foregroundColor] as? NSColor == .labelColor)
         #expect(attributes[.foregroundColor] == nil)
     }
-
-    // MARK: - Where it goes
 
     static let visible = CGRect(x: 0, y: 0, width: 1280, height: 690)
 
@@ -101,7 +90,6 @@ struct TextPreviewLayoutTests {
     }
 
     @Test func onTheLeftOnlyWithoutTheLeastRoomOnTheRight() throws {
-        // 159 pt on the right: too little; the left has the most.
         let panel = CGRect(x: 800, y: 300, width: 1280 - 159 - ImagePreviewLayout.gap - 800, height: 220)
         var asked: [CGFloat] = []
         let frame = try #require(Layout.frame(panel: panel, rowTop: 480, visible: Self.visible) { width in
@@ -110,7 +98,6 @@ struct TextPreviewLayoutTests {
         })
         #expect(asked == [Layout.maxWidth])
         #expect(frame.maxX == panel.minX - ImagePreviewLayout.gap && frame.width == 300 && !frame.intersects(panel))
-        // 160 pt on the right: there, that narrow.
         let wider = CGRect(x: 800, y: 300, width: 1280 - 160 - ImagePreviewLayout.gap - 800, height: 220)
         let right = try #require(Layout.frame(panel: wider, rowTop: 480, visible: Self.visible) { CGSize(width: $0, height: 150) })
         #expect(right.minX == wider.maxX + ImagePreviewLayout.gap && right.width == Layout.minWidth)

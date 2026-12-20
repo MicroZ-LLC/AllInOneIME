@@ -1,13 +1,9 @@
 import AllInOneIMEMac
 import Testing
 
-/// Which exceptions `ExceptionLog` logs in a run (`ExceptionBudget`): 5 of a kind (its name and its reason's start), at
-/// most 200 kinds and then only those raised off the main thread, and the one looked for (raised off the main thread,
-/// about the main thread) past those limits.
 struct ExceptionBudgetTests {
     static let geometry = "NSWindow geometry should only be modified on the main thread!"
 
-    /// How many of `count` raised alike are allowed.
     static func allowed(_ budget: inout ExceptionBudget, _ count: Int, name: String, reason: String, onMain: Bool) -> Int {
         (0..<count).filter { _ in budget.allows(name: name, reason: reason, onMain: onMain) }.count
     }
@@ -40,8 +36,6 @@ struct ExceptionBudgetTests {
         #expect(known == 4, "a kind already there keeps its 5")
     }
 
-    /// The exception looked for (0.7.8's hang) is logged though one of its name is raised over and over, and though
-    /// 200 kinds were logged.
     @Test func oneRaisedOffTheMainThreadAboutTheMainThreadIsLoggedPastTheLimits() {
         var budget = ExceptionBudget()
         let name = "NSInternalInconsistencyException"

@@ -2,15 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The 0.7.8 hang's mechanism, run in a child process (it hangs for good): a thread other than the main one updates a
-/// SwiftUI view and an Objective-C exception is raised inside the update; a frame above catches it and hands it to
-/// HIServices' `_HIE_WillSwallowException`, as AppKit, HIToolbox and InputMethodKit do when they swallow one (the
-/// spindump's "HIE: __ …" thread is the telltale that leaves: "__", it was swallowed off the main thread). SwiftUI's
-/// lock stays taken by that thread, and the main thread's next SwiftUI update waits for it forever
-/// (`_MovableLockLock`), as the input method's did. The child runs the input method's own logging (`ExceptionLog`,
-/// `MainThreadWatchdog`): these tests check that it names the raising thread and the update the exception came out
-/// of, and the stalled main thread's wait. Raised outside any SwiftUI update, the same exception hangs nothing.
-/// Which code of the input method's process raised it was not found: this is the mechanism and its logging only.
 @Suite(.serialized)
 struct SwiftUILockHangTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -24,7 +15,6 @@ struct SwiftUILockHangTests {
         #expect(exception.contains("thread=view-updater")
                 && exception.contains("onMain=false"), "the exception wasn't logged with its thread: \(output)")
         #expect(exception.contains("swiftUIFrames=true"), "the raising stack doesn't show the SwiftUI update: \(output)")
-        // The telltale's name is HIServices' own, and may change with macOS: then a known issue, not a failure.
         withKnownIssue("no \"HIE: __ …\" thread: HIServices may name its telltale otherwise on this macOS",
                        isIntermittent: true) {
             #expect(lines.contains { $0.hasPrefix("TELLTALE HIE: __ ") }, "no off-main telltale thread: \(output)")
@@ -44,13 +34,11 @@ struct SwiftUILockHangTests {
 
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// Whether HIServices has the function the system's frameworks hand an exception they swallow to (private).
     static let swallowFound: Bool = {
         let services = dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_NOW)
         return services.flatMap { dlsym($0, "_HIE_WillSwallowException") } != nil
     }()
 
-    /// The child's output, run with `mode` (compiled once).
     static func run(_ mode: String) throws -> String {
         let executable = try compiled.get()
         let process = Process()
@@ -97,8 +85,6 @@ struct SwiftUILockHangTests {
         NSArray<NSString *> * _Nonnull ThreadNames(void);
         """
 
-    /// The catching frame (as the system's frameworks catch and swallow), an exception raised from Objective-C, and the
-    /// process's thread names (for the telltale).
     static let swallowSource = """
         #import "Swallow.h"
         #import <dlfcn.h>
@@ -128,9 +114,6 @@ struct SwiftUILockHangTests {
         }
         """
 
-    /// A window with a SwiftUI view; a thread of its own (as the spindump's) updates another SwiftUI view whose body
-    /// raises (`inside-update`), or raises outside any update (`outside-update`); then the main thread updates the
-    /// window's view. Prints what `ExceptionLog` and `MainThreadWatchdog` told, and HUNG or ANSWERS.
     static let childSource = """
         import AllInOneIMEMac
         import AppKit

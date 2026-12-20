@@ -1,39 +1,16 @@
 import Foundation
 import Testing
 
-// Follow-up of the front context review, 0.7.8 (owner decisions, 2026-12-15), items F4 (the Mac's part), F5 (a) and F6,
-// written from the findings' text by a separate agent (AGENTS.md rules 11 and 20). What they ask lives in the input
-// method's executable target (Accessibility, SwiftUI), which a test can't load: its sources are read without comments
-// (`AuditCSource`, as PageSnapshotPrivacyTests does) and the order of their calls checked.
-//  F4. The selection read after the "@" key (Sources/AllInOneIME/SelectedText.swift, `readSelectionAfterKey` and what it
-//      calls), in a Chromium browser: wakes the page (`PageContextReader.wake(`), waits for the built focus
-//      (`builtFocus(`), confirms it is no password field (`passwordState(` … false, `isNoPassword(`, or
-//      `checkedFocus(`, which does) before the selected text (`kAXSelectedTextAttribute`) is read, and lets the page go
-//      (`PageContextReader.release(`). Where the read is: a function that wakes the page and reads the selected text
-//      (in its body, or through a function of SelectedText.swift or of its own file), reached from
-//      `readSelectionAfterKey` through SelectedText.swift's functions.
-//  F5 (a). Settings → Privacy's "Your name" (Sources/AllInOneIME/PrivacySettings.swift) is saved on Return and when it
-//      loses the focus, as the words-to-hide field: `.onSubmit`, a `@FocusState` the field is `.focused` with and whose
-//      change is acted on; never on every keystroke (no `.onChange(of: model.config.yourName)` that saves).
-//  F6. FrontContextReader.read(app:pid:pointer:) (Sources/AllInOneIME/FrontContextReader.swift): once the window's own
-//      text was read as the fallback (`FrontWindowReader(…).read(application)`), the focus and secure input are checked
-//      again (`checkedFocus(application, expected: focused)`, tried: a refusal thrown) before the context is returned.
-
-/// The functions of the input method's sources, read without comments (`AuditCSource.code`).
 enum FollowUpFront078Source {
     struct Function {
         var name: String
         var file: String
-        /// From `func` to its closing brace.
         var whole: String
-        /// Its body: from its opening brace on.
         var body: String
     }
 
     static let executable = "Sources/AllInOneIME"
 
-    /// The functions in `file` (from the repository's root): each `func` with its block (one whose braces don't close is
-    /// left out).
     static func functions(in file: String) throws -> [Function] {
         let code = try AuditCSource.code(file)
         let regex = try NSRegularExpression(pattern: #"\bfunc\s+([A-Za-z_][A-Za-z0-9_]*)"#)
@@ -45,7 +22,6 @@ enum FollowUpFront078Source {
         }
     }
 
-    /// `code` from `begin` to the brace closing the first block opened after it; nil where none closes.
     static func block(_ code: String, from begin: String.Index) -> String? {
         guard let open = code[begin...].firstIndex(of: "{") else { return nil }
         var depth = 0
@@ -61,26 +37,22 @@ enum FollowUpFront078Source {
         return nil
     }
 
-    /// The executable's files (from the repository's root) whose code has `needle`.
     static func executableFiles(containing needle: String) throws -> [String] {
         let folder = AuditCSource.root.appendingPathComponent(executable)
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".swift") }.sorted()
         return try names.map { "\(executable)/\($0)" }.filter { try AuditCSource.code($0).contains(needle) }
     }
 
-    /// Whether `body` calls a function named `name`.
     static func calls(_ name: String, in body: String) -> Bool {
         body.range(of: #"\b\#(name)\s*\("#, options: .regularExpression) != nil
     }
 
-    /// Where `body` first calls one of `names`, or has one of `needles`, at or after `from`.
     static func first(of needles: [String], calling names: [String] = [], in body: String, from: String.Index) -> String.Index? {
         let found = needles.compactMap { body.range(of: $0, range: from..<body.endIndex)?.lowerBound }
             + names.compactMap { body.range(of: #"\b\#($0)\s*\("#, options: .regularExpression, range: from..<body.endIndex)?.lowerBound }
         return found.min()
     }
 
-    /// `start` and the functions among `among` it reaches by name, `depth` calls deep.
     static func reached(from start: Function, among: [Function], depth: Int) -> [Function] {
         var reached = [start], frontier = [start]
         for _ in 0..<depth {
@@ -98,11 +70,6 @@ enum FollowUpFront078Source {
 struct FollowUpFront078SourceOrderTests {
     typealias Source = FollowUpFront078Source
 
-    // MARK: - F4. The selection read after the key, in a Chromium browser
-
-    /// The selection read after the key: in a function that wakes the page and reads the selected text, reached from
-    /// `readSelectionAfterKey`, the page woken, the built focus waited for, its password check, then the selected text
-    /// read; the page let go.
     @Test func theSelectionReadAfterTheKeyWakesThePageAndChecksTheFieldFirst() throws {
         let selectedText = try Source.functions(in: "\(Source.executable)/SelectedText.swift")
         let entry = try #require(selectedText.first { $0.name == "readSelectionAfterKey" }, "no readSelectionAfterKey")
@@ -134,8 +101,6 @@ struct FollowUpFront078SourceOrderTests {
         #expect(body.contains("PageContextReader.release("), "\(target.function.name): the page is never let go")
     }
 
-    // MARK: - F5 (a). "Your name" saved on Return and on losing the focus
-
     @Test func yourNameIsSavedOnReturnAndOnLosingTheFocus() throws {
         let code = try AuditCSource.code("\(Source.executable)/PrivacySettings.swift")
         for position in AuditCSource.positions(of: ".onChange(of: model.config.yourName)", in: code) {
@@ -156,8 +121,6 @@ struct FollowUpFront078SourceOrderTests {
         #expect(code.range(of: #"\.onChange\(of:\s*\#(name)\b"#, options: .regularExpression) != nil,
                 "nothing happens when the name field loses the focus (\(name))")
     }
-
-    // MARK: - F6. The focus checked again after the window's own text was read
 
     @Test func theFocusIsCheckedAgainAfterTheWindowsFallbackRead() throws {
         let code = try AuditCSource.code("\(Source.executable)/FrontContextReader.swift")

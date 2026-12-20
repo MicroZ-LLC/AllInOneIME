@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Typing on a real keyboard layout (the system's own `uchr` tables) through `DeadKeyComposer` and the
-/// composer, the way `InputController.handleKeyDown` wires them.
 @MainActor
 final class Typist {
     let layout: KeyboardLayout
@@ -16,7 +14,6 @@ final class Typist {
         if english { composer.setInputMode(.english) }
     }
 
-    /// The key as the input method receives it: a dead key alone types its accent ("´", "^").
     func event(_ code: UInt16, _ modifiers: KeyModifiers) -> KeyEvent {
         var state: UInt32 = 0
         let characters = layout.translate(code, modifiers, state: &state, deadKeys: false)
@@ -33,7 +30,6 @@ final class Typist {
         return response
     }
 
-    /// Types `text` with the plain or Shift keys that type each character on this layout.
     func type(_ text: String) {
         for ch in text {
             guard let (code, modifiers) = key(for: String(ch)) else {
@@ -48,7 +44,7 @@ final class Typist {
         for modifiers in options {
             for code in UInt16(0)..<0x33 where event(code, modifiers).characters == text {
                 var state: UInt32 = 0
-                if layout.translate(code, modifiers, state: &state).isEmpty { continue }  // a dead key
+                if layout.translate(code, modifiers, state: &state).isEmpty { continue }
                 return (code, modifiers)
             }
         }
@@ -56,19 +52,16 @@ final class Typist {
     }
 }
 
-/// Text Input Sources may only be used on the main thread.
 @MainActor @Suite(.serialized)
 struct KeyboardLayoutTests {
-    // Key codes (positions, the same on every layout).
     let keyE: UInt16 = 0x0E, keyN: UInt16 = 0x2D, keyA: UInt16 = 0x00, keyL: UInt16 = 0x25
     let keyQuote: UInt16 = 0x27, key2: UInt16 = 0x13, keyISO: UInt16 = 0x0A, keyBracket: UInt16 = 0x21
 
     @Test func whereEachLayoutHasTheAtSign() throws {
-        // "@" is recognized by its character, so it is wherever the layout has it.
         let at: [(String, UInt16, KeyModifiers)] = [
             ("com.apple.keylayout.US", key2, .shift),
-            ("com.apple.keylayout.French", keyISO, []),  // AZERTY: the key left of 1
-            ("com.apple.keylayout.German", keyL, .option),  // QWERTZ: ⌥L
+            ("com.apple.keylayout.French", keyISO, []),
+            ("com.apple.keylayout.German", keyL, .option),
         ]
         for (id, code, modifiers) in at {
             let t = try Typist(id)
@@ -85,14 +78,11 @@ struct KeyboardLayoutTests {
         #expect(commits(t.press(keyE)) == ["é"] && t.composer.markedText.isEmpty)
         t.press(keyN, .option)
         #expect(commits(t.press(keyN)) == ["ñ"])
-        // A letter the accent doesn't go on: both, as macOS types them.
         t.press(keyE, .option)
         #expect(commits(t.press(keyN)) == ["´n"])
-        // ⌫ takes the accent back; the next E is a plain e (the app types it).
         t.press(keyE, .option)
         #expect(t.press(VirtualKey.delete).handled && t.composer.markedText.isEmpty)
         #expect(t.press(keyE) == .passThrough)
-        // Return after an accent: the accent goes in, then the app gets the Return.
         t.press(keyE, .option)
         let enter = t.press(VirtualKey.returnKey)
         #expect(!enter.handled && commits(enter) == ["´"])
@@ -102,7 +92,7 @@ struct KeyboardLayoutTests {
         let t = try Typist("com.apple.keylayout.US")
         t.type("@improve caf")
         t.press(keyE, .option)
-        #expect(t.composer.markedText.hasSuffix(" caf´"))  // shown as "improve › caf´"
+        #expect(t.composer.markedText.hasSuffix(" caf´"))
         t.press(keyE)
         t.type(" ma")
         t.press(keyN, .option)
@@ -114,9 +104,8 @@ struct KeyboardLayoutTests {
     @Test func azertyCommandText() throws {
         let t = try Typist("com.apple.keylayout.French")
         t.type("@translate o")
-        // ù has its own key; ê is ^ (a dead key without modifiers) then e.
         t.type("ù est la gare, f")
-        t.press(keyBracket)  // ^
+        t.press(keyBracket)
         #expect(t.composer.markedText.hasSuffix("f^"))
         t.press(keyE)
         t.type("te")
@@ -127,15 +116,14 @@ struct KeyboardLayoutTests {
         let t = try Typist("com.apple.keylayout.French")
         #expect(t.press(keyBracket).handled)
         #expect(commits(t.press(keyE)) == ["ê"])
-        // Plain keys still go straight to the app (q where US has a).
         #expect(t.event(keyA, []).characters == "q" && t.press(keyA) == .passThrough)
     }
 
     @Test func qwertzCommandText() throws {
         let t = try Typist("com.apple.keylayout.German")
-        t.press(keyL, .option)  // @
+        t.press(keyL, .option)
         t.type("improve Übermorgen im Caf")
-        t.press(0x18)  // ´, a dead key
+        t.press(0x18)
         t.press(keyE)
         #expect(t.composer.draft == "@improve Übermorgen im Café")
     }
@@ -143,19 +131,18 @@ struct KeyboardLayoutTests {
     @Test func usInternationalQuotes() throws {
         let t = try Typist("com.apple.keylayout.USInternational-PC")
         t.type("@improve don")
-        t.press(keyQuote)  // ' is a dead key here
-        t.press(0x11)  // t: no accent goes on it, both are typed
+        t.press(keyQuote)
+        t.press(0x11)
         t.type(" ol")
         t.press(keyQuote)
         t.press(keyA)
         t.press(keyQuote)
-        t.press(VirtualKey.space)  // ' then Space: just the apostrophe
+        t.press(VirtualKey.space)
         #expect(t.composer.draft == "@improve don't olá'")
     }
 
     @Test func chineseModeKeepsDeadKeysAsBefore() throws {
         let t = try Typist("com.apple.keylayout.US", english: false)
-        // Nothing pending in Chinese mode: the key is the app's, as it always was; pinyin is untouched.
         #expect(t.press(keyE, .option) == .passThrough && t.composer.pendingAccent == nil)
         t.type("ni")
         t.press(keyE, .option)
@@ -166,25 +153,22 @@ struct KeyboardLayoutTests {
         let t = try Typist("com.apple.keylayout.US")
         t.type("@improve caf")
         t.press(keyE, .option)
-        // A command not run yet goes with it, nothing typed in (the owner, 2026-11-15: CommandDraftKeysTests).
         #expect(t.composer.pendingAccent == "´" && commits(t.composer.commitAll()).isEmpty && t.composer.pendingAccent == nil)
         t.press(keyE, .option)
         #expect(commits(t.composer.commitAll()) == ["´"] && t.composer.pendingAccent == nil)
     }
 
-    /// An accent waiting for its letter is a composition, like a Hangul syllable: the language doesn't switch under it.
     @Test func aPendingAccentIsAComposition() throws {
         let t = try Typist("com.apple.keylayout.US")
         t.press(keyE, .option)
         #expect(t.composer.pendingAccent == "´" && t.composer.isComposing)
         t.composer.setInputMode(.chinese)
-        #expect(t.composer.inputLanguage == .english)  // refused while it waits
+        #expect(t.composer.inputLanguage == .english)
         #expect(commits(t.press(keyE)) == ["é"])
         #expect(!t.composer.isComposing)
         t.press(keyE, .option)
-        t.press(VirtualKey.escape)  // takes it back
+        t.press(VirtualKey.escape)
         #expect(t.composer.pendingAccent == nil && !t.composer.isComposing)
-        // AZERTY's ^.
         let french = try Typist("com.apple.keylayout.French")
         french.press(0x21)
         #expect(french.composer.pendingAccent == "^" && french.composer.isComposing)
@@ -192,8 +176,6 @@ struct KeyboardLayoutTests {
         #expect(french.composer.pendingAccent == nil && !french.composer.isComposing)
     }
 
-    /// An accent waiting when the language switches or dictation starts goes in as is: none is left marked before
-    /// Hangul or after the transcript.
     @Test func aWaitingAccentGoesInOnShiftAndDictation() throws {
         let t = try Typist("com.apple.keylayout.US")
         t.composer.hangulTables = PackData.hangul
@@ -203,12 +185,11 @@ struct KeyboardLayoutTests {
         let shift = t.composer.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 1.1)
         #expect(commits(shift) == ["´"] && t.composer.pendingAccent == nil)
         #expect(t.composer.inputLanguage == .korean)
-        t.press(5)  // g: ㅎ
-        t.press(40)  // k: ㅏ
+        t.press(5)
+        t.press(40)
         #expect(t.composer.markedText == "하")
-        // Dictation in a command's text: the accent, then what was said.
         let d = try Typist("com.apple.keylayout.US")
-        d.composer.voiceEnabled = true  // as if voice input were on (`Features.voiceInput`)
+        d.composer.voiceEnabled = true
         d.type("@improve caf")
         d.press(keyE, .option)
         _ = d.composer.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: .function, timestamp: 2)
@@ -219,7 +200,6 @@ struct KeyboardLayoutTests {
     }
 
     @Test func aLayoutOtherThanTheKeysLeavesThemAlone() throws {
-        // The keys say "q" where the layout has "a": not this layout's keys, nothing is composed.
         let us = try #require(KeyboardLayout(id: "com.apple.keylayout.US"))
         var composer = DeadKeyComposer()
         let q = KeyEvent(keyCode: keyA, characters: "q")

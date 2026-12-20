@@ -1,17 +1,11 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// The settings window's pages as #120 lays them out (owner, 0.7.5): Common first, with the ten rows most people need
-/// and a field to say what to change; More Settings, an index of five groups, each opening as a short page of its own
-/// with a back button. Only where a row is shown changed: every row keeps its config key and behaviour.
 extension SettingsView {
-    /// The page shown's sections (`page`).
     @ViewBuilder var pageContent: some View {
         switch page {
-        case .week: EmptyView()  // `WeekStatsPage`, drawn instead of the form
+        case .week: EmptyView()
         case .common:
-            // In the list's order: the field to say what to change first, the magic key second (owner, 2026-11-29/30:
-            // fixed for all later versions, it must not move).
             ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
             Section {} footer: {
                 Text(Self.moreFooter(SettingsPage.more.shownCount(model.config)))
@@ -19,8 +13,6 @@ extension SettingsView {
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
         case .ai:
-            // Who answers (a CLI: the MCP servers its session may use), then what the AI commands do, then the model's
-            // parameters (owner, 0.7.5).
             providerSection
             if let agent = model.config.questionSessionAgent { MCPServersSection(model: model, agent: agent) }
             aiCommandsSection
@@ -31,7 +23,6 @@ extension SettingsView {
             notesSection
             pluginsSection
             extensionsSection
-            // The plugins' folder, the extensions' folders and the extension sources, folded (owner, 0.7.4).
             ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
         case .more:
             MoreSettingsIndex(config: model.config, issues: assistant.issues.map(\.element)) { page = $0 }
@@ -42,8 +33,6 @@ extension SettingsView {
         }
     }
 
-    /// A section of Common: what to change said in a sentence, the magic key, the input languages and how they're typed,
-    /// then the commands and the features most people use.
     @ViewBuilder private func commonSection(_ section: CommonSection) -> some View {
         switch section {
         case .request: CommonRequestSection(assistant: assistant)
@@ -56,12 +45,9 @@ extension SettingsView {
         }
     }
 
-    /// A group of More Settings: its rows, in the sections they had on the pages they came from.
     @ViewBuilder private var groupContent: some View {
         switch page {
         case .inputAndKeys:
-            // Each input's options under its name (Chinese's fuzzy pinyin, dictionaries and removed candidates, the
-            // English words, Code's language), then the action key.
             ForEach(model.config.inputs, id: \.self) { input in inputOptions(input) }
             Section { actionKeyRow }.disabled(!model.canSave)
         case .suggestions:
@@ -74,23 +60,17 @@ extension SettingsView {
         case .advanced:
             typeOutSection
             typingSection
-            // Only while an app has one; migration from before Settings v2 (owner, 0.7.4: from General).
             PreviousAppSettingsSection(model: model)
             filesSection
         default: EmptyView()
         }
     }
 
-    /// Common's last line: how many rows More Settings has (the request field at the top of the page says the rest).
     static func moreFooter(_ count: Int) -> String {
         tr("另外 \(count) 项在「更多设置」里。", "\(count) more settings are in More Settings.")
     }
 }
 
-/// Common's first row (owner, 2026-11-29/30: first, the magic key second, in every later version): what to change, said
-/// in a sentence. Return asks the AI as the search's last row ("Change: …") does, through the same code
-/// (`AssistantModel.sendRequest`): the preview comes at the top of the page, with Apply and Undo. Nothing is sent before
-/// Return.
 struct CommonRequestSection: View {
     @ObservedObject var assistant: AssistantModel
     @State private var text = ""
@@ -122,7 +102,6 @@ struct CommonRequestSection: View {
     }
 }
 
-/// A group's title, with the back button to More Settings on its left.
 struct GroupTitle: View {
     let group: SettingsPage
     let back: () -> Void
@@ -145,8 +124,6 @@ struct GroupTitle: View {
     }
 }
 
-/// More Settings: a row per group, with its icon, its name, the rows inside, how many are shown and ›; a click opens
-/// the group. A dot as the sidebar has, for what the checks found wrong in a group.
 struct MoreSettingsIndex: View {
     let config: Config
     let issues: [Doctor.Finding]

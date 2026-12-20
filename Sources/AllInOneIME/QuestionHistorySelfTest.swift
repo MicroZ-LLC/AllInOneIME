@@ -2,9 +2,6 @@ import AllInOneIMECore
 import AppKit
 
 extension SelfTest {
-    /// `@question`'s recent questions: one asked (live) is kept, in the self-test's own file (`QuestionHistoryStore.url`,
-    /// set by `run`); "@question " lists it, a digit shows its saved answer at once (nothing asked), ⌘R asks again, a
-    /// question during secure input isn't kept, Clear empties the list, and with the setting off there's none.
     static func testRecentQuestions(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("@question: recent questions (live Bedrock)", needs: [.composing, .bedrock])
         let settingsBefore = settings
@@ -21,12 +18,12 @@ extension SelfTest {
         func question() {
             _ = press(controller, client, "@", code: 0x13, flags: .shift)
             type("q", controller, client)
-            _ = enter(controller, client)  // picks @question
+            _ = enter(controller, client)
         }
 
         question()
         check(controller.panelModel().rows.isEmpty, "none kept yet: no list under @question")
-        type("yijiayidengyuji", controller, client)  // 一加一等于几: what is one plus one
+        type("yijiayidengyuji", controller, client)
         _ = enter(controller, client)
         guard finishConversion(controller, "@question to keep") else { return }
         let answer = controller.composer.choices.last?.text ?? ""
@@ -37,7 +34,6 @@ extension SelfTest {
         check(kept.count == 1 && kept.first?.question == "一加一等于几" && kept.first?.answer == answer && permissions == 0o600,
               "the question and its answer are kept, in a file only the user reads (\(kept.map(\.question)), \(permissions.map { String($0, radix: 8) } ?? "-"))")
 
-        // "@question " lists it; 1 shows its answer at once: nothing is asked.
         question()
         let list = controller.panelModel()
         check(list.rows.map(\.text) == ["一加一等于几"] && list.rows.first?.label == "1" && list.footer.contains("数字"),
@@ -51,7 +47,6 @@ extension SelfTest {
         snapshot("question-saved", in: snapshotDirectory)
         _ = escape(controller, client)
         check(controller.preedit == "question › " && controller.composer.questionMatches.count == 1, "Esc goes back to the list ('\(controller.preedit)')")
-        // Typing filters it: a word that isn't in it lists nothing, and ⏎ would ask that.
         type("zaijian", controller, client)
         _ = space(controller, client)
         check(controller.panelModel().rows.isEmpty && controller.preedit.count > "question › ".count,
@@ -59,7 +54,6 @@ extension SelfTest {
         controller.commitComposition(client)
         client.inserted.removeAll()
 
-        // R on the saved answer asks again, for a fresh answer that takes its place.
         question()
         type("1", controller, client)
         let before = QuestionHistoryStore.history.entries.first?.date
@@ -72,7 +66,6 @@ extension SelfTest {
         }
         controller.commitComposition(client)
 
-        // Secure input: nothing is asked, nothing kept.
         let secureInput = controller.services.secureInputActive
         controller.services.secureInputActive = { true }
         question()
@@ -83,14 +76,12 @@ extension SelfTest {
         controller.services.secureInputActive = secureInput
         controller.commitComposition(client)
 
-        // Clear (Settings → General): the list is gone, and the file.
         QuestionHistoryStore.clear()
         question()
         check(controller.panelModel().rows.isEmpty && !FileManager.default.fileExists(atPath: QuestionHistoryStore.url.path),
               "cleared: no list, no file")
         controller.commitComposition(client)
 
-        // With the setting off: no list even with questions kept.
         QuestionHistoryStore.record(QuestionHistory.Entry(question: "一加一等于几", answer: "二", date: Date()))
         settings.rememberQuestions = false
         controller.applySettings()
@@ -98,11 +89,10 @@ extension SelfTest {
         check(controller.panelModel().rows.isEmpty && controller.composer.questionMatches.isEmpty, "with the setting off there's no list")
         controller.commitComposition(client)
 
-        // The release notes' image: a few made-up questions kept over a week, in each interface's language.
         settings.rememberQuestions = true
         func listed(_ entries: [(question: String, answer: String, ago: TimeInterval)], english: Bool, name: String) {
             QuestionHistoryStore.clear()
-            for entry in entries.reversed() {  // newest first
+            for entry in entries.reversed() {
                 QuestionHistoryStore.record(QuestionHistory.Entry(question: entry.question, answer: entry.answer,
                                                                   date: Date().addingTimeInterval(-entry.ago)))
             }

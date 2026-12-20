@@ -4,16 +4,10 @@ import Foundation
 import os
 import Testing
 
-/// Audit E (0.7.8, F9, the owner's decision): the key tap (`KeyGuard`, the session event tap that keeps the keys our
-/// panels take from every app) ran on the main run loop, so every key in every app waited on the input method's main
-/// thread. It runs on a thread of its own now: its callback answers at once from what the main thread publishes
-/// (`KeyTapState`), and asks the main thread (`MainQueueAsk`) only when a panel may want the key, never waiting past a
-/// limit; a tap macOS turned off for being slow is logged. The rule stays: keys our panels take never reach any app.
 struct AuditEKeyTapTests {
     static let control = CGEventFlags.maskControl.rawValue, shift = CGEventFlags.maskShift.rawValue
     static let option = CGEventFlags.maskAlternate.rawValue, command = CGEventFlags.maskCommand.rawValue
     static let capsLock = CGEventFlags.maskAlphaShift.rawValue, nonCoalesced = CGEventFlags.maskNonCoalesced.rawValue
-    /// ⌃V as a keyboard sends it: the left Control key's device bit (NX_DEVICELCTLKEYMASK) and non-coalesced with it.
     static let realControl = control | 0x1 | nonCoalesced
 
     static let v: Int64 = 9, a: Int64 = 0, down: Int64 = 125, up: Int64 = 126, right: Int64 = 124
@@ -26,8 +20,6 @@ struct AuditEKeyTapTests {
         state.wantsKeys = wantsKeys
         return state
     }
-
-    // MARK: - KeyTapState: where each key goes
 
     @Test func notAttachedEveryKeyPasses() {
         var state = KeyTapState()
@@ -45,8 +37,6 @@ struct AuditEKeyTapTests {
         }
     }
 
-    /// Nothing of ours shown: every key goes on, decided without the main thread; only ⌃V, which opens clipboard
-    /// history, is the main thread's to answer.
     @Test func attachedWithNothingShownKeysPassButControlVAsksTheMainThread() {
         var state = Self.attached()
         #expect(state.attached && !state.wantsKeys)
@@ -68,7 +58,6 @@ struct AuditEKeyTapTests {
         #expect(state.route(keyDown: false, keyCode: Self.v, flags: Self.control) == .pass, "⌃V's key up, its key down not taken")
     }
 
-    /// A panel (or the autocomplete suggestion, or a command that takes ⌘V) shown: every key down is the main thread's.
     @Test func attachedWithAPanelShownEveryKeyDownAsksTheMainThread() {
         var state = Self.attached(wantsKeys: true)
         for key in Self.keys {
@@ -84,15 +73,13 @@ struct AuditEKeyTapTests {
         #expect(state.route(keyDown: true, keyCode: Self.down, flags: 0) == .askMain)
         state.took(keyCode: Self.down)
         #expect(state.takenKeys == [Self.down])
-        state.wantsKeys = false  // the panel the key went to closed
+        state.wantsKeys = false
         #expect(state.route(keyDown: false, keyCode: Self.up, flags: 0) == .pass, "another key's key up")
         #expect(state.route(keyDown: false, keyCode: Self.down, flags: 0) == .take)
         #expect(state.takenKeys.isEmpty, "the key taken isn't forgotten after its key up")
         #expect(state.route(keyDown: false, keyCode: Self.down, flags: 0) == .pass, "a second key up of it")
     }
 
-    /// A hung main thread cannot publish a new focus or close the panel. Typing and system shortcuts must
-    /// still work even if the last published panel stays around indefinitely.
     @Test func whileTheMainThreadIsBehindKeysPassWithoutAskingItUntilItAnswers() {
         var state = Self.attached(wantsKeys: true)
         state.mainDidNotAnswer()
@@ -113,7 +100,6 @@ struct AuditEKeyTapTests {
         #expect(state.route(keyDown: true, keyCode: Self.a, flags: 0) == .askMain)
     }
 
-    /// While the main thread catches up, panel keys still belong to the panel, including their releases.
     @Test func whileTheMainThreadIsBehindPanelKeysAreTakenWithoutAskingIt() {
         var state = Self.attached(wantsKeys: true)
         state.took(keyCode: Self.escape)
@@ -161,8 +147,6 @@ struct AuditEKeyTapTests {
         #expect(state.route(keyDown: false, keyCode: Self.escape, flags: 0) == .pass, "a key taken before the detach")
     }
 
-    // MARK: - MainQueueAsk: the main thread asked, within a limit
-
     @MainActor @Test func onTheMainThreadTheWorkRunsAtOnce() {
         let ran = OSAllocatedUnfairLock(initialState: 0)
         let answer = MainQueueAsk.ask(within: 0.1) {
@@ -177,8 +161,6 @@ struct AuditEKeyTapTests {
         #expect(answer == true, "answered \(String(describing: answer))")
     }
 
-    /// The main thread held (as a hang holds it): the ask gives up at about its limit, well before the hold ends; the
-    /// work never runs, `late` runs in its place once the main thread gets to it.
     @MainActor @Test func offTheMainThreadItGivesUpWithinTheLimitWhileTheMainThreadIsHeld() async throws {
         let asked = OSAllocatedUnfairLock(initialState: Asked())
         let go = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
@@ -194,7 +176,7 @@ struct AuditEKeyTapTests {
         }
         asker.start()
         go.signal()
-        let returned = Self.holdUp(until: done)  // the test's own main thread, held as a hang holds it
+        let returned = Self.holdUp(until: done)
         let whileHeld = asked.withLock { $0 }
         #expect(returned == .success, "the ask waited for the main thread past its limit")
         #expect(whileHeld.answer == nil, "answered \(String(describing: whileHeld.answer)) though the main thread was held")
@@ -209,8 +191,6 @@ struct AuditEKeyTapTests {
         #expect(after.work == 0, "the work ran after the ask gave up on it")
     }
 
-    /// A synchronous call to the client gets stuck after the main thread has begun handling the key. The asking
-    /// thread must be able to return before that call finishes. Another test can hold the main thread before entry.
     @Test func startingTheWorkDoesNotRemoveTheDeadline() async throws {
         for _ in 0..<20 {
             let asked = OSAllocatedUnfairLock(initialState: Asked())
@@ -232,12 +212,10 @@ struct AuditEKeyTapTests {
         Issue.record("the main thread never started the work within 0.1 s in 20 tries")
     }
 
-    /// Holds up the calling thread (a test's own: no shipped code waits on the main one) until `done` is signalled (3 s
-    /// at most), about 1 s in all; whether `done` was signalled.
     static func holdUp(until done: DispatchSemaphore) -> DispatchTimeoutResult {
         let heldFrom = Date()
         let returned = done.wait(timeout: .now() + 3)
-        Thread.sleep(forTimeInterval: max(0, 1 - Date().timeIntervalSince(heldFrom)))  // held about 1 s in all
+        Thread.sleep(forTimeInterval: max(0, 1 - Date().timeIntervalSince(heldFrom)))
         return returned
     }
 
@@ -247,7 +225,6 @@ struct AuditEKeyTapTests {
         var work = 0, late = 0
     }
 
-    /// `MainQueueAsk.ask` made on a thread of its own: its answer and how long it took.
     static func askFromAThread<T: Sendable>(within limit: TimeInterval, late: @escaping @Sendable @MainActor () -> Void = {},
                                             _ work: @escaping @Sendable @MainActor () -> T) async -> (T?, TimeInterval) {
         await withCheckedContinuation { continuation in
@@ -259,11 +236,8 @@ struct AuditEKeyTapTests {
         }
     }
 
-    // MARK: - The tap, in the input method's sources
-
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The Swift source at `path` without comments.
     func code(_ path: String) throws -> String {
         try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
             .split(separator: "\n", omittingEmptySubsequences: false)

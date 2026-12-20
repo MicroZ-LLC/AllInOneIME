@@ -5,12 +5,6 @@ import Testing
 import AllInOneIMECore
 @testable import AllInOneIMEMac
 
-// Assumed Mac API: WeekStatsStore(applicationSupportDirectory:now:calendar:)
-// owns stats, fileURL and defaultURL, flushes writes off the key path, and removes
-// usage.json on clearHistory(). WeekStatsShareImage.render/copy produces PNG at
-// 640×540 points, 2×. WeekStatsMenuBar.row(stats:language:) is hidden until a
-// command runs and navigates to SettingsPlace.weekStats. The page's hideOwnCommandNames
-// flag lives in WeekStatsPagePreferences(defaults:), outside config.json.
 @Suite(.serialized)
 struct WeekStatsStoreTests {
     private static let repository = URL(fileURLWithPath: #filePath)

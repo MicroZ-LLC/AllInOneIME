@@ -1,18 +1,10 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// Settings → General → the English chip (Chinese's, without English among the inputs) → English Words (「英文词」,
-/// `EnglishWords`): the English words of the user's that pinyin offers among its candidates (`Config.englishWords`), the
-/// newest first, each removed with its ✕; more added in the field (several separated by commas), saved on the list as the
-/// file has it then (`SettingsModel.addEnglishWords`; a key, a card or phone number, an address refused, and said). The
-/// switch that learns them from letters put in as typed, and from words typed in English mode, is in Privacy. The jargon
-/// list's English terms and the built-in list come up too, and aren't listed here.
 struct EnglishWordsSection: View {
     @ObservedObject var model: SettingsModel
     @State private var adding = ""
-    /// The last Add added nothing: the word is there already, or isn't one.
     @State private var notAdded = false
-    /// The last Add left out what looks like a key, a card or phone number, an address (`EnglishWords.isSensitive`).
     @State private var refused = false
 
     var body: some View {
@@ -63,7 +55,7 @@ struct EnglishWordsSection: View {
             Text(tr("打几个字母，以它们开头的英文词（你的、黑话库里的和 \(EnglishWords.curated.count) 个常用词）就出现在拼音的候选里：bedr → Bedrock。",
                     "Type a few letters and the English words they start (yours, your jargon list's and \(EnglishWords.curated.count) common ones) come up among pinyin's candidates: bedr → Bedrock."))
                 .font(.caption).foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)  // under the card, from its left
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave)
     }
@@ -85,13 +77,11 @@ struct EnglishWordsSection: View {
         let result = model.addEnglishWords(adding)
         refused = !result.refused.isEmpty
         notAdded = result.words.isEmpty && !refused
-        // What was refused goes from the screen too.
         if !result.words.isEmpty || refused { adding = "" }
     }
 }
 
 extension SettingsView {
-    /// The English words pinyin offers are under English's options, or Chinese's without English.
     static func showsEnglishWords(under language: Language, _ config: Config) -> Bool {
         language == .english || (language == .chinese && !config.inputLanguages.contains(.english))
     }

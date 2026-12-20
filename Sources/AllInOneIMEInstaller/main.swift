@@ -1,21 +1,13 @@
-// 「安装 AllInOneIME」 (Install AllInOneIME): the installer on the release disk image (`make dmg`).
-// Opened from Finder it asks first, then installs, updates or uninstalls AllInOneIME for this user
-// (see Installer). --install and --uninstall do the same from a terminal without asking.
 import AllInOneIMECore
 import AllInOneIMEMac
 import AppKit
 
-// What the core needs of the Mac, before anything uses it.
 Platform.current = .mac
 
-/// The interface language, as in the input method: the one picked in the settings (`uiLanguage`), else the
-/// system's among the languages this app ships (`InterfaceLanguage`).
 let language = InterfaceLanguage.current(setting: ConfigFile.uiLanguage())
 
-/// As the input method's `tr`: the Chinese, the English, or the String Catalog's translation of the English.
 func tr(_ zh: UIString, _ en: UIString) -> String { InterfaceText.text(zh, en, language: language, app: .main) }
 
-/// The version this installer carries.
 let newVersion = Installer.version
 
 let manualAddHint = tr(
@@ -29,8 +21,6 @@ let manualAddHint = tr(
     System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add
     Then switch to it with Ctrl+Space.
     """)
-
-// MARK: Terminal
 
 let usage = """
     Install AllInOneIME \(newVersion). Opened from Finder, it asks first; from a terminal:
@@ -50,8 +40,6 @@ func runFromTerminal(install: Bool, anyway: Bool = false) -> Int32 {
         if install {
             let output = try Installer.install(anyway: anyway) { print($0) }
             print(output)
-            // --register prints how to add it by hand when it isn't enabled (it never enables it); not
-            // when it's enabled but couldn't go into the list.
             let state = Installer.inputSourceState()
             if state.enabled && !state.listed { print("\n" + manualAddHint) }
             print("\n" + tr("AllInOneIME \(newVersion) 装好了。", "AllInOneIME \(newVersion) is installed."))
@@ -67,9 +55,6 @@ func runFromTerminal(install: Bool, anyway: Bool = false) -> Int32 {
     }
 }
 
-// MARK: Finder
-
-/// Shown while the work runs off the main thread.
 final class ProgressWindow {
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 72),
                                   styleMask: [.titled], backing: .buffered, defer: false)
@@ -104,9 +89,7 @@ final class ProgressWindow {
 }
 
 final class InstallerDelegate: NSObject, NSApplicationDelegate {
-    /// While installing or uninstalling: quitting then could leave half the apps in place.
     var busy = false
-    /// Nothing was installed before (`ask`): the last button opens the start, not Settings (#122).
     var fresh = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -118,8 +101,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         busy ? .terminateCancel : .terminateNow
     }
 
-    /// Esc picks Cancel whatever the interface language (AppKit only does that for a button titled
-    /// in the system's language).
     func addCancelButton(to alert: NSAlert) {
         alert.addButton(withTitle: tr("取消", "Cancel")).keyEquivalent = "\u{1b}"
     }
@@ -128,7 +109,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         let isInstalled = Installer.isInstalled
         fresh = !isInstalled
         let installed = Installer.installedVersion() ?? ""
-        // Another system identity's (a version before this one's): one too old to move itself to it is told first.
         let identity = Installer.installedIdentity()
         if case let .tooOld(version) = identity {
             updateFirst(version)
@@ -138,7 +118,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         var details = [tr("输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications，并把 AllInOneIME 加进你的输入法列表。只装给当前用户，不需要管理员密码。",
                           "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications, and AllInOneIME is added to your input sources. For this user only; no administrator password needed.")]
         let action: String
-        // An installed copy whose version can't be read counts as older.
         switch isInstalled ? installed.compare(newVersion, options: .numeric) : nil {
         case nil:
             alert.messageText = tr("安装 AllInOneIME \(newVersion)？", "Install AllInOneIME \(newVersion)?")
@@ -178,9 +157,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The installed version has another system identity and is too old to move itself to this one (0.7.0 and earlier):
-    /// its saved API keys would stay with it. Updating it first brings the version that carries them over; installing
-    /// anyway is asked once more.
     func updateFirst(_ version: String?) {
         let installed = version.map { " \($0)" } ?? ""
         let alert = NSAlert()
@@ -238,7 +214,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         })
     }
 
-    /// Runs `work` off the main thread with a progress window, then `then` or the error.
     func perform(_ title: String, _ work: @escaping (@escaping (String) -> Void) throws -> String,
                  then: @escaping (String) -> Void) {
         let progress = ProgressWindow(title)
@@ -260,8 +235,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     func installed() {
         let state = Installer.inputSourceState()
         let added = state.enabled && state.listed
-        // An update whose input source isn't added (taken out of the list since): the step to add it, as before. The start
-        // isn't shown after an update.
         if !fresh, !added {
             finish(tr("还差一步：添加输入法", "One more step: add the input source"), manualAddHint,
                    button: tr("打开键盘设置", "Open Keyboard Settings")) {
@@ -270,10 +243,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
-        // A new install starts on AllInOneIME Cloud (`Config.fresh`); Apple Intelligence needs no account. An update says
-        // the magic key the settings have. A fresh install's button opens the start (#122), an update's Settings. The
-        // start's step 1 has the step to add the input source where macOS left it to the user (with the button to
-        // Keyboard settings, going on once it is added): a fresh install reaches the start whether or not it is added.
         let details = added ? Installer.installedDetails(trigger: (try? Config.load())?.commandTrigger ?? "@") : Installer.addInStart
         finish(tr("AllInOneIME \(newVersion) 装好了", "AllInOneIME \(newVersion) is installed"), details,
                button: fresh ? tr("开始使用", "Get Started") : tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings")) {
@@ -285,7 +254,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The last dialog: `button` (runs `action`, which quits when it's done) and Done (quits).
     func finish(_ message: String, _ details: String, style: NSAlert.Style = .informational,
                 button: String? = nil, action: (() -> Void)? = nil) {
         let alert = NSAlert()
@@ -303,8 +271,6 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-// MARK: Start
-
 switch CommandLine.arguments.dropFirst().first {
 case "--install":
     exit(runFromTerminal(install: true))
@@ -319,7 +285,6 @@ case let flag? where flag.hasPrefix("--"):
     printError("unknown option \(flag)\n\n\(usage)")
     exit(2)
 default:
-    // Opened from Finder (possibly with -psn_… or other AppKit arguments).
     let app = NSApplication.shared
     let delegate = InstallerDelegate()
     app.delegate = delegate

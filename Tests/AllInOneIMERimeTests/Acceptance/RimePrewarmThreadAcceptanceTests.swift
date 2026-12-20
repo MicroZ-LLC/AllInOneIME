@@ -4,7 +4,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMERime
 
-/// The first key can be fast even when opening the dictionaries blocked the main thread just before it.
 struct RimePrewarmThreadAcceptanceTests {
     private static let scenario = "prewarm-thread"
     private static let original = RimeService.shared.api.pointee
@@ -18,7 +17,6 @@ struct RimePrewarmThreadAcceptanceTests {
             return
         }
 
-        // Only a child may replace the process-wide create_session function.
         let root = TestScratch.temporary("rime-prewarm-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

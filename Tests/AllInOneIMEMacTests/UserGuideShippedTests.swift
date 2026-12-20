@@ -2,9 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The user guide the app ships (Resources/user-guide.md, which the Makefile copies into the app and @question reads for
-/// a question about AllInOneIME: `UserGuide` in the core): short sections in both languages, and the right one first for
-/// the questions people ask.
 struct UserGuideShippedTests {
     static let shippedURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/user-guide.md")
@@ -37,7 +34,6 @@ struct UserGuideShippedTests {
         let guide = try Self.shipped()
         #expect(guide.sections.count >= 20)
         for section in guide.sections {
-            // Three of them fit in what is sent.
             #expect(section.text.count <= UserGuide.budget / 3, "\(section.heading): \(section.text.count)")
             #expect(section.heading.contains(" / "), "\(section.heading)")
             #expect(section.body.contains(where: UserGuide.isCJK) && section.body.contains { $0.isASCII && $0.isLetter },

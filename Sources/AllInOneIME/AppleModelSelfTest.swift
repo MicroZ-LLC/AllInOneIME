@@ -2,17 +2,13 @@ import AllInOneIMECore
 import AppKit
 
 extension SelfTest {
-    /// Apple Intelligence on this Mac (`Provider.apple`), only where the model is available: @improve on English and on
-    /// pinyin through the controller with the on-device model, Test Connection with it chosen, and its settings page
-    /// rendered (`apple-settings*.png`). Elsewhere it says why it was skipped. Nothing is written to the config file.
-    /// (Where it's offered, and how a refusal reads: AppleModelTests.)
     static func testAppleModel(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         let availability = AppleModel.system.availability
         section("Apple Intelligence on this Mac (\(availability.rawValue))")
         guard availability == .available else {
             return skip("Apple Intelligence on this Mac", noOnDeviceModel)
         }
-        needing(.composing)  // the on-device model, not Bedrock
+        needing(.composing)
         let (converterBefore, settingsBefore) = (controller.services.converter, settings)
         defer {
             (controller.services.converter, settings) = (converterBefore, settingsBefore)
@@ -27,7 +23,6 @@ extension SelfTest {
         controller.services.converter = Converter(loadConfig: { fixed })
         controller.applySettings()
 
-        // English typed in English mode: three English versions and the concise rewrite, in English.
         tapShift(controller, client)
         let sentence = "i think we should moved the meeting to next week"
         check(improve(controller, client), "@improve drafted")
@@ -45,13 +40,11 @@ extension SelfTest {
         controller.commitComposition(client)
         tapShift(controller, client)
 
-        // Pinyin: a Chinese sentence is polished in Chinese.
         check(improve(controller, client), "@improve drafted (pinyin)")
         type("mingtiankaihuiwokenengyaochidao", controller, client)
         _ = enter(controller, client)
         if finishConversion(controller, "Apple Intelligence @improve (Chinese)") {
             let versions = controller.composer.choices.filter { $0.kind == .version }
-            // A version that only re-punctuates the sentence isn't shown: the small model writes one now and then.
             check((2...3).contains(versions.count) && versions.allSatisfy(\.text.containsHan),
                   "Chinese versions (\(versions.count) shown)")
         }
@@ -59,7 +52,6 @@ extension SelfTest {
         _ = escape(controller, client)
         controller.commitComposition(client)
 
-        // The settings window with it chosen: Test Connection asks the on-device model; the page as the README shows it.
         needing([])
         let pickedBefore = UIText.choice
         defer { UIText.choice = pickedBefore }

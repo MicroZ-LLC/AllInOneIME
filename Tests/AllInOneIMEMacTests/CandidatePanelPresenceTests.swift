@@ -2,15 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The candidate panel makes sure it can be seen as it comes up (GitHub #61: in every app, the box never showed until
-/// the input method was killed, while the log had the caret's rect right on every key). The app hidden (Hide Others) is
-/// shown again, never activated; the window server, asked a turn after the panel came up, saying it can't be seen (off
-/// screen, no alpha, somewhere else) twice: put back, ordered out and in again, and where that isn't enough a fresh window
-/// in its place, the shared panel's, with everything attached (`CandidatePanel.checkPresence`, `replace`); an alpha lost
-/// for no reason given back, the self-test's invisible panel left so; and nothing more on a key while it is up. The
-/// window server and the app's hidden state are a stand-in's (`CandidatePanel.surroundings`). The panel is in the app's
-/// executable, which this target can't import: its source is compiled here with the core into a small program that
-/// shows it (real AppKit windows, nothing else of the app), as CandidatePanelLayoutTests does.
 @Suite(.serialized)
 struct CandidatePanelPresenceTests {
     @Test func aHiddenAppIsShownAgainAsTheBoxComesUpNeverActivated() throws {
@@ -29,8 +20,6 @@ struct CandidatePanelPresenceTests {
         try PresenceChild.run("steady")
     }
 
-    /// GitHub #61, review of PR #162: a box left on no screen (the display it was on gone) is placed again on one as it is
-    /// put back, not left there while a fresh window takes its place where it was.
     @Test func aBoxOnNoScreenIsPlacedOnOneAgain() throws {
         try PresenceChild.run("detached")
     }
@@ -46,8 +35,6 @@ private enum PresenceChild {
         #expect(result.status == 0 && result.output.contains("PRESENCE PASS \(scenario)"), "\(result.output)")
     }
 
-    /// The panel's own sources (CandidatePanel.swift, and the two it uses: CommandIcons.swift, LiveSettings.swift) and
-    /// `program`, against the core as `swift build` built it (.build/debug).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("candidate-panel-presence-\(UUID().uuidString)")
@@ -70,7 +57,6 @@ private enum PresenceChild {
     }
 
     static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: the compiler's diagnostics can fill a pipe's buffer.
         let log = TestScratch.temporary("candidate-panel-presence-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)

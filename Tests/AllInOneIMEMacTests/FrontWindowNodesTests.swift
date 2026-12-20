@@ -5,8 +5,6 @@ import Testing
 @testable import AllInOneIMEMac
 import AllInOneIMETestSupport
 
-/// What the reader of the window in front keeps of what Accessibility tells (`FrontWindowNodes`): never a password
-/// field's value, nor anything in one, whichever way the app marks it; the text of the rest, as the core renders it.
 struct FrontWindowNodesTests {
     let window = CGRect(x: 0, y: 0, width: 800, height: 600)
 
@@ -35,7 +33,6 @@ struct FrontWindowNodesTests {
     @Test func theTreeAsReadHasNoPasswordInIt() {
         var root = FrontWindowNodes.node([kAXRoleAttribute: kAXWindowRole, FrontWindowNodes.frame: window])
         var secure = FrontWindowNodes.node(attributes(kAXTextFieldRole, subrole: kAXSecureTextFieldSubrole, value: "hunter2", y: 40))
-        // Whatever a shell put in it, the core renders nothing of it either.
         secure.children = [FrontWindowNodes.node(attributes(kAXStaticTextRole, value: "hunter2", y: 40))]
         root.children = [
             FrontWindowNodes.node(attributes(kAXStaticTextRole, value: "Sign in", y: 10)),
@@ -73,7 +70,6 @@ struct FrontWindowNodesTests {
         #expect(FrontWindowNodes.plainText(binary, limit: 100) == nil)
     }
 
-    /// A named pipe called ".txt" is no file to read: its open would wait for a writer, forever.
     @Test func aNamedPipeIsNeverOpened() throws {
         let folder = TestScratch.temporary("FrontWindowNodesTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -85,9 +81,6 @@ struct FrontWindowNodesTests {
         #expect(FrontWindowNodes.plainText(subfolder, limit: 100) == nil)
     }
 
-    /// The focused element is no password field only when its role and its subrole were both read (or have none) and
-    /// neither says so; any other answer (none in time, the element gone) can't tell, and nothing is read (0.7.7,
-    /// revisions 5 and 6: the role too, as the window's walk takes it).
     @Test func aFieldIsNoPasswordOnlyWhenItsRoleAndSubroleTellSo() {
         let text: (read: AXError, value: CFTypeRef?) = (.success, kAXTextFieldRole as CFString)
         let secureRole: (read: AXError, value: CFTypeRef?) = (.success, "AXSecureTextField" as CFString)
@@ -105,7 +98,6 @@ struct FrontWindowNodesTests {
         }
     }
 
-    /// A Finder file on a volume that isn't this Mac's is never read: told by the volume mounted deepest above it.
     @Test func aFileOnANetworkVolumeIsNotLocal() {
         let mounts: [(path: String, local: Bool)] = [("/", true), ("/System/Volumes/Data", true), ("/Volumes/Share", false),
                                                      ("/Volumes/Share/Inner", true), ("/Volumes/USB", true)]
@@ -114,9 +106,8 @@ struct FrontWindowNodesTests {
         #expect(!FrontWindowNodes.isLocal("/Volumes/Share/notes.txt", mounts: mounts))
         #expect(!FrontWindowNodes.isLocal("/Volumes/Share", mounts: mounts))
         #expect(FrontWindowNodes.isLocal("/Volumes/Share/Inner/a.txt", mounts: mounts))
-        #expect(FrontWindowNodes.isLocal("/Volumes/Shared/a.txt", mounts: mounts))  // another name: under "/"
+        #expect(FrontWindowNodes.isLocal("/Volumes/Shared/a.txt", mounts: mounts))
         #expect(!FrontWindowNodes.isLocal("/a.txt", mounts: []))
-        // This Mac's own: its root is local.
         let here = FrontWindowNodes.mounts()
         #expect(here.contains { $0.path == "/" && $0.local }, "\(here)")
         #expect(FrontWindowNodes.isLocal(NSTemporaryDirectory(), mounts: here))

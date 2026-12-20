@@ -1,26 +1,9 @@
 import AllInOneIMETestSupport
 import Foundation
 
-// The child of ShellCoreRound079BeforeRunReadTests and ShellCoreRound079WokenSelectionPasswordTests (one compile for
-// both): the input method's own controller, as shipped (Sources/AllInOneIME compiled with main.swift's dispatch replaced
-// by `swift` below, as the Obsidian and web view suites do it), its keys pressed through `handle(_:client:)` into a field
-// of the child's own (`L2Field`), and Accessibility answered by ObsidianChild's C stand-ins (ObsidianAcceptanceHarness.swift:
-// every call recorded with whether it was made on the main thread, nothing reaches a real app), with three additions of
-// this file's (`extraStubs`): an error a copy of an element's attribute answers (a subrole read that gets no answer in
-// time), the first text read of an element made slow (`l2_slow`: whether a key waits for it), and the string for a range
-// of an element (`AXStringForRange`, `AXAttributedStringForRange`, from its `AXValue`).
-//
-// The app typed in is told to run in the Dock's process (`+[NSRunningApplication runningApplicationsWithBundleIdentifier:]`,
-// as WebViewApps079SelectionChild does it): the input method finds a process for it (`FocusedField.process(of:)`), and
-// the stand-ins name that process's application element "app:<pid>". Nothing is asked of the Dock itself. Where a kind of
-// app is wanted (an Electron app, a web view host), that process's bundle is told as one made up in the child's home with
-// the frameworks of that kind (`-bundleURL`). Nothing is typed into another app, nothing is sent anywhere.
-//
-// The implementer never edits this file (AGENTS.md rule 11).
 enum ShellCoreRound079Child {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
-    /// What a run said ("KV <key> <base64>" lines).
     struct Report: CustomStringConvertible {
         var values: [String: String]
         subscript(key: String) -> String? { values[key] }
@@ -32,8 +15,6 @@ enum ShellCoreRound079Child {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way` (`before:<control|start|answered|slow|direct|password>`,
-    /// `select:<electron|webview>:<known|unknown>`).
     static func run(_ way: String) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -78,8 +59,6 @@ enum ShellCoreRound079Child {
         return Report(values: values)
     }
 
-    /// Sources/AllInOneIME with main.swift's dispatch replaced by `swift`, and the C stand-ins (ObsidianChild's, with
-    /// `extraStubs`) linked in ahead of the system's Accessibility.
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("shell079-lane2-child-\(UUID().uuidString)", isDirectory: true)
@@ -118,8 +97,6 @@ enum ShellCoreRound079Child {
         return executable
     }
 
-    /// ObsidianChild's stand-ins, their copy of an attribute and of a parameterized attribute renamed (static) so that
-    /// `extraStubs` wraps them.
     static func stubs() throws -> String {
         let renames = [
             ("AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attribute, CFTypeRef *value) {",
@@ -137,7 +114,6 @@ enum ShellCoreRound079Child {
         return stubs + extraStubs
     }
 
-    /// What this child adds to ObsidianChild's stand-ins (appended to the same file: its statics are in reach).
     static let extraStubs = #"""
 
 // ShellCoreRound079Child's additions: the copy of an attribute and of a parameterized attribute wrapped.

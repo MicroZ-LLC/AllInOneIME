@@ -2,17 +2,10 @@ import AllInOneIMECore
 import AppKit
 import InputMethodKit
 
-/// The text field a result is typed into, for `TypeOut.Typist`, through IMK. Into a terminal, line breaks, tabs and
-/// other control characters (`Composer.actsInTerminal`) are kept for pasting (the input method's `TerminalPaste`), in
-/// order, not typed.
 public final class TypingField: TypeOut.Field {
     public let client: IMKTextInput
     public let pastesControls: Bool
-    /// What is to be pasted before typing goes on: a line break as "\n" (the Mac pastes by "\n"), the others as they are.
     public var toPaste: [String] = []
-    /// Where the first character typed goes, with this range (an empty one, after text the field still selects that no
-    /// one read: typed with no range, it would take that text's place), and where the caret is told to be until then.
-    /// Nil: at the caret, as every character after it.
     public var firstRange: NSRange?
 
     public init(_ client: IMKTextInput, pastesControls: Bool) {

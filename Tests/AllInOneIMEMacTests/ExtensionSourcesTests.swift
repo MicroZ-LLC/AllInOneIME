@@ -3,15 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Extension sources (`ExtensionSources`, `ExtensionSourceManager`): the pure parts, then the real git against local bare
-// repositories in temporary folders (file:// addresses, never the network).
-
-/// A bare repository and a working copy that pushes to it, in a temporary folder removed after the test.
 final class GitFixture: @unchecked Sendable {
     let root: URL
     let bare: URL
     let work: URL
-    /// Where the sources' clones go.
     let sources: URL
 
     init() throws {
@@ -31,7 +26,6 @@ final class GitFixture: @unchecked Sendable {
 
     var url: String { "file://" + bare.path }
 
-    /// git for the fixture itself (the test's commits): no user config, no signing.
     @discardableResult
     static func git(_ arguments: [String], in folder: URL) throws -> String {
         let process = Process()
@@ -60,7 +54,6 @@ final class GitFixture: @unchecked Sendable {
         try FileManager.default.setAttributes([.posixPermissions: executable ? 0o755 : 0o644], ofItemAtPath: file.path)
     }
 
-    /// Commits everything and pushes it (`force`: a rewritten history); returns the commit.
     @discardableResult
     func commit(_ message: String, amend: Bool = false, force: Bool = false) throws -> String {
         try Self.git(["add", "-A"], in: work)
@@ -69,7 +62,6 @@ final class GitFixture: @unchecked Sendable {
         return try Self.git(["rev-parse", "HEAD"], in: work)
     }
 
-    /// A bundle at `path` ("" for the root) with one command, `name`, printing `text`.
     func bundle(_ path: String = "", name: String = "hello", bundle: String = "greetings", text: String = "hi") throws {
         let prefix = path.isEmpty ? "" : path + "/"
         try write(prefix + "extension.json", """
@@ -82,7 +74,6 @@ final class GitFixture: @unchecked Sendable {
         try write(prefix + "\(name).sh", "#!/bin/sh\necho \(text)\n", executable: true)
     }
 
-    /// The real git, as the input method runs it (no prompts, batch ssh), recording each call.
     func manager(recorder: GitRecorder? = nil) -> ExtensionSourceManager {
         let real = ProcessGitRunner(environment: ExtensionSources.gitEnvironment(base: ProcessInfo.processInfo.environment))
         return ExtensionSourceManager(root: sources, git: recorder.map { $0.wrapping(real) } ?? real,
@@ -90,7 +81,6 @@ final class GitFixture: @unchecked Sendable {
     }
 }
 
-/// Records the arguments of each git call, then runs it with `runner`.
 final class GitRecorder: GitRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var runner: (any GitRunning)?
@@ -126,7 +116,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
     @Test func folderNames() {
         let a = ExtensionSources.folderName(for: "git@github.com:you/my-extensions.git")
         #expect(a.hasPrefix("my-extensions-") && a.count == "my-extensions-".count + 8)
-        // Same name elsewhere: another folder; the same address: the same folder.
         #expect(ExtensionSources.folderName(for: "ssh://other.example.com/me/my-extensions") != a)
         #expect(ExtensionSources.folderName(for: " git@github.com:you/my-extensions.git ") == a)
         #expect(ExtensionSources.folderName(for: "ssh://git.example.com/team/MyExtensions").hasPrefix("MyExtensions-"))
@@ -151,7 +140,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         var env = ExtensionSources.gitEnvironment(base: base)
         #expect(env["GIT_TERMINAL_PROMPT"] == "0" && env["SSH_ASKPASS_REQUIRE"] == "never" && env["GIT_ALLOW_PROTOCOL"] == "ssh:https:file")
         #expect(env["GIT_DIR"] == nil && env["HOME"] == "/Users/me" && env["SSH_AUTH_SOCK"] == "/launchd/agent" && env["PATH"] == "/usr/bin")
-        // No ssh command of ours: the user's own stays exactly as it is, or there is none.
         #expect(env["GIT_SSH_COMMAND"] == nil)
         env = ExtensionSources.gitEnvironment(base: base, login: ["SSH_AUTH_SOCK": "/shell/agent"], sshCommand: "ssh -i ~/.ssh/work")
         #expect(env["SSH_AUTH_SOCK"] == "/shell/agent" && env["GIT_SSH_COMMAND"] == nil)
@@ -198,7 +186,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
     @Test func messages() {
         let result = GitResult(status: 128, errors: "Cloning into 'x'...\ngit@host: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\nhint: something\n")
         #expect(ExtensionSources.gitMessage(result) == "git@host: Permission denied (publickey).\nfatal: Could not read from remote repository.")
-        // Many lines: the causes stay, the rest is cut to the cap.
         let long = GitResult(status: 128, errors: (1...20).map { "warning: noise \($0)" }.joined(separator: "\n") + "\nfatal: the cause\n")
         let lines = ExtensionSources.gitMessage(long).split(separator: "\n")
         #expect(lines.count == ExtensionSources.maxMessageLines && lines.last == "fatal: the cause")
@@ -218,7 +205,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         manual.autoCheck = false
         #expect(!ExtensionSources.shouldCheck(manual, status: trusted, automatic: true))
         #expect(ExtensionSources.shouldCheck(manual, status: trusted, automatic: false))
-        // Trust goes with the address it was given for.
         var moved = trusted
         moved.url = "file:///other.git"
         #expect(!ExtensionSources.shouldCheck(source, status: moved, automatic: false) && !ExtensionSources.isTrusted(source, moved))
@@ -232,8 +218,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
     @Test func timeout() async {
         let runner = ProcessGitRunner(executable: URL(fileURLWithPath: "/bin/sleep"), environment: [:], timeout: 0.3)
         let start = Date()
-        // A sleep of five minutes (`Timing`): a busy test run can take seconds to get to the timeout, and a sleep that
-        // ended by itself first would be a plain exit, not a timeout.
         await #expect(throws: ExtensionSourceError.timedOut(0.3)) { try await runner.run(["\(Timing.longSleep)"], in: nil) }
         #expect(Date().timeIntervalSince(start) < Timing.wellBeforeLongSleep)
     }
@@ -264,7 +248,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
                             authHint: "Sign in first"),
             ExtensionSource(url: "git@github.com:you/my-extensions.git"),
         ])
-        // Written back as read; a config without sources gains no key.
         let encoder = JSONEncoder()
         let again = try JSONDecoder().decode(Config.self, from: try encoder.encode(config))
         #expect(again.extensionSources == config.extensionSources)
@@ -288,7 +271,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(config.extensionSources.isEmpty && !config.extensionFolders.contains(path) && !ExtensionSources.isEnabled(source, in: config, root: root))
         #expect(config.extensionPreferences["greetings"]?["greeting"] == "yo")
         #expect(config.extensionFolders == [ExtensionStore.defaultFolder])
-        // Enabling an entry the config has keeps its hint and schedule.
         config.extensionSources = [ExtensionSource(url: source.url, autoCheck: false, authHint: "Sign in first.")]
         ExtensionSources.enable(ExtensionSource(url: source.url, path: "ext"), in: &config, root: root)
         #expect(config.extensionSources == [ExtensionSource(url: source.url, path: "ext", autoCheck: false, authHint: "Sign in first.")])
@@ -317,7 +299,7 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         folder.add("extensions/team/extension.json", "{}")
         folder.add(".git/x/extension.json", "{}")
         folder.add("node_modules/y/extension.json", "{}")
-        folder.add("a/b/c/d/e/extension.json", "{}")  // too deep
+        folder.add("a/b/c/d/e/extension.json", "{}")
         #expect(ExtensionSources.bundleFolders(in: folder.url) == ["extensions/team"])
         #expect(try ExtensionSources.resolveBundlePath(nil, in: folder.url) == "extensions/team")
         folder.add("extension.json", "{}")
@@ -331,7 +313,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(throws: ExtensionSourceError.noBundle("a")) { try ExtensionSources.resolveBundlePath("a", in: folder.url) }
     }
 
-    /// A folder added to the load list that is a bundle itself loads as that bundle (a source's folder).
     @Test func folderThatIsABundle() {
         let folder = ScriptFolder()
         folder.add("extension.json", #"{"schemaVersion": 1, "name": "tools", "commands": [{"script": "a.sh", "name": "alpha"}]}"#)
@@ -353,7 +334,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         let manager = fixture.manager(recorder: recorder)
         var source = ExtensionSource(url: fixture.url)
 
-        // Add: cloned into place (nothing left in a temporary folder), the one bundle found.
         let clone = try await manager.clone(source)
         #expect(clone.folder == ExtensionSources.cloneFolder(for: fixture.url, root: fixture.sources))
         #expect(clone.status.commit == first && clone.status.branch == "main" && !clone.status.trusted && clone.status.commitDate != nil)
@@ -361,10 +341,8 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.sources.path).filter { $0.hasPrefix(".") }.isEmpty)
         source.path = try ExtensionSources.resolveBundlePath(source.path, in: clone.folder)
         #expect(source.path == "ext")
-        // Shallow.
         #expect(FileManager.default.fileExists(atPath: clone.folder.appendingPathComponent(".git/shallow").path))
 
-        // Review: what it is and runs, before anything loads.
         var config = Config.default
         config.extensionFolders = []
         config.customCommands = [CustomCommand(name: "hello", type: .prompt, prompt: "x")]
@@ -379,19 +357,16 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(review.summary.contains("WARNING:     This source isn't signed: it will run programs from \(fixture.url)."))
         #expect(review.summary.contains("commit:      \(first.prefix(7)) " + ISO8601DateFormatter().string(from: clone.status.commitDate!)))
 
-        // Enable: the bundle's folder in the load list, and it loads.
         config.customCommands = []
         ExtensionSources.enable(source, in: &config, root: fixture.sources)
         var index = ExtensionStore.load(ExtensionStore.folders(config, found: []))
         #expect(index.commands.map(\.name) == ["hello"])
 
-        // Up to date.
         var status = clone.status
         status.trusted = true
         status = try await manager.check(source, status)
         #expect(status.updates.isEmpty && status.remote == nil && status.checked != nil)
 
-        // A new commit upstream: listed, not applied.
         try fixture.bundle("ext", text: "hello there")
         let second = try fixture.commit("Say more")
         status = try await manager.check(source, status)
@@ -400,18 +375,15 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         let script = clone.folder.appendingPathComponent("ext/hello.sh")
         #expect(try String(contentsOf: script, encoding: .utf8).contains("echo hi"))
 
-        // Update: fast-forwarded; the loader sees the new file.
         status = try await manager.update(source, status)
         #expect(status.commit == second && status.updates.isEmpty)
         #expect(try String(contentsOf: script, encoding: .utf8).contains("hello there"))
         index = ExtensionStore.load(ExtensionStore.folders(config, found: []))
         #expect(index.commands.map(\.name) == ["hello"])
 
-        // No hooks, ever; never a merge or a pull.
         #expect(!recorder.calls.isEmpty && recorder.calls.allSatisfy { Array($0.prefix(2)) == ["-c", "core.hooksPath=/dev/null"] })
         #expect(!recorder.calls.contains { $0.contains("merge") && !$0.contains("merge-base") || $0.contains("pull") })
 
-        // A force push: can't fast-forward; Re-clone gets the new history.
         try fixture.bundle("ext", text: "rewritten")
         let rewritten = try fixture.commit("Rewritten", amend: true, force: true)
         status = try await manager.check(source, status)
@@ -421,7 +393,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(status.commit == rewritten && status.trusted)
         #expect(try String(contentsOf: script, encoding: .utf8).contains("rewritten"))
 
-        // Remove: the clone goes, the config forgets the source and its folder.
         try manager.trash(source)
         ExtensionSources.remove(source, from: &config, root: fixture.sources)
         #expect(!FileManager.default.fileExists(atPath: clone.folder.path) && config.extensionFolders.isEmpty, "\(config.extensionFolders)")
@@ -439,20 +410,17 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         let third = try fixture.commit("Three")
         let manager = fixture.manager()
 
-        // Added pinned to a tag: the clone is at it.
         var source = ExtensionSource(url: fixture.url, pin: "v1")
         let clone = try await manager.clone(source)
         #expect(clone.status.commit == first && clone.bundles == [""])
         #expect(!ExtensionSources.shouldCheck(source, status: ExtensionSourceStatus(url: source.url, trusted: true), automatic: false))
 
-        // The pin changed to a commit (not a branch tip): checked out.
         var status = clone.status
         status.trusted = true
         status = try await manager.pin(source, to: second, status)
         #expect(status.commit == second)
         source.pin = second
 
-        // Unpinned: it follows the branch again, through Update.
         source.pin = nil
         status = try await manager.check(source, status)
         #expect(status.updates.map(\.subject) == ["Three"] && status.fastForward)
@@ -475,7 +443,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         let clone = try await manager.clone(ExtensionSource(url: fixture.url, branch: "dev"))
         #expect(clone.status.branch == "dev" && clone.bundles == ["", "other"])
 
-        // A repository that isn't there: git's own words, and nothing left behind.
         let missing = ExtensionSource(url: "file://" + fixture.root.appendingPathComponent("missing.git").path)
         do {
             _ = try await manager.clone(missing)
@@ -489,11 +456,7 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
     }
 }
 
-// MARK: - Safety (the sign-off review's findings)
-
 @Suite(.serialized) struct ExtensionSourceSafetyTests {
-    /// A repository whose default branch is named like an option: the PoC (`--upload-pack=…` ran a command on fetch). Its
-    /// name is refused when the clone reads it, before any fetch; nothing runs.
     @Test func optionNamedDefaultBranchRunsNothing() async throws {
         let fixture = try GitFixture()
         try fixture.bundle()
@@ -502,7 +465,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         let evil = "--upload-pack=touch${IFS}\(marker.path);false"
         try GitFixture.git(["update-ref", "refs/heads/" + evil, "HEAD"], in: fixture.bare)
         try GitFixture.git(["symbolic-ref", "HEAD", "refs/heads/" + evil], in: fixture.bare)
-        // The PoC is real: a fetch that takes the name as an option runs the command.
         let probe = fixture.root.appendingPathComponent("probe")
         try GitFixture.git(["clone", "-q", "--", fixture.url, probe.path], in: fixture.root)
         _ = try? GitFixture.git(["fetch", "origin", evil], in: probe)
@@ -521,7 +483,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(!recorder.calls.contains { $0.contains("fetch") }, "no fetch with it")
         #expect((try? FileManager.default.contentsOfDirectory(atPath: fixture.sources.path))?.filter { !$0.hasPrefix(".") }.isEmpty ?? true)
 
-        // Given as the branch or the pin, or found in sources.json: refused before git sees it.
         for source in [ExtensionSource(url: fixture.url, branch: evil), ExtensionSource(url: fixture.url, pin: evil)] {
             await #expect(throws: ExtensionSourceError.invalidRef(evil)) { _ = try await manager.stage(source) }
         }
@@ -531,11 +492,9 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
             _ = try await manager.pin(ExtensionSource(url: fixture.url), to: evil, status)
         }
         #expect(!FileManager.default.fileExists(atPath: marker.path), "nothing ran")
-        // git's own rule too: a name that passes the quick check but not git's.
         await #expect(throws: ExtensionSourceError.invalidRef("a.lock/b")) { try await manager.checkRef("a.lock/b") }
     }
 
-    /// The review's clone waits in staging: nothing is in place until Enable, and Cancel never touches what's in place.
     @Test func stagingNeverTouchesWhatIsInPlace() async throws {
         let fixture = try GitFixture()
         try fixture.bundle(text: "first")
@@ -549,7 +508,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         manager.discard(staged)
         #expect(!FileManager.default.fileExists(atPath: staged.folder.path) && !FileManager.default.fileExists(atPath: manager.stagingFolder.path))
 
-        // In place (enabled), then a new version staged and cancelled: the one in place is as it was.
         _ = try await manager.clone(source)
         try fixture.bundle(text: "second")
         let second = try fixture.commit("Second")
@@ -558,11 +516,9 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         manager.discard(again)
         #expect(try GitFixture.git(["rev-parse", "HEAD"], in: place) == first)
         #expect(try String(contentsOf: place.appendingPathComponent("hello.sh"), encoding: .utf8).contains("first"))
-        // Discarding something that isn't in staging does nothing.
         manager.discard(ExtensionSourceManager.Clone(folder: place, status: ExtensionSourceStatus(url: fixture.url), bundles: []))
         #expect(FileManager.default.fileExists(atPath: place.path))
 
-        // Enable after a review: swapped in, in one step.
         let reviewed = try await manager.stage(source)
         _ = try manager.install(reviewed)
         #expect(try GitFixture.git(["rev-parse", "HEAD"], in: place) == second)
@@ -585,18 +541,15 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         var quarantined = config
         #expect(ExtensionSources.quarantine(&quarantined, statuses: statuses, root: root) == untrusted)
         #expect(quarantined.extensionFolders == ["~/my-scripts", ExtensionSources.loadPath(for: trusted, root: root)])
-        // A lost sources.json: nothing of the sources folder stays.
         var lost = config
         ExtensionSources.quarantine(&lost, statuses: [:], root: root)
         #expect(lost.extensionFolders == ["~/my-scripts"])
     }
 
-    /// The config file as a JSON object.
     static func object(_ url: URL) throws -> [String: Any] {
         try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     }
 
-    /// A config file with a few keys of its own, in a temporary folder removed after the test.
     static func configFile(_ text: String) throws -> (url: URL, folder: URL) {
         let folder = TestScratch.temporary("config-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -605,9 +558,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         return (url, folder)
     }
 
-    /// Unreviewed folders taken out of the config file at launch (`ExtensionSourceController.quarantineConfigFile`): only
-    /// `extensionFolders` changes; no key the file didn't have (`agent`, `agentPageContext` … with their defaults) is added,
-    /// and the others keep their text.
     @Test func quarantineWritesOnlyTheLoadList() throws {
         let root = URL(fileURLWithPath: "/Users/me/Library/Application Support/AllInOneIME/Sources")
         let stray = root.appendingPathComponent("stray/x").path
@@ -632,15 +582,12 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
           "maxTokens" : 900
         }
         """, "\(text)")
-        // Nothing left to take out: the file isn't written.
         let date = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
         #expect(try ExtensionSources.quarantineConfigFile(at: url, statuses: [:], root: root).isEmpty)
         #expect(try String(contentsOf: url, encoding: .utf8) == text)
         #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date == date)
     }
 
-    /// `--add-source`'s Enable (`ExtensionSourceCommands.add`): only `extensionSources` and `extensionFolders` change in the
-    /// file; no key it didn't have is added, and the others keep their text.
     @Test func enableWritesOnlyTheSourceKeys() throws {
         let root = URL(fileURLWithPath: "/Users/me/Library/Application Support/AllInOneIME/Sources")
         let stray = root.appendingPathComponent("stray/x").path
@@ -670,7 +617,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(object["extensionFolders"] as? [String] == ["~/my-scripts", ExtensionSources.loadPath(for: source, root: root)])
         let config = try Config.load(from: url)
         #expect(config.extensionSources.map(\.url) == [source.url] && ExtensionSources.isEnabled(source, in: config, root: root))
-        // The keys it didn't change, as they were.
         let text = try String(contentsOf: url, encoding: .utf8)
         #expect(text.hasPrefix("""
         {
@@ -684,7 +630,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         """), "\(text)")
         #expect(text.contains(#""maxTokens" : 900"#), "\(text)")
 
-        // A missing file: written whole, the source enabled in it.
         let missing = folder.appendingPathComponent("new.json")
         try ExtensionSources.enableInConfigFile(source, at: missing, quarantining: [:], root: root)
         #expect(ExtensionSources.isEnabled(source, in: try Config.load(from: missing), root: root))
@@ -693,10 +638,8 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
     @Test func statusFileRobust() throws {
         let fixture = try GitFixture()
         let file = fixture.root.appendingPathComponent("sources.json")
-        // One entry a later version wrote differently: the others still read.
         try Data(#"{"a": {"url": "a", "trusted": true, "updates": [], "fastForward": true}, "b": {"url": 3}}"#.utf8).write(to: file)
         #expect(Array(ExtensionSourceStatus.load(from: file).keys) == ["a"])
-        // Not JSON at all: moved aside, never overwritten.
         try Data("{ broken".utf8).write(to: file)
         #expect(ExtensionSourceStatus.load(from: file).isEmpty)
         let names = try FileManager.default.contentsOfDirectory(atPath: fixture.root.path)
@@ -717,7 +660,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         status.trusted = true
         status = try await manager.pin(source, to: first, status)
         #expect(status.commit == first)
-        // A pin that isn't there: an error, the clone where it was.
         await #expect(throws: ExtensionSourceError.self) { _ = try await manager.pin(source, to: "v9", status) }
         #expect(try GitFixture.git(["rev-parse", "HEAD"], in: ExtensionSources.cloneFolder(for: fixture.url, root: fixture.sources)) == first)
         source.pin = nil
@@ -725,7 +667,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(status.commit == second)
     }
 
-    /// An added folder whose extension.json isn't a bundle's is read as a folder, as before.
     @Test func foreignManifestFallsBack() {
         let folder = ScriptFolder()
         folder.add("extension.json", #"{"name": "Another tool's file", "version": 2}"#)
@@ -742,7 +683,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(throws: ExtensionSourceError.outsideClone("linked")) { try ExtensionSources.resolveBundlePath("linked", in: clone.url) }
         #expect(ExtensionSources.bundleFolders(in: clone.url).isEmpty)
 
-        // A script of the bundle that is a link out of the repository: flagged in the review.
         let elsewhere = outside.add("payload.sh", script())
         clone.add("extension.json", #"{"schemaVersion": 1, "name": "tools", "commands": [{"script": "run.sh", "name": "runner"}]}"#)
         try FileManager.default.createSymbolicLink(at: clone.url.appendingPathComponent("run.sh"), withDestinationURL: elsewhere)
@@ -754,15 +694,12 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(review.summary.contains { $0.contains("link out of the repository") })
     }
 
-    /// git runs with no controlling terminal: ssh couldn't ask for a host key or a password even from Terminal (run under
-    /// `script` to have one), and stdin is closed.
     @Test func noControllingTerminal() async throws {
         let runner = ProcessGitRunner(executable: URL(fileURLWithPath: "/bin/sh"), environment: ["PATH": "/usr/bin:/bin"], timeout: 10)
         let result = try await runner.run(["-c", "if (exec 3</dev/tty) 2>/dev/null; then echo tty; else echo no-tty; fi; ps -o tty= -p $$"], in: nil)
         let lines = result.output.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         #expect(lines.first == "no-tty", "\(result.output)")
         #expect(lines.last == "??", "no terminal: \(result.output)")
-        // The exit status comes through, and what it started is in its own group, stopped with it at the timeout.
         #expect(try await runner.run(["-c", "exit 3"], in: nil).status == 3)
         let quick = ProcessGitRunner(executable: URL(fileURLWithPath: "/bin/sh"), environment: ["PATH": "/usr/bin:/bin"], timeout: 0.5)
         let started = Date()
@@ -771,12 +708,9 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(Date().timeIntervalSince(started) < Timing.wellBeforeLongSleep)
     }
 
-    /// git starts with every signal at its default, whatever this process ignores (the input method ignores SIGTERM and
-    /// SIGPIPE): else git, at exit, waits forever for an upload-pack its SIGTERM can't stop (a fetch of a missing ref did).
     @Test func signalsReset() async throws {
         let before = signal(SIGTERM, SIG_IGN)
         defer { signal(SIGTERM, before) }
-        // Surviving its SIGTERM, it would sleep five minutes (`Timing`), with a limit past that.
         let runner = ProcessGitRunner(executable: URL(fileURLWithPath: "/bin/sh"), environment: ["PATH": "/usr/bin:/bin"],
                                       timeout: Double(Timing.longSleep * 2))
         let started = Date()
@@ -801,16 +735,12 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
             if !name.contains("in-use") { try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: folder.path) }
         }
         manager.removeLeftovers()
-        // Only those an hour old: a younger one may be a review still open, or --add-source at work.
         #expect(Set(try FileManager.default.contentsOfDirectory(atPath: fixture.sources.path)) == [".staging", "kept-1a2b3c4d", ".tmp-in-use-5"])
         #expect(try FileManager.default.contentsOfDirectory(atPath: manager.stagingFolder.path) == ["in-use-4"])
     }
 }
 
-// MARK: - Follow-ups of the sign-off review
-
 @Suite(.serialized) struct ExtensionSourceFollowUpTests {
-    /// A pin further back than a check fetches: Unpin can't fast-forward (Settings then re-clones the branch for a review).
     @Test func unpinFromFarBack() async throws {
         let fixture = try GitFixture()
         try fixture.bundle()
@@ -831,8 +761,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
                 "the clone stays on the pin")
     }
 
-    /// A bundle under review, or a source's folder, whose extension.json is valid JSON but not a bundle: what's wrong is
-    /// said, and its loose scripts aren't taken for its commands.
     @Test func invalidManifestOfABundleOnly() throws {
         let folder = ScriptFolder()
         folder.add("extension.json", #"{"schemaVersion": 1, "commands": [{"script": "a.sh"}]}"#)
@@ -844,18 +772,15 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
                                                 config: config)
         #expect(review.bundle == nil && review.problem == .badBundle(.badName) && review.commands.isEmpty)
         #expect(review.summary(describe: { problem, _ in "described \(problem)" }).contains("bundle:      can't be loaded: described badBundle(AllInOneIMECore.ScriptCommand.BundleProblem.badName)"))
-        // The same folder added by hand still falls back to a plain folder.
         #expect(ExtensionStore.load([ExtensionStore.Folder(path: folder.url.path, found: false)]).commands.map(\.name).sorted() == ["a", "loose"])
         let only = ExtensionStore.load([ExtensionStore.Folder(path: folder.url.path, found: false, bundleOnly: true)])
         #expect(only.commands.isEmpty && only.skipped.map(\.problem) == [.badBundle(.badName)])
-        // No extension.json at all: said too.
         let empty = ScriptFolder()
         empty.add("loose.sh", script())
         let none = ExtensionStore.load([ExtensionStore.Folder(path: empty.url.path, found: false, bundleOnly: true)])
         #expect(none.commands.isEmpty && none.skipped.map(\.problem) == [.missing("extension.json")])
     }
 
-    /// Folders of the sources folder load only as their bundle, and only when trusted.
     @Test func loadFoldersMarksSourceFolders() {
         let root = URL(fileURLWithPath: "/tmp/Sources-\(UUID().uuidString)")
         let source = ExtensionSource(url: "file:///r.git", path: "ext")
@@ -868,14 +793,12 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
         #expect(ExtensionSources.loadFolders(config, found: [], statuses: [:], root: root).map(\.path) == ["/tmp/mine"])
     }
 
-    /// The gate compares where folders really are: links resolved, and case as the volume treats it.
     @Test func comparablePaths() {
         #expect(ExtensionSources.comparable("/tmp/x-\(UUID().uuidString)/a/../b/") .hasPrefix("/private/tmp/"))
         let id = UUID().uuidString
         let caseSensitive = (try? URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
             .volumeSupportsCaseSensitiveNames ?? true
         #expect((ExtensionSources.comparable("/private/tmp/Sources-\(id)/X") == ExtensionSources.comparable("/tmp/sources-\(id)/x")) == !caseSensitive)
-        // A trusted source's folder written another way is still that folder; a path out of the clone names none.
         let root = URL(fileURLWithPath: "/tmp/Sources-\(id)")
         let source = ExtensionSource(url: "file:///r.git", path: "ext")
         var config = Config.default
@@ -888,7 +811,6 @@ final class GitRecorder: GitRunning, @unchecked Sendable {
     }
 }
 
-/// The app binary the command line's tests run: `ALLINONEIME_TEST_BINARY`, else this package's debug build.
 enum ExtensionSourceCommandLine {
     static let binary: String? = {
         if let given = ProcessInfo.processInfo.environment["ALLINONEIME_TEST_BINARY"], FileManager.default.isExecutableFile(atPath: given) {
@@ -900,8 +822,6 @@ enum ExtensionSourceCommandLine {
     }()
 }
 
-/// The command line (`--add-source`, as the app binary runs it) refuses an option it doesn't take: status 2, the option
-/// named, before anything is cloned or written.
 @Suite(.enabled(if: ExtensionSourceCommandLine.binary != nil, "needs the built app binary (swift build)"))
 struct ExtensionSourceCommandLineTests {
     @Test func anUnknownOptionIsRefused() throws {
@@ -913,7 +833,6 @@ struct ExtensionSourceCommandLineTests {
         process.executableURL = URL(fileURLWithPath: try #require(ExtensionSourceCommandLine.binary))
         process.arguments = ["--add-source", "file://" + folder.appendingPathComponent("remote.git").path, "--bogus", "x",
                              "--config", config.path, "--sources-dir", sources.path]
-        // The binary finds librime by its own rpath; an inherited DYLD_LIBRARY_PATH would be searched first.
         process.environment = ProcessInfo.processInfo.environment.filter { $0.key != "DYLD_LIBRARY_PATH" }
         let errors = Pipe()
         (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, errors)

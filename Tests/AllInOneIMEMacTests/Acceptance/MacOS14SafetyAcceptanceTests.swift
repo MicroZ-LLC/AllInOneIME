@@ -1,32 +1,18 @@
 import Foundation
 import Testing
 
-// "macOS 14 safety", the macOS shell's part (s10b; the core's part is the AppleModel acceptance tests' s10): the shipped
-// app runs on macOS 14 even though it can use Apple's on-device model (FoundationModels, macOS 26+). So FoundationModels
-// is weak-linked in every shipped binary that links the core (the input method AllInOneIME, allinoneime-cli and the
-// installer): the core's package carries no linker flags (a package depended on by URL may not use unsafeFlags), so
-// this package's manifest passes `-Xlinker -weak_framework -Xlinker FoundationModels` to each of them. And nothing of
-// FoundationModels is used in the shell outside `#if canImport(FoundationModels)` and a macOS 26+ availability check.
-// Written from the spec by the acceptance tests' author.
-
 enum MacOS14Safety {
-    /// This package's root (Tests/AllInOneIMEMacTests/Acceptance/ is three folders down).
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The shipped executables that link the core.
     static let shipped = ["AllInOneIME", "allinoneime-cli", "AllInOneIMEInstaller"]
 
-    /// The weak link, as `unsafeFlags` takes it.
     static let flag = #""-Xlinker"\s*,\s*"-weak_framework"\s*,\s*"-Xlinker"\s*,\s*"FoundationModels""#
 
     static func manifest() throws -> String {
         try Manifest.code(String(contentsOf: root.appendingPathComponent("Package.swift"), encoding: .utf8))
     }
 
-    /// The built binaries of those executables there are: ALLINONEIME_TEST_BINARY (the input method's debug build, as
-    /// `make test` names it to the core's tests), this package's debug and release builds, and the apps `make` puts in
-    /// build/.
     static var binaries: [URL] {
         var found: [URL] = []
         func add(_ url: URL) {
@@ -48,7 +34,6 @@ enum MacOS14Safety {
         return found
     }
 
-    /// Each FoundationModels entry's load command in `binary`'s `otool -l -arch all`, one per architecture.
     static func foundationModelsLoads(_ binary: URL) throws -> [String] {
         let otool = Process()
         otool.executableURL = URL(fileURLWithPath: "/usr/bin/otool")
@@ -71,10 +56,7 @@ enum MacOS14Safety {
     }
 }
 
-/// Just enough of reading a manifest: the code without comments, a call's arguments, the targets, and what a `let`
-/// stands for.
 enum Manifest {
-    /// `text` without its comments (`//` and `/* */`); string literals are kept as they are.
     static func code(_ text: String) -> String {
         var out = "", chars = Array(text), i = 0
         var inString = false
@@ -100,7 +82,6 @@ enum Manifest {
         return out
     }
 
-    /// The text from `open` (an index of "(" or "[") to its closing bracket, both included; strings are skipped over.
     static func balanced(_ code: [Character], from open: Int) -> String? {
         var depth = 0, i = open, inString = false
         while i < code.count {
@@ -121,8 +102,6 @@ enum Manifest {
         return nil
     }
 
-    /// Every target declaration (`.target(…)`, `.executableTarget(…)`, `.testTarget(…)`): its kind, name and
-    /// arguments.
     static func targets(_ code: String) -> [(kind: String, name: String, arguments: String)] {
         let chars = Array(code)
         let pattern = try! NSRegularExpression(pattern: #"\.(target|executableTarget|testTarget)\s*\("#)
@@ -130,7 +109,6 @@ enum Manifest {
         var out: [(String, String, String)] = []
         for match in pattern.matches(in: code, range: NSRange(location: 0, length: ns.length)) {
             let kind = ns.substring(with: match.range(at: 1))
-            // The "(": the match's last character (as a Character index: the manifest's text before it, counted).
             let open = (ns.substring(to: match.range.location + match.range.length) as String).count - 1
             guard let arguments = balanced(chars, from: open),
                   let name = arguments.range(of: #"name:\s*"([^"]+)""#, options: .regularExpression)
@@ -141,7 +119,6 @@ enum Manifest {
         return out
     }
 
-    /// The value of the `label:` argument in `arguments` (`[…]` or `(…)` after it, or a name), if it has one.
     static func argument(_ label: String, in arguments: String) -> String? {
         guard let range = arguments.range(of: #"\b\#(label):\s*"#, options: .regularExpression) else { return nil }
         let chars = Array(arguments)
@@ -152,18 +129,13 @@ enum Manifest {
         return name.isEmpty ? nil : String(name)
     }
 
-    /// The names of the top-level `let`s whose value carries `pattern` (a regular expression), or names a `let` that
-    /// does.
     static func carriers(of pattern: String, in code: String) -> Set<String> {
         let regex = try! NSRegularExpression(pattern: #"(?m)^\s*(?:public\s+|private\s+|fileprivate\s+)?let\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?::[^=]+)?=\s*"#)
         let ns = code as NSString
-        // Each let's value: from its "=" to the end of its statement (brackets balanced, up to a line that doesn't
-        // continue it).
         var values: [(String, String)] = []
         for match in regex.matches(in: code, range: NSRange(location: 0, length: ns.length)) {
             let name = ns.substring(with: match.range(at: 1))
             let rest = ns.substring(from: match.range.location + match.range.length)
-            // The package itself holds every target's settings: it isn't a setting a target can name.
             if rest.hasPrefix("Package(") { continue }
             var depth = 0, value = ""
             for line in rest.components(separatedBy: "\n") {
@@ -188,7 +160,6 @@ enum Manifest {
         return found
     }
 
-    /// Whether `settings` (a target's linkerSettings) passes `pattern`, itself or through one of `carriers`.
     static func passes(_ settings: String, _ pattern: String, carriers: Set<String>) -> Bool {
         if settings.range(of: #"unsafeFlags\(\s*\[[^\]]*"# + pattern, options: .regularExpression) != nil { return true }
         return carriers.contains { settings.range(of: "\\b\($0)\\b", options: .regularExpression) != nil }
@@ -199,15 +170,11 @@ enum Manifest {
 struct MacOS14SafetyAcceptanceTests {
     typealias S = MacOS14Safety
 
-    /// The root manifest declares macOS 14 and passes the weak link to AllInOneIME, allinoneime-cli and
-    /// AllInOneIMEInstaller (in the target's linkerSettings, itself or through a shared `let`), and to every other
-    /// executable or test target that links the core (anything of it but AllInOneIMEText, or the shell's library on it).
     @Test func s10b_rootManifestWeakLinksFoundationModels() throws {
         let code = try S.manifest()
         #expect(code.contains(#"name: "AllInOneIME""#), "the root here should be the macOS shell's: \(S.root.path)")
         #expect(code.range(of: #"platforms:\s*\[[^\]]*\.macOS\(\.v14\)"#, options: .regularExpression) != nil,
                 "Package.swift should declare .macOS(.v14)")
-        // A flag spelt the other way (one -Wl, string, or -weak_framework without -Xlinker) doesn't count.
         let carriers = Manifest.carriers(of: #"unsafeFlags\(\s*\[[^\]]*"# + S.flag, in: code)
         let targets = Manifest.targets(code)
         for name in S.shipped {
@@ -228,8 +195,6 @@ struct MacOS14SafetyAcceptanceTests {
         }
     }
 
-    /// The reading above, on manifests of its own: a flag in the target or in a shared `let` counts, one in a comment,
-    /// in swiftSettings, or in another target doesn't.
     @Test func s10b_theManifestReading() {
         func passes(_ manifest: String, _ name: String) -> Bool {
             let code = Manifest.code(manifest)
@@ -256,7 +221,6 @@ struct MacOS14SafetyAcceptanceTests {
         #expect(passes(shared, "A"))
         #expect(passes(shared, "C"))
         #expect(!passes(shared, "B"))
-        // The package (whose targets carry the flag) is not a carrier: a target naming `package` doesn't pass.
         let named = #"""
             let weak = LinkerSetting.unsafeFlags(["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"])
             let package = Package(name: "P", targets: [
@@ -274,16 +238,12 @@ struct MacOS14SafetyAcceptanceTests {
         #expect(!passes(commented, "A"))
     }
 
-    /// Nothing of FoundationModels in the shell's sources outside `#if canImport(FoundationModels)` and a macOS 26+
-    /// availability check: the same rule as the core's (s10).
     @Test func s10b_rootSourcesAreGated() throws {
         let scan = try FoundationModelsGate.scan(S.root.appendingPathComponent("Sources"))
         #expect(scan.files > 50, "too few sources at \(S.root.path)/Sources: \(scan.files)")
         for offence in scan.offences { Issue.record("FoundationModels \(offence)") }
     }
 
-    /// The binaries as built: FoundationModels under LC_LOAD_WEAK_DYLIB in each, never LC_LOAD_DYLIB. Skipped, saying
-    /// so, when nothing is built yet (`make test` builds the input method first).
     @Test(.enabled(if: !MacOS14Safety.binaries.isEmpty,
                    "no built binary: neither ALLINONEIME_TEST_BINARY, .build/debug or .build/release, nor build/*.app"))
     func s10b_builtBinariesWeakLinkFoundationModels() throws {

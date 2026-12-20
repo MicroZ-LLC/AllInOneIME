@@ -1,14 +1,7 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// A row of the settings window (`SettingsSpot`, its cases with the input menu that opens Settings at them,
-/// InputMenu.swift): what the sidebar's search finds, by its title, what it says and the words it goes by, and what the
-/// window is opened to point at (`SettingsWindow.show(page:spot:)`). The row picked is outlined on its page until it is
-/// used or another page is shown. A setting inside an input's chip (fuzzy pinyin in Chinese's) points at the input
-/// languages' row and opens that chip.
 extension SettingsSpot {
-    /// The page or More Settings' group it lives in (owner, 0.7.5, #120): the ten most people need on Common, the AI's
-    /// on AI, the rest in More Settings' groups.
     var page: SettingsPage {
         switch self {
         case .inputLanguages, .pinyinScheme, .chineseCharacters, .switchKey, .candidateLayout,
@@ -19,7 +12,6 @@ extension SettingsSpot {
         case .suggestions, .suggestionsInsert, .appInserts: return .suggestions
         case .hideSensitive, .wordsToHide, .appsWithoutAI, .pageContext, .learnEnglishWords, .learned, .installID:
             return .privacy
-        // Key hints came after the plan (#99): how the panel looks, with the interface.
         case .menuBarIcon, .interfaceLanguage, .iCloudSync, .keyHints: return .interface
         case .typeOut, .useSelection, .previousAppSettings, .configFile, .rimeFolder: return .advanced
         case .provider, .model, .apiKey, .awsProfile, .baseURL, .testConnection,
@@ -31,10 +23,8 @@ extension SettingsSpot {
         }
     }
 
-    /// The row outlined for it: its own (each has a row of its own since #120; the input chips no longer hold any).
     var row: SettingsSpot { self }
 
-    /// The input whose options section (Input and keys) holds it.
     var chip: Input? {
         switch self {
         case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements: return .language(.chinese)
@@ -44,17 +34,14 @@ extension SettingsSpot {
         }
     }
 
-    /// Its name, as its row says it.
     var title: String {
         switch self {
         case .inputLanguages: return tr("输入语言", "Input languages")
-        // A row of its own on Common since #120, no longer under Chinese's name: Chinese said.
         case .pinyinScheme: return tr("中文输入方式", "Chinese typing")
         case .chineseCharacters: return UIText.chineseCharactersLabel
         case .fuzzyPinyin: return tr("模糊音", "Fuzzy pinyin")
         case .personalDictionaries: return tr("个人词库", "Personal Dictionaries")
         case .removedCandidates: return tr("删掉的候选词", "Removed candidates")
-        // Its section's name: the switch's own words ("Show macOS Text Replacements") say it again.
         case .textReplacements: return tr("文本替换", "Text Replacements")
         case .englishWords: return tr("你的英文词", "Your English words")
         case .codingLanguage: return tr("代码", "Code")
@@ -107,7 +94,6 @@ extension SettingsSpot {
         }
     }
 
-    /// What its row says, where that doesn't depend on the settings: one sentence, also searched.
     var note: String? {
         switch self {
         case .pinyinScheme: return UIText.pinyinSchemeHelp
@@ -127,7 +113,6 @@ extension SettingsSpot {
         case .menuBarIcon: return tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away")
         case .iCloudSync: return Self.iCloudNote
         case .previousAppSettings: return Self.previousNote
-        // What a CLI hands to a faster AI the sentence under its card says, with that AI's name (`AIChoice.fallbackNote`).
         case .provider:
             return UIText.triggered(tr("选 @ 命令用的 AI", "Pick the AI your @ commands use"))
         case .hideSensitive:
@@ -155,15 +140,11 @@ extension SettingsSpot {
         }
     }
 
-    /// The line beside the AI's cards: `provider`'s note, but with a CLI chosen (`cli`) only `@question` is sure to go to
-    /// it; what has to be fast goes to the provider set up before, or Apple's model. Which one is said in the chosen
-    /// CLI's rows under the cards (`AIChoice.fallbackNote`), hidden while choosing, so this line points nowhere.
     static func providerNote(cli: Bool) -> String {
         guard cli else { return provider.note ?? "" }
         return UIText.triggered(tr("选了 CLI：@question 用它（要 1 秒以上）", "With a CLI: @question uses it (a second or more)"))
     }
 
-    /// Words its settings go by besides its title and note, in both languages.
     private var keywords: String {
         switch self {
         case .inputLanguages:
@@ -172,12 +153,6 @@ extension SettingsSpot {
                 + "拼音 中文 汉语 漢語 华语 華語 国语 國語 普通话 普通話 英文 英语 英語 "
                 + "法语 法文 法語 韩语 韩文 韓語 韓文 朝鲜语 朝鮮語 한국어 한글 "
                 + "印地语 印地文 印地語 हिन्दी हिंदी 默认 預設 语言包 語言包"
-        // The ways (`TypingWay`) and the schemes by their names in either language (`PinyinScheme.name`): the Shuangpin
-        // schemes' row, shown only with Shuangpin, has no spot of its own, so a scheme's name lands here, on the row
-        // always shown right above it. Zhuyin by its other names too (Bopomofo, 注音符號, 大千, ㄅㄆㄇㄈ), Wubi by its
-        // others (五筆, wubi86, 五笔字型), Quick by its (Sucheng, 簡易 Jianyi, Cangjie, quick5; "Simplified Cangjie" is a
-        // phrase below so "simplified" alone stays on the Characters row). The shape codes (`ShapeCode`, no row of the
-        // search's own) the same.
         case .pinyinScheme:
             return "shuangpin double pinyin full pinyin quanpin typing scheme flypy zrm mspy "
                 + "双拼 全拼 雙拼 双拼方案 雙拼方案 输入方式 輸入方式 方案 拼音 中文 小鶴 自然碼 微軟 "
@@ -192,8 +167,6 @@ extension SettingsSpot {
         case .personalDictionaries: return "dictionary import dict yaml vocabulary 词库 导入 个人"
         case .removedCandidates: return "removed candidates delete remove right-click ⌃⌦ control delete restore 删掉 删除 候选词 右键 恢复 不再出现"
         case .textReplacements: return "text replacements macos show shortcut phrase keyboard system settings 文本替换 显示 缩写 短语 全文 键盘 系统设置"
-        // Not "learn": learning them is Privacy's switch (`learnEnglishWords`), which the search would otherwise rank
-        // after this chip in a Chinese interface.
         case .englishWords: return "english words dictionary bedrock 英文词 词典"
         case .codingLanguage: return "code coding languages programming packs python java go typescript javascript c++ keywords snippets 代码 编程语言 语言包 关键字 代码片段"
         case .outputLanguages: return "@translate ai commands translate languages 翻译 语言 AI 命令"
@@ -247,9 +220,6 @@ extension SettingsSpot {
         }
     }
 
-    /// Multi-word names that match only when the query names the phrase as a whole (each word of the phrase starts with
-    /// a different word of the query), so "simplified cangjie" finds Chinese typing without "simplified" alone pulling
-    /// it above Chinese characters.
     private var phrases: [String] {
         switch self {
         case .pinyinScheme: return ["simplified cangjie"]
@@ -257,7 +227,6 @@ extension SettingsSpot {
         }
     }
 
-    /// The phrases of this row that `words` names as a whole.
     private func matchedPhrases(_ words: [Substring]) -> String {
         phrases.filter { phrase in
             let parts = phrase.lowercased().split(whereSeparator: \.isWhitespace)
@@ -273,13 +242,10 @@ extension SettingsSpot {
         }.joined(separator: " ")
     }
 
-    /// Whether every word of `query` is in its title, what it says or its words; a command named with the command trigger
-    /// (`trigger`: "~agent") as its words name it ("@agent").
     func matches(_ query: String, trigger: String = "@") -> Bool {
         matches(Self.words(query, trigger: trigger), trigger: trigger)
     }
 
-    /// `matches` with the query's words (`words`) split already: the search splits them once for every row.
     private func matches(_ words: [Substring], trigger: String) -> Bool {
         guard !words.isEmpty else { return false }
         let text = [title, note ?? "", keywords, matchedPhrases(words), page.title].joined(separator: " ").lowercased()
@@ -291,8 +257,6 @@ extension SettingsSpot {
         query.lowercased().replacingOccurrences(of: trigger, with: "@").split(whereSeparator: \.isWhitespace)
     }
 
-    /// The rows `query` finds, the rows `config` doesn't show left out: those whose title has its words first (the shorter
-    /// title first), then those whose title and words have them, then the others, each in the pages' order.
     static func search(_ query: String, trigger: String, config: Config) -> [SettingsSpot] {
         let words = Self.words(query, trigger: trigger)
         func has(_ text: String) -> Bool {
@@ -304,15 +268,11 @@ extension SettingsSpot {
             if has(spot.title + " " + spot.keywords) { return (1, 0) }
             return has(spot.title + " " + spot.keywords + " " + spot.matchedPhrases(words)) ? (1, 1) : (2, 0)
         }
-        // Each row found ranked once, not again at each comparison of the sort.
         let found = allCases.enumerated().filter { $0.element.isShown(config) && $0.element.matches(words, trigger: trigger) }
             .map { (spot: $0.element, offset: $0.offset, rank: rank($0.element)) }
         return found.sorted { a, b in a.rank != b.rank ? a.rank < b.rank : a.offset < b.offset }.map(\.spot)
     }
 
-    /// Whether its row is there with `config`: a provider's own rows only with that provider chosen as the AI, the jargon
-    /// list with its style or file, the English words under an input that shows them, the previous per-app settings only
-    /// while an app has one, a value with no switch only while it isn't the default.
     func isShown(_ config: Config) -> Bool {
         switch self {
         case .apiKey, .baseURL: return config.ai.provider?.needsKey == true
@@ -320,9 +280,7 @@ extension SettingsSpot {
         case .model: return config.ai.provider.map { $0 != .hosted && $0 != .apple } ?? false
         case .testConnection: return config.ai.provider != nil
         case .jargonList: return SettingsView.showsJargon(config)
-        // No switch: learned per app; off in the config, its Restore Default row (Advanced).
         case .useSelection: return !config.useSelection
-        // No switch (cleanup 0.7.9, R9): on in the config, its Restore Default row (AI → AI Commands).
         case .improveTranslates: return config.improveTranslates
         case .previousAppSettings: return config.appProfiles.values.contains { !$0.previousFields.isEmpty }
         case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements:
@@ -331,8 +289,6 @@ extension SettingsSpot {
         default: return true
         }
     }
-
-    // MARK: Text more than one place says
 
     static var iCloudNote: String {
         tr("设置、自定义命令和学到的词在你所有的 Mac 上都一样，只经过你自己的 iCloud。",
@@ -370,8 +326,6 @@ extension SettingsSpot {
 }
 
 extension View {
-    /// A row the search and `SettingsWindow.show(page:spot:)` point at: the place the page scrolls to, outlined while
-    /// `shown` is it.
     func settingsRow(_ spot: SettingsSpot, shown: SettingsSpot?) -> some View {
         id(spot).overlay {
             if shown?.row == spot {
@@ -381,8 +335,6 @@ extension View {
         }
     }
 
-    /// `settingsRow(spot, shown:)` that also stands in for `others`, rows not shown now (Words to hide with hiding off):
-    /// pointed at one of them, this row is scrolled to and outlined in its place.
     func settingsRow(_ spot: SettingsSpot, standingIn others: [SettingsSpot], shown: SettingsSpot?) -> some View {
         settingsRow(shown.map(\.row).flatMap { others.contains($0) ? $0 : nil } ?? spot, shown: shown)
     }

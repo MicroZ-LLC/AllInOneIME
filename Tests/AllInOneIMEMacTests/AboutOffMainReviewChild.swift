@@ -1,8 +1,3 @@
-// The ways of AboutOffMainReviewTests in the child process of Review076SecondPassChild (compiled into it after the third
-// pass's, and asked by that suite's dispatch for a way neither pass knows): what the review of the look at the input
-// source off the main thread found in the input method's own code. The input source is looked at through seams
-// (`InputSourceStatus.check`), never Text Input Sources; the child's app is never made active (`isAppActive` says).
-
 enum AboutOffMainReviewChild {
     static let ways = #"""
 

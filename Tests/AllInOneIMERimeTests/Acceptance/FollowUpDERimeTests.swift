@@ -7,33 +7,12 @@ import Testing
 import Darwin
 #endif
 
-// The 0.7.8 follow-up review's D6 and D7: librime asked two things at once from two threads.
-//
-// D6: on SIGTERM, `finishQuit` runs `RimeService.shutDownBeforeExit()` on a quit worker, which finalizes librime, while
-// the main thread may still be handling a key: a session call checks `isCurrentGeneration` and then calls librime with
-// nothing held, so a key already past that check is still in librime (a slow lookup, a Lua filter) as librime is
-// finalized under it. Required: librime's `finalize` never begins while a session call is in librime, and no session
-// call reaches librime once it began.
-//
-// D7: `syncUserData` drops every session (`cleanup_all_sessions`) without `sessionCreateLock`, while the prewarm queue
-// may be in `create_session` under that lock (`prepareIfNeeded`). Required: the two never overlap; a redeploy, which
-// drops them the same way (`bumpGeneration`, then `cleanup_all_sessions`), is held to the same.
-//
-// Each runs in a copy of this test process (`RimeWorker.scenarioKey`, its tests filtered to its own suite), with
-// librime started on the real data: entries of librime's C API table are replaced there, to hold a call inside librime
-// for a few seconds and to see which calls overlap. A held call waits for the other to begin, a few seconds at most, so
-// the overlap is found at once where it happens; where the code keeps them apart, the held call ends after its wait
-// and the other runs after it. The overlap is ended before librime's own function runs (the child runs on to report it,
-// where the app could crash).
-
-/// A scenario's child: this test process run again with `RimeWorker.scenarioKey` set, its tests filtered to `suite`.
 private enum FollowUpDEChild {
     struct Run {
         var text: String
         var exitedCleanly: Bool
         var finished: Bool
 
-        /// The lines the scenario printed (its marks).
         var marks: String { text.split(separator: "\n").filter { $0.hasPrefix("FOLLOWUP_") }.joined(separator: "\n") }
     }
 
@@ -49,7 +28,6 @@ private enum FollowUpDEChild {
         defer { try? handle.close() }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: try #require(CommandLine.arguments.first))
-        // As RimeWorker runs its workers: the test bundle's argument kept, if there is one.
         if let bundle = CommandLine.arguments.firstIndex(of: "--test-bundle-path"), bundle + 1 < CommandLine.arguments.count {
             let path = CommandLine.arguments[bundle + 1]
             process.arguments = ["--test-bundle-path", path, "--filter", suite, path, "--testing-library", "swift-testing"]
@@ -72,22 +50,16 @@ private enum FollowUpDEChild {
     }
 }
 
-// MARK: - D6: librime finalized on the quit worker while the main thread's key is in librime
-
-/// The child's view of librime's session calls and its `finalize`.
 private enum QuitRace {
     static let original = RimeService.shared.api.pointee
-    /// How long the key stays in librime, at most, for the quit to finalize librime meanwhile.
     static let hold: TimeInterval = 5
     static let overlapMark = "FOLLOWUP_D6_FINALIZE_DURING_SESSION_CALL"
     static let lateMark = "FOLLOWUP_D6_SESSION_CALL_AFTER_FINALIZE"
     static let finalizedMark = "FOLLOWUP_D6_FINALIZED"
 
-    /// The next `process_key` is held in librime (`hold`).
     static let holding = Locked(initialState: false)
     static let keyEntered = DispatchSemaphore(value: 0)
     static let finalizeBegan = DispatchSemaphore(value: 0)
-    /// Session calls in librime now, and whether its finalize began.
     static let state = Locked(initialState: (inLibrime: 0, finalizing: false))
 
     static func mark(_ line: String) {
@@ -95,7 +67,6 @@ private enum QuitRace {
         fflush(stdout)
     }
 
-    /// A session call about to reach librime: false (noted, not passed on: librime is ended) once finalize began.
     static func enter(_ call: String) -> Bool {
         let late = state.withLock { state -> Bool in
             if state.finalizing { return true }
@@ -117,7 +88,6 @@ private enum QuitRace {
             guard QuitRace.enter("process_key") else { return 0 }
             defer { QuitRace.leave() }
             if QuitRace.holding.withLock({ holding in defer { holding = false }; return holding }) {
-                // The key in librime: the quit goes on meanwhile.
                 QuitRace.keyEntered.signal()
                 _ = QuitRace.finalizeBegan.wait(timeout: .now() + QuitRace.hold)
             }
@@ -168,7 +138,6 @@ private enum QuitRace {
                     + "on the \(Thread.isMainThread ? "main" : "quit worker's") thread")
             }
             QuitRace.finalizeBegan.signal()
-            // librime itself is ended once they are out of it.
             let deadline = Date().addingTimeInterval(10)
             while QuitRace.state.withLock({ $0.inLibrime }) > 0, Date() < deadline { Thread.sleep(forTimeInterval: 0.005) }
             QuitRace.original.finalize()
@@ -176,12 +145,9 @@ private enum QuitRace {
         }
     }
 
-    /// A key on the main thread, held in librime's `process_key`; meanwhile the quit worker ends librime, as SIGTERM's
-    /// `finishQuit` does (`RimeService.shutDownBeforeExit()` on a thread of its own). Then the main thread's next calls.
     @MainActor static func run() async throws {
         _ = try RimeFixture.startup.get()
         let service = RimeService.shared
-        // The quit's own wait for librime unbounded: what it waits for, not how long, is under test.
         RimeService.exitWaitLimit = nil
         install()
         var session: RimeSession? = try #require(service.makeSession())
@@ -195,15 +161,12 @@ private enum QuitRace {
             quitOver.withLock { $0 = true }
         }
         holding.withLock { $0 = true }
-        // The key as InputMethodKit hands it in, on the main thread, and what the session reads after it.
         _ = session?.processKey(n.keycode, mask: n.mask)
         _ = session?.snapshot()
         _ = session?.takeCommit()
-        // The main thread free (its run loop turning) until the quit worker is done.
         let deadline = Date().addingTimeInterval(60)
         while !quitOver.withLock({ $0 }), Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
         try #require(quitOver.withLock { $0 }, "RimeService.shutDownBeforeExit() on the quit worker never returned")
-        // Keys still coming after it: none reaches librime.
         _ = session?.processKey(n.keycode, mask: n.mask)
         _ = session?.snapshot()
         _ = session?.takeCommit()
@@ -233,22 +196,15 @@ struct FollowUpDEQuitRimeTests {
     }
 }
 
-// MARK: - D7: the sessions dropped for a sync (or a redeploy) while the prewarm queue creates one
-
-/// The child's view of librime's `create_session` and `cleanup_all_sessions`.
 private enum SyncRace {
     static let original = RimeService.shared.api.pointee
-    /// How long the prewarm's `create_session` stays in librime, at most, for the sessions to be dropped meanwhile.
     static let hold: TimeInterval = 5
     static let overlapMark = "FOLLOWUP_D7_CLEANUP_DURING_CREATE_SESSION"
     static let cleanupMark = "FOLLOWUP_D7_CLEANUP_ALONE"
 
-    /// The next `create_session` is held in librime (`hold`).
     static let holding = Locked(initialState: false)
-    /// The held one began.
     static let held = Locked(initialState: false)
     static let cleanupBegan = DispatchSemaphore(value: 0)
-    /// `create_session` calls in librime now.
     static let creating = Locked(initialState: 0)
     static let cleanups = Locked(initialState: 0)
 
@@ -264,7 +220,6 @@ private enum SyncRace {
             SyncRace.creating.withLock { $0 += 1 }
             defer { SyncRace.creating.withLock { $0 -= 1 } }
             if SyncRace.holding.withLock({ holding in defer { holding = false }; return holding }) {
-                // A slow create_session (a cold dictionary, a busy disk) on the prewarm queue.
                 SyncRace.held.withLock { $0 = true }
                 _ = SyncRace.cleanupBegan.wait(timeout: .now() + SyncRace.hold)
             }
@@ -277,15 +232,12 @@ private enum SyncRace {
                 ? "\(SyncRace.overlapMark): \(during) create_session call(s) in librime as cleanup_all_sessions began"
                 : SyncRace.cleanupMark)
             SyncRace.cleanupBegan.signal()
-            // librime's own cleanup runs once they are out of it.
             let deadline = Date().addingTimeInterval(10)
             while SyncRace.creating.withLock({ $0 }) > 0, Date() < deadline { Thread.sleep(forTimeInterval: 0.005) }
             SyncRace.original.cleanup_all_sessions()
         }
     }
 
-    /// The prewarm queue's `create_session` held in librime; meanwhile the main thread starts the sync (`caller`
-    /// "sync", as Sync Now and the timed sync do) or a redeploy ("redeploy"), and it runs to its end.
     @MainActor static func run(_ caller: String) async throws {
         _ = try RimeFixture.startup.get()
         let service = RimeService.shared
@@ -302,7 +254,6 @@ private enum SyncRace {
         } else {
             service.redeploy()
         }
-        // To its end: the sync's `done`, or librime ready again after the redeploy (its sessions dropped).
         let ending = Date().addingTimeInterval(120)
         func over() -> Bool {
             caller == "sync" ? synced.withLock { $0 } : service.isReady && cleanups.withLock { $0 } > 0

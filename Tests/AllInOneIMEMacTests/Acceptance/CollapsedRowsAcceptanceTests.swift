@@ -4,11 +4,6 @@ import Testing
 
 @testable import AllInOneIMEMac
 
-/// Collapsible long lists in Settings (0.7.7): the pure logic of `CollapsedRows`. Every such list (MCP servers, Your
-/// Commands, Script Extensions, Plugins) collapses after three rows (owner, 2026-11-30: three, not five): a list of up
-/// to 3 rows shows all of them and no toggle; 4 or more is collapsible. Collapsed it shows the first 3 rows (or exactly
-/// the `pinned` ones), plus the `always` rows; expanded it shows all.
-/// `UIText.choice` is global, so the suite is serialized and each test restores it.
 @Suite(.serialized)
 struct CollapsedRowsAcceptanceTests {
     private func withInterface<T>(_ choice: String, _ body: () throws -> T) rethrows -> T {
@@ -200,8 +195,6 @@ struct CollapsedRowsAcceptanceTests {
         }
     }
 
-    /// Settings → Commands' Plugins, one of the lists: four plugins collapsed show the first three and the toggle
-    /// "Show all 4 plugins".
     @Test func fourPluginsCollapseToThreeWithAToggle() {
         let plugins = ["one", "two", "three", "four"]
         let rows = CollapsedRows(total: plugins.count)
@@ -220,7 +213,6 @@ struct CollapsedRowsAcceptanceTests {
         #expect(rows.toggled().shown(plugins) == plugins)
     }
 
-    /// Three plugins show all three, with no toggle.
     @Test func threePluginsShowAllWithNoToggle() {
         let plugins = ["one", "two", "three"]
         let rows = CollapsedRows(total: plugins.count)

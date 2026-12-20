@@ -2,43 +2,14 @@ import AppKit
 import Foundation
 import Testing
 
-// Issue #55: a terminal paste in progress goes to another app after ⌘-Tab. Text with line breaks goes into a terminal as
-// a paste (`TerminalPaste.paste`): what is on the clipboard is kept, the text written to it, and ⌘V posted once no
-// modifier is held (`modifiersUp`). During a multi-line type-out (Type results out), or right after ⏎ on a multi-line
-// row (clipboard history) or result, the user presses ⌘-Tab: the paste waits for ⌘ to be let go, and letting it go
-// completes the switch. The ⌘V is posted all the same, into the app that is frontmost now (a chat box, a mail, another
-// terminal, which may run its line); the input method hears that the terminal's field was left (`deactivateServer`)
-// only later. And where the text couldn't be pasted (what is on the clipboard couldn't be kept in time), it goes into
-// the terminal's field on one line, also once that field was left. Expected: nothing is pasted once the terminal is no
-// longer frontmost or its field was left, and what the user copied is on the clipboard again after.
-//
-// As Issue54Tests does it: all of Sources/AllInOneIME is compiled into a child process, with the Mac library, the core
-// and librime, as the input method is built, and only main.swift's dispatch replaced. The child makes the input
-// controller and a terminal's field (Terminal's bundle id; it tells no caret), and puts a two-line text into it as the
-// user's action does (the session's `typeOut` output for Type results out, its `commit` output for ⏎ on a row). The
-// general pasteboard is a named one of the test's (the Mac's own clipboard is never touched), Paste from Other Apps is
-// Allow, Accessibility is granted, and the keys TerminalPaste posts never leave the child. Which app is frontmost is the
-// child's to say: `NSWorkspace`'s frontmost (and menu bar owning) app, `NSRunningApplication`'s lookup by process id and
-// `isActive`, and the workspace's activation notifications, as macOS tells them on ⌘-Tab: Terminal first, Messages
-// once switched to. A ⌘V is read 50 ms later by the app frontmost when it was posted. What the user copied is put on
-// the pasteboard by a second process, the app it was copied in (a password manager), which hands its text over when
-// read. The child's home is a folder of the test's and its keychain an in-memory one.
-
 @Suite(.serialized)
 struct Issue55Tests {
-    /// The wait these scenarios end with (the 0.7.6 review's item 36): a type-out that never ends (a type-out, then ⌘-Tab, the
-    /// typing task then kept from ending, as one stuck would be) is told as a failure once the child's time runs out,
-    /// not reported as whatever was seen by then. Before, the child reported at its deadline as if all were over, and
-    /// a stuck type-out passed every case here.
     @Test func aTypeOutThatNeverEndsFailsTheScenario() throws {
         let failure = #expect(throws: Issue55Child.Failure.self) { try Issue55Child.run(.typeOut, .modifierHeld, holdingTypeOut: true) }
         let said = failure?.description ?? ""
         #expect(said.contains("still busy") && said.contains("still typing out"), "\(said)")
     }
 
-    /// A two-line text being pasted into a terminal (`trigger`), the user switching to another app while the paste
-    /// waits (`window`), the input method told the terminal's field was left only after: no ⌘V reaches the app switched
-    /// to, and what the user copied is on the clipboard again after.
     @Test(arguments: Issue55Child.Trigger.allCases, [Issue55Child.Window.modifierHeld, .slowCopy])
     func aTerminalPasteUnderWayIsNeverPostedIntoTheAppSwitchedTo(_ trigger: Issue55Child.Trigger, _ window: Issue55Child.Window) throws {
         let report = try Issue55Child.run(trigger, window)
@@ -51,9 +22,6 @@ struct Issue55Tests {
         #expect(report.clipboardAfter == Issue55Child.copied, "\(when): what the user copied is no longer on the clipboard: \(report)")
     }
 
-    /// ⏎ on a two-line row in a terminal, the user switching to another app while what is on the clipboard is being kept
-    /// and its app too slow to hand it over (`TerminalPaste.keepTimeout`): the text can't be pasted, and isn't put on one
-    /// line into the terminal's field either, which was left meanwhile.
     @Test func aTextNotPastedIsNeverPutOnOneLineIntoATerminalFieldLeftMeanwhile() throws {
         let report = try Issue55Child.run(.insert, .tooSlowCopy)
         let when = "\(Issue55Child.Trigger.insert.title), then \(Issue55Child.Window.tooSlowCopy.title)"
@@ -64,9 +32,6 @@ struct Issue55Tests {
         #expect(report.clipboardAfter == Issue55Child.copied, "\(when): what the user copied is no longer on the clipboard: \(report)")
     }
 
-    /// The same paste waiting for ⌘ to be let go, the terminal staying frontmost: it is pasted into the terminal as
-    /// before, and what the user copied is on the clipboard again after. (And the harness pastes as the input method
-    /// does, so the cases above stop a real paste.)
     @Test(arguments: Issue55Child.Trigger.allCases)
     func aTerminalPasteWaitingForCommandIsPostedWhileTheTerminalStaysFrontmost(_ trigger: Issue55Child.Trigger) throws {
         let report = try Issue55Child.run(trigger, .stay)
@@ -84,18 +49,12 @@ struct Issue55Tests {
 }
 
 enum Issue55Child {
-    /// What the user copied (in a password manager).
     static let copied = "SECRET"
-    /// A two-line text, as `@question` puts code in, or a row of clipboard history.
     static let answer = "echo one\necho two"
-    /// The app ⌘-Tab switches to.
     static let otherApp = "Messages"
 
-    /// How the text goes into the terminal, as the user's action has it.
     enum Trigger: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// A result typed out (Type results out): its line break pasted (the session's `typeOut` output).
         case typeOut = "type-out"
-        /// ⏎ on a two-line row (clipboard history) or result: the text pasted (the session's `commit` output).
         case insert
         var testDescription: String { rawValue }
 
@@ -107,18 +66,10 @@ enum Issue55Child {
         }
     }
 
-    /// Where the paste is when the user switches, and how the switch goes.
     enum Window: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// ⌘ is held (⌘-Tab): the paste is written and its ⌘V waits for ⌘ to be let go (`modifiersUp`). The switch is
-        /// done, ⌘ let go 0.05 seconds later, and the terminal's field told it was left 0.3 seconds after the switch.
         case modifierHeld = "modifier-held"
-        /// ⌘-Tab right after: what the user copied is being kept, its app handing it over 0.15 seconds after being
-        /// asked. The switch is done then (⌘ already let go), the terminal's field told it was left 0.3 seconds after.
         case slowCopy = "slow-copy"
-        /// ⌘-Tab right after, what the user copied being kept, its app handing it over only after 0.6 seconds (longer
-        /// than `TerminalPaste.keepTimeout`): the switch done and the terminal's field told it was left at once.
         case tooSlowCopy = "too-slow-copy"
-        /// ⌘ is held as in `modifierHeld`, then let go with no switch: the terminal stays frontmost.
         case stay
         var testDescription: String { rawValue }
 
@@ -131,7 +82,6 @@ enum Issue55Child {
             }
         }
 
-        /// How long the app the user copied in takes to hand it over.
         var copyDelay: String {
             switch self {
             case .slowCopy: "0.15"
@@ -141,23 +91,15 @@ enum Issue55Child {
         }
     }
 
-    /// What the child saw.
     struct Report: Decodable, CustomStringConvertible {
-        /// Whether the switch (or, staying, ⌘ let go) came before any ⌘V was posted.
         var switchedBeforePasteKey: Bool
-        /// The ⌘V posted, and those posted once the other app was frontmost.
         var pasteKeys: Int
         var pasteKeysAfterSwitch: Int
-        /// What the terminal, and the other app, read off the clipboard at each ⌘V posted while frontmost (50 ms after).
         var terminalGot: [String]
         var otherAppGot: [String]
-        /// What was inserted into the terminal's field (typed), and what of it once the field was left.
         var typed: String
         var typedAfterLeft: String
-        /// The clipboard's text once it is all over.
         var clipboardAfter: String?
-        /// Whether it was all over when this was told: nothing typing out, pasting or waiting to run, quiet for a
-        /// moment. False: the child's time ran out first, and `busy` says what was still going on.
         var settled: Bool
         var busy: String?
         var output: String?
@@ -184,19 +126,16 @@ enum Issue55Child {
             ?? repository.appendingPathComponent("ThirdParty")
     }
 
-    /// A two-line text put into a terminal by `trigger`, the user switching apps in `window`.
     static func run(_ trigger: Trigger, _ window: Window, holdingTypeOut: Bool = false) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
         let name = "com.allinoneime.inputmethod.issue55.\(UUID().uuidString)"
         defer { NSPasteboard(name: NSPasteboard.Name(name)).releaseGlobally() }
-        // The child's home: never the user's config.
         let home = fm.temporaryDirectory.appendingPathComponent("issue55-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home.appendingPathComponent(".config/allinoneime"), withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
         let environment = ["CFFIXED_USER_HOME": home.path, "HOME": home.path]
 
-        // The app the copy was made in, on the clipboard until the end.
         let log = fm.temporaryDirectory.appendingPathComponent("issue55-source-\(UUID().uuidString).log")
         fm.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -229,8 +168,6 @@ enum Issue55Child {
         var report = try JSONDecoder().decode(Report.self, from: Data(line.dropFirst("REPORT ".count).utf8))
         report.output = result.output.split(separator: "\n").filter { $0.hasPrefix("FAIL") }.joined(separator: "\n")
         if report.output?.isEmpty == true { report.output = nil }
-        // Its time ran out with something still going on (a type-out that never ended, a paste never put back): what
-        // it saw then is not the outcome, and passes for no scenario.
         guard report.settled else {
             throw Failure(description: "the child (\(trigger.rawValue), \(window.rawValue)) was still busy when its time ran out (\(report.busy ?? "?")): \(report)")
         }
@@ -242,7 +179,6 @@ enum Issue55Child {
         let scratch = fm.temporaryDirectory.appendingPathComponent("issue55-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -254,7 +190,6 @@ enum Issue55Child {
         try Issue55Harness.stubs.write(to: stubs, atomically: true, encoding: .utf8)
         let clang = try command(URL(fileURLWithPath: "/usr/bin/xcrun"), ["clang", "-c", stubs.path, "-o", stubsObject.path], timeout: 60)
         guard clang.status == 0 else { throw Failure(description: clang.output) }
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("issue55")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             extraObjects: [stubsObject.path], executable: executable,
@@ -265,7 +200,6 @@ enum Issue55Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue55-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -294,10 +228,6 @@ enum Issue55Child {
     }
 }
 
-/// The child's sources: what follows main.swift's `let arguments = …` (the input controller putting a two-line text into
-/// a terminal's field, the user switching apps as the scenario says), and C stand-ins for Accessibility, the modifier
-/// keys' state, the key tap and posting keys, linked in ahead of the system's. The same executable is the copy's app
-/// (`source`).
 private enum Issue55Harness {
     static let stubs = #"""
 #include <stdint.h>

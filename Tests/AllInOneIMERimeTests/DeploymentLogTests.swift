@@ -4,13 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMERime
 
-/// Deployments as the app makes them log no error, which Troubleshoot would report from librime's logs ("Rime dictionary
-/// failed to load", "Rime deployment failed"): on a fresh install and on an update from 0.7.2.1 (whose data had full
-/// pinyin's schema alone, without Zhuyin's data linked into the pack), with full pinyin, a Shuangpin scheme and Zhuyin;
-/// and while the settings change as librime deploys (fuzzy pinyin toggled, another way of typing picked: Settings, iCloud
-/// sync), where the patch writer used to remove the compiled schema under the deployment, whose dictionary then failed to
-/// compile ("error loading prism definition from …/build/rime_ice.schema.yaml"). Nor does a deployment warn that a file
-/// it compiled before is missing (what that removal made it say). Each run in a process of its own (`RimeWorker`).
 struct DeploymentLogTests {
     let root = TestScratch.temporary("rime-deployment-log-\(UUID().uuidString)")
 
@@ -37,15 +30,12 @@ struct DeploymentLogTests {
 
     static let scenarios: [String: @Sendable (URL) throws -> Void] = {
         var scenarios: [String: @Sendable (URL) throws -> Void] = [
-            // 0.7.2.1's data: its pack without Zhuyin's data, full pinyin's patch, the pack's schema list, deployed.
             "deployment-0721": { root in
                 let app = try App(root, zhuyinLinked: false)
                 try app.launch(.full, logs: "logs-0721")
                 try app.checkLogs("logs-0721")
                 #expect(app.compiled.contains("rime_ice.schema.yaml") && !app.compiled.contains("bopomofo.schema.yaml"))
             },
-            // Settings changed as librime deploys: Zhuyin picked (its dictionaries compiled, a few seconds), fuzzy pinyin
-            // toggled again and again meanwhile, each deployed again; then Xiaohe and n ↔ l, which the last deployment has.
             "deployment-changes": { root in
                 let app = try App(root)
                 try app.launch(.full, logs: "logs")
@@ -71,8 +61,6 @@ struct DeploymentLogTests {
                 #expect(words.contains { ["难", "南", "男"].contains($0) }, "lan with n ↔ l: \(words)")
             },
         ]
-        // The app's launch (`RimeStartup.start`) with each way of typing, on the folder as it is: none (a fresh install) or
-        // 0.7.2.1's.
         for scheme in [PinyinScheme.full, .xiaohe, .zhuyin] {
             scenarios["deployment-launch-\(scheme.rawValue)"] = { root in
                 let app = try App(root)
@@ -85,13 +73,10 @@ struct DeploymentLogTests {
         return scenarios
     }()
 
-    /// The app's Rime as `RimeStartup` sets it up in `root`: the Chinese pack (rime-ice's data, linked; its schema list a
-    /// file of its own, as the downloaded pack's is), the app's Lua and Zhuyin's data linked into it, the user folder.
     final class App: @unchecked Sendable {
         let pack: URL
         let user: URL
         let root: URL
-        /// What the user folder's `build/` had compiled before the deployments `checkLogs` looks at.
         var compiledBefore: Set<String> = []
 
         init(_ root: URL, zhuyinLinked: Bool = true) throws {
@@ -107,20 +92,17 @@ struct DeploymentLogTests {
                 let list = pack.appendingPathComponent("default.custom.yaml")
                 try fm.removeItem(at: list)
                 try fm.copyItem(at: RimeFixture.sharedData.appendingPathComponent("default.custom.yaml"), to: list)
-                // The pack has no Zhuyin data of its own.
                 for name in PinyinScheme.zhuyinData { try? fm.removeItem(at: pack.appendingPathComponent(name)) }
             }
             if zhuyinLinked { try store.linkData(.chinesePinyin, from: ZhuyinSchemaTests.data, names: PinyinScheme.zhuyinData) }
             compiledBefore = compiled
         }
 
-        /// The schemas (and the schema list) compiled in the user folder's `build/`.
         var compiled: Set<String> {
             Set(((try? FileManager.default.contentsOfDirectory(atPath: user.appendingPathComponent("build").path)) ?? [])
                 .filter { $0.hasSuffix(".yaml") })
         }
 
-        /// The schema list and the patches for `scheme` written (`RimeFuzzy.write`); whether a deployment needs them.
         @discardableResult
         func write(_ scheme: PinyinScheme, fuzzy: [String]) throws -> Bool {
             let listed = try PinyinScheme.applySchemaList(scheme, userDir: user)
@@ -129,7 +111,6 @@ struct DeploymentLogTests {
             return listed == .written || patch == .written || patch == .removed
         }
 
-        /// librime started as the app starts it, its logs in `logs`, and its deployment waited for.
         func launch(_ scheme: PinyinScheme, logs: String) throws {
             let changed = try write(scheme, fuzzy: [])
             try RimeService.shared.start(sharedDataDir: pack, userDataDir: user, logDir: root.appendingPathComponent(logs),
@@ -138,13 +119,10 @@ struct DeploymentLogTests {
             #expect(RimeService.shared.deploymentStatus != .failed)
         }
 
-        /// A change in the settings as `RimeFuzzy.apply` makes it: written, and deployed again when it changed.
         func settle(_ scheme: PinyinScheme, fuzzy: [String]) {
             if (try? write(scheme, fuzzy: fuzzy)) == true { RimeService.shared.redeploy() }
         }
 
-        /// librime's log lines in `logs` (its INFO log has the warnings and errors too): no error, and no warning that a
-        /// file it had compiled (`compiledBefore`) is missing.
         func checkLogs(_ logs: String) throws {
             let folder = root.appendingPathComponent(logs)
             var lines: [String] = []
