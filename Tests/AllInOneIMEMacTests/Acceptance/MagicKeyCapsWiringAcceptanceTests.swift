@@ -44,4 +44,14 @@ struct MagicKeyCapsWiringAcceptanceTests {
         #expect(body.contains("KeyCap.spaceLegend("))
         #expect(body.contains("chord"))
     }
+
+    @Test func theKeyCapsViewReplacesOnlyTheSpaceKeyAndNamesTheChord() throws {
+        let card = try Self.source("MagicKeyCard.swift")
+        let body = try #require(MagicChordWiringAcceptanceTests.braced(after: "struct MagicKeyCaps", in: card))
+        #expect(body.contains("0x2C"))
+        #expect(body.contains("KeyCap.spaceLegend("))
+        #expect(body.contains("keySize: height"))
+        #expect(body.contains(".accessibilityElement(children: .ignore)"))
+        #expect(body.contains(".accessibilityLabel(MagicChord.name(chord, language: UIText.language))"))
+    }
 }

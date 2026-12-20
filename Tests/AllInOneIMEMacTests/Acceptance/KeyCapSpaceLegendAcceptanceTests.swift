@@ -73,7 +73,7 @@ struct KeyCapSpaceLegendAcceptanceTests {
         expect(KeyCap.spaceSymbol == "\u{2423}", "the symbol is \(KeyCap.spaceSymbol)")
         expect(KeyCap.spaceSymbol.unicodeScalars.map(\.value) == [0x2423], "the symbol is U+2423")
         expect(KeyCap.smallestWordSize == 8, "the smallest word size is \(KeyCap.smallestWordSize)")
-        for keySize in [18, 20, 22, 26, 52, 60] as [CGFloat] {
+        for keySize in [18, 20, 22, 26, 34, 52, 60] as [CGFloat] {
             for word in words {
                 let size = KeyCap.legendPointSize(word, keySize: keySize)
                 let legend = KeyCap.spaceLegend(word, keySize: keySize)
@@ -87,6 +87,12 @@ struct KeyCapSpaceLegendAcceptanceTests {
                 }
             }
         }
+        let spaceAt34 = KeyCap.legendPointSize("Space", keySize: 34)
+        let leertasteAt34 = KeyCap.legendPointSize("Leertaste", keySize: 34)
+        expect(spaceAt34 >= 8 && spaceAt34 < 34 * 0.3, "Space at 34 is \(spaceAt34) pt, between 8 and the 0.3 cap")
+        expect(leertasteAt34 < 8 && 34 * 0.3 >= 8, "Leertaste at 34 is \(leertasteAt34) pt, under 8 though the cap is 10.2")
+        expect(KeyCap.spaceLegend("Space", keySize: 34) == "Space", "Space at 34 keeps its word")
+        expect(KeyCap.spaceLegend("Leertaste", keySize: 34) == "\u{2423}", "Leertaste at 34 shows the symbol")
         expect(KeyCap.spaceLegend("ab", keySize: 26.7) == "ab", "8.01 pt keeps the word")
         expect(KeyCap.spaceLegend("ab", keySize: 26.6) == "\u{2423}", "7.98 pt shows the symbol")
         expect(KeyCap.spaceLegend("ab", keySize: 40) == "ab", "a short word at 40 keeps the word")
