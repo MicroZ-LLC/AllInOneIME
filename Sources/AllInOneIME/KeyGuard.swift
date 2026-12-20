@@ -20,6 +20,9 @@ final class KeyGuard {
     private var answering: UInt64?
 
     var disabled = false
+    var recordingChord = false {
+        didSet { publish() }
+    }
 
     func attach(_ owner: AnyObject, wantsKeys: @escaping () -> Bool, handler: @escaping (CGEvent) -> Bool?) {
         guard !disabled else { return }
@@ -56,7 +59,8 @@ final class KeyGuard {
     private func publish() {
         let wanted = handler != nil && (presenting || wantsKeys?() == true)
         let suggestionOnly = wanted && !presenting && suggestionAlone
-        keyTap.state.withLock { if $0.attached { ($0.wantsKeys, $0.suggestionOnly) = (wanted, suggestionOnly) } }
+        let chord = recordingChord ? nil : (owner as? AllInOneIMEInputController)?.chordAtTap
+        keyTap.state.withLock { if $0.attached { ($0.wantsKeys, $0.suggestionOnly, $0.chord) = (wanted, suggestionOnly, chord) } }
     }
 
     private var suggestionAlone: Bool {

@@ -109,7 +109,7 @@ extension SettingsSpot {
         case .appInserts:
             return tr("这里的 App 用它自己的选择；选「关闭」，那个 App 里就不显示建议。", "An app here inserts its own choice; with Off it shows no suggestions.")
         case .clipboardHistory: return UIText.clipboardHistoryHelp()
-        case .magicKey: return tr("行首打它，打开命令。", "Typed at the start of a line, it opens the commands.")
+        case .magicKey: return MagicKeyText.cardNote(chord: nil, language: UIText.language)
         case .menuBarIcon: return tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away")
         case .iCloudSync: return Self.iCloudNote
         case .previousAppSettings: return Self.previousNote
@@ -178,7 +178,7 @@ extension SettingsSpot {
         case .suggestionsInsert: return "insert id title link 插入 标题 链接"
         case .appInserts: return "apps per-app insert off 每个 应用 插入 关闭"
         case .clipboardHistory: return "clipboard history paste copy copied ctrl v ⌃v clear keep privacy 剪贴板 历史 粘贴 复制 清除 保留 隐私"
-        case .magicKey: return "trigger @ ~ symbol commands 触发 符号 命令"
+        case .magicKey: return "trigger @ ~ symbol commands key combination shortcut chord option space ⌥ 触发 符号 命令 组合键 快捷键"
         case .actionKey: return "action key return enter run 执行键 回车"
         case .menuBarIcon: return "menu bar panel 菜单栏 面板"
         case .interfaceLanguage: return "interface language 界面语言 english chinese"

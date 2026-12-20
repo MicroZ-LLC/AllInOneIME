@@ -1,0 +1,228 @@
+import AllInOneIMECore
+import AllInOneIMEMac
+import AppKit
+import Foundation
+
+struct MagicKeyVerdict: Equatable {
+    var chord: KeyShortcut?
+    var text: String
+    var isProblem: Bool
+    var buttons: [MagicKeyFlow.Button]
+    var opens: MagicKeyOpening?
+}
+
+enum MagicKeyOpening: Equatable {
+    case raycast
+    case alfred
+    case keyboardShortcuts
+
+    var title: String {
+        switch self {
+        case .raycast: return MagicKeyPopoverText.open("Raycast")
+        case .alfred: return MagicKeyPopoverText.open("Alfred Preferences")
+        case .keyboardShortcuts: return MagicKeyPopoverText.openKeyboardShortcuts
+        }
+    }
+
+    func perform() {
+        let workspace = NSWorkspace.shared
+        switch self {
+        case .raycast: open(LauncherHotkeys.raycastID)
+        case .alfred: open("com.runningwithcrayons.Alfred-Preferences")
+        case .keyboardShortcuts:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") { workspace.open(url) }
+        }
+    }
+
+    private func open(_ bundleID: String) {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+}
+
+struct MagicKeyConfirmation: Equatable {
+    var chord: KeyShortcut
+    var ids: [Int]
+    var names: [String]
+}
+
+@MainActor
+final class MagicKeyDialog: ObservableObject {
+    enum Stage: Equatable {
+        case idle
+        case recording
+        case checking(KeyShortcut)
+        case verdict(MagicKeyVerdict)
+    }
+
+    @Published var stage = Stage.idle
+    @Published var confirming: MagicKeyConfirmation?
+    @Published var finished = false
+
+    let settings: SettingsModel
+    private let listener = MagicChordListener()
+    private var takers: [MagicChordTaker] = []
+    private var modifier: Key.ModifierKind?
+
+    init(settings: SettingsModel) {
+        self.settings = settings
+    }
+
+    var language: String { UIText.language }
+
+    var shownChord: KeyShortcut? {
+        switch stage {
+        case .idle, .recording: return settings.config.magicChord
+        case let .checking(chord): return chord
+        case let .verdict(verdict): return verdict.chord ?? settings.config.magicChord
+        }
+    }
+
+    func startRecording() {
+        guard stage != .recording else { return }
+        stage = .recording
+        listener.start { [weak self] state, modifier in self?.heard(state, modifier: modifier) }
+    }
+
+    func cancelRecording() {
+        guard stage == .recording else { return }
+        listener.stop()
+        stage = .idle
+    }
+
+    func stopListening() {
+        listener.stop()
+        if stage == .recording { stage = .idle }
+    }
+
+    func choose(character: String) {
+        guard character != settings.config.commandTrigger else { return }
+        settings.config.commandTrigger = character
+        settings.save()
+        finished = true
+    }
+
+    func recordRecommended() {
+        listener.stop()
+        begin(MagicChord.recommended, unseen: false)
+    }
+
+    func removeChord() {
+        listener.stop()
+        settings.config.magicChord = nil
+        UIText.magicChord = nil
+        settings.save()
+        stage = .idle
+        MagicChordStatus.shared.recheck(config: settings.config)
+    }
+
+    func tryAnother() {
+        stage = .idle
+        startRecording()
+    }
+
+    func useAnyway() {
+        guard case let .verdict(verdict) = stage, let chord = verdict.chord else { return }
+        switch MagicKeyFlow.useAnyway(takers) {
+        case let .confirmTurnOff(ids, names): confirming = MagicKeyConfirmation(chord: chord, ids: ids, names: names)
+        case .saveOnly: saveAndGuide(chord)
+        }
+    }
+
+    func turnOff(_ confirmation: MagicKeyConfirmation) {
+        confirming = nil
+        let chord = confirmation.chord, ids = confirmation.ids, actionKey = settings.config.actionKey
+        MagicChordStatus.queue.async {
+            let preferences = SystemSymbolicHotkeyWriter.allHotkeys()
+            var failed = false
+            do {
+                _ = try MagicChordSwitches.system.turnOff(ids: ids, for: chord) {
+                    SymbolicHotkeys.parameters(id: $0, preferences: preferences) ?? SymbolicHotkeys.defaultParameters(id: $0)
+                }
+            } catch {
+                failed = true
+            }
+            let remaining = MacChordTakers.system.takers(of: chord)
+            let result = MagicChord.check(chord, actionKey: actionKey, takers: remaining)
+            Task { @MainActor in self.turnedOff(chord, result: result, failed: failed, names: confirmation.names) }
+        }
+    }
+
+    private func turnedOff(_ chord: KeyShortcut, result: MagicChordCheck, failed: Bool, names: [String]) {
+        saveChord(chord)
+        if case let .taken(takers) = result, takers.contains(where: \.canTurnOff) || failed {
+            let text = MagicKeyText.turnOffFailed(chord: chord, names: names.joined(separator: ", "), language: language)
+            stage = .verdict(MagicKeyVerdict(chord: chord, text: text, isProblem: true, buttons: [],
+                                             opens: .keyboardShortcuts))
+            MagicChordStatus.shared.check = result
+        } else {
+            finished = true
+        }
+    }
+
+    private func heard(_ state: MagicChordRecorder.State, modifier: Key.ModifierKind?) {
+        self.modifier = modifier
+        switch state {
+        case let .recorded(chord): begin(chord, unseen: false)
+        case let .unseen(chord?): begin(chord, unseen: true)
+        case .unseen(nil): showUnknown()
+        case .cancelled: stage = .idle
+        case .idle, .recording: break
+        }
+    }
+
+    private func showUnknown() {
+        let reason = MagicChordTaker(kind: .unknownApp, name: "").reason(nil, modifier: modifier, language: language)
+        stage = .verdict(MagicKeyVerdict(chord: nil, text: reason, isProblem: true, buttons: [.tryAnother], opens: nil))
+    }
+
+    private func begin(_ chord: KeyShortcut, unseen: Bool) {
+        if let problem = MagicChord.problem(chord, actionKey: settings.config.actionKey) {
+            stage = .verdict(MagicKeyVerdict(chord: chord, text: problem.message(chord, language: language), isProblem: true,
+                                             buttons: MagicKeyFlow.buttons(for: .refused(problem)), opens: nil))
+            return
+        }
+        stage = .checking(chord)
+        let actionKey = settings.config.actionKey
+        MagicChordStatus.queue.async {
+            var found = MacChordTakers.system.takers(of: chord)
+            if unseen && found.isEmpty { found = [MagicChordTaker(kind: .unknownApp, name: "")] }
+            let result = MagicChord.check(chord, actionKey: actionKey, takers: found)
+            Task { @MainActor in self.checked(chord, result) }
+        }
+    }
+
+    private func checked(_ chord: KeyShortcut, _ result: MagicChordCheck) {
+        guard stage == .checking(chord) else { return }
+        guard case let .taken(takers) = result else {
+            saveChord(chord)
+            finished = true
+            return
+        }
+        self.takers = takers
+        let reasons = takers.map { $0.reason(chord, modifier: modifier, language: language) }
+        stage = .verdict(MagicKeyVerdict(chord: chord, text: reasons.joined(separator: " "), isProblem: true,
+                                         buttons: MagicKeyFlow.buttons(for: result), opens: nil))
+    }
+
+    private func saveAndGuide(_ chord: KeyShortcut) {
+        saveChord(chord)
+        guard let taker = takers.first else { return }
+        let opens: MagicKeyOpening
+        switch taker.kind {
+        case let .app(bundleID): opens = bundleID == LauncherHotkeys.raycastID ? .raycast : .alfred
+        case .systemHotkey, .system, .unknownApp: opens = .keyboardShortcuts
+        }
+        let guidance = MagicKeyText.savedGuidance(chord: chord, taker: taker, language: language)
+        stage = .verdict(MagicKeyVerdict(chord: chord, text: guidance, isProblem: false, buttons: [],
+                                         opens: taker.kind == .unknownApp ? nil : opens))
+        MagicChordStatus.shared.check = .taken(takers)
+    }
+
+    private func saveChord(_ chord: KeyShortcut) {
+        settings.config.magicChord = chord
+        UIText.magicChord = chord
+        settings.save()
+        MagicChordStatus.shared.recheck(config: settings.config)
+    }
+}

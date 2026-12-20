@@ -155,10 +155,11 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   back in that field only. The input method tells the field through Accessibility: where it cannot (Accessibility not
   allowed, or a page that does not tell its fields apart), the draft is dropped. WeChat is the exception: its draft comes
   back to its chat box.
-- **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
+- **The magic key after a deletion.** The magic key opens the list only at the start of a line or after a space. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open
   until you type something.
+- **The magic key as a key combination.** A key combination works wherever the input method gets keys; in password fields it goes to the app.
 
 ## How to tell for an app that is not listed
 

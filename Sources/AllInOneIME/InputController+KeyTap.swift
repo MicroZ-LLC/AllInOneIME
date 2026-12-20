@@ -1,3 +1,5 @@
+import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import InputMethodKit
 
@@ -7,11 +9,29 @@ extension AllInOneIMEInputController {
         let flags = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]), isV = event.getIntegerValueField(.keyboardEventKeycode) == 0x09
         let commandV = isV && flags == .maskCommand && composer.pastesIntoCommand
         guard !hasMarkedText || commandV, let client = client() else { return nil }
-        let controlV = isV && flags == .maskControl, ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
-        guard CandidatePanel.shared.isShowing || ghost || controlV || commandV, let key = NSEvent(cgEvent: event) else { return nil }
+        let controlV = isV && flags == .maskControl, chord = isChord(event, flags: flags)
+        let ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
+        guard CandidatePanel.shared.isShowing || ghost || controlV || commandV || chord, let key = NSEvent(cgEvent: event) else { return nil }
         atTap = true
         defer { atTap = false }
         return handleKeyDown(key, client: client)
+    }
+
+    @MainActor
+    private func isChord(_ event: CGEvent, flags: CGEventFlags) -> Bool {
+        chordAtTap.map { event.getIntegerValueField(.keyboardEventKeycode) == $0.keyCode && flags.rawValue == $0.flags } ?? false
+    }
+
+    @MainActor
+    var chordAtTap: (keyCode: Int64, flags: UInt64)? {
+        guard let chord = composer.magicChord, let flags = Self.tapFlags(chord.modifiers) else { return nil }
+        return (Int64(MacKeyboard.keyCode(usage: chord.usage) ?? chord.keyCode), flags)
+    }
+
+    private static func tapFlags(_ modifiers: Modifiers) -> UInt64? {
+        let pairs: [(Modifiers, CGEventFlags)] = [(.shift, .maskShift), (.control, .maskControl), (.option, .maskAlternate), (.command, .maskCommand)]
+        let flags = pairs.filter { modifiers.contains($0.0) }.map(\.1)
+        return flags.count == 1 ? flags[0].rawValue : nil
     }
 
     @MainActor
