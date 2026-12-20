@@ -44,6 +44,7 @@ final class ObsField: NSObject, IMKTextInput {
     var text = ""
     var selection = NSRange(location: 0, length: 0)
     var marked: NSRange?
+    var tellsLength = true
     private(set) var calls: [String] = []
 
     init(app: String, tells: Tells = .readable) {
@@ -85,7 +86,7 @@ final class ObsField: NSObject, IMKTextInput {
         guard tells == .readable, fits(range) else { return nil }
         return NSAttributedString(string: (text as NSString).substring(with: range))
     }
-    func length() -> Int { (text as NSString).length }
+    func length() -> Int { tellsLength ? (text as NSString).length : 0 }
     func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
                         inMarkedRange: UnsafeMutablePointer<ObjCBool>!) -> Int { NSNotFound }
     func attributes(forCharacterIndex index: Int, lineHeightRectangle lineRect: UnsafeMutablePointer<NSRect>!) -> [AnyHashable: Any]! {
@@ -534,9 +535,119 @@ enum Obs {
         say("fieldAppWakesWeChatToldElectron", controller.fieldApp(weChat).chromium)
     }
 
+
+    static let lark = "com.larksuite.larkApp"
+    static let larkBrowser = "com.google.Chrome"
+    static let finder = "com.apple.finder"
+    static let larkPlaceholder = "Message yourself to keep a memo\u{FEFF}"
+
+    static func asChromiumNotElectron(_ id: String) {
+        controller.chromiumApp = { $0 == id }
+        controller.electronApp = { _ in false }
+    }
+
+    static func keyDown(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [], on target: AllInOneIMEInputController,
+                        in typed: ObsField) -> Bool {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                     windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                     isARepeat: false, keyCode: code)!
+        let took = target.handle(event, client: typed)
+        if !took, characters.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value < 0xF700 }) {
+            typed.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        pump(0.05)
+        return took
+    }
+
+    static func larkKept(_ way: String) {
+        obsTrusted(1)
+        make()
+        let first = controller!
+        make()
+        let second = controller!
+        controller = first
+        let id = way == "browser" ? larkBrowser : lark
+        asChromiumNotElectron(id)
+        let firstField = ObsField(app: id)
+        let secondField = ObsField(app: finder)
+        field = firstField
+        startDraft()
+        if way == "caret-saved-unknown" { firstField.tells = .noRange }
+        first.deactivateServer(firstField)
+        say("keptOnLeave", first.session.keepsDraft)
+        say("panelOnLeave", panel)
+        pump(0.2)
+        focus("finder-field", in: "sys", role: "AXTextField", pid: 1)
+        second.activateServer(secondField)
+        pump(0.3)
+        say("keptAfterSettle", first.session.keepsDraft)
+        if way == "key-elsewhere" {
+            (controller, field) = (second, secondField)
+            press("s", 1)
+            (controller, field) = (first, firstField)
+            say("keptAfterKey", first.session.keepsDraft)
+        }
+        second.deactivateServer(secondField)
+        obsRemove("sys", "AXFocusedUIElement")
+        obsRemove("sys", "AXFocusedApplication")
+        if way == "caret" { firstField.insertText("zz", replacementRange: NSRange(location: NSNotFound, length: 0)) }
+        if way == "secure" { first.services.secureInputActive = { true } }
+        if way == "caret-saved-unknown" { firstField.tells = .readable }
+        if way == "caret-now-unknown" { firstField.tells = .noRange }
+        first.activateServer(firstField)
+        pump(0.6)
+        say("restored", restored)
+        say("input", input)
+        say("composing", first.composer.isComposing)
+        say("kept", first.session.keepsDraft)
+        say("panel", panel)
+        say("typed", firstField.text + secondField.text)
+        say("drops", logLines().filter { $0.hasPrefix("the kept draft is dropped") || $0.hasPrefix("back in the field") }.joined(separator: " ¶ "))
+    }
+
+    static func larkKey(_ way: String) {
+        obsTrusted(1)
+        make(passwordField: Bool??.some(nil))
+        let magic = way.hasPrefix("at-") ? "@" : "~"
+        var settings = controller.services.loadSettings()
+        settings.commandTrigger = magic
+        let changed = settings
+        controller.services.loadSettings = { changed }
+        controller.applySettings()
+        asChromiumNotElectron(lark)
+        let typedIn = ObsField(app: lark)
+        typedIn.tellsLength = false
+        if way.hasSuffix("-ab") {
+            typedIn.text = "ab"
+            typedIn.selection = NSRange(location: 2, length: 0)
+        } else {
+            typedIn.text = larkPlaceholder
+            typedIn.selection = NSRange(location: (larkPlaceholder as NSString).length, length: 0)
+        }
+        field = typedIn
+        controller.clientOverride = typedIn
+        say("textBefore", typedIn.text)
+        controller.activateServer(typedIn)
+        pump(0.6)
+        controller.composer.setInputMode(.english)
+        let took = magic == "@" ? keyDown("@", 0x13, .shift, on: controller, in: typedIn) : keyDown("~", 0x32, .shift, on: controller, in: typedIn)
+        pump(0.6)
+        say("took", took)
+        say("panel", panel)
+        say("draft", controller.composer.draft)
+        say("text", typedIn.text)
+        say("calls", typedIn.calls.joined(separator: " | "))
+        say("composing", controller.composer.isComposing)
+        say("drops", logLines().joined(separator: " ¶ "))
+    }
+
     static func main() {
         let way = arguments.first ?? ""
-        if way.hasPrefix("kept:") {
+        if way.hasPrefix("lark-kept:") {
+            larkKept(String(way.dropFirst("lark-kept:".count)))
+        } else if way.hasPrefix("lark-key:") {
+            larkKey(String(way.dropFirst("lark-key:".count)))
+        } else if way.hasPrefix("kept:") {
             kept(String(way.dropFirst("kept:".count)))
         } else if way.hasPrefix("sel:") {
             selection(String(way.dropFirst("sel:".count)))
