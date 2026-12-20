@@ -229,7 +229,7 @@ struct ReviewUI076AcceptanceTests {
         // host Mac's live Text Input Sources and presents a modal `NSAlert` + `NSApp.terminate`, and `StartWindow.show()`
         // subscribes to live `TIS` distributed notifications.
         let installerMain = try Self.source("Sources/AllInOneIMEInstaller/main.swift")
-        let installed = try Self.between(installerMain, "func installed()", "/// The last dialog:")
+        let installed = try Self.between(installerMain, "func installed()", "    func finish(")
         #expect(!installed.contains("guard state.enabled && state.listed else"),
                 "Missing input source must not prevent a fresh install from launching --start")
         #expect(installed.contains("if !fresh, !added") || installed.contains("if !fresh && !added"),

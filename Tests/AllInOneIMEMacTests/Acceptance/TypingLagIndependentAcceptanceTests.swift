@@ -55,7 +55,7 @@ private enum Issue23AcceptanceChild {
         // view, icon, live-config and menu builder into a separate process. Unrelated menu actions
         // are stand-ins; no product implementation is rewritten or copied into the test oracle.
         let menu = try String(contentsOf: repository.appendingPathComponent("Sources/AllInOneIME/InputMenu.swift"), encoding: .utf8)
-        guard let end = menu.range(of: "    /// IMK hands menu actions") else {
+        guard let end = menu.range(of: "    static func menuItem(from") else {
             throw ChildError("Could not isolate the production makeMenu declaration")
         }
         let menuURL = scratch.appendingPathComponent("ProductionMenu.swift")

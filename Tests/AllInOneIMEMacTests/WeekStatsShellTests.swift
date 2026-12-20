@@ -10,7 +10,7 @@ struct WeekStatsShellTests {
     @Test func theCopiedNoticeGoesToTheFieldThatAsked() throws {
         let source = try AppAutocompleteDestinationTests.source("InputController.swift")
         let part = try #require(AppAutocompleteDestinationTests.part(source, from: "case .platform(.copyWeekStatsImage):",
-                                                                     to: "// A row the key put in"))
+                                                                     to: "if rowByKey == true, !keepKey"))
         #expect(!part.contains("activeController"), "\(part)")
         #expect(part.contains("let asked = fieldSession"), "\(part)")
         #expect(part.contains("guard let self, self.fieldSession == asked else { return }"), "\(part)")
