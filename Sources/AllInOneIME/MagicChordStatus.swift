@@ -13,12 +13,15 @@ final class MagicChordStatus: ObservableObject {
     @Published var check: MagicChordCheck?
     var frozen = false
 
-    func recheck(config: Config, atStart: Bool = false) {
+    func recheck(model: SettingsModel) {
+        recheck(config: model.loadError == nil ? model.config : nil)
+    }
+
+    func recheck(config: Config?, atStart: Bool = false) {
         guard !frozen else { return }
-        let chord = config.magicChord, actionKey = config.actionKey
+        let chord = config?.magicChord
         Self.queue.async {
-            _ = MagicChordSwitches.system.restore(keeping: chord)
-            let result = chord.map { MagicChord.check($0, actionKey: actionKey, takers: MacChordTakers.system.takers(of: $0)) }
+            let result = MagicChordRecheck(switches: .system, takers: MacChordTakers.system).run(config)
             if atStart, let chord, case let .taken(takers)? = result {
                 let names = takers.map(\.name).joined(separator: ", ")
                 Self.log.notice("magic key combination \(MagicChord.name(chord, language: "en")) taken by \(names)")

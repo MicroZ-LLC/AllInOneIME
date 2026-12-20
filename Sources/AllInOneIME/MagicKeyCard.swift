@@ -25,7 +25,7 @@ struct MagicKeyCard: View {
                 .settingsRow(.magicKey, shown: model.spot)
         }
         .disabled(!model.canSave)
-        .onAppear { status.recheck(config: model.config) }
+        .onAppear { status.recheck(model: model) }
         .onChange(of: model.canSave) { _, canSave in
             if !canSave { open = false }
         }

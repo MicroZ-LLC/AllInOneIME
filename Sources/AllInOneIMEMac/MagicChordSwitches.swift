@@ -63,9 +63,10 @@ public struct MagicChordSwitches: Sendable {
 
     public func restore(keeping chord: KeyShortcut?) -> [Int] {
         let records = store.load()
-        var kept = records.filter { $0.chord == chord }
+        let isKept = { (record: TurnedOffHotkey) in chord.map { Self.samePhysicalKey($0, record.chord) } ?? false }
+        var kept = records.filter(isKept)
         var restored: [Int] = []
-        for record in records where record.chord != chord {
+        for record in records where !isKept(record) {
             guard Self.same(writer.entry(id: record.id), record.written) else { continue }
             do {
                 try writer.write(record.before, id: record.id)
@@ -78,6 +79,13 @@ public struct MagicChordSwitches: Sendable {
         store.save(kept)
         if !restored.isEmpty { activateAfterRestore() }
         return restored
+    }
+
+    static func samePhysicalKey(_ one: KeyShortcut, _ other: KeyShortcut) -> Bool {
+        let kinds: Modifiers = [.shift, .control, .option, .command]
+        let sameKey = one.usage != 0 && other.usage != 0 ? one.usage == other.usage
+            : (one.usage == 0 || other.usage == 0) && one.keyCode == other.keyCode
+        return sameKey && one.modifiers.intersection(kinds) == other.modifiers.intersection(kinds)
     }
 
     private func activateAfterRestore() {

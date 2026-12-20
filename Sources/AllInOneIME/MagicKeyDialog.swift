@@ -113,7 +113,7 @@ final class MagicKeyDialog: ObservableObject {
         UIText.magicChord = nil
         settings.save()
         stage = .idle
-        MagicChordStatus.shared.recheck(config: settings.config)
+        MagicChordStatus.shared.recheck(model: settings)
     }
 
     func tryAnother() {
@@ -223,6 +223,6 @@ final class MagicKeyDialog: ObservableObject {
         settings.config.magicChord = chord
         UIText.magicChord = chord
         settings.save()
-        MagicChordStatus.shared.recheck(config: settings.config)
+        MagicChordStatus.shared.recheck(model: settings)
     }
 }

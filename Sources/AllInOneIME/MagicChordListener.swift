@@ -14,6 +14,15 @@ final class MagicChordListener {
 
     var isListening: Bool { monitor != nil }
 
+    deinit {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        Task { @MainActor in
+            if KeyGuard.shared.recordingChord { KeyGuard.shared.recordingChord = false }
+        }
+    }
+
     func start(report: @escaping (MagicChordRecorder.State, Key.ModifierKind?) -> Void) {
         stop()
         self.report = report

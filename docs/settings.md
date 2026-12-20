@@ -13,8 +13,8 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃V, a standard shortcut such as ⌘C) is refused with
   the reason; one that macOS, Raycast or Alfred takes is named, with **Try another** and **Use it anyway**. **Use it
   anyway** on a macOS shortcut asks first, then turns that shortcut off, as System Settings → Keyboard → Keyboard Shortcuts
-  would, and turns it back on when you choose another magic key or remove the combination (remove it before uninstalling,
-  or turn the shortcut back on in System Settings). A saved combination that is taken now shows a warning on the card; the
+  would, and turns it back on when you choose another magic key, remove the combination or uninstall
+  AllInOneIME. A saved combination that is taken now shows a warning on the card; the
   character keeps working. **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
