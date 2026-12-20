@@ -204,12 +204,116 @@ jobs:
           if-no-files-found: ignore
           retention-days: 35
 
+  follow-up-check:
+    name: "Quality gate: follow-up-check"
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      repro: ${{ steps.check.outputs.repro }}
+      tests: ${{ steps.check.outputs.tests }}
+      pr: ${{ steps.check.outputs.pr }}
+      base: ${{ steps.check.outputs.base }}
+      draft: ${{ steps.check.outputs.draft }}
+    steps:
+      - if: github.event_name != 'push'
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            echo "repro=false" >> "$GITHUB_OUTPUT"
+            echo "A push: no pull request to check."
+            exit 0
+          fi
+          script=$RUNNER_TEMP/check-pr-rules.py
+          if git rev-parse --verify --quiet "origin/${BASE:-mainline}:Scripts/check-pr-rules.py" >/dev/null; then
+            git show "origin/${BASE:-mainline}:Scripts/check-pr-rules.py" > "$script"
+          else
+            cp Scripts/check-pr-rules.py "$script"
+          fi
+          if [ "$EVENT" = pull_request ]; then
+            python3 -I -B "$script" follow-up --repo "$GITHUB_REPOSITORY" --pr "$PR" --output "$GITHUB_OUTPUT"
+          else
+            python3 -I -B "$script" follow-up --repo "$GITHUB_REPOSITORY" --sha "$HEAD_SHA" --branch "$BRANCH" \
+              --output "$GITHUB_OUTPUT"
+          fi
+
+  repro-check:
+    name: "Quality gate: repro-check"
+    needs: [follow-up-check, mac-test]
+    if: ${{ !cancelled() && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
+    runs-on: [self-hosted, macmini-ci]
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          clean: false
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Only this change's files
+        run: git clean -ffdx -e .build/
+      - name: Where the dependencies go (shared when the PR leaves the pins alone)
+        env:
+          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
+        run: |
+          pins() { grep -E '^[A-Z_]+_(VERSION|TAG|TARBALL|ZIP|SHA256|COMMIT) +:=' | shasum | cut -c1-12; }
+          base_pins=$(git show "origin/$PR_BASE:Makefile" | pins)
+          head_pins=$(git show HEAD:Makefile | pins)
+          if [ "$base_pins" = "$head_pins" ]; then
+            echo "ALLINONEIME_THIRDPARTY=$RUNNER_TOOL_CACHE/allinoneime/thirdparty-$base_pins" >> "$GITHUB_ENV"
+            echo "REPRO_PREPARE=make deps" >> "$GITHUB_ENV"
+          else
+            echo "ALLINONEIME_THIRDPARTY=$RUNNER_TEMP/repro-thirdparty" >> "$GITHUB_ENV"
+            echo 'REPRO_PREPARE=rm -rf "$ALLINONEIME_THIRDPARTY" && make deps' >> "$GITHUB_ENV"
+          fi
+      - name: The PR's reproduction tests, on the base
+        env:
+          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
+          REPRO_TESTS: ${{ needs.follow-up-check.outputs.tests }}
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "32"
+          ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
+        run: |
+          for name in ANTHROPIC_API_KEY ANTHROPIC_FOUNDRY_API_KEY OPENAI_API_KEY AZURE_OPENAI_API_KEY GEMINI_API_KEY \
+              GOOGLE_API_KEY CODEX_API_KEY KIRO_API_KEY BRAVE_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
+              AWS_SESSION_TOKEN AWS_PROFILE ALLINONEIME_CLAUDE_LIVE ALLINONEIME_CODEX_LIVE ALLINONEIME_AGY_LIVE \
+              ALLINONEIME_KIRO_LIVE ALLINONEIME_ELECTRON_HARNESS GH_TOKEN GITHUB_TOKEN; do
+            unset "$name"
+          done
+          export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
+          export TMPDIR=$(mktemp -d "$RUNNER_TEMP/repro-tmp.XXXXXX")
+          export ALLINONEIME_CORE_DIR="$RUNNER_TEMP/repro-build/checkouts/AllInOneIME-Core"
+          script=$RUNNER_TEMP/check-pr-rules.py
+          if git rev-parse --verify --quiet "origin/$PR_BASE:Scripts/check-pr-rules.py" >/dev/null; then
+            git show "origin/$PR_BASE:Scripts/check-pr-rules.py" > "$script"
+          else
+            cp Scripts/check-pr-rules.py "$script"
+          fi
+          python3 -I -B "$script" repro --base "origin/$PR_BASE" --head HEAD --tests "$REPRO_TESTS" \
+            --worktree "$RUNNER_TEMP/repro-base" --scratch-path "$RUNNER_TEMP/repro-build" \
+            --prepare "$REPRO_PREPARE"
+
   gate:
     # The one check to require. On GitHub's machine: it only reads the other jobs' results. A test job counts when it
     # passed, or was skipped because the change doesn't need it (and only then); anything else, a failure or a
     # cancellation among them, fails the gate.
     name: Quality gate
-    needs: [changes, lint, mac-test]
+    needs: [changes, lint, mac-test, follow-up-check, repro-check]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -221,6 +325,9 @@ jobs:
           NEEDS_MAC: ${{ needs.changes.outputs.mac }}
           NEEDS_UPDATE: ${{ needs.changes.outputs.update }}
           DRAFT: ${{ github.event.pull_request.draft }}
+          FOLLOW_UP: ${{ needs.follow-up-check.result }}
+          REPRO: ${{ needs.repro-check.result }}
+          NEEDS_REPRO: ${{ needs.follow-up-check.outputs.repro }}
         run: |
           if [ "$FORK" = true ]; then
             echo "::error::A PR from a fork doesn't run on the Mac mini. A maintainer who has read it pushes it to a branch here."
@@ -231,7 +338,9 @@ jobs:
           fi
           echo "changes: $CHANGES (Mac tests needed: ${NEEDS_MAC:-?}, the updater's: ${NEEDS_UPDATE:-?})"
           echo "make lint: $LINT; mac-test (with the updater's test when needed): $MAC"
+          echo "follow-up-check: $FOLLOW_UP; repro-check: $REPRO (needed: ${NEEDS_REPRO:-?})"
           passed() {  # RESULT NEEDED
             [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = false ]; }
           }
-          [ "$CHANGES" = success ] && [ "$LINT" = success ] && passed "$MAC" "$NEEDS_MAC"
+          [ "$CHANGES" = success ] && [ "$LINT" = success ] && passed "$MAC" "$NEEDS_MAC" \
+            && [ "$FOLLOW_UP" = success ] && passed "$REPRO" "$NEEDS_REPRO"
