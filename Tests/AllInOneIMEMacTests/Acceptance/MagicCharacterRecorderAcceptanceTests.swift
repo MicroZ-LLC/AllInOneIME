@@ -15,8 +15,10 @@ struct MagicCharacterRecorderAcceptanceTests {
     @Test func aNewRecorderIsIdleAndIgnoresEveryKey() {
         var recorder = MagicCharacterRecorder()
         #expect(recorder.state == .idle)
-        #expect(!recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: false))
-        #expect(!recorder.keyDown(keyCode: Self.escape, characters: "", modifiers: [], isRepeat: false))
+        let taken1 = recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: false)
+        #expect(!taken1)
+        let taken2 = recorder.keyDown(keyCode: Self.escape, characters: "", modifiers: [], isRepeat: false)
+        #expect(!taken2)
         #expect(recorder.state == .idle)
     }
 
@@ -26,52 +28,61 @@ struct MagicCharacterRecorderAcceptanceTests {
 
     @Test func aTypedOfferedCharacterIsRecorded() {
         var recorder = Self.recording()
-        #expect(recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: false))
+        let taken3 = recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: false)
+        #expect(taken3)
         #expect(recorder.state == .recorded("~"))
     }
 
     @Test(arguments: Config.commandTriggers)
     func everyOfferedCharacterIsRecorded(character: String) {
         var recorder = Self.recording()
-        #expect(recorder.keyDown(keyCode: 18, characters: character, modifiers: [], isRepeat: false))
+        let taken4 = recorder.keyDown(keyCode: 18, characters: character, modifiers: [], isRepeat: false)
+        #expect(taken4)
         #expect(recorder.state == .recorded(character))
     }
 
     @Test func aLetterIsRefusedAsNotASymbol() {
         var recorder = Self.recording()
-        #expect(recorder.keyDown(keyCode: 0, characters: "a", modifiers: [], isRepeat: false))
+        let taken5 = recorder.keyDown(keyCode: 0, characters: "a", modifiers: [], isRepeat: false)
+        #expect(taken5)
         #expect(recorder.state == .refused("a", .notASymbol))
     }
 
     @Test func aSymbolThatIsNotOfferedIsRefused() {
         var recorder = Self.recording()
-        #expect(recorder.keyDown(keyCode: 42, characters: "|", modifiers: .shift, isRepeat: false))
+        let taken6 = recorder.keyDown(keyCode: 42, characters: "|", modifiers: .shift, isRepeat: false)
+        #expect(taken6)
         #expect(recorder.state == .refused("|", .notOffered("|")))
     }
 
     @Test func aSymbolNeededForTypingIsRefused() {
         var recorder = Self.recording()
-        #expect(recorder.keyDown(keyCode: 27, characters: "-", modifiers: [], isRepeat: false))
+        let taken7 = recorder.keyDown(keyCode: 27, characters: "-", modifiers: [], isRepeat: false)
+        #expect(taken7)
         #expect(recorder.state == .refused("-", .typingSymbol("-")))
     }
 
     @Test(arguments: [Modifiers.command, .control, [.command, .shift], [.control, .option]])
     func aKeyWithCommandOrControlIsSwallowedAndStillRecording(modifiers: Modifiers) {
         var recorder = Self.recording()
-        #expect(recorder.keyDown(keyCode: 50, characters: "~", modifiers: modifiers, isRepeat: false))
+        let taken8 = recorder.keyDown(keyCode: 50, characters: "~", modifiers: modifiers, isRepeat: false)
+        #expect(taken8)
         #expect(recorder.state == .recording)
     }
 
     @Test func aRepeatIsSwallowedAndIgnored() {
         var recorder = Self.recording()
-        #expect(recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: true))
-        #expect(recorder.keyDown(keyCode: Self.escape, characters: "", modifiers: [], isRepeat: true))
+        let taken9 = recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: true)
+        #expect(taken9)
+        let taken10 = recorder.keyDown(keyCode: Self.escape, characters: "", modifiers: [], isRepeat: true)
+        #expect(taken10)
         #expect(recorder.state == .recording)
     }
 
     @Test func escapeCancels() {
         var recorder = Self.recording()
-        #expect(recorder.keyDown(keyCode: Self.escape, characters: "\u{1B}", modifiers: [], isRepeat: false))
+        let taken11 = recorder.keyDown(keyCode: Self.escape, characters: "\u{1B}", modifiers: [], isRepeat: false)
+        #expect(taken11)
         #expect(recorder.state == .cancelled)
     }
 
@@ -90,11 +101,13 @@ struct MagicCharacterRecorderAcceptanceTests {
     @Test func afterARecordedCharacterKeysAreIgnoredUntilStartedAgain() {
         var recorder = Self.recording()
         recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: false)
-        #expect(!recorder.keyDown(keyCode: 19, characters: "@", modifiers: .shift, isRepeat: false))
+        let taken12 = recorder.keyDown(keyCode: 19, characters: "@", modifiers: .shift, isRepeat: false)
+        #expect(!taken12)
         #expect(recorder.state == .recorded("~"))
         recorder.start()
         #expect(recorder.state == .recording)
-        #expect(recorder.keyDown(keyCode: 19, characters: "@", modifiers: .shift, isRepeat: false))
+        let taken13 = recorder.keyDown(keyCode: 19, characters: "@", modifiers: .shift, isRepeat: false)
+        #expect(taken13)
         #expect(recorder.state == .recorded("@"))
     }
 
@@ -104,7 +117,8 @@ struct MagicCharacterRecorderAcceptanceTests {
         recorder.start()
         #expect(recorder.state == .recording)
         recorder.keyDown(keyCode: Self.escape, characters: "", modifiers: [], isRepeat: false)
-        #expect(!recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: false))
+        let taken14 = recorder.keyDown(keyCode: 50, characters: "~", modifiers: .shift, isRepeat: false)
+        #expect(!taken14)
         recorder.start()
         #expect(recorder.state == .recording)
     }
