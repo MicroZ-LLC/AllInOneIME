@@ -1310,7 +1310,7 @@ class ReproHead(Repro):
     def test_the_head_is_not_run_when_nothing_failed_on_the_base(self):
         ran = self.repro("BugTests/reproduces", runs=[{"results": [case("BugTests", "reproduces()", "pass")]}])
         self.assertEqual(ran.code, 1, ran.text)
-        self.assertEqual(len(self.runs_of("build")), 1)
+        self.assertEqual(len(self.runs_of("build")), 1 + product_builds())
 
     def test_the_default_worktree_is_removed_after_a_head_failure(self):
         self.repro("BugTests/reproduces", head_build_exit=1)
@@ -1323,7 +1323,7 @@ class ReproFallback(Repro):
         self.assertReproduced(ran)
         self.assertIn("Built with only the files of the named tests", ran.text)
         self.assertIn("NewTests.swift", ran.text)
-        builds = self.runs_of("build")
+        builds = without_product_builds(self.runs_of("build"))
         self.assertEqual(len(builds), 3)
         second = builds[1]["snapshot"]
         self.assertEqual(second["new_tests"], NEW_TESTS)
@@ -1360,7 +1360,7 @@ class ReproFallback(Repro):
 class ReproWorktree(Repro):
     def test_the_worktree_is_the_merge_base_with_the_heads_tests(self):
         self.assertReproduced(self.repro("BugTests/reproduces"))
-        snapshots = [call["snapshot"] for call in self.calls()]
+        snapshots = [call["snapshot"] for call in without_product_builds(self.calls())]
         self.assertEqual(len(snapshots), 5)
         for snapshot in snapshots[:3]:
             self.assertEqual(snapshot["x"], BASE_FILES["Sources/X/X.swift"])
@@ -1464,7 +1464,7 @@ class ReproRuns(Repro):
     def test_the_swift_calls_see_no_credentials_and_no_aws_files(self):
         self.assertReproduced(self.repro("BugTests/reproduces"))
         calls = self.calls()
-        self.assertEqual(len(calls), 5)
+        self.assertEqual(len(calls), 5 + 2 * product_builds())
         for call in calls:
             env = call["env"]
             for name in ("GH_TOKEN", "GITHUB_TOKEN", "OPENAI_API_KEY", "SOME_API_KEY", "AWS_ACCESS_KEY_ID",
@@ -1476,7 +1476,7 @@ class ReproRuns(Repro):
 
     def test_the_build_builds_the_tests_in_the_worktree(self):
         self.assertReproduced(self.repro("BugTests/reproduces"))
-        base_build, head_build = self.runs_of("build")
+        base_build, head_build = without_product_builds(self.runs_of("build"))
         for build in (base_build, head_build):
             self.assertIn("--build-tests", build["argv"])
             self.assertIn("--package-path", build["argv"])
@@ -1501,8 +1501,11 @@ class ReproRuns(Repro):
 
     def test_the_build_comes_before_the_runs(self):
         self.assertReproduced(self.repro("BugTests/reproduces"))
-        self.assertEqual([call["argv"][0] for call in self.calls()], ["build", "test", "test", "build", "test"])
-        self.assertEqual([call["phase"] for call in self.calls()], ["base", "base", "base", "head", "head"])
+        built = product_builds()
+        self.assertEqual([call["argv"][0] for call in self.calls()],
+                         ["build"] * (1 + built) + ["test", "test"] + ["build"] * (1 + built) + ["test"])
+        self.assertEqual([call["phase"] for call in self.calls()],
+                         ["base"] * (3 + built) + ["head"] * (2 + built))
 
     def test_the_confirm_run_is_not_made_when_nothing_failed(self):
         self.repro("BugTests/reproduces", runs=[{"results": [case("BugTests", "reproduces()", "pass")]}])
@@ -1745,6 +1748,14 @@ class FieldMarkdownCleanup(FollowUpCase):
     def test_bold_markers_around_the_label_are_still_dropped(self):
         self.assertEqual(self.names_of("__Reproduction test:__ BugTests/reproduces"), "BugTests/reproduces")
         self.assertEqual(self.names_of("**Reproduction test:** BugTests/reproduces"), "BugTests/reproduces")
+
+
+def product_builds():
+    return 1 if builds_the_input_method() else 0
+
+
+def without_product_builds(calls):
+    return [call for call in calls if "--product" not in call["argv"]]
 
 
 def builds_the_input_method():

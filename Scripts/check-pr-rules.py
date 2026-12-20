@@ -82,6 +82,7 @@ class Fields:
     reproduction_tests: List[str] = field(default_factory=list)
     follow_up_of: Optional[Ref] = None
     follow_up_present: bool = False
+    follow_up_errors: List[str] = field(default_factory=list)
     why: str = ""
     errors: List[str] = field(default_factory=list)
     names_valid: bool = True
@@ -175,7 +176,11 @@ def is_indented(line: str) -> bool:
 def clean_line(line: str) -> str:
     text = line.replace("’", "'").strip()
     text = re.sub(r"^[-*+]\s+", "", text)
-    text = text.replace("**", "").replace("__", "")
+    text = text.replace("**", "")
+    if text.startswith("__"):
+        text = re.sub(r"__(?=\s*:)", "", text[2:], count=1)
+        text = re.sub(r":(\s*)__(?=\s|$)", r":\1", text, count=1)
+        text = re.sub(r"__$", "", text)
     return re.sub(r"[ \t]+", " ", text).strip()
 
 
@@ -280,10 +285,13 @@ def parse_fields(body: Optional[str]) -> Fields:
             if key == REPRODUCTION and key not in duplicated:
                 apply_field(result, key, value, more)
     for key in sorted(duplicated):
-        result.errors.append(
+        message = (
             f"The PR body has the '{FIELD_TITLES[key]}:' field more than once: keep one line for it, "
             "and delete the others."
         )
+        result.errors.append(message)
+        if key == "follow-up of":
+            result.follow_up_errors.append(message)
     check_required(result, counts, duplicated)
     return result
 
@@ -326,10 +334,12 @@ def apply_follow_up(result: Fields, value: str) -> None:
         return
     ref = parse_follow_up(value)
     if ref is None:
-        result.errors.append(
+        message = (
             "'Follow-up of:' must be `none`, `#N`, `OWNER/REPO#N` or a pull request's URL "
             "(https://github.com/OWNER/REPO/pull/N), one only."
         )
+        result.errors.append(message)
+        result.follow_up_errors.append(message)
     result.follow_up_of = ref
 
 
@@ -547,7 +557,14 @@ def walk_chain(reader, repo: str, number: Optional[int], first: Optional[Ref]) -
         seen.add(target)
         names.append(shown)
         links += 1
-        ref = parse_fields(linked.body).follow_up_of
+        fields = parse_fields(linked.body)
+        if fields.follow_up_errors:
+            errors.append(
+                f"{shown} has a 'Follow-up of:' line that can't be read, so the chain can't be followed: "
+                "fix that PR's line, or ask the owner. " + fields.follow_up_errors[0]
+            )
+            break
+        ref = fields.follow_up_of
         here = target[0]
     return names, errors
 
@@ -849,6 +866,22 @@ def declarations(files: List[str], head: str) -> Declared:
     return found
 
 
+def module_of(path: str) -> Optional[str]:
+    parts = path.split("/")
+    return parts[1] if len(parts) > 2 and parts[0] == "Tests" else None
+
+
+def declared_by_module(found: Declared) -> Dict[str, Tuple[Set[str], Set[str]]]:
+    modules: Dict[str, Tuple[Set[str], Set[str]]] = {}
+    for path, (types, funcs) in found.items():
+        module = module_of(path)
+        if module is not None:
+            have = modules.setdefault(module, (set(), set()))
+            have[0].update(types)
+            have[1].update(funcs)
+    return modules
+
+
 def declared_in(found: Declared) -> Tuple[Set[str], Set[str]]:
     types: Set[str] = set()
     funcs: Set[str] = set()
@@ -920,7 +953,7 @@ def offline_env() -> Dict[str, str]:
     env = {
         key: value
         for key, value in os.environ.items()
-        if key not in CREDENTIAL_NAMES and not any(pattern.search(key) for pattern in CREDENTIAL_PATTERNS)
+        if key not in CREDENTIAL_NAMES and key != "ALLINONEIME_TEST_BINARY" and not any(pattern.search(key) for pattern in CREDENTIAL_PATTERNS)
     }
     env["AWS_CONFIG_FILE"] = "/nonexistent/aws-config"
     env["AWS_SHARED_CREDENTIALS_FILE"] = "/nonexistent/aws-credentials"
@@ -984,7 +1017,11 @@ def swift_test(swift: str, work: str, scratch: str, extra: List[str], env: Dict[
     run_command([swift, "test", "--skip-build", "--package-path", work, "--scratch-path", scratch, *extra], env)
 
 
-def in_changed_files(case: Case, types: Set[str], funcs: Set[str]) -> bool:
+def in_changed_files(case: Case, modules: Dict[str, Tuple[Set[str], Set[str]]]) -> bool:
+    found = modules.get(case.classname.split(".")[0])
+    if found is None:
+        return False
+    types, funcs = found
     if case.types:
         return case.types[-1] in types
     return case.base in funcs
@@ -1079,6 +1116,35 @@ def build_tests(run: Run):
     )
 
 
+def product_name(run: Run) -> Optional[str]:
+    here = os.path.dirname(os.path.abspath(__file__))
+    for folder in (run.work, os.getcwd(), os.path.join(here, "..")):
+        try:
+            with open(os.path.join(folder, "Makefile"), errors="replace") as handle:
+                found = re.search(rf"^APP_NAME\s*:?=\s*({IDENT})\s*$", handle.read(), re.M)
+        except OSError:
+            continue
+        if found:
+            return found.group(1)
+    return None
+
+
+def build_product(run: Run) -> None:
+    product = product_name(run)
+    run.env.pop("ALLINONEIME_TEST_BINARY", None)
+    if product is None:
+        return
+    where = ["--package-path", run.work, "--scratch-path", run.scratch]
+    built = run_command([run.swift, "build", "--product", product, *where], run.env)
+    if built.returncode != 0:
+        raise Failure(f"The input method ({product}) doesn't build here.", built.stdout.splitlines()[-40:])
+    shown = run_command([run.swift, "build", "--show-bin-path", *where], run.env)
+    lines = shown.stdout.strip().splitlines()
+    if shown.returncode != 0 or not lines:
+        raise Failure("swift build --show-bin-path failed.", shown.stdout.splitlines()[-40:])
+    run.env["ALLINONEIME_TEST_BINARY"] = os.path.abspath(os.path.join(lines[-1].strip(), product))
+
+
 def manifest_changed(run: Run) -> bool:
     return git(["diff", "--quiet", run.merge_base, run.head, "--", "Package.swift"]).returncode != 0
 
@@ -1138,9 +1204,9 @@ def confirm(run: Run, failed: List[Case]) -> List[Case]:
 
 
 def reproduce_on_base(run: Run, names: List[str], found: Declared) -> List[Case]:
-    declared = declared_in(found)
+    modules = declared_by_module(found)
     ran = merge_cases(run_named(run, names))
-    cases = {key: case for key, case in ran.items() if in_changed_files(case, *declared)}
+    cases = {key: case for key, case in ran.items() if in_changed_files(case, modules)}
     named = [case for case in cases.values() if any(spec_matches(case, entry_spec(name)) for name in names)]
     failed = [case for case in named if case.status == "failed"]
     twice = confirm(run, failed) if failed else []
@@ -1160,6 +1226,7 @@ def move_to_head(run: Run) -> None:
     built = build_tests(run)
     if built.returncode != 0:
         raise Failure("The PR doesn't build at its head here.", built.stdout.splitlines()[-40:])
+    build_product(run)
 
 
 def head_status(case: Case, on_head: Dict[Tuple[str, str], Case]) -> str:
@@ -1197,6 +1264,7 @@ def reproduce_in(run: Run, names: List[str], found: Declared) -> int:
     prepare_worktree(run.work, run.merge_base, run.head)
     run_prepare(run)
     build_on_base(run, found, names)
+    build_product(run)
     twice = reproduce_on_base(run, names, found)
     passing = pass_on_head(run, twice)
     ids = ", ".join(safe(case.ident) for case in passing)
