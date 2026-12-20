@@ -1,0 +1,62 @@
+import AllInOneIMECore
+import Foundation
+import Testing
+
+@testable import AllInOneIMEMac
+
+struct MagicKeyChoicesAcceptanceTests {
+    typealias T = Cleanup079MacText
+
+    @Test func theCharactersAreAtTildeAndYours() {
+        #expect(MagicKeyChoices.characters(current: "@") == ["@", "~"])
+        #expect(MagicKeyChoices.characters(current: "~") == ["@", "~"])
+        #expect(MagicKeyChoices.characters(current: "#") == ["@", "~", "#"])
+        #expect(MagicKeyChoices.characters(current: "|") == ["@", "~", "|"])
+    }
+
+    static let popoverTexts: [(english: String, chinese: String)] = [
+        ("Character", "字符"),
+        ("Key combination", "组合键"),
+        ("at line start or after a space", "行首或空格后"),
+        ("current", "当前"),
+        ("Press a key combination…", "按下组合键…"),
+        ("recommended", "推荐"),
+        ("A key combination opens the commands anywhere. ⌘Space belongs to Spotlight or Raycast and never reaches an input method.",
+         "组合键在哪里都能打开命令。⌘空格归聚焦或 Raycast 所有，到不了输入法。"),
+        ("Try another", "换一个"),
+        ("Use it anyway", "仍然使用"),
+        ("Remove the key combination", "去掉组合键"),
+        ("none", "无"),
+        ("Click, then press the new key combination", "点一下，再按新的组合键"),
+        ("Turn off %@ for %@?", "关闭「%@」的 %@？"),
+        ("%@'s %@ will be turned off, as in System Settings → Keyboard → Keyboard Shortcuts, and %@ opens the commands instead. Choosing another magic key turns it back on.",
+         "将像在「系统设置 → 键盘 → 键盘快捷键」里那样关闭「%@」的 %@，改由它打开命令。换成别的魔法键时会重新打开。"),
+        ("Turn Off", "关闭"),
+        ("Open %@", "打开 %@"),
+        ("Open Keyboard Shortcuts", "打开键盘快捷键"),
+    ]
+
+    @Test func theCatalogHoldsThePopoverTextsInEveryLanguage() throws {
+        for (english, chinese) in Self.popoverTexts {
+            try T.expectCatalog(english, chinese: chinese)
+        }
+    }
+
+    static let hotkeyNames: [(english: String, chinese: String)] = [
+        ("Spotlight", "聚焦（Spotlight）"),
+        ("Select the previous input source", "选择上一个输入法"),
+        ("Select next source in Input menu", "选择“输入法”菜单中的下一个输入法"),
+        ("Show Finder search window", "显示“访达”搜索窗口"),
+        ("Move focus to next window", "将焦点移到下一个窗口"),
+        ("Turn VoiceOver on or off", "打开或关闭 VoiceOver"),
+        ("Move focus to the menu bar", "将焦点移到菜单栏"),
+        ("Move focus to the Dock", "将焦点移到程序坞"),
+        ("a macOS keyboard shortcut", "一个 macOS 键盘快捷键"),
+    ]
+
+    @Test func theCatalogHoldsTheSystemShortcutNamesInEveryLanguage() throws {
+        for (english, chinese) in Self.hotkeyNames {
+            try T.expectCatalog(english, chinese: chinese)
+        }
+    }
+}
