@@ -1389,9 +1389,8 @@ private enum SwiftSourceAudit {
                     }
                     if word == "class" {
                         let next = skipWhitespace(from: wordEnd)
-                        if let (nextWord, _) = readIdentifier(at: next), classModifiers.contains(nextWord) {
-                            // `class func` / `class var`, not a class type declaration.
-                        } else {
+                        let isClassMemberModifier = readIdentifier(at: next).map { classModifiers.contains($0.0) } ?? false
+                        if !isClassMemberModifier {
                             pendingTypeBody = true
                         }
                         out += word
