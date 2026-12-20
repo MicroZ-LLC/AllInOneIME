@@ -27,7 +27,7 @@ extension InputSourceCheck {
             // Registration is asynchronous inside the text input server.
             let deadline = Date().addingTimeInterval(2)
             // The check's queue or the identity cleanup's (above).
-            // swiftlint:disable:next blocking_call
+            // swiftlint:disable:next blocking_call - the check's queue or the identity cleanup's
             while onMain({ source(id) == nil }), Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
         })
     }
@@ -38,7 +38,7 @@ extension InputSourceCheck {
         if Thread.isMainThread { return body() }
         // Another thread (the check's queue, the identity cleanup's), for one call to Text Input Sources; the main thread
         // never waits for those.
-        // swiftlint:disable:next blocking_call
+        // swiftlint:disable:next blocking_call - the check's queue or the identity cleanup's, never the main thread
         return DispatchQueue.main.sync(execute: body)
     }
 }

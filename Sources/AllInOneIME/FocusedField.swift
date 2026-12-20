@@ -105,7 +105,7 @@ enum FocusedField {
             guard ProcessInfo.processInfo.systemUptime + 0.04 < deadline else { return nil }
             // The callers' own thread, never the main one (the password-field check, the selection read after a key,
             // `DraftKeeper`'s reads).
-            // swiftlint:disable:next blocking_call
+            // swiftlint:disable:next blocking_call - the callers' own thread, never the main one
             Thread.sleep(forTimeInterval: 0.04)
         }
     }

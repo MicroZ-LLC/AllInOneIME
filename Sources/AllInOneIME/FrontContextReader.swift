@@ -154,7 +154,7 @@ enum FrontContextReader {
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
             // The reader's own thread, never the main one (`SessionTasks.readFront` runs it off the pool).
-            // swiftlint:disable:next blocking_call
+            // swiftlint:disable:next blocking_call - the reader's own thread, never the main one
             Thread.sleep(forTimeInterval: 0.1)
         }
     }
