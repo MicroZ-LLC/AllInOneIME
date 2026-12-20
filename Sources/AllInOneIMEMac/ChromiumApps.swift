@@ -19,7 +19,33 @@ public enum ChromiumApps {
         try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path)
     }
 
-    public static func hasChromium(bundle: URL) -> Bool { frameworkNames(in: bundle).map(hasChromium(frameworks:)) ?? false }
+    public static func hasChromium(bundle: URL) -> Bool {
+        frameworkNames(in: bundle).map { hasChromium(bundle: bundle, frameworks: $0) } ?? false
+    }
+
+    static func hasChromium(bundle: URL, frameworks names: [String]) -> Bool {
+        hasChromium(frameworks: names) || hasBrandedChromium(bundle: bundle, frameworks: names)
+    }
+
+    static func hasBrandedChromium(bundle: URL, frameworks names: [String]) -> Bool {
+        let directory = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
+        let suffix = " Framework.framework"
+        return names.contains { name in
+            guard name.hasSuffix(suffix), name.count > suffix.count else { return false }
+            let helper = "Helpers/\(name.dropLast(suffix.count)) Helper.app"
+            let versions = directory.appendingPathComponent(name).appendingPathComponent("Versions", isDirectory: true)
+            let entries = (try? FileManager.default.contentsOfDirectory(atPath: versions.path)) ?? []
+            return entries.contains { entry in
+                let helperApp = versions.appendingPathComponent(entry).appendingPathComponent(helper)
+                return isChromiumVersion(entry) && FileManager.default.fileExists(atPath: helperApp.path)
+            }
+        }
+    }
+
+    private static func isChromiumVersion(_ name: String) -> Bool {
+        let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 4 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
+    }
 
     static func hasChromium(frameworks names: [String]) -> Bool {
         names.contains { name in
@@ -87,7 +113,8 @@ public enum ChromiumApps {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
                 let names = listFrameworks(bundle) ?? []
-                found = Kind(chromium: ChromiumApps.hasChromium(frameworks: names), electron: names.contains(ChromiumApps.electronFramework),
+                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
+                             electron: names.contains(ChromiumApps.electronFramework),
                              webView: ChromiumApps.hasWebView(frameworks: names))
             } else {
                 lock.withLock { missing[bundleID] = time }
@@ -121,6 +148,7 @@ extension ChromiumApps {
         guard last.location > 0 || window.location == 0 else { return nil }
         let character = text.substring(with: last)
         guard character != "\u{FFFD}" else { return nil }
+        if character.count == 1, let first = character.first, Composer.zeroWidthFillers.contains(first) { return .space }
         return .character(NSRange(location: window.location + last.location, length: last.length), character)
     }
 }

@@ -1,6 +1,6 @@
 # App support
 
-As of 0.7.9. Tested on macOS 27.2 on 2026-12-17.
+As of 0.7.9. Tested on macOS 27.2 on 2026-12-17; Lark on 2026-12-19.
 
 This page says, per feature, in which apps it works, in which it does not, and why. Most of AllInOneIME works the
 same in every app. A few features read what the app shows to Accessibility, and there the app matters.
@@ -63,6 +63,7 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Notes | Tested | Window text read. |
 | Gmail in Chrome | Tested | Page read; with the caret in a reply box, that box's thread. Run on screen with the real feature in 0.7.7 and 0.7.8; not run again on 2026-12-17. |
 | Microsoft Teams 26304 | Tested | Conversation read, from 0.7.9. Teams shows its content only after a system accessibility switch is on; the input method turns it on for the read, if it was off, and back off after. In earlier versions nothing was read. |
+| Lark 8.11 | No | Tested 2026-12-19. Its chat shows to Accessibility only once the system accessibility switch that Teams needs is on; the input method does not turn it on for Lark, so only its sidebar is there. |
 | Zoom 7.2.5 | No | Its chat view gives Accessibility no text (buttons only). Cannot be fixed on our side. |
 | WeChat 4.2 | No | It gives Accessibility no text. Cannot be fixed on our side. Use a screenshot (⌃⇧⌘4 or WeChat's own) or copied text, then ⌃V in `@reply`. |
 | Other Chromium browsers (Edge, Brave, Arc, Vivaldi, Opera, Chromium, Yandex, Whale) | By design | Read as Chrome is. |
@@ -71,9 +72,8 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Native AppKit apps (Mail, TextEdit …) | By design | Window title and visible text. |
 | Finder | By design | The selected files' names and paths, and a plain-text file's start (not on a network volume). |
 
-Seen only at the sign-in window, so not tested for chat content: Lark / Feishu 8.11 (at the sign-in window its web
-content appeared only after the same system accessibility switch as in Teams; the input method does not turn it on for
-Lark), WeCom 5.0, DingTalk 9.0. Not tested at all: QQ, Telegram, Messages, Signal, LINE.
+Seen only at the sign-in window, so not tested for chat content: WeCom 5.0, DingTalk 9.0. Not tested at
+all: QQ, Telegram, Messages, Signal, LINE.
 
 The chat apps the code knows (for the tone and for reading only the pane you type in): WeChat, Slack, Messages,
 Telegram, Discord, Teams, WhatsApp, Signal, LINE, Lark / Feishu. In Messages, WhatsApp and Telegram, `@reply`
@@ -146,7 +146,8 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 
 - **Tone.** Translate as You Type and `@reply` write casually in chat apps, formally in mail apps, naturally elsewhere.
 - **Keys the panel uses.** With Accessibility allowed, ↓ ↑ → Esc ⏎ Tab never reach any app. Without it, Chromium and
-  Electron apps (and WeChat) and terminals are kept from them with marked text during the key.
+  Electron apps (and WeChat, and apps built like Chrome under a name of their own, such as Lark) and terminals are kept
+  from them with marked text during the key.
 - **Paste.** Clipboard history pastes an image with ⌃V in terminals and code editors, ⌘V elsewhere.
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
@@ -154,11 +155,21 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 - **A draft kept for its field.** When a field loses the focus without a click, what you were typing is kept and comes
   back in that field only. The input method tells the field through Accessibility: where it cannot (Accessibility not
   allowed, or a page that does not tell its fields apart), the draft is dropped. WeChat is the exception: its draft comes
-  back to its chat box.
-- **The magic key after a deletion.** The magic key opens the list only at the start of a line or after a space. Teams does not tell the
+  back to its chat box. So does an app built on Chromium that tells Accessibility no field at all, as Lark (not
+  the browsers the input method knows, not Teams), with the caret where it was (by code).
+- **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open
   until you type something.
+- **The magic key in an empty box.** Some editors keep an invisible character in an empty box; Lark's empty message
+  box seems to (Accessibility tells its placeholder and one more character before the caret). An invisible character
+  right before the caret (U+200B, U+FEFF or U+2060) counts as nothing, so the list opens there (by code). The limit:
+  where an editor keeps such a character after text (after an emoji or a mention, in some editors), the magic key
+  typed right there opens the list too.
+- **Lark 8.11**, tested on screen on 2026-12-19, signed in: typing, English and punctuation, the magic key after text,
+  the paste guard, and clipboard history with Tab worked. The magic key in an empty box and the kept draft did not;
+  both are changed by code after that test and not yet tested on screen again. ⏎ on a row was not tested: with
+  Accessibility allowed it never reaches any app, and without it Lark is now kept from it as Slack is.
 - **The magic key as a key combination.** A key combination works wherever the input method gets keys; in password fields it goes to the app.
 
 ## How to tell for an app that is not listed
