@@ -91,11 +91,10 @@ enum FrontContextReader {
 
     static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval,
                              inWebArea: Bool = false) -> FrontContext.Source? {
-        let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25)
-        guard inWebArea || role != webAreaRole else { return nil }
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
         walk.tellsSides = ConversationRows.isBubbleChat(app)
+        walk.readsWebArea = inWebArea
         let source = walk.source(above: focused)
         if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
         if let refusal = walk.webAreaRefusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }

@@ -149,7 +149,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             guard count < characters else { break }
             let element = nodes[index].element
             guard let text = tree.string(element, kAXValueAttribute) else { continue }
-            if let boxFrame, let frame = tree.frame(of: element), !Self.overlaps(frame, boxFrame) {
+            guard Self.stands(in: boxFrame, tree.frame(of: element)) else {
                 refusal = .textBeside
                 return nil
             }
@@ -157,6 +157,14 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             count += text.count
         }
         return lines
+    }
+
+    private static func stands(in box: CGRect?, _ frame: CGRect?) -> Bool {
+        switch (box, frame) {
+        case let (box?, frame?): return overlaps(frame, box)
+        case (nil, nil): return true
+        default: return false
+        }
     }
 
     private static func overlaps(_ frame: CGRect, _ box: CGRect) -> Bool {

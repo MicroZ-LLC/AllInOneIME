@@ -8,6 +8,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var pieces: [ConversationRows.Piece] = []
     private var listFrame: CGRect?
     public var tellsSides = true
+    public var readsWebArea = true
     private var sides: Bool { tellsSides && !inPage }
     private var count = 0, visited = 0, nameVisited = 0, rowsMet = 0
     private var shape = ConversationShape(role: nil)
@@ -101,7 +102,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
-        if tree.string(field, kAXRoleAttribute) == webAreaRole {
+        if readsWebArea, tree.string(field, kAXRoleAttribute) == webAreaRole {
             var web = ConversationWebArea(tree: tree, characters: characters, elements: elements)
             defer { (cutShort, webAreaRefusal) = (web.cutShort, web.refusal) }
             return web.source(in: field)
