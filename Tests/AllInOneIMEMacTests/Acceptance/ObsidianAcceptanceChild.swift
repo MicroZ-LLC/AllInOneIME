@@ -572,6 +572,7 @@ enum Obs {
         let secondField = ObsField(app: finder)
         field = firstField
         startDraft()
+        if way == "caret-saved-unknown" { firstField.tells = .noRange }
         first.deactivateServer(firstField)
         say("keptOnLeave", first.session.keepsDraft)
         say("panelOnLeave", panel)
@@ -591,6 +592,8 @@ enum Obs {
         obsRemove("sys", "AXFocusedApplication")
         if way == "caret" { firstField.insertText("zz", replacementRange: NSRange(location: NSNotFound, length: 0)) }
         if way == "secure" { first.services.secureInputActive = { true } }
+        if way == "caret-saved-unknown" { firstField.tells = .readable }
+        if way == "caret-now-unknown" { firstField.tells = .noRange }
         first.activateServer(firstField)
         pump(0.6)
         say("restored", restored)

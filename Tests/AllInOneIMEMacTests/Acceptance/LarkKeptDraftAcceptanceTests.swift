@@ -16,7 +16,7 @@ struct LarkKeptDraftAcceptanceTests {
         #expect(report["typed"] == "", "something of the draft went into a field: \(report)")
     }
 
-    @Test(arguments: ["browser", "caret", "secure", "key-elsewhere"])
+    @Test(arguments: ["browser", "caret", "caret-saved-unknown", "caret-now-unknown", "secure", "key-elsewhere"])
     func theDraftStillGoesWhereItGoesToday(way: String) throws {
         let report = try Self.run(way)
         #expect(report["keptOnLeave"] == "true", "premise: \(report)")
