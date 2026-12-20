@@ -4,21 +4,36 @@ import Testing
 
 @testable import AllInOneIMEMac
 
+@Suite(.serialized)
 struct MagicKeyChoicesAcceptanceTests {
     typealias T = Cleanup079MacText
 
-    @Test func theCharactersAreAtTildeAndYours() {
-        #expect(MagicKeyChoices.characters(current: "@") == ["@", "~"])
-        #expect(MagicKeyChoices.characters(current: "~") == ["@", "~"])
-        #expect(MagicKeyChoices.characters(current: "#") == ["@", "~", "#"])
-        #expect(MagicKeyChoices.characters(current: "|") == ["@", "~", "|"])
+    static let characterTexts: [(english: String, chinese: String, text: @Sendable () -> String)] = [
+        ("at line start", "行首", { MagicKeyPopoverText.atLineStart }),
+        ("Press a character…", "按下一个字符…", { MagicKeyPopoverText.pressCharacter }),
+        ("None", "无", { MagicKeyPopoverText.noneChoice }),
+        ("Don't open the commands with a character", "不用字符打开命令", { MagicKeyPopoverText.noneHelp }),
+        ("Click, then type the new character", "点一下，再按新的字符", { MagicKeyPopoverText.characterHint }),
+        ("none", "无", { MagicKeyPopoverText.none }),
+    ]
+
+    @Test func theCharacterGroupsTextsAreExactInEnglishAndChinese() {
+        let saved = UIText.choice
+        defer { UIText.choice = saved }
+        UIText.choice = "en"
+        for entry in Self.characterTexts { #expect(entry.text() == entry.english, "en: \(entry.english)") }
+        UIText.choice = "zh"
+        for entry in Self.characterTexts { #expect(entry.text() == entry.chinese, "zh: \(entry.english)") }
     }
 
     static let popoverTexts: [(english: String, chinese: String)] = [
         ("Character", "字符"),
         ("Key combination", "组合键"),
-        ("at line start or after a space", "行首或空格后"),
-        ("current", "当前"),
+        ("at line start", "行首"),
+        ("Press a character…", "按下一个字符…"),
+        ("None", "无"),
+        ("Don't open the commands with a character", "不用字符打开命令"),
+        ("Click, then type the new character", "点一下，再按新的字符"),
         ("Press a key combination…", "按下组合键…"),
         ("recommended", "推荐"),
         ("A key combination opens the commands anywhere. ⌘Space belongs to Spotlight or Raycast and never reaches an input method.",

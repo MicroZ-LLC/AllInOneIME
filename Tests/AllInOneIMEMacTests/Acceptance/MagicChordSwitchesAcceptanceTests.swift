@@ -16,8 +16,12 @@ struct MagicChordSwitchesAcceptanceTests {
         var writes: [Int] = []
         var activations = 0
         var failsOnWrite = false
+        var failsOnEntry = false
 
-        func entry(id: Int) -> Data? { entries[id] }
+        func entry(id: Int) throws -> Data? {
+            if failsOnEntry { throw WriteFailed() }
+            return entries[id]
+        }
 
         func write(_ entry: Data?, id: Int) throws {
             if failsOnWrite { throw WriteFailed() }
@@ -113,6 +117,28 @@ struct MagicChordSwitchesAcceptanceTests {
         #expect(switches.restore(keeping: Self.optionSpace).isEmpty)
         #expect(writer.entries[64] == other && writer.writes.count == writes, "nobody else's setting is written")
         #expect(store.records.isEmpty, "the record is dropped")
+    }
+
+    @Test func aShortcutThatCannotBeReadIsNotTurnedOff() throws {
+        let (switches, writer, store, before) = try Self.spotlightRig()
+        writer.failsOnEntry = true
+        #expect(throws: WriteFailed.self) { try switches.turnOff(ids: [64], for: Self.commandSpace, parameters: { _ in [32, 49, 1_048_576] }) }
+        #expect(store.records.isEmpty && writer.writes.isEmpty && writer.activations == 0)
+        writer.failsOnEntry = false
+        #expect(writer.entries[64] == before)
+    }
+
+    @Test func aShortcutThatCannotBeReadOnRestoreKeepsItsRecord() throws {
+        let (switches, writer, store, _) = try Self.spotlightRig()
+        _ = try switches.turnOff(ids: [64], for: Self.commandSpace, parameters: { _ in nil })
+        let (writes, activations, records) = (writer.writes.count, writer.activations, store.records)
+        writer.failsOnEntry = true
+        #expect(switches.restore(keeping: nil).isEmpty)
+        #expect(store.records == records && records.count == 1, "the record stays for the next check")
+        #expect(writer.writes.count == writes && writer.activations == activations)
+        writer.failsOnEntry = false
+        #expect(switches.restore(keeping: nil) == [64])
+        #expect(store.records.isEmpty)
     }
 
     static let physicalKeyKept: [KeyShortcut] = [
