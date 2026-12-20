@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Tests for Scripts/check-no-comments.py, offline: its lexer on tricky Swift, and --check and --fix on a small git
+repository. Run by `make lint`: python3 -B Scripts/test_check_no_comments.py"""
+import importlib.util
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, "check-no-comments.py")
+spec = importlib.util.spec_from_file_location("check_no_comments", SCRIPT)
+tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+
+
+def comments(src):
+    removed, _, _ = tool.find_comments(src)
+    return [src[s:e] for s, e, _ in removed]
+
+
+class Lexer(unittest.TestCase):
+    def test_strings_holding_comment_markers_are_code(self):
+        self.assertEqual(comments('let s = "a // b /* c */"\n'), [])
+        self.assertEqual(comments('let u = URL(string: "https://example.com/a")!\n'), [])
+        self.assertEqual(comments('let s = "a\\"// b"\n'), [])
+
+    def test_interpolation(self):
+        src = 'let s = "x\\(f("y // z", g(")")) /* c */)// w"\n'
+        self.assertEqual(comments(src), ["/* c */"])
+
+    def test_raw_strings(self):
+        self.assertEqual(comments('let r = #"a"b\\"// c"#\nlet q = ##"x"#y // z"##\n'), [])
+        self.assertEqual(comments('let a = [#""x""#, #""""#] // c\n'), ["// c"])
+
+    def test_multiline_strings(self):
+        src = 'let s = """\n    // not a comment\n    /* nor this */\n    """ // one\n'
+        self.assertEqual(comments(src), ["// one"])
+        src = 'let s = #"""\n  """ // inside\n  """# // two\n'
+        self.assertEqual(comments(src), ["// two"])
+
+    def test_nested_block_comments(self):
+        self.assertEqual(comments("a /* x /* y */ z */ b\n"), ["/* x /* y */ z */"])
+        self.assertEqual(tool.strip("a /* x /* y */ z */ b\n"), "a b\n")
+
+    def test_regex_literals(self):
+        self.assertEqual(comments('let r = #/a"b//c/#\nlet b = try /[/"]+\\//.wholeMatch(in: s)\n'), [])
+        self.assertEqual(comments("let d = a / b / c // z\n"), ["// z"])
+
+    def test_kept_directives(self):
+        src = ("// swift-tools-version: 6.0\nimport P\n// swiftlint:disable:next force_cast\n"
+               "let x = y as! Z // swiftlint:disable:this force_cast\n")
+        self.assertEqual(comments(src), [])
+        self.assertEqual(tool.strip(src), src)
+
+    def test_fix_drops_lines_and_trailing_space(self):
+        src = "/// Doc.\nstruct S {\n\n    // a\n\n    let x = 1 // b\n}\n"
+        self.assertEqual(tool.strip(src), "struct S {\n\n    let x = 1\n}\n")
+        self.assertEqual(tool.strip(tool.strip(src)), tool.strip(src))
+
+    def test_unterminated_string_is_an_error(self):
+        with self.assertRaises(tool.LexError):
+            tool.lex('let s = "abc\n')
+
+    def test_self_test(self):
+        with open(os.devnull, "w") as quiet:
+            stdout, sys.stdout = sys.stdout, quiet
+            try:
+                self.assertEqual(tool.self_test(), 0)
+            finally:
+                sys.stdout = stdout
+
+
+class CommandLine(unittest.TestCase):
+    def run_in(self, repo, *args):
+        return subprocess.run([sys.executable, "-B", SCRIPT, *args], cwd=repo, capture_output=True, text=True)
+
+    def repo(self, files):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(subprocess.run, ["rm", "-rf", folder])
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(["git", "init", "-q", folder], check=True, env=env)
+        for name, text in files.items():
+            path = os.path.join(folder, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(text)
+        subprocess.run(["git", "-C", folder, "add", "-A"], check=True, env=env)
+        return folder
+
+    def test_check_passes_on_directives_only(self):
+        repo = self.repo({"Package.swift": "// swift-tools-version: 6.0\nimport PackageDescription\n",
+                          "Sources/A.swift": 'let u = "http://x" // swiftlint:disable:this x\n'})
+        result = self.run_in(repo, "--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_check_fails_on_a_comment(self):
+        repo = self.repo({"Sources/A.swift": "let a = 1\n// x\nlet b = 2\n"})
+        result = self.run_in(repo, "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Sources/A.swift:2: // x", result.stdout)
+
+    def test_check_ignores_untracked_files(self):
+        repo = self.repo({"Sources/A.swift": "let a = 1\n"})
+        with open(os.path.join(repo, "Sources/B.swift"), "w") as f:
+            f.write("// untracked\n")
+        self.assertEqual(self.run_in(repo, "--check").returncode, 0)
+
+    def test_fix_then_check(self):
+        repo = self.repo({"Sources/A.swift": "/// Doc.\nlet a = 1 // one\n"})
+        self.assertEqual(self.run_in(repo, "--fix").returncode, 0)
+        with open(os.path.join(repo, "Sources/A.swift")) as f:
+            self.assertEqual(f.read(), "let a = 1\n")
+        self.assertEqual(self.run_in(repo, "--check").returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

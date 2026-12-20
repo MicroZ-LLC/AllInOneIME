@@ -182,7 +182,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -658,7 +658,8 @@ test-screen: deps
 # baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
-# against its table: Scripts/test-scope-test.sh); the agent pipeline's own tests (.github/agent/test_pipeline*.py: who
+# against its table: Scripts/test-scope-test.sh); no Swift comment but a tool directive (Scripts/check-no-comments.py, after
+# its own tests); the agent pipeline's own tests (.github/agent/test_pipeline*.py: who
 # gets a token, the issue's digest, the artifact and bundles it publishes and those it refuses, the branches and PRs it
 # never replaces, what it puts back, and its workflows' permissions; offline);
 # the core's pin (Scripts/check-core-pin.sh, after its own test: the pinned commit is on the Core repository's release
@@ -673,7 +674,7 @@ test-screen: deps
 # agent pipeline runs after its agents (the pin is the pipeline's: no agent changes it).
 lint: core-resolved core-pin lint-local
 
-lint-local: swiftlint ratchet strings-check changelog-check scope-check pipeline-check
+lint-local: swiftlint ratchet strings-check changelog-check scope-check no-comments pipeline-check
 
 swiftlint:
 	"$(CORE)/Scripts/swiftlint.sh"
@@ -693,6 +694,10 @@ changelog-check:
 
 scope-check:
 	Scripts/test-scope-test.sh
+
+no-comments:
+	python3 -B Scripts/check-no-comments.py --check
+	python3 -B Scripts/test_check_no_comments.py
 
 pipeline-check:
 	python3 -B .github/agent/test_pipeline.py
