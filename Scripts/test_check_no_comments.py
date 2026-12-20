@@ -54,6 +54,10 @@ class Lexer(unittest.TestCase):
         self.assertEqual(comments(src), [])
         self.assertEqual(tool.strip(src), src)
 
+    def test_only_tool_directives_are_kept(self):
+        src = "do {\n    try f()\n} catch {\n    // why\n}\nlet a = b! // checked\n"
+        self.assertEqual(comments(src), ["// why", "// checked"])
+
     def test_fix_drops_lines_and_trailing_space(self):
         src = "/// Doc.\nstruct S {\n\n    // a\n\n    let x = 1 // b\n}\n"
         self.assertEqual(tool.strip(src), "struct S {\n\n    let x = 1\n}\n")

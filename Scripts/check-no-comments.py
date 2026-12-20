@@ -5,8 +5,7 @@ Usage (from a repository's root):
   check-no-comments.py --check [PATH...]   report each comment as file:line (exit 1 if any)
   check-no-comments.py --fix [PATH...]     remove them (also the default without --check)
   check-no-comments.py --self-test         the lexer's own tests
-With no PATH: every *.swift that git tracks. --lint-baseline FILE: SwiftLint's baseline (default
-.swiftlint.baseline.json, if present).
+With no PATH: every *.swift that git tracks.
 
 A small Swift lexer (not regular expressions): string literals ("...", multi-line \"\"\"...\"\"\", raw #"..."#
 with any number of #, escapes, nested \\( ) interpolation that can hold strings and comments), regex literals
@@ -15,11 +14,8 @@ with any number of #, escapes, nested \\( ) interpolation that can hold strings 
 Removed: // and /// line comments, /* */ and /** */ block comments.
 Kept (tool directives, read by machines):
 - the `// swift-tools-version` first line of a Package.swift (SwiftPM);
-- `// swiftlint:` directives (SwiftLint);
-- a comment that is all an empty statement block holds (`} catch { // why }`): SwiftLint's no_empty_block counts
-  it as the block's content;
-- a comment on a line that SwiftLint's baseline (.swiftlint.baseline.json) lists: the baseline matches a violation
-  by its line's text, comment included.
+- `// swiftlint:` directives (SwiftLint).
+Nothing else: code explains itself.
 
 Lines left holding only whitespace by a removal are dropped, trailing whitespace left by a removal is trimmed,
 runs of blank lines that a removal created are collapsed into one (none at the start or the end of a file).
@@ -27,7 +23,6 @@ Nothing else changes. A file whose lexing does not end in plain code (an untermi
 untouched and reported. Deterministic, and idempotent: a second run changes nothing.
 """
 import bisect
-import json
 import os
 import re
 import subprocess
@@ -245,55 +240,12 @@ def _kept(src, start, end, kind):
     return None
 
 
-def _empty_statement_blocks(src, comments, mask):
-    """Comments that are all a statement block holds (`catch { // why }`): SwiftLint's no_empty_block counts a
-    comment as the block's content, so without it the block is a new violation. Function, initializer and closure
-    bodies are not checked by the repositories' .swiftlint.yml (disabled_block_types), so not kept."""
-    in_comment = bytearray(len(src))
-    for s, e, _ in comments:
-        in_comment[s:e] = b"\x01" * (e - s)
-    keep = set()
-    opens = []
-    for i, ch in enumerate(src):
-        if mask[i] or in_comment[i]:
-            continue
-        if ch == "{":
-            opens.append(i)
-        elif ch == "}" and opens:
-            o = opens.pop()
-            inner = range(o + 1, i)
-            if not any(in_comment[k] for k in inner):
-                continue
-            if not all(in_comment[k] or src[k].isspace() for k in inner):
-                continue
-            head = src[src.rfind("\n", 0, o) + 1:o].strip()
-            if STATEMENT_BLOCK_HEAD.search(head) or STATEMENT_BLOCK_START.match(head):
-                keep.update(c for c in comments if o < c[0] < i)
-    return keep
-
-
-STATEMENT_BLOCK_HEAD = re.compile(r"(^|[\s}])(catch|else|do|repeat|defer)\b[^{}]*$")
-STATEMENT_BLOCK_START = re.compile(r"^(\}\s*)?(else\s+)?(if|guard|for|while|switch)\b")
-
-
-def find_comments(src, baselined_lines=frozenset()):
-    """The comments to remove (start, end, kind), those kept (start, end, kind, reason), and the string mask.
-
-    baselined_lines: the text (stripped) of this file's lines that SwiftLint's baseline lists: a baselined violation
-    is matched by its line's text, so a comment on such a line stays (else the violation is new again)."""
+def find_comments(src):
+    """The comments to remove (start, end, kind), those kept (start, end, kind, reason), and the string mask."""
     comments, mask = lex(src)
-    statement_blocks = _empty_statement_blocks(src, comments, mask)
     removed, kept = [], []
     for c in comments:
         reason = _kept(src, *c)
-        if reason is None and c in statement_blocks:
-            reason = "only content of an empty statement block (no_empty_block)"
-        if reason is None and baselined_lines and "\n" not in src[c[0]:c[1]]:
-            line_start = src.rfind("\n", 0, c[0]) + 1
-            line_end = src.find("\n", c[1])
-            line = src[line_start:len(src) if line_end < 0 else line_end].strip()
-            if line in baselined_lines and src[line_start:c[0]].strip():
-                reason = "on a line SwiftLint's baseline lists by its text"
         if reason is None:
             removed.append(c)
         else:
@@ -301,8 +253,8 @@ def find_comments(src, baselined_lines=frozenset()):
     return removed, kept, mask
 
 
-def strip(src, baselined_lines=frozenset()):
-    removed, _, mask = find_comments(src, baselined_lines)
+def strip(src):
+    removed, _, mask = find_comments(src)
     if not removed:
         return src
     n = len(src)
@@ -407,27 +359,10 @@ def swift_files(paths):
                     yield os.path.join(root, f)
 
 
-def load_baseline(path):
-    """SwiftLint's baseline: {file path relative to the baseline's folder: {line text, stripped}}."""
-    lines = {}
-    if not path or not os.path.isfile(path):
-        return lines, None
-    with open(path, encoding="utf-8") as f:
-        for entry in json.load(f):
-            name = entry["violation"]["location"]["file"]
-            lines.setdefault(os.path.normpath(name), set()).add(entry["text"].strip())
-    return lines, os.path.dirname(os.path.abspath(path))
-
-
 def main(argv):
     if argv[:1] == ["--self-test"]:
         return self_test()
     args = list(argv)
-    baseline_path = ".swiftlint.baseline.json"
-    if "--lint-baseline" in args:
-        k = args.index("--lint-baseline")
-        baseline_path = args[k + 1]
-        del args[k:k + 2]
     check = "--check" in args
     listing = "--list" in args
     unknown = [a for a in args if a.startswith("--") and a not in ("--check", "--fix", "--list")]
@@ -436,7 +371,6 @@ def main(argv):
         return 2
     paths = [a for a in args if not a.startswith("--")]
     files = list(swift_files(paths)) if paths else tracked_swift_files()
-    baseline, baseline_dir = load_baseline(baseline_path)
     total_files = changed = remaining = lines_removed = 0
     errors = []
     kept_count = {}
@@ -444,10 +378,8 @@ def main(argv):
         total_files += 1
         with open(path, encoding="utf-8", newline="") as f:
             src = f.read()
-        rel = os.path.normpath(os.path.relpath(os.path.abspath(path), baseline_dir)) if baseline_dir else path
-        baselined = frozenset(baseline.get(rel, ()))
         try:
-            removed, kept, _ = find_comments(src, baselined)
+            removed, kept, _ = find_comments(src)
         except LexError as e:
             errors.append("%s: %s" % (path, e))
             continue
@@ -461,7 +393,7 @@ def main(argv):
                     line = bisect.bisect_right(starts, s)
                     print("%s:%d: %s" % (path, line, src[s:e].split("\n")[0][:80]))
             continue
-        new = strip(src, baselined)
+        new = strip(src)
         if new != src:
             changed += 1
             lines_removed += src.count("\n") - new.count("\n")
@@ -540,23 +472,18 @@ CASES = [
     ("no trailing newline",
      "let a = 1 // c",
      "let a = 1"),
-    ("a comment that is all an empty statement block holds stays; one in a closure goes",
+    ("a comment that is all a block holds goes too",
      "do {\n    try f()\n} catch {\n    // why it is empty\n}\nlet g = { /* nothing */ }\n",
-     "do {\n    try f()\n} catch {\n    // why it is empty\n}\nlet g = { }\n"),
-    ("a comment on a line SwiftLint's baseline lists by its text stays",
-     "let a = b! // checked\nlet c = d! // checked too\n",
-     "let a = b! // checked\nlet c = d!\n",
-     frozenset({"let a = b! // checked"})),
+     "do {\n    try f()\n} catch {\n}\nlet g = { }\n"),
 ]
 
 
 def self_test():
     failures = 0
     for case in CASES:
-        name, src, want = case[:3]
-        baselined = case[3] if len(case) > 3 else frozenset()
-        got = strip(src, baselined)
-        again = strip(got, baselined)
+        name, src, want = case
+        got = strip(src)
+        again = strip(got)
         if got != want:
             failures += 1
             print("FAIL %s\n  want %r\n  got  %r" % (name, want, got))
