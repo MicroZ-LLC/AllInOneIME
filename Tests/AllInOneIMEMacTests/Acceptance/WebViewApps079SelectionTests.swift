@@ -72,7 +72,7 @@ enum WebViewApps079SelectionChild {
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
         let stubFile = scratch.appendingPathComponent("Stubs.c"), stubObject = scratch.appendingPathComponent("Stubs.o")
-        try (ObsidianChild.stubs + extraStubs).write(to: stubFile, atomically: true, encoding: .utf8)
+        try (ObsidianChild.stubs + extraStubs + LarkFrontContextChild.stubs).write(to: stubFile, atomically: true, encoding: .utf8)
         let clang = Process()
         clang.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
         clang.arguments = ["clang", "-c", "-w", stubFile.path, "-o", stubObject.path]

@@ -1,0 +1,141 @@
+enum LarkFrontContextChild {
+    static let stubs = #"""
+
+void aio_ax_put_list(const char *element, const char *attribute, const char *names) {
+    CFMutableArrayRef list = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    CFStringRef all = CFStringCreateWithCString(NULL, names, kCFStringEncodingUTF8);
+    CFArrayRef parts = CFStringCreateArrayBySeparatingStrings(NULL, all, CFSTR("\n"));
+    for (CFIndex i = 0; i < CFArrayGetCount(parts); i++) {
+        CFStringRef part = CFArrayGetValueAtIndex(parts, i);
+        if (CFStringGetLength(part) > 0) CFArrayAppendValue(list, part);
+    }
+    aio_ax_put_value(element, attribute, list);
+    CFRelease(parts); CFRelease(all); CFRelease(list);
+}
+"""#
+
+    static let source = #"""
+
+@_silgen_name("aio_ax_put_list") func wvPutList(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ names: UnsafePointer<CChar>)
+
+func wvTellFocusLater(app: String, field: String, after seconds: TimeInterval) {
+    let switched = "set|\(app)|AXEnhancedUserInterface|true|"
+    Thread.detachNewThread {
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if let pointer = wvCalls() {
+                let calls = String(cString: pointer)
+                free(pointer)
+                if calls.contains(switched) {
+                    Thread.sleep(forTimeInterval: seconds)
+                    wvPutString(app, "AXFocusedUIElement", field)
+                    return
+                }
+            }
+            Thread.sleep(forTimeInterval: 0.002)
+        }
+    }
+}
+
+extension WV {
+    struct LarkNode {
+        var depth: Int
+        var role: String
+        var subrole: String
+        var value: String
+        var focused: Bool
+    }
+
+    static let larkID = "com.larksuite.larkApp"
+    static let larkFramework = "Lark Framework.framework/Versions/147.0.7727.149/Helpers/Lark Helper.app"
+
+    static func larkNodes(_ encoded: String) -> [LarkNode] {
+        guard let data = Data(base64Encoded: encoded), let text = String(data: data, encoding: .utf8) else { fail("no tree given") }
+        return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 5, let depth = Int(parts[0]) else { fail("a tree line is not understood: \(line)") }
+            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4] == "F")
+        }
+    }
+
+    static func putLarkTree(_ nodes: [LarkNode]) -> String {
+        let pid = dock.processIdentifier
+        var parents: [Int?] = [], kids: [[Int]] = Array(repeating: [], count: nodes.count), stack: [Int] = []
+        for (index, node) in nodes.enumerated() {
+            while let last = stack.last, nodes[last].depth >= node.depth { stack.removeLast() }
+            parents.append(stack.last)
+            if let parent = stack.last { kids[parent].append(index) }
+            stack.append(index)
+        }
+        var focused = ""
+        for (index, node) in nodes.enumerated() {
+            let name = "lark-\(index)"
+            wvPutPid(name, pid)
+            wvPutString(name, "AXRole", node.role)
+            if !node.subrole.isEmpty { wvPutString(name, "AXSubrole", node.subrole) }
+            if !node.value.isEmpty { wvPutString(name, "AXValue", node.value) }
+            wvPutString(name, "AXParent", parents[index].map { "lark-\($0)" } ?? appElement)
+            wvPutList(name, "AXChildren", kids[index].map { "lark-\($0)" }.joined(separator: "\n"))
+            if node.focused { focused = name }
+        }
+        return focused
+    }
+
+    static func sayLarkTree(_ focused: String) {
+        wvPutString(appElement, "AXFocusedUIElement", focused)
+        let far = ProcessInfo.processInfo.systemUptime + 60
+        let tree = AXTree(deadline: far)
+        guard let web = ConversationReader.element(appElementRef, "AXFocusedUIElement", by: far) else {
+            say("stubFocusedRole", "none")
+            return
+        }
+        say("stubFocusedRole", ConversationReader.string(web, "AXRole", by: far) ?? "nil")
+        say("stubWebAreaChildren", tree.children(of: web).count)
+        var chain: [String] = []
+        var current = web
+        while let parent = tree.parent(of: current), chain.count < 60 {
+            chain.append(ConversationReader.string(parent, "AXRole", by: far) ?? "nil")
+            current = parent
+        }
+        say("stubAncestors", chain.joined(separator: ","))
+    }
+
+    static var appElementRef: AXUIElement { AXUIElementCreateApplication(dock.processIdentifier) }
+
+    static func lark(_ encoded: String) {
+        let nodes = larkNodes(encoded)
+        tell(larkID, bundle: bundle("lark", [larkFramework]))
+        wvTrusted(1)
+        let app = appElement
+        wvPutBool(app, "AXEnhancedUserInterface", 0)
+        wvPutString("sys", "AXFocusedApplication", app)
+        let focused = putLarkTree(nodes)
+        wvTellFocusLater(app: app, field: focused, after: 0.3)
+        make()
+        sayKind(larkID)
+        guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
+        let outcome = WVBox<String>(), text = WVBox<String>(), took = WVBox<Double>()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let started = ProcessInfo.processInfo.systemUptime
+            do {
+                let context = try reader()
+                text.value = context?.text(limit: 8000) ?? ""
+                outcome.value = context == nil ? "nothing" : "read"
+            } catch {
+                outcome.value = "refused: \(error)"
+            }
+            took.value = ProcessInfo.processInfo.systemUptime - started
+        }
+        pump(15) { outcome.value != nil && took.value != nil }
+        pump(0.8)
+        say("front", outcome.value ?? "not done in 15 s")
+        say("frontText", text.value ?? "")
+        say("frontSeconds", took.value ?? 15)
+        sayCalls(since: 0)
+        pump(0.3)
+        sayLarkTree(focused)
+    }
+}
+
+"""#
+}

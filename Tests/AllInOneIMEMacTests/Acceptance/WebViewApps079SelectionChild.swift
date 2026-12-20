@@ -399,12 +399,14 @@ enum WV {
         switch (parts.first, parts.count) {
         case ("select", 3): select(parts[1], parts[2])
         case ("front", 2): front(parts[1])
+        case ("front", 3) where parts[1] == "lark": lark(parts[2])
         default: fail("unknown way \(way)")
         }
         exit(0)
     }
 }
 
+\#(LarkFrontContextChild.source)
 MainActor.assumeIsolated { WV.main() }
 exit(0)
 """#
