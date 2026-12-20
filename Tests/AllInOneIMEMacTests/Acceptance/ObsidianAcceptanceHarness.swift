@@ -110,6 +110,8 @@ static CFMutableDictionaryRef aio_sleeping;  // app element -> CFNumber: seconds
 static CFMutableDictionaryRef aio_awake_at;  // app element -> CFNumber: the uptime it is awake from
 static CFMutableSetRef aio_manual;           // app elements AXManualAccessibility was set true on
 static CFMutableArrayRef aio_calls;          // "kind|element|attribute|value|main or off"
+static CFTypeRef aio_hook_element, aio_hook_attribute, aio_hook_to_element, aio_hook_to_attribute, aio_hook_to_value;
+static int aio_hook_armed = 0;               // off unless a test arms it: the first copy of one attribute moves another
 
 static double aio_now(void) { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; }
 
@@ -235,6 +237,12 @@ AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attrib
             if (value) *value = CFRetain(found);
             result = kAXErrorSuccess;
         }
+    }
+    if (aio_hook_armed && element && attribute && CFEqual(element, aio_hook_element) && CFEqual(attribute, aio_hook_attribute)) {
+        aio_hook_armed = 0;
+        CFStringRef moved = aio_key(aio_hook_to_element, aio_hook_to_attribute);
+        CFDictionarySetValue(aio_values, moved, aio_hook_to_value);
+        CFRelease(moved);
     }
     pthread_mutex_unlock(&aio_lock);
     return result;

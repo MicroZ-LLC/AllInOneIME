@@ -1,0 +1,87 @@
+enum LarkWebAreaWaitChild {
+    static let stubs = #"""
+
+void aio_ax_hook(const char *element, const char *attribute, const char *toElement, const char *toAttribute, const char *toValue) {
+    pthread_mutex_lock(&aio_lock);
+    aio_init();
+    aio_hook_element = aio_cf(element);
+    aio_hook_attribute = aio_cf(attribute);
+    aio_hook_to_element = aio_cf(toElement);
+    aio_hook_to_attribute = aio_cf(toAttribute);
+    aio_hook_to_value = aio_cf(toValue);
+    aio_hook_armed = 1;
+    pthread_mutex_unlock(&aio_lock);
+}
+"""#
+
+    static let source = #"""
+
+@_silgen_name("aio_ax_hook") func wvHook(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ toValue: UnsafePointer<CChar>)
+
+func wvRunScript(app: String, steps: [[String]]) {
+    let switched = "set|\(app)|AXEnhancedUserInterface|true|"
+    let ordered = steps.sorted { (Double($0[1]) ?? 0) < (Double($1[1]) ?? 0) }
+    Thread.detachNewThread {
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if let pointer = wvCalls() {
+                let calls = String(cString: pointer)
+                free(pointer)
+                if calls.contains(switched) { break }
+            }
+            Thread.sleep(forTimeInterval: 0.002)
+        }
+        let start = Date()
+        for step in ordered {
+            let wait = start.addingTimeInterval(Double(step[1]) ?? 0).timeIntervalSinceNow
+            if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+            switch step[0] {
+            case "focus": wvPutString(app, "AXFocusedUIElement", step[2])
+            case "blur": wvRemove(app, "AXFocusedUIElement")
+            case "value": wvPutString(step[2], "AXValue", step[3])
+            default: break
+            }
+        }
+    }
+}
+
+extension WV {
+    static func scripted(kind: String, tree encoded: String, script encodedScript: String) {
+        guard let entry = treeApps[kind] else { fail("unknown tree kind \(kind)") }
+        guard let data = Data(base64Encoded: encodedScript), let text = String(data: data, encoding: .utf8) else { fail("no script given") }
+        let steps = text.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }
+        let larkID = entry.id
+        tell(larkID, bundle: bundle(kind, entry.frameworks))
+        wvTrusted(1)
+        let app = appElement
+        wvPutBool(app, "AXEnhancedUserInterface", 0)
+        wvPutString("sys", "AXFocusedApplication", app)
+        _ = putLarkTree(larkNodes(encoded))
+        for step in steps where step.first == "hook" { wvHook(step[1], step[2], app, "AXFocusedUIElement", step[3]) }
+        wvRunScript(app: app, steps: steps.filter { $0.first != "hook" })
+        make()
+        sayKind(larkID)
+        guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
+        let outcome = WVBox<String>(), contents = WVBox<String>(), took = WVBox<Double>()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let started = ProcessInfo.processInfo.systemUptime
+            do {
+                let context = try reader()
+                contents.value = context?.text(limit: 8000) ?? ""
+                outcome.value = context == nil ? "nothing" : "read"
+            } catch {
+                outcome.value = "refused: \(error)"
+            }
+            took.value = ProcessInfo.processInfo.systemUptime - started
+        }
+        pump(15) { outcome.value != nil && took.value != nil }
+        pump(0.8)
+        say("front", outcome.value ?? "not done in 15 s")
+        say("frontText", contents.value ?? "")
+        say("frontSeconds", took.value ?? 15)
+        sayCalls(since: 0)
+    }
+}
+
+"""#
+}

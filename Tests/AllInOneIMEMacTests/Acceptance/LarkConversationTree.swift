@@ -10,6 +10,7 @@ struct LarkNode {
     var value = ""
     var focused = false
     var focusedLater = false
+    var frame: CGRect?
 }
 
 enum LarkConversation {
@@ -23,16 +24,22 @@ enum LarkConversation {
     static let otherChats = ["Chat: Gus Example", "Chat: Hana Example"]
 
     static func window(mainLandmark: Bool = false, navigation: Bool = false) -> [LarkNode] {
+        var body: [LarkNode] = []
+        if navigation { body += panes(navigation: true, main: false, at: 11) }
+        let shift = mainLandmark ? 1 : 0
+        if mainLandmark { body.append(LarkNode(depth: 11, role: kAXGroupRole as String, subrole: "AXLandmarkMain")) }
+        body += conversation(at: 11 + shift)
+        return window(around: body)
+    }
+
+    static func window(around body: [LarkNode]) -> [LarkNode] {
         var nodes = [LarkNode(depth: 0, role: kAXWindowRole as String)]
         nodes.append(LarkNode(depth: 1, role: kAXGroupRole as String))
         for text in sidebarTexts { nodes.append(LarkNode(depth: 2, role: kAXStaticTextRole as String, value: text)) }
         for level in 1...8 { nodes.append(LarkNode(depth: level, role: kAXGroupRole as String)) }
         nodes.append(LarkNode(depth: 9, role: kAXScrollAreaRole as String))
         nodes.append(LarkNode(depth: 10, role: "AXWebArea", focused: true))
-        if navigation { nodes += panes(navigation: true, main: false, at: 11) }
-        let shift = mainLandmark ? 1 : 0
-        if mainLandmark { nodes.append(LarkNode(depth: 11, role: kAXGroupRole as String, subrole: "AXLandmarkMain")) }
-        nodes += conversation(at: 11 + shift)
+        nodes += body
         nodes.append(LarkNode(depth: 4, role: kAXGroupRole as String))
         nodes.append(LarkNode(depth: 5, role: "AXWebArea"))
         nodes.append(LarkNode(depth: 6, role: kAXStaticTextRole as String, value: otherWebAreaText))
@@ -47,17 +54,26 @@ enum LarkConversation {
     }
 
     static func conversation(at depth: Int) -> [LarkNode] {
-        var nodes: [LarkNode] = []
-        for message in messages {
-            for level in depth...(depth + 6) { nodes.append(LarkNode(depth: level, role: kAXGroupRole as String)) }
-            nodes.append(LarkNode(depth: depth + 7, role: kAXStaticTextRole as String, value: message))
+        messageList(at: depth) + composer(at: depth)
+    }
+
+    static func messageList(at depth: Int, _ texts: [String] = messages, frame: CGRect? = nil) -> [LarkNode] {
+        var nodes = [LarkNode(depth: depth, role: kAXGroupRole as String, frame: frame)]
+        for text in texts {
+            for level in 1...7 { nodes.append(LarkNode(depth: depth + level, role: kAXGroupRole as String, frame: frame)) }
+            nodes.append(LarkNode(depth: depth + 8, role: kAXStaticTextRole as String, value: text, frame: frame))
         }
-        nodes.append(LarkNode(depth: depth, role: kAXGroupRole as String))
-        nodes.append(LarkNode(depth: depth + 1, role: kAXTextFieldRole as String, subrole: kAXSecureTextFieldSubrole as String, value: secret))
-        nodes.append(LarkNode(depth: depth, role: kAXGroupRole as String))
-        nodes.append(LarkNode(depth: depth + 1, role: kAXTextAreaRole as String, value: draft))
-        nodes.append(LarkNode(depth: depth + 2, role: kAXStaticTextRole as String, value: draft))
         return nodes
+    }
+
+    static func composer(at depth: Int, frame: CGRect? = nil) -> [LarkNode] {
+        [
+            LarkNode(depth: depth, role: kAXGroupRole as String),
+            LarkNode(depth: depth + 1, role: kAXTextFieldRole as String, subrole: kAXSecureTextFieldSubrole as String, value: secret),
+            LarkNode(depth: depth, role: kAXGroupRole as String, frame: frame),
+            LarkNode(depth: depth + 1, role: kAXTextAreaRole as String, value: draft, frame: frame),
+            LarkNode(depth: depth + 2, role: kAXStaticTextRole as String, value: draft, frame: frame),
+        ]
     }
 
     static func webViewHost(sidebarFirst: Bool = true) -> [LarkNode] {
@@ -131,7 +147,7 @@ struct LarkTree: AccessibilityTree {
     }
     func parent(of element: Int) -> Int? { parents[element] }
     func children(of element: Int) -> [Int] { kids[element] }
-    func frame(of element: Int) -> CGRect? { nil }
+    func frame(of element: Int) -> CGRect? { nodes[element].frame }
     func visibleText(of element: Int) -> String? { nil }
     func selectsText(_ element: Int) -> Bool { nodes[element].role == kAXTextAreaRole as String }
     func same(_ element: Int, _ other: Int) -> Bool { element == other }

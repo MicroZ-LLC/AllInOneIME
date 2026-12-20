@@ -52,7 +52,7 @@ struct LarkFrontContextReadAcceptanceTests {
         let report = try Self.read()
         let expected = ["AXScrollArea"] + Array(repeating: "AXGroup", count: 8) + ["AXWindow", "AXApplication"]
         #expect(report["stubFocusedRole"] == "AXWebArea", "premise: the stand-in tells no focused web area: \(report)")
-        #expect(report["stubWebAreaChildren"] == "6", "premise: the stand-in's web area holds \(report["stubWebAreaChildren"] ?? "?") children")
+        #expect(report["stubWebAreaChildren"] == "3", "premise: the stand-in's web area holds \(report["stubWebAreaChildren"] ?? "?") children")
         #expect(report["stubAncestors"]?.hasPrefix(expected.dropLast().joined(separator: ",")) == true,
                 "premise: the stand-in's ancestors are \(report["stubAncestors"] ?? "?")")
     }
