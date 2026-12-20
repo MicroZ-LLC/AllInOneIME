@@ -31,6 +31,8 @@ extension AllInOneIMEInputController {
             } else if let left = keeper.caret, let now = client?.selectedRange(), left.location != NSNotFound,
                       now.location != NSNotFound, !NSEqualRanges(left, now) {
                 dropKeptDraft("the caret is elsewhere: another field of the app")
+            } else if keeper.noElement, !keeper.caretIsKnownAndSame(as: client?.selectedRange()) {
+                dropKeptDraft("no element is told and the caret is not known to be the same")
             } else {
                 session.holdKeptDraft()
                 keeper.verify(self, client: client, field: field, app: fieldApp(field.app))
@@ -248,6 +250,11 @@ final class DraftKeeper {
         DispatchQueue.main.asyncAfter(deadline: .now() + life, execute: expiry)
     }
 
+    func caretIsKnownAndSame(as now: NSRange?) -> Bool {
+        guard let left = caret, let now, left.location != NSNotFound, now.location != NSNotFound else { return false }
+        return NSEqualRanges(left, now)
+    }
+
     func forget() {
         (owner, element, noElement, caret) = (nil, nil, false, nil)
         keeping += 1
@@ -284,6 +291,9 @@ final class DraftKeeper {
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
                     let silent = field.tellsNoField || (app.chromium || app.chromiumPage) && self.noElement && !now.told
+                    if silent, self.noElement, !self.caretIsKnownAndSame(as: held.value?.selectedRange()) {
+                        return controller.dropKeptDraft("no element is told and the caret is not known to be the same")
+                    }
                     guard now.field == self.element, now.field != nil || silent && self.readers.trusted(),
                           now.field?.secure != true, !controller.services.secureInputActive() else {
                         return controller.dropKeptDraft("another element has the focus, or none told")

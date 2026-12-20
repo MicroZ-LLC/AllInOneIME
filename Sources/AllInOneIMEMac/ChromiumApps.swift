@@ -77,6 +77,7 @@ public enum ChromiumApps {
         private let lock = NSLock()
         private var apps: [String: Kind] = [:]
         private var missing: [String: TimeInterval] = [:]
+        private var probing: Set<String> = []
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
         private let retry: TimeInterval
@@ -108,10 +109,25 @@ public enum ChromiumApps {
                 return nil
             }
             if let known { return known }
-            let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
-                found = Kind(chromium: true, electron: false)
-            } else if let bundle = locate(bundleID) {
+                let found = Kind(chromium: true, electron: false)
+                lock.withLock { (apps[bundleID], missing[bundleID]) = (found, nil) }
+                return found
+            }
+            guard Thread.isMainThread else { return probe(bundleID, time: time) }
+            let start = lock.withLock { probing.insert(bundleID).inserted }
+            if start {
+                DispatchQueue.global(qos: .utility).async { [self] in
+                    _ = probe(bundleID, time: time)
+                    lock.withLock { _ = probing.remove(bundleID) }
+                }
+            }
+            return .neither
+        }
+
+        private func probe(_ bundleID: String, time: TimeInterval) -> Kind {
+            let found: Kind
+            if let bundle = locate(bundleID) {
                 let names = listFrameworks(bundle) ?? []
                 found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
                              electron: names.contains(ChromiumApps.electronFramework),
