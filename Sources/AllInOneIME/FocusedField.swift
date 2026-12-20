@@ -71,7 +71,7 @@ enum FocusedField {
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
-        let element = focused as! AXUIElement  // checked just above
+        let element = unsafeDowncast(focused, to: AXUIElement.self)  // checked just above
         var pid: pid_t = 0
         guard AXUIElementGetPid(element, &pid) == .success, !isOwn(pid) else { return nil }  // no message to the app
         AXUIElementSetMessagingTimeout(element, 0.25)
@@ -261,7 +261,7 @@ enum FocusedField {
     private static func appKitFrame(position: CFTypeRef, size: CFTypeRef, top: CGFloat) -> CGRect? {
         guard CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
         var origin = CGPoint.zero, extent = CGSize.zero
-        guard AXValueGetValue(position as! AXValue, .cgPoint, &origin), AXValueGetValue(size as! AXValue, .cgSize, &extent),  // checked
+        guard AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &origin), AXValueGetValue(unsafeDowncast(size, to: AXValue.self), .cgSize, &extent),  // checked
               extent.width > 0, extent.height > 0 else { return nil }
         return PanelAnchor.appKit(CGRect(origin: origin, size: extent), top: top)
     }
@@ -297,7 +297,7 @@ enum FocusedField {
         guard error == .success, let found, CFGetTypeID(found) == AXUIElementGetTypeID() else {
             return (nil, error == .cannotComplete)
         }
-        let window = found as! AXUIElement  // checked just above
+        let window = unsafeDowncast(found, to: AXUIElement.self)  // checked just above
         AXUIElementSetMessagingTimeout(window, timeout)
         return (frame(of: window, top: top), false)
     }
@@ -328,12 +328,12 @@ enum FocusedField {
         }
         func child(_ element: AXUIElement, _ name: String) -> AXUIElement? {
             guard let found = value(element, name), CFGetTypeID(found) == AXUIElementGetTypeID() else { return nil }
-            return (found as! AXUIElement)  // checked just above
+            return (unsafeDowncast(found, to: AXUIElement.self))  // checked just above
         }
         func rect(_ found: CFTypeRef?) -> CGRect? {
             guard let found, CFGetTypeID(found) == AXValueGetTypeID() else { return nil }
             var told = CGRect.zero
-            return AXValueGetValue(found as! AXValue, .cgRect, &told) ? PanelAnchor.appKit(told, top: top) : nil  // checked
+            return AXValueGetValue(unsafeDowncast(found, to: AXValue.self), .cgRect, &told) ? PanelAnchor.appKit(told, top: top) : nil  // checked
         }
         func frame(_ element: AXUIElement) -> CGRect? {
             guard let position = value(element, kAXPositionAttribute), let size = value(element, kAXSizeAttribute) else { return nil }
@@ -353,7 +353,7 @@ enum FocusedField {
         }
         if let selected = value(focused, kAXSelectedTextRangeAttribute), CFGetTypeID(selected) == AXValueGetTypeID() {
             var range = CFRange()
-            if AXValueGetValue(selected as! AXValue, .cfRange, &range) {  // checked just above
+            if AXValueGetValue(unsafeDowncast(selected, to: AXValue.self), .cfRange, &range) {  // checked just above
                 read.caret = PanelAnchor.accessibilityCaret(location: range.location, length: range.length) { bounds(focused, $0, $1) }
             }
         }

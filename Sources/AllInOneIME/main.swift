@@ -494,16 +494,12 @@ case "--page-context":
     let started = Date()
     guard let context = PageContextReader.read(pid: chrome.processIdentifier, pointer: CGPoint(x: mouse.x, y: height - mouse.y)) else {
         print("no page (or a password field)")
-        PageContextReader.release(pid: chrome.processIdentifier)
-        Thread.sleep(forTimeInterval: 0.3)
-        exit(1)
+        PageContextReader.releaseThenExit(pid: chrome.processIdentifier, status: 1)
     }
     let prompt = context.prompt(request: arguments.count > 1 ? arguments[1] : "(what you typed)")
     print(prompt)
     FileHandle.standardError.write(Data(String(format: "\n— %d chars, %.0f ms\n", prompt.count, Date().timeIntervalSince(started) * 1000).utf8))
-    PageContextReader.release(pid: chrome.processIdentifier)
-    Thread.sleep(forTimeInterval: 0.3)  // the release runs in the background
-    exit(0)
+    PageContextReader.releaseThenExit(pid: chrome.processIdentifier, status: 0)
 case "--install-pack":
     exit(installPack(Array(arguments.dropFirst())))
 case "--adopt-pack":

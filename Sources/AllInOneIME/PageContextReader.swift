@@ -54,6 +54,13 @@ enum PageContextReader {
         }
     }
 
+    static func releaseThenExit(pid: pid_t, status: Int32) -> Never {
+        release(pid: pid)
+        // swiftlint:disable:next blocking_call - the command-line process's main thread: no run loop to keep running, and the release runs in the background
+        Thread.sleep(forTimeInterval: 0.3)
+        exit(status)
+    }
+
     /// One `wake` less; with nobody wanting it any more, `AXEnhancedUserInterface` is off again if `wake` turned it on.
     static func release(pid: pid_t) {
         lock.lock()
@@ -275,7 +282,7 @@ enum PageContextReader {
             var frame: CGRect?
             // A failed attribute comes back as an AXValue of the error type: only a point and a size make a frame.
             if all.count > 10, CFGetTypeID(all[9] as CFTypeRef) == AXValueGetTypeID(), CFGetTypeID(all[10] as CFTypeRef) == AXValueGetTypeID() {
-                let position = all[9] as! AXValue, extent = all[10] as! AXValue  // checked just above
+                let position = unsafeDowncast(all[9] as CFTypeRef, to: AXValue.self), extent = unsafeDowncast(all[10] as CFTypeRef, to: AXValue.self)  // checked just above
                 var origin = CGPoint.zero, size = CGSize.zero
                 if AXValueGetType(position) == .cgPoint, AXValueGetType(extent) == .cgSize,
                    AXValueGetValue(position, .cgPoint, &origin), AXValueGetValue(extent, .cgSize, &size) {
@@ -318,7 +325,7 @@ enum PageContextReader {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success, let value,
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
-        return (value as! AXUIElement)  // checked just above
+        return (unsafeDowncast(value, to: AXUIElement.self))  // checked just above
     }
 
     static func string(_ element: AXUIElement, _ name: String) -> String? {
@@ -344,8 +351,8 @@ enum PageContextReader {
               AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
               let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
         var origin = CGPoint.zero, extent = CGSize.zero
-        AXValueGetValue(position as! AXValue, .cgPoint, &origin)  // checked just above
-        AXValueGetValue(size as! AXValue, .cgSize, &extent)
+        AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &origin)  // checked just above
+        AXValueGetValue(unsafeDowncast(size, to: AXValue.self), .cgSize, &extent)
         return CGRect(origin: origin, size: extent)
     }
 

@@ -94,7 +94,7 @@ enum SelectedText {
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var range = CFRange()
-        return AXValueGetValue(value as! AXValue, .cfRange, &range) ? range : nil  // checked just above
+        return AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cfRange, &range) ? range : nil  // checked just above
     }
 }
 
