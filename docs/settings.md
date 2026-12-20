@@ -6,7 +6,7 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
 
 - **Common**: the settings most people need. First, a field to say what to change ("translate into English and
   Japanese, candidates in a column"; ⏎ asks the AI, as the search's **Change: …** does). Then the magic key: a card
-  with the key drawn large (a character, or the keys of a key combination, Space a small square key like the others, shown as ␣ when its word would be too small), what it does and an example (`@translate`),
+  with the key drawn large (a character, or the keys of a key combination, Space a small square key like the others, keeping the word Space), what it does and an example (`@translate`; in its hint line and example, and in the popover's field and recommended chip, the small Space keycap shows ␣ when its word would be too small),
   and **Change** next to the title (a click on the key opens a small popover with CHARACTER: one tile with the character
   you use and "at line start"; click it and type another (`~ ! @ # $ % ^ & * +`; Esc or a click elsewhere cancels, another
   symbol is refused with the reason and **Try another**); beside it **None**, only while a key combination is set, turns the

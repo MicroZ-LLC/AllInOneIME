@@ -146,6 +146,8 @@ struct MagicKeyCaps: View {
                 KeyCap(symbol: key, size: height, alone: 1)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(MagicChord.name(chord, language: UIText.language))
     }
 
     private var legends: [String] {
