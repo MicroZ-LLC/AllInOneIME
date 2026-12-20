@@ -72,9 +72,11 @@ struct MagicKeyPopover: View {
             Text(MagicKeyPopoverText.noneChoice).font(.callout)
                 .foregroundStyle(selected ? Color.accentColor : Color.primary)
                 .padding(.horizontal, 12).padding(.vertical, 5)
-                .background(Capsule().fill(selected ? Color.accentColor.opacity(0.15) : Color.clear))
-                .overlay(Capsule().strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.4),
-                                                lineWidth: selected ? 1.5 : 1))
+                .background {
+                    Capsule().fill(selected ? Color.accentColor : Color.secondary.opacity(0.4))
+                        .overlay { Capsule().inset(by: selected ? 1.5 : 1).fill(Color(nsColor: .windowBackgroundColor)) }
+                        .overlay { Capsule().inset(by: selected ? 1.5 : 1).fill(selected ? Color.accentColor.opacity(0.15) : Color.clear) }
+                }
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -95,7 +97,7 @@ struct MagicKeyPopover: View {
     private var chip: some View {
         let keys = MagicChord.keys(MagicChord.recommended, language: UIText.language)
         return HStack(spacing: 5) {
-            MagicKeyCaps(keys: keys, height: 18)
+            MagicKeyCaps(keys: keys, height: 20)
             Text(MagicKeyPopoverText.recommended).font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
         }
         .lineLimit(1)

@@ -12,9 +12,10 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   symbol is refused with the reason and **Try another**); beside it **None**, only while a key combination is set, turns the
   character off so that only the combination opens the commands; and KEY COMBINATION: click the field and press one
   modifier (⌘ ⌥ ⌃ ⇧) and one key, or click ⌥ Space (recommended); ⊗ in the field removes it, and the character comes back
-  on if it was None; Esc closes the popover). A combination that nothing on this Mac may take (Esc, a key without a
-  modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃V, ⌘Tab, ⌘ with a letter, digit or symbol, which
-  apps use for their menu shortcuts) is refused with the reason (⌘Space and ⌘ with an F-key are allowed and checked live); one that macOS, Raycast or Alfred takes is named, with **Try another** and **Use it anyway**. **Use it
+  on if it was None; Esc closes the popover). Some combinations are always refused, whatever this Mac has,
+  each with its reason: Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃V, ⌘Tab
+  (it switches apps), and ⌘ with a letter, digit or symbol (apps use those for their menu shortcuts). ⌘Space and ⌘ with an
+  F-key are allowed and checked live. One that macOS, Raycast or Alfred takes is named, with **Try another** and **Use it anyway**. **Use it
   anyway** on a macOS shortcut asks first, then turns that shortcut off, as System Settings → Keyboard → Keyboard Shortcuts
   would, and turns it back on when you choose another magic key, remove the combination or uninstall
   AllInOneIME. A saved combination that is taken now shows a warning on the card; the

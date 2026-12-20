@@ -52,12 +52,16 @@ public struct MagicChordSwitches: Sendable {
                 try writer.write(written, id: id)
                 records.append(TurnedOffHotkey(id: id, chord: chord, before: before, written: written))
             }
-            if !records.isEmpty { try writer.activate() }
         } catch {
-            if !records.isEmpty { store.save(store.load() + records) }
+            if !records.isEmpty {
+                store.save(store.load() + records)
+                activateAfterRestore()
+            }
             throw error
         }
-        if !records.isEmpty { store.save(store.load() + records) }
+        guard !records.isEmpty else { return records }
+        store.save(store.load() + records)
+        try writer.activate()
         return records
     }
 

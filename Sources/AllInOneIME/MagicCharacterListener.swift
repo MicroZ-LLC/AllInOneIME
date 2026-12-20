@@ -7,8 +7,6 @@ final class MagicCharacterListener {
     private var monitor: Any?
     private var report: ((MagicCharacterRecorder.State) -> Void)?
 
-    var isListening: Bool { monitor != nil }
-
     deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
     }

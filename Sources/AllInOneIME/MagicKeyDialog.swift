@@ -151,13 +151,19 @@ final class MagicKeyDialog: ObservableObject {
         }
     }
 
-    func recordRecommended() {
+    private func stopRecorders() {
         listener.stop()
+        characterListener.stop()
+        if stage == .recording || stage == .recordingCharacter { stage = .idle }
+    }
+
+    func recordRecommended() {
+        stopRecorders()
         begin(MagicChord.recommended, unseen: false)
     }
 
     func removeChord() {
-        listener.stop()
+        stopRecorders()
         unseenChord.save(nil)
         settings.config.magicChord = nil
         UIText.magicChord = nil

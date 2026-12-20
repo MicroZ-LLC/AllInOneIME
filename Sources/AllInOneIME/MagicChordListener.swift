@@ -12,8 +12,6 @@ final class MagicChordListener {
     private var report: ((MagicChordRecorder.State, Key.ModifierKind?) -> Void)?
     private var lastModifier: Key.ModifierKind?
 
-    var isListening: Bool { monitor != nil }
-
     deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }

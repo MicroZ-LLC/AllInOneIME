@@ -4,7 +4,6 @@ import SwiftUI
 struct KeyCap: View, Animatable {
     let symbol: String
     var size: CGFloat
-    var width: CGFloat?
     var alone: CGFloat = 0
     var pressed = false
     var hovering = false
@@ -17,8 +16,6 @@ struct KeyCap: View, Animatable {
     static let chosenDepth: CGFloat = 1.5
     static let ring = (width: CGFloat(2), gap: CGFloat(1))
     static let side = (standing: CGFloat(1.5), down: CGFloat(0.5))
-
-    private var keyWidth: CGFloat { width ?? size }
 
     var animatableData: CGFloat {
         get { alone }
@@ -55,7 +52,7 @@ struct KeyCap: View, Animatable {
             face(shape)
             shape.inset(by: -hairline / 2).stroke(Color.black.opacity(dark ? 0.8 : 0.18), lineWidth: hairline)
         }
-        .frame(width: keyWidth, height: size)
+        .frame(width: size, height: size)
         .shadow(color: .black.opacity((dark ? 0.5 : 0.18) * standing), radius: 1.5, y: 2)
         .overlay {
             if chosen {
@@ -78,14 +75,14 @@ struct KeyCap: View, Animatable {
                 shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0)], startPoint: .top,
                                                   endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 0.75)
             }
-            KeyLegends(symbol: symbol, keySize: size, keyWidth: keyWidth, alone: alone, ink: ink, accent: mark, weight: weight)
+            KeyLegends(symbol: symbol, keySize: size, alone: alone, ink: ink, accent: mark, weight: weight)
                 .opacity(dimmed ? 0.35 : 1)
                 .id(symbol)
                 .transition(reduceMotion ? .opacity
                                          : .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
                                                        removal: .offset(y: size * 0.4).combined(with: .opacity)))
         }
-        .frame(width: keyWidth, height: size)
+        .frame(width: size, height: size)
         .clipShape(shape)
     }
 
@@ -111,7 +108,6 @@ struct KeyCap: View, Animatable {
 private struct KeyLegends: View {
     let symbol: String
     let keySize: CGFloat
-    let keyWidth: CGFloat
     let alone: CGFloat
     let ink: Color
     let accent: CGFloat
@@ -120,7 +116,7 @@ private struct KeyLegends: View {
     var body: some View {
         if symbol.count > 1 {
             Text(symbol).font(.system(size: KeyCap.legendPointSize(symbol, keySize: keySize))).foregroundStyle(ink)
-                .lineLimit(1).fixedSize().frame(width: keyWidth, height: keySize)
+                .lineLimit(1).fixedSize().frame(width: keySize, height: keySize)
         } else {
             outlined
         }
@@ -145,7 +141,7 @@ private struct KeyLegends: View {
             }
             legend(upper, size: from.size + (to.size - from.size) * moved, y: from.y + (to.y - from.y) * moved)
         }
-        .frame(width: keyWidth, height: keySize)
+        .frame(width: keySize, height: keySize)
     }
 
     private func legend(_ text: String, size: CGFloat, y: CGFloat) -> some View {

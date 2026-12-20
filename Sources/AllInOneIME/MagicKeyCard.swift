@@ -109,7 +109,7 @@ struct MagicKeyCard: View {
             Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2).accessibilityHidden(true)
             Text(tr("例如 ", "e.g. ")).foregroundStyle(.secondary)
             if let keys {
-                MagicKeyCaps(keys: keys, height: 20)
+                MagicKeyCaps(keys: keys, height: 22)
                 Text("translate").monospaced().foregroundStyle(.primary)
             } else {
                 Text(trigger + "translate").monospaced().foregroundStyle(.primary)
@@ -121,7 +121,7 @@ struct MagicKeyCard: View {
     }
 
     @ViewBuilder private var hintKeys: some View {
-        if let keys { MagicKeyCaps(keys: keys, height: 20) } else { KeyCap(symbol: trigger, size: 20, alone: 1) }
+        if let keys { MagicKeyCaps(keys: keys, height: 22) } else { KeyCap(symbol: trigger, size: 22, alone: 1) }
     }
 
     @ViewBuilder private var warning: some View {
